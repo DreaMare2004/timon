@@ -179,8 +179,9 @@ function probeEnv(profile: BackendProfile): Record<string, string> {
 }
 
 /**
- * Merge slugs from the Codex account cache that are not already in the profile
+ * Merge slugs from the account cache that are not already in the profile
  * list. New entries carry a minimal shape: label = slug, no invented metadata.
+ * The path of a provider whose cache only gives slugs (`ProviderModelCache.models` absent).
  */
 function withCacheSlugs(profileModels: CatalogModel[], cacheSlugs: readonly string[]): CatalogModel[] {
   const known = new Set(profileModels.map((m) => m.slug));
@@ -190,31 +191,112 @@ function withCacheSlugs(profileModels: CatalogModel[], cacheSlugs: readonly stri
   return extra.length ? [...profileModels, ...extra] : profileModels;
 }
 
+type AccountModel = { slug: string; label?: string; contextWindow?: number; isDefault?: boolean };
+
+/**
+ * The account's own model list (C11 `models()`), checked and in the CLI's order: lowest `rank` first,
+ * unranked entries after, in list order. Null when the provider does not describe its models, has no
+ * usable cache, or lists none — an empty list would leave the backend with no model at all, so the
+ * profile serves instead. The reader is a plugin's code on the dispatch path: a throw is no cache.
+ */
+function accountModels(cache: ProviderModelCache | undefined): { models: AccountModel[]; defaultSlug: string | null } | null {
+  let raw: unknown;
+  try { raw = cache?.models?.() ?? null; } catch { return null; }
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  const ranked: { model: AccountModel; rank: number; index: number }[] = [];
+  raw.forEach((entry: unknown, index) => {
+    if (!entry || typeof entry !== 'object') return;
+    const { slug, label, rank, contextWindow, isDefault } = entry as Record<string, unknown>;
+    if (typeof slug !== 'string' || slug.trim() === '' || slug.length > 200 || seen.has(slug)) return;
+    seen.add(slug);
+    ranked.push({
+      model: {
+        slug,
+        ...(typeof label === 'string' && label.trim() !== '' && label.length <= 200 ? { label } : {}),
+        ...(typeof contextWindow === 'number' && Number.isInteger(contextWindow) && contextWindow > 0 ? { contextWindow } : {}),
+        ...(isDefault === true ? { isDefault: true } : {}),
+      },
+      rank: typeof rank === 'number' && Number.isFinite(rank) ? rank : Number.POSITIVE_INFINITY,
+      index,
+    });
+  });
+  if (!ranked.length) return null;
+  const models = ranked.sort((a, b) => (a.rank - b.rank) || (a.index - b.index)).map(({ model }) => model);
+  return { models, defaultSlug: models.find((model) => model.isDefault)?.slug ?? models[0]!.slug };
+}
+
+/**
+ * The account's list as the catalogue's base: it decides which models exist, their order, label and
+ * context window. What Timon adds to a model of its own (tier, preset label, thinking levels and control)
+ * is grafted by slug from the profile. A model the user added by hand (`addedAt`) is kept even when the
+ * account does not list it.
+ */
+function withAccountModels(profileModels: CatalogModel[], account: readonly AccountModel[]): CatalogModel[] {
+  const profile = new Map(profileModels.map((model) => [model.slug, model]));
+  const listed = account.map(({ slug, label, contextWindow }): CatalogModel => {
+    const own = profile.get(slug);
+    return { ...own, slug, label: label ?? own?.label ?? slug, ...(contextWindow ? { contextWindow } : {}) };
+  });
+  const slugs = new Set(account.map((model) => model.slug));
+  return [...listed, ...profileModels.filter((model) => model.addedAt !== undefined && !slugs.has(model.slug))];
+}
+
+/** Slugs the account's cache of `backend` lists (`models()`, else `slugs()`), or null without a usable cache.
+ *  A model the cache lists is the account's, not one the user added by hand (`saveBackendOverlay`). */
+export function accountCacheSlugs(backend: string): ReadonlySet<string> | null {
+  staticCatalogEntries();
+  const cache = modelCaches.get(backend) ?? modelCaches.get(baseBackendId(backend));
+  const account = accountModels(cache);
+  if (account) return new Set(account.models.map((model) => model.slug));
+  const slugs = cache?.slugs();
+  return slugs ? new Set(slugs) : null;
+}
+
 /** Catalogue with the discovered models substituted, WITHOUT side effects: it is
  *  the view the resolutions read (`catalogBackend`, `catalogClaimsModel`,
  *  `backendIdForModel`), which must stay purely local and synchronous —
  *  they are on the dispatch path. */
 function currentBackends(): CatalogBackend[] {
   return staticCatalogEntries().map((b) => {
+    // An account instance lists its backend's models: discovery, preferences and the CLI's cache
+    // are all read under the backend's id.
+    const source = b.instanceOf ?? b.id;
     // Discovered if it exists, static otherwise: an unreachable endpoint returns the
     // repo's list, never an empty list.
-    const found = discoveredModels(b.instanceOf ?? b.id);
-    const preferences = modelPreferences(b.instanceOf ?? b.id);
-    // For a CLI that lists the account's models itself (Codex), merge the slugs from the
-    // account's cache that the frozen profile does not already list. Cache absent → fall
-    // back to the profile list. Uses the same set that withReasoning consults.
-    // The cache file's mtime guards staleness.
-    const cacheSlugs = modelCaches.get(b.instanceOf ?? b.id)?.slugs();
-    const base = cacheSlugs ? withCacheSlugs(b.models, cacheSlugs) : b.models;
-    const all = mergeModelPreferences(base, found, preferences?.models, preferences?.removed);
+    let found = discoveredModels(source);
+    const preferences = modelPreferences(source);
+    let local = preferences?.models;
+    let fallbackDefault = b.defaultModel;
+    let base: CatalogModel[];
+    // For a CLI that lists the account's models itself (Codex), its cache. Cache absent → the
+    // profile's list. The cache file's mtime guards staleness (the provider's reader).
+    const cache = modelCaches.get(source) ?? modelCaches.get(b.id);
+    const account = accountModels(cache);
+    if (account) {
+      // The account's list is the truth: it replaces the profile's, and discovery has no say.
+      base = withAccountModels(b.models, account.models);
+      found = null;
+      // The user's saved list names every model they saw: one the account dropped goes, unless
+      // they added it by hand. Their order, labels, removals and default still win below.
+      const present = new Set(base.map((model) => model.slug));
+      local = local?.filter((model) => model.addedAt !== undefined || present.has(model.slug));
+      fallbackDefault = account.defaultSlug;
+    } else {
+      const cacheSlugs = cache?.slugs();
+      base = cacheSlugs ? withCacheSlugs(b.models, cacheSlugs) : b.models;
+    }
+    const all = mergeModelPreferences(base, found, local, preferences?.removed);
     // A provider the user added declares its windows in its own file: every
     // figure there was typed by them.
     const marked = b.custom
       ? all.map((model) => (model.contextWindow ? { ...model, contextWindowDeclared: true } : model))
       : all;
     const models = withReasoning(b, marked.filter((model) => !model.hidden));
-    const selected = preferences?.defaultModel === undefined ? b.defaultModel : preferences.defaultModel;
-    const defaultModel = selected && models.some((model) => model.slug === selected) ? selected : models[0]?.slug ?? null;
+    const visible = (slug: string | null | undefined): slug is string => !!slug && models.some((model) => model.slug === slug);
+    const selected = preferences?.defaultModel === undefined ? fallbackDefault : preferences.defaultModel;
+    // A chosen default the account no longer offers falls back on the account's own.
+    const defaultModel = [selected, account?.defaultSlug].find(visible) ?? models[0]?.slug ?? null;
     return { ...b, models, defaultModel };
   });
 }
@@ -236,7 +318,7 @@ function withReasoning(b: CatalogBackend, models: CatalogModel[]): CatalogModel[
   const declared = new Map(b.models.map((model) => [model.slug, model.supportedReasoningLevels]));
   const declaredControls = new Map(b.models.map((model) => [model.slug, model.reasoningControl]));
   const catalog = b.custom ? { baseUrl: baseUrls.get(b.id) ?? null } : undefined;
-  const account = modelCaches.get(b.id)?.levels() ?? null;
+  const account = (modelCaches.get(b.instanceOf ?? b.id) ?? modelCaches.get(b.id))?.levels() ?? null;
   return models.map((model) => {
     const accountLevels = account?.get(model.slug);
     const declaredLevels = accountLevels ? undefined : declared.get(model.slug);
