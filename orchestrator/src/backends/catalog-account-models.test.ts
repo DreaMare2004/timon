@@ -4,8 +4,8 @@
  * context window — while the profile lends Timon's own metadata by slug, and the user's hand-added
  * models, order, default and removals keep the last word.
  *
- * Driven through the real `codex` profile, with its declared cache reader wrapped: the provider plugin
- * does not implement `models()` yet, and no test may read the developer's `~/.codex`.
+ * Driven through the real `codex` profile, with its declared `models()` replaced by a stub, so each case states
+ * the account list it needs; no test may read the developer's `~/.codex`.
  */
 import '../test-home.js';
 import { test, beforeEach } from 'node:test';

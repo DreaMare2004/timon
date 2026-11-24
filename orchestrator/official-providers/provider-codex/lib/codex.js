@@ -36,7 +36,7 @@ import { randomUUID } from 'node:crypto';
 import { codexApiKey, codexAuthPath, inspectCodexAuth } from './auth.js';
 import { codexContextSnapshot } from './context.js';
 import { mapCodexEvent } from './events.js';
-import { codexAccountLevels, codexAccountSlugs } from './models-cache.js';
+import { codexAccountLevels, codexAccountModels, codexAccountSlugs } from './models-cache.js';
 import { createCodexUsage } from './usage.js';
 import { codexLoginDriver } from './login.js';
 import { manifestBackend } from './manifest.js';
@@ -605,7 +605,7 @@ export function createCodexProvider(services, log) {
                 return { ok: report.ok, detail: report.detail, signInCommand: report.ok ? null : 'codex login', path: report.path, source: report.source };
             },
             // The models the CLI lists for the signed-in account, read from the file it keeps beside its login.
-            modelCache: { slugs: codexAccountSlugs, levels: codexAccountLevels },
+            modelCache: { slugs: codexAccountSlugs, levels: codexAccountLevels, models: codexAccountModels },
             accounts: { login: codexLoginDriver },
             // An endpoint that speaks the OpenAI Responses API is reached through this CLI.
             protocols: ['openai-responses'],
