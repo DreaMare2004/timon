@@ -36,7 +36,7 @@ export {
 export type { CatalogBackend, CatalogModel } from './catalog.js';
 export {
   backendCatalog, primeModelDiscovery, catalogBackend, backendIdForModel,
-  catalogClaimsModel,
+  catalogClaimsModel, onCatalogModelsChanged, startCatalogModelsWatch,
 } from './catalog.js';
 export { backendCapabilities, canReadSkillOnDemand, nativeCompactCommand, resolveCapabilities } from './capabilities.js';
 export { activeProfiles, getDialect, inactiveProfiles, onBackendsChanged, type ResolvedProfile } from './registry.js';

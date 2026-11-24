@@ -48,6 +48,21 @@ type Entry = {
 
 const state = new Map<string, Entry>();
 
+const discoveredListeners = new Set<() => void>();
+
+/** Called after each discovery that produced a list: the catalogue compares it with what it last
+ *  announced (`catalog.ts`), so a result that changes nothing makes no noise. */
+export function onModelsDiscovered(listener: () => void): () => void {
+  discoveredListeners.add(listener);
+  return () => { discoveredListeners.delete(listener); };
+}
+
+function announceDiscovered(): void {
+  for (const listener of discoveredListeners) {
+    try { listener(); } catch (err) { console.warn(`[model-discovery] listener failed: ${(err as Error).message}`); }
+  }
+}
+
 function entryOf(id: string): Entry {
   let e = state.get(id);
   if (!e) {
@@ -164,10 +179,13 @@ export function refreshModels(profile: BackendProfile, force = false, discover?:
       // provider is a mundane event, and the catalogue keeps serving
       // the static list. The noise would go into the logs of every mission.
       e.lastError = String((err as Error)?.message ?? err);
+      return;
     } finally {
       e.attemptedAt = Date.now();
       e.inflight = null;
     }
+    // After `inflight` is cleared: a listener that reads the catalogue may start the next refresh.
+    announceDiscovered();
   })();
   return e.inflight;
 }

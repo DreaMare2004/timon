@@ -24,9 +24,9 @@
  */
 
 import { modelPreferences, mergeModelPreferences } from './model-preferences.js';
-import { activeProfiles, dialectDeclarations, getDialect, installedProfiles } from './registry.js';
+import { activeProfiles, dialectDeclarations, getDialect, installedProfiles, onBackendsChanged } from './registry.js';
 import { isSecretRef } from './credentials.js';
-import { discoveredModels, refreshAll, type DiscoverySource } from './model-discovery.js';
+import { discoveredModels, onModelsDiscovered, refreshAll, type DiscoverySource } from './model-discovery.js';
 import { profileBaseUrl, resolveModelReasoning, type DeclaredReasoningControl, type ModelReasoning, type ReasoningControl } from './reasoning.js';
 import type { ProviderModelCache, UnverifiedSubject } from './provider-declarations.js';
 import { BUILTIN_DECLARATIONS, signInLine } from './builtin-declarations.js';
@@ -142,13 +142,75 @@ export type CatalogBackend = {
  */
 export function backendCatalog(): CatalogBackend[] {
   refreshAll(profiles());
-  return currentBackends();
+  const backends = currentBackends();
+  noteModelLists(backends);
+  return backends;
 }
 
 /** Primes the discovery at start, so that the first read of the catalogue
  *  already has the up-to-date list. No await: the boot does not depend on the network. */
 export function primeModelDiscovery(): void {
+  // The baseline is the startup list: a discovery that lands after the UI read it must be announced.
+  checkCatalogModels();
   refreshAll(profiles(), true);
+}
+
+/* ── Live model lists ──────────────────────────────────────────────────────
+   The UI keeps the catalogue per tab and re-reads it only on `backends_changed`.
+   The registry announces its own moves; the model list also moves without it — a
+   discovery that lands, an account cache the CLI rewrote — so the catalogue watches
+   what it serves: one fingerprint per backend (its slugs in order, and its default),
+   and one announcement when one of them differs from the last it saw. */
+
+/** How often the account caches are looked at when nothing reads the catalogue: a
+ *  `stat` per cache file and a settings row per backend. */
+export const CATALOG_MODELS_CHECK_MS = 60_000;
+
+const modelListeners = new Set<() => void>();
+let fingerprints: Map<string, string> | null = null;
+/** Something else announced `backends_changed`: the UI re-reads anyway, so the
+ *  next look takes the new lists as its baseline instead of announcing them twice. */
+let alreadyAnnounced = false;
+
+onBackendsChanged(() => { alreadyAnnounced = true; });
+onModelsDiscovered(() => { checkCatalogModels(); });
+
+/** Called once per change of a backend's model list or default, never for a read that finds the same lists. */
+export function onCatalogModelsChanged(listener: () => void): () => void {
+  modelListeners.add(listener);
+  return () => { modelListeners.delete(listener); };
+}
+
+function noteModelLists(backends: readonly CatalogBackend[]): boolean {
+  const next = new Map(backends.map((b) => [b.id, JSON.stringify([b.models.map((model) => model.slug), b.defaultModel])]));
+  const previous = fingerprints;
+  const silent = alreadyAnnounced || previous === null;
+  fingerprints = next;
+  alreadyAnnounced = false;
+  if (silent) return false;
+  const changed = next.size !== previous.size || [...next].some(([id, print]) => previous.get(id) !== print);
+  if (!changed) return false;
+  for (const listener of modelListeners) {
+    try { listener(); } catch (err) { console.warn(`[catalog] change listener failed: ${(err as Error).message}`); }
+  }
+  return true;
+}
+
+/** Re-reads the lists (the account caches included) and announces a change. Never throws: it runs on a timer. */
+export function checkCatalogModels(): boolean {
+  let backends: CatalogBackend[];
+  try { backends = currentBackends(); } catch (err) {
+    console.warn(`[catalog] model lists not checked: ${(err as Error).message}`);
+    return false;
+  }
+  return noteModelLists(backends);
+}
+
+/** The bounded look at the account caches, for the daemon's `@timon/backends` module. Returns its stop. */
+export function startCatalogModelsWatch(intervalMs = CATALOG_MODELS_CHECK_MS): () => void {
+  const timer = setInterval(() => { checkCatalogModels(); }, intervalMs);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 function profiles(): DiscoverySource[] {
