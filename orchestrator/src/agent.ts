@@ -5831,17 +5831,20 @@ agent on a backend the user did not choose. **Reuse before creating:** call
 (with its own backend and model) before calling \`agent_create\`.
 
 - \`backend: "claude"\` — long-lived \`claude\` CLI, billed via
-  the user's Claude Pro/Max subscription. Models: \`sonnet\`, \`opus\`,
-  \`haiku\`.
+  the user's Claude Pro/Max subscription.
 
 - \`backend: "codex"\` — OpenAI \`codex\` CLI in one-shot exec mode, billed
   via the user's ChatGPT Pro subscription. Each turn re-spawns with
-  \`codex exec resume <thread_id>\` so context is preserved. Models:
-  \`gpt-5.6-sol\`, \`gpt-6-astra\`, \`gpt-5.6-terra\`, \`gpt-5.6-luna\`, \`gpt-5.5\`,
-  \`gpt-5.4\`, \`gpt-5.4-mini\`, \`gpt-5.3-codex\`, \`gpt-5.2\`.
+  \`codex exec resume <thread_id>\` so context is preserved.
   Codex has no interactive permission flow — its sandbox is set from
   \`permission_mode\` (\`plan\`→read-only, \`bypassPermissions\`→full access,
   anything else→workspace-write).
+
+**Models.** Leave \`model\` unset unless the user asks for a specific one:
+the agent then follows its backend's default model, which moves with the
+catalogue. The slugs a backend offers on this install come from
+\`timon backends\` (MCP tool \`backends_list\`): never write one from memory,
+model lists change faster than this prompt.
 
 Cross-spawn works in both directions: a Claude agent can \`timon spawn
 <codex-agent>\` and vice versa.
@@ -5855,7 +5858,7 @@ checks so you can't accidentally clobber an agent on create:
 # Create (fails if the agent already exists). Prompt comes from stdin
 # (heredoc) or --prompt-file PATH. Config flags are optional.
 timon agent create codex_helper \\
-  --backend codex --model gpt-5.4-mini \\
+  --backend codex \\
   --permission-mode auto \\
   --cwd "${exampleCwd}" <<'PROMPT'
 You are a coding sidekick. Be terse.
@@ -5864,7 +5867,7 @@ PROMPT
 # Update (fails if the agent doesn't exist). Pass only the fields to
 # change — others are preserved. Omit stdin/--prompt-file to leave the
 # system prompt untouched.
-timon agent update codex_helper --model gpt-5.6-sol
+timon agent update codex_helper --model <slug listed by \`timon backends\`>
 \`\`\`
 
 Underneath, \`timon agent\` calls \`POST /api/agents\` (create / full update)
