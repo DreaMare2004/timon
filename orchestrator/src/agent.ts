@@ -5676,7 +5676,9 @@ function disposeEphemeralAgentIfDone(agentName: string): void {
  * any agent remains.
  */
 
-type SeededLlmDefault = { backend: BackendName; model: string | null };
+/** The backend a seed starts on. No model: a seeded agent follows its backend's
+ *  catalogue default at every spawn, so it moves when the catalogue does. */
+type SeededLlmDefault = { backend: BackendName };
 
 /** Every built-in backend that can really be executed on this host, in seeding order. */
 export function availableSeededLlmDefaults(): SeededLlmDefault[] {
@@ -5686,7 +5688,7 @@ export function availableSeededLlmDefaults(): SeededLlmDefault[] {
     if (!declared.seedsMainAgent || !declared.binary) continue;
     try {
       host.bin(declared.binary.names[0]!);
-      found.push({ backend, model: catalogBackend(backend)?.defaultModel ?? null });
+      found.push({ backend });
     } catch { /* try the next supported CLI */ }
   }
   return found;
@@ -5712,9 +5714,9 @@ function repairSeededLlmDefaults(names: readonly string[], llm: SeededLlmDefault
     const cfg = loadConfig(name);
     if (cfg.backend !== undefined) continue;
     if (cfg.model !== undefined && cfg.model !== 'sonnet' && cfg.model !== 'claude-sonnet-4-6') continue;
+    // The stock model went with the stock backend: the repaired agent follows its new backend's default.
     const next: AgentConfig = { ...cfg, backend: llm.backend };
-    if (llm.model) next.model = llm.model;
-    else delete next.model;
+    delete next.model;
     writeFileSync(agentConfig(name), JSON.stringify(next, null, 2));
   }
 }
@@ -5743,9 +5745,7 @@ function seedDefaultAgentLocked(): void {
   // Duplicate the key to avoid the main-agent.ts -> agent.ts import cycle.
   const named = dbApi.getAllSettings()['orchestrator.main.agent'];
   if (named && existsSync(agentDir(named))) return;
-  const llmConfig: AgentConfig = llm
-    ? { backend: llm.backend, ...(llm.model ? { model: llm.model } : {}) }
-    : { model: 'sonnet' };
+  const llmConfig: AgentConfig = llm ? { backend: llm.backend } : {};
   upsertAgent({
     name: '_main',
     system_prompt: defaultMainPrompt(),
