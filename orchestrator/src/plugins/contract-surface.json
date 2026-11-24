@@ -4071,6 +4071,26 @@
         "stored": "() => boolean",
         "ttlMs?": "number | undefined"
       }
+    },
+    "ProviderModelCache": {
+      "since": 19,
+      "signature": "ProviderModelCache",
+      "members": {
+        "slugs": "() => readonly string[] | null",
+        "levels": "() => ReadonlyMap<string, readonly string[]> | null",
+        "models?": "(() => readonly ProviderCachedModel[] | null) | undefined"
+      }
+    },
+    "ProviderCachedModel": {
+      "since": 19,
+      "signature": "ProviderCachedModel",
+      "members": {
+        "slug": "string",
+        "label?": "string | undefined",
+        "rank?": "number | undefined",
+        "contextWindow?": "number | undefined",
+        "isDefault?": "boolean | undefined"
+      }
     }
   },
   "dictationTypes": {
