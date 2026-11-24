@@ -15,6 +15,8 @@ Open **Agents**, choose the create-agent action and set:
 
 Save, open the agent's chat and start with a small request. An agent configuration is reusable; creating it does not itself complete a mission.
 
+The agents Timon creates for you (the main agent at installation, the teammates it recruits during setup, the coder, reviewer or merger a project's tasks need) get a backend but no model: each mission starts on that backend's default model, so they move to a newer model when the provider's default changes. Pick a model in the **LLM** tab to pin one.
+
 For the CLI equivalent, prepare a plain-text prompt file and replace the example path with your project:
 
 ```bash
