@@ -282,7 +282,7 @@ export function agentModelPick(
 /** Long enough to send one request per burst of typing or clicks. */
 const PREVIEW_DEBOUNCE_MS = 250;
 
-function toDraft(a: AgentSummary, cat: BackendCatalog): Draft {
+function toDraft(a: AgentSummary): Draft {
   const cwd = a.cwd || '';
   // Open registry: keep the value as-is (a third-party profile like `kimi`
   // is a legitimate backend), only the empty value falls back to the default.
@@ -294,7 +294,10 @@ function toDraft(a: AgentSummary, cat: BackendCatalog): Draft {
     project: a.project ?? projectFromCwd(cwd),
     browserProfileId: a.browser_profile_id,
     backend,
-    model: a.model || defaultModelFor(cat, backend),
+    // Kept empty when the agent has none: it then follows its backend's default at every
+    // spawn, and a save that wrote the default here would pin it for good. The picker
+    // shows the default all the same (`agentModelPick`).
+    model: a.model || '',
     reasoningEffort: a.reasoning_effort ?? '',
     mode: agentPermissionMode(a.permission_mode),
     allowed: [...(a.allowed_tools || [])],
@@ -314,7 +317,7 @@ function toDraft(a: AgentSummary, cat: BackendCatalog): Draft {
 
 const BLANK_AGENT: AgentSummary = {
   name: '',
-  // The daemon's default backend and its default model fill these in (`toDraft`).
+  // The daemon's default backend fills this in (`toDraft`); no model: the backend's default applies.
   backend: '',
   model: '',
   system_prompt: '',
@@ -367,7 +370,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const [teams, setTeams] = useState<{ id: string; name: string; color: string | null }[]>([]);
   // Creation must accept input even while the supporting catalogs are pending.
   const [selected, setSelected] = useState<AgentSummary | null>(() => wantsNew ? BLANK_AGENT : null);
-  const [draft, setDraft] = useState<Draft | null>(() => wantsNew ? toDraft(BLANK_AGENT, catalog) : null);
+  const [draft, setDraft] = useState<Draft | null>(() => wantsNew ? toDraft(BLANK_AGENT) : null);
   const [dirty, setDirty] = useState(wantsNew);
   // The Orchestration tab keeps its own selection until Apply; it reports it
   // here so the close guard sees it. `orchestrationEpoch` remounts the tab
@@ -655,7 +658,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     if (unsaved && !(await confirmAction({ title: t('confirmDialog.discardChanges'), confirmLabel: t('confirmDialog.discard'), destructive: true }))) return;
     const full = await fetchAgentDetails(a);
     setSelected(full);
-    setDraft(toDraft(full, catalog));
+    setDraft(toDraft(full));
     if (full.name) void loadSkillState(full.name);
     setDirty(false);
     setOrchestrationDirty(false);
@@ -919,7 +922,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
         const fresh = await fetchAgentDetails(row);
         const shown = fresh.system_prompt == null ? { ...fresh, system_prompt: draft.systemPrompt } : fresh;
         setSelected(shown);
-        setDraft(toDraft(shown, catalog));
+        setDraft(toDraft(shown));
         await loadSkillState(name);
       }
       setDirty(false);
@@ -1121,7 +1124,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   {draft.role && (() => {
                     const r = roles.find((x) => x.id === draft.role);
                     if (!r) return null;
-                    const modelMismatch = draft.model !== r.default_model;
+                    const modelMismatch = (modelPick?.model ?? draft.model) !== r.default_model;
                     const modeMismatch = draft.mode !== r.default_permission_mode;
                     if (!modelMismatch && !modeMismatch) return null;
                     return (
@@ -1190,7 +1193,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               </FormRow>
               <FormRow label={t('thinking.label')} hint={t('thinking.hint')}>
                 <ThinkingSlider
-                  bar={thinkingBarFor(catalog, draftBackend, draft.model)}
+                  bar={thinkingBarFor(catalog, draftBackend, modelPick?.model ?? draft.model)}
                   value={draft.reasoningEffort}
                   onChange={(effort) => updateDraft('reasoningEffort', effort)}
                 />
