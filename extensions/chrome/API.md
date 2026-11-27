@@ -170,3 +170,11 @@ memory on the daemon: a restart forgets every lease.
   No conversation event ends it: only a revocation, a closed tab, 75 s without presence, or a revoked extension token.
 - Limit: the command stream is held by the side panel, so closing the panel stops presence and the lease lapses after
   75 s. Holding the stream from the offscreen document would lift it; not done here.
+
+### The action history stays in the extension
+
+The history of what an agent did in a lent tab (steps, captures, the value a field had before) is kept in the
+extension's memory only. No route receives it: the daemon sees the same commands and answers as before. A
+command's answer never carries a form value; the previous value of a text field is read by the extension, kept
+for "Undo last step" and never sent. The report is built in the panel and saved through a `blob:` download of
+the extension, which the download guard does not mistake for an agent's download.

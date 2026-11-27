@@ -43,6 +43,8 @@ export function probeFn({ ref }) {
     framed: tag === 'iframe' || tag === 'frame',
     // A custom element whose shadow root we cannot open: what is inside is out of sight.
     closedShadow: tag.includes('-') && !el.shadowRoot && el.childElementCount === 0,
+    // A readable name for the journal (never the value; a sensitive field is not even named).
+    label: (tag === 'input' && el.type === 'password') || /(^|\s)cc-/.test(el.autocomplete || '') ? '' : (el.getAttribute('aria-label') || el.innerText || el.placeholder || el.title || el.getAttribute('name') || '').replace(/\s+/g, ' ').trim().slice(0, 80),
   };
 }
 

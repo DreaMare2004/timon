@@ -4,6 +4,7 @@ import { createLendState } from './presence.js';
 import { createApprovals, siteOf } from './policy.js';
 import { createExecutor } from './executor.js';
 import { createCdp } from './cdp.js';
+import { createJournal, planUndo, stillThere } from './journal.js';
 
 const SITES_KEY = 'timon.siteDecisions';
 /** A download that starts this soon after an agent action is the agent's. */
@@ -19,7 +20,7 @@ const siteStore = {
 };
 
 /**
- * `ui`: { ask(site, reason, { always }) -> 'once'|'always'|'deny', changed(ids) }.
+ * `ui`: { ask(site, reason, { always }) -> 'once'|'always'|'deny', changed(ids), journal?(entry|null) }.
  * `api`: { presence(body), result(body) } bound to the paired daemon.
  * `mascot` (optional): the agent's small mascot as data, drawn in the halo of the lent tab near where it acts.
  */
@@ -38,6 +39,8 @@ export function createLendController({ agent, api, ui, mascot }) {
       return ui.ask(site, reason, opts);
     },
   });
+  // What the agent did, in memory only; it is emptied with `forget()` and when the panel closes.
+  const journal = createJournal({ onChange: (entry) => ui.journal?.(entry) });
   const groups = new Map(); // tabId -> group id this controller created
   let lastAction = 0;
 
@@ -49,7 +52,7 @@ export function createLendController({ agent, api, ui, mascot }) {
   const executor = createExecutor({
     isLent: (id) => lend.has(id),
     getTab: (id) => chrome.tabs.get(id),
-    approvals, cdp,
+    approvals, cdp, journal,
     label: () => chrome.i18n.getMessage('haloLabel', [agent]),
     mascot: () => mascot,
     post: (body) => api.result(body),
@@ -78,6 +81,8 @@ export function createLendController({ agent, api, ui, mascot }) {
   };
   // A download the agent's click started is asked about every time.
   const onDownload = async (item) => {
+    // The report the person asks for is a download of this extension, not the agent's.
+    if (item.url?.startsWith(`blob:chrome-extension://${chrome.runtime.id}/`)) return;
     if (Date.now() - lastAction > DOWNLOAD_WINDOW_MS || !lend.ids().length) return;
     await chrome.downloads.pause(item.id).catch(() => {});
     const ok = await approvals.check(siteOf(item.finalUrl || item.url) ?? 'about:blank', { mustAsk: true, reason: 'download' });
@@ -98,6 +103,38 @@ export function createLendController({ agent, api, ui, mascot }) {
       await cdp.showHalo(tab.id, chrome.i18n.getMessage('haloLabel', [agent]), mascot).catch(() => {});
     },
     async revoke(tabId) { await lend.revoke(tabId); await release(tabId); },
+    journal: () => journal.entries(),
+    /** The step "undo" would target, for the button: null | { entry, blocked } | { entry, undo }. */
+    undoPlan: () => planUndo(journal.entries()),
+    /**
+     * Undoes the last step that changed something: goes back a page, or puts a typed field's value back.
+     * -> { ok: true } | { ok: false, reason } (reason: nothing, a key of `undo_*`).
+     */
+    async undoLast() {
+      const plan = planUndo(journal.entries());
+      if (!plan) return { ok: false, reason: 'nothing' };
+      const { entry } = plan;
+      if (plan.blocked) return { ok: false, reason: plan.blocked, entry };
+      if (!lend.has(entry.tab)) return { ok: false, reason: 'tab_gone', entry };
+      const done = (kind) => { journal.markUndone(entry.id); journal.record({ tab: entry.tab, action: 'undo', ok: true, target: { of: entry.action }, urlBefore: entry.rawAfter, urlAfter: entry.rawBefore, undo: null }); return { ok: true, kind, entry }; };
+      try {
+        const tab = await chrome.tabs.get(entry.tab);
+        if (plan.undo.kind === 'back') {
+          // Only if the tab is still where the step left it: otherwise "back" would undo something else.
+          if (!stillThere(entry, tab.url)) return { ok: false, reason: 'moved', entry };
+          await chrome.tabs.goBack(entry.tab);
+          return done('back');
+        }
+        if (!siteOf(tab.url) || !stillThere(entry, tab.url)) return { ok: false, reason: 'moved', entry };
+        const res = await cdp.restoreField(entry.tab, plan.undo.key, plan.undo.value);
+        return res?.found ? done('value') : { ok: false, reason: 'field_gone', entry };
+      } catch {
+        return { ok: false, reason: 'failed', entry };
+      }
+    },
+    /** "Stop everything": takes every tab back. The journal stays, so the report can still be made. */
+    async stopAll() { await Promise.all(lend.ids().map((id) => this.revoke(id))); },
+    forget: () => journal.clear(),
     onCommand(command) { lastAction = Date.now(); return executor.handle(command); },
     /** The turn ended: "once" answers stop counting. */
     endTurn: () => approvals.endTurn(),

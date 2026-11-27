@@ -85,6 +85,16 @@ In a conversation, open the page you want to share and select **Lend this tab**.
 - **It lasts across messages.** The lend stays while you keep talking in the same conversation, even when the agent stops between two messages; it ends when you stop it, close the tab, stop the conversation, or when the panel has been closed for about 75 seconds.
 - **You see it.** The tab joins a group named "Timon · agent", the page shows "agent is using this tab" around its edge with the agent's small mascot floating near where it acts (bottom right until its first action), and Chrome shows its own "debugging this browser" bar while the tab is driven.
 
+## See what the agent did, and undo it
+
+Each action an agent runs in a lent tab is written to a history, shown as a strip of steps in the conversation and in the **History** sheet (button next to **Lend this tab**). A step shows what was done in words (for example "Clicked “Add to cart”", "Typed 18 characters in “Search”"), the time, the pages before and after without their query string, and a small capture of the page after the action.
+
+- **Undo last step.** Goes back one page after a navigation or a click that changed page, or puts back the value a text field had before the agent typed in it. A step is undone once, and the undo shows in the history. If the last step cannot be undone, the sheet says why instead of doing something else: a key press, a click that stayed on the page, a closed tab, a page that moved on since, a field that is gone.
+- **Never for secrets.** The earlier value of a password, payment, one-time-code or other private field is never read or kept, so it is never restored, and no capture is taken of a step in such a field. What the agent typed is counted, never kept.
+- **Stop everything** takes back every lent tab at once. The history stays, so you can still read it or save a report.
+- **Report.** Saves a ZIP file with `report.md` (the sequence, step by step) and the captures as JPEG files. It is made on your computer and saved through your browser's downloads; nothing is sent anywhere.
+- **Kept in memory only.** The history and its captures are never written to disk or sent to the daemon. They are capped (100 steps, small captures, about 1 MB of captures in all, 24 hours) and are emptied when you leave the conversation or close the panel.
+
 Chrome asks for more permissions than the plain side panel does; [`PERMISSIONS.md`](https://github.com/ai-timon/timon/blob/main/extensions/chrome/PERMISSIONS.md) says why for each.
 
 ## Security and privacy

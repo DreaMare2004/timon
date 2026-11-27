@@ -38,7 +38,11 @@ export function createLendState({ post, now = Date.now, setTimer = setTimeout, c
       const t = tabs.get(tabId);
       if (t) { t.url = info.url ?? t.url; t.title = info.title ?? t.title; }
     },
-    revoke(tabId) { if (tabs.delete(tabId)) return changed(true); },
+    revoke(tabId) {
+      if (!tabs.delete(tabId)) return;
+      if (!tabs.size && beat) { clearTimer(beat); beat = null; }
+      return changed(true);
+    },
     /** The conversation is left or closed: everything ends, and the daemon is told. */
     async endAll() {
       if (!tabs.size) return;

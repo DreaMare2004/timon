@@ -1,10 +1,13 @@
 // The only module that talks to chrome.debugger (CDP 1.3). Attached on demand, detached after 30 s without
 // a command. Scripts run in an isolated world; the page's own scripts never see them.
+import { fieldValueFn, restoreFieldFn } from './field-scripts.js';
+import { MAX_PREV_CHARS } from './journal.js';
 import { snapshotFn, probeFn, prepareFn, scrollFn, hasTextFn, haloFn, haloMoveFn, haloVisibleFn } from './page-scripts.js';
 
 export const IDLE_DETACH_MS = 30_000;
 const SNAPSHOT = { maxText: 50_000, maxElements: 300 };
 const WAIT_MAX_MS = 30_000;
+const THUMB_WIDTH = 320;
 const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', vk: 13, text: '\r' }, Tab: { key: 'Tab', code: 'Tab', vk: 9 },
   Escape: { key: 'Escape', code: 'Escape', vk: 27 }, Backspace: { key: 'Backspace', code: 'Backspace', vk: 8 },
@@ -20,6 +23,7 @@ export class ActionError extends Error {
 }
 
 export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, sleep = (ms) => new Promise((r) => setTimer(r, ms)) } = {}) {
+  let undoSeq = 0;
   const attached = new Map(); // tabId -> idle timer
   const worlds = new Map(); // tabId -> execution context id
   const serial = new Map(); // tabId -> tail of the queue: one command at a time per tab
@@ -103,7 +107,7 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
   return {
     /** What the person must be asked about for this ref. */
     probe: (tabId, ref) => queue(tabId, () => run(tabId, probeFn, { ref })),
-    /** Runs one action. Never reads a form value, never evaluates the agent's own script. */
+    /** Runs one action. Never reads a form value (only `readField` does, before a `type`), never evaluates the agent's own script. */
     act: (tabId, action, args, { label, mascot }) => queue(tabId, async () => {
       const refOf = async (focus) => {
         if (typeof args.ref !== 'string') throw new ActionError('ref_required', 'This action needs a ref from a snapshot.');
@@ -156,6 +160,26 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
         default: throw new ActionError('action_not_allowed', 'Unknown action.');
       }
     }),
+    /** Before a `type`: what the field holds, for the journal's undo. { found, readable, value?, key? } (never a sensitive field). */
+    readField: (tabId, ref) => queue(tabId, async () => {
+      const key = `u${(undoSeq += 1)}`;
+      const res = await run(tabId, fieldValueFn, { ref, key, max: MAX_PREV_CHARS });
+      return res?.readable ? { ...res, key } : { found: !!res?.found, readable: false };
+    }).catch(() => ({ found: false, readable: false })),
+    /** Puts a field's earlier value back. -> { found } */
+    restoreField: (tabId, key, value) => queue(tabId, () => run(tabId, restoreFieldFn, { key, value })),
+    /** A small capture of what the tab shows now (the halo is hidden for it), or null. */
+    thumb: (tabId) => queue(tabId, async () => {
+      await run(tabId, haloVisibleFn, { visible: false }).catch(() => {});
+      try {
+        const { cssVisualViewport: v } = await send(tabId, 'Page.getLayoutMetrics');
+        const scale = Math.min(1, THUMB_WIDTH / Math.max(v.clientWidth, 1));
+        const shot = await send(tabId, 'Page.captureScreenshot', { format: 'jpeg', quality: 45, clip: { x: 0, y: 0, width: v.clientWidth, height: v.clientHeight, scale } });
+        return shot.data;
+      } finally {
+        await run(tabId, haloVisibleFn, { visible: true }).catch(() => {});
+      }
+    }).catch(() => null),
     showHalo: (tabId, label, mascot) => queue(tabId, () => run(tabId, haloFn, { on: true, label, mascot })),
     /** Takes the halo off the page (lend ended); best effort, the tab may already be gone. */
     clearHalo: (tabId) => queue(tabId, () => run(tabId, haloFn, { on: false, label: '' })).catch(() => {}),
