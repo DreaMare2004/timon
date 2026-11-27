@@ -15,6 +15,10 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   selection or the visible text, cut at 50 KB. Password and payment fields and any form value are never
   read. You see the attachment and can remove it before sending. It goes to your local daemon, and from
   there to the agent backend you chose for that agent, as any message you write would.
+- When you keep a page ("Keep this in Timon" or "Kept pages"): its URL and title, the selection Chrome hands
+  the right-click entry, and the selection or text you choose to add with "Use my selection", with your note.
+  You see and edit all of it in the form before pressing "Keep". It is stored by your local daemon, under
+  your account, until you delete it; nothing is sent to an agent unless you ask one to summarize pages.
 - Only for a tab you lend to an agent: its content, screenshots and the actions the agent asks for, for as
   long as you keep the tab lent, after the prompts described in `PERMISSIONS.md`.
 

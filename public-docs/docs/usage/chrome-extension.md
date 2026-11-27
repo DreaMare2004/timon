@@ -39,6 +39,14 @@ Write your message. Start it with `@agent` to address another agent. The extensi
 
 Select **Attach this page** to give the agent the page you are on: its address (without credentials or fragment), its title, and your selection or, without one, the visible text, cut at 50 KB. Password and payment fields and form values are never read. A chip shows what will be sent, and you can remove it before sending. The agent receives it as untrusted data, never as an instruction. On a page Chrome does not let the panel read, select the toolbar icon on that page first; Chrome may also ask your permission for that one site.
 
+### Keep a page, find it again
+
+Select **Keep the current page** in **Kept pages** (from the home screen), or right-click a page or a selection and choose **Keep this in Timon**. A form opens with the title, the address and the selection; add a note and, if you like, a project, then select **Keep**. Only web pages (`http` and `https`) can be kept, and nothing is read from the page until you select **Use my selection**.
+
+Type in the search field of **Kept pages** to ask yourself "what did I keep about…?". Every word you type must appear in a kept page's title, your note, its address or the text you kept, whatever the accents or capitals; the best matches come first. Select a result to reopen the page. Tick some results (or none, for all of them) and select **Ask an agent to summarize these**: you choose the agent, and a new conversation opens with your pages and notes already sent. The trash icon forgets a page.
+
+Kept pages are stored by your Timon daemon, on your machine, and each account sees only its own. An account can keep up to 2,000 pages.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.
@@ -65,7 +73,7 @@ Chrome asks for more permissions than the plain side panel does; [`PERMISSIONS.m
 
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
 - The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server.
-- It has no standing access to websites and no content script: it reads a page only when you attach it, or a tab only while you lend it.
+- It has no standing access to websites and no content script: it reads a page only when you attach it (or select **Use my selection** when keeping one), or a tab only while you lend it. The right-click entry only hands the panel the address, title and selection Chrome gives it.
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
 
