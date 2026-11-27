@@ -38,6 +38,10 @@ test('referenced files exist and locales define every message used', () => {
   }
   for (const r of ['thinking', 'writing', 'working', 'acting', 'waiting', 'done', 'error']) used.add(`phase_${r}`);
   for (const r of ['site', 'oauth', 'sensitiveField', 'closedContext', 'download']) used.add(`approve_${r}`);
+  // The history sheet builds its message keys from a step kind, an undo reason or a result.
+  for (const a of ['navigate', 'click', 'click_plain', 'type', 'type_plain', 'press', 'scroll', 'snapshot', 'screenshot', 'wait_for', 'close_tab', 'undo', 'failed']) used.add(`step_${a}`);
+  for (const r of ['back', 'value']) used.add(`undoDone_${r}`);
+  for (const r of ['nothing', 'press', 'click', 'closed', 'field_private', 'field_gone', 'moved', 'tab_gone', 'failed', 'irreversible']) used.add(`undo_${r}`);
   for (const k of used) assert.ok(en[k], `missing message ${k}`);
 });
 

@@ -6,6 +6,7 @@ import * as api from '../api.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el } from './dom.js';
+import { createHistorySection } from './history.js';
 import { state } from './state.js';
 import { haloMascotData } from '../mascot/draw.js';
 import { mascotLookOf } from '../mascot/look.js';
@@ -17,14 +18,16 @@ import { mascotLookOf } from '../mascot/look.js';
 export function createLendSection({ agent, thread, note, onAsk }) {
   const chips = el('div', { class: 'chips', hidden: '' });
   chips.hidden = true;
+  let ctl;
+  const history = createHistorySection({ agent, thread, note, getCtl: () => ctl });
   const button = el('button', { type: 'button', class: 'btn tool', id: 'lend' }, icon('tab'), t('lendTab'));
-  const ctl = (state.lendCtl = createLendController({
+  ctl = state.lendCtl = createLendController({
     agent: agent.name,
     api: { presence: (body) => api.postPresence(state.conn, body), result: (body) => api.postResult(state.conn, body) },
-    ui: { ask: askApproval, changed: paint },
+    ui: { ask: askApproval, changed: paint, journal: history.onChange },
     // The agent's small mascot, drawn in the halo of the lent tab near where it acts.
     mascot: haloMascotData(mascotLookOf(agent)) ?? undefined,
-  }));
+  });
   function paint() {
     const rows = ctl.ids().map((id) => {
       const info = ctl.info(id);
@@ -57,5 +60,5 @@ export function createLendSection({ agent, thread, note, onAsk }) {
     if (ctl.ids().includes(tab.id)) return;
     await ctl.lend(tab);
   });
-  return { chips, button, ctl };
+  return { chips, button, ctl, history: history.button };
 }

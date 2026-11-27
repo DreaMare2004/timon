@@ -14,13 +14,22 @@ export function createExecutor(deps) {
   const { now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = deps;
 
   const CAPTURE_MS = 3_000;
+  const { sleep = (ms) => new Promise((r) => setTimer(r, ms)) } = deps;
+  // A click returns before the page it triggers has started to load: look for the new address for a moment.
+  const SETTLE_POLLS = 6;
+  const SETTLE_MS = 150;
   // The journal never slows the agent down for long and never fails an action that worked.
-  async function journalStep({ tabId, action, args, ok, error, target, before, prev }) {
+  async function journalStep({ tabId, action, args, ok, error, target, before, prev, noCapture }) {
     if (!deps.journal) return;
     try {
-      const after = action === 'close_tab' ? null : await deps.getTab(tabId).catch(() => null);
+      let after = action === 'close_tab' ? null : await deps.getTab(tabId).catch(() => null);
+      for (let i = 0; action === 'click' && after && after.url === before && i < SETTLE_POLLS; i += 1) {
+        await sleep(SETTLE_MS);
+        after = await deps.getTab(tabId).catch(() => after);
+      }
       let thumb = null;
-      if (ok && SHOWN.has(action) && deps.cdp.thumb) {
+      // A step on a password, payment or hidden-context field is journaled without a capture: the page may show anything.
+      if (ok && !noCapture && SHOWN.has(action) && deps.cdp.thumb) {
         let timer;
         const late = new Promise((resolve) => { timer = setTimer(() => resolve(null), CAPTURE_MS); });
         thumb = await Promise.race([deps.cdp.thumb(tabId), late]).catch(() => null);
@@ -61,6 +70,7 @@ export function createExecutor(deps) {
     // What the journal will say about this step, learned before it changes the page.
     const target = {};
     let prev = null;
+    let noCapture = false;
     if (action === 'navigate') target.url = args.url;
     if (action === 'press') target.key = String(args.key);
     if (action === 'scroll') target.direction = String(args.direction ?? 'down');
@@ -71,6 +81,7 @@ export function createExecutor(deps) {
       const reason = sensitiveReason(flags);
       if (reason && !(await deps.approvals.check(here, { mustAsk: true, reason }))) return FAIL('denied');
       target.label = flags.label ?? '';
+      noCapture = !!reason;
       // The earlier value is remembered for "undo" only for a field that is not sensitive (the page script checks again).
       if (action === 'type' && !reason && deps.journal && deps.cdp.readField) prev = await deps.cdp.readField(tabId, args.ref);
     }
@@ -78,7 +89,7 @@ export function createExecutor(deps) {
     if (now() >= stopAt) return FAIL('expired');
     try {
       const data = await deps.cdp.act(tabId, action, args, { label: deps.label(), mascot: deps.mascot?.() });
-      await journalStep({ tabId, action, args, ok: true, target, before: tab.url, prev });
+      await journalStep({ tabId, action, args, ok: true, target, before: tab.url, prev, noCapture });
       return { ok: true, data };
     } catch (err) {
       const code = typeof err?.code === 'string' ? err.code : 'failed';

@@ -112,6 +112,7 @@ test('a stale ref is reported, and close_tab goes through the closer', async () 
 function withJournal(over = {}) {
   const recorded = [];
   let tabUrl = 'https://a.test/page';
+  let slept = 0;
   const s = setup(over);
   const approvals = createApprovals({ store: { get: async () => undefined, set: async () => {} }, ask: async () => 'once' });
   const exec = createExecutor({
@@ -122,7 +123,7 @@ function withJournal(over = {}) {
       thumb: async () => 'JPEG',
       act: async (id, a, args) => { if (a === 'navigate') tabUrl = args.url; if (over.fail) throw Object.assign(new Error('boom'), { code: 'navigation_failed' }); return { done: a }; },
     },
-    post: async () => {}, closeTab: async () => {}, journal: { record: (e) => recorded.push(e) },
+    post: async () => {}, closeTab: async () => {}, journal: { record: (e) => recorded.push(e) }, sleep: async () => { if (over.navigatesAfter !== undefined && (slept += 1) >= over.navigatesAfter) tabUrl = 'https://a.test/next'; },
   });
   return { exec, recorded, s };
 }
@@ -157,12 +158,13 @@ test('a sensitive field is approved, and its value is never read', async () => {
     now: () => 1000, isLent: () => true, getTab: async () => ({ url: 'https://a.test/p' }),
     approvals: createApprovals({ store: { get: async () => undefined, set: async () => {} }, ask: async () => 'once' }),
     label: () => 'x', journal,
-    cdp: { probe: async () => ({ found: true, sensitive: true }), readField: async () => { read = true; return { readable: true, value: 'x', key: 'k' }; }, act: async () => ({}) },
+    cdp: { probe: async () => ({ found: true, sensitive: true }), readField: async () => { read = true; return { readable: true, value: 'x', key: 'k' }; }, thumb: async () => 'JPEG', act: async () => ({}) },
     post: async () => {}, closeTab: async () => {},
   });
   await exec2.handle(cmd({ action: 'type', args: { ref: 'e1', text: 'pw' } }));
   assert.equal(read, false);
   assert.equal(recorded.at(-1).undo.kind, 'none');
+  assert.equal(recorded.at(-1).thumb, null, 'no capture of a page where a password was typed');
 });
 
 test('a failed action is journaled as failed, and a closed tab as not undoable', async () => {
@@ -173,4 +175,17 @@ test('a failed action is journaled as failed, and a closed tab as not undoable',
   const c = withJournal();
   await c.exec.handle(cmd({ action: 'close_tab' }));
   assert.deepEqual(c.recorded[0].undo, { kind: 'none', reason: 'closed' });
+});
+
+test('a click that starts a navigation is journaled with the new address once it shows, and can be undone by going back', async () => {
+  const { exec, recorded } = withJournal({ navigatesAfter: 2 });
+  await exec.handle(cmd({ action: 'click', args: { ref: 'e1' } }));
+  assert.equal(recorded[0].urlAfter, 'https://a.test/next');
+  assert.deepEqual(recorded[0].undo, { kind: 'back' });
+});
+
+test('a click that stays on the page is explained as not undoable', async () => {
+  const { exec, recorded } = withJournal();
+  await exec.handle(cmd({ action: 'click', args: { ref: 'e1' } }));
+  assert.deepEqual(recorded[0].undo, { kind: 'none', reason: 'click' });
 });

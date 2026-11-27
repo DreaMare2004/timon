@@ -16,6 +16,8 @@ export function endLend() {
   const ctl = state.lendCtl;
   state.lendCtl = null;
   ctl?.end().catch(() => {});
+  // The journal and its captures live only as long as the conversation on screen.
+  ctl?.forget?.();
 }
 
 // The live mascots of the view on screen: their timers stop when the view is replaced.
