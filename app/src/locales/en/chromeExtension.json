@@ -1,0 +1,41 @@
+{
+  "chromeExtension": {
+    "title": "Chrome extension",
+    "description": "Talk to your agents from the Chrome side panel. Authorize the extension once: this page gives it a token of its own, which you can revoke at any time.",
+    "authorize": {
+      "title": "Authorize the Chrome extension",
+      "notChrome": "This browser cannot reach the extension. Open this page in Chrome, or use a one-time code below.",
+      "idLabel": "Extension ID (32 letters, a to p)",
+      "nameLabel": "Name (optional)",
+      "namePlaceholder": "Chrome on my laptop",
+      "submit": "Authorize",
+      "working": "Authorizing…",
+      "success": "The extension is authorized.",
+      "errors": {
+        "invalid_id": "An extension ID is 32 letters from a to p.",
+        "unavailable": "This browser cannot message extensions. Open this page in Chrome, or use a one-time code.",
+        "no_extension": "The extension did not answer. Check its ID, that it is installed and enabled, then try again.",
+        "rejected": "The extension refused the pairing. Check that it comes from this Timon.",
+        "request": "Timon could not authorize the extension. Try again."
+      }
+    },
+    "code": {
+      "title": "One-time code",
+      "hint": "If the button above does not work, generate a code and type it in the extension. It is valid 5 minutes and works once.",
+      "generate": "Generate a code",
+      "error": "The code could not be generated. At most 5 can wait at a time.",
+      "expires": "Expires {date}"
+    },
+    "list": {
+      "title": "Paired extensions",
+      "empty": "No extension is paired.",
+      "loadError": "The paired extensions could not be loaded.",
+      "extensionId": "ID {id}",
+      "lastSeen": "Last activity {date}",
+      "neverSeen": "No activity yet",
+      "revoke": "Revoke",
+      "revoked": "Extension revoked.",
+      "revokeError": "The extension could not be revoked."
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "chromeExtension": {
+    "title": "Extension Chrome",
+    "description": "Parlez à vos agents depuis le panneau latéral de Chrome. Autorisez l'extension une fois : cette page lui remet un jeton qui lui est propre, que vous pouvez révoquer à tout moment.",
+    "authorize": {
+      "title": "Autoriser l'extension Chrome",
+      "notChrome": "Ce navigateur ne peut pas joindre l'extension. Ouvrez cette page dans Chrome, ou utilisez un code à usage unique ci-dessous.",
+      "idLabel": "Identifiant de l'extension (32 lettres, de a à p)",
+      "nameLabel": "Nom (facultatif)",
+      "namePlaceholder": "Chrome sur mon portable",
+      "submit": "Autoriser",
+      "working": "Autorisation…",
+      "success": "L'extension est autorisée.",
+      "errors": {
+        "invalid_id": "Un identifiant d'extension compte 32 lettres de a à p.",
+        "unavailable": "Ce navigateur ne peut pas écrire aux extensions. Ouvrez cette page dans Chrome, ou utilisez un code à usage unique.",
+        "no_extension": "L'extension n'a pas répondu. Vérifiez son identifiant, qu'elle est installée et activée, puis réessayez.",
+        "rejected": "L'extension a refusé l'appairage. Vérifiez qu'elle vient de ce Timon.",
+        "request": "Timon n'a pas pu autoriser l'extension. Réessayez."
+      }
+    },
+    "code": {
+      "title": "Code à usage unique",
+      "hint": "Si le bouton ci-dessus ne marche pas, générez un code et saisissez-le dans l'extension. Il est valable 5 minutes et ne sert qu'une fois.",
+      "generate": "Générer un code",
+      "error": "Le code n'a pas pu être généré. Au plus 5 peuvent attendre en même temps.",
+      "expires": "Expire le {date}"
+    },
+    "list": {
+      "title": "Extensions appairées",
+      "empty": "Aucune extension n'est appairée.",
+      "loadError": "Les extensions appairées n'ont pas pu être chargées.",
+      "extensionId": "ID {id}",
+      "lastSeen": "Dernière activité {date}",
+      "neverSeen": "Aucune activité pour l'instant",
+      "revoke": "Révoquer",
+      "revoked": "Extension révoquée.",
+      "revokeError": "L'extension n'a pas pu être révoquée."
+    }
+  }
+}
