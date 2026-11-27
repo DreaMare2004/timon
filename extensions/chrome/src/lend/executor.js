@@ -1,15 +1,40 @@
 // One command from the daemon, from the arrival to the answer. Every guard lives here, in this order:
 // deadline, vocabulary, lent tab, page type, site approval, sensitive field. All collaborators are injected.
+import { SHOWN } from './journal.js';
 import { ACTIONS, COMMAND_MARGIN_MS, isOAuthUrl, sensitiveReason, siteOf } from './policy.js';
 
 const FAIL = (error, message) => ({ ok: false, error, ...(message ? { message } : {}) });
 
 /**
  * deps: now, isLent(tabId), getTab(tabId) -> { url } | throws, approvals, cdp { probe, act }, post(result),
- *       label(): "<agent> uses this tab", mascot?(): the agent's small mascot as data (halo), setTimer/clearTimer.
+ *       label(): "<agent> uses this tab", mascot?(): the agent's small mascot as data (halo), setTimer/clearTimer,
+ *       journal?: { record(entry) } (what was done, for the history and its undo).
  */
 export function createExecutor(deps) {
   const { now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = deps;
+
+  const CAPTURE_MS = 3_000;
+  // The journal never slows the agent down for long and never fails an action that worked.
+  async function journalStep({ tabId, action, args, ok, error, target, before, prev }) {
+    if (!deps.journal) return;
+    try {
+      const after = action === 'close_tab' ? null : await deps.getTab(tabId).catch(() => null);
+      let thumb = null;
+      if (ok && SHOWN.has(action) && deps.cdp.thumb) {
+        let timer;
+        const late = new Promise((resolve) => { timer = setTimer(() => resolve(null), CAPTURE_MS); });
+        thumb = await Promise.race([deps.cdp.thumb(tabId), late]).catch(() => null);
+        clearTimer(timer);
+      }
+      const urlAfter = after?.url ?? before;
+      let undo;
+      if (action === 'navigate' || (action === 'click' && siteOf(urlAfter) && urlAfter !== before)) undo = { kind: 'back' };
+      else if (action === 'type') undo = prev?.readable ? { kind: 'value', key: prev.key, value: prev.value } : { kind: 'none', reason: prev?.found === false ? 'field_gone' : 'field_private' };
+      else if (action === 'close_tab') undo = { kind: 'none', reason: 'closed' };
+      else if (action === 'click' || action === 'press') undo = { kind: 'none', reason: action };
+      deps.journal.record({ tab: tabId, action, ok, error, target, urlBefore: before, urlAfter, thumb, undo });
+    } catch { /* a journal that fails must not fail the action */ }
+  }
 
   async function guarded(command, stopAt) {
     const { tab: tabId, action, args = {} } = command;
@@ -30,20 +55,35 @@ export function createExecutor(deps) {
     }
     if (action === 'close_tab') {
       await deps.closeTab(tabId);
+      await journalStep({ tabId, action, args, ok: true, target: {}, before: tab.url });
       return { ok: true, data: { closed: true } };
     }
+    // What the journal will say about this step, learned before it changes the page.
+    const target = {};
+    let prev = null;
+    if (action === 'navigate') target.url = args.url;
+    if (action === 'press') target.key = String(args.key);
+    if (action === 'scroll') target.direction = String(args.direction ?? 'down');
+    if (action === 'type' && typeof args.text === 'string') target.chars = args.text.length;
     if ((action === 'click' || action === 'type') && typeof args.ref === 'string') {
       const flags = await deps.cdp.probe(tabId, args.ref);
       if (!flags?.found) return FAIL('stale_ref', 'That element is gone: take a new snapshot.');
       const reason = sensitiveReason(flags);
       if (reason && !(await deps.approvals.check(here, { mustAsk: true, reason }))) return FAIL('denied');
+      target.label = flags.label ?? '';
+      // The earlier value is remembered for "undo" only for a field that is not sensitive (the page script checks again).
+      if (action === 'type' && !reason && deps.journal && deps.cdp.readField) prev = await deps.cdp.readField(tabId, args.ref);
     }
     // Approvals can take a minute: the deadline is checked again right before acting.
     if (now() >= stopAt) return FAIL('expired');
     try {
-      return { ok: true, data: await deps.cdp.act(tabId, action, args, { label: deps.label(), mascot: deps.mascot?.() }) };
+      const data = await deps.cdp.act(tabId, action, args, { label: deps.label(), mascot: deps.mascot?.() });
+      await journalStep({ tabId, action, args, ok: true, target, before: tab.url, prev });
+      return { ok: true, data };
     } catch (err) {
-      return FAIL(typeof err?.code === 'string' ? err.code : 'failed', String(err?.message ?? err).slice(0, 200));
+      const code = typeof err?.code === 'string' ? err.code : 'failed';
+      await journalStep({ tabId, action, args, ok: false, error: code, target, before: tab.url });
+      return FAIL(code, String(err?.message ?? err).slice(0, 200));
     }
   }
 
