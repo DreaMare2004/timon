@@ -2,6 +2,7 @@ import { loadConnection, saveConnection, clearConnection, CONNECTION_KEY } from 
 import { DEFAULT_BASE_URL, normalizeBaseUrl } from './pairing.js';
 import { parseMention, suggestAgents } from './mention.js';
 import * as api from './api.js';
+import { errorLabel } from './api.js';
 import { captureActiveTab } from './capture.js';
 import { domainOf } from './page.js';
 import { createLendController } from './lend/controller.js';
@@ -214,6 +215,14 @@ function renderThread(agent, agents, conversation, initialText = '') {
     return node;
   };
   const note = (text) => thread.append(el('div', { class: 'notice error' }, text));
+  // The generic error, then the daemon's reason under it (text nodes only, never HTML).
+  const noteSendFailure = (err) => {
+    const known = errorLabel(err.code);
+    const reason = known ? t(known) : err.detail;
+    const box = el('div', { class: 'notice error' }, t('sendFailed'));
+    if (reason) box.append(el('div', { class: 'reason' }, reason));
+    thread.append(box);
+  };
 
   input.addEventListener('input', () => {
     const matches = suggestAgents(input.value, agents);
@@ -249,9 +258,11 @@ function renderThread(agent, agents, conversation, initialText = '') {
     let live = '';
     const paint = () => { reply.textContent = done && live ? `${done}\n\n${live}` : done || live; thread.scrollTop = thread.scrollHeight; };
     abort = new AbortController();
+    let delivered = false;
     try {
       const sentAt = Date.now();
       const sent = await api.sendMessage(conn, { agent: agent.name, text, conversation: conversationId, pageContext: attached ?? undefined });
+      delivered = true;
       conversationId = sent.mission;
       ctl.setMission(conversationId);
       if (sent.pageTruncated) note(t('pageTruncated'));
@@ -266,6 +277,8 @@ function renderThread(agent, agents, conversation, initialText = '') {
       if (err?.name === 'AbortError') return;
       if (err?.kind === 'unauthorized') return renderFailure(err);
       if (err?.kind === 'gone') { conversationId = undefined; return note(t('conversationGone')); }
+      if (!delivered && !input.value) input.value = text; // nothing left: keep the message to retry
+      if (!delivered && err?.kind === 'http') return noteSendFailure(err);
       note(err?.kind === 'unreachable' ? t('daemonUnreachable') : reply.textContent ? t('replyFailed') : t('sendFailed'));
     } finally {
       ctl.endTurn();

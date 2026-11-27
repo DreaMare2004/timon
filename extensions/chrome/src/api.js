@@ -15,13 +15,35 @@ import { createSseParser, interpretStreamEvent } from './sse.js';
 const BASE = '/api/chrome-extension';
 
 export class ApiError extends Error {
-  constructor(kind, status, code) {
+  constructor(kind, status, code, detail) {
     super(kind);
+    // The daemon's own readable reason (params.detail or message), when the body carried one.
+    this.detail = detail;
     // 'unreachable' | 'unauthorized' (token refused: re-pair) | 'gone' (conversation deleted) | 'http'
     this.kind = kind;
     this.status = status;
     this.code = code;
   }
+}
+
+const ERROR_LABELS = {
+  spawn_not_allowed: 'errSpawnNotAllowed',
+  mission_not_found: 'errMissionNotFound',
+  conversation_start_failed: 'errConversationStartFailed',
+  unauthorized: 'errUnauthorized',
+};
+
+/** The locale key of a known daemon error code, or undefined (the daemon's own text is shown then). */
+export const errorLabel = (code) => (typeof code === 'string' && Object.hasOwn(ERROR_LABELS, code) ? ERROR_LABELS[code] : undefined);
+
+const MAX_DETAIL = 300;
+
+/** The daemon's human-readable reason from an error body: params.detail first, then message. Plain text, truncated. */
+export function readableDetail(body) {
+  const raw = [body?.params?.detail, body?.message].find((v) => typeof v === 'string' && v.trim());
+  if (!raw) return undefined;
+  const text = raw.replace(/\s+/g, ' ').trim();
+  return text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL - 1)}…` : text;
 }
 
 async function call(conn, path, { method = 'GET', body, signal } = {}) {
@@ -41,11 +63,13 @@ async function call(conn, path, { method = 'GET', body, signal } = {}) {
     throw new ApiError('unreachable');
   }
   if (res.ok) return res;
-  const code = (await res.json().catch(() => null))?.error;
+  const parsed = await res.json().catch(() => null);
+  const code = typeof parsed?.error === 'string' ? parsed.error : typeof parsed?.code === 'string' ? parsed.code : undefined;
+  const detail = readableDetail(parsed);
   // A 403 with a code is a refusal of the action (spawn_not_allowed…), not of the token.
-  if (res.status === 401 || (res.status === 403 && !code)) throw new ApiError('unauthorized', res.status, code);
-  if (res.status === 404 && code === 'mission_not_found') throw new ApiError('gone', 404, code);
-  throw new ApiError('http', res.status, code);
+  if (res.status === 401 || (res.status === 403 && !code)) throw new ApiError('unauthorized', res.status, code, detail);
+  if (res.status === 404 && code === 'mission_not_found') throw new ApiError('gone', 404, code, detail);
+  throw new ApiError('http', res.status, code, detail);
 }
 
 export async function pair(baseUrl, code, name = 'Chrome') {
