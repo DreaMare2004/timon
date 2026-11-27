@@ -107,6 +107,17 @@ export function endLease(missionId: string): void {
   failPending(missionId, null, 'revoked', 'The lease ended.');
 }
 
+/**
+ * What a conversation event does to its lease. `mission_complete` fires whenever the agent's process
+ * exits (idle, crash, end of a turn on a one-shot backend), and the next message resumes the same
+ * conversation: ending the lease there would drop the tabs between two turns. Only an explicit stop
+ * ends it; otherwise the lease lives on until a revocation, a closed tab, or 75 s without presence
+ * (the side panel closed), which is what really says the person is gone.
+ */
+export function onConversationEvent(ev: { kind: string; missionId?: string; status?: string }): void {
+  if (ev.kind === 'mission_complete' && ev.missionId && ev.status === 'terminated') endLease(ev.missionId);
+}
+
 /** A revoked extension token ends every lease it held. */
 export function endTokenLeases(tokenId: string): void {
   for (const [missionId, lease] of [...leases]) if (lease.tokenId === tokenId) endLease(missionId);
