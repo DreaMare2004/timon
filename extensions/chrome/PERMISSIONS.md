@@ -6,6 +6,13 @@ Every entry of `permissions` in `manifest.json` is listed here with what breaks 
 The extension holds no standing access to websites: `host_permissions` is the loopback daemon only, and
 `optional_host_permissions` is asked per origin, on a click. It declares no content script.
 
+## Microphone (no manifest permission)
+Dictation uses the browser's speech recognition, which asks Chrome for the microphone through its normal prompt:
+no entry in `permissions` is needed. The prompt may not appear inside the side panel, so on a refusal the panel
+opens `src/mic.html`, a page whose only job is to show it (the stream is opened and closed at once, nothing is
+recorded). Chrome may send the audio to its own speech service; that is why dictation asks the person first and
+has an off switch. Reading aloud needs no permission: it plays audio the local daemon returns.
+
 ## `sidePanel`
 Shows the conversation beside the page. Without it there is no interface.
 
