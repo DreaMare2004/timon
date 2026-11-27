@@ -1,4 +1,5 @@
 import { parseExternalPairing, canReplaceConnection } from './pairing.js';
+import { pendingClipOf, PENDING_KEY } from './clips.js';
 import { saveConnection, clearConnection, loadConnection } from './config.js';
 
 // Clicking the toolbar icon opens the side panel.
@@ -60,4 +61,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.storage.session.set({ 'timon.daemonStatus': message.status });
   }
   return false;
+});
+
+// "Keep this" in the page's context menu: the panel opens on the form, with the page and what was selected.
+const KEEP_MENU = 'timon-keep';
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: KEEP_MENU, title: chrome.i18n.getMessage('keepMenu'), contexts: ['page', 'selection'] }, () => void chrome.runtime.lastError);
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== KEEP_MENU || !tab?.id) return;
+  // Open first: the panel may only be opened while the click still counts as the person's gesture.
+  chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+  const pending = pendingClipOf(info, tab);
+  if (pending) chrome.storage.session.set({ [PENDING_KEY]: pending }).catch(() => {});
 });

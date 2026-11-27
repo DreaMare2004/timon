@@ -8,6 +8,9 @@
 //   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
 //   POST /api/chrome-extension/tabs/presence { mission_id, tabs: [{ tab_id, url, title }] }  (the tabs lent to a conversation)
 //   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
+//   POST /api/chrome-extension/clips         { title, url, excerpt?, note?, project? }       -> { clip }   (keep a page)
+//   GET  /api/chrome-extension/clips?q=&project=&limit=                                       -> { clips: [{ id, title, url, excerpt, note, project, created_at }] }
+//   DELETE /api/chrome-extension/clips/<id>                                                   -> { ok }
 // Authenticated calls send "Authorization: Bearer <token>".
 
 import { createSseParser, interpretStreamEvent, phaseOfFrame } from './sse.js';
@@ -176,6 +179,26 @@ export async function streamMission(conn, mission, { onDelta, onText, onCommand,
   }
   if (failure) throw failure;
 }
+
+/** Keeps a page (see clips.js buildClip for the body); resolves to the stored clip. */
+export async function addClip(conn, body) {
+  const data = await (await call(conn, '/clips', { method: 'POST', body })).json();
+  if (typeof data?.clip?.id !== 'string') throw new ApiError('http', 200);
+  return data.clip;
+}
+
+/** What was kept, newest first; `query` keeps the clips where every word appears (best matches first). */
+export async function listClips(conn, { query, project, limit } = {}) {
+  const params = new URLSearchParams();
+  if (query?.trim()) params.set('q', query.trim());
+  if (project) params.set('project', project);
+  if (limit) params.set('limit', String(limit));
+  const suffix = params.size ? `?${params}` : '';
+  const data = await (await call(conn, `/clips${suffix}`)).json();
+  return Array.isArray(data?.clips) ? data.clips : [];
+}
+
+export const deleteClip = (conn, id) => call(conn, `/clips/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export const postPresence = (conn, body) => call(conn, '/tabs/presence', { method: 'POST', body });
 export const postResult = (conn, body) => call(conn, '/tabs/result', { method: 'POST', body });

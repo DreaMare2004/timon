@@ -43,3 +43,8 @@ the card waits in the panel, and silence is a refusal after 100 s.
 ## `downloads`
 A download started right after an agent's action is paused and always asked about; it is resumed or cancelled
 by the person's answer. Without it a lent tab could start a download unnoticed.
+
+## `contextMenus`
+Adds one entry, "Keep this in Timon", to the right-click menu of a web page. It opens the panel on the form that
+keeps the page (address, title, what was selected); nothing is read or sent until the person presses "Keep".
+Without it the same form opens from the panel's "Kept pages" view.
