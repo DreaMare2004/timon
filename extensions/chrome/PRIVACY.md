@@ -1,0 +1,21 @@
+# Privacy
+
+Timon for Chrome sends nothing to any server of ours, or to anyone but the Timon daemon running on your own
+machine (loopback address). There is no analytics, no telemetry, no remote code and no third-party request.
+
+## What is stored
+
+- The pairing token and the daemon address, in `chrome.storage.local`, on this machine. "Sign out" removes
+  them; revoking the pairing in Timon (Settings, Chrome extension) invalidates the token at once.
+- Your site decisions ("always" / "refuse" per origin) for lent tabs, in the same storage.
+
+## What is read from a page
+
+- Only when you click "Attach this page": the URL (without credentials or fragment), the title, and the
+  selection or the visible text, cut at 50 KB. Password and payment fields and any form value are never
+  read. You see the attachment and can remove it before sending. It goes to your local daemon, and from
+  there to the agent backend you chose for that agent, as any message you write would.
+- Only for a tab you lend to an agent: its content, screenshots and the actions the agent asks for, for as
+  long as you keep the tab lent, after the prompts described in `PERMISSIONS.md`.
+
+The extension has no content script and no standing access to websites.
