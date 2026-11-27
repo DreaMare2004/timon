@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "image_refused": "L'image a été refusée ({reason}).",
     "mission_fence_refused": "Timon a refusé de lancer cette mission : l'isolation des missions est réglée sur obligatoire, et cette machine ne peut pas la clôturer. Changez le mode dans les réglages de sécurité, ou corrigez ce que signale le diagnostic.",
     "mission_fence_blocked": "Timon n’a pas lancé cette mission : la clôture des missions ({mechanism}) ne la laisse pas {access, select, read {lire} other {écrire dans}} {path}, dont sa CLI a besoin. Voir l’isolation des missions dans les réglages de sécurité.",
     "extra_dir_refused": "Timon ne peut pas ouvrir {path} à un agent : le dossier est absent, trop large (un dossier personnel ou un disque entier), ou contient le home Timon ou des identifiants.",
