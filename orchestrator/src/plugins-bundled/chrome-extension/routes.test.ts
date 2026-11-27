@@ -355,3 +355,16 @@ test('conversations: without an agent, the recent ones of every visible agent, n
   assert.equal((await call('GET', '/api/chrome-extension/conversations?limit=31', { bearer: token, origin: EXT_ORIGIN })).status, 400);
   assert.equal((await call('GET', '/api/chrome-extension/conversations?agent=no-such-agent', { bearer: token, origin: EXT_ORIGIN })).status, 404);
 });
+
+test('projects: each one carries its pole (workspace), or null when it has none', async () => {
+  const { createProject } = await import('../../projects.js');
+  dbApi.insertWorkspace({ slug: 'clients', name: 'Clients', color: '#112233', lead_agent: null });
+  createProject('pole-in', { name: 'In', workspace: 'Clients' });
+  createProject('pole-out', { name: 'Out' });
+  const { token } = await authorize(robin);
+  const res = await call('GET', '/api/chrome-extension/projects', { bearer: token, origin: EXT_ORIGIN });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  const projects = res.json.projects as Array<{ slug: string; name: string; color: string; workspace: { slug: string; name: string; color: string } | null }>;
+  assert.deepEqual(projects.find((p) => p.slug === 'pole-in')?.workspace, { slug: 'clients', name: 'Clients', color: '#112233' });
+  assert.equal(projects.find((p) => p.slug === 'pole-out')?.workspace, null);
+});
