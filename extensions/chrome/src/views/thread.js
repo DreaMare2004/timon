@@ -15,6 +15,7 @@ import { avatar, liveAvatar, header, island, notice, renderFailure } from './fra
 import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
+import { createCompareSection, tableExports } from './compare.js';
 
 const clock = (at) => new Intl.DateTimeFormat(chrome.i18n.getUILanguage(), { hour: '2-digit', minute: '2-digit' }).format(at);
 
@@ -51,6 +52,8 @@ export function renderThread(agent, agents, conversation, initialText = '') {
       attach.disabled = false;
     }
   });
+  // Several tabs read for a comparison: sent with the next message, instead of the single page.
+  let compared = null;
   const note = (text) => { thread.append(notice(text, 'error')); scrollDown(); };
   // What the agent is doing, shown by its mascot and a line under its name: thinking, writing, working, acting in
   // the lent tab, waiting for the person (an approval card is open), done. `idle` shows nothing.
@@ -75,6 +78,12 @@ export function renderThread(agent, agents, conversation, initialText = '') {
   };
   const { chips: lent, button: lendBtn, ctl } = createLendSection({ agent, thread, note, onAsk: (open) => { asking = open; showPhase(); } });
   if (conversationId) ctl.setMission(conversationId);
+  const { button: compareBtn, panel: comparePanel } = createCompareSection({ note, send: (pages) => {
+    compared = pages;
+    // The person's own words, when they typed some, are the instruction; else the default comparison.
+    if (!input.value.trim()) input.value = t('compareDefaultPrompt');
+    form.requestSubmit();
+  } });
   const empty = el('div', { class: 'empty' }, liveAvatar(agent, 'lg', { live: true }).node, el('div', { class: 'title' }, agent.name), el('div', {}, t('emptyThread', agent.name)));
   thread.append(empty);
   input.value = initialText;
@@ -159,7 +168,10 @@ export function renderThread(agent, agents, conversation, initialText = '') {
       ctl.endTurn();
       reply.msg.classList.remove('streaming');
       if (!text) reply.turn.remove();
-      else if (!reply.stack.querySelector('.stamp')) reply.stack.append(el('span', { class: 'stamp' }, clock(Date.now())));
+      else {
+        if (!reply.stack.querySelector('.stamp')) reply.stack.append(el('span', { class: 'stamp' }, clock(Date.now())));
+        reply.stack.append(...tableExports(text));
+      }
       sendBtn.disabled = false;
     }
   }
@@ -177,10 +189,11 @@ export function renderThread(agent, agents, conversation, initialText = '') {
     if (!text) return;
     input.value = '';
     sendBtn.disabled = true;
-    const attached = page;
-    page = null;
-    showChip();
-    bubble('user', text, attached && (attached.title || domainOf(attached.url)), Date.now());
+    const attached = compared ?? page;
+    const comparing = compared !== null;
+    compared = null;
+    if (!comparing) { page = null; showChip(); }
+    bubble('user', text, comparing ? t('comparedTabs', String(attached.length)) : attached && (attached.title || domainOf(attached.url)), Date.now());
     const reply = startReply();
     const sentAt = Date.now();
     let sent;
@@ -189,7 +202,7 @@ export function renderThread(agent, agents, conversation, initialText = '') {
     } catch (err) {
       // Nothing was delivered: give back the text and the attached page, to retry.
       if (!input.value) input.value = text;
-      if (attached && !page) { page = attached; showChip(); }
+      if (attached && !comparing && !page) { page = attached; showChip(); }
       ctl.endTurn();
       reply.turn.remove();
       sendBtn.disabled = false;
@@ -203,7 +216,7 @@ export function renderThread(agent, agents, conversation, initialText = '') {
     ctl.setMission(conversationId);
     if (sent.pageTruncated) note(t('pageTruncated'));
     await follow(sentAt - 2000, reply);
-  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn), sendBtn));
+  } }, suggest, el('div', { class: 'chips' }, chip), comparePanel, lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, compareBtn, lendBtn), sendBtn));
 
   const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: renderHome }, icon('back'));
   // The agent's earlier conversations, one click away; the latest one is what opening the agent already shows.
@@ -241,7 +254,10 @@ export function renderThread(agent, agents, conversation, initialText = '') {
   async function loadHistory() {
     try {
       const messages = await api.getHistory(state.conn, conversationId);
-      for (const m of messages) bubble(m.role === 'user' ? 'user' : 'agent', m.text, m.page_attached ? t('pageAttachedEarlier') : '');
+      for (const m of messages) {
+        const turn = bubble(m.role === 'user' ? 'user' : 'agent', m.text, m.page_attached ? t('pageAttachedEarlier') : '');
+        if (m.role !== 'user') turn.stack.append(...tableExports(m.text));
+      }
     } catch (err) {
       if (err?.kind === 'unauthorized') return renderFailure(err);
       if (err?.kind === 'gone') { conversationId = undefined; forget(); return note(t('conversationGone')); }

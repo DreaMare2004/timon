@@ -10,7 +10,10 @@
 //     loopback port, a throwaway TIMON_HOME, one person, one agent, one pairing code);
 //  3. opens the side panel as a tab and pairs it with the code, then checks GET /me, the projects and the agents;
 //  4. serves a local page, attaches it from the panel and checks the `page_context` the panel would send
-//     (the message call is intercepted in the panel: no real agent is started).
+//     (the message call is intercepted in the panel: no real agent is started);
+//  5. opens three product pages, compares them from the picker and checks the `page_context` ARRAY sent, then
+//     draws a table answer and checks its scroll box and exports. With E2E_CAPTURE_DIR set, takes screenshots
+//     of the picker and of the table there (a folder outside the repository).
 // Everything it starts (browser, daemon, page server) is stopped and its folders removed, even on failure.
 //
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only), for an environment that sandboxes Chrome itself.
@@ -19,7 +22,7 @@
 // it at a personal profile: the profile is a fresh temporary folder. Step 2 onward needs the orchestrator's
 // node_modules (tsx); without them only step 1 runs.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -33,6 +36,8 @@ const extension = resolve(import.meta.dirname, "..");
 const orchestrator = resolve(extension, "..", "..", "orchestrator");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
+const captureDir = process.env.E2E_CAPTURE_DIR;
+if (captureDir) mkdirSync(captureDir, { recursive: true });
 const step = (msg) => console.log(`ok: ${msg}`);
 function check(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -87,6 +92,12 @@ async function attach(wsUrl) {
   });
   cleanups.push(async () => ws.close());
   return {
+    /** A PNG of the page at the given CSS size, written to `file`. */
+    async shot(file, width = 380, height = 760) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false });
+      const out = await send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(file, Buffer.from(out.data, "base64"));
+    },
     /** Evaluates an expression in the page (promises awaited) and returns its JSON value. */
     async eval(expression) {
       const out = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
@@ -205,6 +216,61 @@ try {
     check(ctx.text?.includes(marker) && ctx.text.includes("Hello"), "page_context lacks the page text");
     check(!JSON.stringify(ctx).includes("hunter2-secret") && !ctx.text.includes("script-body"), "page_context leaks a password value or a script");
     step(`page attached: page_context { url: ${ctx.url}, title: "${ctx.title}", ${ctx.text.length} chars, truncated: ${ctx.truncated} }; password field and script left out`);
+
+    // 5. compare three tabs
+    const offers = [["Alpha plan", "19 EUR per month, 5 seats, email support"], ["Beta plan", "29 EUR per month, 20 seats, phone support"], ["Gamma plan", "9 EUR per month, 1 seat, community support"]];
+    const offerServer = createServer((req, res) => {
+      const [name, detail] = offers[Number(req.url.slice(1))] ?? ["?", "?"];
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      res.end(`<!doctype html><title>${name}</title><h1>${name}</h1><p>${detail}</p><input type="password" value="hunter2-secret">`);
+    });
+    await new Promise((r) => offerServer.listen(0, "127.0.0.1", r));
+    cleanups.push(async () => offerServer.close());
+    const offerBase = `http://127.0.0.1:${offerServer.address().port}`;
+    for (let i = 0; i < offers.length; i += 1) {
+      const tab = await openTab(`${offerBase}/${i}`);
+      await until(`offer ${i} to load`, async () => (await targets()).some((t) => t.id === tab.id && t.title === offers[i][0]));
+    }
+    // A fresh thread: the picker lives in the composer.
+    await panel.eval("document.querySelector('#compare').click()");
+    await until("the tab picker", () => panel.eval("document.querySelectorAll('.compare-row').length >= 3"));
+    await panel.eval(`(() => {
+      for (const row of document.querySelectorAll('.compare-row')) row.querySelector('input').checked = row.textContent.includes('127.0.0.1') && /plan/.test(row.textContent);
+    })()`);
+    if (captureDir) await panel.shot(join(captureDir, "o-picker.png"));
+    await panel.eval("window.__sent.length = 0");
+    await panel.eval("document.querySelector('.compare-actions .primary').click()");
+    const compared = await until("the comparison message", () => panel.eval("window.__sent[0] ?? null"), 20_000).catch(async (e) => {
+      throw new Error(`${e.message}; panel says: ${await panel.eval("document.body.innerText")}`);
+    });
+    const pages = compared.page_context;
+    check(Array.isArray(pages) && pages.length === 3, `page_context is not an array of three: ${JSON.stringify(compared).slice(0, 300)}`);
+    check(pages.every((p, i) => p.url === `${offerBase}/${i}` && p.title === offers[i][0] && p.text.includes(offers[i][1])), "an offer's text is missing or out of order");
+    check(!JSON.stringify(pages).includes("hunter2-secret"), "a password value left the page");
+    check(/Markdown/.test(compared.message), `no comparison instruction: ${compared.message}`);
+    step(`compared ${pages.length} tabs: page_context is an array (${pages.map((p) => p.title).join(", ")}), instruction sent, password left out`);
+
+    // The answer: a table in a scroll box, with its exports. Drawn the way an agent reply is.
+    const shape = await panel.eval(`(async () => {
+      const { renderMarkdown } = await import('./markdown.js');
+      const { tableExports } = await import('./views/compare.js');
+      const answer = '| Criterion | Alpha plan | Beta plan | Gamma plan |\\n|---|---|---|---|\\n| Price | 19 EUR per month | 29 EUR per month | 9 EUR per month |\\n| Seats | 5 | 20 | 1 |\\n| Support | Email | Phone | Community |\\n\\n**Pick Alpha** for a small team.';
+      const msg = document.createElement('div');
+      msg.className = 'msg md';
+      msg.append(...renderMarkdown(answer));
+      const stack = document.createElement('div');
+      stack.className = 'stack';
+      stack.append(msg, ...tableExports(answer));
+      const thread = document.querySelector('.thread');
+      thread.append(stack);
+      thread.scrollTop = thread.scrollHeight;
+      const wrap = msg.querySelector('.md-table');
+      return { exports: stack.querySelectorAll('.exports button').length, scrolls: wrap.scrollWidth > wrap.clientWidth, panelOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+    })()`);
+    check(shape.exports === 2, `export buttons: ${JSON.stringify(shape)}`);
+    check(shape.scrolls && !shape.panelOverflow, `the table must scroll inside its box without widening the panel: ${JSON.stringify(shape)}`);
+    if (captureDir) await panel.shot(join(captureDir, "o-table.png"));
+    step("table answer drawn in a scroll box (panel not widened), Markdown and CSV exports offered");
   }
 } catch (err) {
   failed = true;

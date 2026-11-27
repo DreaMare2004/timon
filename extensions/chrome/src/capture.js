@@ -20,6 +20,11 @@ async function run(c, tabId) {
  */
 export async function captureActiveTab(c = chrome) {
   const [tab] = await c.tabs.query({ active: true, lastFocusedWindow: true });
+  return captureTab(tab, c);
+}
+
+/** Same as captureActiveTab for a given tab ({ id, url }); `maxBytes` bounds the text kept (several tabs share a budget). */
+export async function captureTab(tab, c = chrome, { maxBytes, asked = false } = {}) {
   if (!tab?.id) return { ok: false, reason: 'failed' };
   const kind = classifyTabUrl(tab.url);
   if (!kind.ok) return { ok: false, reason: kind.reason };
@@ -28,7 +33,8 @@ export async function captureActiveTab(c = chrome) {
   try {
     raw = await run(c, tab.id);
   } catch {
-    const granted = await c.permissions.request({ origins: [`${kind.origin}/*`] }).catch(() => false);
+    // `asked`: the caller already put the question for this tab's origin, so it is not asked twice.
+    const granted = asked ? false : await c.permissions.request({ origins: [`${kind.origin}/*`] }).catch(() => false);
     if (!granted) return { ok: false, reason: 'denied' };
     try {
       raw = await run(c, tab.id);
@@ -39,6 +45,6 @@ export async function captureActiveTab(c = chrome) {
   if (!raw) return { ok: false, reason: 'failed' };
   // The tab may have navigated since the query: judge the address that was actually read.
   if (!classifyTabUrl(raw.url).ok) return { ok: false, reason: 'forbidden' };
-  const context = buildPageContext(raw);
+  const context = buildPageContext(raw, maxBytes);
   return context ? { ok: true, context } : { ok: false, reason: 'empty' };
 }

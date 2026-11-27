@@ -1,7 +1,7 @@
 // A small, safe subset of Markdown for the agents' answers: headings, paragraphs, bold, italic, inline code,
 // fenced code, lists, quotes and http(s) links. It parses to plain data; the panel turns that data into DOM
 // nodes with createElement and text nodes, so an answer can never inject markup (no innerHTML anywhere).
-// Anything it does not know (tables, images, raw HTML) stays visible as the text it is.
+// Tables are drawn as a scrollable table. Anything it does not know (images, raw HTML) stays visible as the text it is.
 
 /** An http(s) address, or null: a `javascript:` or `data:` link is shown as plain text. */
 export const safeHref = (value) => {
@@ -40,11 +40,30 @@ const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const BULLET = /^\s*[-*+]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
 const QUOTE = /^\s*>\s?(.*)$/;
+const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+/** Cells of one table row: the edge pipes dropped, `\|` kept inside a cell, `<br>` read as a line break. */
+export function splitRow(line) {
+  const cells = [];
+  let cur = '';
+  const body = line.trim();
+  for (let i = 0; i < body.length; i += 1) {
+    if (body[i] === '\\' && body[i + 1] === '|') { cur += '|'; i += 1; } else if (body[i] === '|') { cells.push(cur); cur = ''; } else cur += body[i];
+  }
+  cells.push(cur);
+  if (body.startsWith('|')) cells.shift();
+  if (body.endsWith('|') && !body.endsWith('\\|') && cells.length) cells.pop();
+  return cells.map((c) => c.trim().replace(/<br\s*\/?>/gi, '\n'));
+}
+
+// A table starts at a header row that has a pipe, followed by a separator row (---|---).
+const isTableStart = (lines, i) => lines[i].includes('|') && i + 1 < lines.length && lines[i + 1].includes('-') && SEPARATOR.test(lines[i + 1]) && lines[i + 1].includes('|');
 const startsBlock = (line) => FENCE.test(line) || HEADING.test(line) || RULE.test(line) || BULLET.test(line) || NUMBERED.test(line) || QUOTE.test(line);
 
 /**
  * Blocks: { t: 'heading', level, c } | { t: 'p', c } | { t: 'ul'|'ol', items: [nodes] } | { t: 'quote', c } |
- * { t: 'code', v } | { t: 'rule' }. A code fence still open (an answer being written) runs to the end.
+ * { t: 'code', v } | { t: 'rule' } | { t: 'table', head: [string], rows: [[string]], align: ['left'|'center'|'right'|''] }
+ * (cells stay raw text here: `inlineText` and `renderMarkdown` read them). A code fence still open (an answer being written) runs to the end.
  */
 export function parseMarkdown(text) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -59,6 +78,20 @@ export function parseMarkdown(text) {
       while (i < lines.length && !FENCE.test(lines[i])) { body.push(lines[i]); i += 1; }
       i += 1;
       blocks.push({ t: 'code', v: body.join('\n') });
+      continue;
+    }
+    if (isTableStart(lines, i)) {
+      const head = splitRow(line);
+      const align = splitRow(lines[i + 1]).map((c) => (c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : c.startsWith(':') ? 'left' : ''));
+      const rows = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        const cells = splitRow(lines[i]);
+        // A row is as wide as the header: short rows are padded, long ones cut.
+        rows.push(head.map((_, c) => cells[c] ?? ''));
+        i += 1;
+      }
+      blocks.push({ t: 'table', head, rows, align });
       continue;
     }
     const heading = HEADING.exec(line);
@@ -78,10 +111,15 @@ export function parseMarkdown(text) {
       continue;
     }
     const body = [];
-    while (i < lines.length && lines[i].trim() && !(body.length && startsBlock(lines[i]))) { body.push(lines[i]); i += 1; }
+    while (i < lines.length && lines[i].trim() && !(body.length && (startsBlock(lines[i]) || isTableStart(lines, i)))) { body.push(lines[i]); i += 1; }
     blocks.push({ t: 'p', c: parseInline(body.join('\n')) });
   }
   return blocks;
+}
+
+/** The text of inline nodes without their markup (for the exports). */
+export function inlineText(nodes) {
+  return nodes.map((n) => (n.t === 'text' || n.t === 'code' ? n.v : inlineText(n.c))).join('');
 }
 
 /**
@@ -107,6 +145,21 @@ export function renderMarkdown(text, doc = document) {
     if (b.t === 'p') return make('p', ...inline(b.c));
     if (b.t === 'quote') return make('blockquote', ...inline(b.c));
     if (b.t === 'code') return make('pre', make('code', doc.createTextNode(b.v)));
+    if (b.t === 'table') {
+      const cell = (tag, raw, c) => {
+        const n = make(tag, ...inline(parseInline(raw)));
+        if (b.align[c]) n.style.setProperty('text-align', b.align[c]);
+        return n;
+      };
+      const table = make('table', make('thead', make('tr', ...b.head.map((h, c) => cell('th', h, c)))),
+        make('tbody', ...b.rows.map((r) => make('tr', ...r.map((v, c) => cell('td', v, c))))));
+      // A wide table scrolls sideways inside its box instead of widening the panel.
+      const wrap = make('div', table);
+      wrap.className = 'md-table';
+      wrap.setAttribute('tabindex', '0');
+      wrap.setAttribute('role', 'region');
+      return wrap;
+    }
     if (b.t === 'rule') { const r = make('div'); r.className = 'md-gap'; r.setAttribute('aria-hidden', 'true'); return r; }
     return make(b.t, ...b.items.map((item) => make('li', ...inline(item))));
   });
