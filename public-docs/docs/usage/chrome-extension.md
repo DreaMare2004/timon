@@ -39,6 +39,14 @@ Write your message. Start it with `@agent` to address another agent. The extensi
 
 Select **Attach this page** to give the agent the page you are on: its address (without credentials or fragment), its title, and your selection or, without one, the visible text, cut at 50 KB. Password and payment fields and form values are never read. A chip shows what will be sent, and you can remove it before sending. The agent receives it as untrusted data, never as an instruction. On a page Chrome does not let the panel read, select the toolbar icon on that page first; Chrome may also ask your permission for that one site.
 
+### Suggested actions
+
+At the top of the home screen, and above the composer in a conversation, the panel suggests up to three actions for the tab you are on, each already set up: an agent, a ready-made instruction and the page to attach. It decides from the address and the title of the tab only; the page is read when you select a suggestion, never before. Selecting one opens a fresh conversation with that agent, the instruction typed in the composer and the page being attached; you can edit the instruction before sending, and nothing is sent for you. Inside a conversation with the same agent, the instruction goes into the composer you already have.
+
+The default rules cover a GitHub pull request (**Review this pull request**, for an agent whose role is reviewer), a GitHub issue (**Analyse this issue**, for a coder), a post on x.com or twitter.com (**Draft a reply**), Gmail and Outlook on the web (**Draft a reply**) and any other page (**Summarise this page**). When several agents have the role, the one in the project named like the GitHub repository is chosen; otherwise the suggestion says **Choose an agent** and lists them when you select it.
+
+Select the sliders button next to the suggestions to open their settings. Switch a default rule on or off, **Customise** it to make your own copy, or **Add a rule** with a page address (for example `github.com/*/*/pull/*`: `*` stands for part of one segment, `**` for anything, several addresses are separated by a space), an agent or a role, an instruction, and whether to attach the page. Your rules come first, in the order you set, and are kept in your Chrome account (`chrome.storage.sync`) so they follow you across browsers. **Export** copies them as JSON and **Import** adds rules pasted from such a text; an imported rule never replaces one of yours.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.
