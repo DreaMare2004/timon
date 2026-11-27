@@ -6,6 +6,8 @@
 //   GET  /api/chrome-extension/history?mission=<id>                        -> { messages: [{ role, text, page_attached? }] }
 //   POST /api/chrome-extension/messages       { agent, message, mission_id?, page_context? } -> { mission_id, spawned, page_attached, page_truncated }
 //   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
+//   POST /api/chrome-extension/tabs/presence { mission_id, tabs: [{ tab_id, url, title }] }  (the tabs lent to a conversation)
+//   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
 // Authenticated calls send "Authorization: Bearer <token>".
 
 import { createSseParser, interpretStreamEvent } from './sse.js';
@@ -108,12 +110,17 @@ export async function sendMessage(conn, { agent, text, conversation, pageContext
  * Streams a conversation's reply; resolves when the turn ends, rejects on error.
  * Callbacks: onDelta(text, mode) for live fragments, onText(text) for a complete block.
  */
-export async function streamMission(conn, mission, { onDelta, onText, signal, since = Date.now() }) {
+export async function streamMission(conn, mission, { onDelta, onText, onCommand, signal, since = Date.now() }) {
   const res = await call(conn, `/stream?mission=${encodeURIComponent(mission)}`, { signal });
   const decoder = new TextDecoder();
   let finished = false;
   let failure = null;
   const parser = createSseParser((evt) => {
+    if (evt.event === 'client-browser-command') {
+      // A command for a tab the person lent: handled apart from the answer, never touching the thread.
+      try { onCommand?.(JSON.parse(evt.data)); } catch { /* a malformed frame is dropped */ }
+      return;
+    }
     if (finished || failure) return; // the rest of the chunk belongs to what comes after the turn
     const action = interpretStreamEvent(evt, since);
     if (action.kind === 'delta') onDelta?.(action.text, action.mode);
@@ -127,6 +134,9 @@ export async function streamMission(conn, mission, { onDelta, onText, signal, si
   }
   if (failure) throw failure;
 }
+
+export const postPresence = (conn, body) => call(conn, '/tabs/presence', { method: 'POST', body });
+export const postResult = (conn, body) => call(conn, '/tabs/result', { method: 'POST', body });
 
 /** Cheap reachability and token probe used by the offscreen document. */
 export async function ping(conn) {

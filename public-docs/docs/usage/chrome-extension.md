@@ -20,3 +20,15 @@ Select **Generate a code**, then type it in the extension. A code is valid 5 min
 ## Revoke an extension
 
 **Paired extensions** lists each extension with its ID and last activity. **Revoke** cuts its access on its next request.
+
+## Lend a tab to an agent
+
+In a conversation, open the page you want to share and select **Lend this tab**. The agent reaches that tab and no other, and you can take it back with **Stop lending**.
+
+- **Nothing is shared by default.** Each tab is lent one by one. The lend ends when you stop it, close the tab, leave the conversation or close the panel.
+- **Only what you ask from the panel.** A message from the panel is the only thing that reaches a lent tab. A routine, the Timon app or another agent writing in the same conversation does not see it.
+- **What the agent can do:** read the page (text and a list of clickable elements), take a screenshot, open an address, click, type, press a key, scroll, wait for some text, and close the tab. It cannot run scripts, use stored secrets or upload files.
+- **You are asked first.** For each site the panel asks **Allow once** (until the end of the turn), **Always** or **Deny**; silence for 100 seconds is a refusal. These are asked every time, even on a site you allowed: typing in a password or payment field, acting inside a frame or a hidden component, a download, and sign-in consent screens.
+- **You see it.** The tab joins a group named "Timon · agent", the page shows "agent is using this tab" around its edge, and Chrome shows its own "debugging this browser" bar while the tab is driven.
+
+Chrome asks for more permissions than the plain side panel does; [`PERMISSIONS.md`](https://github.com/ai-timon/timon/blob/main/extensions/chrome/PERMISSIONS.md) says why for each.

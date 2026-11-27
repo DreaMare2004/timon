@@ -22,6 +22,10 @@ import {
   isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
 } from '../../chrome-extension/store.js';
 import { historyOf } from '../../chrome-extension/history.js';
+import { latestTurnIsChrome } from '../../chrome-extension/turn-origin.js';
+import {
+  announce, complete, dispatch, endTokenLeases, isTabAction, listLent, subscribe, TabLeaseError, COMMAND_TIMEOUT_MS,
+} from '../../chrome-extension/tab-lease.js';
 import { composePrompt } from '../../prompt-presentation.js';
 import { listProjects, readMeta, autoColorFor } from '../../projects.js';
 import { sseHandler } from '../../sse.js';
@@ -52,6 +56,28 @@ const MessageBody = z.object({
 const ConversationsQuery = z.object({ agent: AgentName, limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
 const HISTORY_MAX = 100;
 const StreamQuery = z.object({ mission: z.string().uuid() });
+
+const TabsPresenceBody = z.object({
+  mission_id: z.string().uuid(),
+  tabs: z.array(z.object({
+    tab_id: z.number().int().min(0),
+    url: z.string().max(2048),
+    title: z.string().max(300),
+  }).strict()).max(10),
+}).strict();
+const TabsResultBody = z.object({
+  command_id: z.string().uuid(),
+  ok: z.boolean(),
+  error: z.string().max(200).optional(),
+  data: z.unknown().optional(),
+}).strict();
+const TabActBody = z.object({
+  tab: z.string().min(1).max(64),
+  action: z.string().min(1).max(32),
+  args: z.record(z.string(), z.unknown()).optional(),
+}).strict();
+/** Largest answer the extension may post back (a screenshot is the big one). */
+const TAB_RESULT_MAX_BYTES = 8 * 1024 * 1024;
 
 const invalid = (res: Response, issues?: z.ZodIssue[]): void => {
   res.status(400).json({ ...apiError('invalid_request', 'invalid request'), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
@@ -117,6 +143,7 @@ export function registerChromeExtensionRoutes(app: Router): void {
       return;
     }
     const revoked = revokeExtensionToken(row.id);
+    endTokenLeases(row.id);
     if (revoked) dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.revoke', target: `extension:${row.extension_id}`, ip: auditIp(req) });
     res.json({ ok: true, revoked });
   });
@@ -263,5 +290,95 @@ export function registerChromeExtensionRoutes(app: Router): void {
     if (!query.success) return invalid(res, query.error.issues);
     req.params = { id: query.data.mission };
     sseHandler(req, res);
+    if (res.writableEnded || res.destroyed) return;
+    // Commands for the tabs this extension lent to THIS conversation ride the same stream. Each frame is
+    // written whole, so it never interleaves with the handler's own two-part frames.
+    const grant = extensionGrant(req)!;
+    const unsubscribe = subscribe(grant.token.id, query.data.mission, (command) => {
+      if (!res.writableEnded && !res.destroyed) res.write(`event: client-browser-command\ndata: ${JSON.stringify(command)}\n\n`);
+    });
+    res.on('close', unsubscribe);
+  });
+
+  // ── Lent tabs: presence and results, from the extension ─────────────────
+  // What the person lends is announced by the extension (on its token); the agent's side is `/api/chrome-tabs`.
+
+  app.post('/api/chrome-extension/tabs/presence', (req, res) => {
+    const body = TabsPresenceBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res, body.error.issues);
+    // The scoped read hides another account's conversation.
+    const mission = scopedDb(viewerFromRequest(req)).getMission(body.data.mission_id);
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    announce(
+      extensionGrant(req)!.token.id, mission.id, mission.agent_name,
+      body.data.tabs.map((t) => ({ tabId: t.tab_id, url: t.url, title: t.title })),
+    );
+    res.json({ ok: true, lent: body.data.tabs.length });
+  });
+
+  app.post('/api/chrome-extension/tabs/result', (req, res) => {
+    const body = TabsResultBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res, body.error.issues);
+    if (JSON.stringify(body.data.data ?? null).length > TAB_RESULT_MAX_BYTES) {
+      res.status(413).json(apiError('result_too_large', 'result too large'));
+      return;
+    }
+    const accepted = complete(extensionGrant(req)!.token.id, body.data.command_id, {
+      ok: body.data.ok, ...(body.data.error ? { error: body.data.error } : {}), ...(body.data.data !== undefined ? { data: body.data.data } : {}),
+    });
+    // Unknown, expired or someone else's command: one answer.
+    if (!accepted) {
+      res.status(404).json(apiError('command_not_found', 'command not found'));
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  // ── Lent tabs: the agent's side, on its mission token ───────────────────
+
+  /** The conversation behind a mission token, only while its current turn comes from the Chrome side panel. */
+  function agentMission(req: Request, res: Response): string | null {
+    const auth = req.auth;
+    if (!requireAuth(req, res)) return null;
+    if (auth?.kind !== 'api-token' || !auth.missionId) {
+      res.status(403).json(apiError('chrome_tabs_agent_only', 'Lent tabs are reached by the agent of the conversation.'));
+      return null;
+    }
+    // Only a turn typed in the side panel reaches a lent tab; the app, a routine or another agent does not see them.
+    if (!latestTurnIsChrome(dbApi.listChatEvents(auth.missionId))) {
+      res.status(403).json(apiError('chrome_turn_required', 'No tab is lent for this turn.'));
+      return null;
+    }
+    return auth.missionId;
+  }
+
+  app.get('/api/chrome-tabs', (req, res) => {
+    const missionId = agentMission(req, res);
+    if (!missionId) return;
+    res.json({ tabs: listLent(missionId) });
+  });
+
+  app.post('/api/chrome-tabs/act', async (req, res) => {
+    const missionId = agentMission(req, res);
+    if (!missionId) return;
+    const body = TabActBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res, body.error.issues);
+    if (!isTabAction(body.data.action)) {
+      res.status(400).json(apiError('action_not_allowed', 'This action is not allowed on a lent tab.'));
+      return;
+    }
+    try {
+      const result = await dispatch(missionId, body.data.tab, body.data.action, body.data.args ?? {}, { timeoutMs: COMMAND_TIMEOUT_MS });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof TabLeaseError) {
+        res.status(err.code === 'timeout' ? 504 : err.code === 'tab_unreachable' ? 502 : 409).json(apiError(err.code, err.message));
+        return;
+      }
+      throw err;
+    }
   });
 }

@@ -4,11 +4,17 @@ import { parseMention, suggestAgents } from './mention.js';
 import * as api from './api.js';
 import { captureActiveTab } from './capture.js';
 import { domainOf } from './page.js';
+import { createLendController } from './lend/controller.js';
+import { siteOf } from './lend/policy.js';
 import { t } from './i18n.js';
 
 const app = document.getElementById('app');
 let conn = null;
 let abort = null;
+// What the person lent from this conversation. It ends with the conversation: leaving, signing out, closing the panel.
+let lendCtl = null;
+function endLend() { const ctl = lendCtl; lendCtl = null; ctl?.end().catch(() => {}); }
+window.addEventListener('pagehide', endLend);
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -34,6 +40,7 @@ function avatar(agent) {
 
 async function signOut() {
   abort?.abort();
+  endLend();
   await chrome.runtime.sendMessage({ type: 'sign-out' }).catch(() => {});
   await clearConnection();
   conn = null;
@@ -89,6 +96,7 @@ function renderFailure(err, retry) {
 // ---- home: projects -> agents, recent conversations ------------------------
 async function renderHome() {
   abort?.abort();
+  endLend();
   show(header('Timon'), el('div', { class: 'notice' }, t('loading')));
   let projects;
   try {
@@ -123,6 +131,7 @@ async function renderHome() {
 // ---- thread ----------------------------------------------------------------
 function renderThread(agent, agents, conversation, initialText = '') {
   abort?.abort();
+  endLend();
   let conversationId = conversation?.id;
   const thread = el('div', { class: 'thread' });
   const input = el('textarea', { rows: '2', placeholder: t('composerPlaceholder') });
@@ -151,6 +160,46 @@ function renderThread(agent, agents, conversation, initialText = '') {
     } finally {
       attach.disabled = false;
     }
+  });
+  // ---- lending a tab: explicit, one tab at a time, revocable ----
+  const lent = el('div', { class: 'stack lent', hidden: '' });
+  lent.hidden = true;
+  const lendBtn = el('button', { type: 'button', class: 'link', id: 'lend' }, t('lendTab'));
+  const ctl = (lendCtl = createLendController({
+    agent: agent.name,
+    api: { presence: (body) => api.postPresence(conn, body), result: (body) => api.postResult(conn, body) },
+    ui: { ask: askApproval, changed: paintLent },
+  }));
+  if (conversationId) ctl.setMission(conversationId);
+  function paintLent() {
+    const rows = ctl.ids().map((id) => {
+      const info = ctl.info(id);
+      return el('div', { class: 'chip' },
+        el('span', { class: 'chip-label' }, el('strong', {}, info?.title || domainOf(info?.url ?? '')), el('span', {}, ` · ${t('lentTo', agent.name)}`)),
+        el('button', { type: 'button', class: 'link', onclick: () => ctl.revoke(id) }, t('stopLending')));
+    });
+    lent.replaceChildren(...rows);
+    lent.hidden = !rows.length;
+  }
+  // The card the person answers: once (this turn), always (this site), or no. Silence is a refusal (policy.js).
+  function askApproval(site, reason, { always }) {
+    return new Promise((resolve) => {
+      const done = (answer) => { card.remove(); resolve(answer); };
+      const card = el('div', { class: 'notice approval', role: 'alertdialog' },
+        el('div', {}, t(`approve_${reason}`, agent.name, new URL(site).host)),
+        el('div', { class: 'actions' },
+          el('button', { type: 'button', class: 'primary', onclick: () => done('once') }, t('allowOnce')),
+          ...(always ? [el('button', { type: 'button', onclick: () => done('always') }, t('allowAlways'))] : []),
+          el('button', { type: 'button', onclick: () => done('deny') }, t('deny'))));
+      thread.append(card);
+      thread.scrollTop = thread.scrollHeight;
+    });
+  }
+  lendBtn.addEventListener('click', async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+    if (!tab || !siteOf(tab.url ?? '')) return note(t('lendRefused'));
+    if (ctl.ids().includes(tab.id)) return;
+    await ctl.lend(tab);
   });
   const empty = el('div', { class: 'notice' }, t('emptyThread', agent.name));
   thread.append(empty);
@@ -204,11 +253,13 @@ function renderThread(agent, agents, conversation, initialText = '') {
       const sentAt = Date.now();
       const sent = await api.sendMessage(conn, { agent: agent.name, text, conversation: conversationId, pageContext: attached ?? undefined });
       conversationId = sent.mission;
+      ctl.setMission(conversationId);
       if (sent.pageTruncated) note(t('pageTruncated'));
       await api.streamMission(conn, sent.mission, {
         signal: abort.signal,
         since: sentAt - 2000,
         onDelta: (d, mode) => { live = mode === 'replace' ? d : live + d; paint(); },
+        onCommand: (command) => ctl.onCommand(command),
         onText: (full) => { done = done ? `${done}\n\n${full}` : full; live = ''; paint(); },
       });
     } catch (err) {
@@ -217,11 +268,12 @@ function renderThread(agent, agents, conversation, initialText = '') {
       if (err?.kind === 'gone') { conversationId = undefined; return note(t('conversationGone')); }
       note(err?.kind === 'unreachable' ? t('daemonUnreachable') : reply.textContent ? t('replyFailed') : t('sendFailed'));
     } finally {
+      ctl.endTurn();
       reply.classList.remove('streaming');
       if (!reply.textContent) reply.remove();
       sendBtn.disabled = false;
     }
-  } }, suggest, chip, input, el('div', { class: 'actions' }, attach, sendBtn));
+  } }, suggest, chip, lent, input, el('div', { class: 'actions' }, el('span', {}, attach, lendBtn), sendBtn));
 
   const back = el('button', { class: 'link', onclick: renderHome }, `← ${t('back')}`);
   show(header(agent.name, el('div', { class: 'lead' }, back, el('h1', {}, agent.name))), thread, form);

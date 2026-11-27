@@ -10,6 +10,8 @@
  */
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
+import { bus } from '../../bus.js';
+import { endLease } from '../../chrome-extension/tab-lease.js';
 import { registerChromeExtensionRoutes } from './routes.js';
 
 export const manifest: ModuleManifest = {
@@ -24,4 +26,12 @@ export const inject = manifest.inject;
 export function apply(ctx: Context): void {
   // Mounted at the root: the routes carry their public prefix, the one the front proxy relays.
   registerChromeExtensionRoutes(ctx.http.router());
+  // A conversation that ends ends the tabs lent to it.
+  const onEvent = (ev: { kind: string; missionId?: string }): void => {
+    if (ev.kind === 'mission_complete' && ev.missionId) endLease(ev.missionId);
+  };
+  ctx.effect(() => {
+    bus.on('event', onEvent);
+    return () => { bus.off('event', onEvent); };
+  });
 }

@@ -242,3 +242,91 @@ test('the Chrome origin is recognisable on a persisted event', () => {
   assert.equal(isChromeOrigin({ kind: 'agent', from: 'x' }), false);
   assert.equal(isChromeOrigin(null), false);
 });
+
+// ── Lent tabs ──────────────────────────────────────────────────────────────
+
+const lease = await import('../../chrome-extension/tab-lease.js');
+const LENT_MISSION = '33333333-3333-4333-8333-333333333333';
+
+function seedMission(id: string, userId: string, origin: object | null): void {
+  dbApi.createMission(id, 'tab-agent', 'hello', undefined, userId);
+  dbApi.insertEvent(id, 'user', { message: { role: 'user', content: 'open the page' }, ...(origin ? { origin } : {}) });
+}
+async function missionToken(id: string, userId: string): Promise<string> {
+  const raw = `mission-token-${id}`;
+  const { hashSessionToken } = await import('../../users/session.js');
+  dbApi.createApiToken({ tokenHash: hashSessionToken(raw), userId, scope: 'mission', label: 'test', missionId: id });
+  return raw;
+}
+
+test('lent tabs: anonymous and foreign callers are refused on every new route', async () => {
+  const { token } = await authorize(robin);
+  for (const [method, path] of [['POST', '/api/chrome-extension/tabs/presence'], ['POST', '/api/chrome-extension/tabs/result']] as const) {
+    assert.equal((await call(method, path, { body: {} })).status, 401, path);
+    assert.equal((await call(method, path, { bearer: TOKEN, body: {} })).status, 401, `${path} with the daemon token`);
+    assert.equal((await call(method, path, { cookie: robin, body: {} })).status, 401, `${path} with a session`);
+  }
+  for (const [method, path] of [['GET', '/api/chrome-tabs'], ['POST', '/api/chrome-tabs/act']] as const) {
+    assert.equal((await call(method, path, { body: {} })).status, 401, path);
+    // The extension's own token opens nothing outside its prefix; a session or the daemon token is not the agent.
+    assert.equal((await call(method, path, { bearer: token, body: {} })).status, 401, `${path} with the extension token`);
+    assert.equal((await call(method, path, { cookie: robin, body: {} })).status, 403, `${path} with a session`);
+  }
+});
+
+test('lent tabs: presence lends, the agent acts, a revoked tab is refused, a non-Chrome turn sees nothing', async () => {
+  lease.resetLeases();
+  const user = dbApi.getActiveSuperadmin()!;
+  const { id: tokenId, token } = await authorize(robin);
+  seedMission(LENT_MISSION, user.id, CHROME_ORIGIN);
+  const agent = await missionToken(LENT_MISSION, user.id);
+
+  const presence = (tabs: object[]) => call('POST', '/api/chrome-extension/tabs/presence', { bearer: token, origin: EXT_ORIGIN, body: { mission_id: LENT_MISSION, tabs } });
+  assert.equal((await presence([{ tab_id: 5, url: 'https://example.com/', title: 'Example' }])).status, 200);
+  // Presence for a conversation that is not visible to the account is a 404.
+  assert.equal((await call('POST', '/api/chrome-extension/tabs/presence', { bearer: token, body: { mission_id: '44444444-4444-4444-8444-444444444444', tabs: [] } })).status, 404);
+
+  const listed = await call('GET', '/api/chrome-tabs', { bearer: agent });
+  assert.equal(listed.status, 200, JSON.stringify(listed.json));
+  const [lent] = listed.json.tabs as Array<{ id: string; url: string }>;
+  assert.equal(lent?.url, 'https://example.com/');
+
+  // A script action is not part of the contract.
+  assert.equal((await call('POST', '/api/chrome-tabs/act', { bearer: agent, body: { tab: lent!.id, action: 'evaluate', args: { code: '1' } } })).status, 400);
+
+  // The extension's stream is open: commands arrive on it, and its answer reaches the agent.
+  const received: Array<{ id: string; action: string }> = [];
+  lease.subscribe(tokenId, LENT_MISSION, (c) => received.push(c));
+  const acting = call('POST', '/api/chrome-tabs/act', { bearer: agent, body: { tab: lent!.id, action: 'snapshot' } });
+  for (let i = 0; i < 100 && received.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(received[0]?.action, 'snapshot');
+  // Another extension token cannot answer for this one.
+  const intruder = await authorize(robin, OTHER_EXT);
+  assert.equal((await call('POST', '/api/chrome-extension/tabs/result', { bearer: intruder.token, body: { command_id: received[0]!.id, ok: true } })).status, 404);
+  assert.equal((await call('POST', '/api/chrome-extension/tabs/result', { bearer: token, origin: EXT_ORIGIN, body: { command_id: received[0]!.id, ok: true, data: { text: 'page' } } })).status, 200);
+  const done = await acting;
+  assert.equal(done.status, 200);
+  assert.deepEqual(done.json, { ok: true, data: { text: 'page' } });
+
+  // Revocation: the next presence omits the tab.
+  assert.equal((await presence([])).status, 200);
+  assert.equal((await call('POST', '/api/chrome-tabs/act', { bearer: agent, body: { tab: lent!.id, action: 'snapshot' } })).status, 409);
+
+  // A turn that is not Chrome's (the app writes in the same conversation) takes the tabs away.
+  assert.equal((await presence([{ tab_id: 5, url: 'https://example.com/', title: 'Example' }])).status, 200);
+  dbApi.insertEvent(LENT_MISSION, 'user', { message: { role: 'user', content: 'from the app' } });
+  assert.equal((await call('GET', '/api/chrome-tabs', { bearer: agent })).status, 403);
+  assert.equal((await call('POST', '/api/chrome-tabs/act', { bearer: agent, body: { tab: lent!.id, action: 'snapshot' } })).status, 403);
+});
+
+test('lent tabs: revoking the extension token ends its leases', async () => {
+  lease.resetLeases();
+  const user = dbApi.getActiveSuperadmin()!;
+  const id = '55555555-5555-4555-8555-555555555555';
+  seedMission(id, user.id, CHROME_ORIGIN);
+  const { id: tokenId, token } = await authorize(robin);
+  assert.equal((await call('POST', '/api/chrome-extension/tabs/presence', { bearer: token, body: { mission_id: id, tabs: [{ tab_id: 1, url: 'https://a.test/', title: 'a' }] } })).status, 200);
+  assert.equal(lease.listLent(id).length, 1);
+  assert.equal((await call('DELETE', `/api/chrome-extension/tokens/${tokenId}`, { cookie: robin })).status, 200);
+  assert.equal(lease.listLent(id).length, 0);
+});
