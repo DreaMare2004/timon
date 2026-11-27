@@ -23,7 +23,11 @@ If the extension does not answer, check that it is installed and enabled and tha
 
 ## Use the side panel
 
-Pick a project and an agent, then write your message. Start a message with `@agent` to address another agent. The extension keeps a link to your daemon while the panel is closed, so replies are not lost.
+The home screen starts with your recent conversations, then your projects grouped by pole, with the projects that have no pole last. Projects fold, and the search field at the top finds an agent by name.
+
+Select an agent to pick up its latest conversation, with its earlier messages; a reply still being written keeps appearing live. **New conversation** starts a fresh one, and **Conversations** lists the agent's recent ones with their date and whether they are still answering. When you reopen the panel, it comes back to the conversation you had open.
+
+Write your message. Start it with `@agent` to address another agent. The extension keeps a link to your daemon while the panel is closed, so replies are not lost. If a message cannot be sent, your text and the page you had attached are put back so you can retry.
 
 ### Attach a page
 

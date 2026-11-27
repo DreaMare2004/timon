@@ -66,9 +66,9 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | Route | Answer |
 |---|---|
 | `GET /api/chrome-extension/me` | `{ user: { id, name }, extension_id, token_id }` — also a cheap "is my token still valid" probe (401 = re-pair). |
-| `GET /api/chrome-extension/projects` | `{ projects: [{ slug, name, color }] }` |
+| `GET /api/chrome-extension/projects` | `{ projects: [{ slug, name, color, workspace }] }` — `workspace` is the project's pole `{ slug, name, color }`, or `null` |
 | `GET /api/chrome-extension/agents?project=` | `{ agents: [{ name, project, role, emoji, color, icon_url }] }` — identity only; `icon_url` is a path served by the daemon (`/api/uploads/…`), fetch it with the token. |
-| `GET /api/chrome-extension/conversations?agent=&limit=` | `{ conversations: [{ id, agent, title, preview, status, started_at, ended_at }] }` — recent conversations the person started with this agent (`limit` ≤ 30, default 15). |
+| `GET /api/chrome-extension/conversations?agent=&limit=` | `{ conversations: [{ id, agent, title, preview, status, started_at, ended_at }] }` — recent conversations the person started with this agent (`limit` ≤ 30, default 15). Without `agent`: the recent ones across every agent the person sees. |
 | `GET /api/chrome-extension/history?mission=<id>` | `{ mission_id, agent, messages: [{ role: "user"\|"assistant", text, page_attached? }] }` — what an existing conversation already says (last 100; the person's words and the answers only, never tool calls nor the attached page block, which shows as `page_attached`). 404 `mission_not_found` for a conversation that is gone or not the account's. |
 | `POST /api/chrome-extension/messages` | see below |
 | `GET /api/chrome-extension/stream?mission=<id>` | Server-Sent Events of ONE conversation. |

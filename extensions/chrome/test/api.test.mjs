@@ -24,8 +24,8 @@ test('agents are grouped under their project, from the two real routes', () => {
     [{ name: 'ada', project: 'p1', role: 'coder', emoji: '🤖', color: null, icon_url: '/api/uploads/a.png' }, { name: 'solo', project: null }, { name: 'lost', project: 'unlisted' }],
   );
   assert.deepEqual(groups, [
-    { id: 'p1', name: 'Project one', agents: [{ name: 'ada', emoji: '🤖', color: null, iconUrl: '/api/uploads/a.png' }] },
-    { id: '', name: '', agents: [{ name: 'solo', emoji: null, color: null, iconUrl: null }, { name: 'lost', emoji: null, color: null, iconUrl: null }] },
+    { id: 'p1', name: 'Project one', workspace: null, agents: [{ name: 'ada', emoji: '🤖', color: null, iconUrl: '/api/uploads/a.png' }] },
+    { id: '', name: '', workspace: null, agents: [{ name: 'solo', emoji: null, color: null, iconUrl: null }, { name: 'lost', emoji: null, color: null, iconUrl: null }] },
   ]);
 });
 
@@ -166,4 +166,13 @@ test('failureReasons lists the known label and the daemon detail separately', ()
   assert.deepEqual(failureReasons({ code: 'weird', detail: 'disk full' }, tr), ['disk full']);
   assert.deepEqual(failureReasons({ code: 'unauthorized', detail: 'T:errUnauthorized' }, tr), ['T:errUnauthorized']);
   assert.deepEqual(failureReasons({}, tr), []);
+});
+
+test('listConversations sends an optional agent and limit', async () => {
+  const urls = [];
+  const fetchOk = async (u) => { urls.push(u); return new Response('{"conversations":[]}'); };
+  await withFetch(fetchOk, () => listConversations(conn));
+  await withFetch(fetchOk, () => listConversations(conn, 'ada', 1));
+  assert.ok(urls[0].endsWith('/conversations'));
+  assert.ok(urls[1].endsWith('/conversations?agent=ada&limit=1'));
 });

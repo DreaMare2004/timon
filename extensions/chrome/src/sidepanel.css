@@ -24,7 +24,7 @@
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, sans-serif; }
 #app { display: flex; flex-direction: column; height: 100%; gap: 8px; padding: 10px; }
-h1, h2 { margin: 0; font-size: 14px; font-weight: 600; }
+h1, h2 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
 h2 { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-top: 8px; }
 button, input, textarea { font: inherit; color: inherit; }
 button { background: var(--surface-2); border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
@@ -60,3 +60,13 @@ label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
 .approval { display: grid; gap: 8px; color: var(--fg); }
 .approval .actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
 .lent { gap: 4px; flex: none; overflow: visible; }
+.tight { display: grid; gap: 4px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.project > summary { cursor: pointer; padding: 6px 2px; color: var(--fg); font-weight: 600; list-style-position: inside; }
+.project .count { margin-left: 8px; color: var(--muted); font-weight: 400; }
+.project > .list { margin: 2px 0 6px; }
+.conv { display: grid; min-width: 0; }
+.conv-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-meta { color: var(--muted); font-size: 12px; }
+.row.current { background: var(--surface-2); }
+input[type="search"] { flex: none; }
