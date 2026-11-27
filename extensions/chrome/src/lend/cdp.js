@@ -1,6 +1,6 @@
 // The only module that talks to chrome.debugger (CDP 1.3). Attached on demand, detached after 30 s without
 // a command. Scripts run in an isolated world; the page's own scripts never see them.
-import { snapshotFn, probeFn, prepareFn, scrollFn, hasTextFn, haloFn, haloVisibleFn } from './page-scripts.js';
+import { snapshotFn, probeFn, prepareFn, scrollFn, hasTextFn, haloFn, haloMoveFn, haloVisibleFn } from './page-scripts.js';
 
 export const IDLE_DETACH_MS = 30_000;
 const SNAPSHOT = { maxText: 50_000, maxElements: 300 };
@@ -104,14 +104,16 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
     /** What the person must be asked about for this ref. */
     probe: (tabId, ref) => queue(tabId, () => run(tabId, probeFn, { ref })),
     /** Runs one action. Never reads a form value, never evaluates the agent's own script. */
-    act: (tabId, action, args, { label }) => queue(tabId, async () => {
+    act: (tabId, action, args, { label, mascot }) => queue(tabId, async () => {
       const refOf = async (focus) => {
         if (typeof args.ref !== 'string') throw new ActionError('ref_required', 'This action needs a ref from a snapshot.');
         const spot = await run(tabId, prepareFn, { ref: args.ref, focus });
         if (!spot?.found) throw new ActionError('stale_ref', 'That element is gone: take a new snapshot.');
         return spot;
       };
-      await run(tabId, haloFn, { on: true, label }).catch(() => {});
+      await run(tabId, haloFn, { on: true, label, mascot }).catch(() => {});
+      // The agent's mascot follows where it acts.
+      const follow = (spot) => run(tabId, haloMoveFn, { x: spot.x, y: spot.y }).catch(() => {});
       switch (action) {
         case 'snapshot': return run(tabId, snapshotFn, SNAPSHOT);
         case 'screenshot': {
@@ -131,10 +133,10 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
           await waitLoaded(tabId, 15_000);
           return { navigated: true };
         }
-        case 'click': { const s = await refOf(false); await click(tabId, s.x, s.y); return { clicked: true }; }
+        case 'click': { const s = await refOf(false); await follow(s); await click(tabId, s.x, s.y); return { clicked: true }; }
         case 'type': {
           if (typeof args.text !== 'string') throw new ActionError('text_required', 'type needs a text.');
-          await refOf(true);
+          await follow(await refOf(true));
           await send(tabId, 'Input.insertText', { text: args.text });
           if (args.submit === true) await press(tabId, 'Enter');
           return { typed: args.text.length };
@@ -154,7 +156,7 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
         default: throw new ActionError('action_not_allowed', 'Unknown action.');
       }
     }),
-    showHalo: (tabId, label) => queue(tabId, () => run(tabId, haloFn, { on: true, label })),
+    showHalo: (tabId, label, mascot) => queue(tabId, () => run(tabId, haloFn, { on: true, label, mascot })),
     /** Takes the halo off the page (lend ended); best effort, the tab may already be gone. */
     clearHalo: (tabId) => queue(tabId, () => run(tabId, haloFn, { on: false, label: '' })).catch(() => {}),
     detach,

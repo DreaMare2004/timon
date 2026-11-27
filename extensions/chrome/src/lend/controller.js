@@ -21,8 +21,9 @@ const siteStore = {
 /**
  * `ui`: { ask(site, reason, { always }) -> 'once'|'always'|'deny', changed(ids) }.
  * `api`: { presence(body), result(body) } bound to the paired daemon.
+ * `mascot` (optional): the agent's small mascot as data, drawn in the halo of the lent tab near where it acts.
  */
-export function createLendController({ agent, api, ui }) {
+export function createLendController({ agent, api, ui, mascot }) {
   const cdp = createCdp();
   const approvals = createApprovals({
     store: siteStore,
@@ -50,6 +51,7 @@ export function createLendController({ agent, api, ui }) {
     getTab: (id) => chrome.tabs.get(id),
     approvals, cdp,
     label: () => chrome.i18n.getMessage('haloLabel', [agent]),
+    mascot: () => mascot,
     post: (body) => api.result(body),
     closeTab: async (id) => { await chrome.tabs.remove(id); },
   });
@@ -93,7 +95,7 @@ export function createLendController({ agent, api, ui }) {
     async lend(tab) {
       lend.lend(tab.id, { url: tab.url, title: tab.title });
       await group(tab.id);
-      await cdp.showHalo(tab.id, chrome.i18n.getMessage('haloLabel', [agent])).catch(() => {});
+      await cdp.showHalo(tab.id, chrome.i18n.getMessage('haloLabel', [agent]), mascot).catch(() => {});
     },
     async revoke(tabId) { await lend.revoke(tabId); await release(tabId); },
     onCommand(command) { lastAction = Date.now(); return executor.handle(command); },

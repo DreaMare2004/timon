@@ -6,7 +6,7 @@ const FAIL = (error, message) => ({ ok: false, error, ...(message ? { message } 
 
 /**
  * deps: now, isLent(tabId), getTab(tabId) -> { url } | throws, approvals, cdp { probe, act }, post(result),
- *       label(): "<agent> uses this tab", setTimer/clearTimer.
+ *       label(): "<agent> uses this tab", mascot?(): the agent's small mascot as data (halo), setTimer/clearTimer.
  */
 export function createExecutor(deps) {
   const { now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = deps;
@@ -41,7 +41,7 @@ export function createExecutor(deps) {
     // Approvals can take a minute: the deadline is checked again right before acting.
     if (now() >= stopAt) return FAIL('expired');
     try {
-      return { ok: true, data: await deps.cdp.act(tabId, action, args, { label: deps.label() }) };
+      return { ok: true, data: await deps.cdp.act(tabId, action, args, { label: deps.label(), mascot: deps.mascot?.() }) };
     } catch (err) {
       return FAIL(typeof err?.code === 'string' ? err.code : 'failed', String(err?.message ?? err).slice(0, 200));
     }
