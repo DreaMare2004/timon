@@ -23,7 +23,7 @@ Keeps the pairing token and the site decisions ("always" / "refuse" per origin) 
 Reads the page the person is on when they click "Attach this page" or the toolbar icon, and only then.
 
 ## `scripting`
-Runs the one function that reads the visible text of the attached page (`src/page.js`) on that click, and the one that reads, fills and restores the form of the page for "Fill with Timon" (`src/formfill/tool.js`, on a click too; it never submits a form and never reads or fills password, payment, one-time-code or identity fields). The only exception to "on a click" is a light check, while the panel is open, of whether the active tab has a form (it reads nothing but a count), and only on a tab the extension can already reach.
+Runs the one function that reads the visible text of the attached page (`src/page.js`) on that click, and the one that reads, fills and restores the form of the page for "Fill with Timon" (`src/formfill/tool.js`, on a click too; it never submits a form and never reads or fills password, payment, one-time-code or identity fields). The only exception to "on a click" is a light check, while the panel is open, of whether the active tab has a form (it reads nothing but a count), and only on a tab the extension can already reach. It also reads the text of each tab the person ticked, on the click on "Compare".
 
 ## `offscreen`
 Keeps the link to the local daemon alive while the panel is closed.
@@ -37,7 +37,9 @@ it, a tab cannot be lent, and the rest of the extension still works.
 ## `tabs`
 Reads the address and title of a lent tab (to ask for the right site and to show it in the panel), reports
 when it closes or navigates (the lend ends at once), and closes it when the agent asks and the person allowed
-it. Only tabs the person lent are ever read this way.
+it. Only tabs the person lent are ever read this way. It also lets "Compare tabs" list the address and title of
+the tabs open in the person's window, in the picker, when they open it; the text of a tab is read only for those they
+ticked, on the click on "Compare".
 
 ## `tabGroups`
 Puts a lent tab in a group named "Timon · <agent>", so the person sees at a glance which tabs an agent can

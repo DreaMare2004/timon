@@ -28,6 +28,10 @@ export function classifyTabUrl(raw) {
   return { ok: true, origin: url.origin };
 }
 
+/** Same as the daemon (`PAGE_CONTEXT_TOTAL_MAX_BYTES`, `PAGE_CONTEXT_MAX_PAGES`): what several pages may weigh together. */
+export const PAGES_TOTAL_MAX_BYTES = 120 * 1024;
+export const PAGES_MAX = 10;
+
 /** Cuts a string to `maxBytes` of UTF-8 without splitting a character. */
 export function truncateUtf8(text, maxBytes) {
   const bytes = new TextEncoder().encode(text);
@@ -55,12 +59,12 @@ function cleanUrl(raw) {
  * wins over the page text (it is what the person pointed at); only one of the two
  * is sent. Returns null when the page has nothing to say.
  */
-export function buildPageContext(raw) {
+export function buildPageContext(raw, maxBytes = PAGE_MAX_BYTES) {
   const selection = typeof raw?.selection === 'string' ? raw.selection : '';
   const useSelection = selection.trim() !== '';
   const body = useSelection ? selection : typeof raw?.text === 'string' ? raw.text : '';
   if (!body.trim()) return null;
-  const { text, cut } = truncateUtf8(body.trim(), PAGE_MAX_BYTES);
+  const { text, cut } = truncateUtf8(body.trim(), Math.min(maxBytes, PAGE_MAX_BYTES));
   return {
     url: cleanUrl(raw.url),
     title: String(raw.title ?? '').slice(0, TITLE_MAX),

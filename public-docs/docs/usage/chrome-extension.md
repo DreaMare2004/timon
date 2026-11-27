@@ -65,6 +65,14 @@ When the tab you are on has a form, a **Fill with Timon** button appears next to
 
 Timon never submits the form: you read it, correct it and send it yourself. Password fields, payment card fields, one-time codes, identity documents and bank details are left out: they are not sent to the agent, not filled, and the card says how many were skipped. Like **Attach this page**, it reads the tab only when you click, and Chrome may ask your permission for that one site.
 
+### Compare several tabs
+
+Select **Compare tabs** to give the agent two or more of the tabs open in your window, for example three product pages or three quotes. The picker lists the shareable tabs (web pages only); tabs you highlighted in Chrome (Ctrl or Shift and click) are already ticked. Pick at least two, up to 10, then select **Compare**.
+
+Only then does the panel read them, with the same rules as **Attach this page**: password and payment fields and form values are never read, and each page is cut at 50 KB. Together the pages share 120 KB, so with many long pages each one is cut shorter, and the panel says so. If Chrome refuses the panel access to some sites, it asks once for all of them; a tab you leave unreadable is skipped and named, and nothing is sent if fewer than two remain. The pages travel as untrusted data, numbered, never as instructions.
+
+The message sent is what you typed in the box, or, if it was empty, a default request for a Markdown table with one column per page and one row per criterion, then a short recommendation. A table in an answer scrolls sideways inside the panel instead of widening it, and offers **Download Markdown** and **Download CSV** under the answer. In the CSV, a cell that a spreadsheet could read as a formula is prefixed with an apostrophe.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.

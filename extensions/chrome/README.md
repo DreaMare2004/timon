@@ -27,7 +27,7 @@ The panel is one module per view under `src/views/`, so several features can add
 - `views/router.js`: `register(name, render)` and `go(name, ...args)`. Views open each other through `go`, never by importing one another. `sidepanel.js` holds the only `register` lines.
 - `views/state.js`: what views share (`state.conn`, the running stream `state.abort`, the lend controller) and the "last conversation" memory.
 - `views/dom.js`: `el` and `show` (nodes and text only, never markup). `views/frame.js`: header, island, notice, agent avatar, failures and sign-out.
-- `views/pairing.js`, `views/home.js`, `views/thread.js`, `views/lend.js` (the lend chips, button and approval cards of a thread).
+- `views/pairing.js`, `views/home.js`, `views/thread.js`, `views/lend.js` (the lend chips, button and approval cards of a thread), `views/compare.js` (the tab picker and the table exports; the reading and export logic is in `src/compare.js`).
 
 To add a view: create `views/<name>.js` exporting a `render…` function, register it in `sidepanel.js`, open it with `go('<name>', …)`, add its `t()` messages to both locales, and its test under `test/`. Keep shared files (`sidepanel.js`, `background.js`, the manifest, the locales) to minimal additions.
 

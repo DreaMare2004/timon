@@ -32,6 +32,9 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   selection or the visible text, cut at 50 KB. Password and payment fields and any form value are never
   read. You see the attachment and can remove it before sending. It goes to your local daemon, and from
   there to the agent backend you chose for that agent, as any message you write would.
+- Only when you click "Compare" in the tab picker: the same, for each tab you ticked (two to ten), the pages
+  together cut at 120 KB. The picker itself lists the address and title of your window's tabs, on this machine
+  only. Nothing is read from a tab you did not tick.
 - Only for a tab you lend to an agent: its content, screenshots and the actions the agent asks for, for as
   long as you keep the tab lent, after the prompts described in `PERMISSIONS.md`.
 

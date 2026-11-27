@@ -59,3 +59,20 @@ test('rendering builds elements and text nodes, links carry rel and target', () 
   assert.equal(link.name, 'a');
   assert.deepEqual([link.attrs.href, link.attrs.target, link.attrs.rel], ['https://x.io/', '_blank', 'noopener noreferrer']);
 });
+
+test('tables: header, separator and rows become a table block, padded to the header', () => {
+  const blocks = parseMarkdown('Intro\n| A | B |\n|:--|--:|\n| 1 | 2 | 3 |\n| 4 |\n\nafter');
+  assert.deepEqual(blocks.map((b) => b.t), ['p', 'table', 'p']);
+  assert.deepEqual(blocks[1], { t: 'table', head: ['A', 'B'], rows: [['1', '2'], ['4', '']], align: ['left', 'right'] });
+  // Without a separator row it is only a line with pipes.
+  assert.deepEqual(parseMarkdown('a | b\nc | d').map((b) => b.t), ['p']);
+});
+
+test('tables are drawn as a scrollable region of text nodes, with no markup from the cells', () => {
+  const doc = { createElement: (tag) => { const n = { tag, kids: [], attrs: {}, style: { setProperty() {} }, append(...k) { this.kids.push(...k); }, setAttribute(k, v) { this.attrs[k] = v; } }; Object.defineProperty(n, 'className', { set(v) { this.attrs.class = v; } }); return n; }, createTextNode: (v) => ({ text: v }) };
+  const [wrap] = renderMarkdown('| H |\n|---|\n| <img src=x onerror=alert(1)> |', doc);
+  assert.equal(wrap.attrs.class, 'md-table');
+  assert.equal(wrap.attrs.role, 'region');
+  const body = wrap.kids[0].kids[1];
+  assert.equal(body.kids[0].kids[0].kids[0].text, '<img src=x onerror=alert(1)>');
+});
