@@ -36,6 +36,16 @@ const ERROR_LABELS = {
 /** The locale key of a known daemon error code, or undefined (the daemon's own text is shown then). */
 export const errorLabel = (code) => (typeof code === 'string' && Object.hasOwn(ERROR_LABELS, code) ? ERROR_LABELS[code] : undefined);
 
+/** The reason lines to show under the generic error: the translated label of a known code, then the daemon's detail when it adds something. */
+export function failureReasons(err, translate) {
+  const known = errorLabel(err?.code);
+  const label = known ? translate(known) : undefined;
+  const lines = [];
+  if (label) lines.push(label);
+  if (err?.detail && err.detail !== label) lines.push(err.detail);
+  return lines;
+}
+
 const MAX_DETAIL = 300;
 
 /** The daemon's human-readable reason from an error body: params.detail first, then message. Plain text, truncated. */

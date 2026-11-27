@@ -2,7 +2,7 @@ import { loadConnection, saveConnection, clearConnection, CONNECTION_KEY } from 
 import { DEFAULT_BASE_URL, normalizeBaseUrl } from './pairing.js';
 import { parseMention, suggestAgents } from './mention.js';
 import * as api from './api.js';
-import { errorLabel } from './api.js';
+import { failureReasons } from './api.js';
 import { captureActiveTab } from './capture.js';
 import { domainOf } from './page.js';
 import { createLendController } from './lend/controller.js';
@@ -217,10 +217,8 @@ function renderThread(agent, agents, conversation, initialText = '') {
   const note = (text) => thread.append(el('div', { class: 'notice error' }, text));
   // The generic error, then the daemon's reason under it (text nodes only, never HTML).
   const noteSendFailure = (err) => {
-    const known = errorLabel(err.code);
-    const reason = known ? t(known) : err.detail;
     const box = el('div', { class: 'notice error' }, t('sendFailed'));
-    if (reason) box.append(el('div', { class: 'reason' }, reason));
+    for (const line of failureReasons(err, t)) box.append(el('div', { class: 'reason' }, line));
     thread.append(box);
   };
 

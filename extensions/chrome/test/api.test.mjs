@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { errorLabel, listAgents, groupAgents, listConversations, getHistory, sendMessage, streamMission, pair, ping, ApiError } from '../src/api.js';
+import { errorLabel, failureReasons, listAgents, groupAgents, listConversations, getHistory, sendMessage, streamMission, pair, ping, ApiError } from '../src/api.js';
 
 const conn = { baseUrl: 'http://127.0.0.1:3000', token: 't'.repeat(20) };
 const withFetch = async (impl, fn) => {
@@ -157,4 +157,13 @@ test('an unknown code falls back to the daemon message; no body gives no detail'
   assert.equal(errorLabel('constructor'), undefined);
   const b = await withFetch(async () => new Response('nope', { status: 502 }), () => sendMessage(conn, { agent: 'a', text: 'hi' })).catch((e) => e);
   assert.equal(b.detail, undefined);
+});
+
+test('failureReasons lists the known label and the daemon detail separately', () => {
+  const tr = (k) => `T:${k}`;
+  assert.deepEqual(failureReasons({ code: 'conversation_start_failed', detail: 'isolation refused' }, tr), ['T:errConversationStartFailed', 'isolation refused']);
+  assert.deepEqual(failureReasons({ code: 'unauthorized' }, tr), ['T:errUnauthorized']);
+  assert.deepEqual(failureReasons({ code: 'weird', detail: 'disk full' }, tr), ['disk full']);
+  assert.deepEqual(failureReasons({ code: 'unauthorized', detail: 'T:errUnauthorized' }, tr), ['T:errUnauthorized']);
+  assert.deepEqual(failureReasons({}, tr), []);
 });
