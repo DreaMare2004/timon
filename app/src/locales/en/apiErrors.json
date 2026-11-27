@@ -686,6 +686,10 @@
     "timeout": "The tab did not answer in time.",
     "tab_unreachable": "The lent tab can no longer be reached.",
     "revoked": "The loan of this tab was withdrawn.",
-    "tab_not_lent": "This tab is not lent to the agent."
+    "tab_not_lent": "This tab is not lent to the agent.",
+    "watch_not_found": "This watch no longer exists.",
+    "watch_unreadable": "Timon cannot read this page by itself.",
+    "watches_limit": "Too many watches. Delete one first.",
+    "watch_browser_mode": "This watch is not read by the daemon."
   }
 }

@@ -12,7 +12,12 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
 import { bus } from '../../bus.js';
 import { onConversationEvent } from '../../chrome-extension/tab-lease.js';
+import { tickWatches } from '../../chrome-extension/watch-run.js';
 import { registerChromeExtensionRoutes } from './routes.js';
+import { registerWatchRoutes } from './watch-routes.js';
+
+/** How often the due page watches are looked at; each has its own frequency, from 15 minutes. */
+const WATCH_TICK_MS = 60_000;
 
 export const manifest: ModuleManifest = {
   name: '@timon/chrome-extension',
@@ -26,10 +31,18 @@ export const inject = manifest.inject;
 export function apply(ctx: Context): void {
   // Mounted at the root: the routes carry their public prefix, the one the front proxy relays.
   registerChromeExtensionRoutes(ctx.http.router());
+  registerWatchRoutes(ctx.http.router());
   // Conversation events never end a lease (the process exits between turns); presence, revocation and tab closing do.
   const onEvent = onConversationEvent;
   ctx.effect(() => {
     bus.on('event', onEvent);
     return () => { bus.off('event', onEvent); };
+  });
+  // The pages Timon reads itself. The existing trigger sources (schedule, webhook, event) have no action that runs code in the daemon,
+  // so the check is its own small tick, claimed row by row like a schedule trigger's, rather than a new public action type.
+  ctx.effect(() => {
+    const timer = setInterval(() => { tickWatches().catch((err) => console.warn('[chrome-watch] tick failed:', (err as Error).message)); }, WATCH_TICK_MS);
+    timer.unref();
+    return () => { clearInterval(timer); };
   });
 }
