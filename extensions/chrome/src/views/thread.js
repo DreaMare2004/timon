@@ -15,6 +15,7 @@ import { avatar, liveAvatar, header, island, notice, renderFailure } from './fra
 import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
+import { createFillSection } from './fill.js';
 
 const clock = (at) => new Intl.DateTimeFormat(chrome.i18n.getUILanguage(), { hour: '2-digit', minute: '2-digit' }).format(at);
 
@@ -162,7 +163,36 @@ export function renderThread(agent, agents, conversation, initialText = '') {
       else if (!reply.stack.querySelector('.stamp')) reply.stack.append(el('span', { class: 'stamp' }, clock(Date.now())));
       sendBtn.disabled = false;
     }
+    return failed === false ? text : '';
   }
+
+  // A request that is not typed by the person (the form to fill): the thread shows `shown` as their message, and the
+  // agent's complete answer comes back to the caller with `hide()`, which removes the raw reply once the caller shows
+  // it better. { text: '' } when nothing was delivered or the answer failed.
+  async function askAgent(text, shown) {
+    sendBtn.disabled = true;
+    bubble('user', shown, undefined, Date.now());
+    const reply = startReply();
+    const sentAt = Date.now();
+    try {
+      const sent = await api.sendMessage(state.conn, { agent: agent.name, text, conversation: conversationId });
+      conversationId = sent.mission;
+      remember(agent.name, conversationId);
+      ctl.setMission(conversationId);
+    } catch (err) {
+      ctl.endTurn();
+      reply.turn.remove();
+      sendBtn.disabled = false;
+      if (err?.kind === 'unauthorized') renderFailure(err);
+      else if (err?.kind === 'gone') { conversationId = undefined; forget(); note(t('conversationGone')); }
+      else if (err?.kind === 'http') noteSendFailure(err);
+      else note(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('sendFailed'));
+      return { text: '', hide() {} };
+    }
+    const answer = await follow(sentAt - 2000, reply);
+    return { text: answer, hide: () => reply.turn.remove() };
+  }
+  const { button: fillBtn } = createFillSection({ agent, thread, note, ask: askAgent });
 
   const form = el('form', { class: 'composer', onsubmit: async (e) => {
     e.preventDefault();
@@ -203,7 +233,7 @@ export function renderThread(agent, agents, conversation, initialText = '') {
     ctl.setMission(conversationId);
     if (sent.pageTruncated) note(t('pageTruncated'));
     await follow(sentAt - 2000, reply);
-  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn), sendBtn));
+  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn, fillBtn), sendBtn));
 
   const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: renderHome }, icon('back'));
   // The agent's earlier conversations, one click away; the latest one is what opening the agent already shows.
