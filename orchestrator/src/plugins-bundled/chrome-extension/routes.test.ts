@@ -403,7 +403,7 @@ test('clips: keep, find (accents and case ignored, every word), list and delete'
   const { token } = await authorize(robin);
   const opts = { bearer: token, origin: EXT_ORIGIN };
   const keep = (body: unknown) => call('POST', '/api/chrome-extension/clips', { ...opts, body });
-  const first = await keep({ title: 'Résumé du rapport', url: 'https://example.com/a', excerpt: 'Les chiffres du Trimestre', note: 'à relire' });
+  const first = await keep({ title: 'Résumé du rapport', url: 'https://example.com/a', excerpt: 'Les chiffres du Trimestre', note: 'à relire' }); // french-ok: accent-folding fixture
   assert.equal(first.status, 201, JSON.stringify(first.json));
   const second = await keep({ title: 'Autre page', url: 'https://example.org/b', excerpt: 'rien', note: 'resume rapide' });
   assert.equal(second.status, 201);

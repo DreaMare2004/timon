@@ -79,7 +79,7 @@ export function addClip(userId: string, clip: NewClip, now: number = Date.now())
   })();
 }
 
-/** Lowercase, accents removed: "Résumé" and "resume" meet. */
+/** Lowercase, accents removed: an accented word and its plain spelling meet. */
 export function foldText(text: string): string {
   return text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 }
