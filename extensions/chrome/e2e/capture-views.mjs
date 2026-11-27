@@ -1,0 +1,307 @@
+// Takes one screenshot of every view of the side panel, light and dark, in a throwaway Chromium profile.
+// No npm dependency and no daemon: the panel's calls to the daemon are answered by a fixture injected in the
+// page, so the views always show the same people, agents and messages.
+//
+// Usage:  CHROMIUM_BIN=/path/to/chromium node extensions/chrome/e2e/capture-views.mjs <out-dir> [label] [width]
+//   <out-dir>  where the PNG files go (outside the repository: they are review material, not source)
+//   [label]    prefix of the file names, e.g. "before" or "after" (default "view")
+//   [width]    CSS width of the panel, 320 to 420 (default 380)
+// Also prints, per view, whether anything overflows the panel sideways.
+// CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only).
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const bin = process.env.CHROMIUM_BIN;
+if (!bin) {
+  console.log("skipped: set CHROMIUM_BIN to a Chromium / Chrome for Testing binary");
+  process.exit(0);
+}
+const out = process.argv[2];
+if (!out) throw new Error("usage: capture-views.mjs <out-dir> [label] [width]");
+const label = process.argv[3] ?? "view";
+const width = Number(process.argv[4] ?? 380);
+const height = 760;
+mkdirSync(out, { recursive: true });
+const extension = resolve(import.meta.dirname, "..");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const cleanups = [];
+async function until(what, fn, ms = 15_000) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    try { const v = await fn(); if (v) return v; } catch { /* retry */ }
+    await sleep(150);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+async function stop(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((r) => child.once("exit", r));
+  child.kill("SIGTERM");
+  const timer = setTimeout(() => child.kill("SIGKILL"), 5_000);
+  await exited;
+  clearTimeout(timer);
+}
+
+async function attach(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("devtools socket failed")); });
+  let id = 0;
+  const pending = new Map();
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    const p = pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result);
+  };
+  const send = (method, params = {}) => new Promise((res, rej) => {
+    id += 1;
+    pending.set(id, { resolve: res, reject: rej });
+    setTimeout(() => rej(new Error(`${method} got no answer`)), 20_000).unref();
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  cleanups.push(async () => ws.close());
+  return {
+    send,
+    async eval(expression) {
+      const o = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (o.exceptionDetails) throw new Error(o.exceptionDetails.exception?.description ?? o.exceptionDetails.text);
+      return o.result.value;
+    },
+  };
+}
+
+// ---- the fixture the panel talks to instead of a daemon ----------------------
+const FIXTURE = `(() => {
+  const BASE = 'http://127.0.0.1:1/api/chrome-extension';
+  const scn = JSON.parse(sessionStorage.getItem('capture.scenario') || '{}');
+  const real = window.fetch.bind(window);
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const now = Date.now();
+  const projects = [
+    { slug: 'timon', name: 'Timon', color: '#f0a48f', workspace: { slug: 'prod', name: 'Product', color: '#f0a48f' } },
+    { slug: 'site', name: 'Website', color: '#7aa7e0', workspace: { slug: 'prod', name: 'Product', color: '#f0a48f' } },
+    { slug: 'ops', name: 'Operations', color: '#7dd28a', workspace: { slug: 'run', name: 'Run', color: '#7dd28a' } },
+    { slug: 'misc', name: 'Notes', color: '#b494e0', workspace: null },
+  ];
+  const agents = [
+    { name: 'Tim', project: 'timon', emoji: '\\u{1F9AB}', color: '#f0a48f', icon_url: null },
+    { name: 'Coder', project: 'timon', emoji: '\\u{1F4BB}', color: '#7aa7e0', icon_url: null },
+    { name: 'Reviewer', project: 'timon', emoji: null, color: '#b494e0', icon_url: null },
+    { name: 'Writer', project: 'site', emoji: '\\u270D\\uFE0F', color: '#e0b15f', icon_url: null },
+    { name: 'Designer', project: 'site', emoji: null, color: '#5fc2b8', icon_url: '/icon.svg' },
+    { name: 'Watcher', project: 'ops', emoji: '\\u{1F440}', color: '#7dd28a', icon_url: null },
+    { name: 'Scribe', project: 'misc', emoji: '\\u{1F4DD}', color: null, icon_url: null },
+  ];
+  const conversations = [
+    { id: 'c1', agent: 'Tim', title: 'Plan the release notes', started_at: now - 3 * 60e3, ended_at: null, status: 'running' },
+    { id: 'c2', agent: 'Coder', title: 'Fix the flaky e2e test on Windows', started_at: now - 2 * 3600e3, ended_at: now - 2 * 3600e3 + 60e3, status: 'done' },
+    { id: 'c3', agent: 'Writer', title: 'Draft of the pricing page, second pass with the new tone of voice', started_at: now - 30 * 3600e3, ended_at: now - 29 * 3600e3, status: 'done' },
+    { id: 'c4', agent: 'Watcher', preview: 'Disk usage report', started_at: now - 5 * 86400e3, ended_at: now - 5 * 86400e3, status: 'done' },
+  ];
+  const history = [
+    { role: 'user', text: 'Can you summarise this page and list the open questions?', page_attached: true },
+    { role: 'assistant', text: "Here is the short version.\\n\\n## What the page says\\n\\nThe page describes the **release plan** for *March*, with three milestones:\\n\\n1. Freeze the interface on the 4th\\n2. Ship the beta on the 11th\\n3. Publish the notes on \`docs.timon-ai.com\`\\n\\n### Open questions\\n\\n- Who signs the plugin bundle?\\n- Does the changelog need a French version?\\n\\n> Nothing here is final until the maintainers agree.\\n\\n\`\`\`\\nnpm test -- changes\\n\`\`\`\\n\\nSee [the plan](https://example.com/plan) for the details." },
+    { role: 'user', text: 'Thanks. Draft the announcement.' },
+    { role: 'assistant', text: 'Done: a first draft is ready for your review.' },
+  ];
+  const sse = (frames, hold) => {
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({ async start(c) {
+      for (const f of frames) { c.enqueue(enc.encode((f.event ? 'event: ' + f.event + '\\n' : '') + 'data: ' + JSON.stringify(f.data ?? f) + '\\n\\n')); await new Promise((r) => setTimeout(r, 30)); }
+      if (!hold) c.close();
+    } }), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  };
+  window.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.startsWith('http://127.0.0.1:1/icon.svg')) return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#5fc2b8"/><circle cx="5" cy="5" r="3" fill="#fff"/></svg>', { headers: { 'content-type': 'image/svg+xml' } });
+    if (!u.startsWith(BASE)) return real(url, init);
+    if (scn.unreachable) throw new TypeError('Failed to fetch');
+    const path = u.slice(BASE.length);
+    if (path === '/pair') return json({ error: 'bad_code' }, 401);
+    if (path === '/projects') return json({ projects: scn.noAgents ? [] : projects });
+    if (path === '/agents') return json({ agents: scn.noAgents ? [] : agents });
+    if (path.startsWith('/conversations')) {
+      const who = new URL(u).searchParams.get('agent');
+      const rows = scn.noConversations ? [] : conversations.filter((c) => !who || c.agent === who);
+      return json({ conversations: who && scn.freshAgent ? [] : rows });
+    }
+    if (path.startsWith('/history')) return json({ messages: history });
+    if (path === '/messages') {
+      if (scn.sendFails) return json({ error: 'spawn_not_allowed', message: 'This agent is limited to read-only missions.' }, 403);
+      return json({ mission_id: 'live-1', spawned: true, page_attached: true, page_truncated: false }, 201);
+    }
+    if (path.startsWith('/stream')) {
+      const frames = scn.quiet ? [] : [{ kind: 'event_delta', type: 'assistant_delta', payload: { text: 'Looking at the page now. The release plan has ', mode: 'append' } }];
+      if (scn.command) frames.push({ event: 'client-browser-command', data: { id: 'cmd1', tab: window.__lentTab, action: 'scroll', args: {}, deadline: Date.now() + 600000 } });
+      return sse(frames, true);
+    }
+    if (path.startsWith('/tabs/')) return json({ ok: true });
+    return json({}, 404);
+  };
+})();`;
+
+// ---- Chrome ------------------------------------------------------------------
+const profile = mkdtempSync(join(tmpdir(), "timon-chrome-capture-"));
+cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
+const port = 9722 + Math.floor(Math.random() * 400);
+const browser = spawn(bin, [
+  `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
+  `--disable-extensions-except=${extension}`, "--no-first-run", "--no-default-browser-check", "--headless=new",
+  ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
+], { stdio: "ignore" });
+cleanups.push(() => stop(browser));
+const cdp = `http://127.0.0.1:${port}`;
+const targets = async () => (await fetch(`${cdp}/json/list`)).json();
+const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
+
+const pageServer = createServer((_req, res) => {
+  res.setHeader("content-type", "text/html; charset=utf-8");
+  res.end("<!doctype html><title>Release plan - March</title><h1>Release plan</h1><p>Three milestones.</p>");
+});
+await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
+cleanups.push(async () => pageServer.close());
+const pageUrl = `http://127.0.0.1:${pageServer.address().port}/`;
+
+let failed = false;
+try {
+  const worker = await until("the service worker", async () => (await targets()).find((t) => t.type === "service_worker" && t.url.endsWith("/src/background.js")));
+  const panelUrl = `chrome-extension://${new URL(worker.url).host}/src/sidepanel.html`;
+  const overflow = [];
+
+  async function open(scenario, { paired = true } = {}) {
+    const target = await openTab(panelUrl);
+    const panel = await attach(target.webSocketDebuggerUrl);
+    await panel.send("Page.enable");
+    await panel.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false });
+    await panel.eval(`sessionStorage.setItem('capture.scenario', ${JSON.stringify(JSON.stringify(scenario))});
+      ${paired ? "chrome.storage.local.set({ 'timon.connection': { baseUrl: 'http://127.0.0.1:1', token: 'tcx_capture' } })" : "chrome.storage.local.remove('timon.connection')"};
+      chrome.storage.session.remove('timon.lastConversation')`);
+    await panel.send("Page.addScriptToEvaluateOnNewDocument", { source: FIXTURE });
+    await panel.send("Page.reload");
+    await sleep(600);
+    return { panel, target };
+  }
+  async function shot(panel, name, scheme) {
+    await panel.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
+    await sleep(250);
+    const wide = await panel.eval("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+    const inner = await panel.eval("[...document.querySelectorAll('*')].filter((n) => n.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && !n.closest('[hidden]')).slice(0, 3).map((n) => n.className || n.tagName)");
+    if (wide > 0 || inner.length) overflow.push(`${name} (${scheme}): page ${wide}px, elements ${JSON.stringify(inner)}`);
+    const { data } = await panel.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(out, `${label}-${name}-${scheme}.png`), Buffer.from(data, "base64"));
+  }
+  const both = async (panel, name) => { await shot(panel, name, "light"); await shot(panel, name, "dark"); };
+  const close = (target) => fetch(`${cdp}/json/close/${target.id}`).catch(() => {});
+  const clickText = (panel, selector, text) => panel.eval(`[...document.querySelectorAll(${JSON.stringify(selector)})].find((b) => b.textContent.includes(${JSON.stringify(text)}))?.click()`);
+
+  // 1. pairing, then a refused pairing
+  let v = await open({}, { paired: false });
+  await until("the form", () => v.panel.eval("!!document.querySelector('#code')"));
+  await both(v.panel, "01-pairing");
+  await v.panel.eval("document.querySelector('#addr').value = 'http://127.0.0.1:1'; document.querySelector('#code').value = 'wrong'; document.querySelector('form').requestSubmit()");
+  await until("the error", () => v.panel.eval("!!document.querySelector('.notice.error:not([hidden])')"));
+  await both(v.panel, "02-pairing-refused");
+  await close(v.target);
+
+  // 2. home, then a search
+  v = await open({});
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 5"));
+  await both(v.panel, "03-home");
+  await v.panel.eval("const s = document.querySelector('input[type=search]'); s.value = 'r'; s.dispatchEvent(new Event('input'))");
+  await sleep(200);
+  await both(v.panel, "04-home-search");
+  await close(v.target);
+
+  // 3. home with no conversation, no agent, the daemon away
+  v = await open({ noConversations: true });
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await both(v.panel, "05-home-no-conversation");
+  await close(v.target);
+  v = await open({ noAgents: true });
+  await sleep(800);
+  await both(v.panel, "06-home-no-agent");
+  await close(v.target);
+  v = await open({ unreachable: true });
+  await sleep(800);
+  await both(v.panel, "07-daemon-unreachable");
+  await close(v.target);
+
+  // 4. a thread: a new one, then one with history
+  v = await open({ freshAgent: true });
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await clickText(v.panel, "button.row", "Coder");
+  await until("the thread", () => v.panel.eval("!!document.querySelector('.composer')"));
+  await sleep(300);
+  await both(v.panel, "08-thread-new");
+  await close(v.target);
+
+  v = await open({});
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await clickText(v.panel, "button.row", "Tim");
+  await until("the history", () => v.panel.eval("document.querySelectorAll('.msg').length >= 4"));
+  await sleep(300);
+  await both(v.panel, "09-thread-history");
+  await clickText(v.panel, "button", "onversations");
+  await sleep(500);
+  await both(v.panel, "10-thread-past-conversations");
+  await close(v.target);
+
+  // 5. sending: the agent is writing, the page attached, a tab lent, the approval card
+  v = await open({ command: true });
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await clickText(v.panel, "button.row", "Coder");
+  await until("the thread", () => v.panel.eval("!!document.querySelector('#attach')"));
+  const pageTab = await openTab(pageUrl); // the newest tab is the active one the panel reads
+  await until("the page", async () => (await targets()).some((t) => t.id === pageTab.id && t.title.startsWith("Release plan")));
+  await v.panel.eval("document.querySelector('#attach').click()");
+  await until("the chip", () => v.panel.eval("!document.querySelector('.chip').hidden"));
+  await v.panel.eval("document.querySelector('#lend').click()");
+  await until("the lent tab", () => v.panel.eval("!document.querySelector('.lent').hidden"));
+  await v.panel.send("Page.bringToFront");
+  await sleep(300);
+  await both(v.panel, "11-composer-page-and-lent-tab");
+  const tabId = await v.panel.eval("chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url.startsWith('http://127.0.0.1') && t.title.startsWith('Release'))?.id)");
+  await v.panel.eval(`window.__lentTab = ${tabId};
+    const box = document.querySelector('textarea'); box.value = 'What is on this page?';
+    document.querySelector('form.composer').requestSubmit()`);
+  await until("the approval", () => v.panel.eval("!!document.querySelector('.approval')"));
+  await sleep(300);
+  await both(v.panel, "12-thread-writing-and-approval");
+  await close(v.target);
+  await close(pageTab);
+
+  // 6. a refused send
+  v = await open({ sendFails: true });
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await clickText(v.panel, "button.row", "Coder");
+  await until("the thread", () => v.panel.eval("!!document.querySelector('.composer')"));
+  await v.panel.eval("const b = document.querySelector('textarea'); b.value = 'Hello'; document.querySelector('form.composer').requestSubmit()");
+  await until("the error", () => v.panel.eval("!!document.querySelector('.notice.error')"));
+  await sleep(300);
+  await both(v.panel, "13-thread-send-refused");
+  await close(v.target);
+
+  // 7. the agent has not written a word yet
+  v = await open({ quiet: true });
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await clickText(v.panel, "button.row", "Coder");
+  await until("the history", () => v.panel.eval("document.querySelectorAll('.msg').length >= 4"));
+  await v.panel.eval("const b = document.querySelector('textarea'); b.value = 'Hello there'; document.querySelector('form.composer').requestSubmit()");
+  await until("the dots", () => v.panel.eval("!!document.querySelector('.typing')"));
+  await sleep(300);
+  await both(v.panel, "14-thread-agent-has-not-answered-yet");
+  await close(v.target);
+
+  console.log(`captured into ${out} (${label}, ${width}px)`);
+  console.log(overflow.length ? `overflow:\n  ${overflow.join("\n  ")}` : "no view overflows sideways");
+} catch (err) {
+  failed = true;
+  console.error(`fail: ${err.message}`);
+} finally {
+  for (const fn of cleanups.reverse()) await fn().catch(() => {});
+}
+process.exit(failed ? 1 : 0);

@@ -10,6 +10,8 @@ Location is provisional, pending the maintainers' answer on issue #202.
 - `src/background.js`: opens the panel on icon click, receives the pairing token
   from the Timon web app (`onMessageExternal`, loopback origins only).
 - `src/offscreen.*`: keeps a link to the daemon while the panel is closed.
+- `src/theme.css`: the Timon theme tokens (a copy of `plugins/theme-timon`, dark first, light under `prefers-color-scheme`); `fonts/`: Inter, with its licence. `src/markdown.js`: a safe Markdown subset parsed to data and drawn as DOM nodes; `src/icons.js`: SVG icons built as nodes. Nothing in the panel writes markup (no `innerHTML`).
+- `e2e/capture-views.mjs`: screenshots of every view, light and dark, from a fixture (no daemon), at a given panel width.
 - `src/sidepanel.*`: recent conversations, projects by pole (`home.js`: grouping, search, dates), agents, thread (resumes the latest conversation), `@agent` composer.
 
 Pairing: the web app sends `{ type: "timon-pair", token, base_url }`; fallback is the daemon

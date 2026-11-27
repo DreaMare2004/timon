@@ -27,6 +27,8 @@ The home screen starts with your recent conversations, then your projects groupe
 
 Select an agent to pick up its latest conversation, with its earlier messages; a reply still being written keeps appearing live. **New conversation** starts a fresh one, and **Conversations** lists the agent's recent ones with their date and whether they are still answering. When you reopen the panel, it comes back to the conversation you had open.
 
+The panel looks like Timon: the same colours and typeface, light or dark following your system, with each agent shown by its picture or emoji on its own colour. Answers are shown with basic formatting (headings, lists, bold, code, links), and a reply that has not started yet shows three dots.
+
 Write your message. Start it with `@agent` to address another agent. The extension keeps a link to your daemon while the panel is closed, so replies are not lost. If a message cannot be sent, your text and the page you had attached are put back so you can retry.
 
 ### Attach a page
