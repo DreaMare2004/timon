@@ -1,5 +1,6 @@
 import { parseExternalPairing, canReplaceConnection } from './pairing.js';
 import { saveConnection, clearConnection, loadConnection } from './config.js';
+import { badgeText, newCards, notificationOf } from './control.js';
 
 // Clicking the toolbar icon opens the side panel.
 chrome.runtime.onInstalled.addListener(() => {
@@ -51,6 +52,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === 'sign-out') {
     clearConnection().then(async () => {
+      chrome.action.setBadgeText({ text: '' }).catch(() => {});
+      chrome.storage.session.remove(PENDING_KEY).catch(() => {});
       if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
       sendResponse({ ok: true });
     });
@@ -59,5 +62,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === 'daemon-status') {
     chrome.storage.session.set({ 'timon.daemonStatus': message.status });
   }
+  return false;
+});
+
+// ── Control room: badge and notifications ───────────────────────────────────
+// The offscreen document reads the cards waiting for the person; here they become the badge and, while the
+// panel is closed, a notification for each new one.
+const PENDING_KEY = 'timon.pending';
+const OPEN_CONTROL_KEY = 'timon.openControl';
+const panels = new Set();
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'panel' || port.sender?.id !== chrome.runtime.id) return;
+  panels.add(port);
+  port.onDisconnect.addListener(() => panels.delete(port));
+});
+
+async function onPendingCards(cards) {
+  const stored = (await chrome.storage.session.get(PENDING_KEY))[PENDING_KEY];
+  const fresh = stored ? newCards(stored.ids, cards) : [];
+  await chrome.storage.session.set({ [PENDING_KEY]: { ids: cards.map((c) => c.id), count: cards.length } });
+  chrome.action.setBadgeText({ text: badgeText(cards.length) }).catch(() => {});
+  if (cards.length) chrome.action.setBadgeBackgroundColor({ color: '#d4572e' }).catch(() => {});
+  // The panel being open is the person looking at it: no notification then.
+  if (panels.size) return;
+  for (const card of fresh) {
+    const { title, message } = notificationOf(card, (key, ...subs) => chrome.i18n.getMessage(key, subs) || key);
+    chrome.notifications.create(`card:${card.id}`, { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title, message, priority: 2 });
+  }
+}
+
+chrome.notifications.onClicked.addListener(async (id) => {
+  chrome.notifications.clear(id);
+  if (!id.startsWith('card:')) return;
+  // The panel opens on the control room; when Chrome refuses to open it from here, the next click on the icon does.
+  await chrome.storage.session.set({ [OPEN_CONTROL_KEY]: true });
+  const win = await chrome.windows.getLastFocused().catch(() => null);
+  if (win?.id !== undefined) chrome.sidePanel.open({ windowId: win.id }).catch(() => {});
+});
+
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== 'pending-cards' || !Array.isArray(message.cards)) return false;
+  onPendingCards(message.cards).catch(() => {});
   return false;
 });

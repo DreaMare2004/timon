@@ -5,7 +5,14 @@ export const state = {
   abort: null,
   // What the person lent from this conversation. It ends with the conversation: leaving, signing out, closing the panel.
   lendCtl: null,
+  // How many cards (questions, permissions) wait for the person: the badge of the control room's button.
+  pending: 0,
 };
+
+/** Where the count of waiting cards is kept for the panel (the service worker writes it). */
+export const PENDING_KEY = 'timon.pending';
+/** Set when a notification was clicked: the panel opens on the control room. */
+export const OPEN_CONTROL_KEY = 'timon.openControl';
 
 // The conversation the person last had open: the panel comes back to it when it is reopened.
 export const LAST_KEY = 'timon.lastConversation';
