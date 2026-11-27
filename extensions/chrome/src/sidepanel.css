@@ -246,3 +246,21 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 .sg-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .sg-check input { width: auto; }
 select { width: 100%; border: 0; border-radius: 12px; padding: 9px 12px; color: hsl(var(--foreground)); font: inherit; }
+/* "Fill with Timon": the card that reviews the values put in the page */
+.fill-review { display: grid; gap: 10px; background: hsl(var(--card)); border-radius: 16px; padding: 12px; }
+.fill-head { display: flex; gap: 10px; align-items: flex-start; }
+.fill-head > svg { color: hsl(var(--primary)); margin-top: 2px; flex: none; }
+.fill-hint { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.fill-rows { display: grid; gap: 8px; }
+.fill-row { display: grid; gap: 4px; background: hsl(var(--muted)); border-radius: 12px; padding: 8px 10px; }
+.fill-row.ignored { opacity: .55; }
+.fill-row.rejected, .fill-row.stale { background: hsl(var(--destructive) / .1); }
+.fill-label { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.fill-req { color: hsl(var(--destructive)); margin-left: 3px; }
+.fill-row select { width: 100%; background: hsl(var(--card)); color: hsl(var(--foreground)); border: 0; border-radius: 10px; padding: 8px 10px; font: inherit; }
+.fill-row input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
+.fill-actions { display: flex; justify-content: flex-end; }
+.fill-msg { font-size: 12px; color: hsl(var(--destructive)); }
+.fill-msg:empty { display: none; }
+.fill-status { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.fill-review .actions { display: flex; flex-wrap: wrap; gap: 6px; }

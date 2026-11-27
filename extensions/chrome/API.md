@@ -106,6 +106,16 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
   (`payload.origin` of the `user` event). Only turns with this origin come from
   Chrome.
 
+#### "Fill with Timon" uses this route, nothing else
+
+The panel sends the structure of the form of the active tab (labels, types, options, required, bounds; never a
+value that is already in the page, and no password, payment, one-time-code or identity field) as a fenced JSON
+block in an ordinary `message`, with the instruction to answer `{"values": {"<field id>": <value>}}`. The answer
+comes back through `stream` like any reply and is validated in the panel against the extracted fields (unknown
+ids dropped, option values matched, types, formats and lengths checked) before anything touches the page. The
+daemon needs no dedicated route and holds no form data; the message is capped like any other (20000 characters:
+a larger form is refused in the panel).
+
 ### `GET /api/chrome-extension/stream?mission=<id>`
 
 The same event stream the app uses (`text/event-stream`, `data: <json>` frames,
