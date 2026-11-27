@@ -122,3 +122,19 @@ test('ping probes /me and is ok on success', async () => {
   await withFetch(async (u) => { url = u; return new Response('{}'); }, async () => assert.equal(await ping(conn), 'ok'));
   assert.match(url, /\/api\/chrome-extension\/me$/);
 });
+
+test('streamMission hands lend commands to onCommand and keeps them out of the thread', async () => {
+  const commands = [];
+  const texts = [];
+  const frames = [
+    { event: 'client-browser-command', data: JSON.stringify({ id: 'c1', tab: 4, action: 'snapshot', args: {}, deadline: 9 }) },
+    { event: 'turn_complete', data: JSON.stringify({ kind: 'turn_complete', outcome: 'completed' }) },
+  ].map((f) => `event: ${f.event}\ndata: ${f.data}\n\n`).join('');
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(frames, { status: 200 });
+  try {
+    await streamMission({ baseUrl: 'http://127.0.0.1:1', token: 't' }, 'm', { since: 0, onText: (t) => texts.push(t), onCommand: (c) => commands.push(c) });
+  } finally { globalThis.fetch = original; }
+  assert.equal(commands[0].action, 'snapshot');
+  assert.deepEqual(texts, []);
+});

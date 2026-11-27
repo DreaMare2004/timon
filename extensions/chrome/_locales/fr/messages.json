@@ -36,5 +36,19 @@
   "attachFailed_failed": { "message": "La page n’a pas pu être lue." },
   "conversationGone": { "message": "Cette conversation n’existe plus. Votre prochain message en ouvrira une nouvelle." },
   "historyFailed": { "message": "Les messages précédents n’ont pas pu être chargés." },
-  "pageAttachedEarlier": { "message": "page jointe" }
+  "pageAttachedEarlier": { "message": "page jointe" },
+  "lendTab": {"message": "Prêter cet onglet"},
+  "stopLending": {"message": "Ne plus prêter"},
+  "lentTo": {"message": "prêté à $P1$", "placeholders": {"p1": {"content": "$1"}}},
+  "lendRefused": {"message": "Cet onglet ne peut pas être prêté (seules les pages web le peuvent)."},
+  "allowOnce": {"message": "Autoriser une fois"},
+  "allowAlways": {"message": "Toujours"},
+  "deny": {"message": "Refuser"},
+  "approvalTitle": {"message": "$P1$ attend votre accord", "placeholders": {"p1": {"content": "$1"}}},
+  "haloLabel": {"message": "$P1$ utilise cet onglet", "placeholders": {"p1": {"content": "$1"}}},
+  "approve_site": {"message": "Laisser $P1$ utiliser cet onglet sur $P2$ ?", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "approve_oauth": {"message": "$P1$ veut agir sur une page d’autorisation de connexion de $P2$. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "approve_sensitiveField": {"message": "$P1$ veut utiliser un champ de mot de passe ou de paiement sur $P2$. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "approve_closedContext": {"message": "$P1$ veut agir dans un cadre ou un composant masqué sur $P2$, qui ne peut pas être vérifié. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "approve_download": {"message": "$P1$ a lancé un téléchargement depuis $P2$. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}}
 }

@@ -36,5 +36,19 @@
   "attachFailed_failed": { "message": "The page could not be read." },
   "conversationGone": { "message": "This conversation no longer exists. Your next message starts a new one." },
   "historyFailed": { "message": "The earlier messages could not be loaded." },
-  "pageAttachedEarlier": { "message": "page attached" }
+  "pageAttachedEarlier": { "message": "page attached" },
+  "lendTab": {"message": "Lend this tab"},
+  "stopLending": {"message": "Stop lending"},
+  "lentTo": {"message": "lent to $P1$", "placeholders": {"p1": {"content": "$1"}}},
+  "lendRefused": {"message": "This tab cannot be lent (only web pages can)."},
+  "allowOnce": {"message": "Allow once"},
+  "allowAlways": {"message": "Always"},
+  "deny": {"message": "Deny"},
+  "approvalTitle": {"message": "$P1$ needs your approval", "placeholders": {"p1": {"content": "$1"}}},
+  "haloLabel": {"message": "$P1$ is using this tab", "placeholders": {"p1": {"content": "$1"}}},
+  "approve_site": {"message": "Let $P1$ use this tab on $P2$?", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "approve_oauth": {"message": "$P1$ wants to act on a sign-in consent page of $P2$. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "approve_sensitiveField": {"message": "$P1$ wants to use a password or payment field on $P2$. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "approve_closedContext": {"message": "$P1$ wants to act inside a frame or hidden component on $P2$, which cannot be checked. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "approve_download": {"message": "$P1$ started a download from $P2$. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}}
 }
