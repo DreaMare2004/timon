@@ -94,7 +94,7 @@ test('buildPageContext: the selection wins, the size is capped on a character bo
   const sel = buildPageContext({ url: 'https://u.com/', title: 'T', selection: 'chosen', text: 'whole' });
   assert.deepEqual(sel, { url: 'https://u.com/', title: 'T', selection: 'chosen', truncated: false });
 
-  const big = buildPageContext({ url: 'https://u.com/', title: 'T', text: 'é'.repeat(PAGE_MAX_BYTES) });
+  const big = buildPageContext({ url: 'https://u.com/', title: 'T', text: '\u00e9'.repeat(PAGE_MAX_BYTES) });
   assert.equal(big.truncated, true);
   assert.ok(new TextEncoder().encode(big.text).length <= PAGE_MAX_BYTES);
   assert.doesNotMatch(big.text, /�/);
@@ -112,7 +112,7 @@ test('buildPageContext strips credentials and fragment from the URL and bounds t
 
 test('truncateUtf8 and domainOf', () => {
   assert.deepEqual(truncateUtf8('short', 10), { text: 'short', cut: false });
-  assert.equal(truncateUtf8('éé', 3).text, 'é');
+  assert.equal(truncateUtf8('\u00e9\u00e9', 3).text, '\u00e9');
   assert.equal(domainOf('https://www.example.com/x'), 'example.com');
   assert.equal(domainOf('nope'), '');
 });

@@ -212,7 +212,7 @@ test('history: a malformed or unknown conversation is refused, and an anonymous 
 });
 
 test('page context: capped at 50 KB on a character boundary, framed as untrusted data', () => {
-  const cut = truncateUtf8('é'.repeat(PAGE_CONTEXT_MAX_BYTES), PAGE_CONTEXT_MAX_BYTES);
+  const cut = truncateUtf8('\u00e9'.repeat(PAGE_CONTEXT_MAX_BYTES), PAGE_CONTEXT_MAX_BYTES);
   assert.equal(cut.cut, true);
   assert.ok(Buffer.byteLength(cut.text) <= PAGE_CONTEXT_MAX_BYTES);
   assert.doesNotMatch(cut.text, /�/);
