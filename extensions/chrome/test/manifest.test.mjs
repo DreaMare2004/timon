@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,12 +26,14 @@ test('referenced files exist and locales define every message used', () => {
   const fr = JSON.parse(readFileSync(join(root, '_locales/fr/messages.json'), 'utf8'));
   assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
   const used = new Set();
-  for (const f of ['src/sidepanel.js', 'src/capture.js']) {
+  // The panel is split into views/: every module there counts as panel code.
+  const views = readdirSync(join(root, 'src/views')).map((n) => `src/views/${n}`);
+  for (const f of ['src/sidepanel.js', 'src/capture.js', ...views]) {
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/\bt\('(\w+)'/g)) used.add(m[1]);
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/t\(`(attachFailed_)\$\{/g)) for (const r of ['forbidden', 'unknown', 'denied', 'empty', 'failed']) used.add(m[1] + r);
   }
   // Messages built from a template literal in the lend code (the approval cards, the notification, the halo).
-  for (const f of ['src/sidepanel.js', 'src/lend/controller.js']) {
+  for (const f of ['src/sidepanel.js', ...views, 'src/lend/controller.js']) {
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/(?:t|getMessage)\('(\w+)'/g)) used.add(m[1]);
   }
   for (const r of ['site', 'oauth', 'sensitiveField', 'closedContext', 'download']) used.add(`approve_${r}`);

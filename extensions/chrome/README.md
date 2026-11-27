@@ -12,7 +12,18 @@ Location is provisional, pending the maintainers' answer on issue #202.
 - `src/offscreen.*`: keeps a link to the daemon while the panel is closed.
 - `src/theme.css`: the Timon theme tokens (a copy of `plugins/theme-timon`, dark first, light under `prefers-color-scheme`); `fonts/`: Inter, with its licence. `src/markdown.js`: a safe Markdown subset parsed to data and drawn as DOM nodes; `src/icons.js`: SVG icons built as nodes. Nothing in the panel writes markup (no `innerHTML`).
 - `e2e/capture-views.mjs`: screenshots of every view, light and dark, from a fixture (no daemon), at a given panel width.
-- `src/sidepanel.*`: recent conversations, projects by pole (`home.js`: grouping, search, dates), agents, thread (resumes the latest conversation), `@agent` composer.
+- `src/sidepanel.*`: the entry point only; it registers the views and opens the right one. Home content: `home.js` holds the pure helpers (grouping, search, dates).
+
+## Architecture of the panel
+
+The panel is one module per view under `src/views/`, so several features can add a view without touching the same file.
+
+- `views/router.js`: `register(name, render)` and `go(name, ...args)`. Views open each other through `go`, never by importing one another. `sidepanel.js` holds the only `register` lines.
+- `views/state.js`: what views share (`state.conn`, the running stream `state.abort`, the lend controller) and the "last conversation" memory.
+- `views/dom.js`: `el` and `show` (nodes and text only, never markup). `views/frame.js`: header, island, notice, agent avatar, failures and sign-out.
+- `views/pairing.js`, `views/home.js`, `views/thread.js`, `views/lend.js` (the lend chips, button and approval cards of a thread).
+
+To add a view: create `views/<name>.js` exporting a `render…` function, register it in `sidepanel.js`, open it with `go('<name>', …)`, add its `t()` messages to both locales, and its test under `test/`. Keep shared files (`sidepanel.js`, `background.js`, the manifest, the locales) to minimal additions.
 
 Pairing: the web app sends `{ type: "timon-pair", token, base_url }`; fallback is the daemon
 address plus a one-time code typed in the panel. The token lives in
