@@ -79,3 +79,15 @@ test('contains / not_contains compare without case or spacing', () => {
   assert.equal(evaluate(gone, 'sold out', { fingerprint: null, met: false }).triggered, true);
   assert.equal(evaluate(gone, 'in stock', { fingerprint: null, met: false }).met, false);
 });
+
+// The selectors the extension's page script builds (extensions/chrome/e2e/capture-watch.mjs prints them from a real Chrome),
+// read back by the daemon's own matcher on the same page.
+test('the selectors the extension builds are found by the daemon', () => {
+  const shop = `<!doctype html><html><head><meta charset="utf-8"><title>Trail shoes - Shop</title><meta property="product:price:amount" content="129.90">
+<style>body{font:16px system-ui}</style></head><body><header>Shop</header><main><h1>Trail shoes</h1><p>Light and grippy.</p>
+<div class="buy"><span class="price">129,90 €</span><span class="stock" id="stock">In stock</span></div><p>Free shipping over 50 €</p></main></body></html>`;
+  const read = (selector: string) => readFromHtml(shop, 'element', selector);
+  assert.deepEqual(read('meta[property="product:price:amount"]'), { found: true, text: '129.90' });
+  assert.deepEqual(read('body > main:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)'), { found: true, text: '129,90 €' });
+  assert.deepEqual(read('span#stock'), { found: true, text: 'In stock' });
+});
