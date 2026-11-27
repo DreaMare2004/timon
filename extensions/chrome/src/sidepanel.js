@@ -8,6 +8,8 @@ import { domainOf } from './page.js';
 import { groupByWorkspace, filterGroups, relativeTime, isRunning, safeColor } from './home.js';
 import { createLendController } from './lend/controller.js';
 import { siteOf } from './lend/policy.js';
+import { renderMarkdown } from './markdown.js';
+import { icon } from './icons.js';
 import { t } from './i18n.js';
 
 const app = document.getElementById('app');
@@ -36,14 +38,19 @@ function el(tag, props = {}, ...children) {
 }
 const show = (...nodes) => app.replaceChildren(...nodes);
 
-function avatar(agent) {
+// The agent's head, as in the app: its picture, else its emoji, else its initial, on a disc of its colour.
+// (The mascot look is not served to the extension: an agent with neither picture nor emoji shows its initial.)
+function avatar(agent, size = '') {
+  const cls = `avatar${size ? ` ${size}` : ''}`;
+  const color = safeColor(agent.color);
+  const tint = (node) => { if (color) node.style.setProperty('--agent', color); return node; };
   if (agent.iconUrl && conn) {
-    const img = el('img', { class: 'avatar', alt: '' });
+    const img = tint(el('img', { class: cls, alt: '' }));
     // The icon is served behind the token: fetched with it, shown from a blob URL.
     api.fetchIcon(conn, agent.iconUrl).then((src) => { if (src) img.src = src; });
     return img;
   }
-  return el('span', { class: 'avatar', 'aria-hidden': 'true' }, agent.emoji || agent.name.slice(0, 1).toUpperCase());
+  return tint(el('span', { class: cls, 'aria-hidden': 'true' }, agent.emoji || agent.name.slice(0, 1).toUpperCase()));
 }
 
 async function signOut() {
@@ -56,19 +63,24 @@ async function signOut() {
   renderSetup();
 }
 
-function header(title, left) {
-  return el('div', { class: 'bar' }, left ?? el('h1', {}, title), el('button', { class: 'link', onclick: signOut }, t('disconnect')));
+// The frame of every view: the Timon mark on the chrome colour, then what the view puts there, then sign-out.
+function header(left) {
+  const brand = el('div', { class: 'brand' }, el('img', { class: 'logo', src: '../icons/icon48.png', alt: '' }), el('span', { class: 'name' }, 'Timon'));
+  const out = el('button', { class: 'icon-btn', type: 'button', title: t('disconnect'), 'aria-label': t('disconnect'), onclick: signOut }, icon('logout'));
+  return el('header', { class: 'topbar' }, left ?? brand, out);
 }
+const island = (...nodes) => el('div', { class: 'island' }, ...nodes);
+const notice = (text, kind = '') => el('div', { class: `notice${kind ? ` ${kind}` : ''}` }, ...(kind === 'error' ? [icon('alert')] : []), el('div', {}, text));
 
 // ---- setup (not paired) ----------------------------------------------------
 function renderSetup(error) {
   const address = el('input', { id: 'addr', value: DEFAULT_BASE_URL, autocomplete: 'off' });
   const code = el('input', { id: 'code', autocomplete: 'off', inputmode: 'text' });
-  const message = el('div', { class: 'notice error', hidden: '' }, error ?? '');
+  const message = notice(error ?? '', 'error');
   message.hidden = !error;
   const form = el(
     'form',
-    { class: 'stack', onsubmit: async (e) => {
+    { class: 'setup', onsubmit: async (e) => {
       e.preventDefault();
       const baseUrl = normalizeBaseUrl(address.value);
       if (!baseUrl || !code.value.trim()) return renderSetup(t('pairingFailed'));
@@ -82,14 +94,13 @@ function renderSetup(error) {
         renderSetup(err.kind === 'unreachable' ? t('daemonUnreachable') : t('pairingFailed'));
       }
     } },
-    el('h1', {}, t('setupTitle')),
-    el('p', { class: 'notice' }, t('setupIntro')),
+    el('div', { class: 'hero' }, el('img', { src: '../icons/icon128.png', alt: '' }), el('h1', {}, t('setupTitle')), el('p', {}, t('setupIntro'))),
     el('label', {}, t('daemonAddress'), address),
     el('label', {}, t('pairingCode'), code),
     message,
-    el('button', { class: 'primary', type: 'submit' }, t('connect')),
+    el('button', { class: 'btn primary', type: 'submit' }, t('connect')),
   );
-  show(form);
+  show(el('header', { class: 'topbar' }, el('div', { class: 'brand' }, el('img', { class: 'logo', src: '../icons/icon48.png', alt: '' }), el('span', { class: 'name' }, 'Timon'))), island(form));
 }
 
 // ---- failures --------------------------------------------------------------
@@ -99,7 +110,7 @@ function renderFailure(err, retry) {
     return;
   }
   const text = err?.kind === 'unreachable' ? t('daemonUnreachable') : t('sendFailed');
-  show(header('Timon'), el('div', { class: 'notice error' }, text), el('button', { onclick: retry }, t('retry')));
+  show(header(), island(notice(text, 'error'), el('button', { class: 'btn', type: 'button', onclick: retry }, t('retry'))));
 }
 
 // ---- home: recent conversations, then projects -> agents -------------------
@@ -113,8 +124,8 @@ const dot = (color) => {
 // One conversation: its title, then how long ago and whether it is still answering.
 function conversationLabel(c, fallback) {
   const when = relativeTime(c.ended_at ?? c.started_at, Date.now(), chrome.i18n.getUILanguage());
-  const meta = [when, isRunning(c) ? t('inProgress') : ''].filter(Boolean).join(' · ');
-  return el('span', { class: 'conv' }, el('span', { class: 'conv-title' }, c.title || c.preview || fallback || t('untitledConversation')), el('span', { class: 'conv-meta' }, meta));
+  const meta = el('span', { class: 'conv-meta' }, ...(when ? [when] : []), ...(isRunning(c) ? [el('span', { class: 'live' }, t('inProgress'))] : []));
+  return el('span', { class: 'conv' }, el('span', { class: 'conv-title' }, c.title || c.preview || fallback || t('untitledConversation')), meta);
 }
 
 // A click on an agent reopens its latest conversation; with none, a new one opens.
@@ -132,7 +143,7 @@ async function renderHome() {
   abort?.abort();
   endLend();
   forget();
-  show(header('Timon'), el('div', { class: 'notice' }, t('loading')));
+  show(header(), island(el('div', { class: 'loading' }, t('loading'))));
   let projects;
   try {
     projects = await api.listAgents(conn);
@@ -140,10 +151,10 @@ async function renderHome() {
     return renderFailure(err, renderHome);
   }
   const agents = projects.flatMap((p) => p.agents ?? []);
-  if (!agents.length) return show(header('Timon'), el('div', { class: 'notice' }, t('noAgents')));
+  if (!agents.length) return show(header(), island(el('div', { class: 'empty' }, icon('chat'), el('div', {}, t('noAgents')))));
   const search = el('input', { type: 'search', placeholder: t('searchAgents'), 'aria-label': t('searchAgents'), autocomplete: 'off' });
-  const recentBox = el('div', { class: 'tight' });
-  const listBox = el('div', { class: 'stack' });
+  const recentBox = el('div', { class: 'section' });
+  const listBox = el('div', { class: 'section' });
   const paintList = () => {
     const query = search.value.trim();
     const poles = groupByWorkspace(filterGroups(projects, query));
@@ -151,14 +162,14 @@ async function renderHome() {
     const nodes = [];
     for (const pole of poles) {
       // Projects of no pole get a heading only when there are poles to tell them apart from.
-      if (pole.workspace) nodes.push(el('h2', {}, dot(pole.workspace.color), pole.workspace.name));
-      else if (named) nodes.push(el('h2', {}, t('noPole')));
+      if (pole.workspace) nodes.push(el('h2', { class: 'eyebrow' }, dot(pole.workspace.color), pole.workspace.name));
+      else if (named) nodes.push(el('h2', { class: 'eyebrow' }, t('noPole')));
       for (const project of pole.projects) {
         const rows = el('div', { class: 'list' }, ...project.agents.map((a) =>
-          el('button', { class: 'row', onclick: () => openAgent(a, agents) }, avatar(a), a.name)));
+          el('button', { class: 'row', type: 'button', onclick: () => openAgent(a, agents) }, avatar(a), el('span', { class: 'label' }, a.name))));
         if (!project.name) { nodes.push(rows); continue; }
         const folded = !query && agents.length > FOLD_ABOVE;
-        const box = el('details', { class: 'project' }, el('summary', {}, project.name, el('span', { class: 'count' }, String(project.agents.length))), rows);
+        const box = el('details', { class: 'project' }, el('summary', {}, icon('chevron'), project.name, el('span', { class: 'count' }, String(project.agents.length))), rows);
         box.open = !folded;
         nodes.push(box);
       }
@@ -167,22 +178,24 @@ async function renderHome() {
   };
   search.addEventListener('input', paintList);
   paintList();
-  show(header('Timon'), el('div', { class: 'stack' }, search, recentBox, listBox));
+  show(header(), island(el('div', { class: 'search' }, icon('search'), search), el('div', { class: 'scroll' }, recentBox, listBox)));
   try {
     const recent = await api.listConversations(conn, undefined, 10);
-    recentBox.append(el('h2', {}, t('recent')));
-    if (!recent.length) recentBox.append(el('div', { class: 'notice' }, t('noConversations')));
+    recentBox.append(el('h2', { class: 'eyebrow' }, t('recent')));
+    if (!recent.length) recentBox.append(notice(t('noConversations')));
     else recentBox.append(el('div', { class: 'list' }, ...recent.map((c) => {
       const agent = agents.find((a) => a.name === c.agent) ?? { name: c.agent ?? '?' };
-      return el('button', { class: 'row', onclick: () => renderThread(agent, agents, c) }, avatar(agent), conversationLabel(c, agent.name));
+      return el('button', { class: 'row', type: 'button', onclick: () => renderThread(agent, agents, c) }, avatar(agent), conversationLabel(c, agent.name));
     })));
   } catch (err) {
     if (err?.kind === 'unauthorized') return renderFailure(err, renderHome);
-    recentBox.append(el('h2', {}, t('recent')), el('div', { class: 'notice error' }, err?.kind === 'unreachable' ? t('daemonUnreachable') : t('recentFailed')));
+    recentBox.append(el('h2', { class: 'eyebrow' }, t('recent')), notice(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('recentFailed'), 'error'));
   }
 }
 
 // ---- thread ----------------------------------------------------------------
+const clock = (at) => new Intl.DateTimeFormat(chrome.i18n.getUILanguage(), { hour: '2-digit', minute: '2-digit' }).format(at);
+
 function renderThread(agent, agents, conversation, initialText = '') {
   abort?.abort();
   endLend();
@@ -192,18 +205,18 @@ function renderThread(agent, agents, conversation, initialText = '') {
   const input = el('textarea', { rows: '2', placeholder: t('composerPlaceholder') });
   const suggest = el('div', { class: 'suggest', hidden: '' });
   suggest.hidden = true;
-  const sendBtn = el('button', { class: 'primary', type: 'submit' }, t('send'));
+  const sendBtn = el('button', { class: 'icon-btn send', type: 'submit', title: t('send'), 'aria-label': t('send') }, icon('send'));
   // The page the person chose to attach: read on click only, sent with the next message.
   let page = null;
   const chip = el('div', { class: 'chip', hidden: '' });
   chip.hidden = true;
-  const attach = el('button', { type: 'button', class: 'link', id: 'attach' }, t('attachPage'));
+  const attach = el('button', { type: 'button', class: 'btn tool', id: 'attach' }, icon('paperclip'), t('attachPage'));
   const showChip = () => {
     chip.hidden = !page;
     if (!page) return chip.replaceChildren();
     const label = el('span', { class: 'chip-label' }, el('strong', {}, page.title || domainOf(page.url)), el('span', {}, ` · ${domainOf(page.url)}${page.selection ? ` · ${t('selectionOnly')}` : ''}${page.truncated ? ` · ${t('pageTruncated')}` : ''}`));
-    const remove = el('button', { type: 'button', class: 'link', title: t('removePage'), 'aria-label': t('removePage'), onclick: () => { page = null; showChip(); } }, '×');
-    chip.replaceChildren(label, remove);
+    const remove = el('button', { type: 'button', class: 'icon-btn', title: t('removePage'), 'aria-label': t('removePage'), onclick: () => { page = null; showChip(); } }, icon('close'));
+    chip.replaceChildren(icon('paperclip'), label, remove);
   };
   attach.addEventListener('click', async () => {
     attach.disabled = true;
@@ -217,9 +230,9 @@ function renderThread(agent, agents, conversation, initialText = '') {
     }
   });
   // ---- lending a tab: explicit, one tab at a time, revocable ----
-  const lent = el('div', { class: 'stack lent', hidden: '' });
+  const lent = el('div', { class: 'chips', hidden: '' });
   lent.hidden = true;
-  const lendBtn = el('button', { type: 'button', class: 'link', id: 'lend' }, t('lendTab'));
+  const lendBtn = el('button', { type: 'button', class: 'btn tool', id: 'lend' }, icon('tab'), t('lendTab'));
   const ctl = (lendCtl = createLendController({
     agent: agent.name,
     api: { presence: (body) => api.postPresence(conn, body), result: (body) => api.postResult(conn, body) },
@@ -229,23 +242,24 @@ function renderThread(agent, agents, conversation, initialText = '') {
   function paintLent() {
     const rows = ctl.ids().map((id) => {
       const info = ctl.info(id);
-      return el('div', { class: 'chip' },
-        el('span', { class: 'chip-label' }, el('strong', {}, info?.title || domainOf(info?.url ?? '')), el('span', {}, ` · ${t('lentTo', agent.name)}`)),
-        el('button', { type: 'button', class: 'link', onclick: () => ctl.revoke(id) }, t('stopLending')));
+      return el('div', { class: 'chip lent' }, icon('tab'),
+        el('span', { class: 'chip-label' }, el('strong', {}, info?.title || domainOf(info?.url ?? '')), el('span', {}, t('lentTo', agent.name))),
+        el('button', { type: 'button', class: 'btn small', onclick: () => ctl.revoke(id) }, t('stopLending')));
     });
     lent.replaceChildren(...rows);
     lent.hidden = !rows.length;
+    lendBtn.classList.toggle('on', rows.length > 0);
   }
   // The card the person answers: once (this turn), always (this site), or no. Silence is a refusal (policy.js).
   function askApproval(site, reason, { always }) {
     return new Promise((resolve) => {
       const done = (answer) => { card.remove(); resolve(answer); };
-      const card = el('div', { class: 'notice approval', role: 'alertdialog' },
-        el('div', {}, t(`approve_${reason}`, agent.name, new URL(site).host)),
+      const card = el('div', { class: 'approval', role: 'alertdialog' },
+        el('div', { class: 'ask' }, icon('shield'), el('div', {}, t(`approve_${reason}`, agent.name, new URL(site).host))),
         el('div', { class: 'actions' },
-          el('button', { type: 'button', class: 'primary', onclick: () => done('once') }, t('allowOnce')),
-          ...(always ? [el('button', { type: 'button', onclick: () => done('always') }, t('allowAlways'))] : []),
-          el('button', { type: 'button', onclick: () => done('deny') }, t('deny'))));
+          el('button', { type: 'button', class: 'btn primary small', onclick: () => done('once') }, t('allowOnce')),
+          ...(always ? [el('button', { type: 'button', class: 'btn small', onclick: () => done('always') }, t('allowAlways'))] : []),
+          el('button', { type: 'button', class: 'btn ghost small', onclick: () => done('deny') }, t('deny'))));
       thread.append(card);
       thread.scrollTop = thread.scrollHeight;
     });
@@ -256,24 +270,34 @@ function renderThread(agent, agents, conversation, initialText = '') {
     if (ctl.ids().includes(tab.id)) return;
     await ctl.lend(tab);
   });
-  const empty = el('div', { class: 'notice' }, t('emptyThread', agent.name));
+  const empty = el('div', { class: 'empty' }, avatar(agent, 'lg'), el('div', { class: 'title' }, agent.name), el('div', {}, t('emptyThread', agent.name)));
   thread.append(empty);
   input.value = initialText;
 
-  const bubble = (who, text, withPage) => {
+  const scrollDown = () => { thread.scrollTop = thread.scrollHeight; };
+  // One turn: the person's words on the right, the agent's on the left behind its head. `live` turns carry the time.
+  const bubble = (who, text, withPage, at) => {
     empty.remove();
-    const node = el('div', { class: `msg ${who}` }, text);
-    if (withPage) node.append(el('div', { class: 'page-tag' }, `📎 ${withPage}`));
-    thread.append(node);
-    thread.scrollTop = thread.scrollHeight;
-    return node;
+    const isUser = who === 'user';
+    const msg = el('div', { class: `msg${isUser ? '' : ' md'}` });
+    if (isUser) msg.append(text);
+    else msg.append(...renderMarkdown(text));
+    if (withPage) msg.append(el('div', { class: 'page-tag' }, icon('paperclip'), withPage));
+    const stack = el('div', { class: 'stack' }, msg, ...(at ? [el('span', { class: 'stamp' }, clock(at))] : []));
+    const turn = el('div', { class: `turn ${isUser ? 'user' : 'agent'}` }, ...(isUser ? [] : [avatar(agent, 'sm')]), stack);
+    thread.append(turn);
+    scrollDown();
+    return { turn, msg, stack };
   };
-  const note = (text) => thread.append(el('div', { class: 'notice error' }, text));
+  const note = (text) => { thread.append(notice(text, 'error')); scrollDown(); };
   // The generic error, then the daemon's reason under it (text nodes only, never HTML).
   const noteSendFailure = (err) => {
-    const box = el('div', { class: 'notice error' }, t('sendFailed'));
-    for (const line of failureReasons(err, t)) box.append(el('div', { class: 'reason' }, line));
+    const box = el('div', { class: 'notice error' }, icon('alert'));
+    const body = el('div', {}, t('sendFailed'));
+    for (const line of failureReasons(err, t)) body.append(el('div', { class: 'reason' }, line));
+    box.append(body);
     thread.append(box);
+    scrollDown();
   };
 
   input.addEventListener('input', () => {
@@ -287,12 +311,27 @@ function renderThread(agent, agents, conversation, initialText = '') {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
   });
 
+  // The reply being written: three dots until the first words arrive, then the answer, drawn as it comes.
+  const startReply = () => {
+    const parts = bubble('agent', '', undefined);
+    parts.msg.classList.add('streaming');
+    const dots = el('span', { class: 'typing', role: 'status', 'aria-label': t('writing', agent.name) }, el('i'), el('i'), el('i'));
+    parts.msg.append(dots);
+    scrollDown();
+    return { ...parts, dots };
+  };
+
   // Draws the reply of the current turn, live, until the turn ends (a new message, or a reply already under way).
   async function follow(since, reply) {
     // The reply is the finished blocks plus the fragment being drawn.
     let done = '';
     let live = '';
-    const paint = () => { reply.textContent = done && live ? `${done}\n\n${live}` : done || live; thread.scrollTop = thread.scrollHeight; };
+    let text = '';
+    const paint = () => {
+      text = done && live ? `${done}\n\n${live}` : done || live;
+      reply.msg.replaceChildren(...renderMarkdown(text));
+      scrollDown();
+    };
     abort = new AbortController();
     try {
       await api.streamMission(conn, conversationId, {
@@ -306,11 +345,12 @@ function renderThread(agent, agents, conversation, initialText = '') {
       if (err?.name === 'AbortError') return;
       if (err?.kind === 'unauthorized') return renderFailure(err);
       if (err?.kind === 'gone') { conversationId = undefined; forget(); return note(t('conversationGone')); }
-      note(err?.kind === 'unreachable' ? t('daemonUnreachable') : reply.textContent ? t('replyFailed') : t('sendFailed'));
+      note(err?.kind === 'unreachable' ? t('daemonUnreachable') : text ? t('replyFailed') : t('sendFailed'));
     } finally {
       ctl.endTurn();
-      reply.classList.remove('streaming');
-      if (!reply.textContent) reply.remove();
+      reply.msg.classList.remove('streaming');
+      if (!text) reply.turn.remove();
+      else if (!reply.stack.querySelector('.stamp')) reply.stack.append(el('span', { class: 'stamp' }, clock(Date.now())));
       sendBtn.disabled = false;
     }
   }
@@ -331,8 +371,8 @@ function renderThread(agent, agents, conversation, initialText = '') {
     const attached = page;
     page = null;
     showChip();
-    bubble('user', text, attached && (attached.title || domainOf(attached.url)));
-    const reply = bubble('agent streaming', '');
+    bubble('user', text, attached && (attached.title || domainOf(attached.url)), Date.now());
+    const reply = startReply();
     const sentAt = Date.now();
     let sent;
     try {
@@ -342,7 +382,7 @@ function renderThread(agent, agents, conversation, initialText = '') {
       if (!input.value) input.value = text;
       if (attached && !page) { page = attached; showChip(); }
       ctl.endTurn();
-      reply.remove();
+      reply.turn.remove();
       sendBtn.disabled = false;
       if (err?.kind === 'unauthorized') return renderFailure(err);
       if (err?.kind === 'gone') { conversationId = undefined; forget(); return note(t('conversationGone')); }
@@ -354,34 +394,38 @@ function renderThread(agent, agents, conversation, initialText = '') {
     ctl.setMission(conversationId);
     if (sent.pageTruncated) note(t('pageTruncated'));
     await follow(sentAt - 2000, reply);
-  } }, suggest, chip, lent, input, el('div', { class: 'actions' }, el('span', {}, attach, lendBtn), sendBtn));
+  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn), sendBtn));
 
-  const back = el('button', { class: 'link', onclick: renderHome }, `← ${t('back')}`);
+  const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: renderHome }, icon('back'));
   // The agent's earlier conversations, one click away; the latest one is what opening the agent already shows.
   const past = el('div', { class: 'list', hidden: '' });
   past.hidden = true;
-  const pastBtn = el('button', { type: 'button', class: 'link', 'aria-expanded': 'false', onclick: async () => {
+  const pastLabel = el('span', {}, t('conversationsList'));
+  const pastBtn = el('button', { type: 'button', class: 'btn ghost small', 'aria-expanded': 'false', onclick: async () => {
     past.hidden = !past.hidden;
     pastBtn.setAttribute('aria-expanded', String(!past.hidden));
-    pastBtn.textContent = past.hidden ? t('conversationsList') : t('hideConversations');
+    pastLabel.textContent = past.hidden ? t('conversationsList') : t('hideConversations');
     if (past.hidden) return;
-    past.replaceChildren(el('div', { class: 'notice' }, t('loading')));
+    past.replaceChildren(el('div', { class: 'loading' }, t('loading')));
     try {
       const rows = await api.listConversations(conn, agent.name, 15);
       past.replaceChildren(...(rows.length ? rows.map((c) =>
-        el('button', { class: `row${c.id === conversationId ? ' current' : ''}`, onclick: () => renderThread(agent, agents, c) }, conversationLabel(c)))
-        : [el('div', { class: 'notice' }, t('noPastConversations'))]));
+        el('button', { class: `row${c.id === conversationId ? ' current' : ''}`, type: 'button', onclick: () => renderThread(agent, agents, c) }, conversationLabel(c)))
+        : [notice(t('noPastConversations'))]));
     } catch (err) {
       if (err?.kind === 'unauthorized') return renderFailure(err);
-      past.replaceChildren(el('div', { class: 'notice error' }, err?.kind === 'unreachable' ? t('daemonUnreachable') : t('recentFailed')));
+      past.replaceChildren(notice(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('recentFailed'), 'error'));
     }
-  } }, t('conversationsList'));
-  const fresh = el('button', { type: 'button', class: 'link', id: 'new-conversation', onclick: () => { forget(); renderThread(agent, agents); } }, t('newConversation'));
-  show(header(agent.name, el('div', { class: 'lead' }, back, el('h1', {}, agent.name))), el('div', { class: 'bar' }, fresh, pastBtn), past, thread, form);
+  } }, icon('history'), pastLabel);
+  const fresh = el('button', { type: 'button', class: 'btn ghost small', id: 'new-conversation', onclick: () => { forget(); renderThread(agent, agents); } }, icon('plus'), t('newConversation'));
+  show(
+    header(el('div', { class: 'who' }, back, avatar(agent, 'sm'), el('h1', { class: 'name' }, agent.name))),
+    island(el('div', { class: 'subbar' }, fresh, pastBtn), past, thread, form),
+  );
   input.focus();
   if (conversationId) loadHistory().then(() => {
     // A reply still being written when the thread opens keeps drawing live.
-    if (conversationId && isRunning(conversation)) { follow(Date.now(), bubble('agent streaming', '')); }
+    if (conversationId && isRunning(conversation)) { follow(Date.now(), startReply()); }
   });
 
   // An existing thread opens with what it already says.

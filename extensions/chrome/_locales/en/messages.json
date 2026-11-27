@@ -28,6 +28,7 @@
   "errUnauthorized": { "message": "The extension is no longer authorized. Pair it again." },
   "sendFailed": { "message": "The message could not be sent." },
   "unknownAgent": { "message": "No agent named “$NAME$”.", "placeholders": { "name": { "content": "$1" } } },
+  "writing": { "message": "$AGENT$ is writing…", "placeholders": { "agent": { "content": "$1" } } },
   "you": { "message": "You" },
   "loading": { "message": "Loading…" },
   "selectionOnly": { "message": "selection" },
