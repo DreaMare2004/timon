@@ -28,3 +28,20 @@ test('interpretStreamEvent maps the daemon frames to actions', () => {
   assert.equal(interpretStreamEvent({ event: 'message', data: 'not json' }, 0).kind, 'ignore');
   assert.equal(frame('ping', {}).kind, 'ignore');
 });
+
+test('phaseOfFrame reads what the agent is doing from the stream', async () => {
+  const { phaseOfFrame } = await import('../src/sse.js');
+  const frame = (o) => ({ event: 'message', data: JSON.stringify(o) });
+  const assistant = (content, timestamp = 10) => frame({ kind: 'event', type: 'assistant', timestamp, payload: { message: { content } } });
+  assert.equal(phaseOfFrame(frame({ kind: 'event_delta', type: 'assistant_delta', payload: { text: 'Hel' } })), 'writing');
+  assert.equal(phaseOfFrame(frame({ kind: 'event_delta', type: 'assistant_delta', payload: {} })), null);
+  assert.equal(phaseOfFrame(assistant([{ type: 'text', text: 'Hi' }])), 'writing');
+  assert.equal(phaseOfFrame(assistant([{ type: 'tool_use', name: 'mcp__timon__mission_status' }])), 'working');
+  assert.equal(phaseOfFrame(assistant([{ type: 'text', text: 'x' }, { type: 'tool_use', name: 'Bash' }])), 'working');
+  assert.equal(phaseOfFrame(assistant([{ type: 'tool_use', name: 'mcp__timon_ask__question' }])), 'waiting');
+  assert.equal(phaseOfFrame(assistant([{ type: 'tool_use', name: 'AskUserQuestion' }])), 'waiting');
+  assert.equal(phaseOfFrame(frame({ kind: 'event', type: 'user', timestamp: 10, payload: { message: { content: [{ type: 'tool_result' }] } } })), 'thinking');
+  assert.equal(phaseOfFrame(assistant([{ type: 'text', text: 'old' }], 5), 100), null, 'a replayed frame older than the send says nothing');
+  assert.equal(phaseOfFrame({ event: 'message', data: 'not json' }), null);
+  assert.equal(phaseOfFrame(frame({ kind: 'turn_complete' })), null);
+});

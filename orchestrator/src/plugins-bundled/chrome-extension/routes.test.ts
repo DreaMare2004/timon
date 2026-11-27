@@ -4,7 +4,7 @@
  * Witness server on 127.0.0.1:0, never :3000.
  */
 import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -20,6 +20,12 @@ writeFileSync(join(HOME, 'timon.config.json'), JSON.stringify({
   version: 1,
   authThrottle: { maxAttempts: 50, windowMs: 60_000, lockoutMs: 150, maxLockoutMs: 300 },
 }));
+
+// An agent that wears a mascot, and one with a look nothing can draw.
+for (const [name, extra] of [['mascot-bot', { look: { shape: 'hex', color: '#3fa9ff', eyes: 'happy', acc: 'quill' }, avatar: 'mascot' }], ['broken-look', { look: { shape: 'nope' } }]] as const) {
+  mkdirSync(join(HOME, 'agents', name), { recursive: true });
+  writeFileSync(join(HOME, 'agents', name, 'config.json'), JSON.stringify({ cwd: HOME, ...extra }));
+}
 
 await import('../../../tests/helpers/paid-license.js');
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
@@ -128,6 +134,16 @@ test('a token reads the agents; a wrong origin is refused', async () => {
   assert.equal(stolen.res.headers.get('access-control-allow-origin'), null);
   const page = await call('GET', '/api/chrome-extension/agents', { bearer: token, origin: 'https://evil.example' });
   assert.equal(page.status, 403);
+});
+
+test('the agents carry their mascot look, and nothing that cannot be drawn', async () => {
+  const { token } = await authorize(robin);
+  const ok = await call('GET', '/api/chrome-extension/agents', { bearer: token, origin: EXT_ORIGIN });
+  const byName = new Map((ok.json.agents as Array<{ name: string; look: unknown; avatar: unknown }>).map((a) => [a.name, a]));
+  assert.deepEqual(byName.get('mascot-bot')?.look, { shape: 'hex', color: '#3fa9ff', eyes: 'happy', acc: 'quill' });
+  assert.equal(byName.get('mascot-bot')?.avatar, 'mascot');
+  assert.equal(byName.get('broken-look')?.look, null);
+  assert.equal(byName.get('broken-look')?.avatar, null);
 });
 
 test('a revoked token is refused at once', async () => {

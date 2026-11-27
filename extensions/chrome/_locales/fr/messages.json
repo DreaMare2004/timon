@@ -63,5 +63,12 @@
   "inProgress": { "message": "en cours" },
   "recentFailed": { "message": "Les conversations récentes n’ont pas pu être chargées." },
   "untitledConversation": { "message": "Conversation" },
-  "noPastConversations": { "message": "Aucune conversation précédente avec cet agent." }
+  "noPastConversations": { "message": "Aucune conversation précédente avec cet agent." },
+  "phase_thinking": { "message": "Réfléchit…" },
+  "phase_writing": { "message": "Écrit…" },
+  "phase_working": { "message": "Travaille…" },
+  "phase_acting": { "message": "Agit dans votre onglet…" },
+  "phase_waiting": { "message": "Attend votre réponse" },
+  "phase_done": { "message": "Terminé" },
+  "phase_error": { "message": "Un problème est survenu" }
 }

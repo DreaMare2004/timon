@@ -63,5 +63,12 @@
   "inProgress": { "message": "in progress" },
   "recentFailed": { "message": "Recent conversations could not be loaded." },
   "untitledConversation": { "message": "Conversation" },
-  "noPastConversations": { "message": "No earlier conversation with this agent." }
+  "noPastConversations": { "message": "No earlier conversation with this agent." },
+  "phase_thinking": { "message": "Thinking…" },
+  "phase_writing": { "message": "Writing…" },
+  "phase_working": { "message": "Working…" },
+  "phase_acting": { "message": "Acting in your tab…" },
+  "phase_waiting": { "message": "Waiting for your answer" },
+  "phase_done": { "message": "Done" },
+  "phase_error": { "message": "Something went wrong" }
 }

@@ -184,3 +184,17 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 .approval .ask svg { color: hsl(var(--warning)); margin-top: 2px; }
 .approval .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 [hidden] { display: none !important; }
+
+/* ---- mascots: the agents' heads, and what they are doing ---- */
+.avatar.mascot-head { background: none; border-radius: 0; overflow: visible; }
+.avatar.mascot-head.sm { width: 30px; height: 30px; }
+.avatar.mascot-head.lg { width: 72px; height: 72px; }
+.mascot-head svg, svg.mascot { display: block; overflow: visible; width: 100%; height: 100%; }
+.mascot-eyes { transition: transform .35s ease; }
+.avatar[data-busy] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--agent) 55%, transparent); animation: busy 1.6s ease-in-out infinite; }
+@keyframes busy { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--agent) 20%, transparent); } }
+.who-text { display: grid; min-width: 0; }
+.who-text .status { font-size: 11.5px; line-height: 1.2; color: hsl(var(--muted-foreground)); min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-text .status[data-phase='waiting'] { color: hsl(var(--primary)); }
+.who-text .status[data-phase='error'] { color: hsl(var(--destructive)); }
+@media (prefers-reduced-motion: reduce) { .avatar[data-busy] { animation: none; } .mascot-eyes { transition: none; } }

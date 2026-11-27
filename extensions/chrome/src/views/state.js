@@ -1,0 +1,27 @@
+// What the views share: the connection, the running stream, what is lent, and the conversation to come back to.
+export const state = {
+  conn: null,
+  // The stream of the open conversation; aborted when the view changes.
+  abort: null,
+  // What the person lent from this conversation. It ends with the conversation: leaving, signing out, closing the panel.
+  lendCtl: null,
+};
+
+// The conversation the person last had open: the panel comes back to it when it is reopened.
+export const LAST_KEY = 'timon.lastConversation';
+export const remember = (agent, id) => { chrome.storage.session.set({ [LAST_KEY]: { agent, id } }).catch(() => {}); };
+export const forget = () => { chrome.storage.session.remove(LAST_KEY).catch(() => {}); };
+
+export function endLend() {
+  const ctl = state.lendCtl;
+  state.lendCtl = null;
+  ctl?.end().catch(() => {});
+}
+
+// The live mascots of the view on screen: their timers stop when the view is replaced.
+const mascots = new Set();
+export const trackMascot = (m) => { mascots.add(m); return m; };
+export function releaseMascots() {
+  for (const m of mascots) m.dispose();
+  mascots.clear();
+}

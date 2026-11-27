@@ -73,3 +73,33 @@ export function interpretStreamEvent({ event, data }, since = 0) {
   }
   return { kind: 'ignore' };
 }
+
+// Tools that stop the agent to ask the person something: the mascot waits for an answer.
+const ASKING = /^(question|ask_user|askuserquestion|kanban_plan|ask_series_plan)$/i;
+const toolName = (name) => String(name).split('__').pop();
+
+/**
+ * What the agent is doing, read from one frame of the conversation stream, or null when the frame says nothing:
+ *   'writing' (words arrive), 'working' (it runs a tool), 'waiting' (it asks the person), 'thinking' (a tool answered).
+ * The caller adds what the stream alone cannot tell (acting in a lent tab, the end of the turn).
+ */
+export function phaseOfFrame({ event, data }, since = 0) {
+  let frame;
+  try {
+    frame = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  const kind = frame?.kind ?? event;
+  if (kind === 'event_delta') return frame?.type === 'assistant_delta' && frame?.payload?.text ? 'writing' : null;
+  if (kind !== 'event') return null;
+  if (typeof frame.timestamp === 'number' && frame.timestamp < since) return null;
+  const content = frame.payload?.message?.content;
+  if (frame.type === 'assistant' && Array.isArray(content)) {
+    const tools = content.filter((b) => b?.type === 'tool_use' && typeof b.name === 'string');
+    if (tools.length) return ASKING.test(toolName(tools[tools.length - 1].name)) ? 'waiting' : 'working';
+    return content.some((b) => b?.type === 'text') ? 'writing' : null;
+  }
+  if (frame.type === 'user' && Array.isArray(frame.payload?.message?.content) && frame.payload.message.content.some((b) => b?.type === 'tool_result')) return 'thinking';
+  return null;
+}
