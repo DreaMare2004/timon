@@ -27,7 +27,7 @@ test('referenced files exist and locales define every message used', () => {
   assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
   const used = new Set();
   // The panel is split into views/: every module there counts as panel code.
-  const views = readdirSync(join(root, 'src/views')).map((n) => `src/views/${n}`);
+  const views = [...readdirSync(join(root, 'src/views')).map((n) => `src/views/${n}`), 'src/watch/runner.js'];
   for (const f of ['src/sidepanel.js', 'src/capture.js', ...views]) {
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/\bt\('(\w+)'/g)) used.add(m[1]);
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/t\(`(attachFailed_)\$\{/g)) for (const r of ['forbidden', 'unknown', 'denied', 'empty', 'failed']) used.add(m[1] + r);
@@ -36,6 +36,10 @@ test('referenced files exist and locales define every message used', () => {
   for (const f of ['src/sidepanel.js', ...views, 'src/lend/controller.js']) {
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/(?:t|getMessage)\('(\w+)'/g)) used.add(m[1]);
   }
+  // Watch texts built from a code: the conditions, the frequencies, the reasons a page cannot be read, the notifications.
+  for (const c of ['change', 'below', 'contains', 'not_contains']) for (const p of ['condOption_', 'watchCond_', 'watchNotif_']) used.add(p + c);
+  for (const m of [15, 30, 60, 180, 360, 720, 1440]) used.add(`interval_${m}`);
+  for (const r of ['blocked_destination', 'login_required', 'http_error', 'not_html', 'too_large', 'fetch_failed', 'element_not_found', 'selector_unsupported', 'generic']) used.add(`watchErr_${r}`);
   for (const r of ['thinking', 'writing', 'working', 'acting', 'waiting', 'done', 'error']) used.add(`phase_${r}`);
   for (const r of ['site', 'oauth', 'sensitiveField', 'closedContext', 'download']) used.add(`approve_${r}`);
   for (const k of used) assert.ok(en[k], `missing message ${k}`);

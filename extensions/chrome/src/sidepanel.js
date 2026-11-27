@@ -7,10 +7,12 @@ import { renderFailure } from './views/frame.js';
 import { renderSetup } from './views/pairing.js';
 import { renderHome } from './views/home.js';
 import { renderThread } from './views/thread.js';
+import { renderWatches } from './views/watch.js';
 
 register('pairing', renderSetup);
 register('home', renderHome);
 register('thread', renderThread);
+register('watches', renderWatches);
 
 window.addEventListener('pagehide', endLend);
 
