@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizeBaseUrl, parseExternalPairing } from '../src/pairing.js';
+
+const token = 'a'.repeat(32);
+
+test('normalizeBaseUrl accepts only loopback http origins', () => {
+  assert.equal(normalizeBaseUrl('127.0.0.1:3000/x'), 'http://127.0.0.1:3000');
+  assert.equal(normalizeBaseUrl('http://localhost:3100'), 'http://localhost:3100');
+  assert.equal(normalizeBaseUrl('https://localhost'), null);
+  assert.equal(normalizeBaseUrl('http://evil.example'), null);
+  assert.equal(normalizeBaseUrl('http://127.0.0.1.evil.example'), null);
+  assert.equal(normalizeBaseUrl(''), null);
+});
+
+test('parseExternalPairing accepts a loopback sender', () => {
+  const out = parseExternalPairing({ type: 'timon-pair', token }, { origin: 'http://127.0.0.1:3000' });
+  assert.deepEqual(out, { token, baseUrl: 'http://127.0.0.1:3000' });
+});
+
+test('parseExternalPairing refuses a foreign origin, a mismatched daemon and weak tokens', () => {
+  assert.equal(parseExternalPairing({ type: 'timon-pair', token }, { origin: 'https://evil.example' }), null);
+  assert.equal(parseExternalPairing({ type: 'timon-pair', token, baseUrl: 'http://localhost:9' }, { origin: 'http://127.0.0.1:3000' }), null);
+  assert.equal(parseExternalPairing({ type: 'timon-pair', token: 'short' }, { origin: 'http://127.0.0.1:3000' }), null);
+  assert.equal(parseExternalPairing({ type: 'other', token }, { origin: 'http://127.0.0.1:3000' }), null);
+  assert.equal(parseExternalPairing(null, {}), null);
+});
+
+test('canReplaceConnection refuses to repoint an existing pairing', async () => {
+  const { canReplaceConnection } = await import('../src/pairing.js');
+  const p = { token, baseUrl: 'http://127.0.0.1:3000' };
+  assert.equal(canReplaceConnection(null, p), true);
+  assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'http://127.0.0.1:3000' }, p), true);
+  assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'http://127.0.0.1:4000' }, p), false);
+});
