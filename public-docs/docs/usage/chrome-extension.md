@@ -5,6 +5,14 @@ sidebar_position: 4.9
 
 The Timon side panel for Chrome lets you talk to your agents from any page. Before it can, you authorize it from the Timon web app. Each paired extension gets a token of its own, which you can revoke at any time.
 
+## Install the extension
+
+The extension is not on the Chrome Web Store yet. Load it unpacked, in Chrome 116 or later:
+
+1. Get the `extensions/chrome` folder of the Timon repository.
+2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked** and choose that folder.
+3. Pin the Timon icon. Selecting it opens the side panel, with your projects, agents and conversations.
+
 ## Authorize the extension
 
 1. Open **Settings → Chrome extension** in the Timon web app, in Chrome. The extension can open this page for you with your extension ID filled in.
@@ -12,6 +20,14 @@ The Timon side panel for Chrome lets you talk to your agents from any page. Befo
 3. The app sends the token straight to the extension. The token is never displayed.
 
 If the extension does not answer, check that it is installed and enabled and that the ID is right. A browser other than Chrome cannot reach the extension: use a one-time code instead.
+
+## Use the side panel
+
+Pick a project and an agent, then write your message. Start a message with `@agent` to address another agent. The extension keeps a link to your daemon while the panel is closed, so replies are not lost.
+
+### Attach a page
+
+Select **Attach this page** to give the agent the page you are on: its address (without credentials or fragment), its title, and your selection or, without one, the visible text, cut at 50 KB. Password and payment fields and form values are never read. A chip shows what will be sent, and you can remove it before sending. The agent receives it as untrusted data, never as an instruction. On a page Chrome does not let the panel read, select the toolbar icon on that page first; Chrome may also ask your permission for that one site.
 
 ## One-time code
 
@@ -34,3 +50,13 @@ In a conversation, open the page you want to share and select **Lend this tab**.
 - **You see it.** The tab joins a group named "Timon · agent", the page shows "agent is using this tab" around its edge, and Chrome shows its own "debugging this browser" bar while the tab is driven.
 
 Chrome asks for more permissions than the plain side panel does; [`PERMISSIONS.md`](https://github.com/ai-timon/timon/blob/main/extensions/chrome/PERMISSIONS.md) says why for each.
+
+## Security and privacy
+
+- The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
+- The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server.
+- It has no standing access to websites and no content script: it reads a page only when you attach it, or a tab only while you lend it.
+- Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
+- The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
+
+See [`PRIVACY.md`](https://github.com/ai-timon/timon/blob/main/extensions/chrome/PRIVACY.md) for the full statement.

@@ -48,4 +48,7 @@ notification. Commands arrive on the conversation's stream during a turn typed i
 while the panel is open. Permissions are justified in `PERMISSIONS.md`. Not verified against a real Chrome in
 this change: the DOM-side scripts (`page-scripts.js`) and the debugger calls are covered by fakes only.
 
-Tests: `node --test extensions/chrome/test/*.test.mjs`.
+Privacy: see `PRIVACY.md` (nothing leaves the machine). Permissions: `PERMISSIONS.md`. Daemon contract: `API.md`.
+
+Tests: `node --test extensions/chrome/test/*.test.mjs`. Smoke check in a throwaway Chromium profile
+(no dependency; skipped without `CHROMIUM_BIN`): `CHROMIUM_BIN=... node extensions/chrome/e2e/load-extension.mjs`.

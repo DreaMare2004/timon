@@ -281,7 +281,7 @@ export function registerChromeExtensionRoutes(app: Router): void {
         res.status(429).json({ error: (err as Error).message, code: 'backend_exhausted', backend: err.backend });
         return;
       }
-      res.status(500).json(apiError('conversation_start_failed', (err as Error).message));
+      res.status(500).json(apiError('conversation_start_failed', (err as Error).message, { detail: (err as Error).message }));
       return;
     }
     res.status(201).json({ mission_id: missionId, spawned: true, page_attached: bounded !== null, page_truncated: bounded?.truncated ?? false });
@@ -379,8 +379,21 @@ export function registerChromeExtensionRoutes(app: Router): void {
       res.json(result);
     } catch (err) {
       if (err instanceof TabLeaseError) {
-        res.status(err.code === 'timeout' ? 504 : err.code === 'tab_unreachable' ? 502 : 409).json(apiError(err.code, err.message));
-        return;
+        // Literal codes, one per case: the interface's message check reads them as text.
+        switch (err.code) {
+          case 'timeout':
+            res.status(504).json(apiError('timeout', err.message));
+            return;
+          case 'tab_unreachable':
+            res.status(502).json(apiError('tab_unreachable', err.message));
+            return;
+          case 'revoked':
+            res.status(409).json(apiError('revoked', err.message));
+            return;
+          default:
+            res.status(409).json(apiError('tab_not_lent', err.message));
+            return;
+        }
       }
       throw err;
     }

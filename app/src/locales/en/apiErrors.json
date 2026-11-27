@@ -669,6 +669,23 @@
     "conflict_unresolved": "Some files are not resolved yet: {detail}",
     "conflict_outside_files": "The resolution changes more than the files in conflict: {detail}",
     "conflict_suggest_unavailable": "No agent can suggest a resolution without tools here: {detail}",
-    "conflict_suggest_failed": "The suggestion failed: {detail}"
+    "conflict_suggest_failed": "The suggestion failed: {detail}",
+    "extension_origin_required": "The request must come from the Chrome extension.",
+    "extension_token_invalid": "This extension is no longer authorised. Pair it again from Timon.",
+    "extension_origin_mismatch": "This extension token belongs to another extension.",
+    "extension_pairing_person_only": "Authorising an extension is something a signed-in person does, not a token.",
+    "extension_codes_limit": "Too many pairing codes are waiting. Use one, or wait for it to expire.",
+    "extension_token_not_found": "This extension is not paired.",
+    "mission_agent_mismatch": "This conversation belongs to another agent.",
+    "spawn_not_allowed": "This account is not allowed to start a conversation.",
+    "result_too_large": "The result is too large to be kept.",
+    "command_not_found": "This command no longer exists.",
+    "chrome_tabs_agent_only": "Lent tabs are reached only by the agent of the conversation.",
+    "chrome_turn_required": "No tab is lent for this turn.",
+    "action_not_allowed": "This action is not allowed on a lent tab.",
+    "timeout": "The tab did not answer in time.",
+    "tab_unreachable": "The lent tab can no longer be reached.",
+    "revoked": "The loan of this tab was withdrawn.",
+    "tab_not_lent": "This tab is not lent to the agent."
   }
 }
