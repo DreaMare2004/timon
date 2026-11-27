@@ -4,6 +4,7 @@
  * Witness server on 127.0.0.1:0, never :3000.
  */
 import { createTestAccount } from '../../../tests/helpers/accounts.js';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -351,7 +352,6 @@ test('lent tabs: revoking the extension token ends its leases', async () => {
 
 test('conversations: without an agent, the recent ones of every visible agent, newest first, only the person\'s own', async () => {
   const { mkdirSync } = await import('node:fs');
-  const { randomUUID } = await import('node:crypto');
   for (const name of ['recent-a', 'recent-b']) {
     mkdirSync(join(HOME, 'agents', name), { recursive: true });
     writeFileSync(join(HOME, 'agents', name, 'config.json'), JSON.stringify({ name, cwd: HOME }));
@@ -383,4 +383,137 @@ test('projects: each one carries its pole (workspace), or null when it has none'
   const projects = res.json.projects as Array<{ slug: string; name: string; color: string; workspace: { slug: string; name: string; color: string } | null }>;
   assert.deepEqual(projects.find((p) => p.slug === 'pole-in')?.workspace, { slug: 'clients', name: 'Clients', color: '#112233' });
   assert.equal(projects.find((p) => p.slug === 'pole-out')?.workspace, null);
+});
+
+// ── Control room ───────────────────────────────────────────────────────────
+
+const robinId = dbApi.getActiveSuperadmin()!.id;
+const bobId = dbApi.getUserByEmail('bob@example.com')!.id;
+const FORM = { questions: [
+  { question: 'Which branch?', options: [{ label: 'main' }, { label: 'dev' }] },
+  { question: 'Why?', placeholder: 'a reason' },
+] };
+
+async function raiseCard(owner: string, tool: string, input: unknown): Promise<{ missionId: string; decided: Promise<{ behavior: string; updatedInput?: unknown }>; cardId: () => string }> {
+  const { requestPermission, listPending } = await import('../../permissions.js');
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, 'control-bot', 'a long private brief', { channel: 'chrome' }, owner);
+  const decided = requestPermission({ mission_id: missionId, agent: 'control-bot', tool_name: tool, input, tool_use_id: `tu-${missionId}` });
+  return { missionId, decided, cardId: () => listPending(missionId)[0]!.id };
+}
+
+test('the control room refuses anyone but the extension token', async () => {
+  for (const [method, path] of [['GET', 'control'], ['GET', 'pending'], ['GET', 'control/stream'], ['POST', 'pending/x/answer']] as const) {
+    assert.equal((await call(method, `/api/chrome-extension/${path}`, { body: { decision: 'deny' } })).status, 401, `anonymous ${path}`);
+    assert.equal((await call(method, `/api/chrome-extension/${path}`, { bearer: TOKEN, body: { decision: 'deny' } })).status, 401, `daemon token ${path}`);
+    assert.equal((await call(method, `/api/chrome-extension/${path}`, { cookie: robin, body: { decision: 'deny' } })).status, 401, `session ${path}`);
+  }
+});
+
+test('control: only the running missions of the person, never their brief', async () => {
+  const mine = randomUUID();
+  const theirs = randomUUID();
+  const ended = randomUUID();
+  dbApi.createMission(mine, 'control-bot', 'my secret brief', { channel: 'chrome' }, robinId);
+  dbApi.createMission(theirs, 'control-bot', 'bob work', { channel: 'chrome' }, bobId);
+  dbApi.createMission(ended, 'control-bot', 'done work', { channel: 'chrome' }, robinId);
+  dbApi.finishMission(ended, 'completed', 0);
+  const { token } = await authorize(robin);
+  const res = await call('GET', '/api/chrome-extension/control', { bearer: token, origin: EXT_ORIGIN });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  const ids = (res.json.missions as Array<{ id: string }>).map((m) => m.id);
+  assert.ok(ids.includes(mine));
+  assert.ok(!ids.includes(theirs), 'an administrator still sees only their own missions here');
+  assert.ok(Array.isArray(res.json.tasks) && Array.isArray(res.json.notifications));
+});
+
+test('a question reaches its owner only, is checked against what it offered, and unblocks the agent', async () => {
+  const card = await raiseCard(robinId, 'ask_user', FORM);
+  const id = card.cardId();
+  const { token: robinToken } = await authorize(robin);
+  const { token: bobToken } = await authorize(bob);
+  const listed = await call('GET', '/api/chrome-extension/pending', { bearer: robinToken, origin: EXT_ORIGIN });
+  const mine = (listed.json.cards as Array<{ id: string; kind: string; questions: Array<{ question: string }> }>).find((c) => c.id === id);
+  assert.equal(mine?.kind, 'question');
+  assert.deepEqual(mine?.questions.map((q) => q.question), ['Which branch?', 'Why?']);
+  const others = await call('GET', '/api/chrome-extension/pending', { bearer: bobToken, origin: EXT_ORIGIN });
+  assert.ok(!(others.json.cards as Array<{ id: string }>).some((c) => c.id === id), "another person's card is not listed");
+  // Answering someone else's card is the same 404 as an unknown one, and the card stays.
+  const stolen = await call('POST', `/api/chrome-extension/pending/${id}/answer`, { bearer: bobToken, origin: EXT_ORIGIN, body: { decision: 'allow', answers: { 'Which branch?': 'main', 'Why?': 'x' } } });
+  assert.equal(stolen.status, 404);
+  assert.equal((await call('POST', `/api/chrome-extension/pending/nope/answer`, { bearer: bobToken, origin: EXT_ORIGIN, body: { decision: 'deny' } })).status, 404);
+  const bad = await call('POST', `/api/chrome-extension/pending/${id}/answer`, { bearer: robinToken, origin: EXT_ORIGIN, body: { decision: 'allow', answers: { 'Which branch?': 'prod', 'Why?': 'x' } } });
+  assert.equal(bad.status, 400, 'an option the card did not offer');
+  assert.equal((await call('POST', `/api/chrome-extension/pending/${id}/answer`, { bearer: robinToken, origin: EXT_ORIGIN, body: { decision: 'allow' } })).status, 400, 'answers are required');
+  assert.equal((await call('POST', `/api/chrome-extension/pending/${id}/answer`, { bearer: robinToken, origin: EXT_ORIGIN, body: { decision: 'allow', extra: 1 } })).status, 400, 'unknown field');
+  const ok = await call('POST', `/api/chrome-extension/pending/${id}/answer`, { bearer: robinToken, origin: EXT_ORIGIN, body: { decision: 'allow', answers: { 'Which branch?': 'dev', 'Why?': 'because' } } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  const decision = await card.decided;
+  assert.equal(decision.behavior, 'allow');
+  assert.deepEqual((decision.updatedInput as { answers: unknown }).answers, { 'Which branch?': 'dev', 'Why?': 'because' });
+  // Already answered: gone.
+  assert.equal((await call('POST', `/api/chrome-extension/pending/${id}/answer`, { bearer: robinToken, origin: EXT_ORIGIN, body: { decision: 'deny' } })).status, 404);
+});
+
+test('a tool permission shows one line and is allowed or refused once', async () => {
+  const allowed = await raiseCard(robinId, 'Bash', { command: 'ls -la', description: 'x'.repeat(5_000) });
+  const refused = await raiseCard(robinId, 'Write', { file_path: '/tmp/a.txt', content: 'secret file body' });
+  const { token } = await authorize(robin);
+  const cards = (await call('GET', '/api/chrome-extension/pending', { bearer: token, origin: EXT_ORIGIN })).json.cards as Array<{ id: string; kind: string; detail?: string; tool_name?: string }>;
+  const bash = cards.find((c) => c.id === allowed.cardId());
+  assert.equal(bash?.kind, 'permission');
+  assert.equal(bash?.detail, 'ls -la');
+  assert.doesNotMatch(JSON.stringify(cards), /secret file body/, 'file contents never leave the daemon');
+  assert.equal((await call('POST', `/api/chrome-extension/pending/${allowed.cardId()}/answer`, { bearer: token, origin: EXT_ORIGIN, body: { decision: 'allow' } })).status, 200);
+  assert.equal((await allowed.decided).behavior, 'allow');
+  assert.equal((await call('POST', `/api/chrome-extension/pending/${refused.cardId()}/answer`, { bearer: token, origin: EXT_ORIGIN, body: { decision: 'deny' } })).status, 200);
+  assert.equal((await refused.decided).behavior, 'deny');
+});
+
+test('a command to decide can be allowed or dismissed, never pasted, and only by its owner', async () => {
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, 'control-bot', 'brief', { channel: 'chrome' }, robinId);
+  const { createCommandRequest } = await import('../terminal-web/command-requests.js');
+  const id = randomUUID();
+  createCommandRequest({ id, mission: dbApi.getMission(missionId)!, owner: dbApi.getUserById(robinId)!, command: 'sudo make install', model: 'mcp-bridge' });
+  const { token: robinToken } = await authorize(robin);
+  const { token: bobToken } = await authorize(bob);
+  const card = (await call('GET', '/api/chrome-extension/pending', { bearer: robinToken, origin: EXT_ORIGIN })).json.cards as Array<{ id: string; kind: string; detail: string; choices: string[] }>;
+  const mine = card.find((c) => c.id === id);
+  assert.equal(mine?.kind, 'command');
+  assert.equal(mine?.detail, 'sudo make install');
+  assert.ok(!mine?.choices.includes('paste' as never));
+  assert.equal((await call('POST', `/api/chrome-extension/pending/${id}/answer`, { bearer: bobToken, origin: EXT_ORIGIN, body: { decision: 'allow' } })).status, 404);
+  assert.equal((await call('POST', `/api/chrome-extension/pending/${id}/answer`, { bearer: robinToken, origin: EXT_ORIGIN, body: { decision: 'deny' } })).status, 200);
+  assert.equal(dbApi.getCommandRequest(id)?.status, 'deny');
+});
+
+test('the hint stream says "changed" when a card of the person appears, and stays silent for another person', async () => {
+  const { token } = await authorize(robin);
+  const abort = new AbortController();
+  const res = await fetch(`${base}/api/chrome-extension/control/stream`, { headers: { authorization: `Bearer ${token}` }, signal: abort.signal });
+  assert.equal(res.status, 200);
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let seen = '';
+  // One read stays pending across waits: a read abandoned by a timeout would swallow its chunk.
+  let reading: Promise<ReadableStreamReadResult<Uint8Array> | null> | null = null;
+  const until = async (needle: string): Promise<boolean> => {
+    const deadline = Date.now() + 3_000;
+    while (!seen.includes(needle) && Date.now() < deadline) {
+      reading ??= reader.read();
+      const chunk = await Promise.race([reading, new Promise<null>((r) => setTimeout(() => r(null), 300))]);
+      if (chunk === null) continue;
+      reading = null;
+      if (chunk.done) break;
+      seen += decoder.decode(chunk.value);
+    }
+    return seen.includes(needle);
+  };
+  assert.ok(await until('event: ready'));
+  await raiseCard(bobId, 'Bash', { command: 'echo bob' });
+  assert.equal(await until('event: changed'), false, "another person's card is no news");
+  await raiseCard(robinId, 'Bash', { command: 'echo robin' });
+  assert.ok(await until('event: changed'));
+  abort.abort();
 });

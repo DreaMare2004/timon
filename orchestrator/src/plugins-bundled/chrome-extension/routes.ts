@@ -22,6 +22,7 @@ import {
   ExtensionCodeLimitError, EXTENSION_NAME_MAX, extensionIdOfOrigin, formatExtensionCode, getExtensionToken, grantExtensionToken,
   isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
 } from '../../chrome-extension/store.js';
+import { answerCard, controlSnapshot, pendingCards, touchesControl } from '../../chrome-extension/control.js';
 import { historyOf } from '../../chrome-extension/history.js';
 import { latestTurnIsChrome } from '../../chrome-extension/turn-origin.js';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../../chrome-extension/tab-lease.js';
 import { composePrompt } from '../../prompt-presentation.js';
 import { listProjects, readMeta, autoColorFor } from '../../projects.js';
+import { bus } from '../../bus.js';
 import { sseHandler } from '../../sse.js';
 import { dbApi } from '../../db.js';
 import { auditIp } from '../../users/audit-actor.js';
@@ -77,6 +79,16 @@ const TabActBody = z.object({
   tab: z.string().min(1).max(64),
   action: z.string().min(1).max(32),
   args: z.record(z.string(), z.unknown()).optional(),
+}).strict();
+const AnswerValue = z.union([
+  z.string().max(5_000),
+  z.array(z.string().max(500)).max(8),
+  z.object({ choice: z.string().max(500).optional(), choices: z.array(z.string().max(500)).max(8).optional(), text: z.string().max(5_000) }).strict(),
+]);
+const CardId = z.string().min(1).max(128).regex(/^[A-Za-z0-9._:-]+$/);
+const AnswerBody = z.object({
+  decision: z.enum(['allow', 'deny']),
+  answers: z.record(z.string().max(1_000), AnswerValue).optional(),
 }).strict();
 /** Largest answer the extension may post back (a screenshot is the big one). */
 const TAB_RESULT_MAX_BYTES = 8 * 1024 * 1024;
@@ -319,6 +331,50 @@ export function registerChromeExtensionRoutes(app: Router): void {
       if (!res.writableEnded && !res.destroyed) res.write(`event: client-browser-command\ndata: ${JSON.stringify(command)}\n\n`);
     });
     res.on('close', unsubscribe);
+  });
+
+  // ── Control room: what runs, what waits, answered from the browser ──────
+  // Every read and answer is narrowed to the person behind the token (their missions, their cards), even
+  // when that person is an administrator who could read more in the app.
+
+  app.get('/api/chrome-extension/control', (req, res) => {
+    const grant = extensionGrant(req)!;
+    res.json(controlSnapshot(grant.user, viewerFromRequest(req)));
+  });
+
+  app.get('/api/chrome-extension/pending', (req, res) => {
+    res.json({ cards: pendingCards(extensionGrant(req)!.user) });
+  });
+
+  app.post('/api/chrome-extension/pending/:id/answer', (req, res) => {
+    const id = CardId.safeParse(req.params.id);
+    const body = AnswerBody.safeParse(req.body ?? {});
+    if (!id.success || !body.success) return invalid(res, body.success ? undefined : body.error.issues);
+    const grant = extensionGrant(req)!;
+    const outcome = answerCard(grant.user, id.data, body.data.decision === 'deny' ? { decision: 'deny' } : { decision: 'allow', answers: body.data.answers });
+    if (!outcome.ok) {
+      res.status(outcome.status).json(apiError(outcome.code, outcome.message));
+      return;
+    }
+    dbApi.insertAuditLog({ userId: grant.user.id, action: `chrome_extension.answer_${body.data.decision}`, target: `card:${id.data}`, ip: auditIp(req) });
+    res.json({ ok: true });
+  });
+
+  // A hint stream for the offscreen document: "something that concerns this person changed, read again".
+  // It carries no content, so nothing can leak through it; the reads above do the filtering.
+  app.get('/api/chrome-extension/control/stream', (req, res) => {
+    const user = extensionGrant(req)!.user;
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive' });
+    res.write('event: ready\ndata: {}\n\n');
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const changed = (ev: Parameters<typeof touchesControl>[1]) => {
+      if (timer || !touchesControl(user, ev)) return;
+      // A burst of events is one refetch.
+      timer = setTimeout(() => { timer = null; if (!res.writableEnded) res.write('event: changed\ndata: {}\n\n'); }, 250);
+    };
+    bus.on('event', changed);
+    const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 15_000);
+    res.on('close', () => { bus.off('event', changed); clearInterval(ping); if (timer) clearTimeout(timer); });
   });
 
   // ── Lent tabs: presence and results, from the extension ─────────────────
