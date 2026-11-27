@@ -1,5 +1,5 @@
-import { parseExternalPairing } from './pairing.js';
-import { saveConnection, clearConnection } from './config.js';
+import { parseExternalPairing, canReplaceConnection } from './pairing.js';
+import { saveConnection, clearConnection, loadConnection } from './config.js';
 
 // Clicking the toolbar icon opens the side panel.
 chrome.runtime.onInstalled.addListener(() => {
@@ -16,7 +16,16 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     sendResponse({ ok: false });
     return false;
   }
-  saveConnection(pairing).then(() => ensureOffscreen()).then(() => sendResponse({ ok: true }));
+  // A page may refresh the token of the daemon we already trust, but never repoint
+  // an existing pairing to another origin: the user must disconnect first.
+  loadConnection()
+    .then(async (existing) => {
+      if (!canReplaceConnection(existing, pairing)) return sendResponse({ ok: false });
+      await saveConnection(pairing);
+      await ensureOffscreen();
+      sendResponse({ ok: true });
+    })
+    .catch(() => sendResponse({ ok: false }));
   return true;
 });
 
@@ -34,6 +43,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;
   if (message?.type === 'ensure-offscreen') {
     ensureOffscreen().then(() => sendResponse({ ok: true }));
+    return true;
+  }
+  if (message?.type === 'get-connection') {
+    loadConnection().then((connection) => sendResponse({ connection })).catch(() => sendResponse({ connection: null }));
     return true;
   }
   if (message?.type === 'sign-out') {

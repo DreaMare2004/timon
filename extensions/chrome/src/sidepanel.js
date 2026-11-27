@@ -114,7 +114,7 @@ async function renderHome() {
 }
 
 // ---- thread ----------------------------------------------------------------
-function renderThread(agent, agents, conversation) {
+function renderThread(agent, agents, conversation, initialText = '') {
   abort?.abort();
   let conversationId = conversation?.id;
   const thread = el('div', { class: 'thread' });
@@ -126,6 +126,7 @@ function renderThread(agent, agents, conversation) {
   const attach = el('button', { type: 'button', class: 'link', disabled: '', title: t('attachPageSoon'), id: 'attach-slot' }, t('attachPage'));
   const empty = el('div', { class: 'notice' }, t('emptyThread', agent.name));
   thread.append(empty);
+  input.value = initialText;
 
   const bubble = (who, text) => {
     empty.remove();
@@ -153,7 +154,7 @@ function renderThread(agent, agents, conversation) {
     if (parsed.unknown) return note(t('unknownAgent', parsed.unknown));
     if (parsed.agent && parsed.agent.name !== agent.name) {
       // Switching agent starts a fresh thread, carrying the typed text over.
-      renderThread(parsed.agent, agents);
+      renderThread(parsed.agent, agents, undefined, parsed.text);
       return;
     }
     const text = parsed.text;
@@ -182,7 +183,7 @@ function renderThread(agent, agents, conversation) {
   } }, suggest, input, el('div', { class: 'actions' }, attach, sendBtn));
 
   const back = el('button', { class: 'link', onclick: renderHome }, `← ${t('back')}`);
-  show(header(agent.name, el('div', { class: 'bar' }, back, el('h1', {}, agent.name))), thread, form);
+  show(header(agent.name, el('div', { class: 'lead' }, back, el('h1', {}, agent.name))), thread, form);
   input.focus();
 }
 

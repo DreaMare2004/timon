@@ -25,3 +25,11 @@ test('parseExternalPairing refuses a foreign origin, a mismatched daemon and wea
   assert.equal(parseExternalPairing({ type: 'other', token }, { origin: 'http://127.0.0.1:3000' }), null);
   assert.equal(parseExternalPairing(null, {}), null);
 });
+
+test('canReplaceConnection refuses to repoint an existing pairing', async () => {
+  const { canReplaceConnection } = await import('../src/pairing.js');
+  const p = { token, baseUrl: 'http://127.0.0.1:3000' };
+  assert.equal(canReplaceConnection(null, p), true);
+  assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'http://127.0.0.1:3000' }, p), true);
+  assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'http://127.0.0.1:4000' }, p), false);
+});

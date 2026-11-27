@@ -33,3 +33,8 @@ export function parseExternalPairing(message, sender) {
   if (baseUrl !== origin) return null;
   return { token: message.token, baseUrl };
 }
+
+/** An existing pairing is only replaced by one for the same daemon origin (token refresh). */
+export function canReplaceConnection(existing, pairing) {
+  return !existing || existing.baseUrl === pairing.baseUrl;
+}
