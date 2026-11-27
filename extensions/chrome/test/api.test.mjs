@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listAgents, groupAgents, listConversations, getHistory, sendMessage, streamMission, pair, ping, ApiError } from '../src/api.js';
+import { errorLabel, failureReasons, listAgents, groupAgents, listConversations, getHistory, sendMessage, streamMission, pair, ping, ApiError } from '../src/api.js';
 
 const conn = { baseUrl: 'http://127.0.0.1:3000', token: 't'.repeat(20) };
 const withFetch = async (impl, fn) => {
@@ -137,4 +137,33 @@ test('streamMission hands lend commands to onCommand and keeps them out of the t
   } finally { globalThis.fetch = original; }
   assert.equal(commands[0].action, 'snapshot');
   assert.deepEqual(texts, []);
+});
+
+test('a failed send carries the daemon reason, truncated, and a known code maps to a label', async () => {
+  const long = 'x'.repeat(500);
+  const err = await withFetch(json(500, { error: 'conversation_start_failed', params: { detail: `  isolation\n refused ${long}` } }), () => sendMessage(conn, { agent: 'a', text: 'hi' })).catch((e) => e);
+  assert.equal(err.kind, 'http');
+  assert.equal(err.code, 'conversation_start_failed');
+  assert.ok(err.detail.startsWith('isolation refused x'));
+  assert.equal(err.detail.length, 300);
+  assert.equal(errorLabel(err.code), 'errConversationStartFailed');
+});
+
+test('an unknown code falls back to the daemon message; no body gives no detail', async () => {
+  const a = await withFetch(json(500, { code: 'weird', message: 'disk full' }), () => sendMessage(conn, { agent: 'a', text: 'hi' })).catch((e) => e);
+  assert.equal(a.code, 'weird');
+  assert.equal(a.detail, 'disk full');
+  assert.equal(errorLabel('weird'), undefined);
+  assert.equal(errorLabel('constructor'), undefined);
+  const b = await withFetch(async () => new Response('nope', { status: 502 }), () => sendMessage(conn, { agent: 'a', text: 'hi' })).catch((e) => e);
+  assert.equal(b.detail, undefined);
+});
+
+test('failureReasons lists the known label and the daemon detail separately', () => {
+  const tr = (k) => `T:${k}`;
+  assert.deepEqual(failureReasons({ code: 'conversation_start_failed', detail: 'isolation refused' }, tr), ['T:errConversationStartFailed', 'isolation refused']);
+  assert.deepEqual(failureReasons({ code: 'unauthorized' }, tr), ['T:errUnauthorized']);
+  assert.deepEqual(failureReasons({ code: 'weird', detail: 'disk full' }, tr), ['disk full']);
+  assert.deepEqual(failureReasons({ code: 'unauthorized', detail: 'T:errUnauthorized' }, tr), ['T:errUnauthorized']);
+  assert.deepEqual(failureReasons({}, tr), []);
 });
