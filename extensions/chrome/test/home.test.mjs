@@ -5,7 +5,7 @@ import { groupAgents } from '../src/api.js';
 
 const ws = (slug, name) => ({ slug, name, color: '#112233' });
 const groups = [
-  { id: 'p1', name: 'P1', workspace: ws('b', 'Beta'), agents: [{ name: 'Zoé' }] },
+  { id: 'p1', name: 'P1', workspace: ws('b', 'Beta'), agents: [{ name: 'Zo\u00e9' }] },
   { id: 'p2', name: 'P2', workspace: null, agents: [{ name: 'Loose' }] },
   { id: 'p3', name: 'P3', workspace: ws('a', 'Alpha'), agents: [{ name: 'ada' }, { name: 'bob' }] },
   { id: 'p4', name: 'P4', workspace: ws('b', 'Beta'), agents: [{ name: 'cy' }] },
