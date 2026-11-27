@@ -12,7 +12,7 @@ Location is provisional, pending the maintainers' answer on issue #202.
 - `src/offscreen.*`: keeps a link to the daemon while the panel is closed.
 - `src/sidepanel.*`: projects, agents, conversations, thread, `@agent` composer.
 
-Pairing: the web app sends `{ type: "timon-pair", token }`; fallback is the daemon
+Pairing: the web app sends `{ type: "timon-pair", token, base_url }`; fallback is the daemon
 address plus a one-time code typed in the panel. The token lives in
 `chrome.storage.local`; "Sign out" removes it.
 
@@ -22,7 +22,22 @@ already paired; it can never repoint an existing pairing elsewhere (disconnect
 first). The offscreen document has no `chrome.storage`: it asks the service
 worker for the connection (`get-connection`).
 
-Not yet: attaching the current page, lending a tab, loading past messages of a
-conversation (the contract has no route for it yet).
+Attaching the page: the "Attach this page" button reads the active tab on that
+click only (never in the background, no content script, no standing access to
+websites). It uses `chrome.scripting` to run one function in the tab
+(`src/page.js: readPage`) and `activeTab` for the tab Timon was opened on. Chrome
+does not grant `activeTab` on a click inside the side panel, so for a tab it
+cannot see the panel asks to click the toolbar icon on that page; when the tab is
+visible but injection is refused, it asks for that ONE origin through
+`optional_host_permissions` (a prompt the person can refuse).
+What is sent: URL (no credentials, no fragment), title, and the selection if there
+is one, else the visible text, cut at 50 KB (the daemon's own cap) with the cut
+reported. Never read: password and payment fields, any form value (inputs,
+textareas, selects, editable regions, and a selection made inside one), hidden
+content, scripts, other frames. A chip (title + domain) previews it and can be
+removed before sending. `chrome://` pages and the Web Store are refused with a
+message. The daemon frames the page as untrusted data (`page-context.ts`).
+
+Not yet: lending a tab.
 
 Tests: `node --test extensions/chrome/test/*.test.mjs`.
