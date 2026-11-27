@@ -27,16 +27,23 @@ import { latestTurnIsChrome } from '../../chrome-extension/turn-origin.js';
 import {
   announce, complete, dispatch, endTokenLeases, isTabAction, listLent, subscribe, TabLeaseError, COMMAND_TIMEOUT_MS,
 } from '../../chrome-extension/tab-lease.js';
+import { composeCaptureDescription, TaskCaptureBody } from '../../chrome-extension/task-capture.js';
 import { composePrompt } from '../../prompt-presentation.js';
 import { listProjects, readMeta, autoColorFor } from '../../projects.js';
 import { sseHandler } from '../../sse.js';
 import { dbApi } from '../../db.js';
 import { auditIp } from '../../users/audit-actor.js';
-import { requestHasPermission, requireAuth, viewerFromRequest } from '../../users/identity.js';
+import { rejectIfDenied, requestHasPermission, requireAuth, viewerFromRequest } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { checkThrottle } from '../../users/login-throttle.js';
 import { noteAuthFailure, sendThrottled, throttleKeys } from '../../users/throttle-http.js';
 import { sendMissionTurn } from '../missions/routes.js';
+import { createTaskFromBody } from '../kanban/routes.js';
+import { parseTaskCreateBody } from '../kanban/task-create-body.js';
+import { publishTodoChanged } from '../kanban/todo-api.js';
+import { previewRoleAgent, roleForTaskType } from '../../agent-seed.js';
+import { readRoles, type RoleSpec, type TaskRole } from '../../projects.js';
+import { saveTaskAttachment, saveTodoAttachment, AttachmentError } from '../../attachments.js';
 
 /** Most characters of the person's own message. */
 const MESSAGE_MAX = 20_000;
@@ -58,6 +65,7 @@ const MessageBody = z.object({
 const ConversationsQuery = z.object({ agent: AgentName.optional(), limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
 const HISTORY_MAX = 100;
 const StreamQuery = z.object({ mission: z.string().uuid() });
+const TaskStatusQuery = z.object({ id: z.string().uuid() });
 
 const TabsPresenceBody = z.object({
   mission_id: z.string().uuid(),
@@ -319,6 +327,71 @@ export function registerChromeExtensionRoutes(app: Router): void {
       if (!res.writableEnded && !res.destroyed) res.write(`event: client-browser-command\ndata: ${JSON.stringify(command)}\n\n`);
     });
     res.on('close', unsubscribe);
+  });
+
+  // ── Tasks: a task or an idea from the page the person is on ────────────
+  // The person's own right to write the Kanban (`kanban:write`) decides, never the token's: the extension
+  // adds no authority. The task is made by the same function as `POST /api/tasks`, so every guard there holds.
+
+  app.post('/api/chrome-extension/tasks', (req, res) => {
+    // The gate admitted a live extension token; the person behind it needs the right to write the board.
+    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    const body = TaskCaptureBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res, body.error.issues);
+    const input = body.data;
+    if (!dbApi.getProjectRow(input.project)) {
+      res.status(404).json(apiError('project_not_found', 'project not found'));
+      return;
+    }
+    const viewer = viewerFromRequest(req);
+    const description = composeCaptureDescription(input);
+    let created: { kind: 'task' | 'idea'; id: string; status: string };
+    let attach: (data: string) => void;
+    if (input.idea_only) {
+      // The notebook, not the board: an idea is never picked up by the dispatcher.
+      const item = scopedDb(viewer).insertProjectTodo({ text: input.title, project: input.project, notes: description || null, author: 'user' });
+      publishTodoChanged(item);
+      created = { kind: 'idea', id: String(item.id), status: 'idea' };
+      attach = (data) => { saveTodoAttachment(item.id, { name: 'page.png', data, mime: 'image/png' }); };
+    } else {
+      let spec: RoleSpec | undefined;
+      try { spec = readRoles(input.project.toLowerCase())[input.type as TaskRole]; } catch { /* no roles.json */ }
+      const agent = previewRoleAgent(input.project, roleForTaskType(input.type), spec)?.agent;
+      if (!agent) {
+        res.status(409).json(apiError('no_agent_for_project', 'No agent can take this kind of task in this project.'));
+        return;
+      }
+      const parsed = parseTaskCreateBody({ title: input.title, description: description || undefined, agent_name: agent, type: input.type, project: input.project });
+      if (!parsed.ok) return invalid(res);
+      const made = createTaskFromBody(req, parsed.value);
+      if (made.status >= 300) {
+        res.status(made.status).json(made.json);
+        return;
+      }
+      const task = made.json.task as { id: string; status: string };
+      created = { kind: 'task', id: task.id, status: task.status };
+      attach = (data) => { saveTaskAttachment(task.id, { name: 'page.png', data, mime: 'image/png' }); };
+    }
+    // The capture is a bonus: a task that was made stays made when the picture is refused.
+    let screenshot = false;
+    if (input.screenshot) {
+      try { attach(input.screenshot); screenshot = true; } catch (err) { if (!(err instanceof AttachmentError)) throw err; }
+    }
+    dbApi.insertAuditLog({ userId: extensionGrant(req)!.user.id, action: 'chrome_extension.task', target: `${created.kind}:${created.id}`, ip: auditIp(req) });
+    // The board has no deep link to one task yet: the panel opens it.
+    res.status(201).json({ ...created, title: input.title, project: input.project, type: input.idea_only ? null : input.type, screenshot, app_path: '/kanban' });
+  });
+
+  // The status of a task this person made, for the panel's follow-up. The scoped read hides another account's task.
+  app.get('/api/chrome-extension/tasks', (req, res) => {
+    const query = TaskStatusQuery.safeParse(req.query);
+    if (!query.success) return invalid(res, query.error.issues);
+    const task = scopedDb(viewerFromRequest(req)).getTask(query.data.id);
+    if (!task) {
+      res.status(404).json(apiError('task_not_found', 'task not found'));
+      return;
+    }
+    res.json({ id: task.id, title: task.title, status: task.status, project: task.project ?? null, agent: task.agent_name });
   });
 
   // ── Lent tabs: presence and results, from the extension ─────────────────
