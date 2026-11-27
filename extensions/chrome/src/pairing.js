@@ -29,7 +29,9 @@ export function parseExternalPairing(message, sender) {
   if (typeof message.token !== 'string' || message.token.length < 16) return null;
   const origin = normalizeBaseUrl(sender?.origin ?? sender?.url);
   if (!origin) return null;
-  const baseUrl = message.baseUrl === undefined ? origin : normalizeBaseUrl(message.baseUrl);
+  // The app's message says `base_url` (API.md); `baseUrl` is tolerated.
+  const claimed = message.base_url ?? message.baseUrl;
+  const baseUrl = claimed === undefined ? origin : normalizeBaseUrl(claimed);
   if (baseUrl !== origin) return null;
   return { token: message.token, baseUrl };
 }

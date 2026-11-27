@@ -1,9 +1,11 @@
-// The only module that talks to the daemon. Contract (chrome-extension routes):
-//   POST /api/chrome-extension/pair            { code }                 -> { token }
-//   GET  /api/chrome-extension/agents                                   -> { projects: [{ id, name, agents: [{ name, avatar? }] }] }
-//   GET  /api/chrome-extension/conversations?agent=<name>               -> { conversations: [{ id, title, agent, updated_at }] }
-//   POST /api/chrome-extension/messages        { agent, text, conversation?, page_context? } -> { mission, conversation }
-//   GET  /api/chrome-extension/stream?mission=<id>   (SSE: delta / done / error)
+// The only module that talks to the daemon. The contract is extensions/chrome/API.md:
+//   POST /api/chrome-extension/pair           { code, name? }              -> { token, … }
+//   GET  /api/chrome-extension/projects                                    -> { projects: [{ slug, name, color }] }
+//   GET  /api/chrome-extension/agents                                      -> { agents: [{ name, project, role, emoji, color, icon_url }] }
+//   GET  /api/chrome-extension/conversations?agent=<name>                  -> { conversations: [{ id, agent, title, preview, … }] }
+//   GET  /api/chrome-extension/history?mission=<id>                        -> { messages: [{ role, text, page_attached? }] }
+//   POST /api/chrome-extension/messages       { agent, message, mission_id?, page_context? } -> { mission_id, spawned, page_attached, page_truncated }
+//   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
 // Authenticated calls send "Authorization: Bearer <token>".
 
 import { createSseParser, interpretStreamEvent } from './sse.js';
@@ -11,10 +13,12 @@ import { createSseParser, interpretStreamEvent } from './sse.js';
 const BASE = '/api/chrome-extension';
 
 export class ApiError extends Error {
-  constructor(kind, status) {
+  constructor(kind, status, code) {
     super(kind);
-    this.kind = kind; // 'unreachable' | 'unauthorized' | 'http'
+    // 'unreachable' | 'unauthorized' (token refused: re-pair) | 'gone' (conversation deleted) | 'http'
+    this.kind = kind;
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -34,21 +38,48 @@ async function call(conn, path, { method = 'GET', body, signal } = {}) {
     if (err?.name === 'AbortError') throw err;
     throw new ApiError('unreachable');
   }
-  if (res.status === 401 || res.status === 403) throw new ApiError('unauthorized', res.status);
-  if (!res.ok) throw new ApiError('http', res.status);
-  return res;
+  if (res.ok) return res;
+  const code = (await res.json().catch(() => null))?.error;
+  // A 403 with a code is a refusal of the action (spawn_not_allowed…), not of the token.
+  if (res.status === 401 || (res.status === 403 && !code)) throw new ApiError('unauthorized', res.status, code);
+  if (res.status === 404 && code === 'mission_not_found') throw new ApiError('gone', 404, code);
+  throw new ApiError('http', res.status, code);
 }
 
-export async function pair(baseUrl, code) {
-  const res = await call({ baseUrl }, '/pair', { method: 'POST', body: { code } });
+export async function pair(baseUrl, code, name = 'Chrome') {
+  const res = await call({ baseUrl }, '/pair', { method: 'POST', body: { code, name } });
   const { token } = await res.json();
   if (typeof token !== 'string' || !token) throw new ApiError('http', 200);
   return token;
 }
 
+/** Projects with their agents: [{ id, name, agents: [{ name, emoji, color, iconUrl }] }]. */
 export async function listAgents(conn) {
-  const data = await (await call(conn, '/agents')).json();
-  return Array.isArray(data?.projects) ? data.projects : [];
+  const [projectsRes, agentsRes] = await Promise.all([call(conn, '/projects'), call(conn, '/agents')]);
+  const projects = (await projectsRes.json())?.projects;
+  const agents = (await agentsRes.json())?.agents;
+  return groupAgents(Array.isArray(projects) ? projects : [], Array.isArray(agents) ? agents : []);
+}
+
+export function groupAgents(projects, agents) {
+  const shape = (a) => ({ name: a.name, emoji: a.emoji ?? null, color: a.color ?? null, iconUrl: a.icon_url ?? null });
+  const known = new Set(projects.map((p) => p.slug));
+  const groups = projects.map((p) => ({ id: p.slug, name: p.name, agents: agents.filter((a) => a.project === p.slug).map(shape) }));
+  // An agent of no project (or of one this token cannot list) still has to be reachable.
+  const loose = agents.filter((a) => !a.project || !known.has(a.project)).map(shape);
+  if (loose.length) groups.push({ id: '', name: '', agents: loose });
+  return groups.filter((g) => g.agents.length);
+}
+
+/** An uploaded icon needs the token: fetched here, shown from a blob URL. */
+export async function fetchIcon(conn, path) {
+  if (typeof path !== 'string' || !path.startsWith('/')) return null;
+  try {
+    const res = await fetch(conn.baseUrl + path, { headers: { authorization: `Bearer ${conn.token}` } });
+    return res.ok ? URL.createObjectURL(await res.blob()) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function listConversations(conn, agent) {
@@ -57,22 +88,36 @@ export async function listConversations(conn, agent) {
   return Array.isArray(data?.conversations) ? data.conversations : [];
 }
 
-export async function sendMessage(conn, { agent, text, conversation, pageContext }) {
-  const body = { agent, text };
-  if (conversation) body.conversation = conversation;
-  if (pageContext) body.page_context = pageContext;
-  return (await call(conn, '/messages', { method: 'POST', body })).json();
+/** What a conversation already says: [{ role: 'user'|'assistant', text, page_attached? }]. */
+export async function getHistory(conn, mission) {
+  const data = await (await call(conn, `/history?mission=${encodeURIComponent(mission)}`)).json();
+  return Array.isArray(data?.messages) ? data.messages : [];
 }
 
-/** Streams a mission's reply; resolves when it ends. Callbacks: onDelta(text). Rejects on error. */
-export async function streamMission(conn, mission, { onDelta, signal }) {
+/** Resolves to { mission, pageTruncated }. `conversation` absent starts a new one. */
+export async function sendMessage(conn, { agent, text, conversation, pageContext }) {
+  const body = { agent, message: text };
+  if (conversation) body.mission_id = conversation;
+  if (pageContext) body.page_context = pageContext;
+  const sent = await (await call(conn, '/messages', { method: 'POST', body })).json();
+  if (typeof sent?.mission_id !== 'string') throw new ApiError('http', 200);
+  return { mission: sent.mission_id, pageTruncated: sent.page_truncated === true };
+}
+
+/**
+ * Streams a conversation's reply; resolves when the turn ends, rejects on error.
+ * Callbacks: onDelta(text, mode) for live fragments, onText(text) for a complete block.
+ */
+export async function streamMission(conn, mission, { onDelta, onText, signal, since = Date.now() }) {
   const res = await call(conn, `/stream?mission=${encodeURIComponent(mission)}`, { signal });
   const decoder = new TextDecoder();
   let finished = false;
   let failure = null;
   const parser = createSseParser((evt) => {
-    const action = interpretStreamEvent(evt);
-    if (action.kind === 'delta') onDelta(action.text);
+    if (finished || failure) return; // the rest of the chunk belongs to what comes after the turn
+    const action = interpretStreamEvent(evt, since);
+    if (action.kind === 'delta') onDelta?.(action.text, action.mode);
+    else if (action.kind === 'assistant') onText?.(action.text);
     else if (action.kind === 'done') finished = true;
     else if (action.kind === 'error') failure = new ApiError('http', 500);
   });
@@ -83,10 +128,10 @@ export async function streamMission(conn, mission, { onDelta, signal }) {
   if (failure) throw failure;
 }
 
-/** Cheap reachability probe used by the offscreen document. */
+/** Cheap reachability and token probe used by the offscreen document. */
 export async function ping(conn) {
   try {
-    await call(conn, '/agents');
+    await call(conn, '/me');
     return 'ok';
   } catch (err) {
     return err instanceof ApiError ? err.kind : 'unreachable';
