@@ -54,6 +54,7 @@ At the top of the home screen, and above the composer in a conversation, the pan
 The default rules cover a GitHub pull request (**Review this pull request**, for an agent whose role is reviewer), a GitHub issue (**Analyse this issue**, for a coder), a post on x.com or twitter.com (**Draft a reply**), Gmail and Outlook on the web (**Draft a reply**) and any other page (**Summarise this page**). When several agents have the role, the one in the project named like the GitHub repository is chosen; otherwise the suggestion says **Choose an agent** and lists them when you select it.
 
 Select the sliders button next to the suggestions to open their settings. Switch a default rule on or off, **Customise** it to make your own copy, or **Add a rule** with a page address (for example `github.com/*/*/pull/*`: `*` stands for part of one segment, `**` for anything, several addresses are separated by a space), an agent or a role, an instruction, and whether to attach the page. Your rules come first, in the order you set, and are kept in your Chrome account (`chrome.storage.sync`) so they follow you across browsers. **Export** copies them as JSON and **Import** adds rules pasted from such a text; an imported rule never replaces one of yours.
+
 ### Fill a form with Timon
 
 When the tab you are on has a form, a **Fill with Timon** button appears next to **Attach this page**. It asks the agent of the conversation to propose values from what it knows of your project, and puts them in the page.

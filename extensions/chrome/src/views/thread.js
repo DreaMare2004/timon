@@ -245,8 +245,7 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
     ctl.setMission(conversationId);
     if (sent.pageTruncated) note(t('pageTruncated'));
     await follow(sentAt - 2000, reply);
-  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn, mic.node), sendBtn));
-  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn, fillBtn), sendBtn));
+  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn, mic.node, fillBtn), sendBtn));
 
   const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: renderHome }, icon('back'));
   // The agent's earlier conversations, one click away; the latest one is what opening the agent already shows.
