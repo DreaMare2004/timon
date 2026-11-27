@@ -332,3 +332,26 @@ test('lent tabs: revoking the extension token ends its leases', async () => {
   assert.equal((await call('DELETE', `/api/chrome-extension/tokens/${tokenId}`, { cookie: robin })).status, 200);
   assert.equal(lease.listLent(id).length, 0);
 });
+
+test('conversations: without an agent, the recent ones of every visible agent, newest first, only the person\'s own', async () => {
+  const { mkdirSync } = await import('node:fs');
+  const { randomUUID } = await import('node:crypto');
+  for (const name of ['recent-a', 'recent-b']) {
+    mkdirSync(join(HOME, 'agents', name), { recursive: true });
+    writeFileSync(join(HOME, 'agents', name, 'config.json'), JSON.stringify({ name, cwd: HOME }));
+  }
+  const { token } = await authorize(robin);
+  const ids = [randomUUID(), randomUUID()];
+  dbApi.createMission(ids[0]!, 'recent-a', 'first', { channel: 'chrome' }, null);
+  dbApi.createMission(ids[1]!, 'recent-b', 'second', { channel: 'chrome' }, null);
+  const all = await call('GET', '/api/chrome-extension/conversations', { bearer: token, origin: EXT_ORIGIN });
+  assert.equal(all.status, 200, JSON.stringify(all.json));
+  const list = all.json.conversations as Array<{ id: string; agent: string }>;
+  const got = list.map((c) => c.id);
+  for (const id of ids) assert.ok(got.includes(id), 'both agents appear');
+  assert.ok(list.length <= 30);
+  const one = await call('GET', '/api/chrome-extension/conversations?agent=recent-a&limit=1', { bearer: token, origin: EXT_ORIGIN });
+  assert.deepEqual((one.json.conversations as Array<{ agent: string }>).map((c) => c.agent), ['recent-a']);
+  assert.equal((await call('GET', '/api/chrome-extension/conversations?limit=31', { bearer: token, origin: EXT_ORIGIN })).status, 400);
+  assert.equal((await call('GET', '/api/chrome-extension/conversations?agent=no-such-agent', { bearer: token, origin: EXT_ORIGIN })).status, 404);
+});

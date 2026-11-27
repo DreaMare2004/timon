@@ -54,7 +54,8 @@ const MessageBody = z.object({
   message: z.string().max(MESSAGE_MAX).refine((text) => text.trim() !== '', 'message is empty'),
   page_context: pageContextSchema.optional(),
 }).strict();
-const ConversationsQuery = z.object({ agent: AgentName, limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
+/** `agent` absent: the person's recent conversations across every agent they see. */
+const ConversationsQuery = z.object({ agent: AgentName.optional(), limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
 const HISTORY_MAX = 100;
 const StreamQuery = z.object({ mission: z.string().uuid() });
 
@@ -199,13 +200,20 @@ export function registerChromeExtensionRoutes(app: Router): void {
   app.get('/api/chrome-extension/conversations', (req, res) => {
     const query = ConversationsQuery.safeParse(req.query);
     if (!query.success) return invalid(res, query.error.issues);
-    const agent = canonicalAgentName(query.data.agent);
-    if (!listAgents().some((a) => a.name === agent)) {
-      res.status(404).json(apiError('agent_not_found', 'agent not found'));
-      return;
+    let agents: string[];
+    if (query.data.agent) {
+      const agent = canonicalAgentName(query.data.agent);
+      if (!listAgents().some((a) => a.name === agent)) {
+        res.status(404).json(apiError('agent_not_found', 'agent not found'));
+        return;
+      }
+      agents = [agent];
+    } else {
+      // Same visibility as the agents list: no hidden agent's conversation leaks through the recent ones.
+      agents = teamVisibleAgents(listAgents(), null).filter((a) => !a.ephemeral).map((a) => a.name);
     }
     // `user`: the conversations a person started, not the ones a routine or another agent did.
-    const rows = scopedDb(viewerFromRequest(req)).listMissions(query.data.limit ?? 15, [agent], undefined, 'user');
+    const rows = scopedDb(viewerFromRequest(req)).listMissions(query.data.limit ?? 15, agents, undefined, 'user');
     res.json({
       conversations: rows.map((m) => ({
         id: m.id, agent: m.agent_name, title: m.title ?? null, preview: m.mission.slice(0, 200),
