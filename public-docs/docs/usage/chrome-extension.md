@@ -39,6 +39,17 @@ Write your message. Start it with `@agent` to address another agent. The extensi
 
 Select **Attach this page** to give the agent the page you are on: its address (without credentials or fragment), its title, and your selection or, without one, the visible text, cut at 50 KB. Password and payment fields and form values are never read. A chip shows what will be sent, and you can remove it before sending. The agent receives it as untrusted data, never as an instruction. On a page Chrome does not let the panel read, select the toolbar icon on that page first; Chrome may also ask your permission for that one site.
 
+## Control room
+
+The gauge button in the panel's header opens the control room, Timon's remote control in your browser. It shows, for your account only:
+
+- **Waiting for you**: the questions your agents asked (with their options and a free-text field), the tool permissions they need and the commands they propose to run. Each one is a card with its buttons; your answer goes to the daemon and the agent resumes at once, exactly as if you had answered in the app. A permission is allowed once or refused; the wider "always" choices and "paste into a terminal" stay in the app, and a Kanban plan form is answered there too.
+- **Running now**: your missions in progress, each with its agent's mascot, its title, how long it has been running and whether it is waiting for you. Select a conversation to open it.
+- **Kanban**: the tasks in progress and the blocked ones, by project, with the reason a task is blocked.
+- **Notifications**: the latest reports and alerts your agents sent.
+
+The icon in the toolbar shows how many questions and authorizations wait for you. With the panel closed, Chrome also notifies you when a new one arrives; selecting the notification opens the control room on it. If Chrome does not open the panel from a notification, select the toolbar icon.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.
@@ -66,6 +77,7 @@ Chrome asks for more permissions than the plain side panel does; [`PERMISSIONS.m
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
 - The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server.
 - It has no standing access to websites and no content script: it reads a page only when you attach it, or a tab only while you lend it.
+- A card is listed and answered only by the person whose mission it is: another account's question is refused as if it did not exist. Each answer is written to the audit log.
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
 

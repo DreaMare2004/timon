@@ -117,6 +117,42 @@ those older than the message just sent. `Authorization` is a header, so use `fet
 body, not `EventSource`. Reconnect on drop; dedupe by event id. 404 if the
 conversation is not visible to the token's account.
 
+## Control room
+
+Everything here is narrowed to the person behind the token: their own missions and cards, even for an
+administrator who could read more in the app. A card that is not theirs answers like an unknown one (`404 card_gone`).
+
+### `GET /api/chrome-extension/control`
+`{ missions, tasks, notifications }`. `missions`: the person's running missions, `{ id, agent, title, kind:
+"conversation"|"task"|"delegated"|"routine", started_at, waiting }` (never the brief; `waiting` = a card of this mission
+waits for an answer). `tasks`: Kanban tasks `IN_PROGRESS` or `BLOCKED` the person may see, `{ id, title, agent, project,
+status, blocked_reason, updated_at }`. `notifications`: the latest active reports and alerts (not the `action_required`
+ones, which are the cards below), `{ id, type, urgent, title, body, mission_id, created_at }`.
+
+### `GET /api/chrome-extension/pending`
+`{ cards }`, oldest first. A card is `{ id, kind, mission_id, agent, created_at, expires_at }` plus:
+- `kind: "question"` — an agent's `question` form: `message?`, `questions: [{ question, header, multi, placeholder,
+  options: [{ label, description }] }]` (no options = a free-text question).
+- `kind: "permission"` — a tool permission: `tool_name`, `detail` (the one line it acts on: command, file or address,
+  never file contents), `choices` (`allow`, `deny`). No wider "always" and no "paste into a terminal": those stay
+  gestures of the app.
+- `kind: "command"` — a command an agent proposed (`terminal_propose`): `detail`, `note`, `project`, `choices`.
+- `kind: "plan"` — a Kanban planner form: listed so the badge counts it, answered only in the app (`409 card_app_only`).
+
+### `POST /api/chrome-extension/pending/<id>/answer`
+`{ decision: "allow" | "deny", answers? }`. For a question, `allow` needs `answers`, keyed by the question's text: a
+label, a list of labels (multi-select), a text (free-text question), or `{ choice | choices, text }` when the person
+typed beside the pick. Labels are checked against what the card offered (`400 answers_invalid`); `deny` dismisses the
+form. For a permission or a command, `allow` lets it through once and `deny` refuses. Same mechanisms as the app
+(`resolvePermission`, `resolveCommandRequest`), so the agent resumes at once. `404 card_gone` (answered, expired, or
+another person's), `400 choice_not_offered`, `409 card_app_only`. Each answer is written to the audit log.
+
+### `GET /api/chrome-extension/control/stream`
+`text/event-stream`: `event: ready`, then `event: changed` (empty data, debounced) each time something concerning the
+person may have changed (a card, a mission, a task, a notification), and `: ping` keep-alives. It carries no content:
+read `control` or `pending` again. The offscreen document holds it, so the toolbar badge and the notification of a
+new question work with the panel closed.
+
 ## Equivalences with the app's API
 
 | Extension route | App route it narrows |
@@ -127,6 +163,8 @@ conversation is not visible to the token's account.
 | `messages` (existing) | `POST /api/agents/:id/send` |
 | `messages` (new) | `POST /api/agents/spawn` |
 | `stream` | `GET /api/missions/:id/stream` |
+| `control` | `GET /api/missions`, `GET /api/tasks`, `GET /api/notifications` (the person's own) |
+| `pending`, `pending/:id/answer` | `GET /api/permissions` + `POST /api/permissions/:id/resolve`, `POST /api/terminal/web/proposals/:id/resolve` |
 
 ## Lending a tab
 

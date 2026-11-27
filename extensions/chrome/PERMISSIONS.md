@@ -19,7 +19,8 @@ Reads the page the person is on when they click "Attach this page" or the toolba
 Runs the one function that reads the visible text of the attached page (`src/page.js`) on that click.
 
 ## `offscreen`
-Keeps the link to the local daemon alive while the panel is closed.
+Keeps the link to the local daemon alive while the panel is closed: it holds the control stream that tells the
+extension a question or an authorization is waiting, so the toolbar badge and the notification stay true.
 
 ## `debugger`
 Drives a tab the person lent to an agent (Chrome DevTools Protocol 1.3): reads it, clicks, types, takes a
@@ -37,8 +38,9 @@ Puts a lent tab in a group named "Timon · <agent>", so the person sees at a gla
 reach. Without it the lend still works, without the group.
 
 ## `notifications`
-Brings the person back when an agent needs an answer (an approval card) while the panel is hidden. Without it
-the card waits in the panel, and silence is a refusal after 100 s.
+Brings the person back when an agent needs an answer (an approval card, a question, a permission) while the panel
+is hidden; a click opens the control room. Without it the card waits in the panel (and in the badge), and silence
+is a refusal after 100 s on a lent-tab approval.
 
 ## `downloads`
 A download started right after an agent's action is paused and always asked about; it is resumed or cancelled
