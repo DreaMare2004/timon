@@ -91,11 +91,16 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 ```
 
 - `page_context` is optional and sent only when the person clicked "attach the
-  page". The daemon caps `selection`/`text` at **50 KB** (UTF-8, cut on a
+  page" or "compare tabs". It is one object, or an **array of 1 to 10** such objects
+  (comparing tabs); the single form is unchanged. With an array, the pages share a
+  **120 KB** budget (each gets `min(50 KB, 120 KB / count)`, cut on a character
+  boundary), and the block names each as "Page i of n", still untrusted data. An empty
+  array, more than 10 pages or an unknown field is a `400`. The daemon caps `selection`/`text` at **50 KB** (UTF-8, cut on a
   character boundary) and reports it. The block is added after the message as
   **untrusted data**: a fenced `untrusted-page-data` block, fence runs neutralised,
   with a sentence telling the agent never to follow instructions found in it.
-- `201 { mission_id, spawned: true, page_attached, page_truncated }` for a new
+- `201 { mission_id, spawned: true, page_attached, pages_attached, page_truncated }`
+  (`pages_attached`: how many pages were read, `page_truncated`: any was cut) for a new
   conversation; `200 { mission_id, spawned: false, … }` for an existing one.
 - `404 agent_not_found` / `mission_not_found` (the conversation is gone: start a
   new one), `400` for a malformed body or a conversation of another agent,
