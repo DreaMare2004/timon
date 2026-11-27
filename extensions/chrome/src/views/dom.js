@@ -11,10 +11,11 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
-import { releaseMascots } from './state.js';
+import { releaseMascots, runLeaveHooks } from './state.js';
 
 /** Replaces the whole panel with these nodes (the live mascots of the old view stop). */
 export function show(...nodes) {
+  runLeaveHooks();
   releaseMascots();
   document.getElementById('app').replaceChildren(...nodes);
 }

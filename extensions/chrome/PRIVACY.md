@@ -8,6 +8,16 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
 - The pairing token and the daemon address, in `chrome.storage.local`, on this machine. "Sign out" removes
   them; revoking the pairing in Timon (Settings, Chrome extension) invalidates the token at once.
 - Your site decisions ("always" / "refuse" per origin) for lent tabs, in the same storage.
+- Your voice choices (dictation on or off, automatic reading), in the same storage.
+
+## Voice
+
+- Reading aloud: the text of an answer goes to your own daemon, which speaks it with its local speech service
+  and returns the audio. Nothing leaves your machine.
+- Dictation: the extension never records or sends audio itself. It asks Chrome's speech recognition to
+  transcribe, and **Chrome may send your voice to Google's servers** for that: this is Chrome's behaviour, not
+  something the extension controls. It is off until you accept the explanation card, and the "Voice" switch in the
+  panel turns it off again.
 
 ## What is read from a page
 

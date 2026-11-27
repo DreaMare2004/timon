@@ -39,6 +39,14 @@ Write your message. Start it with `@agent` to address another agent. The extensi
 
 Select **Attach this page** to give the agent the page you are on: its address (without credentials or fragment), its title, and your selection or, without one, the visible text, cut at 50 KB. Password and payment fields and form values are never read. A chip shows what will be sent, and you can remove it before sending. The agent receives it as untrusted data, never as an instruction. On a page Chrome does not let the panel read, select the toolbar icon on that page first; Chrome may also ask your permission for that one site.
 
+### Talk to your agents
+
+Two things are voice, and they do not work the same way.
+
+**Dictation.** The microphone button in the composer writes what you say into your message. Hold it while you speak, or tap it to switch it on and tap again to stop; the words appear as you speak and you can edit them before sending. The first time, a card explains the choice and asks. Dictation uses Chrome's own speech recognition, because Timon's daemon has no speech-to-text of its own: **Chrome may send your voice to Google's servers** to turn it into text. The extension itself never sends audio to Timon or anywhere else. Under **Voice**, switch **Dictation** off at any time, and the button asks again before it listens. When Chrome has not yet been allowed to use the microphone, a tab opens where you can allow it.
+
+**Reading aloud.** Each answer has a speaker button that reads it aloud, and a stop button while it plays. It uses Timon's local voice (the same piper speech service as the app), so nothing leaves your machine. Code blocks, links and formatting marks are left out of what is read. Under **Voice**, **Read answers aloud** reads each new answer by itself. The speaker buttons only appear when your Timon installation has its speech service: set it up as described in the settings (`TIMON_TTS_URL`, or the bundled service). All agents use the same voice for now.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.
@@ -64,7 +72,7 @@ Chrome asks for more permissions than the plain side panel does; [`PERMISSIONS.m
 ## Security and privacy
 
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
-- The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server.
+- The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server. The one exception is not the extension's: if you turn on dictation, Chrome's speech recognition may send your voice to Google (see above). It is off until you accept, and you can turn it off.
 - It has no standing access to websites and no content script: it reads a page only when you attach it, or a tab only while you lend it.
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.

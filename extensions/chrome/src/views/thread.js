@@ -10,17 +10,19 @@ import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
-import { state, endLend, remember, forget } from './state.js';
+import { state, endLend, remember, forget, onLeave } from './state.js';
 import { avatar, liveAvatar, header, island, notice, renderFailure } from './frame.js';
 import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
+import { autoplay, consentCard, createMic, listenButton, onSpeechError, resetVoiceView, stopSpeaking, voiceSettings } from './voice.js';
 
 const clock = (at) => new Intl.DateTimeFormat(chrome.i18n.getUILanguage(), { hour: '2-digit', minute: '2-digit' }).format(at);
 
 export function renderThread(agent, agents, conversation, initialText = '') {
   state.abort?.abort();
   endLend();
+  resetVoiceView();
   let conversationId = conversation?.id;
   if (conversationId) remember(agent.name, conversationId);
   const thread = el('div', { class: 'thread' });
@@ -73,6 +75,8 @@ export function renderThread(agent, agents, conversation, initialText = '') {
     if (next === 'done' || next === 'error') settle = setTimeout(() => { phase = 'idle'; showPhase(); }, 2600);
     showPhase();
   };
+  const mic = createMic({ input, note, ask: () => consentCard(thread) });
+  onSpeechError(() => note(t('listenFailed')));
   const { chips: lent, button: lendBtn, ctl } = createLendSection({ agent, thread, note, onAsk: (open) => { asking = open; showPhase(); } });
   if (conversationId) ctl.setMission(conversationId);
   const empty = el('div', { class: 'empty' }, liveAvatar(agent, 'lg', { live: true }).node, el('div', { class: 'title' }, agent.name), el('div', {}, t('emptyThread', agent.name)));
@@ -88,11 +92,13 @@ export function renderThread(agent, agents, conversation, initialText = '') {
     if (isUser) msg.append(text);
     else msg.append(...renderMarkdown(text));
     if (withPage) msg.append(el('div', { class: 'page-tag' }, icon('paperclip'), withPage));
-    const stack = el('div', { class: 'stack' }, msg, ...(at ? [el('span', { class: 'stamp' }, clock(at))] : []));
+    // The line under a bubble: its time, and for an answer the listen button.
+    const meta = el('div', { class: 'meta' }, ...(at ? [el('span', { class: 'stamp' }, clock(at))] : []));
+    const stack = el('div', { class: 'stack' }, msg, meta);
     const turn = el('div', { class: `turn ${isUser ? 'user' : 'agent'}` }, ...(isUser ? [] : [avatar(agent, 'sm')]), stack);
     thread.append(turn);
     scrollDown();
-    return { turn, msg, stack };
+    return { turn, msg, stack, meta, listen: (answer) => { if (!isUser && answer) meta.append(listenButton(turn, answer).node); } };
   };
   // The generic error, then the daemon's reason under it (text nodes only, never HTML).
   const noteSendFailure = (err) => {
@@ -159,7 +165,11 @@ export function renderThread(agent, agents, conversation, initialText = '') {
       ctl.endTurn();
       reply.msg.classList.remove('streaming');
       if (!text) reply.turn.remove();
-      else if (!reply.stack.querySelector('.stamp')) reply.stack.append(el('span', { class: 'stamp' }, clock(Date.now())));
+      else {
+        if (!reply.meta.querySelector('.stamp')) reply.meta.prepend(el('span', { class: 'stamp' }, clock(Date.now())));
+        reply.listen(text);
+        if (!failed) autoplay(reply.turn, text);
+      }
       sendBtn.disabled = false;
     }
   }
@@ -203,7 +213,7 @@ export function renderThread(agent, agents, conversation, initialText = '') {
     ctl.setMission(conversationId);
     if (sent.pageTruncated) note(t('pageTruncated'));
     await follow(sentAt - 2000, reply);
-  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn), sendBtn));
+  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn, mic.node), sendBtn));
 
   const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: renderHome }, icon('back'));
   // The agent's earlier conversations, one click away; the latest one is what opening the agent already shows.
@@ -226,11 +236,17 @@ export function renderThread(agent, agents, conversation, initialText = '') {
       past.replaceChildren(notice(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('recentFailed'), 'error'));
     }
   } }, icon('history'), pastLabel);
+  const settings = voiceSettings();
+  const voiceBtn = el('button', { type: 'button', class: 'btn ghost small', 'aria-expanded': 'false', title: t('voiceSettings'), onclick: () => {
+    settings.hidden = !settings.hidden;
+    voiceBtn.setAttribute('aria-expanded', String(!settings.hidden));
+  } }, icon('speaker'), t('voice'));
   const fresh = el('button', { type: 'button', class: 'btn ghost small', id: 'new-conversation', onclick: () => { forget(); go('thread', agent, agents); } }, icon('plus'), t('newConversation'));
   show(
     header(el('div', { class: 'who' }, back, head.node, el('div', { class: 'who-text' }, el('h1', { class: 'name' }, agent.name), statusLine))),
-    island(el('div', { class: 'subbar' }, fresh, pastBtn), past, thread, form),
+    island(el('div', { class: 'subbar' }, fresh, pastBtn, voiceBtn), settings, past, thread, form),
   );
+  onLeave(() => { mic.cancel(); stopSpeaking(); });
   input.focus();
   if (conversationId) loadHistory().then(() => {
     // A reply still being written when the thread opens keeps drawing live.
@@ -241,7 +257,10 @@ export function renderThread(agent, agents, conversation, initialText = '') {
   async function loadHistory() {
     try {
       const messages = await api.getHistory(state.conn, conversationId);
-      for (const m of messages) bubble(m.role === 'user' ? 'user' : 'agent', m.text, m.page_attached ? t('pageAttachedEarlier') : '');
+      for (const m of messages) {
+        const parts = bubble(m.role === 'user' ? 'user' : 'agent', m.text, m.page_attached ? t('pageAttachedEarlier') : '');
+        parts.listen(m.text);
+      }
     } catch (err) {
       if (err?.kind === 'unauthorized') return renderFailure(err);
       if (err?.kind === 'gone') { conversationId = undefined; forget(); return note(t('conversationGone')); }

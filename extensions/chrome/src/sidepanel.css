@@ -198,3 +198,24 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 .who-text .status[data-phase='waiting'] { color: hsl(var(--primary)); }
 .who-text .status[data-phase='error'] { color: hsl(var(--destructive)); }
 @media (prefers-reduced-motion: reduce) { .avatar[data-busy] { animation: none; } .mascot-eyes { transition: none; } }
+
+/* ---- voice ---- */
+.turn .meta { display: flex; align-items: center; gap: 2px; min-height: 0; }
+.turn.user .meta { justify-content: flex-end; }
+.icon-btn.small { width: 26px; height: 26px; }
+.icon-btn.small .icon { width: 15px; height: 15px; }
+.icon-btn.listen[data-state='playing'], .icon-btn.listen[data-state='loading'] { color: hsl(var(--primary)); }
+.icon-btn.listen[data-state='loading'] { animation: voice-pulse 1.1s ease-in-out infinite; }
+.btn.tool.mic[data-state='listening'] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); animation: voice-pulse 1.4s ease-in-out infinite; }
+.btn.tool.mic[data-state='starting'] { color: hsl(var(--primary)); }
+.voice-settings { display: grid; gap: 4px; padding: 6px 10px; border-radius: 14px; background: hsl(var(--card)); }
+.switch-row { display: flex; align-items: flex-start; gap: 10px; padding: 6px 4px; cursor: pointer; color: hsl(var(--foreground)); font-size: 13px; }
+.switch-row input { width: 16px; height: 16px; padding: 0; margin-top: 2px; flex: none; accent-color: hsl(var(--primary)); }
+.switch-row > span { display: grid; gap: 1px; min-width: 0; }
+.switch-row .switch-title { display: block; font-size: 13px; font-weight: 550; }
+.switch-row .switch-hint { display: block; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.notice.consent { align-items: flex-start; }
+.notice.consent .actions { display: flex; gap: 6px; margin-top: 8px; }
+.mic-page { padding: 32px 24px; display: grid; gap: 12px; max-width: 420px; margin: 0 auto; }
+@keyframes voice-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .icon-btn.listen[data-state='loading'], .btn.tool.mic[data-state='listening'] { animation: none; } }

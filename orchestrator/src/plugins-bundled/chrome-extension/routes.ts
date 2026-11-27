@@ -27,6 +27,7 @@ import { latestTurnIsChrome } from '../../chrome-extension/turn-origin.js';
 import {
   announce, complete, dispatch, endTokenLeases, isTabAction, listLent, subscribe, TabLeaseError, COMMAND_TIMEOUT_MS,
 } from '../../chrome-extension/tab-lease.js';
+import { SPEECH_MAX_CHARS, SynthesisError, type Synthesizer } from '../../chrome-extension/voice.js';
 import { composePrompt } from '../../prompt-presentation.js';
 import { listProjects, readMeta, autoColorFor } from '../../projects.js';
 import { sseHandler } from '../../sse.js';
@@ -57,6 +58,7 @@ const MessageBody = z.object({
 /** `agent` absent: the person's recent conversations across every agent they see. */
 const ConversationsQuery = z.object({ agent: AgentName.optional(), limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
 const HISTORY_MAX = 100;
+const SpeechBody = z.object({ text: z.string().max(SPEECH_MAX_CHARS).refine((text) => text.trim() !== '', 'text is empty') }).strict();
 const StreamQuery = z.object({ mission: z.string().uuid() });
 
 const TabsPresenceBody = z.object({
@@ -100,7 +102,13 @@ function tokenView(row: ExtensionTokenRow) {
   return { id: row.id, name: row.name, extension_id: row.extension_id, created_at: row.created_at, last_seen_at: row.last_seen_at };
 }
 
-export function registerChromeExtensionRoutes(app: Router): void {
+export type ChromeExtensionRouteOptions = {
+  /** Reads a text aloud (the local piper service); null when this install has no speech service. */
+  synthesize?: Synthesizer | null;
+};
+
+export function registerChromeExtensionRoutes(app: Router, options: ChromeExtensionRouteOptions = {}): void {
+  const synthesize = options.synthesize ?? null;
   // ── Management: a person's gesture, normal authentication ────────────────
 
   app.post('/api/chrome-extension/authorize', (req, res) => {
@@ -319,6 +327,32 @@ export function registerChromeExtensionRoutes(app: Router): void {
       if (!res.writableEnded && !res.destroyed) res.write(`event: client-browser-command\ndata: ${JSON.stringify(command)}\n\n`);
     });
     res.on('close', unsubscribe);
+  });
+
+  // ── Voice: reading an answer aloud ───────────────────────────────────────
+
+  // Lets the panel show the listen buttons only when this install can speak.
+  app.get('/api/chrome-extension/voice', (_req, res) => {
+    res.json({ tts: synthesize !== null });
+  });
+
+  app.post('/api/chrome-extension/tts', async (req, res) => {
+    const body = SpeechBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res, body.error.issues);
+    if (!synthesize) {
+      res.status(503).json(apiError('tts_unavailable', 'This installation has no speech service.'));
+      return;
+    }
+    try {
+      const wav = await synthesize(body.data.text.trim());
+      res.status(200).type('audio/wav').set('cache-control', 'private, max-age=3600').send(wav);
+    } catch (err) {
+      if (err instanceof SynthesisError) {
+        res.status(err.code === 'unavailable' ? 503 : 502).json(apiError(err.code === 'unavailable' ? 'tts_unavailable' : 'tts_failed', 'The speech service did not answer.'));
+        return;
+      }
+      throw err;
+    }
   });
 
   // ── Lent tabs: presence and results, from the extension ─────────────────

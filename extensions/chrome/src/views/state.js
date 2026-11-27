@@ -25,3 +25,11 @@ export function releaseMascots() {
   for (const m of mascots) m.dispose();
   mascots.clear();
 }
+
+// What a view must stop when it is replaced (the microphone, a reading). A view adds its hook AFTER it is shown.
+const leaveHooks = new Set();
+export const onLeave = (fn) => { leaveHooks.add(fn); };
+export function runLeaveHooks() {
+  for (const fn of leaveHooks) fn();
+  leaveHooks.clear();
+}

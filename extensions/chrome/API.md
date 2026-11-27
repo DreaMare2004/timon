@@ -72,6 +72,8 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `GET /api/chrome-extension/history?mission=<id>` | `{ mission_id, agent, messages: [{ role: "user"\|"assistant", text, page_attached? }] }` — what an existing conversation already says (last 100; the person's words and the answers only, never tool calls nor the attached page block, which shows as `page_attached`). 404 `mission_not_found` for a conversation that is gone or not the account's. |
 | `POST /api/chrome-extension/messages` | see below |
 | `GET /api/chrome-extension/stream?mission=<id>` | Server-Sent Events of ONE conversation. |
+| `GET /api/chrome-extension/voice` | `{ tts: boolean }` — whether this installation has a local speech service. The panel shows its listen buttons only when it is `true`. |
+| `POST /api/chrome-extension/tts` | `{ text }` (1 to 1000 characters, nothing else allowed) → `audio/wav`, spoken by the local piper service with the same default voice as the web app (no per-agent voice exists yet). `400` invalid body, `503 tts_unavailable` (no service, or it is down), `502 tts_failed`. Nothing leaves the machine. |
 | `POST /api/chrome-extension/tabs/presence` | The tabs the person lent to a conversation (see "Lending a tab"). |
 | `POST /api/chrome-extension/tabs/result` | The answer to a lend command. |
 

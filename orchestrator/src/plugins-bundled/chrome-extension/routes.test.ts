@@ -49,7 +49,15 @@ const app = express();
 app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
-registerChromeExtensionRoutes(app);
+// A stand-in speech service: echoes the text, and fails on demand.
+const { SynthesisError } = await import('../../chrome-extension/voice.js');
+registerChromeExtensionRoutes(app, {
+  synthesize: async (text) => {
+    if (text === 'down') throw new SynthesisError('unavailable', 'connection refused');
+    if (text === 'broken') throw new SynthesisError('failed', 'speech service answered 500');
+    return Buffer.from(`WAV:${text}`);
+  },
+});
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -383,4 +391,52 @@ test('projects: each one carries its pole (workspace), or null when it has none'
   const projects = res.json.projects as Array<{ slug: string; name: string; color: string; workspace: { slug: string; name: string; color: string } | null }>;
   assert.deepEqual(projects.find((p) => p.slug === 'pole-in')?.workspace, { slug: 'clients', name: 'Clients', color: '#112233' });
   assert.equal(projects.find((p) => p.slug === 'pole-out')?.workspace, null);
+});
+
+test('the voice routes refuse an anonymous caller and every credential but the extension token', async () => {
+  assert.equal((await call('GET', '/api/chrome-extension/voice')).status, 401);
+  assert.equal((await call('POST', '/api/chrome-extension/tts', { body: { text: 'hello' } })).status, 401);
+  for (const bearer of [TOKEN, 'tcx_not-a-real-token']) {
+    assert.equal((await call('POST', '/api/chrome-extension/tts', { bearer, body: { text: 'hello' } })).status, 401);
+  }
+  assert.equal((await call('POST', '/api/chrome-extension/tts', { cookie: robin, body: { text: 'hello' } })).status, 401);
+  const { token } = await authorize(robin);
+  const wrongOrigin = await call('POST', '/api/chrome-extension/tts', { bearer: token, origin: `chrome-extension://${OTHER_EXT}`, body: { text: 'hello' } });
+  assert.equal(wrongOrigin.status, 403);
+});
+
+test('a token reads aloud: audio back, bad input refused, a failing service answered plainly', async () => {
+  const { token } = await authorize(robin);
+  const status = await call('GET', '/api/chrome-extension/voice', { bearer: token, origin: EXT_ORIGIN });
+  assert.deepEqual(status.json, { tts: true });
+  const ok = await fetch(`${base}/api/chrome-extension/tts`, {
+    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', origin: EXT_ORIGIN }, body: JSON.stringify({ text: ' hello ' }),
+  });
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers.get('content-type') ?? '', /^audio\/wav/);
+  assert.equal(await ok.text(), 'WAV:hello', 'the text is trimmed before it is spoken');
+  for (const body of [{}, { text: '' }, { text: '   ' }, { text: 'x'.repeat(1001) }, { text: 'hi', voice: 'other' }, { text: 42 }]) {
+    assert.equal((await call('POST', '/api/chrome-extension/tts', { bearer: token, body })).status, 400, JSON.stringify(body).slice(0, 40));
+  }
+  assert.equal((await call('POST', '/api/chrome-extension/tts', { bearer: token, body: { text: 'down' } })).status, 503);
+  assert.equal((await call('POST', '/api/chrome-extension/tts', { bearer: token, body: { text: 'broken' } })).status, 502);
+});
+
+test('without a speech service the voice status says so and tts answers 503', async () => {
+  const bare = express();
+  bare.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
+  bare.use(express.json());
+  registerChromeExtensionRoutes(bare);
+  const bareServer = bare.listen(0, '127.0.0.1');
+  await once(bareServer, 'listening');
+  try {
+    const bareBase = `http://127.0.0.1:${(bareServer.address() as AddressInfo).port}`;
+    const { token } = await authorize(robin);
+    const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    assert.deepEqual(await (await fetch(`${bareBase}/api/chrome-extension/voice`, { headers })).json(), { tts: false });
+    const res = await fetch(`${bareBase}/api/chrome-extension/tts`, { method: 'POST', headers, body: JSON.stringify({ text: 'hello' }) });
+    assert.equal(res.status, 503);
+  } finally {
+    bareServer.close();
+  }
 });

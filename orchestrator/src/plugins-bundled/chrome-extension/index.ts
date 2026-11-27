@@ -12,12 +12,15 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
 import { bus } from '../../bus.js';
 import { onConversationEvent } from '../../chrome-extension/tab-lease.js';
+import type { Host } from '../../host/index.js';
+import { config } from '../../config/load.js';
+import { piperSynthesizer, ttsUrlOf } from '../../chrome-extension/voice.js';
 import { registerChromeExtensionRoutes } from './routes.js';
 
 export const manifest: ModuleManifest = {
   name: '@timon/chrome-extension',
   tier: 'opt',
-  inject: ['http', 'db'],
+  inject: ['http', 'db', 'host'],
 };
 
 export const name = manifest.name;
@@ -25,7 +28,9 @@ export const inject = manifest.inject;
 
 export function apply(ctx: Context): void {
   // Mounted at the root: the routes carry their public prefix, the one the front proxy relays.
-  registerChromeExtensionRoutes(ctx.http.router());
+  // Speech is the local piper service when this install has one; without it the panel simply offers no read-aloud.
+  const ttsUrl = ttsUrlOf(ctx.host as Host, config());
+  registerChromeExtensionRoutes(ctx.http.router(), { synthesize: ttsUrl ? piperSynthesizer(ttsUrl) : null });
   // Conversation events never end a lease (the process exits between turns); presence, revocation and tab closing do.
   const onEvent = onConversationEvent;
   ctx.effect(() => {

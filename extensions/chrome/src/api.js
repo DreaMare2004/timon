@@ -8,6 +8,8 @@
 //   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
 //   POST /api/chrome-extension/tabs/presence { mission_id, tabs: [{ tab_id, url, title }] }  (the tabs lent to a conversation)
 //   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
+//   GET  /api/chrome-extension/voice                                       -> { tts: boolean }   (can this install read aloud?)
+//   POST /api/chrome-extension/tts            { text }                     -> audio/wav          (text <= 1000 characters)
 // Authenticated calls send "Authorization: Bearer <token>".
 
 import { createSseParser, interpretStreamEvent, phaseOfFrame } from './sse.js';
@@ -179,6 +181,21 @@ export async function streamMission(conn, mission, { onDelta, onText, onCommand,
 
 export const postPresence = (conn, body) => call(conn, '/tabs/presence', { method: 'POST', body });
 export const postResult = (conn, body) => call(conn, '/tabs/result', { method: 'POST', body });
+
+/** Whether the daemon can read aloud (it has a local speech service). A failure counts as no. */
+export async function voiceAvailable(conn) {
+  try {
+    return (await (await call(conn, '/voice')).json())?.tts === true;
+  } catch (err) {
+    if (err?.kind === 'unauthorized') throw err;
+    return false;
+  }
+}
+
+/** The text spoken by the daemon's local voice, as an audio blob. */
+export async function speak(conn, text, signal) {
+  return (await call(conn, '/tts', { method: 'POST', body: { text }, signal })).blob();
+}
 
 /** Cheap reachability and token probe used by the offscreen document. */
 export async function ping(conn) {
