@@ -138,6 +138,7 @@ export function ChromeExtensionSettings(): ReactElement {
         {code && (
           <div className="space-y-1 rounded-md bg-muted/30 px-3 py-2">
             <p className="text-[18px] font-medium tracking-[0.15em] tabular-nums select-all">{code.code}</p>
+            <p className="text-[12px]">{t('chromeExtension.code.address')} <span className="font-medium select-all">{code.baseUrl}</span></p>
             <p className="text-[11px] text-muted-foreground">{t('chromeExtension.code.expires', { date: formatDate(code.expires_at) })}</p>
           </div>
         )}

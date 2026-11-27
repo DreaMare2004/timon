@@ -86,6 +86,7 @@ const bob = await login('bob@example.com');
 async function authorize(cookie: string, extensionId = EXT): Promise<{ id: string; token: string }> {
   const res = await call('POST', '/api/chrome-extension/authorize', { cookie, body: { extension_id: extensionId } });
   assert.equal(res.status, 201, JSON.stringify(res.json));
+  assert.match(String(res.json.base_url), /^http:\/\/[^/]+:\d+$/, 'authorize returns the daemon address');
   return { id: String(res.json.id), token: String(res.json.token) };
 }
 
@@ -150,6 +151,7 @@ test('a one-time code pairs once, from the extension origin', async () => {
   resetThrottle();
   const issued = await call('POST', '/api/chrome-extension/codes', { cookie: robin, body: {} });
   assert.equal(issued.status, 201);
+  assert.match(String(issued.json.base_url), /^http:\/\/[^/]+:\d+$/, 'the daemon says where the extension must connect');
   const code = String(issued.json.code);
   const paired = await call('POST', '/api/chrome-extension/pair', { body: { code }, origin: EXT_ORIGIN });
   assert.equal(paired.status, 201, JSON.stringify(paired.json));

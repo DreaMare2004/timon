@@ -33,8 +33,9 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 1. The page "Authorize the Chrome extension" of the local web app (signed-in
    person, session cookie) calls
    `POST /api/chrome-extension/authorize` with `{ "extension_id": "<32 letters a–p>", "name"?: "Chrome on laptop" }`
-   → `201 { id, name, extension_id, created_at, last_seen_at, token }`.
-   The `token` is shown ONCE.
+   → `201 { id, name, extension_id, created_at, last_seen_at, token, base_url }`.
+   The `token` is shown ONCE. `base_url` is the daemon's reachable address (not the
+   app's): the page passes it on as is.
 2. The page sends it with `chrome.runtime.sendMessage("<extension id>", { type: "timon-pair", token, base_url })`.
    The extension verifies `sender.origin` is a local Timon origin and stores the
    token.
@@ -42,7 +43,8 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 ### Fallback: one-time code
 
 1. The app calls `POST /api/chrome-extension/codes` (signed-in person) →
-   `201 { code: "XXXXX-XXXXX", expires_at }`. Single use, valid 5 minutes, at most
+   `201 { code: "XXXXX-XXXXX", expires_at, base_url }` (`base_url`: the daemon
+   address to type next to the code). Single use, valid 5 minutes, at most
    5 pending per account.
 2. The person types it in the extension, which calls (from its own origin, no
    `Authorization`):
