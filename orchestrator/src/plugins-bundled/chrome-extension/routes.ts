@@ -17,7 +17,7 @@ import { canonicalAgentName, listAgents, spawnAgent, teamVisibleAgents, BackendE
 import { extensionGrant } from '../../chrome-extension/auth.js';
 import { daemonReachableUrl } from '../../chrome-extension/daemon-url.js';
 import { CHROME_ORIGIN } from '../../chrome-extension/origin.js';
-import { composeExtensionInput, pageContextSchema, formatPageContext, withChromeTurnGuidance } from '../../chrome-extension/page-context.js';
+import { composeExtensionInput, pageContextsSchema, formatPageContexts, withChromeTurnGuidance } from '../../chrome-extension/page-context.js';
 import {
   ExtensionCodeLimitError, EXTENSION_NAME_MAX, extensionIdOfOrigin, formatExtensionCode, getExtensionToken, grantExtensionToken,
   isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
@@ -52,7 +52,7 @@ const MessageBody = z.object({
   /** Absent: a new conversation. */
   mission_id: z.string().uuid().optional(),
   message: z.string().max(MESSAGE_MAX).refine((text) => text.trim() !== '', 'message is empty'),
-  page_context: pageContextSchema.optional(),
+  page_context: pageContextsSchema.optional(),
 }).strict();
 /** `agent` absent: the person's recent conversations across every agent they see. */
 const ConversationsQuery = z.object({ agent: AgentName.optional(), limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
@@ -253,12 +253,12 @@ export function registerChromeExtensionRoutes(app: Router): void {
     }
     // What the agent reads (the person's words, then the page as fenced, untrusted data) and what the thread draws.
     const composed = composeExtensionInput(message, page);
-    const bounded = composed.page;
+    const bounded = composed.pages.length ? composed.pages : null;
     // The guidance is an instruction part: sent to the agent, not drawn in the thread.
     const input = withChromeTurnGuidance(composed.input);
     const prompt = composePrompt([
       { kind: 'text', text: message },
-      ...(bounded ? [{ kind: 'instruction' as const, text: `\n\n${formatPageContext(bounded)}` }] : []),
+      ...(bounded ? [{ kind: 'instruction' as const, text: `\n\n${formatPageContexts(bounded)}` }] : []),
       { kind: 'instruction' as const, text: input.slice(composed.input.length) },
     ]);
     const shown = { text: input, presentation: prompt.presentation };
@@ -279,7 +279,7 @@ export function registerChromeExtensionRoutes(app: Router): void {
         return;
       }
       dbApi.markMissionUserEngaged(mission.id);
-      res.status(200).json({ mission_id: mission.id, spawned: false, page_attached: bounded !== null, page_truncated: bounded?.truncated ?? false });
+      res.status(200).json({ mission_id: mission.id, spawned: false, page_attached: bounded !== null, pages_attached: bounded?.length ?? 0, page_truncated: bounded?.some((p) => p.truncated) ?? false });
       return;
     }
 
@@ -301,7 +301,7 @@ export function registerChromeExtensionRoutes(app: Router): void {
       res.status(500).json(apiError('conversation_start_failed', (err as Error).message, { detail: (err as Error).message }));
       return;
     }
-    res.status(201).json({ mission_id: missionId, spawned: true, page_attached: bounded !== null, page_truncated: bounded?.truncated ?? false });
+    res.status(201).json({ mission_id: missionId, spawned: true, page_attached: bounded !== null, pages_attached: bounded?.length ?? 0, page_truncated: bounded?.some((p) => p.truncated) ?? false });
   });
 
   // The mechanism the app already uses (`sse.ts`), narrowed to ONE conversation: the global stream
