@@ -1,8 +1,8 @@
 // The only module that talks to the daemon. The contract is extensions/chrome/API.md:
 //   POST /api/chrome-extension/pair           { code, name? }              -> { token, … }
-//   GET  /api/chrome-extension/projects                                    -> { projects: [{ slug, name, color }] }
+//   GET  /api/chrome-extension/projects                                    -> { projects: [{ slug, name, color, workspace }] }
 //   GET  /api/chrome-extension/agents                                      -> { agents: [{ name, project, role, emoji, color, icon_url }] }
-//   GET  /api/chrome-extension/conversations?agent=<name>                  -> { conversations: [{ id, agent, title, preview, … }] }
+//   GET  /api/chrome-extension/conversations?agent=<name>&limit=  (agent optional)               -> { conversations: [{ id, agent, title, preview, … }] }
 //   GET  /api/chrome-extension/history?mission=<id>                        -> { messages: [{ role, text, page_attached? }] }
 //   POST /api/chrome-extension/messages       { agent, message, mission_id?, page_context? } -> { mission_id, spawned, page_attached, page_truncated }
 //   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
@@ -97,13 +97,15 @@ export async function listAgents(conn) {
   return groupAgents(Array.isArray(projects) ? projects : [], Array.isArray(agents) ? agents : []);
 }
 
+const validWorkspace = (w) => (w && typeof w.slug === 'string' && w.slug ? { slug: w.slug, name: String(w.name || w.slug), color: w.color ?? null } : null);
+
 export function groupAgents(projects, agents) {
   const shape = (a) => ({ name: a.name, emoji: a.emoji ?? null, color: a.color ?? null, iconUrl: a.icon_url ?? null });
   const known = new Set(projects.map((p) => p.slug));
-  const groups = projects.map((p) => ({ id: p.slug, name: p.name, agents: agents.filter((a) => a.project === p.slug).map(shape) }));
+  const groups = projects.map((p) => ({ id: p.slug, name: p.name, workspace: validWorkspace(p.workspace), agents: agents.filter((a) => a.project === p.slug).map(shape) }));
   // An agent of no project (or of one this token cannot list) still has to be reachable.
   const loose = agents.filter((a) => !a.project || !known.has(a.project)).map(shape);
-  if (loose.length) groups.push({ id: '', name: '', agents: loose });
+  if (loose.length) groups.push({ id: '', name: '', workspace: null, agents: loose });
   return groups.filter((g) => g.agents.length);
 }
 
@@ -118,8 +120,11 @@ export async function fetchIcon(conn, path) {
   }
 }
 
-export async function listConversations(conn, agent) {
-  const query = agent ? `?agent=${encodeURIComponent(agent)}` : '';
+export async function listConversations(conn, agent, limit) {
+  const params = [];
+  if (agent) params.push(`agent=${encodeURIComponent(agent)}`);
+  if (limit) params.push(`limit=${limit}`);
+  const query = params.length ? `?${params.join('&')}` : '';
   const data = await (await call(conn, `/conversations${query}`)).json();
   return Array.isArray(data?.conversations) ? data.conversations : [];
 }

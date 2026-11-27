@@ -54,5 +54,13 @@
   "approve_oauth": {"message": "$P1$ veut agir sur une page d’autorisation de connexion de $P2$. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
   "approve_sensitiveField": {"message": "$P1$ veut utiliser un champ de mot de passe ou de paiement sur $P2$. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
   "approve_closedContext": {"message": "$P1$ veut agir dans un cadre ou un composant masqué sur $P2$, qui ne peut pas être vérifié. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
-  "approve_download": {"message": "$P1$ a lancé un téléchargement depuis $P2$. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}}
+  "approve_download": {"message": "$P1$ a lancé un téléchargement depuis $P2$. Cette question est toujours posée.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "searchAgents": { "message": "Rechercher un agent" },
+  "conversationsList": { "message": "Conversations" },
+  "hideConversations": { "message": "Masquer les conversations" },
+  "noPole": { "message": "Sans pôle" },
+  "inProgress": { "message": "en cours" },
+  "recentFailed": { "message": "Les conversations récentes n’ont pas pu être chargées." },
+  "untitledConversation": { "message": "Conversation" },
+  "noPastConversations": { "message": "Aucune conversation précédente avec cet agent." }
 }

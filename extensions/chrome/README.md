@@ -10,7 +10,7 @@ Location is provisional, pending the maintainers' answer on issue #202.
 - `src/background.js`: opens the panel on icon click, receives the pairing token
   from the Timon web app (`onMessageExternal`, loopback origins only).
 - `src/offscreen.*`: keeps a link to the daemon while the panel is closed.
-- `src/sidepanel.*`: projects, agents, conversations, thread, `@agent` composer.
+- `src/sidepanel.*`: recent conversations, projects by pole (`home.js`: grouping, search, dates), agents, thread (resumes the latest conversation), `@agent` composer.
 
 Pairing: the web app sends `{ type: "timon-pair", token, base_url }`; fallback is the daemon
 address plus a one-time code typed in the panel. The token lives in

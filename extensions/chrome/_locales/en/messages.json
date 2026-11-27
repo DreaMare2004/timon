@@ -54,5 +54,13 @@
   "approve_oauth": {"message": "$P1$ wants to act on a sign-in consent page of $P2$. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
   "approve_sensitiveField": {"message": "$P1$ wants to use a password or payment field on $P2$. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
   "approve_closedContext": {"message": "$P1$ wants to act inside a frame or hidden component on $P2$, which cannot be checked. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
-  "approve_download": {"message": "$P1$ started a download from $P2$. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}}
+  "approve_download": {"message": "$P1$ started a download from $P2$. This is always asked.", "placeholders": {"p1": {"content": "$1"}, "p2": {"content": "$2"}}},
+  "searchAgents": { "message": "Search an agent" },
+  "conversationsList": { "message": "Conversations" },
+  "hideConversations": { "message": "Hide conversations" },
+  "noPole": { "message": "No pole" },
+  "inProgress": { "message": "in progress" },
+  "recentFailed": { "message": "Recent conversations could not be loaded." },
+  "untitledConversation": { "message": "Conversation" },
+  "noPastConversations": { "message": "No earlier conversation with this agent." }
 }
