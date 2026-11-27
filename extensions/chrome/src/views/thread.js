@@ -15,10 +15,12 @@ import { avatar, liveAvatar, header, island, notice, renderFailure } from './fra
 import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
+import { createSuggestions } from './suggest.js';
 
 const clock = (at) => new Intl.DateTimeFormat(chrome.i18n.getUILanguage(), { hour: '2-digit', minute: '2-digit' }).format(at);
 
-export function renderThread(agent, agents, conversation, initialText = '') {
+// `opts.attach`: read the page into the composer as soon as the view is open (a suggested action asked for it).
+export function renderThread(agent, agents, conversation, initialText = '', opts = {}) {
   state.abort?.abort();
   endLend();
   let conversationId = conversation?.id;
@@ -229,9 +231,19 @@ export function renderThread(agent, agents, conversation, initialText = '') {
   const fresh = el('button', { type: 'button', class: 'btn ghost small', id: 'new-conversation', onclick: () => { forget(); go('thread', agent, agents); } }, icon('plus'), t('newConversation'));
   show(
     header(el('div', { class: 'who' }, back, head.node, el('div', { class: 'who-text' }, el('h1', { class: 'name' }, agent.name), statusLine))),
-    island(el('div', { class: 'subbar' }, fresh, pastBtn), past, thread, form),
+    island(el('div', { class: 'subbar' }, fresh, pastBtn), past, thread, createSuggestions({
+      agents,
+      // The same agent: the instruction goes into this composer; another one opens its own conversation.
+      onRun: (s, picked) => {
+        if (picked.name !== agent.name) return renderThread(picked, agents, undefined, s.prompt, { attach: s.attach });
+        input.value = s.prompt;
+        if (s.attach) attach.click();
+        input.focus();
+      },
+    }), form),
   );
   input.focus();
+  if (opts.attach) attach.click();
   if (conversationId) loadHistory().then(() => {
     // A reply still being written when the thread opens keeps drawing live.
     if (conversationId && isRunning(conversation)) { follow(Date.now(), startReply()); }
