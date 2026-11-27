@@ -47,6 +47,14 @@ Two things are voice, and they do not work the same way.
 
 **Reading aloud.** Each answer has a speaker button that reads it aloud, and a stop button while it plays. It uses Timon's local voice (the same piper speech service as the app), so nothing leaves your machine. Code blocks, links and formatting marks are left out of what is read. Under **Voice**, **Read answers aloud** reads each new answer by itself. The speaker buttons only appear when your Timon installation has its speech service: set it up as described in the settings (`TIMON_TTS_URL`, or the bundled service). All agents use the same voice for now.
 
+### Suggested actions
+
+At the top of the home screen, and above the composer in a conversation, the panel suggests up to three actions for the tab you are on, each already set up: an agent, a ready-made instruction and the page to attach. It decides from the address and the title of the tab only; the page is read when you select a suggestion, never before. Selecting one opens a fresh conversation with that agent, the instruction typed in the composer and the page being attached; you can edit the instruction before sending, and nothing is sent for you. Inside a conversation with the same agent, the instruction goes into the composer you already have.
+
+The default rules cover a GitHub pull request (**Review this pull request**, for an agent whose role is reviewer), a GitHub issue (**Analyse this issue**, for a coder), a post on x.com or twitter.com (**Draft a reply**), Gmail and Outlook on the web (**Draft a reply**) and any other page (**Summarise this page**). When several agents have the role, the one in the project named like the GitHub repository is chosen; otherwise the suggestion says **Choose an agent** and lists them when you select it.
+
+Select the sliders button next to the suggestions to open their settings. Switch a default rule on or off, **Customise** it to make your own copy, or **Add a rule** with a page address (for example `github.com/*/*/pull/*`: `*` stands for part of one segment, `**` for anything, several addresses are separated by a space), an agent or a role, an instruction, and whether to attach the page. Your rules come first, in the order you set, and are kept in your Chrome account (`chrome.storage.sync`) so they follow you across browsers. **Export** copies them as JSON and **Import** adds rules pasted from such a text; an imported rule never replaces one of yours.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.

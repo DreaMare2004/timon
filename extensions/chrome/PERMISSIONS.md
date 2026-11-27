@@ -17,7 +17,7 @@ has an off switch. Reading aloud needs no permission: it plays audio the local d
 Shows the conversation beside the page. Without it there is no interface.
 
 ## `storage`
-Keeps the pairing token and the site decisions ("always" / "refuse" per origin) on this machine. Nothing leaves it.
+Keeps the pairing token and the site decisions ("always" / "refuse" per origin) on this machine. Nothing leaves it. The rules of the suggested actions you write yourself go in `chrome.storage.sync`, so Chrome carries them to your other signed-in browsers.
 
 ## `activeTab`
 Reads the page the person is on when they click "Attach this page" or the toolbar icon, and only then.

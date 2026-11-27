@@ -19,7 +19,14 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   something the extension controls. It is off until you accept the explanation card, and the "Voice" switch in the
   panel turns it off again.
 
+- The rules of suggested actions that you write yourself (page address pattern, agent, instruction), in
+  `chrome.storage.sync`: Chrome copies them to your other signed-in browsers through your Google account. The
+  default rules are part of the extension and are not stored.
+
 ## What is read from a page
+
+- To suggest actions, only the address and title of the active tab, compared with your rules inside the panel.
+  They are not sent anywhere and the page itself is not read.
 
 - Only when you click "Attach this page": the URL (without credentials or fragment), the title, and the
   selection or the visible text, cut at 50 KB. Password and payment fields and any form value are never

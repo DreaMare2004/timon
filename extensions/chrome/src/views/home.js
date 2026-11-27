@@ -7,6 +7,7 @@ import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget } from './state.js';
 import { avatar, header, island, notice, renderFailure } from './frame.js';
+import { createSuggestions } from './suggest.js';
 
 // Above this many agents, projects start folded so the home stays readable.
 const FOLD_ABOVE = 12;
@@ -75,7 +76,7 @@ export async function renderHome() {
   };
   search.addEventListener('input', paintList);
   paintList();
-  show(header(), island(el('div', { class: 'search' }, icon('search'), search), el('div', { class: 'scroll' }, recentBox, listBox)));
+  show(header(), island(el('div', { class: 'search' }, icon('search'), search), el('div', { class: 'scroll' }, createSuggestions({ agents, settings: true }), recentBox, listBox)));
   try {
     const recent = await api.listConversations(state.conn, undefined, 10);
     recentBox.append(el('h2', { class: 'eyebrow' }, t('recent')));
