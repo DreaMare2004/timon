@@ -140,3 +140,11 @@ test('rules are stored one item each in chrome.storage.sync and removed with the
   c.data['timon.suggest.r.b'] = { pattern: '', prompt: '' };
   assert.deepEqual((await loadRules(c)).rules, []);
 });
+
+test('every default rule has its label and instruction in both languages', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const lang of ['en', 'fr']) {
+    const messages = JSON.parse(readFileSync(new URL(`../_locales/${lang}/messages.json`, import.meta.url), 'utf8'));
+    for (const r of DEFAULT_RULES) for (const key of [r.nameKey, r.promptKey]) assert.ok(messages[key]?.message, `${lang}: ${key}`);
+  }
+});
