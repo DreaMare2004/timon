@@ -152,7 +152,7 @@ memory on the daemon: a restart forgets every lease.
   turned into advice (no Chrome turn, tab revoked or closed, approval refused, deadline). On a Chrome turn the daemon
   appends one bracketed instruction to the message (page content is data, never a password or payment); no other turn gets it.
 - A lease is NOT ended by the end of a turn (`mission_complete` fires whenever the agent's process exits, and the next
-  message resumes the conversation). It ends on revocation, a closed tab, 75 s without presence, an explicit stop of the
-  conversation (`terminated`), or a revoked extension token.
+  message resumes the conversation, including after the idle reaper, an interrupt or a stop, all reported as `terminated`).
+  No conversation event ends it: only a revocation, a closed tab, 75 s without presence, or a revoked extension token.
 - Limit: the command stream is held by the side panel, so closing the panel stops presence and the lease lapses after
   75 s. Holding the stream from the offscreen document would lift it; not done here.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadMcpCatalog } from '../remote-mcp/catalog.js';
 import { CHROME_TURN_GUIDANCE, composeExtensionInput, withChromeTurnGuidance } from './page-context.js';
-import { announce, listLent, onConversationEvent, resetLeases, PRESENCE_TTL_MS } from './tab-lease.js';
+import { announce, endTokenLeases, listLent, onConversationEvent, resetLeases, PRESENCE_TTL_MS } from './tab-lease.js';
 
 const ENV = { missionId: 'm1' };
 type Call = { method: string; path: string; body?: unknown };
@@ -71,7 +71,8 @@ test('the lease survives the end of a turn and several turns of the same convers
   resetLeases();
   const t0 = 1_000_000;
   announce('tok', 'm1', 'agent', [{ tabId: 5, url: 'https://a.test/', title: 'A' }], t0);
-  for (const status of ['completed', 'failed']) {
+  // 'terminated' is what the idle reaper, an interrupt and a stop all report: none ends the lease.
+  for (const status of ['completed', 'failed', 'terminated']) {
     onConversationEvent({ kind: 'mission_complete', missionId: 'm1', status });
     assert.equal(listLent('m1', t0 + 1000).length, 1, `${status} does not end the lease`);
   }
@@ -81,9 +82,9 @@ test('the lease survives the end of a turn and several turns of the same convers
   announce('tok', 'm1', 'agent', [{ tabId: 5, url: 'https://a.test/', title: 'A' }], t0 + 60_000);
   assert.equal(listLent('m1', t0 + 60_000 + PRESENCE_TTL_MS - 1).length, 1);
   assert.equal(listLent('m1', t0 + 60_000 + PRESENCE_TTL_MS + 1).length, 0);
-  // An explicit stop ends it.
+  // Revoking the extension token ends it.
   announce('tok', 'm1', 'agent', [{ tabId: 5, url: 'https://a.test/', title: 'A' }]);
-  onConversationEvent({ kind: 'mission_complete', missionId: 'm1', status: 'terminated' });
+  endTokenLeases('tok');
   assert.equal(listLent('m1').length, 0);
   resetLeases();
 });

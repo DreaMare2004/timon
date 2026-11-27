@@ -26,7 +26,7 @@ export const inject = manifest.inject;
 export function apply(ctx: Context): void {
   // Mounted at the root: the routes carry their public prefix, the one the front proxy relays.
   registerChromeExtensionRoutes(ctx.http.router());
-  // A conversation that is stopped ends the tabs lent to it; an ordinary end of turn does not.
+  // Conversation events never end a lease (the process exits between turns); presence, revocation and tab closing do.
   const onEvent = onConversationEvent;
   ctx.effect(() => {
     bus.on('event', onEvent);
