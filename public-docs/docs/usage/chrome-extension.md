@@ -39,6 +39,16 @@ Write your message. Start it with `@agent` to address another agent. The extensi
 
 Select **Attach this page** to give the agent the page you are on: its address (without credentials or fragment), its title, and your selection or, without one, the visible text, cut at 50 KB. Password and payment fields and form values are never read. A chip shows what will be sent, and you can remove it before sending. The agent receives it as untrusted data, never as an instruction. On a page Chrome does not let the panel read, select the toolbar icon on that page first; Chrome may also ask your permission for that one site.
 
+### Fill a form with Timon
+
+When the tab you are on has a form, a **Fill with Timon** button appears next to **Attach this page**. It asks the agent of the conversation to propose values from what it knows of your project, and puts them in the page.
+
+1. The panel reads the structure of the form: labels, types, options and which fields are required. It never sends a value already typed in the page, and it leaves a field that already has a value alone.
+2. The agent answers with values. The panel checks each one against its field (an option that does not exist, a wrong email format or a number out of range is rejected and shown as such) before using it.
+3. The proposed values appear in the page, **highlighted**, and a card in the panel lists each one: change a value and the page follows, **Ignore** puts that field back as it was, **Undo the fill** restores everything.
+
+Timon never submits the form: you read it, correct it and send it yourself. Password fields, payment card fields, one-time codes, identity documents and bank details are left out: they are not sent to the agent, not filled, and the card says how many were skipped. Like **Attach this page**, it reads the tab only when you click, and Chrome may ask your permission for that one site.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.
