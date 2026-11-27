@@ -1,0 +1,202 @@
+import { loadConnection, saveConnection, clearConnection, CONNECTION_KEY } from './config.js';
+import { DEFAULT_BASE_URL, normalizeBaseUrl } from './pairing.js';
+import { parseMention, suggestAgents } from './mention.js';
+import * as api from './api.js';
+import { t } from './i18n.js';
+
+const app = document.getElementById('app');
+let conn = null;
+let abort = null;
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  node.append(...children);
+  return node;
+}
+const show = (...nodes) => app.replaceChildren(...nodes);
+
+function avatar(agent) {
+  if (agent.avatar) return el('img', { class: 'avatar', src: agent.avatar, alt: '' });
+  return el('span', { class: 'avatar', 'aria-hidden': 'true' }, agent.name.slice(0, 1).toUpperCase());
+}
+
+async function signOut() {
+  abort?.abort();
+  await chrome.runtime.sendMessage({ type: 'sign-out' }).catch(() => {});
+  await clearConnection();
+  conn = null;
+  renderSetup();
+}
+
+function header(title, left) {
+  return el('div', { class: 'bar' }, left ?? el('h1', {}, title), el('button', { class: 'link', onclick: signOut }, t('disconnect')));
+}
+
+// ---- setup (not paired) ----------------------------------------------------
+function renderSetup(error) {
+  const address = el('input', { id: 'addr', value: DEFAULT_BASE_URL, autocomplete: 'off' });
+  const code = el('input', { id: 'code', autocomplete: 'off', inputmode: 'text' });
+  const message = el('div', { class: 'notice error', hidden: '' }, error ?? '');
+  message.hidden = !error;
+  const form = el(
+    'form',
+    { class: 'stack', onsubmit: async (e) => {
+      e.preventDefault();
+      const baseUrl = normalizeBaseUrl(address.value);
+      if (!baseUrl || !code.value.trim()) return renderSetup(t('pairingFailed'));
+      try {
+        const token = await api.pair(baseUrl, code.value.trim());
+        conn = { baseUrl, token };
+        await saveConnection(conn);
+        await chrome.runtime.sendMessage({ type: 'ensure-offscreen' }).catch(() => {});
+        renderHome();
+      } catch (err) {
+        renderSetup(err.kind === 'unreachable' ? t('daemonUnreachable') : t('pairingFailed'));
+      }
+    } },
+    el('h1', {}, t('setupTitle')),
+    el('p', { class: 'notice' }, t('setupIntro')),
+    el('label', {}, t('daemonAddress'), address),
+    el('label', {}, t('pairingCode'), code),
+    message,
+    el('button', { class: 'primary', type: 'submit' }, t('connect')),
+  );
+  show(form);
+}
+
+// ---- failures --------------------------------------------------------------
+function renderFailure(err, retry) {
+  if (err?.kind === 'unauthorized') {
+    clearConnection().then(() => { conn = null; renderSetup(t('sessionExpired')); });
+    return;
+  }
+  const text = err?.kind === 'unreachable' ? t('daemonUnreachable') : t('sendFailed');
+  show(header('Timon'), el('div', { class: 'notice error' }, text), el('button', { onclick: retry }, t('retry')));
+}
+
+// ---- home: projects -> agents, recent conversations ------------------------
+async function renderHome() {
+  abort?.abort();
+  show(header('Timon'), el('div', { class: 'notice' }, t('loading')));
+  let projects;
+  try {
+    projects = await api.listAgents(conn);
+  } catch (err) {
+    return renderFailure(err, renderHome);
+  }
+  const agents = projects.flatMap((p) => p.agents ?? []);
+  const body = el('div', { class: 'stack' });
+  if (!agents.length) body.append(el('div', { class: 'notice' }, t('noAgents')));
+  for (const project of projects) {
+    if (!project.agents?.length) continue;
+    body.append(el('h2', {}, project.name));
+    body.append(el('div', { class: 'list' }, ...project.agents.map((a) =>
+      el('button', { class: 'row', onclick: () => renderThread(a, agents) }, avatar(a), a.name))));
+  }
+  show(header('Timon'), body);
+  if (!agents.length) return;
+  try {
+    const recent = await api.listConversations(conn);
+    body.append(el('h2', {}, t('recent')));
+    if (!recent.length) body.append(el('div', { class: 'notice' }, t('noConversations')));
+    else body.append(el('div', { class: 'list' }, ...recent.slice(0, 10).map((c) => {
+      const agent = agents.find((a) => a.name === c.agent) ?? { name: c.agent ?? '?' };
+      return el('button', { class: 'row', onclick: () => renderThread(agent, agents, c) }, avatar(agent), c.title || agent.name);
+    })));
+  } catch (err) {
+    if (err?.kind === 'unauthorized') renderFailure(err, renderHome);
+  }
+}
+
+// ---- thread ----------------------------------------------------------------
+function renderThread(agent, agents, conversation) {
+  abort?.abort();
+  let conversationId = conversation?.id;
+  const thread = el('div', { class: 'thread' });
+  const input = el('textarea', { rows: '2', placeholder: t('composerPlaceholder') });
+  const suggest = el('div', { class: 'suggest', hidden: '' });
+  suggest.hidden = true;
+  const sendBtn = el('button', { class: 'primary', type: 'submit' }, t('send'));
+  // Slot for "attach page" (next step): disabled until implemented.
+  const attach = el('button', { type: 'button', class: 'link', disabled: '', title: t('attachPageSoon'), id: 'attach-slot' }, t('attachPage'));
+  const empty = el('div', { class: 'notice' }, t('emptyThread', agent.name));
+  thread.append(empty);
+
+  const bubble = (who, text) => {
+    empty.remove();
+    const node = el('div', { class: `msg ${who}` }, text);
+    thread.append(node);
+    thread.scrollTop = thread.scrollHeight;
+    return node;
+  };
+  const note = (text) => thread.append(el('div', { class: 'notice error' }, text));
+
+  input.addEventListener('input', () => {
+    const matches = suggestAgents(input.value, agents);
+    suggest.replaceChildren(...matches.map((a) => el('button', { type: 'button', onclick: () => {
+      renderThread(a, agents);
+    } }, `@${a.name}`)));
+    suggest.hidden = !matches.length;
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  });
+
+  const form = el('form', { class: 'composer', onsubmit: async (e) => {
+    e.preventDefault();
+    const parsed = parseMention(input.value, agents);
+    if (parsed.unknown) return note(t('unknownAgent', parsed.unknown));
+    if (parsed.agent && parsed.agent.name !== agent.name) {
+      // Switching agent starts a fresh thread, carrying the typed text over.
+      renderThread(parsed.agent, agents);
+      return;
+    }
+    const text = parsed.text;
+    if (!text) return;
+    input.value = '';
+    sendBtn.disabled = true;
+    bubble('user', text);
+    const reply = bubble('agent streaming', '');
+    abort = new AbortController();
+    try {
+      const sent = await api.sendMessage(conn, { agent: agent.name, text, conversation: conversationId });
+      conversationId = sent.conversation ?? conversationId;
+      await api.streamMission(conn, sent.mission, {
+        signal: abort.signal,
+        onDelta: (d) => { reply.append(d); thread.scrollTop = thread.scrollHeight; },
+      });
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (err?.kind === 'unauthorized') return renderFailure(err);
+      note(err?.kind === 'unreachable' ? t('daemonUnreachable') : reply.textContent ? t('replyFailed') : t('sendFailed'));
+    } finally {
+      reply.classList.remove('streaming');
+      if (!reply.textContent) reply.remove();
+      sendBtn.disabled = false;
+    }
+  } }, suggest, input, el('div', { class: 'actions' }, attach, sendBtn));
+
+  const back = el('button', { class: 'link', onclick: renderHome }, `← ${t('back')}`);
+  show(header(agent.name, el('div', { class: 'bar' }, back, el('h1', {}, agent.name))), thread, form);
+  input.focus();
+}
+
+// ---- start -----------------------------------------------------------------
+async function start() {
+  conn = await loadConnection();
+  if (!conn) return renderSetup();
+  chrome.runtime.sendMessage({ type: 'ensure-offscreen' }).catch(() => {});
+  renderHome();
+}
+
+// A pairing received from the web app while the panel is open.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[CONNECTION_KEY]?.newValue && !conn) start();
+});
+
+start();
