@@ -43,6 +43,7 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/web-push', name: './plugins-bundled/web-push/index.js', tier: 'opt', dependsOn: ['@timon/notifications'] },
+  { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
   { id: '@timon/memory', name: './plugins-bundled/memory/index.js', tier: 'opt' },
   // Runs without git: only the code, review and merge tasks of a git project
   // need it (`task-git.ts`,

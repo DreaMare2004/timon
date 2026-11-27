@@ -1,0 +1,252 @@
+/**
+ * Routes of the Chrome extension. Every route says who it admits:
+ *  - the extension, on its own token (`tcx_…`, checked by the gate in
+ *    `chrome-extension/auth.ts` before anything else): `pair` (the one-time code
+ *    is the credential), `me`, `projects`, `agents`, `conversations`,
+ *    `messages`, `stream`;
+ *  - a signed-in person (session or paired device), or the operator's CLI, for
+ *    what mints, lists or revokes tokens: `authorize`, `codes`, `tokens`.
+ * Nobody else: not a mission token, and the extension's token reaches no route
+ * outside this prefix.
+ */
+import { randomUUID } from 'node:crypto';
+import type { Request, Response, Router } from 'express';
+import { z } from 'zod';
+import { apiError } from '../../api-error.js';
+import { canonicalAgentName, listAgents, spawnAgent, teamVisibleAgents, BackendExhaustedError } from '../../agent.js';
+import { extensionGrant } from '../../chrome-extension/auth.js';
+import { CHROME_ORIGIN } from '../../chrome-extension/origin.js';
+import { composeExtensionInput, pageContextSchema, formatPageContext } from '../../chrome-extension/page-context.js';
+import {
+  ExtensionCodeLimitError, EXTENSION_NAME_MAX, extensionIdOfOrigin, formatExtensionCode, getExtensionToken, grantExtensionToken,
+  isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
+} from '../../chrome-extension/store.js';
+import { composePrompt } from '../../prompt-presentation.js';
+import { listProjects, readMeta, autoColorFor } from '../../projects.js';
+import { sseHandler } from '../../sse.js';
+import { dbApi } from '../../db.js';
+import { auditIp } from '../../users/audit-actor.js';
+import { requestHasPermission, requireAuth, viewerFromRequest } from '../../users/identity.js';
+import { scopedDb } from '../../users/scoped-db.js';
+import { checkThrottle } from '../../users/login-throttle.js';
+import { noteAuthFailure, sendThrottled, throttleKeys } from '../../users/throttle-http.js';
+import { sendMissionTurn } from '../missions/routes.js';
+
+/** Most characters of the person's own message. */
+const MESSAGE_MAX = 20_000;
+const CONVERSATIONS_MAX = 30;
+
+const extensionName = z.string().trim().min(1).max(EXTENSION_NAME_MAX).regex(/^[^\p{Cc}]+$/u);
+const PairBody = z.object({ code: z.string().min(1).max(64), name: extensionName.optional() }).strict();
+const AuthorizeBody = z.object({ extension_id: z.string(), name: extensionName.optional() }).strict()
+  .refine((b) => isValidExtensionId(b.extension_id), { message: 'extension_id is not a Chrome extension id', path: ['extension_id'] });
+const AgentName = z.string().min(1).max(128);
+const MessageBody = z.object({
+  agent: AgentName,
+  /** Absent: a new conversation. */
+  mission_id: z.string().uuid().optional(),
+  message: z.string().max(MESSAGE_MAX).refine((text) => text.trim() !== '', 'message is empty'),
+  page_context: pageContextSchema.optional(),
+}).strict();
+const ConversationsQuery = z.object({ agent: AgentName, limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
+const StreamQuery = z.object({ mission: z.string().uuid() });
+
+const invalid = (res: Response, issues?: z.ZodIssue[]): void => {
+  res.status(400).json({ ...apiError('invalid_request', 'invalid request'), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
+};
+
+/** The person behind a management request: a session, a paired device, or the operator's CLI. Never a mission or the extension. */
+function managerOf(req: Request, res: Response): { id: string; isSuperadmin: boolean } | null {
+  if (!requireAuth(req, res)) return null;
+  const auth = req.auth!;
+  if (auth.kind === 'api-token' || auth.kind === 'chrome-extension' || !auth.user) {
+    res.status(403).json(apiError('extension_pairing_person_only', 'Authorising an extension is a person\'s gesture.'));
+    return null;
+  }
+  return { id: auth.user.id, isSuperadmin: auth.isSuperadmin };
+}
+
+function tokenView(row: ExtensionTokenRow) {
+  return { id: row.id, name: row.name, extension_id: row.extension_id, created_at: row.created_at, last_seen_at: row.last_seen_at };
+}
+
+export function registerChromeExtensionRoutes(app: Router): void {
+  // ── Management: a person's gesture, normal authentication ────────────────
+
+  app.post('/api/chrome-extension/authorize', (req, res) => {
+    const who = managerOf(req, res);
+    if (!who) return;
+    const body = AuthorizeBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res, body.error.issues);
+    const { row, token } = grantExtensionToken(who.id, body.data.extension_id, body.data.name ?? 'Chrome');
+    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.authorize', target: `extension:${row.extension_id}`, ip: auditIp(req) });
+    // The token is shown ONCE: the app hands it to the extension and forgets it.
+    res.status(201).json({ ...tokenView(row), token });
+  });
+
+  app.post('/api/chrome-extension/codes', (req, res) => {
+    const who = managerOf(req, res);
+    if (!who) return;
+    try {
+      const { code, expiresAt } = issueExtensionCode(who.id);
+      res.status(201).json({ code: formatExtensionCode(code), expires_at: expiresAt });
+    } catch (err) {
+      if (err instanceof ExtensionCodeLimitError) {
+        res.status(429).json(apiError('extension_codes_limit', 'Too many pending codes: use one or wait for it to expire.'));
+        return;
+      }
+      throw err;
+    }
+  });
+
+  app.get('/api/chrome-extension/tokens', (req, res) => {
+    const who = managerOf(req, res);
+    if (!who) return;
+    res.json({ tokens: listExtensionTokens(who.id, who.isSuperadmin).map((t) => ({ ...tokenView(t as ExtensionTokenRow), revoked_at: t.revoked_at })) });
+  });
+
+  app.delete('/api/chrome-extension/tokens/:id', (req, res) => {
+    const who = managerOf(req, res);
+    if (!who) return;
+    const row = getExtensionToken(String(req.params.id));
+    // Someone else's token is a 404, not a 403: it must not reveal that it exists.
+    if (!row || (row.user_id !== who.id && !who.isSuperadmin)) {
+      res.status(404).json(apiError('extension_token_not_found', 'extension token not found'));
+      return;
+    }
+    const revoked = revokeExtensionToken(row.id);
+    if (revoked) dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.revoke', target: `extension:${row.extension_id}`, ip: auditIp(req) });
+    res.json({ ok: true, revoked });
+  });
+
+  // ── Pairing: the one-time code is the credential ─────────────────────────
+
+  app.post('/api/chrome-extension/pair', (req, res) => {
+    const keys = throttleKeys(req, 'chrome-extension-pair', null);
+    const verdict = checkThrottle(keys);
+    if (!verdict.allowed) return sendThrottled(res, verdict);
+    const body = PairBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res);
+    // The gate already required an extension origin; the id comes from it, never from the body.
+    const extensionId = extensionIdOfOrigin(req.headers.origin);
+    if (!extensionId) return invalid(res);
+    const granted = redeemExtensionCode(body.data.code, extensionId, body.data.name ?? 'Chrome');
+    if (!granted) {
+      noteAuthFailure(req, keys);
+      // One answer for unknown, used and expired.
+      res.status(401).json(apiError('invalid_code', 'invalid_code'));
+      return;
+    }
+    dbApi.insertAuditLog({ userId: granted.row.user_id, action: 'chrome_extension.pair', target: `extension:${extensionId}`, ip: auditIp(req) });
+    res.status(201).json({ ...tokenView(granted.row), token: granted.token });
+  });
+
+  // ── The extension, on its token ──────────────────────────────────────────
+
+  app.get('/api/chrome-extension/me', (req, res) => {
+    const grant = extensionGrant(req)!;
+    res.json({ user: { id: grant.user.id, name: grant.user.name }, extension_id: grant.token.extension_id, token_id: grant.token.id });
+  });
+
+  app.get('/api/chrome-extension/projects', (_req, res) => {
+    const projects = listProjects().map((slug) => {
+      const meta = readMeta(slug);
+      return { slug, name: meta.name || slug, color: meta.color || autoColorFor(meta.name || slug) };
+    });
+    res.json({ projects });
+  });
+
+  app.get('/api/chrome-extension/agents', (req, res) => {
+    const project = typeof req.query.project === 'string' ? req.query.project : null;
+    const agents = teamVisibleAgents(listAgents(), null)
+      .filter((a) => !a.ephemeral && (project === null || a.project === project))
+      // Identity only: no working directory, tools or directives leave the daemon for a browser add-on.
+      .map((a) => ({ name: a.name, project: a.project ?? null, role: a.role ?? null, emoji: a.emoji ?? null, color: a.color ?? null, icon_url: a.icon_url ?? null }));
+    res.json({ agents });
+  });
+
+  app.get('/api/chrome-extension/conversations', (req, res) => {
+    const query = ConversationsQuery.safeParse(req.query);
+    if (!query.success) return invalid(res, query.error.issues);
+    const agent = canonicalAgentName(query.data.agent);
+    if (!listAgents().some((a) => a.name === agent)) {
+      res.status(404).json(apiError('agent_not_found', 'agent not found'));
+      return;
+    }
+    // `user`: the conversations a person started, not the ones a routine or another agent did.
+    const rows = scopedDb(viewerFromRequest(req)).listMissions(query.data.limit ?? 15, [agent], undefined, 'user');
+    res.json({
+      conversations: rows.map((m) => ({
+        id: m.id, agent: m.agent_name, title: m.title ?? null, preview: m.mission.slice(0, 200),
+        status: m.status, started_at: m.started_at, ended_at: m.ended_at,
+      })),
+    });
+  });
+
+  app.post('/api/chrome-extension/messages', async (req, res) => {
+    const body = MessageBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res, body.error.issues);
+    const { message, page_context: page } = body.data;
+    const agent = canonicalAgentName(body.data.agent);
+    if (!teamVisibleAgents(listAgents(), null).some((a) => a.name === agent)) {
+      res.status(404).json(apiError('agent_not_found', 'agent not found'));
+      return;
+    }
+    // What the agent reads (the person's words, then the page as fenced, untrusted data) and what the thread draws.
+    const { input, page: bounded } = composeExtensionInput(message, page);
+    const prompt = composePrompt([
+      { kind: 'text', text: message },
+      ...(bounded ? [{ kind: 'instruction' as const, text: `\n\n${formatPageContext(bounded)}` }] : []),
+    ]);
+    const shown = { text: input, presentation: prompt.presentation };
+
+    if (body.data.mission_id) {
+      const mission = scopedDb(viewerFromRequest(req)).getMission(body.data.mission_id);
+      if (!mission) {
+        res.status(404).json(apiError('mission_not_found', 'mission not found'));
+        return;
+      }
+      if (mission.agent_name !== agent) {
+        res.status(400).json(apiError('mission_agent_mismatch', 'This conversation belongs to another agent.'));
+        return;
+      }
+      const outcome = await sendMissionTurn(mission, { input }, CHROME_ORIGIN, shown);
+      if (outcome.status >= 300) {
+        res.status(outcome.status).json(outcome.body);
+        return;
+      }
+      dbApi.markMissionUserEngaged(mission.id);
+      res.status(200).json({ mission_id: mission.id, spawned: false, page_attached: bounded !== null, page_truncated: bounded?.truncated ?? false });
+      return;
+    }
+
+    if (!requestHasPermission(req, 'missions:spawn')) {
+      res.status(403).json(apiError('spawn_not_allowed', 'Starting a conversation is not allowed for this account.'));
+      return;
+    }
+    const missionId = randomUUID();
+    try {
+      await spawnAgent(agent, input, undefined, {
+        missionId, ownerUserId: extensionGrant(req)!.user.id, origin: CHROME_ORIGIN, presentation: prompt.presentation,
+        missionLabel: message.trim().slice(0, 200), explicitResume: null,
+      });
+    } catch (err) {
+      if (err instanceof BackendExhaustedError) {
+        res.status(429).json({ error: (err as Error).message, code: 'backend_exhausted', backend: err.backend });
+        return;
+      }
+      res.status(500).json(apiError('conversation_start_failed', (err as Error).message));
+      return;
+    }
+    res.status(201).json({ mission_id: missionId, spawned: true, page_attached: bounded !== null, page_truncated: bounded?.truncated ?? false });
+  });
+
+  // The mechanism the app already uses (`sse.ts`), narrowed to ONE conversation: the global stream
+  // carries every mission, which a side panel never needs.
+  app.get('/api/chrome-extension/stream', (req, res) => {
+    const query = StreamQuery.safeParse(req.query);
+    if (!query.success) return invalid(res, query.error.issues);
+    req.params = { id: query.data.mission };
+    sseHandler(req, res);
+  });
+}

@@ -13,7 +13,8 @@ import { messageOrigin, type MessageOrigin } from './message-origin.js';
 import type { Source } from './db.js';
 import type { PromptPresentation } from './prompt-presentation.js';
 
-export type UserEventOriginKind = MessageOrigin | 'dispatcher' | 'fork' | 'system' | 'workflow';
+/** `chrome`: typed by the person in the Chrome extension's side panel (`chrome-extension/`). */
+export type UserEventOriginKind = MessageOrigin | 'dispatcher' | 'fork' | 'system' | 'workflow' | 'chrome';
 
 export type UserEventOrigin = {
   kind: UserEventOriginKind;
