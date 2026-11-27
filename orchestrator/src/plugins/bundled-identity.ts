@@ -175,6 +175,7 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The bell (top bar) and the same list as a movable card.
   '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
   '@timon/web-push': identity('behavior'),
+  '@timon/chrome-extension': identity('behavior'),
   '@timon/memory': page('/memory'),
   // The "TO DO" column has been its own since volet 2/4: it occupies the
   // `kanban.column` socket it declares, as any plugin would. Volet

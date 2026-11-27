@@ -1,0 +1,103 @@
+/**
+ * Gate of the routes the Chrome extension calls. The daemon's auth middleware
+ * (`plugins-bundled/http/auth.ts`) hands these paths over BEFORE any other
+ * credential is read, so they accept an extension token and nothing else:
+ *  - not the daemon-token: the extension is a browser add-on, it never holds the
+ *    operator's superadmin secret;
+ *  - not a session cookie, a device token or a mission token.
+ *
+ * The same gate answers CORS: the only origin ever admitted is the
+ * `chrome-extension://<id>` an extension token was granted to. The one
+ * exception is the pairing request itself (`POST /pair`, the one-time code is
+ * its credential), which may come from any extension origin so that a code can
+ * be redeemed before the first token exists.
+ *
+ * The routes that mint, list or revoke tokens are NOT here: they are a
+ * person's gesture and go through the normal session authentication.
+ */
+import type { NextFunction, Request, Response } from 'express';
+import { apiError } from '../api-error.js';
+import type { UserRow } from '../db.js';
+import { extensionIdOfOrigin, extensionIsPaired, extensionOrigin, isExtensionToken, lookupExtensionToken, type ExtensionTokenRow } from './store.js';
+
+export const CHROME_EXTENSION_PREFIX = '/api/chrome-extension';
+
+/** Express matches routes case-insensitively and ignores a trailing slash: the gate catches every spelling. */
+const PAIR_PATH_RE = /^\/api\/chrome-extension\/pair\/?$/i;
+const TOKEN_PATH_RE = /^\/api\/chrome-extension\/(?:me|projects|agents|conversations|messages|stream)\/?$/i;
+
+export function isChromeExtensionTokenPath(path: string): boolean {
+  return PAIR_PATH_RE.test(path) || TOKEN_PATH_RE.test(path);
+}
+
+export type ExtensionGrant = { token: ExtensionTokenRow; user: UserRow };
+const grants = new WeakMap<Request, ExtensionGrant>();
+
+/** The grant the gate attached to this request, if any. */
+export function extensionGrant(req: Request): ExtensionGrant | undefined {
+  return grants.get(req);
+}
+
+function bearerOf(req: Request): string | undefined {
+  const header = req.headers.authorization;
+  return typeof header === 'string' ? /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1] : undefined;
+}
+
+function allowOrigin(res: Response, extensionId: string): void {
+  res.setHeader('Access-Control-Allow-Origin', extensionOrigin(extensionId));
+  res.setHeader('Vary', 'Origin');
+}
+
+/**
+ * Handles one request on an extension path. `hostOk` says whether the `Host`
+ * is one the daemon admits (a page that rebound its own domain onto the
+ * loopback must not reach the unauthenticated pairing route).
+ */
+export function gateChromeExtension(req: Request, res: Response, next: NextFunction, hostOk: boolean): void {
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+  const originId = extensionIdOfOrigin(origin);
+  const isPair = PAIR_PATH_RE.test(req.path);
+
+  if (req.method === 'OPTIONS') {
+    // A preflight carries no credential: answer only for an origin that could pass the gate.
+    if (originId && hostOk && (isPair || extensionIsPaired(originId))) {
+      allowOrigin(res, originId);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+    res.status(204).end();
+    return;
+  }
+
+  if (isPair) {
+    if (!hostOk) {
+      res.status(421).json(apiError('misdirected_request', 'misdirected request'));
+      return;
+    }
+    // Origin is the extension's identity here: a page or a script elsewhere cannot claim it.
+    if (!originId) {
+      res.status(403).json(apiError('extension_origin_required', 'pairing comes from the extension itself'));
+      return;
+    }
+    allowOrigin(res, originId);
+    next();
+    return;
+  }
+
+  const given = bearerOf(req);
+  const found = given && isExtensionToken(given) ? lookupExtensionToken(given) : null;
+  if (!found || found.kind !== 'live') {
+    res.status(401).json(apiError('extension_token_invalid', 'unauthorized'));
+    return;
+  }
+  // A browser always names its origin: it must be the extension this token was granted to.
+  if (origin !== undefined && originId !== found.row.extension_id) {
+    res.status(403).json(apiError('extension_origin_mismatch', 'this token belongs to another extension'));
+    return;
+  }
+  if (originId) allowOrigin(res, originId);
+  grants.set(req, { token: found.row, user: found.user });
+  req.auth = { kind: 'chrome-extension', user: found.user, isSuperadmin: found.user.is_superadmin, extensionTokenId: found.row.id };
+  next();
+}
