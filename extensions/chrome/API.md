@@ -70,6 +70,8 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `GET /api/chrome-extension/history?mission=<id>` | `{ mission_id, agent, messages: [{ role: "user"\|"assistant", text, page_attached? }] }` — what an existing conversation already says (last 100; the person's words and the answers only, never tool calls nor the attached page block, which shows as `page_attached`). 404 `mission_not_found` for a conversation that is gone or not the account's. |
 | `POST /api/chrome-extension/messages` | see below |
 | `GET /api/chrome-extension/stream?mission=<id>` | Server-Sent Events of ONE conversation. |
+| `POST /api/chrome-extension/tabs/presence` | The tabs the person lent to a conversation (see "Lending a tab"). |
+| `POST /api/chrome-extension/tabs/result` | The answer to a lend command. |
 
 ### `POST /api/chrome-extension/messages`
 
@@ -123,3 +125,26 @@ conversation is not visible to the token's account.
 | `messages` (existing) | `POST /api/agents/:id/send` |
 | `messages` (new) | `POST /api/agents/spawn` |
 | `stream` | `GET /api/missions/:id/stream` |
+
+## Lending a tab
+
+The person lends one open tab to the agent of ONE conversation, explicitly and revocably. Everything is in
+memory on the daemon: a restart forgets every lease.
+
+- **Presence** — `POST /api/chrome-extension/tabs/presence` `{ mission_id, tabs: [{ tab_id, url, title }] }`
+  (≤ 10 tabs) → `{ ok, lent }`. The list REPLACES what this extension lends to that conversation; an empty list
+  revokes. Sent on change (at most once every 5 s, except to take a tab away) and every 30 s; the daemon forgets a
+  lease 75 s after the last presence. `404 mission_not_found` for a conversation that is not the account's.
+- **Commands** — pushed on the conversation's own stream (`GET …/stream`) as `event: client-browser-command`,
+  `data: { id, tab, action, args, deadline }` (`deadline` in epoch ms, 120 s after the agent asked). Only to the
+  stream of the extension token that lent the tab. The extension does nothing within 10 s of `deadline`.
+  Actions: `snapshot`, `screenshot`, `navigate`, `click`, `type`, `press`, `scroll`, `wait_for`, `close_tab`.
+- **Result** — `POST /api/chrome-extension/tabs/result` `{ command_id, ok, error?, data? }`. `404 command_not_found`
+  for an unknown, expired or another token's command. `error: "tab_closed"` ends that tab's lease at once.
+- **Agent side** (mission token, not the extension): `GET /api/chrome-tabs` → `{ tabs: [{ id, url, title }] }` and
+  `POST /api/chrome-tabs/act` `{ tab, action, args? }`. Tab ids are `chrome:<hash>:<tabId>`, bound to the
+  conversation and the token that lent it. `403 chrome_turn_required` unless the conversation's current turn was
+  typed in the side panel (origin `chrome`); `409 tab_not_lent` / `revoked`, `502 tab_unreachable` (no open
+  stream of the lending extension), `504 timeout`. Any other action (`evaluate`, scripts, secrets, uploads) is
+  `400 action_not_allowed`.
+- A lease also ends when the conversation ends or the extension token is revoked.

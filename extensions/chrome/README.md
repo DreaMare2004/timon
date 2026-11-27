@@ -38,6 +38,14 @@ content, scripts, other frames. A chip (title + domain) previews it and can be
 removed before sending. `chrome://` pages and the Web Store are refused with a
 message. The daemon frames the page as untrusted data (`page-context.ts`).
 
-Not yet: lending a tab.
+Lending a tab (`src/lend/`, daemon contract in `API.md`): the person lends the active tab to the agent of the open
+conversation ("Lend this tab"), revocable. `presence.js` announces it (5 s / 30 s), `executor.js` runs each
+command behind its guards (deadline, vocabulary, lent tab, web page, site approval, sensitive field),
+`cdp.js` drives the tab with `chrome.debugger` (attached on demand, detached after 30 s, isolated world),
+`policy.js` holds the approvals (once / always / deny, 100 s then refusal; password, card, frame, OAuth and
+download are asked every time), `controller.js` wires the tab group, the halo, the downloads guard and the
+notification. Commands arrive on the conversation's stream during a turn typed in the panel, so the lend works
+while the panel is open. Permissions are justified in `PERMISSIONS.md`. Not verified against a real Chrome in
+this change: the DOM-side scripts (`page-scripts.js`) and the debugger calls are covered by fakes only.
 
 Tests: `node --test extensions/chrome/test/*.test.mjs`.
