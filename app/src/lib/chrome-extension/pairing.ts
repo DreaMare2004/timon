@@ -9,7 +9,8 @@
 
 export const CHROME_EXTENSION_MODULE = '@timon/chrome-extension';
 
-const BASE = '/api/chrome-extension';
+/** The app's own relays: the app forwards only `/api/ui/**` to the daemon, anything else under `/api` is a 404. */
+const BASE = '/api/ui/chrome-extension';
 
 /** A Chrome extension id: 32 letters from a to p. */
 export const EXTENSION_ID_PATTERN = /^[a-p]{32}$/;
@@ -24,7 +25,8 @@ export type ExtensionToken = {
   revoked_at: number | null;
 };
 
-export type PairingCode = { code: string; expires_at: number };
+/** `baseUrl`: the daemon's address, which the extension (not the app) talks to. */
+export type PairingCode = { code: string; expires_at: number; baseUrl: string };
 
 export type PairFailure = 'invalid_id' | 'unavailable' | 'no_extension' | 'rejected' | 'request';
 
@@ -94,17 +96,19 @@ export async function authorizeExtension(input: { extensionId: string; name: str
   const name = input.name.trim();
   const response = await call(`${BASE}/authorize`, jsonInit('POST', { extension_id: input.extensionId, ...(name ? { name } : {}) }));
   if (!response?.ok) return { ok: false, reason: 'request' };
-  const body = await response.json().catch(() => null) as { token?: unknown } | null;
-  if (typeof body?.token !== 'string') return { ok: false, reason: 'request' };
-  const failure = await sendPairToken(input.extensionId, body.token, globalThis.location.origin);
+  const body = await response.json().catch(() => null) as { token?: unknown; base_url?: unknown } | null;
+  // The daemon's address, as the daemon gives it: the app's own origin is not where the extension connects.
+  if (typeof body?.token !== 'string' || typeof body.base_url !== 'string' || body.base_url === '') return { ok: false, reason: 'request' };
+  const failure = await sendPairToken(input.extensionId, body.token, body.base_url);
   return failure ? { ok: false, reason: failure } : { ok: true };
 }
 
 export async function createPairingCode(): Promise<PairingCode | null> {
   const response = await call(`${BASE}/codes`, jsonInit('POST', {}));
   if (!response?.ok) return null;
-  const body = await response.json().catch(() => null) as Partial<PairingCode> | null;
-  return typeof body?.code === 'string' && typeof body.expires_at === 'number' ? { code: body.code, expires_at: body.expires_at } : null;
+  const body = await response.json().catch(() => null) as { code?: unknown; expires_at?: unknown; base_url?: unknown } | null;
+  if (typeof body?.code !== 'string' || typeof body.expires_at !== 'number' || typeof body.base_url !== 'string') return null;
+  return { code: body.code, expires_at: body.expires_at, baseUrl: body.base_url };
 }
 
 export async function listExtensionTokens(): Promise<ExtensionToken[] | null> {

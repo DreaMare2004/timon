@@ -41,14 +41,14 @@ test('authorize posts the id, sends the token to the extension and returns none 
   } };
   const fetchStub = async (url: string, init: RequestInit) => {
     calls.push({ url, body: JSON.parse(String(init.body)) });
-    return new Response(JSON.stringify({ id: 'x', token: 'tcx_secret' }), { status: 201 });
+    return new Response(JSON.stringify({ id: 'x', token: 'tcx_secret', base_url: 'http://127.0.0.1:3200' }), { status: 201 });
   };
   await withGlobals({ chrome, fetch: fetchStub, location: { origin: 'http://localhost:3000' } }, async () => {
     const result = await authorizeExtension({ extensionId: ID, name: '  Laptop ' });
     assert.deepEqual(result, { ok: true });
   });
-  assert.deepEqual(calls, [{ url: '/api/chrome-extension/authorize', body: { extension_id: ID, name: 'Laptop' } }]);
-  assert.deepEqual(sent, [[ID, { type: 'timon-pair', token: 'tcx_secret', base_url: 'http://localhost:3000' }]]);
+  assert.deepEqual(calls, [{ url: '/api/ui/chrome-extension/authorize', body: { extension_id: ID, name: 'Laptop' } }]);
+  assert.deepEqual(sent, [[ID, { type: 'timon-pair', token: 'tcx_secret', base_url: 'http://127.0.0.1:3200' }]]);
 });
 
 test('an absent extension (lastError) is reported, not thrown', async () => {

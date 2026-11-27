@@ -24,6 +24,7 @@
       "hint": "If the button above does not work, generate a code and type it in the extension. It is valid 5 minutes and works once.",
       "generate": "Generate a code",
       "error": "The code could not be generated. At most 5 can wait at a time.",
+      "address": "Address to enter in the extension:",
       "expires": "Expires {date}"
     },
     "list": {
