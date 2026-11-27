@@ -72,6 +72,8 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `GET /api/chrome-extension/history?mission=<id>` | `{ mission_id, agent, messages: [{ role: "user"\|"assistant", text, page_attached? }] }` — what an existing conversation already says (last 100; the person's words and the answers only, never tool calls nor the attached page block, which shows as `page_attached`). 404 `mission_not_found` for a conversation that is gone or not the account's. |
 | `POST /api/chrome-extension/messages` | see below |
 | `GET /api/chrome-extension/stream?mission=<id>` | Server-Sent Events of ONE conversation. |
+| `POST /api/chrome-extension/tasks` | A task, or an idea of the notebook, from a page (see below). |
+| `GET /api/chrome-extension/tasks?id=<uuid>` | `{ id, title, status, project, agent }` — the status of a task the account can see; 404 `task_not_found` otherwise. |
 | `POST /api/chrome-extension/tabs/presence` | The tabs the person lent to a conversation (see "Lending a tab"). |
 | `POST /api/chrome-extension/tabs/result` | The answer to a lend command. |
 
@@ -104,6 +106,27 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
   (`payload.origin` of the `user` event). Only turns with this origin come from
   Chrome.
 
+### `POST /api/chrome-extension/tasks`
+
+```json
+{ "project": "timon", "title": "Crash on save", "note": "seen on the preview", "type": "research",
+  "idea_only": false, "page": { "url": "https://…", "title": "…", "selection": "…" }, "screenshot": "<base64 PNG>" }
+```
+
+- Strict body (zod): `project` (an existing slug) and `title` (≤ 200) are required; `type` is `code`, `research`
+  (default) or `chore`; `note` ≤ 4 000 characters; `page.selection` ≤ 20 000; `screenshot` is base64 without a `data:` prefix.
+- The person's own right to write the Kanban (`kanban:write`) decides: 403 without it, for a task and for an idea. The
+  extension token adds no authority.
+- A task goes through the same function as `POST /api/tasks` (every guard there holds), for the agent that holds the
+  role of `type` in the project. The description is the note, then the page's address and title, then the selection
+  fenced as quoted, untrusted data. With `idea_only: true` an idea is written in the project's TO DO notebook instead and
+  nothing is dispatched.
+- `201 { kind: "task"|"idea", id, status, title, project, type, screenshot, app_path }`. `screenshot` says whether the
+  picture was attached (it is refused without undoing the task when the attachment store refuses it). `app_path` is a path
+  of the Timon app (`/kanban`) to open at the daemon's address.
+- `400` invalid body, `404 project_not_found`, `409 no_agent_for_project`; the Kanban's own refusals keep their status.
+  The creation is audited (`chrome_extension.task`).
+
 ### `GET /api/chrome-extension/stream?mission=<id>`
 
 The same event stream the app uses (`text/event-stream`, `data: <json>` frames,
@@ -127,6 +150,7 @@ conversation is not visible to the token's account.
 | `messages` (existing) | `POST /api/agents/:id/send` |
 | `messages` (new) | `POST /api/agents/spawn` |
 | `stream` | `GET /api/missions/:id/stream` |
+| `tasks` | `POST /api/tasks` (or `POST /api/project-todo` with `idea_only`), `GET /api/tasks/:id` |
 
 ## Lending a tab
 

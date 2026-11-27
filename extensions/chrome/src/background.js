@@ -1,5 +1,7 @@
 import { parseExternalPairing, canReplaceConnection } from './pairing.js';
 import { saveConnection, clearConnection, loadConnection } from './config.js';
+import { buildTaskPage, base64OfDataUrl, classifyTabUrl } from './page.js';
+import { PENDING_KEY } from './task-form.js';
 
 // Clicking the toolbar icon opens the side panel.
 chrome.runtime.onInstalled.addListener(() => {
@@ -60,4 +62,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.storage.session.set({ 'timon.daemonStatus': message.status });
   }
   return false;
+});
+
+// Right-click, "Create a Timon task": what was read on that click goes to the side panel, which shows the form.
+const TASK_MENU = 'timon-create-task';
+// A picture past this size would crowd the session storage: the task is made without it.
+const SHOT_MAX_CHARS = 4_000_000;
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: TASK_MENU, title: chrome.i18n.getMessage('taskMenu'), contexts: ['page', 'selection'] }, () => void chrome.runtime.lastError);
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== TASK_MENU || !tab?.id) return;
+  // Opening the panel needs the user gesture this click is: first, before anything is awaited.
+  const opened = chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+  const url = info.pageUrl ?? tab.url;
+  if (!classifyTabUrl(url).ok) { await opened; return; }
+  let screenshot = null;
+  try {
+    // The click grants activeTab for this tab: the picture can be taken now, not later from the panel.
+    screenshot = base64OfDataUrl(await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' }));
+    if (screenshot && screenshot.length > SHOT_MAX_CHARS) screenshot = null;
+  } catch { /* a tab that cannot be captured: no picture */ }
+  const page = buildTaskPage({ url, title: tab.title, selection: info.selectionText ?? '' });
+  await chrome.storage.session.set({ [PENDING_KEY]: { page, screenshot } });
+  await opened;
 });

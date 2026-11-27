@@ -43,3 +43,9 @@ the card waits in the panel, and silence is a refusal after 100 s.
 ## `downloads`
 A download started right after an agent's action is paused and always asked about; it is resumed or cancelled
 by the person's answer. Without it a lent tab could start a download unnoticed.
+
+## `contextMenus`
+Adds one entry, "Create a Timon task from this page", to the right-click menu of a page and of a selection. Choosing it
+reads that page's address, title and selection (and a picture of the visible tab, through `activeTab`, which the
+click grants) and opens the side panel on the task form; nothing is sent until the person presses the button there.
+Without it the form is still reached from the panel itself.

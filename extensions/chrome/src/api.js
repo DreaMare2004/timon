@@ -1,6 +1,8 @@
 // The only module that talks to the daemon. The contract is extensions/chrome/API.md:
 //   POST /api/chrome-extension/pair           { code, name? }              -> { token, … }
 //   GET  /api/chrome-extension/projects                                    -> { projects: [{ slug, name, color, workspace }] }
+//   POST /api/chrome-extension/tasks          { project, title, note?, type?, idea_only?, page?, screenshot? } -> { kind, id, status, … }
+//   GET  /api/chrome-extension/tasks?id=<id>                                -> { id, title, status, project, agent }
 //   GET  /api/chrome-extension/agents                                      -> { agents: [{ name, project, role, emoji, color, icon_url }] }
 //   GET  /api/chrome-extension/conversations?agent=<name>&limit=  (agent optional)               -> { conversations: [{ id, agent, title, preview, … }] }
 //   GET  /api/chrome-extension/history?mission=<id>                        -> { messages: [{ role, text, page_attached? }] }
@@ -107,6 +109,33 @@ export function groupAgents(projects, agents) {
   const loose = agents.filter((a) => !a.project || !known.has(a.project)).map(shape);
   if (loose.length) groups.push({ id: '', name: '', workspace: null, agents: loose });
   return groups.filter((g) => g.agents.length);
+}
+
+/** The projects a task can be made in: [{ slug, name, color }]. */
+export async function listProjects(conn) {
+  const projects = (await (await call(conn, '/projects')).json())?.projects;
+  return Array.isArray(projects) ? projects.filter((p) => p && typeof p.slug === 'string') : [];
+}
+
+/** Creates a task (or an idea of the project's notebook with `ideaOnly`) from the page. */
+export async function createTask(conn, { project, title, note, type, ideaOnly, page, screenshot }) {
+  const body = { project, title, type, idea_only: ideaOnly === true };
+  if (note) body.note = note;
+  if (page) body.page = page;
+  if (screenshot) body.screenshot = screenshot;
+  const made = await (await call(conn, '/tasks', { method: 'POST', body })).json();
+  if (typeof made?.id !== 'string') throw new ApiError('http', 200);
+  return { kind: made.kind === 'idea' ? 'idea' : 'task', id: made.id, status: String(made.status ?? ''), screenshot: made.screenshot === true, appPath: typeof made.app_path === 'string' ? made.app_path : '/kanban' };
+}
+
+/** The status of a task made from the panel: { id, title, status, project, agent }, or null when it is gone. */
+export async function getTask(conn, id) {
+  try {
+    return await (await call(conn, `/tasks?id=${encodeURIComponent(id)}`)).json();
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 /** An uploaded icon needs the token: fetched here, shown from a blob URL. */

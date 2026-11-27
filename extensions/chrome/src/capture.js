@@ -6,19 +6,15 @@
 //    the right to inject). Chrome does not grant it on a click inside the side
 //    panel, so for another page we ask, on that click, for that ONE origin through
 //    optional_host_permissions: a prompt the person can refuse.
-import { classifyTabUrl, buildPageContext, readPage } from './page.js';
+import { classifyTabUrl, buildPageContext, buildTaskPage, base64OfDataUrl, readPage } from './page.js';
 
 async function run(c, tabId) {
   const results = await c.scripting.executeScript({ target: { tabId }, func: readPage });
   return results?.[0]?.result ?? null;
 }
 
-/**
- * Resolves to { ok: true, context } or { ok: false, reason }, reason being one of
- * 'forbidden' (chrome://, Web Store…), 'unknown' (no access to this tab yet),
- * 'denied' (the person refused the access), 'empty' (nothing to read), 'failed'.
- */
-export async function captureActiveTab(c = chrome) {
+// What the click gave access to: the tab and what readPage() returned in it, or why not.
+async function readActiveTab(c) {
   const [tab] = await c.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab?.id) return { ok: false, reason: 'failed' };
   const kind = classifyTabUrl(tab.url);
@@ -39,6 +35,37 @@ export async function captureActiveTab(c = chrome) {
   if (!raw) return { ok: false, reason: 'failed' };
   // The tab may have navigated since the query: judge the address that was actually read.
   if (!classifyTabUrl(raw.url).ok) return { ok: false, reason: 'forbidden' };
-  const context = buildPageContext(raw);
+  return { ok: true, tab, raw };
+}
+
+/**
+ * Resolves to { ok: true, context } or { ok: false, reason }, reason being one of
+ * 'forbidden' (chrome://, Web Store…), 'unknown' (no access to this tab yet),
+ * 'denied' (the person refused the access), 'empty' (nothing to read), 'failed'.
+ */
+export async function captureActiveTab(c = chrome) {
+  const read = await readActiveTab(c);
+  if (!read.ok) return read;
+  const context = buildPageContext(read.raw);
   return context ? { ok: true, context } : { ok: false, reason: 'empty' };
+}
+
+/**
+ * The page of a task, on a click: { ok: true, page: { url, title, selection? }, windowId } or { ok: false, reason } (same
+ * reasons as above). The page reading needs no text, only what is selected.
+ */
+export async function captureTaskPage(c = chrome) {
+  const read = await readActiveTab(c);
+  if (!read.ok) return read;
+  const page = buildTaskPage(read.raw);
+  return page ? { ok: true, page, windowId: read.tab.windowId } : { ok: false, reason: 'failed' };
+}
+
+/** The visible part of the tab as base64 PNG, or null (no access, a tab that cannot be captured). */
+export async function captureScreenshot(c = chrome, windowId) {
+  try {
+    return base64OfDataUrl(await c.tabs.captureVisibleTab(windowId, { format: 'png' }));
+  } catch {
+    return null;
+  }
 }

@@ -7,10 +7,13 @@ import { renderFailure } from './views/frame.js';
 import { renderSetup } from './views/pairing.js';
 import { renderHome } from './views/home.js';
 import { renderThread } from './views/thread.js';
+import { renderTask } from './views/task.js';
+import { PENDING_KEY } from './task-form.js';
 
 register('pairing', renderSetup);
 register('home', renderHome);
 register('thread', renderThread);
+register('task', renderTask);
 
 window.addEventListener('pagehide', endLend);
 
@@ -19,6 +22,8 @@ async function start() {
   const conn = state.conn;
   if (!conn) return go('pairing');
   chrome.runtime.sendMessage({ type: 'ensure-offscreen' }).catch(() => {});
+  // The context menu opened the panel on a page: the task form first.
+  if ((await chrome.storage.session.get(PENDING_KEY).catch(() => ({})))[PENDING_KEY]) return go('task');
   // Back to the conversation that was open when the panel closed.
   const last = (await chrome.storage.session.get(LAST_KEY).catch(() => ({})))[LAST_KEY];
   if (last?.agent && last?.id) {
@@ -39,6 +44,11 @@ async function start() {
 // A pairing received from the web app while the panel is open.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[CONNECTION_KEY]?.newValue && !state.conn) start();
+});
+
+// The context menu, with the panel already open.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && changes[PENDING_KEY]?.newValue && state.conn) go('task');
 });
 
 start();
