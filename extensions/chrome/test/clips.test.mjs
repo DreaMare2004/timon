@@ -56,7 +56,7 @@ test('the api keeps, lists with a search, and deletes on the clips route with th
   };
   await withFetch(impl, async () => {
     assert.equal((await addClip(conn, { title: 'T', url: 'https://e.com/' })).id, 'c1');
-    assert.deepEqual(await listClips(conn, { query: ' résumé  ', project: 'p', limit: 5 }), [{ id: 'c1' }]);
+    assert.deepEqual(await listClips(conn, { query: ' résumé  ', project: 'p', limit: 5 }), [{ id: 'c1' }]); // french-ok: accent fixture
     assert.deepEqual(await listClips(conn), [{ id: 'c1' }]);
     await deleteClip(conn, 'c1');
   });

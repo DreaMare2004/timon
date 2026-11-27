@@ -86,7 +86,7 @@ export async function renderKept({ saved = false } = {}) {
   forget();
   const search = el('input', { type: 'search', placeholder: t('keptSearch'), 'aria-label': t('keptSearch'), autocomplete: 'off' });
   const results = el('div', { class: 'list' });
-  const status = el('div', { class: 'section' });
+  const status = el('div', { class: 'section kept-status' });
   const picked = new Set();
   let clips = [];
   let seq = 0;
