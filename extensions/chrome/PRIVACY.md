@@ -8,8 +8,14 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
 - The pairing token and the daemon address, in `chrome.storage.local`, on this machine. "Sign out" removes
   them; revoking the pairing in Timon (Settings, Chrome extension) invalidates the token at once.
 - Your site decisions ("always" / "refuse" per origin) for lent tabs, in the same storage.
+- The rules of suggested actions that you write yourself (page address pattern, agent, instruction), in
+  `chrome.storage.sync`: Chrome copies them to your other signed-in browsers through your Google account. The
+  default rules are part of the extension and are not stored.
 
 ## What is read from a page
+
+- To suggest actions, only the address and title of the active tab, compared with your rules inside the panel.
+  They are not sent anywhere and the page itself is not read.
 
 - Only when you click "Attach this page": the URL (without credentials or fragment), the title, and the
   selection or the visible text, cut at 50 KB. Password and payment fields and any form value are never
