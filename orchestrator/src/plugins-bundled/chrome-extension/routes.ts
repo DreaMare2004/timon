@@ -16,7 +16,7 @@ import { apiError } from '../../api-error.js';
 import { canonicalAgentName, listAgents, spawnAgent, teamVisibleAgents, BackendExhaustedError } from '../../agent.js';
 import { extensionGrant } from '../../chrome-extension/auth.js';
 import { CHROME_ORIGIN } from '../../chrome-extension/origin.js';
-import { composeExtensionInput, pageContextSchema, formatPageContext } from '../../chrome-extension/page-context.js';
+import { composeExtensionInput, pageContextSchema, formatPageContext, withChromeTurnGuidance } from '../../chrome-extension/page-context.js';
 import {
   ExtensionCodeLimitError, EXTENSION_NAME_MAX, extensionIdOfOrigin, formatExtensionCode, getExtensionToken, grantExtensionToken,
   isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
@@ -235,10 +235,14 @@ export function registerChromeExtensionRoutes(app: Router): void {
       return;
     }
     // What the agent reads (the person's words, then the page as fenced, untrusted data) and what the thread draws.
-    const { input, page: bounded } = composeExtensionInput(message, page);
+    const composed = composeExtensionInput(message, page);
+    const bounded = composed.page;
+    // The guidance is an instruction part: sent to the agent, not drawn in the thread.
+    const input = withChromeTurnGuidance(composed.input);
     const prompt = composePrompt([
       { kind: 'text', text: message },
       ...(bounded ? [{ kind: 'instruction' as const, text: `\n\n${formatPageContext(bounded)}` }] : []),
+      { kind: 'instruction' as const, text: input.slice(composed.input.length) },
     ]);
     const shown = { text: input, presentation: prompt.presentation };
 

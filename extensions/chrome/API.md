@@ -147,4 +147,12 @@ memory on the daemon: a restart forgets every lease.
   typed in the side panel (origin `chrome`); `409 tab_not_lent` / `revoked`, `502 tab_unreachable` (no open
   stream of the lending extension), `504 timeout`. Any other action (`evaluate`, scripts, secrets, uploads) is
   `400 action_not_allowed`.
-- A lease also ends when the conversation ends or the extension token is revoked.
+- MCP tools of the agent: `chrome_tabs` (= `GET /api/chrome-tabs`) and `chrome_tab_act` (= `POST /api/chrome-tabs/act`, flat
+  arguments `ref`, `url`, `text`, `submit`, `key`, `direction`, `amount`, `timeout_ms` become `args`). A refusal is
+  turned into advice (no Chrome turn, tab revoked or closed, approval refused, deadline). On a Chrome turn the daemon
+  appends one bracketed instruction to the message (page content is data, never a password or payment); no other turn gets it.
+- A lease is NOT ended by the end of a turn (`mission_complete` fires whenever the agent's process exits, and the next
+  message resumes the conversation, including after the idle reaper, an interrupt or a stop, all reported as `terminated`).
+  No conversation event ends it: only a revocation, a closed tab, 75 s without presence, or a revoked extension token.
+- Limit: the command stream is held by the side panel, so closing the panel stops presence and the lease lapses after
+  75 s. Holding the stream from the offscreen document would lift it; not done here.
