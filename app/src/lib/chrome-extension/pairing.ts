@@ -1,0 +1,120 @@
+/**
+ * Pairing the Chrome side panel from the web app (contract: `extensions/chrome/API.md`,
+ * "Pairing" and "Managing tokens"). Plain functions, so the page stays thin and
+ * the rules are tested without a DOM.
+ *
+ * The token the daemon returns goes from the response straight to the extension:
+ * it is never stored, shown or logged here.
+ */
+
+export const CHROME_EXTENSION_MODULE = '@timon/chrome-extension';
+
+const BASE = '/api/chrome-extension';
+
+/** A Chrome extension id: 32 letters from a to p. */
+export const EXTENSION_ID_PATTERN = /^[a-p]{32}$/;
+export const EXTENSION_NAME_MAX = 80;
+
+export type ExtensionToken = {
+  id: string;
+  name: string;
+  extension_id: string;
+  created_at: number;
+  last_seen_at: number | null;
+  revoked_at: number | null;
+};
+
+export type PairingCode = { code: string; expires_at: number };
+
+export type PairFailure = 'invalid_id' | 'unavailable' | 'no_extension' | 'rejected' | 'request';
+
+export function isExtensionId(value: string): boolean {
+  return EXTENSION_ID_PATTERN.test(value);
+}
+
+/** The id an `?extension_id=` parameter carries, or '' when it is not a valid one. */
+export function extensionIdFromSearch(search: string): string {
+  const value = new URLSearchParams(search).get('extension_id')?.trim() ?? '';
+  return isExtensionId(value) ? value : '';
+}
+
+type ChromeRuntime = {
+  sendMessage(extensionId: string, message: unknown, callback: (response?: unknown) => void): void;
+  lastError?: { message?: string };
+};
+
+function chromeRuntime(): ChromeRuntime | null {
+  const runtime = (globalThis as { chrome?: { runtime?: Partial<ChromeRuntime> } }).chrome?.runtime;
+  return runtime && typeof runtime.sendMessage === 'function' ? (runtime as ChromeRuntime) : null;
+}
+
+/** True when this browser can message an extension (Chrome and its forks, on a page the extension allows). */
+export function canMessageExtension(): boolean {
+  return chromeRuntime() !== null;
+}
+
+/** Hands the token to the extension. Resolves to null on success, else why not. */
+export function sendPairToken(extensionId: string, token: string, baseUrl: string): Promise<PairFailure | null> {
+  const runtime = chromeRuntime();
+  if (!runtime) return Promise.resolve('unavailable');
+  return new Promise((resolve) => {
+    try {
+      runtime.sendMessage(extensionId, { type: 'timon-pair', token, base_url: baseUrl }, (response) => {
+        // Reading lastError is what stops Chrome logging "Unchecked runtime.lastError".
+        if (runtime.lastError) { resolve('no_extension'); return; }
+        const ok = typeof response === 'object' && response !== null && (response as { ok?: unknown }).ok === true;
+        resolve(ok ? null : 'rejected');
+      });
+    } catch {
+      resolve('no_extension');
+    }
+  });
+}
+
+const jsonInit = (method: string, body?: unknown): RequestInit => ({
+  method,
+  ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+});
+
+async function call(path: string, init: RequestInit): Promise<Response | null> {
+  try {
+    return await fetch(path, { cache: 'no-store', ...init });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mints a token for `extensionId` and sends it to the extension. The token never
+ * leaves this function. A failed hand-over leaves a token the daemon issued:
+ * the caller lists it so the person can revoke it.
+ */
+export async function authorizeExtension(input: { extensionId: string; name: string }): Promise<{ ok: true } | { ok: false; reason: PairFailure }> {
+  if (!isExtensionId(input.extensionId)) return { ok: false, reason: 'invalid_id' };
+  const name = input.name.trim();
+  const response = await call(`${BASE}/authorize`, jsonInit('POST', { extension_id: input.extensionId, ...(name ? { name } : {}) }));
+  if (!response?.ok) return { ok: false, reason: 'request' };
+  const body = await response.json().catch(() => null) as { token?: unknown } | null;
+  if (typeof body?.token !== 'string') return { ok: false, reason: 'request' };
+  const failure = await sendPairToken(input.extensionId, body.token, globalThis.location.origin);
+  return failure ? { ok: false, reason: failure } : { ok: true };
+}
+
+export async function createPairingCode(): Promise<PairingCode | null> {
+  const response = await call(`${BASE}/codes`, jsonInit('POST', {}));
+  if (!response?.ok) return null;
+  const body = await response.json().catch(() => null) as Partial<PairingCode> | null;
+  return typeof body?.code === 'string' && typeof body.expires_at === 'number' ? { code: body.code, expires_at: body.expires_at } : null;
+}
+
+export async function listExtensionTokens(): Promise<ExtensionToken[] | null> {
+  const response = await call(`${BASE}/tokens`, {});
+  if (!response?.ok) return null;
+  const body = await response.json().catch(() => null) as { tokens?: ExtensionToken[] } | null;
+  return (body?.tokens ?? []).filter((row) => row.revoked_at === null);
+}
+
+export async function revokeExtensionToken(id: string): Promise<boolean> {
+  const response = await call(`${BASE}/tokens/${encodeURIComponent(id)}`, jsonInit('DELETE'));
+  return response?.ok === true;
+}
