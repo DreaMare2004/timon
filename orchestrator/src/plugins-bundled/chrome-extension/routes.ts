@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { apiError } from '../../api-error.js';
 import { canonicalAgentName, listAgents, spawnAgent, teamVisibleAgents, BackendExhaustedError } from '../../agent.js';
 import { extensionGrant } from '../../chrome-extension/auth.js';
+import { daemonReachableUrl } from '../../chrome-extension/daemon-url.js';
 import { CHROME_ORIGIN } from '../../chrome-extension/origin.js';
 import { composeExtensionInput, pageContextSchema, formatPageContext, withChromeTurnGuidance } from '../../chrome-extension/page-context.js';
 import {
@@ -108,8 +109,9 @@ export function registerChromeExtensionRoutes(app: Router): void {
     if (!body.success) return invalid(res, body.error.issues);
     const { row, token } = grantExtensionToken(who.id, body.data.extension_id, body.data.name ?? 'Chrome');
     dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.authorize', target: `extension:${row.extension_id}`, ip: auditIp(req) });
-    // The token is shown ONCE: the app hands it to the extension and forgets it.
-    res.status(201).json({ ...tokenView(row), token });
+    // The token is shown ONCE: the app hands it to the extension and forgets it. `base_url` is the daemon's
+    // address, not the app's: the extension talks to the daemon.
+    res.status(201).json({ ...tokenView(row), token, base_url: daemonReachableUrl() });
   });
 
   app.post('/api/chrome-extension/codes', (req, res) => {
@@ -117,7 +119,7 @@ export function registerChromeExtensionRoutes(app: Router): void {
     if (!who) return;
     try {
       const { code, expiresAt } = issueExtensionCode(who.id);
-      res.status(201).json({ code: formatExtensionCode(code), expires_at: expiresAt });
+      res.status(201).json({ code: formatExtensionCode(code), expires_at: expiresAt, base_url: daemonReachableUrl() });
     } catch (err) {
       if (err instanceof ExtensionCodeLimitError) {
         res.status(429).json(apiError('extension_codes_limit', 'Too many pending codes: use one or wait for it to expire.'));
