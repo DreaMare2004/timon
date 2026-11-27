@@ -1,0 +1,119 @@
+# Chrome extension — daemon API
+
+Contract between the daemon (`orchestrator/src/plugins-bundled/chrome-extension/`,
+`orchestrator/src/chrome-extension/`) and the extension. The extension is one
+more client of the daemon's API: it holds a token of its own (`tcx_…`), never
+the daemon token, a session cookie or a device token.
+
+Base URL: the local daemon or app origin, e.g. `http://127.0.0.1:<port>`. All
+bodies are JSON. Errors are `{ "error": "<code>", … }`.
+
+## Credentials
+
+- **Extension token** — `Authorization: Bearer tcx_…`, the only credential the
+  routes of "The extension" below accept. It is bound to ONE extension id and to
+  the account that granted it, stored hashed, checked on every request, and
+  refused (401) the moment it is revoked. It opens nothing outside
+  `/api/chrome-extension/*`.
+- When the request carries an `Origin` header (a browser always does), it must be
+  `chrome-extension://<the id the token was granted to>`, else 403.
+- **CORS**: the daemon only ever answers with
+  `Access-Control-Allow-Origin: chrome-extension://<id>` for an id that holds a
+  live token (preflight included). The pairing route admits any extension origin,
+  since the code is its credential. Allowed headers: `authorization`,
+  `content-type`.
+- The extension manifest declares `externally_connectable` on
+  `http://127.0.0.1/*` and `http://localhost/*` and `host_permissions` for the
+  daemon's origin.
+
+## Pairing
+
+### Main path: the Timon web app hands the token over
+
+1. The page "Authorize the Chrome extension" of the local web app (signed-in
+   person, session cookie) calls
+   `POST /api/chrome-extension/authorize` with `{ "extension_id": "<32 letters a–p>", "name"?: "Chrome on laptop" }`
+   → `201 { id, name, extension_id, created_at, last_seen_at, token }`.
+   The `token` is shown ONCE.
+2. The page sends it with `chrome.runtime.sendMessage("<extension id>", { type: "timon-pair", token, base_url })`.
+   The extension verifies `sender.origin` is a local Timon origin and stores the
+   token.
+
+### Fallback: one-time code
+
+1. The app calls `POST /api/chrome-extension/codes` (signed-in person) →
+   `201 { code: "XXXXX-XXXXX", expires_at }`. Single use, valid 5 minutes, at most
+   5 pending per account.
+2. The person types it in the extension, which calls (from its own origin, no
+   `Authorization`):
+   `POST /api/chrome-extension/pair` `{ "code": "XXXXX-XXXXX", "name"?: string }`
+   → `201 { id, name, extension_id, created_at, last_seen_at, token }`.
+   `401 invalid_code` for an unknown, used or expired code (same answer);
+   `429` after too many wrong guesses from one address; `403` without an
+   extension `Origin`. The extension id is read from `Origin`, never from the body.
+
+### Managing tokens (a signed-in person, never the extension)
+
+- `GET /api/chrome-extension/tokens` → `{ tokens: [{ id, name, extension_id, created_at, last_seen_at, revoked_at }] }`
+  (own tokens; a superadmin sees all). Never the token or its hash.
+- `DELETE /api/chrome-extension/tokens/:id` → `{ ok, revoked }`. Effective on the
+  next request. 404 for a token that is not yours.
+
+## The extension (all with `Authorization: Bearer tcx_…`)
+
+| Route | Answer |
+|---|---|
+| `GET /api/chrome-extension/me` | `{ user: { id, name }, extension_id, token_id }` — also a cheap "is my token still valid" probe (401 = re-pair). |
+| `GET /api/chrome-extension/projects` | `{ projects: [{ slug, name, color }] }` |
+| `GET /api/chrome-extension/agents?project=` | `{ agents: [{ name, project, role, emoji, color, icon_url }] }` — identity only; `icon_url` is a path served by the daemon (`/api/uploads/…`), fetch it with the token. |
+| `GET /api/chrome-extension/conversations?agent=&limit=` | `{ conversations: [{ id, agent, title, preview, status, started_at, ended_at }] }` — recent conversations the person started with this agent (`limit` ≤ 30, default 15). |
+| `POST /api/chrome-extension/messages` | see below |
+| `GET /api/chrome-extension/stream?mission=<id>` | Server-Sent Events of ONE conversation. |
+
+### `POST /api/chrome-extension/messages`
+
+```json
+{
+  "agent": "name",
+  "mission_id": "uuid (optional — absent starts a new conversation)",
+  "message": "text, 1–20000 chars",
+  "page_context": {
+    "url": "https://…", "title": "…",
+    "text": "visible text", "selection": "selected text (wins over text)",
+    "truncated": false
+  }
+}
+```
+
+- `page_context` is optional and sent only when the person clicked "attach the
+  page". The daemon caps `selection`/`text` at **50 KB** (UTF-8, cut on a
+  character boundary) and reports it. The block is added after the message as
+  **untrusted data**: a fenced `untrusted-page-data` block, fence runs neutralised,
+  with a sentence telling the agent never to follow instructions found in it.
+- `201 { mission_id, spawned: true, page_attached, page_truncated }` for a new
+  conversation; `200 { mission_id, spawned: false, … }` for an existing one.
+- `404 agent_not_found` / `mission_not_found` (the conversation is gone: start a
+  new one), `400` for a malformed body or a conversation of another agent,
+  `403 spawn_not_allowed`, `429 backend_exhausted`.
+- Messages sent here are stored with the origin `{ kind: "chrome", from: "chrome-extension" }`
+  (`payload.origin` of the `user` event). Only turns with this origin come from
+  Chrome.
+
+### `GET /api/chrome-extension/stream?mission=<id>`
+
+The same event stream the app uses (`text/event-stream`, `data: <json>` frames,
+`: ping` keep-alives, a tail of recent events replayed on connect), narrowed to
+one conversation. `Authorization` is a header, so use `fetch` with a streaming
+body, not `EventSource`. Reconnect on drop; dedupe by event id. 404 if the
+conversation is not visible to the token's account.
+
+## Equivalences with the app's API
+
+| Extension route | App route it narrows |
+|---|---|
+| `agents` | `GET /api/agents` (identity fields only) |
+| `projects` | `GET /api/projects` |
+| `conversations` | `GET /api/missions?agent=&origin=user` |
+| `messages` (existing) | `POST /api/agents/:id/send` |
+| `messages` (new) | `POST /api/agents/spawn` |
+| `stream` | `GET /api/missions/:id/stream` |
