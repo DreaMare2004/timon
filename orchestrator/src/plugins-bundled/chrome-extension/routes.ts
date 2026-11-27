@@ -199,7 +199,8 @@ export function registerChromeExtensionRoutes(app: Router): void {
     const agents = teamVisibleAgents(listAgents(), null)
       .filter((a) => !a.ephemeral && (project === null || a.project === project))
       // Identity only: no working directory, tools or directives leave the daemon for a browser add-on.
-      .map((a) => ({ name: a.name, project: a.project ?? null, role: a.role ?? null, emoji: a.emoji ?? null, color: a.color ?? null, icon_url: a.icon_url ?? null }));
+      // `look` (skull, fur, eyes, accessory) and `avatar` (which head the agent shows) let the panel draw the same mascot as the app.
+      .map((a) => ({ name: a.name, project: a.project ?? null, role: a.role ?? null, emoji: a.emoji ?? null, color: a.color ?? null, icon_url: a.icon_url ?? null, look: a.look ?? null, avatar: a.avatar ?? null }));
     res.json({ agents });
   });
 
