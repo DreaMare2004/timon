@@ -67,6 +67,7 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `GET /api/chrome-extension/projects` | `{ projects: [{ slug, name, color }] }` |
 | `GET /api/chrome-extension/agents?project=` | `{ agents: [{ name, project, role, emoji, color, icon_url }] }` — identity only; `icon_url` is a path served by the daemon (`/api/uploads/…`), fetch it with the token. |
 | `GET /api/chrome-extension/conversations?agent=&limit=` | `{ conversations: [{ id, agent, title, preview, status, started_at, ended_at }] }` — recent conversations the person started with this agent (`limit` ≤ 30, default 15). |
+| `GET /api/chrome-extension/history?mission=<id>` | `{ mission_id, agent, messages: [{ role: "user"\|"assistant", text, page_attached? }] }` — what an existing conversation already says (last 100; the person's words and the answers only, never tool calls nor the attached page block, which shows as `page_attached`). 404 `mission_not_found` for a conversation that is gone or not the account's. |
 | `POST /api/chrome-extension/messages` | see below |
 | `GET /api/chrome-extension/stream?mission=<id>` | Server-Sent Events of ONE conversation. |
 
@@ -103,7 +104,12 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 
 The same event stream the app uses (`text/event-stream`, `data: <json>` frames,
 `: ping` keep-alives, a tail of recent events replayed on connect), narrowed to
-one conversation. `Authorization` is a header, so use `fetch` with a streaming
+one conversation. Frames are the daemon's own bus events: `event: event_delta`
+(`{ type: "assistant_delta", payload: { text, mode: "append"|"replace" } }`, live
+fragments, never replayed), `event: event` (a persisted row: `assistant`, `result`,
+`user`, with `timestamp`), `event: turn_complete` (`outcome`) and
+`event: mission_complete` (`status`). The replayed tail contains old rows: ignore
+those older than the message just sent. `Authorization` is a header, so use `fetch` with a streaming
 body, not `EventSource`. Reconnect on drop; dedupe by event id. 404 if the
 conversation is not visible to the token's account.
 

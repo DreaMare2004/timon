@@ -21,6 +21,7 @@ import {
   ExtensionCodeLimitError, EXTENSION_NAME_MAX, extensionIdOfOrigin, formatExtensionCode, getExtensionToken, grantExtensionToken,
   isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
 } from '../../chrome-extension/store.js';
+import { historyOf } from '../../chrome-extension/history.js';
 import { composePrompt } from '../../prompt-presentation.js';
 import { listProjects, readMeta, autoColorFor } from '../../projects.js';
 import { sseHandler } from '../../sse.js';
@@ -49,6 +50,7 @@ const MessageBody = z.object({
   page_context: pageContextSchema.optional(),
 }).strict();
 const ConversationsQuery = z.object({ agent: AgentName, limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
+const HISTORY_MAX = 100;
 const StreamQuery = z.object({ mission: z.string().uuid() });
 
 const invalid = (res: Response, issues?: z.ZodIssue[]): void => {
@@ -181,6 +183,19 @@ export function registerChromeExtensionRoutes(app: Router): void {
         status: m.status, started_at: m.started_at, ended_at: m.ended_at,
       })),
     });
+  });
+
+  // What a conversation already says, so an existing thread does not open empty.
+  app.get('/api/chrome-extension/history', (req, res) => {
+    const query = StreamQuery.safeParse(req.query);
+    if (!query.success) return invalid(res, query.error.issues);
+    // The scoped read hides another account's conversation: a 404, never a 403.
+    const mission = scopedDb(viewerFromRequest(req)).getMission(query.data.mission);
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    res.json({ mission_id: mission.id, agent: mission.agent_name, messages: historyOf(dbApi.listChatEvents(mission.id), HISTORY_MAX) });
   });
 
   app.post('/api/chrome-extension/messages', async (req, res) => {

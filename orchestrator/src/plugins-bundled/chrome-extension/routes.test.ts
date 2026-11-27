@@ -90,7 +90,7 @@ async function authorize(cookie: string, extensionId = EXT): Promise<{ id: strin
 }
 
 test('anonymous callers are refused on every route but pair', async () => {
-  for (const path of ['me', 'projects', 'agents', 'conversations?agent=x', 'stream?mission=00000000-0000-4000-8000-000000000000']) {
+  for (const path of ['me', 'projects', 'agents', 'conversations?agent=x', 'history?mission=00000000-0000-4000-8000-000000000000', 'stream?mission=00000000-0000-4000-8000-000000000000']) {
     assert.equal((await call('GET', `/api/chrome-extension/${path}`)).status, 401, path);
   }
   assert.equal((await call('POST', '/api/chrome-extension/messages', { body: { agent: 'x', message: 'hi' } })).status, 401);
@@ -205,8 +205,14 @@ test('messages: an unknown agent is a 404 and a malformed body a 400', async () 
   assert.equal((await call('GET', '/api/chrome-extension/stream', { bearer: token })).status, 400);
 });
 
+test('history: a malformed or unknown conversation is refused, and an anonymous call too', async () => {
+  const { token } = await authorize(robin);
+  assert.equal((await call('GET', '/api/chrome-extension/history', { bearer: token })).status, 400);
+  assert.equal((await call('GET', '/api/chrome-extension/history?mission=00000000-0000-4000-8000-000000000000', { bearer: token })).status, 404);
+});
+
 test('page context: capped at 50 KB on a character boundary, framed as untrusted data', () => {
-  const cut = truncateUtf8('é'.repeat(PAGE_CONTEXT_MAX_BYTES), PAGE_CONTEXT_MAX_BYTES);
+  const cut = truncateUtf8('\u00e9'.repeat(PAGE_CONTEXT_MAX_BYTES), PAGE_CONTEXT_MAX_BYTES);
   assert.equal(cut.cut, true);
   assert.ok(Buffer.byteLength(cut.text) <= PAGE_CONTEXT_MAX_BYTES);
   assert.doesNotMatch(cut.text, /�/);

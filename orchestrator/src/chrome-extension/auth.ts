@@ -24,7 +24,7 @@ export const CHROME_EXTENSION_PREFIX = '/api/chrome-extension';
 
 /** Express matches routes case-insensitively and ignores a trailing slash: the gate catches every spelling. */
 const PAIR_PATH_RE = /^\/api\/chrome-extension\/pair\/?$/i;
-const TOKEN_PATH_RE = /^\/api\/chrome-extension\/(?:me|projects|agents|conversations|messages|stream)\/?$/i;
+const TOKEN_PATH_RE = /^\/api\/chrome-extension\/(?:me|projects|agents|conversations|history|messages|stream)\/?$/i;
 
 export function isChromeExtensionTokenPath(path: string): boolean {
   return PAIR_PATH_RE.test(path) || TOKEN_PATH_RE.test(path);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listAgents, ping, ApiError } from '../src/api.js';
+import { listAgents, groupAgents, listConversations, getHistory, sendMessage, streamMission, pair, ping, ApiError } from '../src/api.js';
 
 const conn = { baseUrl: 'http://127.0.0.1:3000', token: 't'.repeat(20) };
 const withFetch = async (impl, fn) => {
@@ -9,28 +9,116 @@ const withFetch = async (impl, fn) => {
   try { return await fn(); } finally { globalThis.fetch = real; }
 };
 const json = (status, body) => async () => new Response(JSON.stringify(body), { status });
+const sse = (...frames) => async () => new Response(frames.map((f) => `event: ${f.kind}\ndata: ${JSON.stringify(f)}\n\n`).join(''), { status: 200 });
 
 test('sends the bearer token to the extension route', async () => {
-  let seen;
-  await withFetch(async (url, init) => { seen = { url, init }; return new Response('{"projects":[]}'); }, () => listAgents(conn));
-  assert.equal(seen.url, 'http://127.0.0.1:3000/api/chrome-extension/agents');
-  assert.equal(seen.init.headers.authorization, `Bearer ${conn.token}`);
+  const seen = [];
+  await withFetch(async (url, init) => { seen.push({ url, init }); return new Response(url.endsWith('/projects') ? '{"projects":[]}' : '{"agents":[]}'); }, () => listAgents(conn));
+  assert.deepEqual(seen.map((s) => s.url).sort(), ['http://127.0.0.1:3000/api/chrome-extension/agents', 'http://127.0.0.1:3000/api/chrome-extension/projects']);
+  for (const s of seen) assert.equal(s.init.headers.authorization, `Bearer ${conn.token}`);
 });
 
-test('401 maps to unauthorized', async () => {
+test('agents are grouped under their project, from the two real routes', () => {
+  const groups = groupAgents(
+    [{ slug: 'p1', name: 'Project one', color: '#fff' }, { slug: 'p2', name: 'Empty', color: '#000' }],
+    [{ name: 'ada', project: 'p1', role: 'coder', emoji: '🤖', color: null, icon_url: '/api/uploads/a.png' }, { name: 'solo', project: null }, { name: 'lost', project: 'unlisted' }],
+  );
+  assert.deepEqual(groups, [
+    { id: 'p1', name: 'Project one', agents: [{ name: 'ada', emoji: '🤖', color: null, iconUrl: '/api/uploads/a.png' }] },
+    { id: '', name: '', agents: [{ name: 'solo', emoji: null, color: null, iconUrl: null }, { name: 'lost', emoji: null, color: null, iconUrl: null }] },
+  ]);
+});
+
+test('401 maps to unauthorized; a coded 403 is a refusal of the action, not of the token', async () => {
   await withFetch(json(401, {}), async () => {
-    await assert.rejects(listAgents(conn), (e) => e instanceof ApiError && e.kind === 'unauthorized');
+    await assert.rejects(listConversations(conn, 'a'), (e) => e instanceof ApiError && e.kind === 'unauthorized');
     assert.equal(await ping(conn), 'unauthorized');
+  });
+  await withFetch(json(403, { error: 'spawn_not_allowed' }), async () => {
+    await assert.rejects(sendMessage(conn, { agent: 'a', text: 'x' }), (e) => e.kind === 'http' && e.code === 'spawn_not_allowed');
+  });
+  await withFetch(json(403, { error: 'forbidden' }), async () => {
+    await assert.rejects(sendMessage(conn, { agent: 'a', text: 'x' }), (e) => e.kind === 'http');
+  });
+  await withFetch(json(403, {}), async () => {
+    await assert.rejects(ping(conn).then((r) => { throw Object.assign(new Error(r), { r }); }), (e) => e.r === 'unauthorized');
   });
 });
 
 test('network error maps to unreachable', async () => {
   await withFetch(async () => { throw new TypeError('fetch failed'); }, async () => {
-    await assert.rejects(listAgents(conn), (e) => e.kind === 'unreachable');
+    await assert.rejects(listConversations(conn, 'a'), (e) => e.kind === 'unreachable');
     assert.equal(await ping(conn), 'unreachable');
   });
 });
 
-test('ping is ok on success', async () => {
-  await withFetch(json(200, { projects: [] }), async () => assert.equal(await ping(conn), 'ok'));
+test('pair sends the code and reads the token', async () => {
+  let body;
+  const token = await withFetch(async (url, init) => { body = JSON.parse(init.body); return new Response('{"token":"tcx_abc","id":"1"}', { status: 201 }); }, () => pair(conn.baseUrl, 'AAAAA-BBBBB'));
+  assert.equal(token, 'tcx_abc');
+  assert.deepEqual(body, { code: 'AAAAA-BBBBB', name: 'Chrome' });
+});
+
+test('conversations: the query carries the agent and the list is read as documented', async () => {
+  let url;
+  const out = await withFetch(async (u) => { url = u; return new Response('{"conversations":[{"id":"m1","agent":"ada","title":null,"preview":"hi"}]}'); }, () => listConversations(conn, 'ada lovelace'));
+  assert.match(url, /conversations\?agent=ada%20lovelace$/);
+  assert.equal(out[0].id, 'm1');
+});
+
+test('messages: the body is the documented one and the answer is mission_id', async () => {
+  let body;
+  const sent = await withFetch(async (u, init) => { body = JSON.parse(init.body); return new Response('{"mission_id":"m9","spawned":false,"page_attached":true,"page_truncated":true}'); },
+    () => sendMessage(conn, { agent: 'ada', text: 'hello', conversation: 'm9', pageContext: { url: 'https://e.com', title: 'T', text: 'x', truncated: false } }));
+  assert.deepEqual(body, { agent: 'ada', message: 'hello', mission_id: 'm9', page_context: { url: 'https://e.com', title: 'T', text: 'x', truncated: false } });
+  assert.deepEqual(sent, { mission: 'm9', pageTruncated: true });
+  await withFetch(async (u, init) => { body = JSON.parse(init.body); return new Response('{"mission_id":"new"}', { status: 201 }); }, async () => {
+    await sendMessage(conn, { agent: 'ada', text: 'hi' });
+    assert.deepEqual(body, { agent: 'ada', message: 'hi' });
+  });
+});
+
+test('a conversation deleted on the daemon is "gone", so the panel can start a new one', async () => {
+  await withFetch(json(404, { error: 'mission_not_found' }), async () => {
+    await assert.rejects(sendMessage(conn, { agent: 'a', text: 'x', conversation: 'm' }), (e) => e.kind === 'gone');
+    await assert.rejects(getHistory(conn, 'm'), (e) => e.kind === 'gone');
+  });
+});
+
+test('history is read from the history route', async () => {
+  let url;
+  const out = await withFetch(async (u) => { url = u; return new Response('{"messages":[{"role":"user","text":"q"},{"role":"assistant","text":"a"}]}'); }, () => getHistory(conn, 'm1'));
+  assert.match(url, /\/api\/chrome-extension\/history\?mission=m1$/);
+  assert.deepEqual(out.map((m) => m.role), ['user', 'assistant']);
+});
+
+test('stream: fragments of a live turn are drawn, a replayed old turn is ignored, the turn end resolves', async () => {
+  const sentAt = 1000;
+  const frames = [
+    { kind: 'event', type: 'assistant', timestamp: 10, payload: { message: { content: [{ type: 'text', text: 'OLD ANSWER' }] } } },
+    { kind: 'event', type: 'result', timestamp: 11, payload: { subtype: 'success' } },
+    { kind: 'event_delta', type: 'assistant_delta', payload: { text: 'Hel', mode: 'append' } },
+    { kind: 'event_delta', type: 'assistant_delta', payload: { text: 'lo' } },
+    { kind: 'event', type: 'assistant', timestamp: 1500, payload: { message: { content: [{ type: 'tool_use', id: 'x' }, { type: 'text', text: 'Hello' }] } } },
+    { kind: 'event', type: 'result', timestamp: 1600, payload: { subtype: 'success' } },
+    { kind: 'event_delta', type: 'assistant_delta', payload: { text: 'AFTER END' } },
+  ];
+  const deltas = [];
+  const texts = [];
+  await withFetch(sse(...frames), () => streamMission(conn, 'm1', { since: sentAt, onDelta: (t, m) => deltas.push([t, m]), onText: (t) => texts.push(t) }));
+  assert.deepEqual(deltas, [['Hel', 'append'], ['lo', 'append']]);
+  assert.deepEqual(texts, ['Hello']);
+});
+
+test('stream: a failed turn rejects, a completed one resolves', async () => {
+  await withFetch(sse({ kind: 'turn_complete', outcome: 'failed' }), () => assert.rejects(streamMission(conn, 'm', { since: 0 }), (e) => e instanceof ApiError));
+  await withFetch(sse({ kind: 'turn_complete', outcome: 'completed' }), () => streamMission(conn, 'm', { since: 0 }));
+  await withFetch(sse({ kind: 'mission_complete', status: 'completed' }), () => streamMission(conn, 'm', { since: 0 }));
+  await withFetch(sse({ kind: 'event', type: 'result', timestamp: 5, payload: { subtype: 'error_during_execution', is_error: true } }), () => assert.rejects(streamMission(conn, 'm', { since: 0 })));
+});
+
+test('ping probes /me and is ok on success', async () => {
+  let url;
+  await withFetch(async (u) => { url = u; return new Response('{}'); }, async () => assert.equal(await ping(conn), 'ok'));
+  assert.match(url, /\/api\/chrome-extension\/me$/);
 });

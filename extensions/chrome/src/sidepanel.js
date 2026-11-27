@@ -2,6 +2,8 @@ import { loadConnection, saveConnection, clearConnection, CONNECTION_KEY } from 
 import { DEFAULT_BASE_URL, normalizeBaseUrl } from './pairing.js';
 import { parseMention, suggestAgents } from './mention.js';
 import * as api from './api.js';
+import { captureActiveTab } from './capture.js';
+import { domainOf } from './page.js';
 import { t } from './i18n.js';
 
 const app = document.getElementById('app');
@@ -21,8 +23,13 @@ function el(tag, props = {}, ...children) {
 const show = (...nodes) => app.replaceChildren(...nodes);
 
 function avatar(agent) {
-  if (agent.avatar) return el('img', { class: 'avatar', src: agent.avatar, alt: '' });
-  return el('span', { class: 'avatar', 'aria-hidden': 'true' }, agent.name.slice(0, 1).toUpperCase());
+  if (agent.iconUrl && conn) {
+    const img = el('img', { class: 'avatar', alt: '' });
+    // The icon is served behind the token: fetched with it, shown from a blob URL.
+    api.fetchIcon(conn, agent.iconUrl).then((src) => { if (src) img.src = src; });
+    return img;
+  }
+  return el('span', { class: 'avatar', 'aria-hidden': 'true' }, agent.emoji || agent.name.slice(0, 1).toUpperCase());
 }
 
 async function signOut() {
@@ -94,7 +101,7 @@ async function renderHome() {
   if (!agents.length) body.append(el('div', { class: 'notice' }, t('noAgents')));
   for (const project of projects) {
     if (!project.agents?.length) continue;
-    body.append(el('h2', {}, project.name));
+    if (project.name) body.append(el('h2', {}, project.name));
     body.append(el('div', { class: 'list' }, ...project.agents.map((a) =>
       el('button', { class: 'row', onclick: () => renderThread(a, agents) }, avatar(a), a.name))));
   }
@@ -122,15 +129,37 @@ function renderThread(agent, agents, conversation, initialText = '') {
   const suggest = el('div', { class: 'suggest', hidden: '' });
   suggest.hidden = true;
   const sendBtn = el('button', { class: 'primary', type: 'submit' }, t('send'));
-  // Slot for "attach page" (next step): disabled until implemented.
-  const attach = el('button', { type: 'button', class: 'link', disabled: '', title: t('attachPageSoon'), id: 'attach-slot' }, t('attachPage'));
+  // The page the person chose to attach: read on click only, sent with the next message.
+  let page = null;
+  const chip = el('div', { class: 'chip', hidden: '' });
+  chip.hidden = true;
+  const attach = el('button', { type: 'button', class: 'link', id: 'attach' }, t('attachPage'));
+  const showChip = () => {
+    chip.hidden = !page;
+    if (!page) return chip.replaceChildren();
+    const label = el('span', { class: 'chip-label' }, el('strong', {}, page.title || domainOf(page.url)), el('span', {}, ` · ${domainOf(page.url)}${page.selection ? ` · ${t('selectionOnly')}` : ''}${page.truncated ? ` · ${t('pageTruncated')}` : ''}`));
+    const remove = el('button', { type: 'button', class: 'link', title: t('removePage'), 'aria-label': t('removePage'), onclick: () => { page = null; showChip(); } }, '×');
+    chip.replaceChildren(label, remove);
+  };
+  attach.addEventListener('click', async () => {
+    attach.disabled = true;
+    try {
+      const out = await captureActiveTab();
+      if (out.ok) { page = out.context; showChip(); } else note(t(`attachFailed_${out.reason}`));
+    } catch {
+      note(t('attachFailed_failed'));
+    } finally {
+      attach.disabled = false;
+    }
+  });
   const empty = el('div', { class: 'notice' }, t('emptyThread', agent.name));
   thread.append(empty);
   input.value = initialText;
 
-  const bubble = (who, text) => {
+  const bubble = (who, text, withPage) => {
     empty.remove();
     const node = el('div', { class: `msg ${who}` }, text);
+    if (withPage) node.append(el('div', { class: 'page-tag' }, `📎 ${withPage}`));
     thread.append(node);
     thread.scrollTop = thread.scrollHeight;
     return node;
@@ -161,30 +190,55 @@ function renderThread(agent, agents, conversation, initialText = '') {
     if (!text) return;
     input.value = '';
     sendBtn.disabled = true;
-    bubble('user', text);
+    const attached = page;
+    page = null;
+    showChip();
+    bubble('user', text, attached && (attached.title || domainOf(attached.url)));
     const reply = bubble('agent streaming', '');
+    // The reply is the finished blocks plus the fragment being drawn.
+    let done = '';
+    let live = '';
+    const paint = () => { reply.textContent = done && live ? `${done}\n\n${live}` : done || live; thread.scrollTop = thread.scrollHeight; };
     abort = new AbortController();
     try {
-      const sent = await api.sendMessage(conn, { agent: agent.name, text, conversation: conversationId });
-      conversationId = sent.conversation ?? conversationId;
+      const sentAt = Date.now();
+      const sent = await api.sendMessage(conn, { agent: agent.name, text, conversation: conversationId, pageContext: attached ?? undefined });
+      conversationId = sent.mission;
+      if (sent.pageTruncated) note(t('pageTruncated'));
       await api.streamMission(conn, sent.mission, {
         signal: abort.signal,
-        onDelta: (d) => { reply.append(d); thread.scrollTop = thread.scrollHeight; },
+        since: sentAt - 2000,
+        onDelta: (d, mode) => { live = mode === 'replace' ? d : live + d; paint(); },
+        onText: (full) => { done = done ? `${done}\n\n${full}` : full; live = ''; paint(); },
       });
     } catch (err) {
       if (err?.name === 'AbortError') return;
       if (err?.kind === 'unauthorized') return renderFailure(err);
+      if (err?.kind === 'gone') { conversationId = undefined; return note(t('conversationGone')); }
       note(err?.kind === 'unreachable' ? t('daemonUnreachable') : reply.textContent ? t('replyFailed') : t('sendFailed'));
     } finally {
       reply.classList.remove('streaming');
       if (!reply.textContent) reply.remove();
       sendBtn.disabled = false;
     }
-  } }, suggest, input, el('div', { class: 'actions' }, attach, sendBtn));
+  } }, suggest, chip, input, el('div', { class: 'actions' }, attach, sendBtn));
 
   const back = el('button', { class: 'link', onclick: renderHome }, `← ${t('back')}`);
   show(header(agent.name, el('div', { class: 'lead' }, back, el('h1', {}, agent.name))), thread, form);
   input.focus();
+  if (conversationId) loadHistory();
+
+  // An existing thread opens with what it already says.
+  async function loadHistory() {
+    try {
+      const messages = await api.getHistory(conn, conversationId);
+      for (const m of messages) bubble(m.role === 'user' ? 'user' : 'agent', m.text, m.page_attached ? t('pageAttachedEarlier') : '');
+    } catch (err) {
+      if (err?.kind === 'unauthorized') return renderFailure(err);
+      if (err?.kind === 'gone') { conversationId = undefined; return note(t('conversationGone')); }
+      note(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('historyFailed'));
+    }
+  }
 }
 
 // ---- start -----------------------------------------------------------------

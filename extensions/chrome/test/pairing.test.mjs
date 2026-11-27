@@ -18,6 +18,13 @@ test('parseExternalPairing accepts a loopback sender', () => {
   assert.deepEqual(out, { token, baseUrl: 'http://127.0.0.1:3000' });
 });
 
+test('parseExternalPairing reads the app\'s message exactly as API.md documents it (base_url)', () => {
+  const sender = { origin: 'http://127.0.0.1:3000' };
+  assert.deepEqual(parseExternalPairing({ type: 'timon-pair', token, base_url: 'http://127.0.0.1:3000' }, sender), { token, baseUrl: 'http://127.0.0.1:3000' });
+  assert.equal(parseExternalPairing({ type: 'timon-pair', token, base_url: 'http://localhost:9' }, sender), null);
+  assert.equal(parseExternalPairing({ type: 'timon-pair', token, base_url: 'https://evil.example' }, sender), null);
+});
+
 test('parseExternalPairing refuses a foreign origin, a mismatched daemon and weak tokens', () => {
   assert.equal(parseExternalPairing({ type: 'timon-pair', token }, { origin: 'https://evil.example' }), null);
   assert.equal(parseExternalPairing({ type: 'timon-pair', token, baseUrl: 'http://localhost:9' }, { origin: 'http://127.0.0.1:3000' }), null);
