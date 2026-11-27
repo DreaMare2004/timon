@@ -38,4 +38,9 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
 - Only for a tab you lend to an agent: its content, screenshots and the actions the agent asks for, for as
   long as you keep the tab lent, after the prompts described in `PERMISSIONS.md`.
 
+- Only for a page watch you create: the open page's address, title and detected prices to fill the form; then, for a watch
+  read by your own Chrome, the watched text (the whole page or one element) read in a background tab on a site you allowed,
+  and sent to your local daemon. The daemon keeps a 300-character excerpt of each reading, never the page. For a watch read
+  by Timon, the daemon itself fetches the public page, without your cookies.
+
 The extension has no content script and no standing access to websites.

@@ -1,5 +1,8 @@
 import { parseExternalPairing, canReplaceConnection } from './pairing.js';
 import { saveConnection, clearConnection, loadConnection } from './config.js';
+import * as api from './api.js';
+import { t } from './i18n.js';
+import { runWatchTick } from './watch/runner.js';
 
 // Clicking the toolbar icon opens the side panel.
 chrome.runtime.onInstalled.addListener(() => {
@@ -55,6 +58,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ ok: true });
     });
     return true;
+  }
+  // Every tick of the offscreen document: the alerts of the page watches, and the ones only this Chrome can read.
+  if (message?.type === 'watch-tick') {
+    loadConnection().then((conn) => conn && runWatchTick({ conn, api, translate: t })).catch(() => {});
+    return false;
   }
   if (message?.type === 'daemon-status') {
     chrome.storage.session.set({ 'timon.daemonStatus': message.status });

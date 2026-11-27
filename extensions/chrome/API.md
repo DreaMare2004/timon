@@ -76,6 +76,7 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `POST /api/chrome-extension/tts` | `{ text }` (1 to 1000 characters, nothing else allowed) → `audio/wav`, spoken by the local piper service with the same default voice as the web app (no per-agent voice exists yet). `400` invalid body, `503 tts_unavailable` (no service, or it is down), `502 tts_failed`. Nothing leaves the machine. |
 | `POST /api/chrome-extension/tabs/presence` | The tabs the person lent to a conversation (see "Lending a tab"). |
 | `POST /api/chrome-extension/tabs/result` | The answer to a lend command. |
+| `GET\|POST /api/chrome-extension/watches`, `PATCH\|DELETE …/watches/:id`, `POST …/watches/:id/{check,reading,ack}`, `GET …/watches/:id/history` | Page watches (see "Watching a page"). |
 
 ### `POST /api/chrome-extension/messages`
 
@@ -183,3 +184,45 @@ extension's memory only. No route receives it: the daemon sees the same commands
 command's answer never carries a form value; the previous value of a text field is read by the extension, kept
 for "Undo last step" and never sent. The report is built in the panel and saved through a `blob:` download of
 the extension, which the download guard does not mistake for an agent's download.
+## Watching a page
+
+"Tell me when this page changes". A watch belongs to the ACCOUNT behind the token (re-pairing keeps it); another
+account's watch is `404 watch_not_found`, like one that does not exist. At most 20 per account (`429 watches_limit`).
+Every route is the extension's, on its token, and CORS admits `GET, POST, PATCH, DELETE`.
+
+- **Create** — `POST /api/chrome-extension/watches`
+  `{ name, url, mode, target, selector?, condition, value?, interval_min, agent?, reading? }` → `201 { watch }`.
+  - `mode`: `daemon` (Timon fetches the page) or `browser` (the person's Chrome reads it).
+  - `target`: `page` (the whole text), `element` or `price` (both need a `selector`: tag, `#id`, `.class`, `[attr]`,
+    `[attr=value]`, `:nth-of-type(n)`, joined by a space or `>`; anything else is `400`). A price is the first amount of the text.
+  - `condition`: `change`, `below` (`value` is a number; `element` or `price` only), `contains`, `not_contains` (`value` is the text).
+  - `interval_min`: one of 15, 30, 60, 180, 360, 720, 1440. `agent`: an agent to start a conversation with when it fires (the
+    account must be allowed to start one); absent: a notification only. `reading: { text }`: for `browser`, what the Chrome
+    already read (the baseline).
+  - A `daemon` watch is read once BEFORE it exists. A page the daemon cannot read is `422 watch_unreadable` with
+    `reason` ∈ `blocked_destination`, `login_required`, `http_error`, `not_html`, `too_large`, `fetch_failed`,
+    `element_not_found`, `selector_unsupported`: the panel then offers `browser`.
+- **List** — `GET …/watches` → `{ watches: [{ id, name, url, mode, target, selector, condition, value, interval_min, agent, paused,
+  created_at, next_check_at, last_check_at, last_excerpt, last_number, last_met, last_error, due, alert: { seq, pending, at } }] }`.
+  `due`: not paused and past `next_check_at`. `alert.pending`: the daemon raised an alert the extension has not shown yet.
+- **Pause / resume** — `PATCH …/watches/:id` `{ paused }`. Resuming makes it due at once. **Delete** — `DELETE …/watches/:id`.
+- **Check now** — `POST …/watches/:id/check` reads a `daemon` watch now (`409 watch_browser_mode` for the others).
+- **Reading** — `POST …/watches/:id/reading` `{ text }` or `{ error }` (`element_not_found`, `login_required`, `fetch_failed`, `not_html`):
+  what the person's Chrome read for a `browser` watch (`409 watch_browser_mode` for a `daemon` one). The daemon compares.
+- **Ack** — `POST …/watches/:id/ack` `{ seq }`: the extension showed the alerts up to `seq` as Chrome notifications.
+- **History** — `GET …/watches/:id/history` → `{ readings: [{ at, excerpt, number, triggered, error }] }` (the last 100, newest first;
+  an excerpt is at most 300 characters: the page itself is never stored).
+
+How a reading becomes an alert: a `change` fires on every reading different from the previous one (the first is the baseline;
+spacing is ignored). `below`, `contains` and `not_contains` fire when the condition BECOMES true (also when it is already true
+at the first reading), so a price that stays low does not alert every 15 minutes. On a hit the daemon raises a Timon
+notification, bumps `alert.seq` (the extension shows it as a Chrome notification, then acks), and starts a conversation with
+the chosen agent, with the page's words fenced as data. Five failed readings in a row raise one alert.
+
+**Where the checks run.** `daemon` watches: a tick every minute in the module claims the due rows and fetches each page itself,
+through the same destination guard as the daemon's other outbound fetches (http or https, never a loopback, private, link-local or
+metadata address, every redirect re-judged, 2 MB and 20 s at most, no cookies). The existing trigger sources have no action that
+runs code in the daemon, so this is a small tick of its own rather than a new public trigger action. `browser` watches: the
+extension reads them when Chrome is open (see `PERMISSIONS.md`), and a watch overdue because Chrome was closed is read at the
+next opportunity.
+

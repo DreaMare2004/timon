@@ -10,6 +10,7 @@
 //   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
 //   GET  /api/chrome-extension/voice                                       -> { tts: boolean }   (can this install read aloud?)
 //   POST /api/chrome-extension/tts            { text }                     -> audio/wav          (text <= 1000 characters)
+//   GET/POST /api/chrome-extension/watches, PATCH/DELETE …/watches/:id, POST …/watches/:id/{check,reading,ack}, GET …/watches/:id/history  (page watches)
 // Authenticated calls send "Authorization: Bearer <token>".
 
 import { createSseParser, interpretStreamEvent, phaseOfFrame } from './sse.js';
@@ -81,7 +82,9 @@ async function call(conn, path, { method = 'GET', body, signal } = {}) {
   // A 403 with a code is a refusal of the action (spawn_not_allowed…), not of the token.
   if (res.status === 401 || (res.status === 403 && !code)) throw new ApiError('unauthorized', res.status, code, detail);
   if (res.status === 404 && code === 'mission_not_found') throw new ApiError('gone', 404, code, detail);
-  throw new ApiError('http', res.status, code, detail);
+  const failure = new ApiError('http', res.status, code, detail);
+  if (typeof parsed?.reason === 'string') failure.reason = parsed.reason;
+  throw failure;
 }
 
 export async function pair(baseUrl, code, name = 'Chrome') {
@@ -196,6 +199,23 @@ export async function voiceAvailable(conn) {
 export async function speak(conn, text, signal) {
   return (await call(conn, '/tts', { method: 'POST', body: { text }, signal })).blob();
 }
+// Page watches. A refusal to create one carries the reason the daemon could not read the page (`err.reason`).
+export async function listWatches(conn) {
+  const data = await (await call(conn, '/watches')).json();
+  return Array.isArray(data?.watches) ? data.watches : [];
+}
+export async function createWatch(conn, body) {
+  return (await (await call(conn, '/watches', { method: 'POST', body })).json()).watch;
+}
+export async function setWatchPaused(conn, id, paused) {
+  return (await (await call(conn, `/watches/${encodeURIComponent(id)}`, { method: 'PATCH', body: { paused } })).json()).watch;
+}
+export const deleteWatch = (conn, id) => call(conn, `/watches/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export async function checkWatch(conn, id) {
+  return (await (await call(conn, `/watches/${encodeURIComponent(id)}/check`, { method: 'POST' })).json()).watch;
+}
+export const postWatchReading = (conn, id, body) => call(conn, `/watches/${encodeURIComponent(id)}/reading`, { method: 'POST', body });
+export const ackWatch = (conn, id, seq) => call(conn, `/watches/${encodeURIComponent(id)}/ack`, { method: 'POST', body: { seq } });
 
 /** Cheap reachability and token probe used by the offscreen document. */
 export async function ping(conn) {

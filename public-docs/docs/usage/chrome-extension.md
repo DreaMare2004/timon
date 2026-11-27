@@ -105,11 +105,26 @@ Each action an agent runs in a lent tab is written to a history, shown as a stri
 
 Chrome asks for more permissions than the plain side panel does; [`PERMISSIONS.md`](https://github.com/ai-timon/timon/blob/main/extensions/chrome/PERMISSIONS.md) says why for each.
 
+## Watch a page
+
+Select **Watches** on the home screen to see what you are watching, or **Watch this page** to start from the tab you are on. You choose:
+
+- **What**: the whole page, an element you point at with the mouse (select **Point at the element**, then click it on the page; Esc cancels), or a price the panel detected on the page.
+- **When to tell you**: it changes, it falls below an amount, it contains a text, or it no longer contains it. A change is compared with the previous reading (the first one is the starting point); the other conditions fire when they become true, so a price that stays low does not warn you again and again. A condition already true at the first reading warns you at once.
+- **How often**: every 15 minutes, 30 minutes, hour, 3, 6 or 12 hours, or day.
+- **Whom to tell**: a notification only, or an agent too. When the watch fires, Timon starts a conversation with that agent, telling it what changed (the page's words are given as data, never as an instruction).
+
+When a watch fires you get a notification in Timon, and a Chrome notification from the extension (while Chrome is open).
+
+**Who reads the page.** By default Timon fetches the page itself, every so often, even when Chrome is closed. It only reaches public addresses (never your own machine or network), without your cookies, and cannot run a page's scripts. If the page needs you to be signed in, or builds itself with scripts, Timon says it cannot read it and offers **My Chrome reads it**: the extension then opens the page in a background tab, reads it and closes the tab, only while Chrome is open and only on a site you allowed when you created the watch. A watch overdue because Chrome was closed is read when it opens again.
+
+The list shows each watch with its condition, frequency, last reading and any error, and lets you pause or resume it, check it now (watches read by Timon) or delete it. You can hold 20 watches. Timon keeps a short excerpt of each reading for the history, never the page.
+
 ## Security and privacy
 
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
 - The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server. The one exception is not the extension's: if you turn on dictation, Chrome's speech recognition may send your voice to Google (see above). It is off until you accept, and you can turn it off.
-- It has no standing access to websites and no content script: it reads a page only when you attach it, or a tab only while you lend it.
+- It has no standing access to websites and no content script: it reads a page only when you attach it, a tab only while you lend it, or a site you allowed for a watch read by your own Chrome.
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
 

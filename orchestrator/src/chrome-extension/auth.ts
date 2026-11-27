@@ -24,7 +24,7 @@ export const CHROME_EXTENSION_PREFIX = '/api/chrome-extension';
 
 /** Express matches routes case-insensitively and ignores a trailing slash: the gate catches every spelling. */
 const PAIR_PATH_RE = /^\/api\/chrome-extension\/pair\/?$/i;
-const TOKEN_PATH_RE = /^\/api\/chrome-extension\/(?:me|projects|agents|conversations|history|messages|stream|voice|tts|tabs\/presence|tabs\/result)\/?$/i;
+const TOKEN_PATH_RE = /^\/api\/chrome-extension\/(?:me|projects|agents|conversations|history|messages|stream|voice|tts|tabs\/presence|tabs\/result|watches(?:\/[0-9a-f-]{36}(?:\/(?:check|history|reading|ack))?)?)\/?$/i;
 
 export function isChromeExtensionTokenPath(path: string): boolean {
   return PAIR_PATH_RE.test(path) || TOKEN_PATH_RE.test(path);
@@ -62,7 +62,7 @@ export function gateChromeExtension(req: Request, res: Response, next: NextFunct
     // A preflight carries no credential: answer only for an origin that could pass the gate.
     if (originId && hostOk && (isPair || extensionIsPaired(originId))) {
       allowOrigin(res, originId);
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
       res.setHeader('Access-Control-Max-Age', '600');
     }

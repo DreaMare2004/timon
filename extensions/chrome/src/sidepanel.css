@@ -306,3 +306,23 @@ select { width: 100%; border: 0; border-radius: 12px; padding: 9px 12px; color: 
 .compare-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compare-text span { font-size: 12px; color: hsl(var(--muted-foreground)); }
 .compare-actions { display: flex; justify-content: flex-end; gap: 6px; }
+/* Watches: the list and the form that starts one. */
+.watch { display: grid; gap: 4px; background: hsl(var(--card)); border-radius: 14px; padding: 10px 12px; }
+.watch.fired { background: hsl(var(--primary) / .12); }
+.watch.paused { opacity: .7; }
+.watch-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.watch-meta, .watch-last { font-size: 12px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.watch-last.bad { color: hsl(var(--destructive)); }
+.watch-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tag { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+.btn.danger { color: hsl(var(--destructive)); }
+.watch-bar { flex: none; display: flex; justify-content: flex-end; padding-top: 8px; }
+.watch-form { gap: 16px; }
+.watch-form .section { gap: 8px; }
+.choice { display: flex; align-items: center; gap: 8px; color: hsl(var(--foreground)); font-size: 13px; font-weight: 450; }
+.choice input { width: auto; flex: none; accent-color: hsl(var(--primary)); }
+.choice.off { opacity: .5; }
+.watch-form .sub { display: grid; gap: 6px; padding-left: 22px; }
+.watch-picked { font-size: 12px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+select { width: 100%; background: hsl(var(--card)); color: hsl(var(--foreground)); border: 0; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 13px; font-weight: 500; }
+select:focus-visible { outline: 2px solid hsl(var(--ring) / .7); outline-offset: 0; }

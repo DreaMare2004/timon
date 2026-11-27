@@ -8,11 +8,13 @@ import { renderSetup } from './views/pairing.js';
 import { renderHome } from './views/home.js';
 import { renderThread } from './views/thread.js';
 import { renderSettings } from './views/settings.js';
+import { renderWatches } from './views/watch.js';
 
 register('pairing', renderSetup);
 register('home', renderHome);
 register('thread', renderThread);
 register('settings', renderSettings);
+register('watches', renderWatches);
 
 window.addEventListener('pagehide', endLend);
 
