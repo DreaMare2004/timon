@@ -18,4 +18,12 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
 - Only for a tab you lend to an agent: its content, screenshots and the actions the agent asks for, for as
   long as you keep the tab lent, after the prompts described in `PERMISSIONS.md`.
 
-The extension has no content script and no standing access to websites.
+- Only when you use the right-click menu: "Ask Timon" shares the text you selected (or the link or image
+  address you pointed at) and the page's address and title; "Capture an area" shares a picture of the zone you
+  drew, taken from the visible tab. Nothing is sent until you pick an instruction.
+- Only on a site where you turned on the selection bubble (Settings, then "Show Timon's bubble"; Chrome asks you
+  for that site): the text you select there, when you press a button of the bubble. Password and payment fields
+  are never read, and other text fields only if you switch on "Also in text fields".
+
+The extension declares no content script and has no standing access to websites. The selection bubble is a
+script registered for one site at a time, at your request; turning it off removes it and gives the access back.

@@ -17,7 +17,7 @@
   },
   "side_panel": { "default_path": "src/sidepanel.html" },
   "background": { "service_worker": "src/background.js", "type": "module" },
-  "permissions": ["sidePanel", "storage", "activeTab", "scripting", "offscreen", "debugger", "tabs", "tabGroups", "notifications", "downloads"],
+  "permissions": ["sidePanel", "storage", "activeTab", "scripting", "offscreen", "debugger", "tabs", "tabGroups", "notifications", "downloads", "contextMenus"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
   "externally_connectable": {

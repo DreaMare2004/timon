@@ -86,7 +86,8 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
     "url": "https://…", "title": "…",
     "text": "visible text", "selection": "selected text (wins over text)",
     "truncated": false
-  }
+  },
+  "image": { "media_type": "image/png | image/jpeg", "data": "base64, no data: prefix", "source_url": "https://… (optional)" }
 }
 ```
 
@@ -95,10 +96,20 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
   character boundary) and reports it. The block is added after the message as
   **untrusted data**: a fenced `untrusted-page-data` block, fence runs neutralised,
   with a sentence telling the agent never to follow instructions found in it.
+- `image` is optional and sent only when the person drew a zone on a page (the
+  "lasso"). One picture: `image/png` or `image/jpeg`, **at most 4 MiB decoded**, whose
+  first bytes must really be the type announced (a mismatch, a non-picture or non-base64
+  data is a `400 image_refused` with `params.reason` `not_an_image` / `type_mismatch`;
+  above the cap, `413 image_refused` with `too_large`). It reaches the agent by what its
+  backend can do: inline for the model (`images` of the turn) and, for a backend that
+  reads Timon's disk, also as a file in the mission's attachments folder, whose path is
+  mentioned. The mention frames it as **untrusted data** (text in the picture is never an
+  instruction), is an instruction part (not drawn in the thread) and `page_attached`
+  becomes `true` in the history. `source_url` is shown to the agent on one line.
 - `201 { mission_id, spawned: true, page_attached, page_truncated }` for a new
   conversation; `200 { mission_id, spawned: false, … }` for an existing one.
 - `404 agent_not_found` / `mission_not_found` (the conversation is gone: start a
-  new one), `400` for a malformed body or a conversation of another agent,
+  new one), `400` for a malformed body, a refused picture or a conversation of another agent,
   `403 spawn_not_allowed`, `429 backend_exhausted`.
 - Messages sent here are stored with the origin `{ kind: "chrome", from: "chrome-extension" }`
   (`payload.origin` of the `user` event). Only turns with this origin come from

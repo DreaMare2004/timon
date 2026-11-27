@@ -198,3 +198,15 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 .who-text .status[data-phase='waiting'] { color: hsl(var(--primary)); }
 .who-text .status[data-phase='error'] { color: hsl(var(--destructive)); }
 @media (prefers-reduced-motion: reduce) { .avatar[data-busy] { animation: none; } .mascot-eyes { transition: none; } }
+
+/* Ask Timon from the context menu, the lasso and the settings of the bubble. */
+.top-actions { display: flex; align-items: center; gap: 2px; }
+.quote { background: hsl(var(--card)); border-radius: 14px; padding: 10px 12px; overflow-wrap: anywhere; max-height: 140px; overflow-y: auto; white-space: pre-wrap; }
+.zone-preview { display: block; max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; background: hsl(var(--card)); justify-self: start; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.setting { display: flex; align-items: flex-start; gap: 12px; background: hsl(var(--card)); border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+.setting input { width: auto; margin-top: 3px; flex: none; accent-color: hsl(var(--primary)); }
+.setting-text { display: grid; gap: 2px; min-width: 0; }
+.setting-label { font-weight: 550; overflow-wrap: anywhere; }
+.setting-hint { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.site-row .label { flex: 1; }
