@@ -11,7 +11,8 @@ import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, remember, forget } from './state.js';
-import { avatar, header, island, notice, renderFailure } from './frame.js';
+import { avatar, liveAvatar, header, island, notice, renderFailure } from './frame.js';
+import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
 
@@ -51,9 +52,30 @@ export function renderThread(agent, agents, conversation, initialText = '') {
     }
   });
   const note = (text) => { thread.append(notice(text, 'error')); scrollDown(); };
-  const { chips: lent, button: lendBtn, ctl } = createLendSection({ agent, thread, note });
+  // What the agent is doing, shown by its mascot and a line under its name: thinking, writing, working, acting in
+  // the lent tab, waiting for the person (an approval card is open), done. `idle` shows nothing.
+  const head = liveAvatar(agent, 'sm', { live: true });
+  const statusLine = el('span', { class: 'status', role: 'status' });
+  let phase = 'idle';
+  let asking = false;
+  let settle = 0;
+  const showPhase = () => {
+    const shown = asking ? 'waiting' : phase;
+    head.setState(phaseState(shown));
+    statusLine.textContent = shown === 'idle' ? '' : t(`phase_${shown}`, agent.name);
+    statusLine.dataset.phase = shown;
+  };
+  const setPhase = (next) => {
+    if (next === phase) return;
+    phase = next;
+    clearTimeout(settle);
+    // The end of a turn shows for a moment, then the agent is at rest again.
+    if (next === 'done' || next === 'error') settle = setTimeout(() => { phase = 'idle'; showPhase(); }, 2600);
+    showPhase();
+  };
+  const { chips: lent, button: lendBtn, ctl } = createLendSection({ agent, thread, note, onAsk: (open) => { asking = open; showPhase(); } });
   if (conversationId) ctl.setMission(conversationId);
-  const empty = el('div', { class: 'empty' }, avatar(agent, 'lg'), el('div', { class: 'title' }, agent.name), el('div', {}, t('emptyThread', agent.name)));
+  const empty = el('div', { class: 'empty' }, liveAvatar(agent, 'lg', { live: true }).node, el('div', { class: 'title' }, agent.name), el('div', {}, t('emptyThread', agent.name)));
   thread.append(empty);
   input.value = initialText;
 
@@ -115,20 +137,25 @@ export function renderThread(agent, agents, conversation, initialText = '') {
       scrollDown();
     };
     state.abort = new AbortController();
+    let failed = true;
+    setPhase('thinking');
     try {
       await api.streamMission(state.conn, conversationId, {
         signal: state.abort.signal,
         since,
-        onDelta: (d, mode) => { live = mode === 'replace' ? d : live + d; paint(); },
+        onDelta: (d, mode) => { live = mode === 'replace' ? d : live + d; paint(); setPhase('writing'); },
+        onPhase: setPhase,
         onCommand: (command) => ctl.onCommand(command),
         onText: (full) => { done = done ? `${done}\n\n${full}` : full; live = ''; paint(); },
       });
+      failed = false;
     } catch (err) {
-      if (err?.name === 'AbortError') return;
+      if (err?.name === 'AbortError') { failed = null; return; }
       if (err?.kind === 'unauthorized') return renderFailure(err);
       if (err?.kind === 'gone') { conversationId = undefined; forget(); return note(t('conversationGone')); }
       note(err?.kind === 'unreachable' ? t('daemonUnreachable') : text ? t('replyFailed') : t('sendFailed'));
     } finally {
+      if (failed !== null) setPhase(failed ? 'error' : text ? 'done' : 'idle');
       ctl.endTurn();
       reply.msg.classList.remove('streaming');
       if (!text) reply.turn.remove();
@@ -201,7 +228,7 @@ export function renderThread(agent, agents, conversation, initialText = '') {
   } }, icon('history'), pastLabel);
   const fresh = el('button', { type: 'button', class: 'btn ghost small', id: 'new-conversation', onclick: () => { forget(); go('thread', agent, agents); } }, icon('plus'), t('newConversation'));
   show(
-    header(el('div', { class: 'who' }, back, avatar(agent, 'sm'), el('h1', { class: 'name' }, agent.name))),
+    header(el('div', { class: 'who' }, back, head.node, el('div', { class: 'who-text' }, el('h1', { class: 'name' }, agent.name), statusLine))),
     island(el('div', { class: 'subbar' }, fresh, pastBtn), past, thread, form),
   );
   input.focus();

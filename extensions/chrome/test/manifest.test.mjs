@@ -36,6 +36,7 @@ test('referenced files exist and locales define every message used', () => {
   for (const f of ['src/sidepanel.js', ...views, 'src/lend/controller.js']) {
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/(?:t|getMessage)\('(\w+)'/g)) used.add(m[1]);
   }
+  for (const r of ['thinking', 'writing', 'working', 'acting', 'waiting', 'done', 'error']) used.add(`phase_${r}`);
   for (const r of ['site', 'oauth', 'sensitiveField', 'closedContext', 'download']) used.add(`approve_${r}`);
   for (const k of used) assert.ok(en[k], `missing message ${k}`);
 });

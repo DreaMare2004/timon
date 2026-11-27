@@ -7,12 +7,14 @@ import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el } from './dom.js';
 import { state } from './state.js';
+import { haloMascotData } from '../mascot/draw.js';
+import { mascotLookOf } from '../mascot/look.js';
 
 /**
- * Builds the lend controls of a thread: the chips of what is lent, the button, and the controller
+ * Builds the lend controls of a thread (`onAsk(open)` tells when an approval card opens or closes): the chips of what is lent, the button, and the controller
  * (which is also registered in `state.lendCtl` so leaving the view ends the lend).
  */
-export function createLendSection({ agent, thread, note }) {
+export function createLendSection({ agent, thread, note, onAsk }) {
   const chips = el('div', { class: 'chips', hidden: '' });
   chips.hidden = true;
   const button = el('button', { type: 'button', class: 'btn tool', id: 'lend' }, icon('tab'), t('lendTab'));
@@ -20,6 +22,8 @@ export function createLendSection({ agent, thread, note }) {
     agent: agent.name,
     api: { presence: (body) => api.postPresence(state.conn, body), result: (body) => api.postResult(state.conn, body) },
     ui: { ask: askApproval, changed: paint },
+    // The agent's small mascot, drawn in the halo of the lent tab near where it acts.
+    mascot: haloMascotData(mascotLookOf(agent)) ?? undefined,
   }));
   function paint() {
     const rows = ctl.ids().map((id) => {
@@ -35,7 +39,7 @@ export function createLendSection({ agent, thread, note }) {
   // The card the person answers: once (this turn), always (this site), or no. Silence is a refusal (policy.js).
   function askApproval(site, reason, { always }) {
     return new Promise((resolve) => {
-      const done = (answer) => { card.remove(); resolve(answer); };
+      const done = (answer) => { card.remove(); onAsk?.(false); resolve(answer); };
       const card = el('div', { class: 'approval', role: 'alertdialog' },
         el('div', { class: 'ask' }, icon('shield'), el('div', {}, t(`approve_${reason}`, agent.name, new URL(site).host))),
         el('div', { class: 'actions' },
@@ -43,6 +47,7 @@ export function createLendSection({ agent, thread, note }) {
           ...(always ? [el('button', { type: 'button', class: 'btn small', onclick: () => done('always') }, t('allowAlways'))] : []),
           el('button', { type: 'button', class: 'btn ghost small', onclick: () => done('deny') }, t('deny'))));
       thread.append(card);
+      onAsk?.(true);
       thread.scrollTop = thread.scrollHeight;
     });
   }

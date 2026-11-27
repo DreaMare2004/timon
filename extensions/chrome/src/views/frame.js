@@ -6,11 +6,28 @@ import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
-import { state, endLend, forget } from './state.js';
+import { state, endLend, forget, trackMascot } from './state.js';
+import { createMascot } from '../mascot/draw.js';
+import { mascotLookOf } from '../mascot/look.js';
 
-// The agent's head, as in the app: its picture, else its emoji, else its initial, on a disc of its colour.
-export function avatar(agent, size = '') {
+// The agent's head, as in the app: its mascot (skull, fur, eyes, tool of its `look`), else its picture, its emoji,
+// its initial, on a disc of its colour. `live` makes the mascot move with what the agent does (setState).
+const SIZES = { '': 36, sm: 28, lg: 72 };
+export function liveAvatar(agent, size = '', { live = false, state = null } = {}) {
   const cls = `avatar${size ? ` ${size}` : ''}`;
+  const look = mascotLookOf(agent);
+  if (look) {
+    const m = createMascot({ look, size: SIZES[size] ?? 36, live, state, label: null });
+    if (live) trackMascot(m);
+    return { node: el('span', { class: `${cls} mascot-head`, 'aria-hidden': 'true' }, m.node), setState: (s) => m.setState(s) };
+  }
+  const node = plainAvatar(agent, cls);
+  // No mascot to move: a soft ring says the agent is busy.
+  return { node, setState: (s) => { node.toggleAttribute('data-busy', s !== null && s !== 'idle' && s !== 'sleeping'); } };
+}
+export const avatar = (agent, size = '') => liveAvatar(agent, size).node;
+
+function plainAvatar(agent, cls) {
   const color = safeColor(agent.color);
   const tint = (node) => { if (color) node.style.setProperty('--agent', color); return node; };
   if (agent.iconUrl && state.conn) {

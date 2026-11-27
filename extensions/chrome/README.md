@@ -11,8 +11,13 @@ Location is provisional, pending the maintainers' answer on issue #202.
   from the Timon web app (`onMessageExternal`, loopback origins only).
 - `src/offscreen.*`: keeps a link to the daemon while the panel is closed.
 - `src/theme.css`: the Timon theme tokens (a copy of `plugins/theme-timon`, dark first, light under `prefers-color-scheme`); `fonts/`: Inter, with its licence. `src/markdown.js`: a safe Markdown subset parsed to data and drawn as DOM nodes; `src/icons.js`: SVG icons built as nodes. Nothing in the panel writes markup (no `innerHTML`).
+- `src/mascot/`: the agents' mascots, drawn as SVG nodes without React or a dependency, from the same data as the app (`skulls.js` and `accessories.js` are copies to refresh when the app's `mascot-2d-data.ts` / `mascot-accessories.tsx` change; `geometry.js`, `states.js`, `look.js` and `motion.js` are small ports). `draw.js` builds a mascot (`createMascot`), `motion.js` gives it its life (expression changes, blinks, gaze, hops with Web Animations and timers, never started under `prefers-reduced-motion`), `look.js` checks the daemon's `look` field by field and picks which head an agent shows (its pick, else picture, mascot, emoji, initial: the app's order).
 - `e2e/capture-views.mjs`: screenshots of every view, light and dark, from a fixture (no daemon), at a given panel width.
 - `src/sidepanel.*`: the entry point only; it registers the views and opens the right one. Home content: `home.js` holds the pure helpers (grouping, search, dates).
+
+## What the mascot shows
+
+The thread header carries the agent's mascot and a status line. The phase comes from the conversation stream (`sse.js: phaseOfFrame`, plus the lend commands, which mean "acting in the tab"): thinking, writing, working (a tool runs), acting, waiting (a question tool, or an approval card open), done and error, which settle back to rest after 2.6 s. `states.js` maps each phase to a mascot state. On the lent tab, the halo draws the agent's small mascot (`lend/page-scripts.js: haloFn`, rebuilt node by node from data through a tag allowlist) and moves it next to the element the agent clicks or types in.
 
 ## Architecture of the panel
 

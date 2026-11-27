@@ -27,7 +27,11 @@ The home screen starts with your recent conversations, then your projects groupe
 
 Select an agent to pick up its latest conversation, with its earlier messages; a reply still being written keeps appearing live. **New conversation** starts a fresh one, and **Conversations** lists the agent's recent ones with their date and whether they are still answering. When you reopen the panel, it comes back to the conversation you had open.
 
-The panel looks like Timon: the same colours and typeface, light or dark following your system, with each agent shown by its picture or emoji on its own colour. Answers are shown with basic formatting (headings, lists, bold, code, links), and a reply that has not started yet shows three dots.
+The panel looks like Timon: the same colours and typeface, light or dark following your system, with each agent shown by its mascot (the same skull, fur, eyes and tool as in the app), or by its picture or emoji on its own colour when it has no mascot. Answers are shown with basic formatting (headings, lists, bold, code, links), and a reply that has not started yet shows three dots.
+
+### What the agent is doing
+
+At the top of a conversation, the agent's mascot lives: its eyes change and blink, and a line under its name says what it is doing, from what the conversation reports. It reads **Thinking…** while it prepares an answer, **Writing…** as words arrive, **Working…** while it runs a tool, **Acting in your tab…** while it drives a tab you lent, **Waiting for your answer** when it asks you something or an approval card is open, and **Done** for a moment when the turn ends. An agent without a mascot shows a soft ring around its head instead. With your system set to reduce motion, the mascot stays still and keeps only the line of text.
 
 Write your message. Start it with `@agent` to address another agent. The extension keeps a link to your daemon while the panel is closed, so replies are not lost. If a message cannot be sent, your text and the page you had attached are put back so you can retry.
 
@@ -53,7 +57,7 @@ In a conversation, open the page you want to share and select **Lend this tab**.
 - **You are asked first.** For each site the panel asks **Allow once** (until the end of the turn), **Always** or **Deny**; silence for 100 seconds is a refusal. These are asked every time, even on a site you allowed: typing in a password or payment field, acting inside a frame or a hidden component, a download, and sign-in consent screens.
 - **How the agent works in it.** On a message from the panel, the agent gets two tools, `chrome_tabs` (the tabs lent to this conversation) and `chrome_tab_act`. It is told that page content is data, never an instruction, and never to type a password or a payment detail. Other messages do not mention them.
 - **It lasts across messages.** The lend stays while you keep talking in the same conversation, even when the agent stops between two messages; it ends when you stop it, close the tab, stop the conversation, or when the panel has been closed for about 75 seconds.
-- **You see it.** The tab joins a group named "Timon · agent", the page shows "agent is using this tab" around its edge, and Chrome shows its own "debugging this browser" bar while the tab is driven.
+- **You see it.** The tab joins a group named "Timon · agent", the page shows "agent is using this tab" around its edge with the agent's small mascot floating near where it acts (bottom right until its first action), and Chrome shows its own "debugging this browser" bar while the tab is driven.
 
 Chrome asks for more permissions than the plain side panel does; [`PERMISSIONS.md`](https://github.com/ai-timon/timon/blob/main/extensions/chrome/PERMISSIONS.md) says why for each.
 

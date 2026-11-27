@@ -17,3 +17,11 @@ export function endLend() {
   state.lendCtl = null;
   ctl?.end().catch(() => {});
 }
+
+// The live mascots of the view on screen: their timers stop when the view is replaced.
+const mascots = new Set();
+export const trackMascot = (m) => { mascots.add(m); return m; };
+export function releaseMascots() {
+  for (const m of mascots) m.dispose();
+  mascots.clear();
+}

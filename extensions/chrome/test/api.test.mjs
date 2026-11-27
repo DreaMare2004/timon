@@ -21,11 +21,11 @@ test('sends the bearer token to the extension route', async () => {
 test('agents are grouped under their project, from the two real routes', () => {
   const groups = groupAgents(
     [{ slug: 'p1', name: 'Project one', color: '#fff' }, { slug: 'p2', name: 'Empty', color: '#000' }],
-    [{ name: 'ada', project: 'p1', role: 'coder', emoji: '🤖', color: null, icon_url: '/api/uploads/a.png' }, { name: 'solo', project: null }, { name: 'lost', project: 'unlisted' }],
+    [{ name: 'ada', project: 'p1', role: 'coder', emoji: '🤖', color: null, icon_url: '/api/uploads/a.png', look: { shape: 'hex', color: '#3fa9ff', eyes: 'happy', acc: 'quill' }, avatar: 'mascot' }, { name: 'solo', project: null }, { name: 'lost', project: 'unlisted' }],
   );
   assert.deepEqual(groups, [
-    { id: 'p1', name: 'Project one', workspace: null, agents: [{ name: 'ada', emoji: '🤖', color: null, iconUrl: '/api/uploads/a.png' }] },
-    { id: '', name: '', workspace: null, agents: [{ name: 'solo', emoji: null, color: null, iconUrl: null }, { name: 'lost', emoji: null, color: null, iconUrl: null }] },
+    { id: 'p1', name: 'Project one', workspace: null, agents: [{ name: 'ada', emoji: '🤖', color: null, iconUrl: '/api/uploads/a.png', role: 'coder', look: { shape: 'hex', color: '#3fa9ff', eyes: 'happy', acc: 'quill' }, avatar: 'mascot' }] },
+    { id: '', name: '', workspace: null, agents: [{ name: 'solo', emoji: null, color: null, iconUrl: null, role: null, look: null, avatar: null }, { name: 'lost', emoji: null, color: null, iconUrl: null, role: null, look: null, avatar: null }] },
   ]);
 });
 
@@ -137,6 +137,18 @@ test('streamMission hands lend commands to onCommand and keeps them out of the t
   } finally { globalThis.fetch = original; }
   assert.equal(commands[0].action, 'snapshot');
   assert.deepEqual(texts, []);
+});
+
+test('streamMission reports what the agent is doing: a lend command is acting in the tab', async () => {
+  const phases = [];
+  const frames = [
+    { event: 'message', data: JSON.stringify({ kind: 'event', type: 'assistant', timestamp: 9, payload: { message: { content: [{ type: 'tool_use', name: 'Bash' }] } } }) },
+    { event: 'client-browser-command', data: JSON.stringify({ id: 'c1', tab: 4, action: 'click', args: {}, deadline: 9 }) },
+    { event: 'message', data: JSON.stringify({ kind: 'event_delta', type: 'assistant_delta', payload: { text: 'ok' } }) },
+    { event: 'turn_complete', data: JSON.stringify({ kind: 'turn_complete', outcome: 'completed' }) },
+  ].map((f) => `event: ${f.event}\ndata: ${f.data}\n\n`).join('');
+  await withFetch(async () => new Response(frames, { status: 200 }), () => streamMission(conn, 'm', { since: 0, onPhase: (p) => phases.push(p) }));
+  assert.deepEqual(phases, ['working', 'acting', 'writing']);
 });
 
 test('a failed send carries the daemon reason, truncated, and a known code maps to a label', async () => {

@@ -10,7 +10,7 @@
 //   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
 // Authenticated calls send "Authorization: Bearer <token>".
 
-import { createSseParser, interpretStreamEvent } from './sse.js';
+import { createSseParser, interpretStreamEvent, phaseOfFrame } from './sse.js';
 
 const BASE = '/api/chrome-extension';
 
@@ -100,7 +100,7 @@ export async function listAgents(conn) {
 const validWorkspace = (w) => (w && typeof w.slug === 'string' && w.slug ? { slug: w.slug, name: String(w.name || w.slug), color: w.color ?? null } : null);
 
 export function groupAgents(projects, agents) {
-  const shape = (a) => ({ name: a.name, emoji: a.emoji ?? null, color: a.color ?? null, iconUrl: a.icon_url ?? null });
+  const shape = (a) => ({ name: a.name, emoji: a.emoji ?? null, color: a.color ?? null, iconUrl: a.icon_url ?? null, role: a.role ?? null, look: a.look ?? null, avatar: a.avatar ?? null });
   const known = new Set(projects.map((p) => p.slug));
   const groups = projects.map((p) => ({ id: p.slug, name: p.name, workspace: validWorkspace(p.workspace), agents: agents.filter((a) => a.project === p.slug).map(shape) }));
   // An agent of no project (or of one this token cannot list) still has to be reachable.
@@ -147,9 +147,10 @@ export async function sendMessage(conn, { agent, text, conversation, pageContext
 
 /**
  * Streams a conversation's reply; resolves when the turn ends, rejects on error.
- * Callbacks: onDelta(text, mode) for live fragments, onText(text) for a complete block.
+ * Callbacks: onDelta(text, mode) for live fragments, onText(text) for a complete block,
+ * onPhase(phase) for what the agent is doing (see sse.js phaseOfFrame; 'acting' when it drives the lent tab).
  */
-export async function streamMission(conn, mission, { onDelta, onText, onCommand, signal, since = Date.now() }) {
+export async function streamMission(conn, mission, { onDelta, onText, onCommand, onPhase, signal, since = Date.now() }) {
   const res = await call(conn, `/stream?mission=${encodeURIComponent(mission)}`, { signal });
   const decoder = new TextDecoder();
   let finished = false;
@@ -157,10 +158,12 @@ export async function streamMission(conn, mission, { onDelta, onText, onCommand,
   const parser = createSseParser((evt) => {
     if (evt.event === 'client-browser-command') {
       // A command for a tab the person lent: handled apart from the answer, never touching the thread.
-      try { onCommand?.(JSON.parse(evt.data)); } catch { /* a malformed frame is dropped */ }
+      try { onCommand?.(JSON.parse(evt.data)); onPhase?.('acting'); } catch { /* a malformed frame is dropped */ }
       return;
     }
     if (finished || failure) return; // the rest of the chunk belongs to what comes after the turn
+    const phase = phaseOfFrame(evt, since);
+    if (phase) onPhase?.(phase);
     const action = interpretStreamEvent(evt, since);
     if (action.kind === 'delta') onDelta?.(action.text, action.mode);
     else if (action.kind === 'assistant') onText?.(action.text);

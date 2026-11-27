@@ -88,10 +88,10 @@ const FIXTURE = `(() => {
     { slug: 'misc', name: 'Notes', color: '#b494e0', workspace: null },
   ];
   const agents = [
-    { name: 'Tim', project: 'timon', emoji: '\\u{1F9AB}', color: '#f0a48f', icon_url: null },
-    { name: 'Coder', project: 'timon', emoji: '\\u{1F4BB}', color: '#7aa7e0', icon_url: null },
-    { name: 'Reviewer', project: 'timon', emoji: null, color: '#b494e0', icon_url: null },
-    { name: 'Writer', project: 'site', emoji: '\\u270D\\uFE0F', color: '#e0b15f', icon_url: null },
+    { name: 'Tim', project: 'timon', emoji: '\\u{1F9AB}', color: '#f0a48f', icon_url: null, role: 'main', look: { shape: 'squircle', color: '#7a4f35', eyes: 'pill', acc: 'baton' }, avatar: 'mascot' },
+    { name: 'Coder', project: 'timon', emoji: '\\u{1F4BB}', color: '#7aa7e0', icon_url: null, role: 'coder', look: { shape: 'tri', color: '#7ed957', eyes: 'code', acc: 'coffee' }, avatar: 'mascot' },
+    { name: 'Reviewer', project: 'timon', emoji: null, color: '#b494e0', icon_url: null, role: 'reviewer', look: { shape: 'gem', color: '#a35bff', eyes: 'squint', acc: 'pen' } },
+    { name: 'Writer', project: 'site', emoji: '\\u270D\\uFE0F', color: '#e0b15f', icon_url: null, look: { shape: 'cloud', color: '#ff8a2a', eyes: 'happy', acc: 'quill' }, avatar: 'mascot' },
     { name: 'Designer', project: 'site', emoji: null, color: '#5fc2b8', icon_url: '/icon.svg' },
     { name: 'Watcher', project: 'ops', emoji: '\\u{1F440}', color: '#7dd28a', icon_url: null },
     { name: 'Scribe', project: 'misc', emoji: '\\u{1F4DD}', color: null, icon_url: null },
@@ -135,6 +135,11 @@ const FIXTURE = `(() => {
       return json({ mission_id: 'live-1', spawned: true, page_attached: true, page_truncated: false }, 201);
     }
     if (path.startsWith('/stream')) {
+      // Per scenario: what the agent is doing while the panel watches (the mascot and the status line follow it).
+      const at = Date.now() + 5000;
+      const tool = (name) => ({ kind: 'event', type: 'assistant', timestamp: at, payload: { message: { content: [{ type: 'tool_use', name }] } } });
+      const phases = { working: [tool('Bash')], waiting: [tool('mcp__timon_ask__question')], done: [{ kind: 'event_delta', type: 'assistant_delta', payload: { text: 'All done.', mode: 'append' } }, { kind: 'event', type: 'assistant', timestamp: at, payload: { message: { content: [{ type: 'text', text: 'All done.' }] } } }, { kind: 'turn_complete', outcome: 'completed' }] };
+      if (scn.phase && phases[scn.phase]) return sse(phases[scn.phase], true);
       const frames = scn.quiet ? [] : [{ kind: 'event_delta', type: 'assistant_delta', payload: { text: 'Looking at the page now. The release plan has ', mode: 'append' } }];
       if (scn.command) frames.push({ event: 'client-browser-command', data: { id: 'cmd1', tab: window.__lentTab, action: 'scroll', args: {}, deadline: Date.now() + 600000 } });
       return sse(frames, true);
@@ -264,6 +269,14 @@ try {
   await v.panel.send("Page.bringToFront");
   await sleep(300);
   await both(v.panel, "11-composer-page-and-lent-tab");
+  // The lent tab itself: the halo carries the agent's small mascot.
+  {
+    const lentPage = await attach(pageTab.webSocketDebuggerUrl);
+    await lentPage.send("Emulation.setDeviceMetricsOverride", { width: 640, height: 420, deviceScaleFactor: 2, mobile: false });
+    await sleep(800);
+    const { data } = await lentPage.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(out, `${label}-11b-lent-tab-halo.png`), Buffer.from(data, "base64"));
+  }
   const tabId = await v.panel.eval("chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url.startsWith('http://127.0.0.1') && t.title.startsWith('Release'))?.id)");
   await v.panel.eval(`window.__lentTab = ${tabId};
     const box = document.querySelector('textarea'); box.value = 'What is on this page?';
@@ -295,6 +308,19 @@ try {
   await sleep(300);
   await both(v.panel, "14-thread-agent-has-not-answered-yet");
   await close(v.target);
+
+  // 8. what the agent is doing, shown by its mascot: thinking, working, acting in the lent tab, waiting, done
+  for (const [name, scenario] of [["15-mascot-thinking", { quiet: true }], ["16-mascot-working", { phase: "working" }], ["17-mascot-waiting", { phase: "waiting" }], ["18-mascot-done", { phase: "done" }]]) {
+    v = await open(scenario);
+    await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+    await clickText(v.panel, "button.row", "Coder");
+    await until("the history", () => v.panel.eval("document.querySelectorAll('.msg').length >= 4"));
+    await v.panel.eval("const b = document.querySelector('textarea'); b.value = 'Go'; document.querySelector('form.composer').requestSubmit()");
+    await until("the status", () => v.panel.eval("!!document.querySelector('.status[data-phase]:not([data-phase=idle])')"));
+    await sleep(700);
+    await both(v.panel, name);
+    await close(v.target);
+  }
 
   console.log(`captured into ${out} (${label}, ${width}px)`);
   console.log(overflow.length ? `overflow:\n  ${overflow.join("\n  ")}` : "no view overflows sideways");
