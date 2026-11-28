@@ -35,7 +35,8 @@ field before it reads anything, and refuses a selection that sweeps over one), a
 It holds no token: it asks the background script, which refuses any sender that is not a site the bubble is on for.
 
 ## `offscreen`
-Keeps the link to the local daemon alive while the panel is closed.
+Keeps the link to the local daemon alive while the panel is closed: it holds the control stream that tells the
+extension a question or an authorization is waiting, so the toolbar badge and the notification stay true.
 
 ## `debugger`
 Drives a tab the person lent to an agent (Chrome DevTools Protocol 1.3): reads it, clicks, types, takes a
@@ -55,9 +56,10 @@ Puts a lent tab in a group named "Timon · <agent>", so the person sees at a gla
 reach. Without it the lend still works, without the group.
 
 ## `notifications`
-Brings the person back when an agent needs an answer (an approval card) while the panel is hidden. Without it
-the card waits in the panel, and silence is a refusal after 100 s. Also shows a page watch that fired ("the price fell
-below 100"); without it the alert still reaches Timon's notification centre and the panel's list.
+Brings the person back when an agent needs an answer (an approval card, a question, a permission) while the panel
+is hidden; a click opens the control room. Without it the card waits in the panel (and in the badge), and silence
+is a refusal after 100 s on a lent-tab approval. Also shows a page watch that fired ("the price fell below 100");
+without it the alert still reaches Timon's notification centre and the panel's list.
 
 ## `downloads`
 A download started right after an agent's action is paused and always asked about; it is resumed or cancelled

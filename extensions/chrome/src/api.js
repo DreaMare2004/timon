@@ -11,6 +11,10 @@
 //   GET  /api/chrome-extension/voice                                       -> { tts: boolean }   (can this install read aloud?)
 //   POST /api/chrome-extension/tts            { text }                     -> audio/wav          (text <= 1000 characters)
 //   GET/POST /api/chrome-extension/watches, PATCH/DELETE …/watches/:id, POST …/watches/:id/{check,reading,ack}, GET …/watches/:id/history  (page watches)
+//   GET  /api/chrome-extension/control                                     -> { missions, tasks, notifications }  (the person's own)
+//   GET  /api/chrome-extension/pending                                     -> { cards: [{ id, kind, agent, mission_id, … }] }  (questions, permissions, commands waiting for the person)
+//   POST /api/chrome-extension/pending/<id>/answer { decision: 'allow'|'deny', answers? }  (answers: only the person's own cards)
+//   GET  /api/chrome-extension/control/stream                              (SSE: `changed` = read again, no content)
 // Authenticated calls send "Authorization: Bearer <token>".
 
 import { createSseParser, interpretStreamEvent, phaseOfFrame } from './sse.js';
@@ -182,6 +186,30 @@ export async function streamMission(conn, mission, { onDelta, onText, onCommand,
     if (finished || failure) break;
   }
   if (failure) throw failure;
+}
+
+/** The person's control room: { missions, tasks, notifications }. */
+export async function getControl(conn) {
+  const data = await (await call(conn, '/control')).json();
+  const list = (v) => (Array.isArray(v) ? v : []);
+  return { missions: list(data?.missions), tasks: list(data?.tasks), notifications: list(data?.notifications) };
+}
+
+/** The cards waiting for the person: questions, tool permissions, commands. */
+export async function getPending(conn) {
+  const data = await (await call(conn, '/pending')).json();
+  return Array.isArray(data?.cards) ? data.cards : [];
+}
+
+/** Answers one card: `decision` 'allow' or 'deny', and `answers` (keyed by question text) for a question. */
+export const answerCard = (conn, id, body) => call(conn, `/pending/${encodeURIComponent(id)}/answer`, { method: 'POST', body });
+
+/** Keeps the hint stream open and calls `onChanged` each time something concerning the person changed; resolves when the stream ends. */
+export async function streamControl(conn, { onChanged, signal }) {
+  const res = await call(conn, '/control/stream', { signal });
+  const decoder = new TextDecoder();
+  const parser = createSseParser((evt) => { if (evt.event === 'changed') onChanged(); });
+  for await (const chunk of res.body) parser.push(decoder.decode(chunk, { stream: true }));
 }
 
 export const postPresence = (conn, body) => call(conn, '/tabs/presence', { method: 'POST', body });

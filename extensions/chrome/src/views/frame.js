@@ -4,6 +4,7 @@ import * as api from '../api.js';
 import { safeColor } from '../home.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
+import { badgeText } from '../control.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget, trackMascot } from './state.js';
@@ -55,7 +56,21 @@ export const brand = () => el('div', { class: 'brand' }, el('img', { class: 'log
 export function header(left) {
   const out = el('button', { class: 'icon-btn', type: 'button', title: t('disconnect'), 'aria-label': t('disconnect'), onclick: signOut }, icon('logout'));
   const settings = el('button', { class: 'icon-btn', type: 'button', title: t('settingsOpen'), 'aria-label': t('settingsOpen'), onclick: () => go('ask-settings') }, icon('settings'));
-  return el('header', { class: 'topbar' }, left ?? brand(), el('div', { class: 'top-actions' }, settings, out));
+  const tools = el('div', { class: 'topbar-tools' }, ...(state.conn ? [controlButton()] : []), settings, out);
+  return el('header', { class: 'topbar' }, left ?? brand(), tools);
+}
+// The control room's button: its badge counts the cards waiting for an answer, and follows them (`setPending`).
+const badges = new Set();
+function controlButton() {
+  const badge = el('span', { class: 'badge' });
+  badges.add(badge);
+  paintBadge(badge);
+  return el('button', { class: 'icon-btn control-btn', type: 'button', title: t('controlRoom'), 'aria-label': t('controlRoom'), onclick: () => go('control') }, icon('gauge'), badge);
+}
+const paintBadge = (badge) => { badge.textContent = badgeText(state.pending); badge.hidden = state.pending <= 0; };
+export function setPending(count) {
+  state.pending = count;
+  for (const badge of badges) badge.isConnected ? paintBadge(badge) : badges.delete(badge);
 }
 export const island = (...nodes) => el('div', { class: 'island' }, ...nodes);
 export const notice = (text, kind = '') => el('div', { class: `notice${kind ? ` ${kind}` : ''}` }, ...(kind === 'error' ? [icon('alert')] : []), el('div', {}, text));

@@ -2,8 +2,8 @@
 import { loadConnection, CONNECTION_KEY } from './config.js';
 import * as api from './api.js';
 import { register, go } from './views/router.js';
-import { state, endLend, LAST_KEY } from './views/state.js';
-import { renderFailure } from './views/frame.js';
+import { state, endLend, LAST_KEY, CARDS_KEY, OPEN_CONTROL_KEY } from './views/state.js';
+import { renderFailure, setPending } from './views/frame.js';
 import { renderSetup } from './views/pairing.js';
 import { renderHome } from './views/home.js';
 import { renderThread } from './views/thread.js';
@@ -12,6 +12,7 @@ import { renderAskSettings } from './views/ask-settings.js';
 import { renderWatches } from './views/watch.js';
 import { openPending } from './views/ask.js';
 import { loadPending, PENDING_KEY } from './ask/store.js';
+import { renderControl } from './views/control.js';
 
 register('pairing', renderSetup);
 register('home', renderHome);
@@ -19,8 +20,11 @@ register('thread', renderThread);
 register('settings', renderSettings);
 register('ask-settings', renderAskSettings);
 register('watches', renderWatches);
+register('control', renderControl);
 
 window.addEventListener('pagehide', endLend);
+// The service worker knows when the panel is open: it sends no notification to someone who is looking.
+chrome.runtime.connect({ name: 'panel' });
 
 async function start() {
   state.conn = await loadConnection();
@@ -30,6 +34,13 @@ async function start() {
   // A question the person just asked from the context menu, the bubble or the lasso comes first.
   const pending = await loadPending();
   if (pending) return openPending(pending);
+  const wanted = await chrome.storage.session.get([OPEN_CONTROL_KEY, CARDS_KEY]).catch(() => ({}));
+  setPending(wanted[CARDS_KEY]?.count ?? 0);
+  // A notification was clicked: the card it announced is in the control room.
+  if (wanted[OPEN_CONTROL_KEY]) {
+    chrome.storage.session.remove(OPEN_CONTROL_KEY).catch(() => {});
+    return go('control');
+  }
   // Back to the conversation that was open when the panel closed.
   const last = (await chrome.storage.session.get(LAST_KEY).catch(() => ({})))[LAST_KEY];
   if (last?.agent && last?.id) {
@@ -49,7 +60,13 @@ async function start() {
 
 // A request that arrives while the panel is open (a second menu click, a captured zone).
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'session' && changes[PENDING_KEY]?.newValue && state.conn) openPending(changes[PENDING_KEY].newValue);
+  if (area !== 'session') return;
+  if (changes[PENDING_KEY]?.newValue && state.conn) openPending(changes[PENDING_KEY].newValue);
+  if (changes[CARDS_KEY]) setPending(changes[CARDS_KEY].newValue?.count ?? 0);
+  if (changes[OPEN_CONTROL_KEY]?.newValue && state.conn) {
+    chrome.storage.session.remove(OPEN_CONTROL_KEY).catch(() => {});
+    go('control');
+  }
 });
 
 // A pairing received from the web app while the panel is open.

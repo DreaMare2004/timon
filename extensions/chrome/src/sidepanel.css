@@ -337,3 +337,33 @@ select:focus-visible { outline: 2px solid hsl(var(--ring) / .7); outline-offset:
 .setting-label { font-weight: 550; overflow-wrap: anywhere; }
 .setting-hint { font-size: 12px; color: hsl(var(--muted-foreground)); }
 .site-row .label { flex: 1; }
+/* Control room: the button and its badge, the waiting cards, the running missions, the Kanban and the notifications. */
+.topbar-tools { display: flex; align-items: center; gap: 2px; }
+.control-btn { position: relative; }
+.badge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center; font-size: 10px; font-weight: 700; line-height: 1; background: hsl(var(--destructive)); color: hsl(var(--destructive-foreground)); }
+.badge[hidden] { display: none; }
+.control { display: grid; gap: 18px; align-content: start; }
+.subhead { font-size: 12px; font-weight: 600; color: hsl(var(--muted-foreground)); padding: 4px 4px 0; }
+.row.static { cursor: default; }
+.row.static:hover { background: hsl(var(--card)); }
+.row.task.blocked { background: hsl(var(--destructive) / .10); }
+.row.news.alert { background: hsl(var(--destructive) / .10); }
+.conv-meta.reason { white-space: normal; overflow-wrap: anywhere; }
+.card.ask { display: grid; gap: 10px; background: hsl(var(--card)); border-radius: 16px; padding: 12px; box-shadow: 0 0 0 2px hsl(var(--primary) / .35); }
+.card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.card-who { display: grid; min-width: 0; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.card-who strong { color: hsl(var(--foreground)); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-message, .card-detail { margin: 0; overflow-wrap: anywhere; }
+.card-detail { background: hsl(var(--muted)); border-radius: 10px; padding: 8px 10px; font-size: 12px; max-height: 8em; overflow: auto; }
+.card-error { background: hsl(var(--destructive) / .12); color: hsl(var(--destructive)); border-radius: 10px; padding: 6px 10px; font-size: 12px; }
+.card-error[hidden] { display: none; }
+.card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ask-q { display: grid; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.ask-q legend { font-weight: 600; padding: 0 0 6px; overflow-wrap: anywhere; }
+.opts { display: grid; gap: 6px; }
+.opt { display: grid; gap: 2px; text-align: left; padding: 8px 12px; border-radius: 12px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.opt:hover { background: hsl(var(--surface-4) / .75); }
+.opt[aria-pressed="true"] { background: hsl(var(--primary) / .18); box-shadow: 0 0 0 2px hsl(var(--primary) / .6); }
+.opt-label { font-weight: 550; }
+.opt-desc { font-size: 12px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.ask-text { width: 100%; min-height: 34px; padding: 0 12px; border-radius: 12px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }

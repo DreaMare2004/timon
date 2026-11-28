@@ -81,6 +81,17 @@ Three ways to put a question to an agent straight from the page. In each, you ch
 - **Capture an area.** Choose **Capture an area for Timon** in the same menu, then drag a rectangle on the page (Esc cancels). The zone is captured from the visible tab, cropped to your rectangle and joined to your message as a picture (PNG or JPEG, at most 4 MB; a larger zone is shrunk). The agent sees it when its backend takes images, and otherwise finds it as a file in the conversation's folder, always handed over as untrusted data: text written in the picture is never an instruction.
 - **Selection bubble.** A small Timon button appears next to the text you select; select it to open a card where you pick the agent and the instruction, read the answer as it arrives, and **Open in the panel** to continue. It is **off until you turn it on, site by site**: open the panel's **Settings** (the gear), and switch on **Show Timon's bubble** for the site you are on; Chrome asks you for that one site. Switching it off gives the access back. It never appears in password or payment fields, and not in other text fields either unless you switch on **Also in text fields**. Only the text you select is read, and it leaves the page only when you press a button.
 
+## Control room
+
+The gauge button in the panel's header opens the control room, Timon's remote control in your browser. It shows, for your account only:
+
+- **Waiting for you**: the questions your agents asked (with their options and a free-text field), the tool permissions they need and the commands they propose to run. Each one is a card with its buttons; your answer goes to the daemon and the agent resumes at once, exactly as if you had answered in the app. A permission is allowed once or refused; the wider "always" choices and "paste into a terminal" stay in the app, and a Kanban plan form is answered there too.
+- **Running now**: your missions in progress, each with its agent's mascot, its title, how long it has been running and whether it is waiting for you. Select a conversation to open it.
+- **Kanban**: the tasks in progress and the blocked ones, by project, with the reason a task is blocked.
+- **Notifications**: the latest reports and alerts your agents sent.
+
+The icon in the toolbar shows how many questions and authorizations wait for you. With the panel closed, Chrome also notifies you when a new one arrives; selecting the notification opens the control room on it. If Chrome does not open the panel from a notification, select the toolbar icon.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.
@@ -133,6 +144,10 @@ The list shows each watch with its condition, frequency, last reading and any er
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
 - The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server. The one exception is not the extension's: if you turn on dictation, Chrome's speech recognition may send your voice to Google (see above). It is off until you accept, and you can turn it off.
 - It has no standing access to websites and declares no content script: it reads a page only when you attach it, a tab only while you lend it, a site you allowed for a watch read by your own Chrome, and the text you select only on a site where you turned the bubble on (Chrome asks you for that site, and the extension registers its script there alone).
+
+- The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server.
+- It has no standing access to websites and no content script: it reads a page only when you attach it, or a tab only while you lend it.
+- A card is listed and answered only by the person whose mission it is: another account's question is refused as if it did not exist. Each answer is written to the audit log.
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
 

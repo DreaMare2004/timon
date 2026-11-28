@@ -1,17 +1,57 @@
-// Runs while the side panel is closed. It watches the daemon's reachability and, every tick, wakes the
-// background worker for the page watches (alerts to show, pages to read in this Chrome).
-import { ping } from './api.js';
+// Runs while the side panel is closed. It watches the daemon's reachability, wakes the background worker every tick
+// for the page watches, and keeps the control stream open: each time something concerning the person changes it
+// reads the cards waiting for them and tells the service worker (which owns the badge and the notifications: an
+// offscreen document only has chrome.runtime).
+import { ping, getPending, streamControl } from './api.js';
 
 const INTERVAL_MS = 30_000;
+const RETRY_MS = 5_000;
 
-async function tick() {
+async function connection() {
   // Offscreen documents only expose chrome.runtime: the service worker owns the storage.
   const reply = await chrome.runtime.sendMessage({ type: 'get-connection' }).catch(() => null);
-  const conn = reply?.connection ?? null;
+  return reply?.connection ?? null;
+}
+
+async function tick() {
+  const conn = await connection();
   const status = conn ? await ping(conn) : 'unpaired';
   chrome.runtime.sendMessage({ type: 'daemon-status', status }).catch(() => {});
   if (status === 'ok') chrome.runtime.sendMessage({ type: 'watch-tick' }).catch(() => {});
+  // A missed hint costs at most one interval: the cards are read again here too.
+  if (status === 'ok') await readPending(conn);
+}
+
+async function readPending(conn) {
+  try {
+    const cards = await getPending(conn);
+    await chrome.runtime.sendMessage({ type: 'pending-cards', cards }).catch(() => {});
+  } catch { /* the next hint or tick tries again */ }
+}
+
+// One refetch for a burst of hints.
+let scheduled = null;
+const refresh = () => {
+  if (scheduled) return;
+  scheduled = setTimeout(async () => {
+    scheduled = null;
+    const conn = await connection();
+    if (conn) await readPending(conn);
+  }, 200);
+};
+
+async function follow() {
+  for (;;) {
+    const conn = await connection();
+    if (conn) {
+      try {
+        await streamControl(conn, { onChanged: refresh });
+      } catch { /* unreachable or revoked: tick reports it, the loop retries */ }
+    }
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+  }
 }
 
 tick();
 setInterval(tick, INTERVAL_MS);
+follow();
