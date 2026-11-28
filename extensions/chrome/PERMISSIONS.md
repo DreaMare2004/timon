@@ -30,7 +30,7 @@ Keeps the link to the local daemon alive while the panel is closed.
 
 ## `debugger`
 Drives a tab the person lent to an agent (Chrome DevTools Protocol 1.3): reads it, clicks, types, takes a
-screenshot, and takes the small capture of each step shown in the history. Attached only when a command arrives for a lent tab, detached after 30 s without one; Chrome
+screenshot, and takes the small capture of each step shown in the history, and the small pictures of the live view of a tab lent in the background (a few per second at most, only while the panel looks at them; the tab stays attached during that view). Attached when a command arrives for a lent tab, detached after 30 s without one (or without a live view); Chrome
 shows its own "started debugging this browser" bar while attached. Scripts run in an isolated world. Without
 it, a tab cannot be lent, and the rest of the extension still works.
 

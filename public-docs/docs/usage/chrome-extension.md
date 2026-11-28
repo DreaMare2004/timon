@@ -85,6 +85,15 @@ In a conversation, open the page you want to share and select **Lend this tab**.
 - **It lasts across messages.** The lend stays while you keep talking in the same conversation, even when the agent stops between two messages; it ends when you stop it, close the tab, stop the conversation, or when the panel has been closed for about 75 seconds.
 - **You see it.** The tab joins a group named "Timon · agent", the page shows "agent is using this tab" around its edge with the agent's small mascot floating near where it acts (bottom right until its first action), and Chrome shows its own "debugging this browser" bar while the tab is driven.
 
+## Watch the agent work in the background
+
+Select **Work in the background** (next to **Lend this tab**) and the agent gets a copy of your current page in a tab that is not the one you are looking at, so you keep working in your own tab. The panel shows a live picture of that tab, the agent's mascot (it works while the agent acts) and the last action in words.
+
+- **Take over** brings the tab to the front and pauses the agent: its next commands are refused with a note that you have the tab, and nothing touches the page. **Let the agent continue** resumes. **Stop** ends the lend.
+- **Pop out** moves the card into a small floating window (Picture-in-Picture) so you can watch while you work in another window. It appears only when your Chrome offers it; the card stays in the panel otherwise.
+- **Light on your machine and private.** Pictures are small, taken about twice a second while the agent acts and less often when nothing moves, and only while the panel (or the pop-out) is visible. The picture pauses after two minutes without an action and returns with the next one; it stops after 20 minutes, when the tab stops being lent, or after repeated capture failures. Pictures go from the tab to the panel on your computer and nowhere else, and are not kept.
+- The background tab is a new tab with the same address; it stays open when the lend ends.
+
 ## See what the agent did, and undo it
 
 Each action an agent runs in a lent tab is written to a history, shown as a strip of steps in the conversation and in the **History** sheet (button next to **Lend this tab**). A step shows what was done in words (for example "Clicked “Add to cart”", "Typed 18 characters in “Search”"), the time, the pages before and after without their query string, and a small capture of the page after the action.
