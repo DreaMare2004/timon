@@ -51,7 +51,7 @@ The merge changes `orchestrator/package.json` on `main`, which starts
 | `build / build · linux`, `mac`, `windows` | `release-build` | Runs `build-packages.yml`, the build the nightly runs too. Builds one system each with [`scripts/release/build-package.mjs`](scripts/release/build-package.mjs): channel `stable`, no expiry, the daemon signed with the release key. Checks first that the key is the one installed clients pin. One failed system stops the release: a channel names one version for every system. |
 | `attest · <os>` | none | Checks the installers against the `SHA256SUMS` their build wrote, then attests their provenance. Runs no npm and none of the built code. |
 | `draft release` | none | Gathers the three builds and creates the **draft** release `v<version>` with its installers and its notes (the changelog section). Holds no signing key. |
-| `publish the release` | `release` | Waits for a maintainer's approval. Then signs the two release lists in memory, checks them against the keys the clients pin, publishes the release (which creates the tag `v<version>` on the built commit), and opens the pull request that brings the lists to `main`, with auto-merge on. |
+| `publish the release` | `release` | Waits for a maintainer's approval. Then reads the release lists in force from the latest published release, signs the next two in memory, checks them against the keys the clients pin, attaches them to the draft beside the installers, and publishes the release (which creates the tag `v<version>` on the built commit and makes it the latest release). Last, it checks that the latest release serves the new lists. |
 
 ### 3. Review, then approve
 
@@ -68,22 +68,23 @@ While `publish the release` waits:
 
 The approval can wait up to 30 days, the time the build artifacts are kept.
 
-### 4. The release lists reach `main`
+### 4. The release lists go public with the release
 
-The last step opens the pull request `chore(release): publish the x.y.z
-release lists`, which changes `releases.json` and `releases-install.json` only,
-and turns its auto-merge on. Once its required checks pass it merges, and the
-website serves the two lists from `main`; installed apps then offer the
-update. Check that the website serves what was signed:
+`releases.json` and `releases-install.json` are assets of the release, like
+the installers they name: they go public in the same gesture, with no commit
+and no pull request. The website relays the lists of GitHub's latest release
+(`releases/latest/download/<list>`), which is the newest final version: a
+release candidate stays a prerelease and never becomes the latest. Installed
+apps then offer the update. Check that the website serves what was signed:
 
 ```bash
 for f in releases releases-install; do
+  curl -fsSL "https://github.com/ai-timon/timon/releases/latest/download/$f.json" -o "$f.json"
   curl -fsS "https://timon-ai.com/.well-known/timon-$f.json" | cmp - "$f.json" && echo "$f ok"
 done
 ```
 
-Run it at the root of an up-to-date `main`. The website may take a few minutes
-to catch up.
+The website keeps a short cache: it may take a few minutes to catch up.
 
 ### When something fails
 
@@ -95,11 +96,14 @@ to catch up.
   completed, not duplicated.
 - **`publish the release` failed after the release went public.** Re-run that
   job (it asks for the approval again): it finds the published release as it
-  is, signs the lists again and replaces the branch of their pull request
-  rather than opening a second one. A manual run would not help: the tag
-  exists, so `check` stops there.
-- **The release-lists pull request did not merge.** Look at its checks; the
-  release itself is already public.
+  is, keeps the lists it already serves (or attaches the ones it lacks) and
+  checks again what the latest release serves. A manual run would not help:
+  the tag exists, so `check` stops there.
+- **The latest release carries no `releases.json`.** `publish the release`
+  stops before anything is published: it carries the channels over from the
+  latest release's lists and will not start them afresh. Attach the lists in
+  force to that release (`gh release upload <tag> releases.json
+  releases-install.json`), then re-run the job.
 - A published asset never changes. A wrong package is fixed by a new version.
 
 ## Build a release candidate
@@ -220,13 +224,11 @@ one.
 |---|---|---|---|
 | `release-build` | none | `main` only | `TIMON_RELEASE_PRIVATE_KEY`, `TIMON_RELEASE_PUBLIC_KEY`: the Ed25519 release pair, PEM |
 | `nightly-build` | none | `main` only, set once GitHub has created it at the first nightly build | none |
-| `release` | the maintainers | `main` only | `TIMON_RELEASE_ED25519_KEY`, `TIMON_RELEASE_P256_KEY`: the private keys that sign the two release lists; `RELEASE_PR_TOKEN`: a fine-grained token limited to this repository, with Contents and Pull requests in read and write |
+| `release` | the maintainers | `main` only | `TIMON_RELEASE_ED25519_KEY`, `TIMON_RELEASE_P256_KEY`: the private keys that sign the two release lists |
 
 No workflow runs on a tag: allowing a tag pattern on these environments would
-only open the keys to whoever can push a tag. The pull request of the release
-lists is opened with `RELEASE_PR_TOKEN` because a pull request opened with the
-workflow token starts no workflow, so its required checks would never run. The
-repository must allow auto-merge.
+only open the keys to whoever can push a tag. The lists are attached to the
+release with the workflow token: no other token is needed.
 
 The release passes its two build secrets to `build-packages.yml` by name, and
 the called job, which declares `release-build`, reads them from that
@@ -286,5 +288,5 @@ GitHub replaces the spaces of an asset name with dots. The attestations of a
 run are listed in its summary and on the repository's **Attestations** page.
 
 Independently of GitHub, every installer's size and SHA-256 are in the signed
-release list (`releases.json` at the root of `main`), which the app and the
+release list (`releases.json`, an asset of the release), which the app and the
 one-line installers check before installing anything.
