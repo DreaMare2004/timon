@@ -75,5 +75,5 @@ this change: the DOM-side scripts (`page-scripts.js`) and the debugger calls are
 
 Privacy: see `PRIVACY.md` (nothing leaves the machine). Permissions: `PERMISSIONS.md`. Daemon contract: `API.md`.
 
-Tests: `node --test extensions/chrome/test/*.test.mjs`. Smoke check in a throwaway Chromium profile
+Tests: `node --test extensions/chrome/test/*.test.mjs` (plain Node: the daemon's tsx loader reads these `.js` files as CommonJS). They also run in the daemon suite, through `orchestrator/tests/chrome-extension-suite.test.ts` (so `npm test` in `orchestrator/` and CI cover them). Smoke check in a throwaway Chromium profile
 (no dependency; skipped without `CHROMIUM_BIN`): `CHROMIUM_BIN=... node extensions/chrome/e2e/load-extension.mjs`.
