@@ -15,6 +15,7 @@ import { AGENTS_DIR, agentConfig, agentDir, agentSystemPrompt } from './paths.js
 import { agentNameKey, isValidAgentName } from './agent-name.js';
 import type { BackendName } from './backends/types.js';
 import { baseBackendId } from './backends/instance-id.js';
+import { implicitBackendName } from './backends/index.js';
 import type { AgentRoleId } from './agent-roles.js';
 import type { AgentAvatarMode, AgentLook } from './agent-look.js';
 
@@ -230,15 +231,19 @@ const PROTECTED_CONFIG_KEYS = ['ephemeral', 'orchestrator', 'orchestrates', 'cre
  * CLI then refuses to start (TODO #1259). The arriving backend's default takes
  * its place (null). The comparison is on the base backend, so an account
  * instance (`claude@<id>`) of the agent's own backend keeps the model. An agent
- * that names no backend follows the default, so its model is kept as it was.
+ * that names no backend runs on the default one, so its model is compared with
+ * that default; with no active provider there is nothing to compare, and the
+ * model is kept.
  */
 export function agentModelOn(
   cfg: Pick<AgentConfig, 'backend' | 'model'>,
   backend: string | null | undefined,
 ): string | null {
   if (!cfg.model) return null;
-  if (!backend || !cfg.backend) return cfg.model;
-  return baseBackendId(backend) === baseBackendId(cfg.backend) ? cfg.model : null;
+  if (!backend) return cfg.model;
+  const own = cfg.backend || implicitBackendName();
+  if (!own) return cfg.model;
+  return baseBackendId(backend) === baseBackendId(own) ? cfg.model : null;
 }
 
 /** A mission's model: its own override, else the agent's model when the

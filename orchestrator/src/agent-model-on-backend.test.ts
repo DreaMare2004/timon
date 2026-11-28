@@ -52,6 +52,11 @@ upsertAgent({ name: 'opus-agent', system_prompt: 'Test agent.', config: {
   skills: [], mcp_servers: [], memory_scope: 'NONE', permission_mode: 'acceptEdits',
 } });
 
+upsertAgent({ name: 'implicit-agent', system_prompt: 'Test agent.', config: {
+  cwd: process.env.TIMON_HOME, model: 'opus',
+  skills: [], mcp_servers: [], memory_scope: 'NONE', permission_mode: 'acceptEdits',
+} });
+
 /** The arguments of the last launch of `binary` (`claude`, `codex`), stand-ins included. */
 function lastArgs(binary: string): string[] {
   const hit = [...launches].reverse().find((l) => l.name === binary || l.name.endsWith(`/${binary}`) || l.name.endsWith(`\\${binary}.cmd`));
@@ -67,8 +72,9 @@ test('the agent model stays on its own backend, drops elsewhere', () => {
   assert.equal(agentModelOn(cfg, 'claude@k3f9a2b1c0'), 'opus');
   assert.equal(agentModelOn({ backend: 'claude@k3f9a2b1c0', model: 'opus' }, 'claude'), 'opus');
   assert.equal(agentModelOn(cfg, 'codex'), null);
-  // An agent that names no backend follows the default: its model is kept as before.
-  assert.equal(agentModelOn({ model: 'opus' }, 'codex'), 'opus');
+  // An agent that names no backend runs on the default (claude here): codex is elsewhere.
+  assert.equal(agentModelOn({ model: 'opus' }, 'codex'), null);
+  assert.equal(agentModelOn({ model: 'opus' }, undefined), 'opus');
   assert.equal(agentModelOn({ backend: 'claude' }, 'claude'), null);
 
   assert.equal(missionModel(cfg, { backend_override: 'codex', model_override: null }), null);
@@ -102,5 +108,21 @@ test('the same agent on its own backend still runs its configured model', { time
     assert.ok(lastArgs('claude').includes('opus'));
   } finally {
     killAgent(id, { source: 'test' });
+  }
+});
+
+test('an agent with no backend keeps its model on the default, drops it on codex', { timeout: 20000 }, async () => {
+  const moved = await spawnAgent('implicit-agent', 'Hello.', undefined, { backendOverride: 'codex' });
+  try {
+    const args = lastArgs('codex');
+    assert.ok(!args.includes('opus'), `opus handed to codex: ${args.join(' ')}`);
+  } finally {
+    killAgent(moved, { source: 'test' });
+  }
+  const own = await spawnAgent('implicit-agent', 'Hello.');
+  try {
+    assert.ok(lastArgs('claude').includes('opus'));
+  } finally {
+    killAgent(own, { source: 'test' });
   }
 });
