@@ -16,7 +16,7 @@ Location is provisional, pending the maintainers' answer on issue #202.
 - `e2e/capture-views.mjs`: screenshots of every view, light and dark, from a fixture (no daemon), at a given panel width.
 - `src/ask/`: asking without opening the panel. `core.js` (pure: quick instructions, what a menu click names, the agents to offer, the lasso's crop), `store.js` (the request waiting for the panel, recent agents, the bubble's settings and sites), `menu.js` (the two context-menu items and the lasso flow), `lasso.js` (the overlay injected on a click), `sites.js` (the bubble is registered per site, after Chrome's prompt, never declared), `bridge.js` (the background half of the bubble: the page-side script never holds the token, and only a site the bubble is on for is answered).
 - `src/selection/`: the bubble, as a classic content script (`logic.js` holds the rules, apart from the DOM so a test loads it as it is: what is never read, text length, placement; `content.js` draws it in a closed shadow root from nodes and text).
-- `src/views/ask.js`, `src/views/ask-settings.js`: the ask view (agent, quick instruction, the quoted text or the captured zone) and the settings of the bubble.
+- `src/views/ask.js`: the ask view (agent, quick instruction, the quoted text or the captured zone).
 - `e2e/ask.mjs`: the bubble on a real page, the lasso and the ask view, in Chrome for Testing against a fake daemon. `e2e/capture-views.mjs`: screenshots of every view, light and dark, from a fixture (no daemon), at a given panel width.
 - `src/sidepanel.*`: the entry point only; it registers the views and opens the right one. Home content: `home.js` holds the pure helpers (grouping, search, dates).
 
@@ -32,6 +32,11 @@ The panel is one module per view under `src/views/`, so several features can add
 - `views/state.js`: what views share (`state.conn`, the running stream `state.abort`, the lend controller) and the "last conversation" memory.
 - `views/dom.js`: `el` and `show` (nodes and text only, never markup). `views/frame.js`: header, island, notice, agent avatar, failures and sign-out.
 - `views/pairing.js`, `views/home.js`, `views/thread.js`, `views/lend.js` (the lend chips, button and approval cards of a thread), `views/compare.js` (the tab picker and the table exports; the reading and export logic is in `src/compare.js`).
+- Other views, each with its pure logic apart: `control.js` (the control room), `task.js` (a task from the page), `memory.js` (kept pages), `annotate.js`, `fill.js`, `history.js` and `live.js` (the lent tab's journal and live view), `watch.js`, `teach.js`, `group.js` (several agents in lanes), `voice.js`, `newtab.js`, `suggest.js`.
+- **Settings** is one screen (`views/settings.js`), by section: the selection bubble and its sites and the Timon tab (`views/ask-settings.js` builds those two), the voice switches (`voice.js: voiceSettings`) and the suggested-action rules. The header gear and the suggestions' sliders button both open it. A setting added by a feature goes in a section there, not in a screen of its own.
+- **Composer**: the page attachment and the microphone sit in the row; the other tools (compare, lend, background lend, history, form fill) are the buttons of the "More" menu (`thread.js`), so a new tool is one more button in that menu.
+- **Home**: search, the task and annotate actions, the suggestions, then one row of entries (kept pages, watches, teach), the recent conversations and the projects.
+- **Context menus** are all created in `ask/menu.js: createMenus` (one `removeAll`, then every item); the click handlers live next to the feature (`ask/menu.js`, and `background.js` for the task and keep items).
 
 - The Timon tab is a page of its own (`newtab.html`, `newtab.js`, `newtab.css`) with `views/newtab.js` for the rendering (it takes its browser and daemon actions in a `ctx`, so tests use fakes) and `newtab/model.js` (pure: the model, the cache, the greeting) and `newtab/takeover.js` (the opt-in redirect of Chrome's new tab page, registered in `background.js`). `e2e/newtab.mjs` checks it in a real Chrome.
 
