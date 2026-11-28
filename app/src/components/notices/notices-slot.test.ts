@@ -46,13 +46,14 @@ async function mount({
   const server = new Set(dismissed);
   const posts: unknown[] = [];
   const writes: string[] = [];
+  let firstOpened = firstOpenedAt;
   install('fetch', async (input: string, init?: RequestInit) => {
     const url = String(input);
     if (init?.method && init.method !== 'GET') writes.push(`${init.method} ${url}`);
     if (url === '/api/ui/prefs/notices-first-opened') {
       if (!session) return Response.json({ error: 'unauthorized' }, { status: 401 });
-      if (firstOpenedAt === null) return Response.json({ error: 'unavailable' }, { status: 503 });
-      return Response.json({ firstOpenedAt });
+      if (firstOpened === null) return Response.json({ error: 'unavailable' }, { status: 503 });
+      return Response.json({ firstOpenedAt: firstOpened });
     }
     if (url === '/api/ui/prefs/dismissed-notices') {
       if (!session) return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -101,7 +102,8 @@ async function mount({
       else delete (globalThis as Record<string, unknown>)[k];
     }
   };
-  return { React, slots, notices, ProductNoticeCard, until, click, pluginContext, unmount, posts, writes, opened, server, dom };
+  const setFirstOpened = (next: string | null) => { firstOpened = next; };
+  return { React, slots, notices, ProductNoticeCard, until, click, pluginContext, unmount, posts, writes, opened, server, dom, setFirstOpened };
 }
 
 const cards = () => Array.from(document.querySelectorAll('[data-notice]'), (el) => el.getAttribute('data-notice'));
@@ -417,6 +419,17 @@ test('a card with afterDays waits for that many days after the first opening, th
     assert.ok(m.writes.includes('POST /api/ui/prefs/notices-first-opened'), 'the start comes from the daemon');
     assert.throws(() => ctx.notices.push({ id: 'bad', title: 'Bad', afterDays: 1.5 }), /afterDays/);
     assert.throws(() => ctx.notices.push({ id: 'bad', title: 'Bad', afterDays: 366 }), /afterDays/);
+
+    // Another account on the page: its own first opening is read, not the previous account's.
+    const { announceAccount } = await import('@/lib/account-change');
+    announceAccount('ada');
+    m.setFirstOpened(new Date().toISOString());
+    const asks = m.writes.filter((w) => w === 'POST /api/ui/prefs/notices-first-opened').length;
+    await m.React.act(async () => { announceAccount('bob'); });
+    await m.until(() => m.writes.filter((w) => w === 'POST /api/ui/prefs/notices-first-opened').length === asks + 1, 'the date asked again');
+    await m.until(() => cards().length === 1, 'only the unscheduled card for the new account');
+    assert.deepEqual(cards(), ['acme:now']);
+    announceAccount(null);
   } finally {
     await m.unmount();
   }

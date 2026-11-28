@@ -23,6 +23,7 @@
  */
 
 import { useMemo, useSyncExternalStore } from 'react';
+import { onAccountSwitch } from '@/lib/account-change';
 
 export type NoticeTone = 'info' | 'warning' | 'success';
 
@@ -99,6 +100,8 @@ let dismissed: Set<string> | null = null;
 let firstOpenedAt: number | null = null;
 let firstOpenedAsked: Promise<void> | null = null;
 let dueTimer: ReturnType<typeof setTimeout> | null = null;
+/** Bumped when another account signs in on the page: an answer read for the previous one is dropped. */
+let accountEpoch = 0;
 /**
  * The demonstration cards of `/?notices-preview=1`, shown instead of the real
  * ones for the life of the page: closings are ignored and nothing is written.
@@ -288,6 +291,7 @@ export function dismissedNoticesLoaded(): boolean {
  * Keys closed in this page meanwhile are kept.
  */
 export async function loadDismissedNotices(): Promise<void> {
+  const epoch = accountEpoch;
   let list: unknown;
   try {
     const res = await fetch(DISMISSED_NOTICES_ENDPOINT, { cache: 'no-store' });
@@ -296,7 +300,7 @@ export async function loadDismissedNotices(): Promise<void> {
   } catch {
     return;
   }
-  if (!Array.isArray(list)) return;
+  if (!Array.isArray(list) || epoch !== accountEpoch) return;
   const next = new Set<string>(dismissed ?? []);
   for (const key of list) if (typeof key === 'string') next.add(key);
   dismissed = next;
@@ -311,22 +315,42 @@ export async function loadDismissedNotices(): Promise<void> {
  */
 export function loadNoticesFirstOpened(): Promise<void> {
   if (firstOpenedAt !== null) return Promise.resolve();
+  const epoch = accountEpoch;
   firstOpenedAsked ??= (async () => {
     try {
       const res = await fetch(NOTICES_FIRST_OPENED_ENDPOINT, { method: 'POST' });
       if (!res.ok) return;
       const at = Date.parse(String(((await res.json()) as { firstOpenedAt?: unknown }).firstOpenedAt));
-      if (Number.isNaN(at)) return;
+      if (Number.isNaN(at) || epoch !== accountEpoch) return;
       firstOpenedAt = at;
       publish();
     } catch {
       // Unknown for now: the waiting cards stay hidden.
     } finally {
-      firstOpenedAsked = null;
+      if (epoch === accountEpoch) firstOpenedAsked = null;
     }
   })();
   return firstOpenedAsked;
 }
+
+/**
+ * Another account on the same page (a machine switch, TODO #329): what was
+ * read for the previous one — its closed cards, its first opening — is
+ * forgotten and read again for this one. Nothing shows in between, as at load.
+ * The first opening is asked again only where it had been asked (never on a
+ * preview page).
+ */
+onAccountSwitch(() => {
+  accountEpoch += 1;
+  const asked = firstOpenedAt !== null || firstOpenedAsked !== null;
+  dismissed = null;
+  firstOpenedAt = null;
+  firstOpenedAsked = null;
+  publish();
+  void loadDismissedNotices().then(() => {
+    if (asked && dismissed !== null && preview === null) void loadNoticesFirstOpened();
+  });
+});
 
 /**
  * Closes a card for good: off the screen at once, then remembered by the
