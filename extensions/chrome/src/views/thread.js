@@ -1,5 +1,5 @@
 // The conversation with one agent: history, the live reply, the composer, attach page and lend.
-import { parseMention, suggestAgents } from '../mention.js';
+import { parseMention, parseMentions, isGroupMention, suggestMentions, completeMention } from '../mention.js';
 import * as api from '../api.js';
 import { failureReasons } from '../api.js';
 import { captureActiveTab } from '../capture.js';
@@ -10,7 +10,7 @@ import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
-import { state, endLend, remember, forget, onLeave } from './state.js';
+import { state, endLend, remember, forget, onLeave, rememberProjects } from './state.js';
 import { avatar, liveAvatar, header, island, notice, renderFailure } from './frame.js';
 import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
@@ -123,10 +123,15 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
   };
 
   input.addEventListener('input', () => {
-    const matches = suggestAgents(input.value, agents);
-    suggest.replaceChildren(...matches.map((a) => el('button', { type: 'button', onclick: () => {
-      openAgent(a, agents);
-    } }, `@${a.name}`)));
+    const matches = suggestMentions(input.value, agents, state.projects);
+    // A first lone agent opens its own thread; after a mention, or for a project, the name completes the message instead.
+    const alone = !/^\s*@[^\s@]+\s/.test(input.value);
+    suggest.replaceChildren(...matches.map((m) => el('button', { type: 'button', onclick: () => {
+      if (m.kind === 'agent' && alone) return openAgent(m.agent, agents);
+      input.value = completeMention(input.value, m.name);
+      input.focus();
+      input.dispatchEvent(new Event('input'));
+    } }, `@${m.name}`, ...(m.kind === 'project' ? [el('span', { class: 'mention-kind' }, ` ${t('mentionProject')}`)] : []))));
     suggest.hidden = !matches.length;
   });
   input.addEventListener('keydown', (e) => {
@@ -218,6 +223,21 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
 
   const form = el('form', { class: 'composer', onsubmit: async (e) => {
     e.preventDefault();
+    // Several @agents, or an @project, make a group: each agent answers in its own lane (views/group.js).
+    let many = parseMentions(input.value, agents, state.projects);
+    // A name that is no agent may be a project the panel has not listed yet (it was opened straight on this conversation).
+    if (many.unknown.length && !state.projects.length) {
+      try { rememberProjects(await api.listAgents(state.conn)); } catch { /* the unknown name is reported below */ }
+      many = parseMentions(input.value, agents, state.projects);
+    }
+    if (many.unknown.length) return note(t('unknownAgent', many.unknown[0]));
+    if (isGroupMention(many)) {
+      if (!many.text) return;
+      const attachedToGroup = compared ?? page;
+      compared = null;
+      page = null;
+      return go('group', { targets: many, text: many.text, page: attachedToGroup, agents });
+    }
     const parsed = parseMention(input.value, agents);
     if (parsed.unknown) return note(t('unknownAgent', parsed.unknown));
     if (parsed.agent && parsed.agent.name !== agent.name) {

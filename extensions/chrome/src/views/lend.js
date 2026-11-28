@@ -12,10 +12,10 @@ import { haloMascotData } from '../mascot/draw.js';
 import { mascotLookOf } from '../mascot/look.js';
 
 /**
- * Builds the lend controls of a thread (`onAsk(open)` tells when an approval card opens or closes): the chips of what is lent, the button, and the controller
+ * Builds the lend controls of a thread (`onAsk(open)` tells when an approval card opens or closes, `onChange()` when the lent tabs change): the chips of what is lent, the button, and the controller
  * (which is also registered in `state.lendCtl` so leaving the view ends the lend).
  */
-export function createLendSection({ agent, thread, note, onAsk }) {
+export function createLendSection({ agent, thread, note, onAsk, onChange }) {
   const chips = el('div', { class: 'chips', hidden: '' });
   chips.hidden = true;
   let ctl;
@@ -38,6 +38,7 @@ export function createLendSection({ agent, thread, note, onAsk }) {
     chips.replaceChildren(...rows);
     chips.hidden = !rows.length;
     button.classList.toggle('on', rows.length > 0);
+    onChange?.();
   }
   // The card the person answers: once (this turn), always (this site), or no. Silence is a refusal (policy.js).
   function askApproval(site, reason, { always }) {

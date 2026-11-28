@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
-import { state, endLend, forget } from './state.js';
+import { state, endLend, forget, rememberProjects } from './state.js';
 import { avatar, header, island, notice, renderFailure } from './frame.js';
 import { createSuggestions } from './suggest.js';
 
@@ -48,6 +48,7 @@ export async function renderHome() {
   } catch (err) {
     return renderFailure(err, renderHome);
   }
+  rememberProjects(projects);
   const agents = projects.flatMap((p) => p.agents ?? []);
   if (!agents.length) return show(header(), island(el('div', { class: 'empty' }, icon('chat'), el('div', {}, t('noAgents')))));
   const search = el('input', { type: 'search', placeholder: t('searchAgents'), 'aria-label': t('searchAgents'), autocomplete: 'off' });

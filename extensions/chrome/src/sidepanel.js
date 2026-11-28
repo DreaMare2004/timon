@@ -2,7 +2,7 @@
 import { loadConnection, CONNECTION_KEY } from './config.js';
 import * as api from './api.js';
 import { register, go } from './views/router.js';
-import { state, endLend, LAST_KEY, CARDS_KEY, OPEN_CONTROL_KEY } from './views/state.js';
+import { state, endLend, rememberProjects, LAST_KEY, CARDS_KEY, OPEN_CONTROL_KEY } from './views/state.js';
 import { renderFailure, setPending } from './views/frame.js';
 import { renderSetup } from './views/pairing.js';
 import { renderHome } from './views/home.js';
@@ -13,6 +13,7 @@ import { renderWatches } from './views/watch.js';
 import { openPending } from './views/ask.js';
 import { loadPending, PENDING_KEY } from './ask/store.js';
 import { renderControl } from './views/control.js';
+import { renderGroup } from './views/group.js';
 
 register('pairing', renderSetup);
 register('home', renderHome);
@@ -21,6 +22,7 @@ register('settings', renderSettings);
 register('ask-settings', renderAskSettings);
 register('watches', renderWatches);
 register('control', renderControl);
+register('group', renderGroup);
 
 window.addEventListener('pagehide', endLend);
 // The service worker knows when the panel is open: it sends no notification to someone who is looking.
@@ -45,7 +47,9 @@ async function start() {
   const last = (await chrome.storage.session.get(LAST_KEY).catch(() => ({})))[LAST_KEY];
   if (last?.agent && last?.id) {
     try {
-      const agents = (await api.listAgents(conn)).flatMap((p) => p.agents ?? []);
+      const groups = await api.listAgents(conn);
+      rememberProjects(groups);
+      const agents = groups.flatMap((p) => p.agents ?? []);
       const agent = agents.find((a) => a.name === last.agent);
       if (agent) {
         const known = (await api.listConversations(conn, agent.name, 30).catch(() => [])).find((c) => c.id === last.id);
