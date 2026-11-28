@@ -106,6 +106,6 @@ await ctx.plugins.setEnabled('@timon/telegram', false);
 
 - `ctx.system.health()` — liveness, live missions, resource and memory figures. `doctor()` — the machine report (binaries, capabilities); a superadmin's request, or a job. From API 20 it also carries `terminal` (`available`, `reason`): whether the built-in terminal can start on this machine, and the loader's error when it cannot; an older daemon's report has no such field. `logs({ kind: 'daemon' | 'desktop', lines })` — the last lines, newest first, vault values masked, never the prompts log; a superadmin's request only, never a job.
 - `ctx.backup.status()` and `enable()` (idempotent; there is no `disable`). Both are a superadmin's request, or a job: the status names where the archives of every account lie.
-- `ctx.browser.list / status / start / stop(project)` — a request sees its account's sessions, a job the ones it started; another's session answers like a missing one. The debugging endpoint of the browser is never returned.
+- `ctx.browser.list / status / start / stop(project)` — **deprecated.** It drove the per-project container browsers, which were removed: `list` returns an empty list, `status` and `stop` return `undefined`, and `start` is refused with `unavailable`. It stays so a plugin built against it keeps loading.
 - `ctx.docs.search(query)` and `ctx.docs.read(route, heading?)` — this version's documentation, offline.
 - `ctx.license.edition()` — `'lite'` or `'expert'`, and nothing else. Activating, installing or removing a licence is not available to plugins.

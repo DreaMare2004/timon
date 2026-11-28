@@ -385,17 +385,12 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
 
-Project's embedded browser:
-  timon browser status [<slug>] [--json]     does the project have a browser up?
-  timon browser start  [<slug>]              starts it (persistent profile, sessions kept)
-  timon browser stop   [<slug>]              stops it (the profile itself survives)
-  timon browser list   [--json]              all known sessions
+Built-in browser recordings and annotations:
   timon browser recording get <id>           the recording your conversion mission learns (that mission only)
   timon browser annotations get [<id>] [--batch <bab-…>] [--status pending|resolved|dismissed] [--json]
                                              annotations the user sent this mission (or its agent)
   timon browser annotations resolve <id> --summary "<what you changed>"
   timon browser annotations dismiss <id> --reason "<why not>"
-    default slug: $TIMON_PROJECT, otherwise derived from cwd.
 
 Widget arrangement of the user's screen (an agent's mission owner):
   timon widgets get [--view PATH] [--project SLUG]
@@ -1118,10 +1113,10 @@ usage: timon browser recording get <id>
 usage: timon browser annotations get [<id>] [--batch <id>] [--status <s>] | resolve <id> --summary <text> | dismiss <id> --reason <text>
 ```
 
-### timon browser status|start|stop|list [slug] [--json] | recording get id | …
+### timon browser recording get id | annotations get|resolve|dismiss
 
 ```text
-usage: timon browser status|start|stop|list [<slug>] [--json] | recording get <id> | annotations get|resolve|dismiss
+usage: timon browser recording get <id> | annotations get|resolve|dismiss
 ```
 
 ### timon import archive.tar.gz [--to DIR] [--force] [--no-projects]

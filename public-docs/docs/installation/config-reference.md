@@ -28,7 +28,6 @@ Generated from the configuration schema and the loader's environment override ta
 | `daemon.behindTlsProxy` | boolean | false | Force secure session cookies when HTTPS terminates at a reverse proxy. | — |
 | `host` | object | See child fields | Host capabilities and binary configuration. | — |
 | `host.docker` | "auto" &#124; "required" &#124; "disabled" | "auto" | Container capability policy. | — |
-| `host.traefik` | boolean | true on Linux, false elsewhere | Whether a Traefik deployment is available; defaults to true on Linux only. | — |
 | `host.gui` | "auto" &#124; "disabled" | "auto" | Native graphical integration policy. | — |
 | `host.binaries` | object | {} | Binary names mapped to absolute paths; null uses PATH discovery. | — |
 | `host.isolation` | object | See child fields | Requested mission filesystem restrictions. | — |

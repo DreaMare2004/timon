@@ -23,7 +23,7 @@ const ROWS: SettingsRowLike[] = [
   { key: 'TIMON_BRAIN_VAULT', group: 'Misc', advanced: false },
   { key: 'TIMON_LOG_SYSTEM_PROMPT', group: 'Misc', advanced: true },
   { key: 'TIMON_DIGEST_HOT_DAYS', group: 'Global digest', advanced: false },
-  { key: 'TIMON_BROWSER_IDLE_MINUTES', group: 'Infra', advanced: false, owner: '@timon/browser-embedded' },
+  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', group: 'Infra', advanced: false, owner: '@timon/browser-recording' },
   { key: 'VF_DB_PATH', group: 'Infra', advanced: false, owner: '@timon/video-factory' },
   { key: 'TIMON_TTS_URL', group: 'Infra', advanced: false, owner: '@timon/tts' },
 ];

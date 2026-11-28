@@ -83,6 +83,16 @@ Without any font, pages still load and agents still read them, but screenshots a
 
 **Sign in with Chrome** is refused on a server: it opens a Chrome window, which a machine with no screen cannot show. Sign in to the site directly in the built-in browser.
 
+### Containers left by the old project browser
+
+Versions up to 0.1.12 could start a Docker container per project for the browser (`timon-browser-<project>`, with `timon-cdp-<project>` and `timon-web-<project>` next to it), routed through Traefik. That browser is gone: Timon removes those containers itself when it starts, if Docker answers. `timon doctor` lists any that remain, with the command that removes them.
+
+It never removes the `traefik_network` Docker network that browser created when it was missing, since your own Traefik or Compose stack may use a network of that name. When `timon doctor` reports it unused and nothing of yours needs it, remove it yourself:
+
+```bash
+docker network rm traefik_network
+```
+
 ## Reading a 403 refusal
 
 When the CLI or an MCP agent is refused with HTTP 403, the response explains

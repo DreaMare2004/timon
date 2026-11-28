@@ -35,7 +35,7 @@ import { type ActiveState } from '@/lib/agent-state';
 import { ProjectCard } from './project-card';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
-import type { Agent, Browser, Docker, GitRemote, Project, Watcher } from './types';
+import type { Agent, Docker, GitRemote, Project, Watcher } from './types';
 import { mainAgentOf } from '@/lib/main-agent';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 
@@ -44,9 +44,6 @@ const GREPAI_POLL_MS = 8_000;
 /** Container state rarely changes on its own: no need to scan docker as often
  *  as the index. */
 const DOCKER_POLL_MS = 10_000;
-/** A browser only opens and closes explicitly (no idle timeout on the
- *  orchestrator side): polling it often would teach nothing. */
-const BROWSER_POLL_MS = 20_000;
 /** Each git status runs a handful of `git` on the orchestrator side: over ~25
  *  projects, a tight poll would cost more than it brings (the publication state
  *  only changes after a commit or a push). The card buttons refresh the entry
@@ -126,7 +123,6 @@ export function AgentsGridClient() {
   const [watchers, setWatchers] = useState<Record<string, Watcher>>({});
   const [gits, setGits] = useState<Record<string, GitRemote>>({});
   const [dockers, setDockers] = useState<Record<string, Docker>>({});
-  const [browsers, setBrowsers] = useState<Record<string, Browser>>({});
   const [query, setQuery] = useState('');
   const [workspace, setWorkspace] = useState('all');
   const [loading, setLoading] = useState(true);
@@ -241,32 +237,6 @@ export function AgentsGridClient() {
     }
     void load();
     const t = setInterval(() => void load(), DOCKER_POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-  }, []);
-
-  /* ── Embedded browsers (a single call for all projects) ───────────────── */
-  // Same shape as docker: the orchestrator already holds the session table, one
-  // call is enough to colour every card.
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const r = await fetch('/api/ui/browser', { cache: 'no-store' });
-        if (!r.ok) return;
-        const j = (await r.json()) as { sessions?: Browser[] };
-        if (cancelled) return;
-        const next: Record<string, Browser> = {};
-        for (const b of j.sessions ?? []) next[b.project] = b;
-        setBrowsers(next);
-      } catch {
-        /* keep the last known state */
-      }
-    }
-    void load();
-    const t = setInterval(() => void load(), BROWSER_POLL_MS);
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -406,9 +376,6 @@ export function AgentsGridClient() {
   const setDocker = useCallback((d: Docker) => {
     setDockers((prev) => ({ ...prev, [d.slug]: d }));
   }, []);
-  const setBrowser = useCallback((b: Browser) => {
-    setBrowsers((prev) => ({ ...prev, [b.project]: b }));
-  }, []);
 
   const agentNames = useMemo(() => agents.map((a) => ({ name: a.name })), [agents]);
 
@@ -515,11 +482,9 @@ export function AgentsGridClient() {
                   watcher={watchers[g.project.slug] ?? null}
                   git={gits[g.project.slug] ?? null}
                   docker={dockers[g.project.slug] ?? null}
-                  browser={browsers[g.project.slug] ?? null}
                   onWatcher={setWatcher}
                   onGit={setGit}
                   onDocker={setDocker}
-                  onBrowser={setBrowser}
                   hidden={hidden.has(g.project.slug)}
                   onToggleHidden={() => toggleHidden(g.project.slug)}
                   onEdited={() => void loadCore()}
