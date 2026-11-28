@@ -71,6 +71,7 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `GET /api/chrome-extension/conversations?agent=&limit=` | `{ conversations: [{ id, agent, title, preview, status, started_at, ended_at }] }` — recent conversations the person started with this agent (`limit` ≤ 30, default 15). Without `agent`: the recent ones across every agent the person sees. |
 | `GET /api/chrome-extension/history?mission=<id>` | `{ mission_id, agent, messages: [{ role: "user"\|"assistant", text, page_attached? }] }` — what an existing conversation already says (last 100; the person's words and the answers only, never tool calls nor the attached page block, which shows as `page_attached`). 404 `mission_not_found` for a conversation that is gone or not the account's. |
 | `POST /api/chrome-extension/messages` | see below |
+| `POST /api/chrome-extension/messages/group` | One message to several agents or a project (see below). |
 | `GET /api/chrome-extension/stream?mission=<id>` | Server-Sent Events of ONE conversation. |
 | `GET /api/chrome-extension/voice` | `{ tts: boolean }` — whether this installation has a local speech service. The panel shows its listen buttons only when it is `true`. |
 | `POST /api/chrome-extension/tts` | `{ text }` (1 to 1000 characters, nothing else allowed) → `audio/wav`, spoken by the local piper service with the same default voice as the web app (no per-agent voice exists yet). `400` invalid body, `503 tts_unavailable` (no service, or it is down), `502 tts_failed`. Nothing leaves the machine. |
@@ -132,6 +133,42 @@ comes back through `stream` like any reply and is validated in the panel against
 ids dropped, option values matched, types, formats and lengths checked) before anything touches the page. The
 daemon needs no dedicated route and holds no form data; the message is capped like any other (20000 characters:
 a larger form is refused in the panel).
+
+### `POST /api/chrome-extension/messages/group`
+
+One message to several agents, or to a project through its orchestrator. Authentication: the extension's token (an
+anonymous request, the daemon token, a session or a mission token is `401`). There is no new kind of conversation:
+each agent gets an ordinary one, exactly as `messages` would start it, and the daemon only links them with a group
+id (kept in memory, like leases). The turn is built by the same code as `messages` (the person's words, the page as
+fenced untrusted data, the picture, the Chrome-turn guidance), plus one bracketed instruction naming the other
+members; an orchestrator is also told it will receive the others' answers to summarise.
+
+```json
+{ "agents": ["Coder", "Reviewer"], "projects": ["website"], "message": "…", "page_context": {}, "image": {},
+  "group_id": "<uuid, to continue a group>", "missions": { "Coder": "<mission id>" } }
+```
+
+- `agents` (≤ 6 names) and `projects` (≤ 3 slugs), at least one of the two; `missions` continues the conversations of
+  an earlier message (an agent without one starts a new conversation); the fields of `messages` apply (20000
+  characters, a page or ≤ 10 pages, one picture). Unknown fields are `400`.
+- A project resolves to its orchestrator: the first visible agent of that project whose role is `orchestrator`
+  (`404 project_without_orchestrator` if none, `404 project_not_found`). An agent named twice, or both by name and as
+  an orchestrator, is one member. More than six members is `400 group_too_large`.
+- Response `201` (`200` when every conversation was continued): `{ group_id, members: [{ agent, mission_id, spawned,
+  lead, project?, error? }], page_attached, pages_attached, page_truncated }`. `lead` is true for an orchestrator.
+  A member that could not be reached carries `error: { code, message }` and no `mission_id`; the others are delivered
+  anyway. `502 group_send_failed` (with `members`) when nobody was reached. `404 agent_not_found`, `404
+  mission_not_found`, `400 mission_agent_mismatch`, `403 spawn_not_allowed` (when a conversation has to start),
+  `409 group_conflict` (a group id that belongs to someone else).
+- Each member is followed with `GET …/stream?mission=<its id>`, like any conversation.
+- **The summary is the panel's, not the daemon's.** When the group has an orchestrator and other members, the panel
+  waits until every member has finished, then sends the orchestrator one ordinary `messages` request in its own
+  conversation containing the others' answers (each cut at 4000 characters) and the request to summarise them. The
+  orchestrator's reply is drawn as the summary lane. Nothing in the daemon waits on other agents.
+- **The tab lock.** A tab lent from a group (see Lending a tab below) is held by ONE member at a time: a presence that
+  lends a tab another member of the group still holds (same extension token, live lease) is refused
+  `409 tab_locked` (`params.holder` is that member's name). The holder lets go with an empty presence; a lease also
+  lapses 75 s after its last presence. Conversations outside a group are not bound by it.
 
 ### `GET /api/chrome-extension/stream?mission=<id>`
 
