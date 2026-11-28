@@ -208,6 +208,19 @@ Chrome shows its own "Timon started debugging this browser" bar while an agent c
 With **Autonomous agents** on, an agent can act in your Chrome with the accounts you are signed in to, with nobody watching: it can read pages, fill forms, click and send. Switch it on only for a Chrome profile you are willing to lend, block the sites that must stay out of reach, turn on **Ask before each new site** if you want to approve them one by one, and keep **JavaScript** off unless you need it. The limits are enforced by the extension and Timon, not by the operating system: only give this to agents you trust. You can pause everything, or stop an agent, from the extension at any time.
 :::
 
+### Chrome or the built-in browser
+
+When a Chrome profile is paired, every agent is told that your Chrome exists (the `chrome` tools: `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `list_profiles`, `switch_profile`…), and it is told nothing of it while no profile is paired. The rule an agent follows to choose:
+
+- **Chrome** when the task needs your own sessions (a site you are signed in to, an account, a page that asks for a login), or when the built-in browser is not available.
+- **The built-in browser** otherwise, as long as Timon Desktop is open: it is isolated from your accounts.
+
+If the built-in browser answers "Open Timon desktop…", the answer now adds "Chrome is available: use `mcp__chrome__navigate`", and the agent carries on in Chrome. If **Autonomous agents** is off (or Timon is paused), the answer tells the agent to ask you to switch it on in the extension's Settings.
+
+Agents are told the three kinds of browser tools apart: the built-in browser, lent tabs (`chrome_tabs`, only for a turn typed in the Chrome side panel) and your Chrome as an autonomous agent (`mcp__chrome__*`). If an agent calls `chrome_tabs` outside the panel, the refusal points it at `mcp__chrome__navigate` when Chrome is usable, or at the **Autonomous agents** setting.
+
+**A conversation started before you paired the extension or switched on Autonomous agents does not get Chrome.** Which tools an agent has is decided when its conversation starts, and it is not recalculated afterwards. Open a new conversation to use Chrome; the agent is told to say so.
+
 ### Opening a closed profile, system by system
 
 | System | How Timon opens the profile | Limit |

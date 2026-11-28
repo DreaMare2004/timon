@@ -25,7 +25,7 @@ import {
 } from '../../chrome-extension/store.js';
 import { answerCard, controlSnapshot, pendingCards, touchesControl } from '../../chrome-extension/control.js';
 import { addClip, ClipLimitError, deleteClip, listClips, CLIP_EXCERPT_MAX, CLIP_NOTE_MAX, CLIP_TITLE_MAX, CLIP_URL_MAX, type ClipRow } from '../../chrome-extension/clips.js';
-import { endTokenConnection } from '../../chrome-extension/autonomous.js';
+import { endTokenConnection, lentTabRefusal } from '../../chrome-extension/autonomous.js';
 import { siblingsOf } from '../../chrome-extension/group.js';
 import { historyOf } from '../../chrome-extension/history.js';
 import { latestTurnIsChrome } from '../../chrome-extension/turn-origin.js';
@@ -627,7 +627,7 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
     }
     // Only a turn typed in the side panel reaches a lent tab; the app, a routine or another agent does not see them.
     if (!latestTurnIsChrome(dbApi.listChatEvents(auth.missionId))) {
-      res.status(403).json(apiError('chrome_turn_required', 'No tab is lent for this turn.'));
+      res.status(403).json(apiError('chrome_turn_required', lentTabRefusal()));
       return null;
     }
     return auth.missionId;
