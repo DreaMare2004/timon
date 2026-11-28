@@ -10,6 +10,8 @@ import { go } from './router.js';
 import { state, endLend, forget, CARDS_KEY } from './state.js';
 import { header, island, liveAvatar, notice, renderFailure } from './frame.js';
 import { renderHome } from './home.js';
+import { createSessions, SESSIONS_KEY } from '../agents/sessions.js';
+import { KEYS as AGENT_KEYS, loadSettings } from '../agents/settings.js';
 
 const REFRESH_MS = 15_000;
 const KINDS = { conversation: 'kindConversation', task: 'kindTask', delegated: 'kindDelegated', routine: 'kindRoutine' };
@@ -107,10 +109,11 @@ export async function renderControl() {
   const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: renderHome }, icon('back'));
   const left = el('div', { class: 'brand' }, back, el('span', { class: 'name' }, t('controlRoom')));
   const cardsBox = el('div', { class: 'section' });
+  const agentsBox = el('div', { class: 'section' });
   const missionsBox = el('div', { class: 'section' });
   const tasksBox = el('div', { class: 'section' });
   const newsBox = el('div', { class: 'section' });
-  show(header(left), island(el('div', { class: 'scroll control' }, cardsBox, missionsBox, tasksBox, newsBox)));
+  show(header(left), island(el('div', { class: 'scroll control' }, cardsBox, agentsBox, missionsBox, tasksBox, newsBox)));
 
   let agents = [];
   try {
@@ -140,6 +143,7 @@ export async function renderControl() {
       cardsBox.replaceChildren(...(cards.length ? [el('h2', { class: 'eyebrow' }, t('controlWaiting'), el('span', { class: 'count' }, String(cards.length))), ...cards.map((c) => cardView(c, agentOf, refresh))] : []));
     }
     paintMissions(control.missions);
+    paintAgents();
     paintTasks(control.tasks);
     paintNews(control.notifications);
   }
@@ -157,6 +161,29 @@ export async function renderControl() {
         : el('div', { class: 'row static' }, head.node, label);
     });
     missionsBox.replaceChildren(el('h2', { class: 'eyebrow' }, t('controlMissions')), ...(rows.length ? [el('div', { class: 'list' }, ...rows)] : [notice(t('controlNoMissions'))]));
+  }
+
+  // The autonomous agents working in this Chrome right now: who, on which site, in which window, with a stop.
+  // Read from this browser's own state, not from the daemon: it is what is really open here.
+  const sessions = createSessions();
+  async function paintAgents() {
+    const [settings, rows] = await Promise.all([loadSettings(), sessions.describe()]);
+    if (ctl.signal.aborted) return;
+    if (!settings.enabled && !rows.length) { agentsBox.replaceChildren(); return; }
+    const stopAll = el('button', { class: 'btn ghost small', type: 'button', onclick: async () => { await chrome.runtime.sendMessage({ type: 'agents-stop' }).catch(() => {}); paintAgents(); } }, t('agentsStopAll'));
+    const items = rows.map((r) => {
+      const head = liveAvatar(agentOf(r.agent), 'sm', { live: true, state: settings.paused ? 'waiting' : 'working' });
+      const stop = el('button', { class: 'btn ghost small', type: 'button', 'aria-label': t('agentsStopOne', r.agent), onclick: async () => { await chrome.runtime.sendMessage({ type: 'agents-stop', agent: r.agent }).catch(() => {}); paintAgents(); } }, t('agentsStop'));
+      return el('div', { class: 'row static' }, head.node,
+        el('span', { class: 'conv' }, el('span', { class: 'conv-title' }, r.agent),
+          el('span', { class: 'conv-meta' }, r.site ?? t('agentsNoSite'), ' · ', t('agentsWindow', String(r.windowId ?? '?')), ' · ', t('agentsTabs', String(r.tabs)), ' · ', formatElapsed(r.since, Date.now()))),
+        stop);
+    });
+    agentsBox.replaceChildren(
+      el('h2', { class: 'eyebrow' }, t('agentsRunning'), el('span', { class: 'count' }, String(rows.length))),
+      ...(settings.paused ? [notice(t('agentsPausedNote'))] : []),
+      ...(rows.length ? [el('div', { class: 'list' }, ...items), stopAll] : [notice(t('agentsNoneRunning'))]),
+    );
   }
 
   function paintTasks(tasks) {
@@ -186,7 +213,10 @@ export async function renderControl() {
   await refresh();
   // New cards arrive through the service worker's count; the rest is read again from time to time.
   const timer = setInterval(refresh, REFRESH_MS);
-  const onStorage = (changes, area) => { if (area === 'session' && changes[CARDS_KEY]) refresh(); };
+  const onStorage = (changes, area) => {
+    if (area === 'session' && changes[CARDS_KEY]) refresh();
+    if ((area === 'session' && changes[SESSIONS_KEY]) || (area === 'local' && Object.values(AGENT_KEYS).some((k) => changes[k]))) paintAgents();
+  };
   chrome.storage.onChanged.addListener(onStorage);
   ctl.signal.addEventListener('abort', () => { clearInterval(timer); chrome.storage.onChanged.removeListener(onStorage); });
 }

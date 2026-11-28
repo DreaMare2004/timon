@@ -38,6 +38,14 @@ test('referenced files exist and locales define every message used', () => {
   for (const f of ['src/sidepanel.js', ...views, ...ask, 'src/selection/content.js', 'src/lend/controller.js']) {
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/(?:\bt|getMessage|\bmsg)\('(\w+)'/g)) if (!m[1].endsWith('_')) used.add(m[1]); // 'name_' + x: the family is added below
   }
+  // The autonomous agents' own modules and the approval window, whose button labels are built from the answer.
+  for (const f of readdirSync(join(root, 'src/agents')).filter((n) => n.endsWith('.js')).map((n) => `src/agents/${n}`)) {
+    for (const m of readFileSync(join(root, f), 'utf8').matchAll(/\bt\('(\w+)'/g)) used.add(m[1]);
+  }
+  for (const a of ['always', 'once', 'deny']) used.add(`agentsApprove_${a}`);
+  for (const f of ['src/views/agents-settings.js', 'src/views/control.js']) {
+    for (const m of readFileSync(join(root, f), 'utf8').matchAll(/\bt\('(\w+)'/g)) used.add(m[1]);
+  }
   for (const r of ['type', 'option', 'length', 'format', 'range']) used.add(`fillInvalid_${r}`);
   // Watch texts built from a code: the conditions, the frequencies, the reasons a page cannot be read, the notifications.
   for (const c of ['change', 'below', 'contains', 'not_contains']) for (const p of ['condOption_', 'watchCond_', 'watchNotif_']) used.add(p + c);

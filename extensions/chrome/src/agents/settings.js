@@ -1,0 +1,54 @@
+// What the person decided about autonomous agents, kept in this Chrome (chrome.storage.local), never on the daemon:
+// the daemon is told how things stand (presence) but cannot change them. Everything is OFF until the person says so.
+
+export const KEYS = {
+  enabled: 'timon.agents.enabled',
+  paused: 'timon.agents.paused',
+  ask: 'timon.agents.ask',
+  javascript: 'timon.agents.javascript',
+  blocked: 'timon.agents.blocked',
+  approved: 'timon.agents.approved',
+  label: 'timon.agents.label',
+  account: 'timon.agents.account',
+  instance: 'timon.agents.instance',
+};
+
+export const LABEL_MAX = 100;
+export const ACCOUNT_MAX = 200;
+
+/** A host name the person typed or pasted ("https://www.Example.com/x" -> "example.com"), or null. */
+export function normalizeSite(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return null;
+  try {
+    const host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`).hostname.toLowerCase().replace(/^www\./, '');
+    return host.includes('.') || host === 'localhost' ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The settings as the rest of the code reads them, with the defaults of a person who switched nothing on. */
+export async function loadSettings(area = chrome.storage.local) {
+  const stored = await area.get(Object.values(KEYS));
+  let instance = stored[KEYS.instance];
+  if (typeof instance !== 'string') {
+    instance = crypto.randomUUID().slice(0, 4);
+    await area.set({ [KEYS.instance]: instance });
+  }
+  const label = typeof stored[KEYS.label] === 'string' && stored[KEYS.label].trim() ? stored[KEYS.label].trim().slice(0, LABEL_MAX) : `Chrome ${instance}`;
+  return {
+    enabled: stored[KEYS.enabled] === true,
+    paused: stored[KEYS.paused] === true,
+    ask: stored[KEYS.ask] === true,
+    javascript: stored[KEYS.javascript] === true,
+    blocked: isRecord(stored[KEYS.blocked]) ? stored[KEYS.blocked] : {},
+    approved: isRecord(stored[KEYS.approved]) ? stored[KEYS.approved] : {},
+    label,
+    account: typeof stored[KEYS.account] === 'string' && stored[KEYS.account].trim() ? stored[KEYS.account].trim().slice(0, ACCOUNT_MAX) : null,
+  };
+}
+
+const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+export const saveSetting = (key, value, area = chrome.storage.local) => area.set({ [key]: value });

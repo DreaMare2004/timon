@@ -13,6 +13,7 @@ import { askSections } from './ask-settings.js';
 import { voiceSettings } from './voice.js';
 import { MODES, loadAppearance, saveAppearance } from '../appearance.js';
 import { header, island, notice, renderFailure } from './frame.js';
+import { agentsSection } from './agents-settings.js';
 
 // What the agent select offers: nobody in particular, a role, or one agent by name.
 const target = (rule) => (rule.agent ? `agent:${rule.agent}` : rule.role ? `role:${rule.role}` : '');
@@ -203,6 +204,7 @@ export async function renderSettings() {
     island(el('div', { class: 'scroll' },
       await appearanceSection(),
       ...(await askSections(renderSettings)),
+      await agentsSection(),
       el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('voice')), voice),
       await rulesSection(groups))),
   );

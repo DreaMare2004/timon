@@ -2,7 +2,7 @@
 // for the page watches, and keeps the control stream open: each time something concerning the person changes it
 // reads the cards waiting for them and tells the service worker (which owns the badge and the notifications: an
 // offscreen document only has chrome.runtime).
-import { ping, getPending, streamControl } from './api.js';
+import { ping, getPending, streamControl, streamAutonomous } from './api.js';
 
 const INTERVAL_MS = 30_000;
 const RETRY_MS = 5_000;
@@ -55,3 +55,18 @@ async function follow() {
 tick();
 setInterval(tick, INTERVAL_MS);
 follow();
+
+// The commands of the agents that work in this Chrome on their own (settings: off by default). The stream is kept open even
+// while the mode is off: the daemon then answers "switched off" rather than "not connected", and nothing runs without the setting.
+async function followAgents() {
+  for (;;) {
+    const conn = await connection();
+    if (conn) {
+      try {
+        await streamAutonomous(conn, { onCommand: (command) => chrome.runtime.sendMessage({ type: 'agents-command', command }).catch(() => {}) });
+      } catch { /* unreachable or revoked: tick reports it, the loop retries */ }
+    }
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+  }
+}
+followAgents();
