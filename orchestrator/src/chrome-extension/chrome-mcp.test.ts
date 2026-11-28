@@ -96,3 +96,11 @@ test('chrome mcp: the daemon sees the mission token and the tool, never anything
   });
   assert.deepEqual(seen, [{ body: { tool: 'find', args: { query: 'Buy' } }, auth: 'Bearer mission-secret' }]);
 });
+
+test('the agent is told to call switch_profile when a profile is named, never to conclude "not paired" without it', async () => {
+  const { chromeBullet } = await import('../agent.js');
+  const text = chromeBullet().replace(/\s+/g, ' ');
+  assert.match(text, /call `switch_profile` with it straight away/);
+  assert.match(text, /Never conclude that a profile is "not paired"/);
+  assert.match(text, /install page/);
+});

@@ -368,8 +368,9 @@ test('autonomous: list_profiles shows the browser profiles, connected, closed or
   fakeMachine(async () => {});
   await presence(work.token, { profile_key: KEY });
   const text = JSON.stringify((await agentCall('list_profiles')).json);
-  assert.match(text, /Personal <sam@home\.test> \(Google Chrome\) — Timon extension not paired/);
+  assert.match(text, /Personal <sam@home\.test> \(Google Chrome\) — Timon extension installed, not paired yet \(switch_profile pairs it automatically\)/);
   assert.match(text, /Work <sam@work\.test> \(Google Chrome\) — connected/);
+  assert.match(text, /call switch_profile with the profile the person names/);
   stream.off();
   assert.match(JSON.stringify((await agentCall('list_profiles')).json), /Work <sam@work\.test> \(Google Chrome\) — closed \(switch_profile opens it\)/);
   // Without any choice and with nothing connected, nothing is opened behind the person's back.
@@ -377,5 +378,58 @@ test('autonomous: list_profiles shows the browser profiles, connected, closed or
   const none = await agentCall('tabs_context');
   assert.equal(none.status, 502);
   assert.equal(none.json.code, 'chrome_not_connected');
+  auto.setProfileHost(null);
+});
+
+test('autonomous: list_profiles tells an extension that is not installed from one that is not paired yet', async () => {
+  auto.resetAutonomous();
+  await authorize();
+  auto.setProfileHost({ list: () => DISK, find: () => null, open: async () => {}, installed: (p) => p.dir === 'Default' });
+  const text = JSON.stringify((await agentCall('list_profiles')).json);
+  assert.match(text, /Personal <sam@home\.test> \(Google Chrome\) — Timon extension installed, not paired yet \(switch_profile pairs it automatically\)/);
+  assert.match(text, /Bare \(Google Chrome\) — Timon extension not installed \(switch_profile opens the install page in this profile/);
+  auto.setProfileHost(null);
+});
+
+test('autonomous: switch_profile on a profile without the extension waits for the install, then pairs it and answers', async () => {
+  auto.resetAutonomous();
+  db.prepare('DELETE FROM chrome_autonomous_profiles').run();
+  db.prepare('DELETE FROM chrome_autonomous_choice').run();
+  const { markAutopairAbsent, redeemAutopairCode } = await import('../../chrome-extension/autopair.js');
+  let installed = false;
+  const pages: string[] = [];
+  auto.setProfileHost({
+    list: () => DISK, find: () => DISK[2]!, installed: () => installed,
+    open: async (p, url) => {
+      pages.push(`${p.dir}`);
+      const code = String(url).split('#c=')[1]!;
+      if (!installed) {
+        markAutopairAbsent(code);
+        // The person adds the extension a moment later; Chrome writes it to the profile's folder.
+        setTimeout(() => { installed = true; }, 150);
+        return;
+      }
+      setTimeout(() => {
+        const out = redeemAutopairCode(code, 'ilpelimkemhnfbmplblingkmhjencclf', 'Bare', 'timon-bbbbbbbbbbbbbbbbbbbb', () => ({ browserKey: chromeBrowser.key, profileDir: 'Profile 3' }));
+        if (!out.ok) return;
+        auto.rememberPairedProfile(out.row.id, out.browserKey, out.profileDir, 'timon-bbbbbbbbbbbbbbbbbbbb', 'Bare');
+        auto.subscribeConnection(out.row.id, () => {});
+        auto.announceConnection(out.row.id, user.id, { label: 'Bare', account: null, enabled: true, paused: false, javascript: false, agents: [] });
+      }, 20);
+    },
+  });
+  const text = await auto.switchProfile(user.id, 'auto-agent', 'Bare', { openWaitMs: 3000, installWaitMs: 3000 });
+  assert.match(text, /Now using Bare/);
+  assert.deepEqual(pages, ['Profile 3', 'Profile 3'], 'the install page, then the pairing page once installed');
+  auto.setProfileHost(null);
+});
+
+test('autonomous: switch_profile on a profile that stays without the extension ends with the install explanation', async () => {
+  auto.resetAutonomous();
+  db.prepare('DELETE FROM chrome_autonomous_profiles').run();
+  const { markAutopairAbsent } = await import('../../chrome-extension/autopair.js');
+  auto.setProfileHost({ list: () => DISK, find: () => null, installed: () => false, open: async (_p, url) => { markAutopairAbsent(String(url).split('#c=')[1]!); } });
+  await assert.rejects(auto.switchProfile(user.id, 'auto-agent', 'Bare', { openWaitMs: 300, installWaitMs: 400 }),
+    (e: Error & { code?: string }) => e.code === 'profile_not_paired' && /not installed in Bare/.test(e.message) && /in one sentence/.test(e.message));
   auto.setProfileHost(null);
 });

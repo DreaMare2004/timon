@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  chromeBrowsers, chromeBrowsersFor, chromeLaunchCommand, findProfileOfKey, listChromeProfiles, openChromeProfile, profilesOfState,
+  chromeBrowsers, chromeBrowsersFor, chromeLaunchCommand, findProfileOfKey, listChromeProfiles, openChromeProfile, profileHasExtension, profilesOfState,
   type ChromeEnv, type ChromeProfile, type ProfileFs,
 } from './chrome-profiles.js';
 
@@ -136,4 +136,16 @@ test('a launch can start on a page, per system, and refuses an address that is n
   for (const bad of ['file:///etc/passwd', 'http://x/" & calc', 'http://x/a b', 'javascript:alert(1)', 'http://x/%41']) {
     assert.throws(() => chromeLaunchCommand(work(mac), { ...mac, session: 'graphical', uid: 501 }, bad), /invalid start page/, bad);
   }
+});
+
+test('profileHasExtension: an extension folder, its storage, or a preferences entry; nothing else', () => {
+  const ID = 'ilpelimkemhnfbmplblingkmhjencclf';
+  const profile = listChromeProfiles(mac, diskOf({ '/Users/sam/Library/Application Support/Google/Chrome/Local State': STATE }))[0]!;
+  const root = '/Users/sam/Library/Application Support/Google/Chrome/Default';
+  assert.equal(profileHasExtension(profile, [ID], mac, diskOf({})), false);
+  assert.equal(profileHasExtension(profile, [ID], mac, diskOf({ [`${root}/Extensions/otherotherotherotherotherotherothe/1.0/manifest.json`]: '{}' })), false);
+  assert.equal(profileHasExtension(profile, [ID], mac, diskOf({ [`${root}/Extensions/${ID}/1.0/manifest.json`]: '{}' })), true);
+  assert.equal(profileHasExtension(profile, [ID], mac, diskOf({ [`${root}/Local Extension Settings/${ID}/000003.log`]: 'x' })), true);
+  assert.equal(profileHasExtension(profile, [ID], mac, diskOf({ [`${root}/Secure Preferences`]: JSON.stringify({ extensions: { settings: { [ID]: { path: '/x' } } } }) })), true, 'unpacked');
+  assert.equal(profileHasExtension(profile, [ID], mac, diskOf({ [`${root}/Preferences`]: '{ half written' })), false);
 });
