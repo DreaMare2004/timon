@@ -271,7 +271,13 @@ Coordinates are in the pixels of the last screenshot; the shell converts them to
     and the allowed list: a title starting with `Timon` (case matters), or carrying the `host:port` of this home's app or daemon (loopback
     spellings included). Only a person approves a card or a permission, and an injected click carries their session cookie. Screenshots and
     `a11y_tree` stay open. Decision in `computer-use-timon-page.ts`; the title is read with the application in front (AXTitle of the focused
-    window on macOS, `GetWindowText` on Windows, `xdotool getwindowname` on Linux).
+    window on macOS, `GetWindowText` on Windows, `xdotool getwindowname` on Linux). A click lands on whatever is under the pointer, so each
+    point a `click`, `double_click`, `move`, `scroll` or `drag` (both ends) aims at is also judged on the top-level window under it:
+    `WindowFromPoint` + `GetAncestor(GA_ROOT)` on Windows, walking down the Z order past a click-through (`WS_EX_TRANSPARENT`, the ghost
+    pointer sheet), cloaked or minimised window; the window server's on-screen list at layer 0 on macOS, titled by its AXTitle (the
+    sheet sits at the screen-saver level); the window manager's `_NET_CLIENT_LIST_STACKING` on Linux, topmost visible titled window whose
+    frame holds the point (no pointer move). A window that cannot be read there passes (no `xprop`, no window manager), as an unreadable
+    title in front does. On macOS an `a11y_action` is also judged on the AXTitle of its window.
 - Code: `desktop/src/computer-use-*.ts`. Scripts are fixed text fed with JSON; typed text never reaches a script or a shell.
 
 ## Uninstall
