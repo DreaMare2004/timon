@@ -92,7 +92,8 @@ import { NativeBrowserEngine } from './native-browser.js';
 import { sessionAnnotationRoutes } from './native-browser-bubble.js';
 import { startRendererDiagnostic } from './renderer-diagnostic.js';
 import { NativeBrowserMedia } from './native-browser-media.js';
-import { startNativeBrowserServer } from './native-browser-server.js';
+import { providerCommand, startNativeBrowserServer } from './native-browser-server.js';
+import { startComputerUse } from './computer-use-electron.js';
 import { APP_INFO_CHANNEL, canReadAppInfo } from './app-info.js';
 import { machineForDetachedWindow, OPEN_WINDOW_CHANNEL, parseOpenWindowRequest } from './window-open.js';
 import { createDesktopSpeech, type DesktopSpeech } from './speech-desktop.js';
@@ -104,6 +105,9 @@ import { canUninstall, cleanupCopy, cleanupPlan, uninstallRequest, removalInstru
 import { performUninstall, prepareCleanup, stopInstalledService, verifyStopped } from './uninstall-controller.js';
 import { runUninstallHelper } from './uninstall-helper.js';
 import { runWindowsServiceShell, WINDOWS_SERVICE_FLAG } from './windows-service-shell.js';
+import { BROWSER_HOST_EXIT, browserHostRequested, launchedByBrowserHost, takeHomeFromBrowserHost } from './browser-host.js';
+import { runBrowserHost } from './browser-host-shell.js';
+import { electronBrowserHostSeams } from './browser-host-electron.js';
 import { BROWSER_ATTACH_CHANNEL, BROWSER_DETACH_CHANNEL, trustedBrowserSender } from './native-browser-protocol.js';
 
 import { DaemonStartTimeoutError, updateOffer, finishUpdate, finishUpdateDeps, updateCopy, updateFailureDialog, unmanagedDaemon, type UpdateOffer, type UpdateStage } from './data-update.js';
@@ -229,6 +233,7 @@ let uninstallReadyToQuit = false;
 let nativeBrowser: NativeBrowserEngine | null = null;
 let browserMedia: NativeBrowserMedia | null = null;
 let stopBrowserProvider: (() => Promise<void>) | null = null;
+let stopComputerUse: (() => Promise<void>) | null = null;
 /** Until the installed release is verified, no other window opens (TODO #439). */
 let releasePending = false;
 let releaseCheckWindow: BrowserWindow | null = null;
@@ -1656,12 +1661,19 @@ async function main(): Promise<void> {
     locale: () => uiLocale(),
   });
   browserMedia = new NativeBrowserMedia(desktopHome, profileId => nativeBrowser!.mediaSource(profileId));
-  const browserProvider = await startNativeBrowserServer(desktopHome, (body) => {
-    if (typeof body.action === 'string' && body.action.startsWith('media')) return browserMedia!.command(body);
-    if (body.action === 'stop' && typeof body.profileId === 'string') browserMedia!.closeProfile(body.profileId);
-    return nativeBrowser!.command(body);
-  });
+  const browserProvider = await startNativeBrowserServer(desktopHome, providerCommand(() => ({ browser: nativeBrowser!, media: browserMedia! })));
   stopBrowserProvider = browserProvider.close;
+  // The computer-native service never blocks startup: the daemon answers `computer_unavailable` without it.
+  try {
+    stopComputerUse = (await startComputerUse(desktopHome, (key, vars) => shellText(uiLocale())(key, vars), () => {
+      // Screen Recording only takes effect in a new process: same relaunch as after an update.
+      const options = relaunchOptions(process.platform, process.env, process.argv);
+      if (options.execPath) queueAppImageRelaunch(options.execPath, options.args, desktopHome); else app.relaunch(options);
+      app.quit();
+    })).close;
+  } catch (error) {
+    console.error('[computer-use] The computer-native service did not start.', error);
+  }
   const restoreId = await offerDataRestore(cfg.home);
   // Asked before anything reads the revision file: a task deleted outside
   // Timon leaves it behind, and everything below would believe in a service.
@@ -1884,6 +1896,10 @@ if (process.platform === 'win32' && process.argv.includes(WINDOWS_SERVICE_FLAG))
   void runWindowsServiceShell(app, process.argv).catch(() => app.exit(1));
 } else if (process.argv.includes(UNINSTALL_HELPER_FLAG)) {
   void runUninstallHelper().catch(error => { dialog.showErrorBox(DISPLAY_NAME, String(error)); app.exit(1); });
+} else if (browserHostRequested(process.argv)) {
+  // The built-in browser alone, for a Linux machine with no Timon window (`browser-host.ts`).
+  void runBrowserHost(electronBrowserHostSeams())
+    .catch((error: unknown) => { console.error('[browser-host] failed', error); app.exit(BROWSER_HOST_EXIT.failed); });
 } else {
 // Before any window: the class the dock matches its launcher against (`linux-desktop.ts`).
 const devName = devShellName(process.platform, app.isPackaged);
@@ -1914,9 +1930,19 @@ layoutKeeper = new WindowLayoutKeeper(readWindowLayout(desktopHome), {
 const ownBuild = shellBuild({ packaged: app.isPackaged, version: app.getVersion(), mainModifiedMs: mainModifiedMs() });
 
 // A second launch opens a window in this shell (`second-instance`), never a second shell.
-if (!app.requestSingleInstanceLock({ build: ownBuild } satisfies LaunchData)) {
-  app.quit();
-} else {
+const ownLaunch = { build: ownBuild } satisfies LaunchData;
+if (app.requestSingleInstanceLock(ownLaunch)) startShell();
+else {
+  // A browser host holding this home steps aside for the app with a screen (`browser-host.ts`).
+  void takeHomeFromBrowserHost({
+    home: desktopHome, pid: process.pid, request: () => app.requestSingleInstanceLock(ownLaunch), log: (line) => console.log(line),
+  }).then((taken) => { if (taken) startShell(); else app.quit(); }, (error: unknown) => {
+    console.error('[desktop] could not take the home from the browser host', error);
+    app.quit();
+  });
+}
+
+function startShell(): void {
   const restartAfterSetup = setupRestarter({
     validate: () => {
       if (!existsSync(join(desktopHome, 'timon.config.json'))) {
@@ -2267,6 +2293,7 @@ if (!app.requestSingleInstanceLock({ build: ownBuild } satisfies LaunchData)) {
         stopService: () => stopInstalledService(cfg, shellDaemonRuntime(), process.resourcesPath, app.getVersion()),
         stopBrowser: async () => {
           await stopBrowserProvider?.(); stopBrowserProvider = null;
+          await stopComputerUse?.(); stopComputerUse = null;
           browserMedia?.close(); browserMedia = null;
           await nativeBrowser?.close(); nativeBrowser = null;
         },
@@ -2329,6 +2356,8 @@ if (!app.requestSingleInstanceLock({ build: ownBuild } satisfies LaunchData)) {
   // three windows, each on its machine. While the interface is failing or a
   // check or update window is up, it is the gesture that brings them back.
   app.on('second-instance', (_event, _argv, _cwd, launch: unknown) => {
+    // A browser host waiting for this home asks for the lock every few seconds: not a launch.
+    if (launchedByBrowserHost(launch)) return;
     const cfg = loadDesktopConfig(desktopHome, { packaged: app.isPackaged });
     const url = originOf(cfg.app.listen);
     // Another build launched: its pages would ask for bridges this main process does not have.
@@ -2427,6 +2456,8 @@ if (!app.requestSingleInstanceLock({ build: ownBuild } satisfies LaunchData)) {
 
   // Every session, before any page loads: no spell-check dictionary from Google.
   app.on('session-created', (created) => keepDictionariesLocal(created, process.platform));
+  // Taken from a browser host after Electron was ready: the default session was created before the listener.
+  if (app.isReady()) keepDictionariesLocal(session.defaultSession, process.platform);
   app.whenReady().then(main).catch(async (e: unknown) => {
     console.error('[desktop] startup failed', e);
     // Quit only once the box is closed: on Linux the copied report would go with the app.
@@ -2465,18 +2496,21 @@ if (!app.requestSingleInstanceLock({ build: ownBuild } satisfies LaunchData)) {
     if (windowsHoldQuit()) { event.preventDefault(); return; }
     speech?.dispose();
     speech = null;
-    if (quittingAfterEmbeddedStop || (!stopEmbedded && !stopBrowserProvider && !nativeBrowser)) return;
+    if (quittingAfterEmbeddedStop || (!stopEmbedded && !stopBrowserProvider && !stopComputerUse && !nativeBrowser)) return;
     event.preventDefault();
     quittingAfterEmbeddedStop = true;
     const stop = stopEmbedded;
     const stopProvider = stopBrowserProvider;
+    const stopComputer = stopComputerUse;
     const browser = nativeBrowser;
     const media = browserMedia;
     stopEmbedded = null;
     stopBrowserProvider = null;
+    stopComputerUse = null;
     nativeBrowser = null;
     browserMedia = null;
     void (async () => {
+      await stopComputer?.().catch((error: unknown) => console.error('[computer-use] stop failed', error));
       await stopProvider?.();
       media?.close();
       const stopped = await Promise.allSettled([browser?.close(), stop?.()]);
