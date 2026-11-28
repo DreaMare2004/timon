@@ -331,7 +331,9 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
     try {
       const messages = await api.getHistory(state.conn, conversationId);
       for (const m of messages) {
-  } }, suggest, el('div', { class: 'chips' }, chip), comparePanel, lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, compareBtn, lendBtn, historyBtn, mic.node, fillBtn), sendBtn));
+        const parts = bubble(m.role === 'user' ? 'user' : 'agent', m.text, m.page_attached ? t('pageAttachedEarlier') : '');
+        parts.listen(m.text);
+        if (m.role !== 'user') parts.stack.append(...tableExports(m.text));
       }
     } catch (err) {
       if (err?.kind === 'unauthorized') return renderFailure(err);
