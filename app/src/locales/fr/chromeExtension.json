@@ -16,6 +16,10 @@
         "unavailable": "Ce navigateur ne peut pas écrire aux extensions. Ouvrez cette page dans Chrome, ou utilisez un code à usage unique.",
         "no_extension": "L'extension n'a pas répondu. Vérifiez son identifiant, qu'elle est installée et activée, puis réessayez.",
         "rejected": "L'extension a refusé l'appairage. Vérifiez qu'elle vient de ce Timon.",
+        "rejected_origin": "L'extension a refusé l'appairage : cette page n'est pas une page Timon locale.",
+        "rejected_verify": "L'extension n'a pas pu faire confirmer le jeton par le daemon Timon. Réessayez, ou utilisez un code à usage unique.",
+        "rejected_unreachable": "L'extension n'a pas pu joindre le daemon Timon. Vérifiez qu'il tourne, puis réessayez.",
+        "rejected_existing": "L'extension est déjà connectée à un autre Timon. Déconnectez-la d'abord dans l'extension, puis autorisez à nouveau.",
         "request": "Timon n'a pas pu autoriser l'extension. Réessayez."
       }
     },
