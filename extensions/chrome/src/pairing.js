@@ -40,3 +40,20 @@ export function parseExternalPairing(message, sender) {
 export function canReplaceConnection(existing, pairing) {
   return !existing || existing.baseUrl === pairing.baseUrl;
 }
+
+const AUTOPAIR_CODE = /^[0-9A-Za-z]{5}-?[0-9A-Za-z]{5}$/;
+
+/**
+ * Validates the automatic-pairing message of the daemon's own page (runtime.onMessageExternal). The page is served by the
+ * daemon at a loopback origin, which is the only place this is accepted from; the code is then redeemed AT THAT ORIGIN,
+ * so a page cannot make the extension talk to a daemon other than the one that served it.
+ * Returns { code, baseUrl } or null.
+ */
+export function parseExternalAutopair(message, sender) {
+  if (!message || message.type !== 'timon-autopair' || typeof message.code !== 'string' || !AUTOPAIR_CODE.test(message.code)) return null;
+  const origin = normalizeBaseUrl(sender?.origin ?? sender?.url);
+  if (!origin) return null;
+  const claimed = message.base_url ?? message.baseUrl;
+  if (claimed !== undefined && normalizeBaseUrl(claimed) !== origin) return null;
+  return { code: message.code, baseUrl: origin };
+}

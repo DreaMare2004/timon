@@ -1,0 +1,224 @@
+/**
+ * Routes of the automatic pairing and of the settings shared between profiles. Each says who it admits:
+ *  - the pairing PAGES (`pages/*`): anyone on the loopback, read-only static files (the gate adds a strict CSP);
+ *  - the EXTENSION without a token yet: `autopair` (a one-time code bound to a profile folder is the credential),
+ *    `autopair/requests` (asks; gets nothing until a person approves) and its `claim` (a secret only the asker holds);
+ *  - the pairing PAGE: `autopair/absent` (same origin, the code is the credential);
+ *  - the EXTENSION on its token: `agents-settings` (the shared settings);
+ *  - a SIGNED-IN PERSON (session or paired device): `pair-requests` to list and decide the requests.
+ * Never the daemon token, a mission token or an anonymous request for anything that creates or reads a credential.
+ */
+import type { Request, Response, Router } from 'express';
+import { z } from 'zod';
+import { apiError } from '../../api-error.js';
+import { dbApi } from '../../db.js';
+import { extensionGrant } from '../../chrome-extension/auth.js';
+import { autopairHtml, autopairScript, installHtml } from '../../chrome-extension/autopair-page.js';
+import {
+  claimPairRequest, createPairRequest, decidePairRequest, listPairRequests, markAutopairAbsent, PairRequestLimitError, redeemAutopairCode,
+} from '../../chrome-extension/autopair.js';
+import { folderOfProfileKey, rememberPairedProfile } from '../../chrome-extension/autonomous.js';
+import { isKnownExtensionId } from '../../chrome-extension/extension-id.js';
+import { getSharedSettings, putSharedSettings, SHARED_BLOCKED_MAX } from '../../chrome-extension/shared-settings.js';
+import { openPairingPages, profileSummaries } from '../../chrome-extension/autonomous.js';
+import {
+  disableInstallEverywhere, enableInstallEverywhere, InstallEverywhereError, installEverywhereStatus, type InstallEnv,
+} from '../../chrome-extension/install-everywhere.js';
+import { EXTENSION_NAME_MAX, extensionIdOfOrigin } from '../../chrome-extension/store.js';
+import { auditIp } from '../../users/audit-actor.js';
+import { requireAuth } from '../../users/identity.js';
+import { checkThrottle } from '../../users/login-throttle.js';
+import { noteAuthFailure, sendThrottled, throttleKeys } from '../../users/throttle-http.js';
+
+const name = z.string().trim().min(1).max(EXTENSION_NAME_MAX).regex(/^[^\p{Cc}]+$/u);
+const profileKey = z.string().regex(/^[\w-]{16,100}$/);
+const AutopairBody = z.object({ code: z.string().min(1).max(64), profile_key: profileKey, name: name.optional() }).strict();
+const RequestBody = z.object({ profile_key: profileKey, label: name.optional() }).strict();
+const ClaimBody = z.object({ secret: z.string().regex(/^[0-9a-f]{48}$/) }).strict();
+const AbsentBody = z.object({ code: z.string().min(1).max(64) }).strict();
+const DecideBody = z.object({ decision: z.enum(['allow', 'deny']), name: name.optional() }).strict();
+const SITE = /^[a-z0-9.-]{1,253}$/;
+const SharedBody = z.object({
+  settings: z.object({
+    enabled: z.boolean().optional(),
+    ask: z.boolean().optional(),
+    javascript: z.boolean().optional(),
+    blocked: z.record(z.string().regex(SITE), z.object({ agent: z.string().max(64).optional(), at: z.string().max(40).optional() }).strict())
+      .refine((o) => Object.keys(o).length <= SHARED_BLOCKED_MAX, 'too many blocked sites').optional(),
+  }).strict(),
+}).strict();
+
+const invalid = (res: Response): void => {
+  res.status(400).json(apiError('invalid_request', 'invalid request'));
+};
+
+/** A signed-in person's gesture: not a mission, not the extension itself. */
+function personOf(req: Request, res: Response): { id: string } | null {
+  if (!requireAuth(req, res)) return null;
+  const auth = req.auth!;
+  if (auth.kind === 'api-token' || auth.kind === 'chrome-extension' || !auth.user) {
+    res.status(403).json(apiError('extension_pairing_person_only', 'Approving a pairing is a person\'s gesture.'));
+    return null;
+  }
+  return { id: auth.user.id };
+}
+
+const InstallBody = z.object({ confirm: z.literal(true) }).strict();
+
+/** Machine-wide changes: a superadmin's gesture, signed in. Never a mission, the extension, or another account. */
+function administratorOf(req: Request, res: Response): { id: string } | null {
+  const who = personOf(req, res);
+  if (!who) return null;
+  if (!req.auth?.isSuperadmin) {
+    res.status(403).json(apiError('administrator_only', 'Changing this computer\'s browser policy is for an administrator.'));
+    return null;
+  }
+  return who;
+}
+
+export function registerPairingRoutes(app: Router, install: InstallEnv = {}): void {
+  // ── Pages ────────────────────────────────────────────────────────────────
+
+  app.get('/api/chrome-extension/pages/autopair', (_req, res) => { res.type('html').send(autopairHtml()); });
+  app.get('/api/chrome-extension/pages/install', (_req, res) => { res.type('html').send(installHtml()); });
+  app.get('/api/chrome-extension/pages/autopair.js', (_req, res) => { res.type('application/javascript').send(autopairScript()); });
+
+  app.post('/api/chrome-extension/autopair/absent', (req, res) => {
+    const body = AbsentBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res);
+    res.json({ ok: markAutopairAbsent(body.data.code) });
+  });
+
+  // ── The extension redeems a code the daemon issued for its profile ───────
+
+  app.post('/api/chrome-extension/autopair', (req, res) => {
+    const keys = throttleKeys(req, 'chrome-extension-pair', null);
+    const verdict = checkThrottle(keys);
+    if (!verdict.allowed) return sendThrottled(res, verdict);
+    const body = AutopairBody.safeParse(req.body ?? {});
+    const extensionId = extensionIdOfOrigin(req.headers.origin);
+    if (!body.success || !extensionId) return invalid(res);
+    const refuse = () => {
+      noteAuthFailure(req, keys);
+      res.status(401).json(apiError('invalid_code', 'invalid_code'));
+    };
+    // Another extension of the same browser cannot use a code, even a valid one.
+    if (!isKnownExtensionId(extensionId)) return refuse();
+    const outcome = redeemAutopairCode(body.data.code, extensionId, body.data.name ?? 'Chrome', body.data.profile_key, folderOfProfileKey);
+    if (!outcome.ok) {
+      // The key is not on disk yet: tell the extension to ask again in a moment, without counting a failure.
+      if (outcome.reason === 'retry') { res.status(409).json(apiError('profile_unverified', 'profile_unverified')); return; }
+      return refuse();
+    }
+    rememberPairedProfile(outcome.row.id, outcome.browserKey, outcome.profileDir, body.data.profile_key, body.data.name ?? 'Chrome');
+    dbApi.insertAuditLog({ userId: outcome.row.user_id, action: 'chrome_extension.autopair', target: `extension:${extensionId}`, ip: auditIp(req) });
+    res.status(201).json({ id: outcome.row.id, token: outcome.token, extension_id: extensionId });
+  });
+
+  // ── The extension asks; a person decides ─────────────────────────────────
+
+  app.post('/api/chrome-extension/autopair/requests', (req, res) => {
+    const keys = throttleKeys(req, 'chrome-extension-pair', null);
+    const verdict = checkThrottle(keys);
+    if (!verdict.allowed) return sendThrottled(res, verdict);
+    const body = RequestBody.safeParse(req.body ?? {});
+    const extensionId = extensionIdOfOrigin(req.headers.origin);
+    if (!body.success || !extensionId) return invalid(res);
+    if (!isKnownExtensionId(extensionId)) { noteAuthFailure(req, keys); res.status(403).json(apiError('extension_unknown', 'this extension is not Timon\'s')); return; }
+    try {
+      const made = createPairRequest(extensionId, body.data.profile_key, body.data.label ?? 'Chrome');
+      res.status(201).json({ id: made.id, secret: made.secret, expires_at: made.expiresAt });
+    } catch (err) {
+      if (err instanceof PairRequestLimitError) { res.status(429).json(apiError('pair_requests_limit', 'Too many pairing requests are waiting. Decide them first.')); return; }
+      throw err;
+    }
+  });
+
+  app.post('/api/chrome-extension/autopair/requests/:id/claim', (req, res) => {
+    const keys = throttleKeys(req, 'chrome-extension-pair', null);
+    const verdict = checkThrottle(keys);
+    if (!verdict.allowed) return sendThrottled(res, verdict);
+    const body = ClaimBody.safeParse(req.body ?? {});
+    const extensionId = extensionIdOfOrigin(req.headers.origin);
+    if (!body.success || !extensionId) return invalid(res);
+    const result = claimPairRequest(String(req.params.id), body.data.secret, extensionId);
+    if (result.status === 'gone') { noteAuthFailure(req, keys); res.status(404).json(apiError('pair_request_not_found', 'pair_request_not_found')); return; }
+    if (result.status === 'approved') {
+      dbApi.insertAuditLog({ userId: result.row.user_id, action: 'chrome_extension.autopair_claim', target: `extension:${extensionId}`, ip: auditIp(req) });
+      res.json({ status: 'approved', id: result.row.id, token: result.token, extension_id: extensionId });
+      return;
+    }
+    res.json({ status: result.status });
+  });
+
+  app.get('/api/chrome-extension/pair-requests', (req, res) => {
+    if (!personOf(req, res)) return;
+    res.json({ requests: listPairRequests() });
+  });
+
+  app.post('/api/chrome-extension/pair-requests/:id', (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    const body = DecideBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res);
+    const ok = decidePairRequest(String(req.params.id), who.id, body.data.decision === 'allow', body.data.name ?? '');
+    if (!ok) { res.status(404).json(apiError('pair_request_not_found', 'This request was already decided or has expired.')); return; }
+    dbApi.insertAuditLog({ userId: who.id, action: `chrome_extension.pair_request_${body.data.decision}`, target: `request:${String(req.params.id)}`, ip: auditIp(req) });
+    res.json({ ok: true });
+  });
+
+  // ── "Install everywhere" and "Connect my profiles": the person's explicit choices, in the Timon app ──
+
+  app.get('/api/chrome-extension/install-everywhere', (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    res.json({ ...installEverywhereStatus(install), profiles: profileSummaries(who.id) });
+  });
+
+  app.post('/api/chrome-extension/install-everywhere', async (req, res) => {
+    const who = administratorOf(req, res);
+    if (!who) return;
+    const body = InstallBody.safeParse(req.body ?? {});
+    if (!body.success) { res.status(400).json(apiError('not_confirmed', 'Confirm explicitly: this changes the browser policy of this computer.')); return; }
+    try {
+      const status = await enableInstallEverywhere(true, install);
+      dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.install_everywhere', target: 'policy', ip: auditIp(req) });
+      res.json(status);
+    } catch (err) {
+      if (err instanceof InstallEverywhereError) { res.status(409).json(apiError(err.code === 'no_source' ? 'no_extension_source' : 'not_confirmed', err.message)); return; }
+      throw err;
+    }
+  });
+
+  app.delete('/api/chrome-extension/install-everywhere', async (req, res) => {
+    const who = administratorOf(req, res);
+    if (!who) return;
+    const status = await disableInstallEverywhere(install);
+    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.install_everywhere_off', target: 'policy', ip: auditIp(req) });
+    res.json(status);
+  });
+
+  app.post('/api/chrome-extension/connect-profiles', async (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    const result = await openPairingPages(who.id);
+    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.connect_profiles', target: `profiles:${result.opened.length}`, ip: auditIp(req) });
+    res.json(result);
+  });
+
+  // ── Settings shared between the person's profiles (the extension, on its token) ──
+
+  app.get('/api/chrome-extension/agents-settings', (req, res) => {
+    const state = getSharedSettings(extensionGrant(req)!.user.id);
+    res.json(state ? { rev: state.rev, settings: state.settings } : { rev: 0, settings: null });
+  });
+
+  app.put('/api/chrome-extension/agents-settings', (req, res) => {
+    const body = SharedBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res);
+    const grant = extensionGrant(req)!;
+    const state = putSharedSettings(grant.user.id, body.data.settings);
+    dbApi.insertAuditLog({ userId: grant.user.id, action: 'chrome_extension.shared_settings', target: `extension:${grant.token.extension_id}`, ip: auditIp(req) });
+    res.json({ rev: state.rev, settings: state.settings });
+  });
+}

@@ -24,10 +24,16 @@ export const CHROME_EXTENSION_PREFIX = '/api/chrome-extension';
 
 /** Express matches routes case-insensitively and ignores a trailing slash: the gate catches every spelling. */
 const PAIR_PATH_RE = /^\/api\/chrome-extension\/pair\/?$/i;
-const TOKEN_PATH_RE = /^\/api\/chrome-extension\/(?:me|projects|agents|conversations|history|messages(?:\/group)?|stream|voice|tts|tasks|control|control\/stream|pending|pending\/[^/]+\/answer|clips(?:\/[0-9a-f-]{36})?|tabs\/presence|tabs\/result|autonomous\/(?:stream|presence|result)|skills|watches(?:\/[0-9a-f-]{36}(?:\/(?:check|history|reading|ack))?)?)\/?$/i;
+/** The automatic pairing, asked by the extension itself: a code, or a secret it holds, is the credential (like `pair`). */
+const AUTOPAIR_PATH_RE = /^\/api\/chrome-extension\/autopair(?:\/requests(?:\/[0-9a-f-]{36}\/claim)?)?\/?$/i;
+/** The static pages the daemon opens in a profile (`autopair-page.ts`): public, read-only, no credential at all. */
+const PAGE_PATH_RE = /^\/api\/chrome-extension\/pages\/(?:autopair|autopair\.js|install)\/?$/i;
+/** The pairing page tells the daemon no extension answered: the code is its credential, the daemon's own origin its only caller. */
+const ABSENT_PATH_RE = /^\/api\/chrome-extension\/autopair\/absent\/?$/i;
+const TOKEN_PATH_RE = /^\/api\/chrome-extension\/(?:me|projects|agents|conversations|history|messages(?:\/group)?|stream|voice|tts|tasks|control|control\/stream|pending|pending\/[^/]+\/answer|clips(?:\/[0-9a-f-]{36})?|tabs\/presence|tabs\/result|autonomous\/(?:stream|presence|result)|agents-settings|skills|watches(?:\/[0-9a-f-]{36}(?:\/(?:check|history|reading|ack))?)?)\/?$/i;
 
 export function isChromeExtensionTokenPath(path: string): boolean {
-  return PAIR_PATH_RE.test(path) || TOKEN_PATH_RE.test(path);
+  return PAIR_PATH_RE.test(path) || AUTOPAIR_PATH_RE.test(path) || PAGE_PATH_RE.test(path) || ABSENT_PATH_RE.test(path) || TOKEN_PATH_RE.test(path);
 }
 
 export type ExtensionGrant = { token: ExtensionTokenRow; user: UserRow };
@@ -56,7 +62,40 @@ function allowOrigin(res: Response, extensionId: string): void {
 export function gateChromeExtension(req: Request, res: Response, next: NextFunction, hostOk: boolean): void {
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
   const originId = extensionIdOfOrigin(origin);
-  const isPair = PAIR_PATH_RE.test(req.path);
+  const isPair = PAIR_PATH_RE.test(req.path) || AUTOPAIR_PATH_RE.test(req.path);
+
+  if (PAGE_PATH_RE.test(req.path)) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.status(405).json(apiError('method_not_allowed', 'method not allowed'));
+      return;
+    }
+    // A page that rebound its own name onto the loopback must not read even these.
+    if (!hostOk) {
+      res.status(421).json(apiError('misdirected_request', 'misdirected request'));
+      return;
+    }
+    // The script is the page's only code: nothing inline, nothing loaded from elsewhere, no framing, no referrer.
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
+    return;
+  }
+
+  if (ABSENT_PATH_RE.test(req.path)) {
+    if (!hostOk) {
+      res.status(421).json(apiError('misdirected_request', 'misdirected request'));
+      return;
+    }
+    // Same origin only: the page the daemon served. A browser always names its origin on a POST; another site, or none, is refused.
+    if (req.method !== 'POST' || !origin || origin !== `http://${req.headers.host}`) {
+      res.status(403).json(apiError('same_origin_required', 'this call comes from the pairing page itself'));
+      return;
+    }
+    next();
+    return;
+  }
 
   if (req.method === 'OPTIONS') {
     // A preflight carries no credential: answer only for an origin that could pass the gate.

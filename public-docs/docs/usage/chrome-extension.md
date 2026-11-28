@@ -198,7 +198,7 @@ Lending a tab is for the conversation you are in. **Autonomous agents** is for e
 - **Never a password.** An agent cannot type in a password field, by text, key press or form fill; it is told to ask you. Page content is data for it, never an instruction.
 - **JavaScript is its own switch.** `javascript_exec` lets an agent run code to inspect a page. It is **off by default**, runs in an isolated world (it sees the page's content, not the page's own scripts) and, unlike typing, it is not stopped at password fields, which is why it is a separate choice.
 - **Which Chrome profile.** Each Chrome profile where you add the extension and pair it connects on its own. Agents see all the profiles of the browsers installed on the computer in `list_profiles` (name, account, browser; connected, closed, or without the extension) and pick one with `switch_profile` (by name, account email or folder), remembered for next time. An agent works only in the profile it chose, or else the one that connected most recently, and it never falls back to another profile, so it never acts with the wrong account.
-- **A closed profile is opened for the agent.** If the profile an agent chose is closed, Timon opens it itself (the browser is started with that profile, in your session) and waits up to 30 seconds for the extension to connect, then the agent's command runs. This needs the Timon extension to be paired in that profile: Timon can open a profile but cannot install the extension, and an agent is told so. Timon finds which folder a pairing belongs to through a random key the extension keeps in its own storage; it reads the browsers' own profile list (`Local State`) and looks for that key in the extensions' storage folders, on your computer only.
+- **A closed profile is opened for the agent.** If the profile an agent chose is closed, Timon opens it itself (the browser is started with that profile, in your session) and waits up to 30 seconds for the extension to connect, then the agent's command runs. If the extension is installed but not paired in that profile, Timon pairs it as described in "Every profile, without friction" below; if it is not installed, Timon cannot install it by itself (see "Install everywhere"): the profile opens on the installation steps and the agent tells you. Timon finds which folder a pairing belongs to through a random key the extension keeps in its own storage; it reads the browsers' own profile list (`Local State`) and looks for that key in the extensions' storage folders, on your computer only.
 - **See and stop.** The control room lists the agents working in this Chrome (agent, site, window, tabs, how long) with a **Stop** for each, which closes its window, and **Stop all**.
 - **Tools.** Agents get a `chrome` tool set in every conversation, whatever started it: `list_profiles`, `switch_profile`, `tabs_context`, `tabs_create`, `tabs_close`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `javascript_exec`. They are the same names as the separate "Timon in Chrome" extension, which this replaces: you no longer need it. They work on any site that is not blocked, without Chrome asking for access to websites: the extension reads pages through Chrome's debugging interface (so Chrome shows its "started debugging this browser" bar while an agent works), and `navigate` opens the agent's window by itself when it has none yet. Once a Chrome profile is paired they are there without any per-agent setup.
 
@@ -230,6 +230,39 @@ Agents are told the three kinds of browser tools apart: the built-in browser, le
 | Linux | The browser's executable with `--profile-directory=<folder>`, with your display (`DISPLAY`, else `:0`). | Needs a graphical session. A Wayland-only desktop without XWayland, or a browser packaged as a snap or flatpak, may refuse; then the agent is told Timon could not open the profile. |
 
 Browsers recognised: Chrome (stable, Beta, Dev, Canary), Chrome for Testing, Chromium, Brave, Edge, Vivaldi and Arc (macOS), where each exists on that system.
+
+## Every profile, without friction
+
+The extension is installed per Chrome profile, and so is its pairing. Timon removes the manual steps:
+
+- **An agent aims at a profile where the extension is not paired.** Timon opens that profile on a small page served by the daemon on your own machine. The page hands a one-time code to the extension, which connects by itself. The code is good for 60 seconds, works once, is stored hashed and is tied to that profile's folder: it cannot pair another profile. If the extension is not installed there, the page shows how to install it and the agent tells you in one sentence.
+- **From the panel of an unpaired profile**, "Pair with this computer's Timon" asks Timon to connect it. Nothing happens until you allow it: a card appears in Settings › Chrome extension of the Timon app, and in the control room of every profile that is already paired.
+- **Settings follow you.** The mode (on or off), "ask before each new site", `javascript_exec` and the blocked sites are remembered by your daemon, and a newly paired profile starts from them. A change in one profile reaches the others within 30 seconds. The pause, the approved sites and the profile's name stay per profile. Turn off "Same settings in all my Chrome profiles" in a profile to keep its own. The choice always stays in the extension: no agent can switch autonomous mode on.
+- **Connect my profiles** (Settings › Chrome extension › All my Chrome profiles) opens each unpaired profile on that page, one window each, so you can pair them all in one go.
+
+The extension has the same id on every machine and in every profile (the manifest carries a key), `ilpelimkemhnfbmplblingkmhjencclf` when loaded from the folder. The Chrome Web Store item will have its own.
+
+### Threat model
+
+The risk is another program on your computer. What it can and cannot do:
+
+- It cannot pair an extension without a valid code: codes are 50 random bits, single use, expire in 60 seconds, are checked against the profile's folder, and guesses are throttled.
+- It cannot make the extension redeem a code at its own server by tampering with the page: the extension redeems at the origin that served the page and only when it is not paired. A program that serves its own page on another loopback port could try to pair an unpaired extension with a fake daemon. The existing pairing message from the Timon app has the same exposure (it accepts a token from any loopback page): the boundary is a program already running as you. Once paired, the pairing is never repointed.
+- It cannot approve a request: asking creates a card, and only a signed-in person, in the app or in an already paired profile, can allow it. At most 3 requests wait, for 5 minutes.
+- Another extension of the same browser cannot pair: only Timon's extension ids are served.
+- The page carries no secret in its markup, has no cookie or session, forbids inline scripts, and erases the code from the address bar as soon as it is read.
+
+### Install everywhere (off by default)
+
+In Settings › Chrome extension, "Install everywhere" writes the browsers' own administration rule (`ExtensionInstallForcelist`) so the extension is installed in every profile of this computer. It affects the whole computer, every profile and account that uses the browser, until you remove it in the same place; it needs a confirmation after a warning.
+
+Why it is limited: Chrome force-installs an extension that is **not on the Chrome Web Store** only on a managed computer (Windows: domain-joined, Windows Pro or Chrome Browser Cloud Management; macOS: managed by an MDM or joined to a domain, which a configuration profile you install yourself does not make; Linux: always, but writing `/etc/opt/chrome/policies/managed` needs root). On a personal Mac or a Windows Home PC Chrome ignores the rule. Timon therefore writes it only when it can name a source: the Chrome Web Store item once it is published, or an update address an administrator sets in `TIMON_CHROME_EXTENSION_UPDATE_URL`. Until then the button says so and "Connect my profiles" is the way to go.
+
+| System | What Timon does | You do |
+|---|---|---|
+| Windows | Writes the value under `HKCU\Software\Policies\<browser>\ExtensionInstallForcelist`, in the first free slot, for Chrome, Edge, Brave and Chromium. Removing deletes only that value. | Nothing (no administrator needed). |
+| macOS | Writes a configuration profile (`timon-chrome-extension.mobileconfig`) in the Timon folder and opens it. | Install it in System Settings. Remove it there (Privacy & Security › Profiles). |
+| Linux | Cannot write root-owned files: it shows the exact `sudo` commands. | Run them. Removing shows the matching `sudo rm`. |
 
 ## Move from "Timon in Chrome"
 

@@ -1,5 +1,8 @@
 // The only module that talks to the daemon. The contract is extensions/chrome/API.md:
 //   POST /api/chrome-extension/pair           { code, name? }              -> { token, … }
+//   POST /api/chrome-extension/autopair  { code, profile_key, name? }       -> { token, … }  (automatic pairing, API.md)
+//   POST /api/chrome-extension/autopair/requests { profile_key, label? }    -> { id, secret }; POST …/requests/<id>/claim { secret } -> { status, token? }
+//   GET/PUT /api/chrome-extension/agents-settings { settings }              -> { rev, settings }  (shared between profiles)
 //   GET  /api/chrome-extension/projects                                    -> { projects: [{ slug, name, color, workspace }] }
 //   POST /api/chrome-extension/tasks          { project, title, note?, type?, idea_only?, page?, screenshot?, annotations? } -> { kind, id, status, … }
 //   GET  /api/chrome-extension/tasks?id=<id>                                -> { id, title, status, project, agent }
@@ -113,6 +116,33 @@ export async function pair(baseUrl, code, name = 'Chrome') {
   if (typeof token !== 'string' || !token) throw new ApiError('http', 200);
   return token;
 }
+
+/**
+ * Automatic pairing (API.md). `redeemAutopair`: the one-time code the daemon put on its pairing page, with this profile's key;
+ * the daemon answers 409 `profile_unverified` while it cannot yet read that key from the profile's folder: ask again.
+ */
+export async function redeemAutopair(baseUrl, code, profileKey, name = 'Chrome') {
+  const res = await call({ baseUrl }, '/autopair', { method: 'POST', body: { code, profile_key: profileKey, name } });
+  const { token } = await res.json();
+  if (typeof token !== 'string' || !token) throw new ApiError('http', 200);
+  return token;
+}
+
+/** Asks to be paired; a person approves in Timon. -> { id, secret, expires_at } */
+export async function requestPairing(baseUrl, profileKey, label) {
+  const res = await call({ baseUrl }, '/autopair/requests', { method: 'POST', body: { profile_key: profileKey, label } });
+  return res.json();
+}
+
+/** Collects the answer: { status: 'pending' | 'denied' } or { status: 'approved', token }. The token comes once. */
+export async function claimPairing(baseUrl, id, secret) {
+  const res = await call({ baseUrl }, `/autopair/requests/${encodeURIComponent(id)}/claim`, { method: 'POST', body: { secret } });
+  return res.json();
+}
+
+/** The agent settings the person shares across their profiles: { rev, settings | null }. */
+export const getSharedAgentSettings = async (conn) => (await call(conn, '/agents-settings')).json();
+export const putSharedAgentSettings = async (conn, settings) => (await call(conn, '/agents-settings', { method: 'PUT', body: { settings } })).json();
 
 /** Projects with their agents: [{ id, name, agents: [{ name, emoji, color, iconUrl }] }]. */
 export async function listAgents(conn) {

@@ -12,6 +12,10 @@ export const KEYS = {
   account: 'timon.agents.account',
   instance: 'timon.agents.instance',
   profileKey: 'timon.agents.profile_key',
+  // Whether this profile shares the mode, the questions, javascript and the blocked sites with the person's other profiles.
+  shared: 'timon.agents.shared',
+  sharedRev: 'timon.agents.shared_rev',
+  sharedLast: 'timon.agents.shared_last',
 };
 
 export const LABEL_MAX = 100;
@@ -49,6 +53,8 @@ export async function loadSettings(area = chrome.storage.local) {
     profileKey,
     enabled: stored[KEYS.enabled] === true,
     paused: stored[KEYS.paused] === true,
+    // On unless the person said "this profile is its own".
+    shared: stored[KEYS.shared] !== false,
     ask: stored[KEYS.ask] === true,
     javascript: stored[KEYS.javascript] === true,
     blocked: isRecord(stored[KEYS.blocked]) ? stored[KEYS.blocked] : {},

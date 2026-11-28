@@ -214,6 +214,8 @@ export type LaunchContext = ChromeEnv & {
 /** The argument that selects the profile. The folder was validated when the profile was listed. */
 const profileArg = (dir: string): string => `--profile-directory=${dir}`;
 
+/** An http(s) address with nothing a shell or a command line could read as something else. */
+const SAFE_URL = /^https?:\/\/[\w.[\]:-]{1,255}(?:\/[\w./=#?~-]{0,512})?$/;
 const SAFE_LAUNCHER = /^[\w .+-]{1,64}$/;
 /** An absolute path to the browser binary (portable installs, Chrome for Testing): started directly, on every system. */
 const isAbsoluteLauncher = (launcher: string): boolean => (posix.isAbsolute(launcher) || win32.isAbsolute(launcher)) && !/["\r\n\0]/.test(launcher);
@@ -222,15 +224,18 @@ const isAbsoluteLauncher = (launcher: string): boolean => (posix.isAbsolute(laun
  * The command that opens `profile`. Pure: nothing is started here, so every system's command is tested on any machine.
  * Throws on a profile or launcher name that is not plain text: they end up on a command line.
  */
-export function chromeLaunchCommand(profile: ChromeProfile, ctx: LaunchContext): ChromeLaunch {
+export function chromeLaunchCommand(profile: ChromeProfile, ctx: LaunchContext, url?: string): ChromeLaunch {
   const { browser, dir } = profile;
+  // The page to open (the pairing page of the daemon): a plain http address, it ends up on a command line.
+  if (url !== undefined && !SAFE_URL.test(url)) throw new Error('invalid start page');
+  const page = url === undefined ? [] : [url];
   const direct = isAbsoluteLauncher(browser.launcher);
   if ((!direct && !SAFE_LAUNCHER.test(browser.launcher)) || !/^[\w .-]{1,64}$/.test(dir)) throw new Error('invalid browser or profile name');
   const extra = browser.extraArgs ?? [];
-  if (direct) return { file: browser.launcher, args: [...extra, profileArg(dir)], via: 'executable' };
+  if (direct) return { file: browser.launcher, args: [...extra, profileArg(dir), ...page], via: 'executable' };
   if (ctx.platform === 'darwin') {
     const open = '/usr/bin/open'; // portability: macOS-only branch, absolute path on purpose
-    const args = ['-na', browser.launcher, '--args', ...extra, profileArg(dir)];
+    const args = ['-na', browser.launcher, '--args', ...extra, profileArg(dir), ...page];
     // A LaunchDaemon lives in the System domain: `open` there has no screen. `asuser` (root only) borrows the console user's.
     if (ctx.session !== 'graphical' && ctx.uid != null) {
       return { file: '/bin/launchctl', args: ['asuser', String(ctx.uid), open, ...args], via: 'launchctl-asuser' }; // portability: macOS-only branch
@@ -238,7 +243,7 @@ export function chromeLaunchCommand(profile: ChromeProfile, ctx: LaunchContext):
     return { file: open, args, via: 'open' };
   }
   if (ctx.platform === 'win32') {
-    const startLine = `start "" ${browser.launcher} ${[...extra, profileArg(dir)].map((a) => `"${a}"`).join(' ')}`;
+    const startLine = `start "" ${browser.launcher} ${[...extra, profileArg(dir), ...page].map((a) => `"${a}"`).join(' ')}`;
     const cmd = win32.join(ctx.env.SystemRoot || ctx.env.windir || 'C:\\Windows', 'System32', 'cmd.exe');
     if (ctx.session === 'graphical') {
       return { file: cmd, args: ['/d', '/c', startLine], windowsVerbatimArguments: true, via: 'start' };
@@ -259,7 +264,7 @@ export function chromeLaunchCommand(profile: ChromeProfile, ctx: LaunchContext):
     env.DISPLAY = ':0';
     if (ctx.uid != null && !ctx.env.XDG_RUNTIME_DIR) env.XDG_RUNTIME_DIR = `/run/user/${ctx.uid}`;
   }
-  return { file: browser.launcher, args: [...extra, profileArg(dir)], env, via: 'executable' };
+  return { file: browser.launcher, args: [...extra, profileArg(dir), ...page], env, via: 'executable' };
 }
 
 export type LaunchRunner = (launch: ChromeLaunch) => Promise<void>;
@@ -296,11 +301,11 @@ export type OpenOptions = {
 };
 
 /** Opens one profile in the person's session. Rejects with a reason fit for the agent when the browser cannot be started. */
-export async function openChromeProfile(profile: ChromeProfile, options: OpenOptions = {}): Promise<ChromeLaunch> {
+export async function openChromeProfile(profile: ChromeProfile, options: OpenOptions = {}, url?: string): Promise<ChromeLaunch> {
   const ctx = options.ctx ?? realEnv();
   const session = options.session ?? await detectDesktopSession(ctx.platform);
   const user = options.windowsUser ?? (ctx.env.USERDOMAIN && ctx.env.USERNAME ? `${ctx.env.USERDOMAIN}\\${ctx.env.USERNAME}` : ctx.env.USERNAME ?? null);
-  const launch = chromeLaunchCommand(profile, { ...ctx, session, uid: options.uid === undefined ? consoleUid(ctx) : options.uid, windowsUser: user });
+  const launch = chromeLaunchCommand(profile, { ...ctx, session, uid: options.uid === undefined ? consoleUid(ctx) : options.uid, windowsUser: user }, url);
   await (options.run ?? runChromeLaunch)(launch);
   return launch;
 }

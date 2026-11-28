@@ -40,3 +40,17 @@ test('canReplaceConnection refuses to repoint an existing pairing', async () => 
   assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'http://127.0.0.1:3000' }, p), true);
   assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'http://127.0.0.1:4000' }, p), false);
 });
+
+import { parseExternalAutopair } from '../src/pairing.js';
+
+test('parseExternalAutopair takes a one-time code from the daemon\'s own loopback page only', () => {
+  const sender = { origin: 'http://127.0.0.1:3100' };
+  assert.deepEqual(parseExternalAutopair({ type: 'timon-autopair', code: 'ABCDE-FGHJK', base_url: 'http://127.0.0.1:3100' }, sender), { code: 'ABCDE-FGHJK', baseUrl: 'http://127.0.0.1:3100' });
+  assert.deepEqual(parseExternalAutopair({ type: 'timon-autopair', code: 'ABCDEFGHJK' }, sender), { code: 'ABCDEFGHJK', baseUrl: 'http://127.0.0.1:3100' });
+  // The code is redeemed at the origin that served the page: a page cannot point the extension at another daemon.
+  assert.equal(parseExternalAutopair({ type: 'timon-autopair', code: 'ABCDE-FGHJK', base_url: 'http://127.0.0.1:9' }, sender), null);
+  assert.equal(parseExternalAutopair({ type: 'timon-autopair', code: 'ABCDE-FGHJK' }, { origin: 'https://evil.example' }), null);
+  assert.equal(parseExternalAutopair({ type: 'timon-autopair', code: 'short' }, sender), null);
+  assert.equal(parseExternalAutopair({ type: 'timon-autopair', code: 'ABCDE-FGHJK; DROP' }, sender), null);
+  assert.equal(parseExternalAutopair({ type: 'timon-pair', code: 'ABCDE-FGHJK' }, sender), null);
+});

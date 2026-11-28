@@ -37,6 +37,32 @@
       "revoke": "Revoke",
       "revoked": "Extension revoked.",
       "revokeError": "The extension could not be revoked."
+    },
+    "all": {
+      "requestsTitle": "A Chrome profile asks to connect",
+      "requestText": "The Chrome profile “{label}” asks to connect to Timon on this computer.",
+      "allow": "Allow",
+      "deny": "Refuse",
+      "requestGone": "This request was already decided or has expired.",
+      "title": "All my Chrome profiles",
+      "hint": "Timon can open each profile that is not connected on a page that pairs the extension where it is installed, and shows how to install it where it is not. Each profile opens a window.",
+      "connect": "Connect my profiles ({count})",
+      "connected": "{count} profile(s) opened.",
+      "connectError": "The profiles could not be opened.",
+      "connectedState": "connected",
+      "pairedState": "paired, closed",
+      "notPaired": "not paired",
+      "installTitle": "Install the extension in every profile",
+      "installWarning": "Off by default. This writes an administration rule for the browsers of this whole computer, not only for Timon: it applies to every profile and to every account that uses this browser, until you remove it here.",
+      "noSource": "The extension is not on the Chrome Web Store yet and no update address is configured, so there is nothing a rule could install. Use “Connect my profiles” above.",
+      "installOn": "Install everywhere…",
+      "installConfirm": "I understand, write the rule",
+      "cancel": "Cancel",
+      "installOff": "Remove the rule",
+      "installedOn": "The rule is in place.",
+      "installedPending": "The rule is prepared: finish it as described below.",
+      "manual": "Install this configuration profile in System Settings: {path}",
+      "installError": "The rule could not be changed (administrator only)."
     }
   }
 }

@@ -1,4 +1,6 @@
-import { parseExternalPairing, canReplaceConnection } from './pairing.js';
+import { parseExternalPairing, parseExternalAutopair, canReplaceConnection } from './pairing.js';
+import { redeemWithRetry } from './auto-pair.js';
+import { createSharedSettings } from './agents/shared.js';
 import { pendingClipOf, PENDING_KEY as CLIP_PENDING_KEY } from './clips.js';
 import { saveConnection, clearConnection, loadConnection } from './config.js';
 import * as api from './api.js';
@@ -16,7 +18,7 @@ import { CARDS_KEY } from './views/state.js';
 import { annotateTool } from './annotate/page-tool.js';
 import { createAutonomousAgents } from './agents/index.js';
 import { createApprovalWindow } from './agents/approve.js';
-import { KEYS as AGENT_KEYS } from './agents/settings.js';
+import { KEYS as AGENT_KEYS, loadSettings as loadAgentSettings } from './agents/settings.js';
 
 registerAsk();
 registerNewTab();
@@ -28,12 +30,20 @@ const agents = createAutonomousAgents({
   loadConnection,
   ask: createApprovalWindow(),
 });
+// The settings the person shares between their Chrome profiles (agents/shared.js): a new profile starts from them, a change reaches the others.
+const shared = createSharedSettings({
+  api: { get: api.getSharedAgentSettings, put: api.putSharedAgentSettings },
+  loadConnection,
+  area: chrome.storage.local,
+});
+const SHARED_KEYS = [AGENT_KEYS.enabled, AGENT_KEYS.ask, AGENT_KEYS.javascript, AGENT_KEYS.blocked, AGENT_KEYS.shared];
 chrome.tabs.onRemoved.addListener((tabId) => { agents.sessions.forgetTab(tabId).catch(() => {}); });
 // A setting that changed is told to the daemon at once, and switching the mode off closes the agents' windows.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !Object.keys(changes).some((k) => k.startsWith('timon.agents.'))) return;
   const off = changes[AGENT_KEYS.enabled] && changes[AGENT_KEYS.enabled].newValue !== true;
   (off ? agents.stopAll() : agents.announce()).catch(() => {});
+  if (SHARED_KEYS.some((k) => k in changes)) shared.push();
 });
 // The stream of commands lives in the offscreen document: it must exist whenever Chrome starts, not only once the panel opens.
 // onStartup alone is not enough: it does not fire when the extension is loaded fresh (an unpacked one, or one Chrome just
@@ -54,6 +64,11 @@ chrome.runtime.onStartup.addListener(() => {
 
 // Pairing from the Timon web app. Origin is checked in parseExternalPairing.
 chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  const automatic = parseExternalAutopair(message, sender);
+  if (automatic) {
+    autopair(automatic).then((ok) => sendResponse({ ok })).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
   const pairing = parseExternalPairing(message, sender);
   if (!pairing) {
     sendResponse({ ok: false });
@@ -72,6 +87,22 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
   return true;
 });
 
+// Automatic pairing: the daemon opened this profile on its own page, which hands over a one-time code. Only when this profile is
+// not paired yet (a pairing is never repointed by a page), and the code is redeemed at the origin that served the page.
+async function autopair({ code, baseUrl }) {
+  const existing = await loadConnection();
+  if (existing) return existing.baseUrl === baseUrl;
+  // Reading the settings stores this profile's key, which the daemon then finds in the profile's folder to check the code is for this profile.
+  const settings = await loadAgentSettings();
+  const token = await redeemWithRetry({ api, baseUrl, code, profileKey: settings.profileKey, name: settings.label });
+  if (!token) return false;
+  await saveConnection({ baseUrl, token });
+  await ensureOffscreen();
+  await shared.pull();
+  await agents.announce();
+  return true;
+}
+
 // The offscreen document keeps a link to the daemon while the panel is closed.
 async function ensureOffscreen() {
   if (await chrome.offscreen.hasDocument()) return;
@@ -85,7 +116,8 @@ async function ensureOffscreen() {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;
   if (message?.type === 'ensure-offscreen') {
-    ensureOffscreen().then(() => sendResponse({ ok: true }));
+    // Also the moment a pairing was just made from the panel: this profile takes the person's shared settings.
+    ensureOffscreen().then(() => sendResponse({ ok: true })).then(() => shared.pull()).then(() => agents.announce()).catch(() => {});
     return true;
   }
   if (message?.type === 'get-connection') {
@@ -104,7 +136,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   // Every tick of the offscreen document: the alerts of the page watches, and the ones only this Chrome can read.
   if (message?.type === 'watch-tick') {
-    agents.announce().catch(() => {});
+    shared.pull().then(() => agents.announce()).catch(() => {});
     loadConnection().then((conn) => conn && Promise.all([runWatchTick({ conn, api, translate: t }), runRoutineTick({ conn, api, translate: t })])).catch(() => {});
     return false;
   }

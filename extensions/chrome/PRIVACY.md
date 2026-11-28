@@ -14,6 +14,9 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   `chrome.storage.sync`: Chrome copies them to your other signed-in browsers through your Google account. The
   default rules are part of the extension and are not stored.
 
+- The profile's random key (`timon.agents.profile_key`), the "same settings in all my profiles" choice and the revision of the shared settings, in the same storage. The key only lets your own daemon recognise which browser profile this is; it is not a secret.
+- With "same settings in all my profiles" on (the default), the mode, the ask-before-each-site choice, the javascript choice and the blocked sites are also sent to your own daemon, which keeps them for you so another profile starts from them. Nothing else of your settings (not the pause, not the approved sites) is shared.
+
 ## Voice
 
 - Reading aloud: the text of an answer goes to your own daemon, which speaks it with its local speech service

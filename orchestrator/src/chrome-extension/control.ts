@@ -15,6 +15,7 @@ import { dbApi, type DbViewer, type MissionRow, type UserRow } from '../db.js';
 import {
   getPending, listPending, questionKindOf, resolvePermission, type PermissionAnswer,
 } from '../permissions.js';
+import { decidePairRequest, listPairRequests } from './autopair.js';
 import { taskProjectSlug } from '../task-project.js';
 import { scopedDb } from '../users/scoped-db.js';
 import {
@@ -179,6 +180,13 @@ export function pendingCards(user: UserRow): PendingCard[] {
       choices: (['allow', 'deny'] as const).filter((c) => offered.includes(c)),
     });
   }
+  // A Chrome profile asking to pair: shown as a permission card (Allow / Deny), which the panel already draws.
+  for (const r of listPairRequests()) {
+    cards.push({
+      id: `pair:${r.id}`, kind: 'permission', mission_id: '', agent: 'Timon', created_at: r.created_at, expires_at: r.expires_at,
+      tool_name: 'Pair a Chrome profile', detail: oneLine(`The Chrome profile "${r.label}" asks to connect to Timon on this computer.`, COMMAND_MAX), choices: ['allow', 'deny'],
+    });
+  }
   for (const row of dbApi.listCommandRequests({ ownerUserId: user.id, status: 'pending', limit: LIST_MAX })) {
     const view = commandRequestView(row, offeredChoices(row));
     cards.push({
@@ -231,6 +239,7 @@ export function checkAnswers(questions: QuestionItem[], given: Record<string, An
 
 /** Answers one of THIS person's cards: the same mechanisms as the app (`resolvePermission`, `resolveCommandRequest`). */
 export function answerCard(user: UserRow, id: string, answer: Answer): AnswerOutcome {
+  if (id.startsWith('pair:')) return decidePairRequest(id.slice(5), user.id, answer.decision === 'allow', '') ? { ok: true } : gone;
   const pending = getPending(id);
   if (pending) {
     // A foreign card answers like a missing one: its existence is not this person's to learn.

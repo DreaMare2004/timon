@@ -11,7 +11,7 @@ The extension holds no standing access to websites:
   journey being shown), and the person can refuse or take it back;
 - it declares **no content script**: the selection bubble is registered afterwards, for one site at a time (see
   `scripting`);
-- `externally_connectable` is the loopback origins, so the Timon web app can hand over the pairing token.
+- `externally_connectable` is the loopback origins, so the Timon web app can hand over the pairing token and the pairing page the daemon opens in a profile can hand over a one-time code. The extension takes the code only while it is not paired, and redeems it at the origin that served the page; a page can never repoint an existing pairing.
 
 ## Microphone (no manifest permission)
 Dictation uses the browser's speech recognition, which asks Chrome for the microphone through its normal prompt. The

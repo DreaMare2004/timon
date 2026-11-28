@@ -40,6 +40,7 @@ export async function agentsSection() {
       // The warning is not fine print: it is what the switch below means.
       notice(t('agentsWarning'), 'error'),
       check('agents-enabled', t('agentsEnable'), s.enabled, async (on) => { await saveSetting(KEYS.enabled, on); paint(); }),
+      check('agents-shared', t('agentsShared'), s.shared, async (on) => { await saveSetting(KEYS.shared, on); paint(); }, t('agentsSharedHint')),
     ];
     if (!s.enabled) {
       root.replaceChildren(...nodes, el('p', { class: 'sg-intro' }, t('agentsOffHint')));

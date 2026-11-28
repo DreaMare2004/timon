@@ -122,3 +122,18 @@ test('openChromeProfile builds the command and hands it to the runner: no browse
   assert.equal(launch.via, 'open');
   assert.deepEqual(seen, ['/usr/bin/open -na Google Chrome --args --profile-directory=Profile 2']);
 });
+
+test('a launch can start on a page, per system, and refuses an address that is not a plain http one', () => {
+  const page = 'http://127.0.0.1:3100/api/chrome-extension/pages/autopair#c=ABCDE-FGHJK';
+  const mac = { platform: 'darwin' as const, home: '/Users/sam', env: {} };
+  const onMac = chromeLaunchCommand(work(mac), { ...mac, session: 'graphical', uid: 501 }, page);
+  assert.deepEqual(onMac.args.slice(-2), ['--profile-directory=Profile 2', page]);
+  const win = { platform: 'win32' as const, home: 'C:\\Users\\sam', env: { SystemRoot: 'C:\\Windows' } };
+  const onWin = chromeLaunchCommand(work(win), { ...win, session: 'graphical', uid: null }, page);
+  assert.match(onWin.args.join(' '), /"--profile-directory=Profile 2" "http:\/\/127\.0\.0\.1:3100\/api\/chrome-extension\/pages\/autopair#c=ABCDE-FGHJK"/);
+  const linux = { platform: 'linux' as const, home: '/home/sam', env: { DISPLAY: ':0' } };
+  assert.equal(chromeLaunchCommand(work(linux), { ...linux, session: 'graphical', uid: 1000 }, page).args.at(-1), page);
+  for (const bad of ['file:///etc/passwd', 'http://x/" & calc', 'http://x/a b', 'javascript:alert(1)', 'http://x/%41']) {
+    assert.throws(() => chromeLaunchCommand(work(mac), { ...mac, session: 'graphical', uid: 501 }, bad), /invalid start page/, bad);
+  }
+});
