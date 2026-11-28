@@ -139,7 +139,7 @@ export type FetchDeps = {
   timeoutMs?: number;
 };
 
-function systemResolve(host: string): Promise<ResolvedAddress[]> {
+export function systemResolve(host: string): Promise<ResolvedAddress[]> {
   return new Promise((resolve, reject) => {
     dnsLookup(host, { all: true, verbatim: true }, (err, addresses) => {
       if (err) reject(err);

@@ -22,7 +22,7 @@
  * room for the column: the card moves above the tabs, across the window.
  */
 
-import { useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import {
   ChevronRight, CircleAlert, CircleCheck, CircleDot, CircleMinus, ExternalLink, GitCommitHorizontal, GitMerge,
@@ -38,7 +38,7 @@ import { cn } from '@/lib/utils';
 import { diffLineKind, patchBody } from './landing-api';
 import { DIFF_LINE_CLASS } from './landing-preview-dialog';
 import {
-  checkCounts, checkSeconds, forgeHref, forgeMarkdownHtml, isPageText, mergeState, placeThreads,
+  avatarOf, checkCounts, checkSeconds, forgeHref, forgeMarkdownHtml, isPageText, mergeState, placeThreads,
   splitDiffByFile, type CheckLog, type ForgeLabel, type MergeState, type PageCheck, type PageEvent, type PageReaction, type PageThread,
   type PageTimelineItem, type PullRequestPage, type Read, type ReactionContent,
 } from './pull-request-page-api';
@@ -114,8 +114,23 @@ function ForgeLink({ href, children, className, label }: { href: string | null; 
   );
 }
 
-/** The first letter of a login, as GitHub's avatar would stand: the app loads no image from elsewhere. */
-function Initial({ login }: { login: string | null }) {
+/** Login → picture address, from the page: every face of the window reads it. */
+const AvatarsContext = createContext<Readonly<Record<string, string>> | undefined>(undefined);
+
+/**
+ * A person's GitHub picture, as the daemon serves it (the app loads no image
+ * from elsewhere), or the first letter of their login: before the page is
+ * read, for a team or a page without pictures, and when the picture fails.
+ */
+function Avatar({ login }: { login: string | null }) {
+  const src = avatarOf(useContext(AvatarsContext), login);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (src && failed !== src) {
+    return (
+      <img src={src} alt="" aria-hidden data-pull-avatar="" loading="lazy" decoding="async" onError={() => setFailed(src)}
+        className="size-5 shrink-0 rounded-full bg-foreground/[0.08] object-cover" />
+    );
+  }
   return (
     <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08] text-[10px] font-semibold uppercase text-foreground/75">
       {(login ?? '?').slice(0, 1)}
@@ -218,7 +233,7 @@ function TimelineEntry({ item }: { item: PageTimelineItem }) {
   if (!isPageText(item)) return <EventEntry event={item} />;
   const head = (
     <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-      <Initial login={item.author} />
+      <Avatar login={item.author} />
       <span className="min-w-0 truncate font-medium text-foreground/90">{item.author ?? t('pullRequests.deletedAuthor')}</span>
       {item.kind === 'review' && (
         <span data-pull-review-state={item.state} className={cn(CHIP, REVIEW_TONE[item.state])}>
@@ -254,7 +269,7 @@ function ThreadComments({ thread }: { thread: PageThread }) {
       {thread.comments.map((c, i) => (
         <div key={i} className="flex flex-col gap-1">
           <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-            <Initial login={c.author} />
+            <Avatar login={c.author} />
             <span className="min-w-0 truncate font-medium text-foreground/90">{c.author ?? t('pullRequests.deletedAuthor')}</span>
             <span className="ml-auto" />
             <ForgeLink href={c.url}><When iso={c.createdAt} /></ForgeLink>
@@ -448,7 +463,7 @@ function ConversationTab({ page, end }: { page: PullRequestPage; end: ReactNode 
     <div className="flex flex-col gap-3">
       <section data-pull-body="" className={cn(ISLAND, 'flex flex-col gap-1.5 px-3 py-2.5')}>
         <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          <Initial login={page.author} />
+          <Avatar login={page.author} />
           <span className="min-w-0 truncate font-medium text-foreground/90">{page.author ?? t('pullRequests.deletedAuthor')}</span>
           <span className="ml-auto" />
           <When iso={page.createdAt} />
@@ -716,7 +731,7 @@ function People({ logins, more }: { logins: string[]; more: number }) {
   return (
     <>
       {logins.map((login) => (
-        <span key={login} className="inline-flex min-w-0 items-center gap-1"><Initial login={login} /><span className="truncate">{login}</span></span>
+        <span key={login} className="inline-flex min-w-0 items-center gap-1"><Avatar login={login} /><span className="truncate">{login}</span></span>
       ))}
       {more > 0 && <span className="tabular-nums text-muted-foreground">{t('pullRequests.detail.more.people', { count: more })}</span>}
     </>
@@ -870,116 +885,118 @@ function PullRequestWindow({ host }: { host: PullRequestDialogValue }): ReactEle
     : null;
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      {/* Its own close button, last of the header's icons: the right edge of
-          that row is the column's. */}
-      <DialogContent hideClose data-pull-dialog={pull.number} className="flex h-[min(88vh,52rem)] max-w-[1000px] flex-col gap-3 overflow-hidden">
-        <div className="flex min-w-0 items-start gap-2">
-          <DialogTitle className="flex min-w-0 flex-1 items-start gap-2 text-sm leading-5">
-            <StateIcon className={cn('mt-0.5 size-4 shrink-0', state === 'open' ? 'text-emerald-600 dark:text-emerald-400' : state === 'merged' ? 'text-violet-600 dark:text-violet-400' : state === 'closed' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground')} aria-hidden />
-            <span data-pull-title="" className="line-clamp-2 min-w-0 break-words" title={page?.title ?? pull.title}>{page?.title ?? pull.title}</span>
-            <span className="shrink-0 font-normal tabular-nums text-muted-foreground">#{pull.number}</span>
-          </DialogTitle>
-          <div data-pull-header-tools="" className="-mt-0.5 flex shrink-0 items-center">
-            <span className="flex items-center gap-0.5">
-              <WidgetButton
-                data-pull-refresh=""
-                onClick={() => { void refresh(); }}
-                disabled={refreshing || load.kind === 'loading'}
-                title={t('pullRequests.detail.refresh')}
-                aria-label={t('pullRequests.detail.refresh')}
-                icon={<RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} />}
-              />
-              {forgeHref(pull.url) && (
-                <a href={forgeHref(pull.url)!} target="_blank" rel="noopener noreferrer" data-pull-forge=""
-                  title={t('pullRequests.openOnForge')} aria-label={t('pullRequests.openOnForge')}
-                  className={widgetButtonClass({ iconOnly: true })}>
-                  <ExternalLink className="size-3.5" />
-                </a>
-              )}
-              <Dropdown.Root modal={false}>
-                <Dropdown.Trigger asChild>
-                  <button type="button" data-pull-dialog-menu="" title={t('pullRequests.more')} aria-label={t('pullRequests.more')} className={widgetButtonClass({ iconOnly: true })}>
-                    <MoreHorizontal className="size-3.5" />
+    <AvatarsContext.Provider value={page?.avatars}>
+      <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+        {/* Its own close button, last of the header's icons: the right edge of
+            that row is the column's. */}
+        <DialogContent hideClose data-pull-dialog={pull.number} className="flex h-[min(88vh,52rem)] max-w-[1000px] flex-col gap-3 overflow-hidden">
+          <div className="flex min-w-0 items-start gap-2">
+            <DialogTitle className="flex min-w-0 flex-1 items-start gap-2 text-sm leading-5">
+              <StateIcon className={cn('mt-0.5 size-4 shrink-0', state === 'open' ? 'text-emerald-600 dark:text-emerald-400' : state === 'merged' ? 'text-violet-600 dark:text-violet-400' : state === 'closed' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground')} aria-hidden />
+              <span data-pull-title="" className="line-clamp-2 min-w-0 break-words" title={page?.title ?? pull.title}>{page?.title ?? pull.title}</span>
+              <span className="shrink-0 font-normal tabular-nums text-muted-foreground">#{pull.number}</span>
+            </DialogTitle>
+            <div data-pull-header-tools="" className="-mt-0.5 flex shrink-0 items-center">
+              <span className="flex items-center gap-0.5">
+                <WidgetButton
+                  data-pull-refresh=""
+                  onClick={() => { void refresh(); }}
+                  disabled={refreshing || load.kind === 'loading'}
+                  title={t('pullRequests.detail.refresh')}
+                  aria-label={t('pullRequests.detail.refresh')}
+                  icon={<RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} />}
+                />
+                {forgeHref(pull.url) && (
+                  <a href={forgeHref(pull.url)!} target="_blank" rel="noopener noreferrer" data-pull-forge=""
+                    title={t('pullRequests.openOnForge')} aria-label={t('pullRequests.openOnForge')}
+                    className={widgetButtonClass({ iconOnly: true })}>
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                )}
+                <Dropdown.Root modal={false}>
+                  <Dropdown.Trigger asChild>
+                    <button type="button" data-pull-dialog-menu="" title={t('pullRequests.more')} aria-label={t('pullRequests.more')} className={widgetButtonClass({ iconOnly: true })}>
+                      <MoreHorizontal className="size-3.5" />
+                    </button>
+                  </Dropdown.Trigger>
+                  <Dropdown.Portal>
+                    <Dropdown.Content sideOffset={6} align="end" className="z-[60] min-w-44 rounded-lg border border-border bg-popover p-1 text-xs text-popover-foreground shadow-elev-2">
+                      <NativeViewCover />
+                      <PullActionMenuItems actions={actions.overflow} onRun={onAction} />
+                      <PullLinkItems pull={pull} onOpenJob={onOpenJob} onOpenTodo={onOpenTodo} />
+                    </Dropdown.Content>
+                  </Dropdown.Portal>
+                </Dropdown.Root>
+                <DialogClose asChild>
+                  <button type="button" data-pull-close="" title={t('common.close')} aria-label={t('common.close')} className={widgetButtonClass({ iconOnly: true })}>
+                    <X className="size-3.5" />
                   </button>
-                </Dropdown.Trigger>
-                <Dropdown.Portal>
-                  <Dropdown.Content sideOffset={6} align="end" className="z-[60] min-w-44 rounded-lg border border-border bg-popover p-1 text-xs text-popover-foreground shadow-elev-2">
-                    <NativeViewCover />
-                    <PullActionMenuItems actions={actions.overflow} onRun={onAction} />
-                    <PullLinkItems pull={pull} onOpenJob={onOpenJob} onOpenTodo={onOpenTodo} />
-                  </Dropdown.Content>
-                </Dropdown.Portal>
-              </Dropdown.Root>
-              <DialogClose asChild>
-                <button type="button" data-pull-close="" title={t('common.close')} aria-label={t('common.close')} className={widgetButtonClass({ iconOnly: true })}>
-                  <X className="size-3.5" />
-                </button>
-              </DialogClose>
-            </span>
+                </DialogClose>
+              </span>
+            </div>
           </div>
-        </div>
-        <DialogDescription className="sr-only">{t('pullRequests.detail.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('pullRequests.detail.description')}</DialogDescription>
 
-        {/* What the pull request is; where it stands is the card's, said once. */}
-        <div data-pull-header="" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
-          <span data-pull-state={state} className={cn(CHIP, STATE_TONE[state])}>{t(`pullRequests.detail.state.${state}`)}</span>
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <Initial login={author} />
-            <span className="font-medium text-foreground/90">{author ?? t('pullRequests.deletedAuthor')}</span>
-          </span>
-          {page && head && (
-            <span className="min-w-0 truncate" title={`${head} → ${page.baseRef}`}>
-              {t('pullRequests.detail.branches', { commits: page.commits.length + page.commitsMore, base: page.baseRef, head })}
+          {/* What the pull request is; where it stands is the card's, said once. */}
+          <div data-pull-header="" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
+            <span data-pull-state={state} className={cn(CHIP, STATE_TONE[state])}>{t(`pullRequests.detail.state.${state}`)}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Avatar login={author} />
+              <span className="font-medium text-foreground/90">{author ?? t('pullRequests.deletedAuthor')}</span>
             </span>
-          )}
-          {page?.createdAt && <span>{t('pullRequests.detail.opened')} <When iso={page.createdAt} /></span>}
-        </div>
+            {page && head && (
+              <span className="min-w-0 truncate" title={`${head} → ${page.baseRef}`}>
+                {t('pullRequests.detail.branches', { commits: page.commits.length + page.commitsMore, base: page.baseRef, head })}
+              </span>
+            )}
+            {page?.createdAt && <span>{t('pullRequests.detail.opened')} <When iso={page.createdAt} /></span>}
+          </div>
 
-        {/* `narrow &&` / `!narrow &&` keep the tabs at the same place: their state survives a resize.
-            The card shows from the start: its gestures need no page.
-            Wide, two rows: the tab bar alone, then the tab's content beside the column. `Tabs`
-            lays out nothing there (`contents`), so its bar and panels are the grid's own cells. */}
-        <div ref={setBody} data-pull-body-layout={narrow ? 'narrow' : 'wide'}
-          className={cn('min-h-0 flex-1', narrow ? 'flex flex-col gap-3' : 'grid grid-cols-[minmax(0,1fr)_16rem] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-2')}>
-          {narrow && <div className="shrink-0">{statusCard(true)}</div>}
-          {page ? (
-            <Tabs value={tab} onValueChange={setTab} className={narrow ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-2' : 'contents'}>
-              <TabsList className={cn(TAB_BAR, 'col-start-1 row-start-1 self-start justify-self-start')}>
-                <TabsTrigger value="conversation" data-pull-tab="conversation" className="text-xs">
-                  {t('pullRequests.detail.tab.conversation')}
-                  <span className="ml-1.5 tabular-nums text-muted-foreground">{page.timeline.filter(isPageText).length + page.timelineMore}</span>
-                </TabsTrigger>
-                <TabsTrigger value="commits" data-pull-tab="commits" className="text-xs">
-                  {t('pullRequests.detail.tab.commits')}
-                  <span className="ml-1.5 tabular-nums text-muted-foreground">{page.commits.length + page.commitsMore}</span>
-                </TabsTrigger>
-                <TabsTrigger value="checks" data-pull-tab="checks" className="text-xs">
-                  {t('pullRequests.detail.tab.checks')}
-                  <span className="ml-1.5 tabular-nums text-muted-foreground">{page.checks.length + page.checksMore}</span>
-                </TabsTrigger>
-                <TabsTrigger value="files" data-pull-tab="files" className="text-xs">
-                  {t('pullRequests.detail.tab.files')}
-                  <span className="ml-1.5 tabular-nums text-muted-foreground">{page.changedFiles}</span>
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="conversation" className={tabPanel(narrow)}>
-                <ConversationTab page={page} end={narrow ? metadata(page) : null} />
-              </TabsContent>
-              <TabsContent value="commits" className={tabPanel(narrow)}>
-                <CommitsTab page={page} />
-              </TabsContent>
-              <TabsContent value="checks" className={tabPanel(narrow)}>
-                <ChecksTab page={page} readLog={host.readCheckLog} />
-              </TabsContent>
-              <TabsContent value="files" className={tabPanel(narrow)}>
-                <FilesTab page={page} readDiff={host.readDiff} />
-              </TabsContent>
-            </Tabs>
-          ) : <div aria-hidden className={narrow ? 'min-h-0 flex-1' : cn(TAB_BAR, 'col-start-1 row-start-1')} />}
-          {!narrow && <SideColumn card={statusCard(false)}>{page && metadata(page)}</SideColumn>}
-        </div>
-      </DialogContent>
-    </Dialog>
+          {/* `narrow &&` / `!narrow &&` keep the tabs at the same place: their state survives a resize.
+              The card shows from the start: its gestures need no page.
+              Wide, two rows: the tab bar alone, then the tab's content beside the column. `Tabs`
+              lays out nothing there (`contents`), so its bar and panels are the grid's own cells. */}
+          <div ref={setBody} data-pull-body-layout={narrow ? 'narrow' : 'wide'}
+            className={cn('min-h-0 flex-1', narrow ? 'flex flex-col gap-3' : 'grid grid-cols-[minmax(0,1fr)_16rem] grid-rows-[auto_minmax(0,1fr)] gap-x-3 gap-y-2')}>
+            {narrow && <div className="shrink-0">{statusCard(true)}</div>}
+            {page ? (
+              <Tabs value={tab} onValueChange={setTab} className={narrow ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-2' : 'contents'}>
+                <TabsList className={cn(TAB_BAR, 'col-start-1 row-start-1 self-start justify-self-start')}>
+                  <TabsTrigger value="conversation" data-pull-tab="conversation" className="text-xs">
+                    {t('pullRequests.detail.tab.conversation')}
+                    <span className="ml-1.5 tabular-nums text-muted-foreground">{page.timeline.filter(isPageText).length + page.timelineMore}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="commits" data-pull-tab="commits" className="text-xs">
+                    {t('pullRequests.detail.tab.commits')}
+                    <span className="ml-1.5 tabular-nums text-muted-foreground">{page.commits.length + page.commitsMore}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="checks" data-pull-tab="checks" className="text-xs">
+                    {t('pullRequests.detail.tab.checks')}
+                    <span className="ml-1.5 tabular-nums text-muted-foreground">{page.checks.length + page.checksMore}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="files" data-pull-tab="files" className="text-xs">
+                    {t('pullRequests.detail.tab.files')}
+                    <span className="ml-1.5 tabular-nums text-muted-foreground">{page.changedFiles}</span>
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="conversation" className={tabPanel(narrow)}>
+                  <ConversationTab page={page} end={narrow ? metadata(page) : null} />
+                </TabsContent>
+                <TabsContent value="commits" className={tabPanel(narrow)}>
+                  <CommitsTab page={page} />
+                </TabsContent>
+                <TabsContent value="checks" className={tabPanel(narrow)}>
+                  <ChecksTab page={page} readLog={host.readCheckLog} />
+                </TabsContent>
+                <TabsContent value="files" className={tabPanel(narrow)}>
+                  <FilesTab page={page} readDiff={host.readDiff} />
+                </TabsContent>
+              </Tabs>
+            ) : <div aria-hidden className={narrow ? 'min-h-0 flex-1' : cn(TAB_BAR, 'col-start-1 row-start-1')} />}
+            {!narrow && <SideColumn card={statusCard(false)}>{page && metadata(page)}</SideColumn>}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </AvatarsContext.Provider>
   );
 }

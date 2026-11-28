@@ -60,7 +60,7 @@ const PAGE = {
 const THREADS = { data: { repository: { pullRequest: { reviewThreads: { totalCount: 0, nodes: [] } } } } };
 const EVENTS = { data: { repository: { pullRequest: { timelineItems: { totalCount: 1, nodes: [
   { __typename: 'LabeledEvent', createdAt: '2026-11-17T11:00:00Z', actor: { login: 'maintainer' }, label: { name: 'ui', color: 'a2eeef' } },
-] } } } } };
+] }, author: { login: 'stranger', avatarUrl: 'https://avatars.githubusercontent.com/u/7?v=4' } } } } };
 
 type Call = { name: string; args: string[] };
 const calls: Call[] = [];
@@ -178,6 +178,15 @@ test('the timeline events sit among the comments; their failing leaves the page'
   const failed = await get(PAGE_URL, 'manager');
   assert.equal(failed.status, 200);
   assert.deepEqual(((await failed.json()) as { pull: { timeline: unknown[] } }).pull.timeline, []);
+});
+
+test('the page carries the pictures the timeline read brought; without it, none', async () => {
+  const body = await (await get(PAGE_URL, 'manager')).json() as { pull: { avatars: Record<string, string> } };
+  assert.deepEqual(body.pull.avatars, { stranger: 'https://avatars.githubusercontent.com/u/7?v=4' });
+  forgetPullRequestPages();
+  eventsFail = true;
+  const failed = await (await get(PAGE_URL, 'manager')).json() as { pull: { avatars: Record<string, string> } };
+  assert.deepEqual(failed.pull.avatars, {});
 });
 
 test('the threads failing leaves the rest of the page', async () => {
