@@ -6,7 +6,7 @@
  * `agents:manage`, but `agent_create` refuses a folder outside every registered
  * project, and the main agent's folder is usually not one. This route answers
  * THE setup conversation only, while the step is pending, and what it writes is
- * fixed here: the main agent's folder and model, reporting to it, one of the
+ * fixed here: the main agent's folder and backend, reporting to it, one of the
  * roles the Agents page offers and the user's own words as the job. Never the
  * `orchestrator` role: it grants the orchestrator-only tools, and the cockpit
  * would draw the new TIM in the main agent's seat. A conversation cannot turn
@@ -91,8 +91,8 @@ export function createSetupTim(input: { name: string; role: string; job?: string
   if (!main.cwd) throw new MainAgentSetupError('workspace_unavailable');
   const config: AgentConfig = {
     cwd: main.cwd,
+    // The backend, not the model: a copied slug would stay pinned while the catalogue moves on.
     ...(main.backend ? { backend: main.backend } : {}),
-    ...(main.model ? { model: main.model } : {}),
     role,
     permission_mode: 'default',
     reports_to: lead,
