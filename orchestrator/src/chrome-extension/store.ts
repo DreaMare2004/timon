@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS chrome_extension_codes (
   schemaReady = true;
 }
 
-function sha256(value: string): string {
+export function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
@@ -106,7 +106,7 @@ export function formatExtensionCode(code: string): string {
   return `${code.slice(0, 5)}-${code.slice(5)}`;
 }
 
-function randomCode(): string {
+export function randomCode(): string {
   // 256 is a multiple of 32: masking a byte keeps the draw unbiased.
   let out = '';
   for (const byte of randomBytes(CODE_LENGTH)) out += CROCKFORD[byte & 31];
@@ -135,7 +135,7 @@ export function issueExtensionCode(userId: string, now: number = Date.now()): { 
   })();
 }
 
-function createToken(userId: string, extensionId: string, name: string, now: number): { row: ExtensionTokenRow; token: string } {
+export function createToken(userId: string, extensionId: string, name: string, now: number): { row: ExtensionTokenRow; token: string } {
   const token = `${EXTENSION_TOKEN_PREFIX}${randomBytes(32).toString('hex')}`;
   const row: ExtensionTokenRow = {
     id: randomUUID(), token_hash: sha256(token), user_id: userId, extension_id: extensionId,

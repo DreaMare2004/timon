@@ -1,0 +1,34 @@
+/**
+ * The identifier of the Timon Chrome extension, the same in every profile of every browser.
+ *
+ * An unpacked extension gets an id derived from its folder's path, so it would differ per machine (and per
+ * checkout). `extensions/chrome/manifest.json` carries a `key` (the public half of an RSA key, never a secret): Chrome
+ * derives the id from it, so loading that folder anywhere gives `TIMON_EXTENSION_ID`. A test recomputes the id from the
+ * manifest's key and fails if the two ever drift.
+ *
+ * The Chrome Web Store assigns the published item its own id (its key is Google's). Put it in
+ * `WEB_STORE_EXTENSION_ID` when the listing exists; both ids are then accepted for the automatic pairing.
+ */
+import { createHash } from 'node:crypto';
+
+export const TIMON_EXTENSION_ID = 'ilpelimkemhnfbmplblingkmhjencclf';
+/** Empty until the extension is published on the Chrome Web Store. */
+export const WEB_STORE_EXTENSION_ID = '';
+
+const ID_RE = /^[a-p]{32}$/;
+
+/** The extension ids the automatic pairing serves. `TIMON_CHROME_EXTENSION_IDS` (comma-separated) adds some: forks, test builds. */
+export function knownExtensionIds(env: NodeJS.ProcessEnv = process.env): string[] {
+  const extra = (env.TIMON_CHROME_EXTENSION_IDS ?? '').split(',').map((s) => s.trim()).filter((s) => ID_RE.test(s));
+  return [...new Set([TIMON_EXTENSION_ID, ...(ID_RE.test(WEB_STORE_EXTENSION_ID) ? [WEB_STORE_EXTENSION_ID] : []), ...extra])];
+}
+
+export function isKnownExtensionId(id: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  return knownExtensionIds(env).includes(id);
+}
+
+/** The id Chrome derives from a manifest `key` (base64 of the DER public key): the first 128 bits of its SHA-256, as letters a–p. */
+export function extensionIdOfKey(keyBase64: string): string {
+  const hex = createHash('sha256').update(Buffer.from(keyBase64, 'base64')).digest('hex').slice(0, 32);
+  return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+}

@@ -1,0 +1,272 @@
+/**
+ * The automatic pairing and the shared settings: every refusal first (anonymous, wrong credential, wrong profile,
+ * used, expired), then what must pass. Witness server on 127.0.0.1:0, never :3000; no real browser is read or started.
+ */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+
+const HOME = mkdtempSync(join(tmpdir(), 'timon-chrome-pair-'));
+process.env.TIMON_HOME = HOME;
+process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
+const EXT = 'a'.repeat(32);
+const STRANGER_EXT = 'c'.repeat(32);
+process.env.TIMON_CHROME_EXTENSION_IDS = EXT;
+writeFileSync(join(HOME, 'timon.config.json'), JSON.stringify({ version: 1, authThrottle: { maxAttempts: 200, windowMs: 60_000, lockoutMs: 150, maxLockoutMs: 300 } }));
+
+await import('../../../tests/helpers/paid-license.js');
+const { createDaemonAuthMiddleware } = await import('../http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
+const { registerChromeExtensionRoutes } = await import('./routes.js');
+const { registerAutonomousRoutes } = await import('./autonomous-routes.js');
+const { registerPairingRoutes } = await import('./pairing-routes.js');
+const auto = await import('../../chrome-extension/autonomous.js');
+const pair = await import('../../chrome-extension/autopair.js');
+const { dbApi, db } = await import('../../db.js');
+const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
+const { extensionIdOfKey, TIMON_EXTENSION_ID } = await import('../../chrome-extension/extension-id.js');
+const { readFileSync } = await import('node:fs');
+
+const TOKEN = 'witness-daemon-token';
+const PASSWORD = 'super-secret';
+const EXT_ORIGIN = `chrome-extension://${EXT}`;
+
+const app = express();
+app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
+app.use(express.json());
+registerUserRoutes(app, { setupPolicy: 'free' });
+registerChromeExtensionRoutes(app, { synthesize: null });
+registerAutonomousRoutes(app);
+registerPairingRoutes(app);
+const server = app.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const { port } = server.address() as AddressInfo;
+assert.notEqual(port, 3000, 'the witness must not take the production port');
+const base = `http://127.0.0.1:${port}`;
+test.after(() => { server.close(); });
+
+async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; bearer?: string; origin?: string } = {}) {
+  const headers: Record<string, string> = {};
+  if (opts.body !== undefined) headers['content-type'] = 'application/json';
+  if (opts.cookie) headers.cookie = `${SESSION_COOKIE}=${encodeURIComponent(opts.cookie)}`;
+  if (opts.bearer) headers.authorization = `Bearer ${opts.bearer}`;
+  if (opts.origin) headers.origin = opts.origin;
+  const res = await fetch(`${base}${path}`, { method, headers, ...(opts.body === undefined || method === 'GET' ? {} : { body: JSON.stringify(opts.body) }) });
+  const text = await res.text();
+  let json: Record<string, unknown> = {};
+  try { json = text ? JSON.parse(text) as Record<string, unknown> : {}; } catch { /* a page */ }
+  return { status: res.status, json, text, res };
+}
+
+const setup = await call('POST', '/api/auth/setup', { body: { email: 'robin@example.com', name: 'Robin', password: PASSWORD } });
+assert.equal(setup.status, 201);
+const login = await call('POST', '/api/auth/login', { body: { email: 'robin@example.com', password: PASSWORD } });
+let robin = '';
+for (const line of login.res.headers.getSetCookie()) {
+  const m = new RegExp(`^${SESSION_COOKIE}=([^;]+)`).exec(line);
+  if (m?.[1]) robin = decodeURIComponent(m[1]);
+}
+const user = dbApi.getActiveSuperadmin()!;
+const MISSION = '77777777-7777-4777-8777-777777777777';
+dbApi.createMission(MISSION, 'pair-agent', 'hello', undefined, user.id);
+const agentToken = 'mission-token-pairing';
+dbApi.createApiToken({ tokenHash: hashSessionToken(agentToken), userId: user.id, scope: 'mission', label: 'test', missionId: MISSION });
+
+async function authorize(): Promise<{ id: string; token: string }> {
+  const res = await call('POST', '/api/chrome-extension/authorize', { cookie: robin, body: { extension_id: EXT } });
+  assert.equal(res.status, 201, JSON.stringify(res.json));
+  return { id: String(res.json.id), token: String(res.json.token) };
+}
+
+const chromeBrowser = { key: 'chrome' as const, name: 'Google Chrome', userDataDir: '/x', launcher: 'Google Chrome' };
+const DISK = [
+  { browser: chromeBrowser, dir: 'Default', name: 'Personal', email: 'sam@home.test' },
+  { browser: chromeBrowser, dir: 'Profile 2', name: 'Work', email: 'sam@work.test' },
+];
+const KEY_WORK = 'timon-wwwwwwwwwwwwwwwwwwww';
+const KEY_HOME = 'timon-hhhhhhhhhhhhhhhhhhhh';
+/** A fake machine: which key lives in which folder. */
+function machine(keys: Record<string, number>, onOpen: (url: string | undefined, dir: string) => Promise<void> = async () => {}) {
+  const opened: Array<{ dir: string; url?: string }> = [];
+  auto.setProfileHost({
+    list: () => DISK,
+    find: (key) => (key in keys ? DISK[keys[key]!]! : null),
+    open: async (p, url) => { opened.push({ dir: p.dir, ...(url ? { url } : {}) }); await onOpen(url, p.dir); },
+  });
+  return opened;
+}
+const forgetProfiles = () => { db.prepare('DELETE FROM chrome_autonomous_profiles').run(); db.prepare('DELETE FROM chrome_autonomous_choice').run(); };
+const autopair = (code: string, key: string, origin: string | null = EXT_ORIGIN) => call('POST', '/api/chrome-extension/autopair', { ...(origin ? { origin } : {}), body: { code, profile_key: key, name: 'Work' } });
+
+test('the manifest key gives the extension id the daemon knows', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../../../extensions/chrome/manifest.json', import.meta.url), 'utf8')) as { key: string };
+  assert.equal(extensionIdOfKey(manifest.key), TIMON_EXTENSION_ID);
+});
+
+test('pairing pages: served to anyone on the loopback, read-only, with a CSP that forbids inline script', async () => {
+  for (const path of ['autopair', 'install', 'autopair.js']) {
+    const res = await call('GET', `/api/chrome-extension/pages/${path}`);
+    assert.equal(res.status, 200, path);
+    assert.match(String(res.res.headers.get('content-security-policy')), /script-src 'self'/);
+    assert.equal(res.res.headers.get('cache-control'), 'no-store');
+    assert.equal(res.res.headers.get('set-cookie'), null);
+  }
+  assert.equal((await call('POST', '/api/chrome-extension/pages/autopair', { body: {} })).status, 405);
+  const page = (await call('GET', '/api/chrome-extension/pages/autopair')).text;
+  assert.doesNotMatch(page, /<script>[^<]/, 'no inline script');
+  assert.match((await call('GET', '/api/chrome-extension/pages/autopair.js')).text, /replaceState/, 'the code is erased from the address bar');
+});
+
+test('autopair: anonymous callers, a page without an extension origin and a foreign extension are refused', async () => {
+  const { code } = pair.issueAutopairCode(user.id, 'chrome', 'Profile 2');
+  machine({ [KEY_WORK]: 1 });
+  assert.equal((await autopair(code, KEY_WORK, null)).status, 403, 'no origin: a web page or a script');
+  assert.equal((await autopair(code, KEY_WORK, 'http://127.0.0.1:9999')).status, 403, 'a web page claiming to be a loopback client');
+  assert.equal((await autopair(code, KEY_WORK, `chrome-extension://${STRANGER_EXT}`)).status, 401, 'another extension of the same browser');
+  assert.equal((await call('POST', '/api/chrome-extension/autopair', { bearer: TOKEN, body: { code, profile_key: KEY_WORK } })).status, 403, 'the daemon token is not an extension');
+  // The code survived all of that: it is still good for the right extension in the right profile.
+  const ok = await autopair(code, KEY_WORK);
+  assert.equal(ok.status, 201, JSON.stringify(ok.json));
+  assert.match(String(ok.json.token), /^tcx_/);
+});
+
+test('autopair: a code is single-use, lapses after 60 s, and pairs only the profile it was issued for', async () => {
+  machine({ [KEY_WORK]: 1, [KEY_HOME]: 0 });
+  const once_ = pair.issueAutopairCode(user.id, 'chrome', 'Profile 2');
+  assert.equal((await autopair(once_.code, KEY_WORK)).status, 201);
+  assert.equal((await autopair(once_.code, KEY_WORK)).status, 401, 'used');
+
+  const old = pair.issueAutopairCode(user.id, 'chrome', 'Profile 2', Date.now() - 61_000);
+  assert.equal((await autopair(old.code, KEY_WORK)).status, 401, 'expired');
+
+  // A code read off a command line, replayed from another profile's extension: refused AND burnt.
+  const bound = pair.issueAutopairCode(user.id, 'chrome', 'Profile 2');
+  assert.equal((await autopair(bound.code, KEY_HOME)).status, 401, 'wrong profile');
+  assert.equal((await autopair(bound.code, KEY_WORK)).status, 401, 'burnt by the wrong attempt');
+
+  // A key not on disk yet is "ask again", the code stays good.
+  const early = pair.issueAutopairCode(user.id, 'chrome', 'Profile 2');
+  machine({});
+  assert.equal((await autopair(early.code, KEY_WORK)).status, 409);
+  machine({ [KEY_WORK]: 1 });
+  assert.equal((await autopair(early.code, KEY_WORK)).status, 201);
+
+  // Only a hash is kept.
+  const row = JSON.stringify(db.prepare('SELECT * FROM chrome_autopair_codes').all());
+  assert.doesNotMatch(row, new RegExp(early.code.replace('-', '')));
+});
+
+test('switch_profile on a profile with the extension unpaired: the daemon opens its pairing page, the extension redeems, the command goes on', async () => {
+  auto.resetAutonomous();
+  forgetProfiles();
+  machine({ [KEY_WORK]: 1 }, async (url) => {
+    assert.match(String(url), /\/api\/chrome-extension\/pages\/autopair#c=[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+    // What the page and the extension do: redeem the code, then connect.
+    const code = String(url).split('#c=')[1]!;
+    setTimeout(async () => {
+      const granted = await autopair(code, KEY_WORK);
+      const tokenId = String(granted.json.id);
+      auto.subscribeConnection(tokenId, () => {});
+      await call('POST', '/api/chrome-extension/autonomous/presence', { bearer: String(granted.json.token), origin: EXT_ORIGIN, body: { profile_key: KEY_WORK, label: 'Work', account: null, enabled: false, paused: false, javascript: false, agents: [] } });
+    }, 20);
+  });
+  const res = await call('POST', '/api/chrome-agent/call', { bearer: agentToken, body: { tool: 'switch_profile', args: { profile: 'sam@work.test' } } });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.match(JSON.stringify(res.json), /Now using Work <sam@work\.test>/);
+});
+
+test('switch_profile on a profile with no extension: the page says so, the agent is told at once to explain in a sentence', async () => {
+  auto.resetAutonomous();
+  forgetProfiles();
+  machine({}, async (url) => {
+    const code = String(url).split('#c=')[1]!;
+    setTimeout(() => { void call('POST', '/api/chrome-extension/autopair/absent', { origin: base, body: { code } }); }, 20);
+  });
+  const started = Date.now();
+  const res = await call('POST', '/api/chrome-agent/call', { bearer: agentToken, body: { tool: 'switch_profile', args: { profile: 'sam@home.test' } } });
+  assert.equal(res.status, 409);
+  assert.equal(res.json.code, 'profile_not_paired');
+  assert.match(String(res.json.error), /not installed/);
+  assert.match(String(res.json.error), /in one sentence/);
+  assert.ok(Date.now() - started < 5_000, 'no wait for the full timeout');
+  // The page's own call is same-origin only.
+  assert.equal((await call('POST', '/api/chrome-extension/autopair/absent', { body: { code: 'AAAAA-AAAAA' } })).status, 403);
+  assert.equal((await call('POST', '/api/chrome-extension/autopair/absent', { origin: 'http://evil.test', body: { code: 'AAAAA-AAAAA' } })).status, 403);
+});
+
+test('pairing request: asking gets nothing, only a signed-in person approves, the token is handed over once', async () => {
+  const keyed = { profile_key: 'timon-rrrrrrrrrrrrrrrrrrrr', label: 'Fbl Digital' };
+  assert.equal((await call('POST', '/api/chrome-extension/autopair/requests', { body: keyed })).status, 403, 'a page without an extension origin');
+  assert.equal((await call('POST', '/api/chrome-extension/autopair/requests', { origin: `chrome-extension://${STRANGER_EXT}`, body: keyed })).status, 403, 'a stranger extension');
+  const made = await call('POST', '/api/chrome-extension/autopair/requests', { origin: EXT_ORIGIN, body: keyed });
+  assert.equal(made.status, 201);
+  const id = String(made.json.id);
+  const secret = String(made.json.secret);
+  const claim = (s = secret, origin = EXT_ORIGIN) => call('POST', `/api/chrome-extension/autopair/requests/${id}/claim`, { origin, body: { secret: s } });
+  assert.deepEqual((await claim()).json, { status: 'pending' });
+  assert.equal((await claim('0'.repeat(48))).status, 404, 'a guess');
+  assert.equal((await claim(secret, `chrome-extension://${STRANGER_EXT}`)).status, 404, 'another extension cannot collect it');
+
+  // Deciding: not anonymous, not a mission, not the daemon-as-extension.
+  const decide = (opts: { cookie?: string; bearer?: string }) => call('POST', `/api/chrome-extension/pair-requests/${id}`, { ...opts, body: { decision: 'allow' } });
+  assert.equal((await decide({})).status, 401);
+  assert.equal((await decide({ bearer: agentToken })).status, 403, 'an agent cannot approve its own access');
+  const paired = await authorize();
+  assert.equal((await decide({ bearer: paired.token })).status, 401, 'an extension token is not a session on this route');
+  assert.equal((await call('GET', '/api/chrome-extension/pair-requests', {})).status, 401);
+  const listed = await call('GET', '/api/chrome-extension/pair-requests', { cookie: robin });
+  assert.equal((listed.json.requests as unknown[]).length, 1);
+  assert.deepEqual((await claim()).json, { status: 'pending' });
+
+  assert.equal((await decide({ cookie: robin })).status, 200);
+  const got = await claim();
+  assert.equal(got.json.status, 'approved');
+  assert.match(String(got.json.token), /^tcx_/);
+  assert.equal((await claim()).status, 404, 'handed over once');
+  assert.equal((await decide({ cookie: robin })).status, 404, 'decided once');
+});
+
+test('pairing request: a card in the control room of a paired profile decides it; a refusal gives nothing; at most 3 wait', async () => {
+  const paired = await authorize();
+  const made = await call('POST', '/api/chrome-extension/autopair/requests', { origin: EXT_ORIGIN, body: { profile_key: 'timon-qqqqqqqqqqqqqqqqqqqq', label: 'Second' } });
+  const id = String(made.json.id);
+  const pending = await call('GET', '/api/chrome-extension/pending', { bearer: paired.token, origin: EXT_ORIGIN });
+  const card = (pending.json.cards as Array<{ id: string; detail?: string }>).find((c) => c.id === `pair:${id}`);
+  assert.ok(card, 'the request shows as a card');
+  assert.match(String(card!.detail), /Second/);
+  const answered = await call('POST', `/api/chrome-extension/pending/pair:${id}/answer`, { bearer: paired.token, origin: EXT_ORIGIN, body: { decision: 'deny' } });
+  assert.equal(answered.status, 200, JSON.stringify(answered.json));
+  assert.deepEqual((await call('POST', `/api/chrome-extension/autopair/requests/${id}/claim`, { origin: EXT_ORIGIN, body: { secret: String(made.json.secret) } })).json, { status: 'denied' });
+
+  for (const n of ['a', 'b', 'c']) assert.equal((await call('POST', '/api/chrome-extension/autopair/requests', { origin: EXT_ORIGIN, body: { profile_key: `timon-${n.repeat(20)}`, label: n } })).status, 201);
+  assert.equal((await call('POST', '/api/chrome-extension/autopair/requests', { origin: EXT_ORIGIN, body: { profile_key: `timon-${'d'.repeat(20)}`, label: 'd' } })).status, 429);
+});
+
+test('shared settings: only the extension on its token reads and writes them; a change is merged and bumps the revision', async () => {
+  const { token } = await authorize();
+  for (const method of ['GET', 'PUT'] as const) {
+    const opts = { body: { settings: { enabled: true } } };
+    assert.equal((await call(method, '/api/chrome-extension/agents-settings', opts)).status, 401, 'anonymous');
+    assert.equal((await call(method, '/api/chrome-extension/agents-settings', { ...opts, bearer: TOKEN })).status, 401, 'daemon token');
+    assert.equal((await call(method, '/api/chrome-extension/agents-settings', { ...opts, cookie: robin })).status, 401, 'session');
+    assert.equal((await call(method, '/api/chrome-extension/agents-settings', { ...opts, bearer: agentToken })).status, 401, 'an agent cannot enable its own access');
+  }
+  const ext = { bearer: token, origin: EXT_ORIGIN };
+  assert.deepEqual((await call('GET', '/api/chrome-extension/agents-settings', ext)).json, { rev: 0, settings: null });
+  const put = await call('PUT', '/api/chrome-extension/agents-settings', { ...ext, body: { settings: { enabled: true, blocked: { 'bank.example': { agent: 'user' } } } } });
+  assert.equal(put.status, 200);
+  assert.equal(put.json.rev, 1);
+  const put2 = await call('PUT', '/api/chrome-extension/agents-settings', { ...ext, body: { settings: { ask: true } } });
+  assert.equal(put2.json.rev, 2);
+  assert.deepEqual((await call('GET', '/api/chrome-extension/agents-settings', ext)).json, {
+    rev: 2, settings: { enabled: true, ask: true, javascript: false, blocked: { 'bank.example': { agent: 'user' } } },
+  });
+  // Unknown fields and bad site names are refused; the pause is never shared.
+  assert.equal((await call('PUT', '/api/chrome-extension/agents-settings', { ...ext, body: { settings: { paused: true } } })).status, 400);
+  assert.equal((await call('PUT', '/api/chrome-extension/agents-settings', { ...ext, body: { settings: { blocked: { '../x': {} } } } })).status, 400);
+});

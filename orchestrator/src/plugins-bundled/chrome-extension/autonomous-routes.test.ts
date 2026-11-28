@@ -349,11 +349,16 @@ test('autonomous: an extension that never reconnects, a browser that does not st
   assert.equal(failed.status, 502);
   assert.equal(failed.json.code, 'profile_open_failed');
 
-  // Known to the browser, never paired: Timon can open it but cannot install the extension there.
+  // Known to the browser, never paired: Timon opens its pairing page; the page finds no extension and says so.
+  const { markAutopairAbsent } = await import('../../chrome-extension/autopair.js');
+  const pages: string[] = [];
+  fakeMachine(async (p) => { pages.push(p.dir); });
+  auto.setProfileHost({ list: () => DISK, find: () => null, open: async (p, url) => { pages.push(`${p.dir} ${url}`); markAutopairAbsent(String(url).split('#c=')[1]!); } });
   const bare = await agentCall('switch_profile', { profile: 'Bare' });
   assert.equal(bare.status, 409);
   assert.equal(bare.json.code, 'profile_not_paired');
-  assert.match(String(bare.json.error), /cannot install the extension/);
+  assert.match(String(bare.json.error), /not installed in Bare/);
+  assert.match(pages.join(' '), /Profile 3 http:\/\/127\.0\.0\.1:\d+\/api\/chrome-extension\/pages\/autopair#c=/);
 });
 
 test('autonomous: list_profiles shows the browser profiles, connected, closed or without the extension', async () => {

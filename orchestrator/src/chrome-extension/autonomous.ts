@@ -15,6 +15,8 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../db.js';
 import { ensureExtensionSchema } from './store.js';
 import { listChromeProfiles, findProfileOfKey, openChromeProfile, type ChromeProfile } from '../host/chrome-profiles.js';
+import { autopairIsAbsent, issueAutopairCode } from './autopair.js';
+import { daemonReachableUrl } from './daemon-url.js';
 
 /** The daemon forgets a connection this long after its last presence (the extension repeats every 30 s). */
 export const AUTONOMOUS_TTL_MS = 75_000;
@@ -195,18 +197,37 @@ export function runningAgents(userId: string, now = Date.now()): Array<{ agent: 
 export type ProfileHost = {
   list(): ChromeProfile[];
   find(key: string): ChromeProfile | null;
-  open(profile: ChromeProfile): Promise<void>;
+  /** `url`: the page the browser starts on (the pairing page). */
+  open(profile: ChromeProfile, url?: string): Promise<void>;
 };
 const realHost: ProfileHost = {
   list: () => listChromeProfiles(),
   find: (key) => findProfileOfKey(key),
-  open: async (profile) => { await openChromeProfile(profile); },
+  open: async (profile, url) => { await openChromeProfile(profile, {}, url); },
 };
 let profileHost: ProfileHost = realHost;
 /** Test seam. `null` restores the real one. */
 export function setProfileHost(host: ProfileHost | null): void { profileHost = host ?? realHost; }
 
 const lastLocateTry = new Map<string, number>();
+
+/** The folder an extension key lives in, as the daemon finds it on disk: how the automatic pairing checks WHICH profile redeems a code. */
+export function folderOfProfileKey(key: string): { browserKey: string; profileDir: string } | null {
+  let found: ChromeProfile | null = null;
+  try { found = profileHost.find(key); } catch { /* unreadable: not found */ }
+  return found ? { browserKey: found.browser.key, profileDir: found.dir } : null;
+}
+
+/**
+ * A token was just granted to the extension of a known profile folder (automatic pairing): remember the folder and the key
+ * at once, so the daemon can open this profile again without waiting for the extension's first presence.
+ */
+export function rememberPairedProfile(tokenId: string, browserKey: string, profileDir: string, profileKey: string, label: string, now = Date.now()): void {
+  ensureSchema();
+  db.prepare(`INSERT INTO chrome_autonomous_profiles (token_id, label, account, seen_at, profile_key, browser_key, profile_dir) VALUES (?, ?, NULL, ?, ?, ?, ?)
+    ON CONFLICT(token_id) DO UPDATE SET profile_key = excluded.profile_key, browser_key = excluded.browser_key, profile_dir = excluded.profile_dir`)
+    .run(tokenId, label.trim().slice(0, 100) || 'Chrome', now, profileKey, browserKey, profileDir);
+}
 
 /**
  * Finds which folder of which browser a paired extension lives in, from the key it reports, and remembers it:
@@ -404,6 +425,30 @@ export function listProfilesText(userId: string, agent: string, now = Date.now()
   return `${lines.join('\n')}\n\n* = profile you use. switch_profile selects a profile and opens it when it is closed; the Timon extension must be paired in it.`;
 }
 
+/**
+ * A profile where the extension is not paired: Timon opens it on its pairing page with a one-time code bound to that
+ * profile's folder, and waits for the extension to redeem it and connect. When the page finds no extension it tells the
+ * daemon, which stops waiting: the page itself shows the installation steps, and the error asks the agent to relay them.
+ */
+async function autopair(userId: string, disk: ChromeProfile, waitMs: number): Promise<Known> {
+  const { code } = issueAutopairCode(userId, disk.browser.key, disk.dir);
+  const name = `${disk.name}${disk.email ? ` <${disk.email}>` : ''} (${disk.browser.name})`;
+  try { await profileHost.open(disk, `${daemonReachableUrl()}/api/chrome-extension/pages/autopair#c=${code}`); } catch (err) {
+    throw new AutonomousError('profile_open_failed', `Timon could not open the Chrome profile ${name} (${(err as Error).message.slice(0, 200)}). Ask the user to open Chrome in that profile.`);
+  }
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const k = knownProfiles(userId).find((p) => p.browserKey === disk.browser.key && p.profileDir === disk.dir && liveOf(p.tokenId, Date.now()) !== null);
+    if (k) return k;
+    if (autopairIsAbsent(code)) {
+      throw new AutonomousError('profile_not_paired', `The Timon extension is not installed in ${name}. Timon opened that profile on a page that shows how to install it: in one sentence, tell the user to install the extension in that window (Timon › Settings › Chrome extension has the steps), then ask you again.`);
+    }
+    if (Date.now() >= end) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new AutonomousError('profile_not_paired', `Timon opened ${name} to pair the Timon extension there, but it did not connect within ${Math.round(waitMs / 1000)} s. In one sentence, tell the user to check that the Timon extension is installed and enabled in that profile, or to pair it from its panel.`);
+}
+
 /** Chooses the profile an agent works in from now on, remembered across its conversations. Opens it when it is closed. */
 export async function switchProfile(userId: string, agent: string, query: string, opts: { browser?: string; now?: number; openWaitMs?: number } = {}): Promise<string> {
   const q = query.trim().toLowerCase();
@@ -413,10 +458,11 @@ export async function switchProfile(userId: string, agent: string, query: string
   if (matches.length === 0) throw new AutonomousError('unknown_profile', `No profile named "${query}". See list_profiles.`);
   if (matches.length > 1) throw new AutonomousError('ambiguous_profile', `Several profiles match: ${matches.map(rowLabel).join('; ')}. Use the account email, the profile folder, or pass browser.`);
   const [row] = matches;
-  if (!row!.paired) {
-    throw new AutonomousError('profile_not_paired', `The Timon extension is not paired in ${rowLabel(row!)}. Ask the user to add it to that profile and pair it (Timon › Settings › Chrome extension); Timon can open a profile but cannot install the extension.`);
+  let k = row!.paired;
+  if (!k) {
+    if (!row!.disk) throw new AutonomousError('profile_not_paired', `The Timon extension is not paired in ${rowLabel(row!)} and Timon cannot find that profile on this computer.`);
+    k = await autopair(userId, row!.disk, opts.openWaitMs ?? PROFILE_OPEN_WAIT_MS);
   }
-  const k = row!.paired;
   if (liveOf(k.tokenId, opts.now ?? Date.now()) === null) await openAndWait(userId, k, opts.openWaitMs ?? PROFILE_OPEN_WAIT_MS);
   rememberChoice(userId, agent, k.tokenId);
   return `Now using ${rowLabel(row!)}. Tabs from your previous profile stay there.`;
