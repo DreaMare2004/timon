@@ -56,6 +56,21 @@ export function telemetryStatusKeys(pref: TelemetryPreferenceView): string[] {
   return keys;
 }
 
+/**
+ * The status line of the stand-in row Privacy paints when `@timon/telemetry`
+ * is not running (`state` from the plugin catalogue): nothing can be sent,
+ * then why. Only `disabled` is the user's own switch; `skipped` and `failed`
+ * are the daemon refusing or failing to start it.
+ */
+export function telemetryOffStatusKeys(state: string): string[] {
+  return ['telemetrySettings.statusOff', state === 'disabled' ? 'telemetrySettings.pluginDisabled' : 'telemetrySettings.pluginNotRunning'];
+}
+
+/** Whether the stand-in row offers to turn the plugin back on: the superadmin's switch, and only for a plugin turned off. */
+export function canReenableTelemetry(state: string, superadmin: boolean): boolean {
+  return superadmin && state === 'disabled';
+}
+
 /** The preference, or `null` when it cannot be read. */
 export async function fetchTelemetryPreference(fetcher: typeof fetch = fetch): Promise<TelemetryPreferenceView | null> {
   try {
