@@ -11,6 +11,7 @@ sidebar_position: 10
 | UI cannot reach the daemon | Address, port and authentication | Compare the app's daemon URL with the actual listener |
 | Web interface does not open from another computer or phone | It listens on the loopback by default | See [Remote access to the web interface](remote-access.md) |
 | Address already in use | Host app and Compose app both enabled | Keep one web-app serving mode |
+| Desktop app says "Another service is using http://127.0.0.1:…" | What answers on that port: the diagnostic report names it | Timon checks the port again for a few seconds first, so a daemon that is only restarting is not reported. If the box still shows, another program holds the port: stop it, or change `daemon.listen.port` in `timon.config.json` |
 | Configuration rejected | Error names a key | Correct that key or restore the last working file |
 | Plugin visible but refused | Reason on its gallery card | Check API version, licence and signature; repeatedly toggling cannot fix admission |
 | Feature or model missing | Host capabilities, enabled plugins and backend catalogue | Inspect `timon doctor`, `timon module list` and `timon backends` |
