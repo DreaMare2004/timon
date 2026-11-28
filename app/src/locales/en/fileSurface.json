@@ -2,6 +2,7 @@
   "fileSurface": {
     "loading": "Loading…",
     "empty": "Empty folder",
+    "noFolder": "This agent has no folder yet. Give it one in its settings to see its files here.",
     "newFile": "New file",
     "newFolder": "New folder",
     "deleteEntry": "Delete {name}",
