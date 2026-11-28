@@ -22,6 +22,7 @@ const { createDaemonAuthMiddleware } = await import('../../src/plugins-bundled/h
 const { registerRoutes: registerUserRoutes } = await import('../../src/plugins-bundled/users/routes.js');
 const { registerChromeExtensionRoutes } = await import('../../src/plugins-bundled/chrome-extension/routes.js');
 const { registerAutonomousRoutes } = await import('../../src/plugins-bundled/chrome-extension/autonomous-routes.js');
+const { registerPairingRoutes } = await import('../../src/plugins-bundled/chrome-extension/pairing-routes.js');
 const { dbApi } = await import('../../src/db.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../../src/users/session.js');
 
@@ -31,9 +32,12 @@ app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
 registerChromeExtensionRoutes(app, { synthesize: null });
 registerAutonomousRoutes(app);
+registerPairingRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const { port } = server.address() as AddressInfo;
+// The daemon names its own address on the pairing page it opens: it must be this witness's.
+process.env.PORT = String(port);
 const base = `http://127.0.0.1:${port}`;
 
 const json = { 'content-type': 'application/json' };
