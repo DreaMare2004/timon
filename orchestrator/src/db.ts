@@ -3403,6 +3403,11 @@ const listLocalIntegrationsToLandStmt = db.prepare(
 const listOpenIntegrationsStmt = db.prepare(
   `SELECT * FROM integrations WHERE state = 'open' ORDER BY repo ASC, created_at ASC`,
 );
+// A job's branch whose pull request Timon never recorded (opened by hand on
+// the forge) or that lands by hand: the poller learns its merge from git alone.
+const listRemoteBranchIntegrationsStmt = db.prepare(
+  `SELECT * FROM integrations WHERE state = 'branch' AND remote != '' ORDER BY repo ASC, created_at ASC`,
+);
 // Only from 'open': a pull request merged is never taken back by a stale poll,
 // and a branch never opened has no pull request to close.
 const markIntegrationClosedStmt = db.prepare(
@@ -6329,6 +6334,10 @@ export const dbApi = {
   /** Integrations whose pull request is open: what the landing poller reads. */
   listOpenIntegrations(): IntegrationRow[] {
     return listOpenIntegrationsStmt.all() as IntegrationRow[];
+  },
+  /** Integration branches with a remote and no pull request recorded. */
+  listRemoteBranchIntegrations(): IntegrationRow[] {
+    return listRemoteBranchIntegrationsStmt.all() as IntegrationRow[];
   },
   /** Local integration branches (no remote) that have not landed yet. */
   listLocalIntegrationsToLand(): IntegrationRow[] {
