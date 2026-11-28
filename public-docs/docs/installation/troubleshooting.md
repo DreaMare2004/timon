@@ -81,6 +81,8 @@ It names who runs the browser (the Timon app, or the browser host of a server), 
 
 Without any font, pages still load and agents still read them, but screenshots and the live view show them with no text at all. A server image often has none; `install.sh` adds them when it installs Timon on such a server.
 
+When a page of the built-in browser crashes (the page's own process ends, killed or out of memory), Timon reloads the tab by itself, and an agent's command that was waiting on that page fails at once with *The page crashed and is reloading* instead of a time-out: it can try again a moment later. A page that crashes more than three times within a minute is not reloaded again (*The page keeps crashing*): open it again (navigate to it) once its cause is fixed. Each crash is logged by the Timon app, or by the browser host on a server (`journalctl --user -u <unit>`).
+
 **Sign in with Chrome** is refused on a server: it opens a Chrome window, which a machine with no screen cannot show. Sign in to the site directly in the built-in browser.
 
 ## Reading a 403 refusal
