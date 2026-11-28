@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   CHECKSUM_EXIT, MAC_ADMIN_SCRIPT, NSIS_SERVICE_PAUSE_FAILED, NSIS_SERVICE_STILL_RUNNING, NSIS_SILENT_ARGS, ROOT_INSTALL_SCRIPT, WINDOWS_NOT_STARTED, WINDOWS_RESULT_FILE,
-  WINDOWS_LAUNCHER, WINDOWS_LAUNCH_CANCELLED, WINDOWS_LAUNCH_STANDARD_ACCOUNT, WINDOWS_WATCHER, debCommand, debOutcome, macCommand,
+  WINDOWS_LAUNCHER, WINDOWS_LAUNCH_CANCELLED, WINDOWS_LAUNCH_STANDARD_ACCOUNT, WINDOWS_PROGRESS_FALLBACK, WINDOWS_WATCHER, debCommand, debOutcome, macCommand,
   macOutcome, silentInstall, takeWindowsInstallFailure, windowHandle, windowsCommand, windowsInstallFailureReason, windowsOutcome,
   windowsResultFile, windowsWatcherScript,
   type Command, type CommandResult, type InstallerSystem,
@@ -40,7 +40,7 @@ function fakeSystem(platform: NodeJS.Platform, overrides: Partial<InstallerSyste
 function watcherValues(script: string): Record<string, string> {
   const values: Record<string, string> = {};
   for (const line of script.split('\n')) {
-    const literal = /^\$(installer|app|result) = \[Text\.Encoding\]::UTF8\.GetString\(\[Convert\]::FromBase64String\('([A-Za-z0-9+/=]*)'\)\)$/.exec(line);
+    const literal = /^\$(installer|app|result|title|detail|starting) = \[Text\.Encoding\]::UTF8\.GetString\(\[Convert\]::FromBase64String\('([A-Za-z0-9+/=]*)'\)\)$/.exec(line);
     if (literal) values[literal[1]!] = Buffer.from(literal[2]!, 'base64').toString('utf8');
     const sha = /^\$sha = '([a-f0-9]{64})'$/.exec(line);
     if (sha) values.sha = sha[1]!;
@@ -77,7 +77,46 @@ test('Windows: the shell waits for a PowerShell launcher, by absolute path, whic
     sha: SHA,
     app: system.appExe,
     result: `C:\\Users\\Ana\\.timon\\updates\\0.1.9\\${WINDOWS_RESULT_FILE}`,
+    ...WINDOWS_PROGRESS_FALLBACK,
   });
+});
+
+test('Windows: the progress window says what the shell gives it, as literals no character breaks out of', async () => {
+  // french-ok: accented, non-ASCII words the base64 literals must carry intact
+  const progress = { title: `Mise à jour vers 0.1.9 ${HOSTILE}`, detail: 'Timon s’installe… $(calc)', starting: 'Démarrage…' };
+  const { system, ran } = fakeSystem('win32');
+  await silentInstall({ format: 'nsis', path: 'C:\\u\\Timon Setup 0.1.9.exe', sha256: SHA, prompt: '', progress }, system);
+  const script = Buffer.from(ran[0]!.env!.TIMON_UPDATE_ELEVATED!.split(' ')[7]!, 'base64').toString('utf16le');
+  const values = watcherValues(script);
+  assert.deepEqual({ title: values.title, detail: values.detail, starting: values.starting }, progress);
+  assert.ok(!script.includes('calc') && !script.includes('Mise'), 'no character of the text reaches the program text');
+});
+
+// Rom's run on Windows 11 (0.1.12-rc.2 to 0.1.12): nearly three minutes
+// without anything on screen between the permission prompt and the new
+// window, taken for a failed update.
+test('Windows: a progress window stays up from the permission to the new Timon\'s window, and never stands in the way', () => {
+  const at = (text: string): number => {
+    const index = WINDOWS_WATCHER.indexOf(text);
+    assert.ok(index >= 0, text);
+    return index;
+  };
+  const shown = at('$form.Show(); $form.Hide(); $form.Show()');
+  assert.ok(shown < at('ComputeHash($hold)'), 'shown before the hash, right after the permission');
+  // Loaded inside a try: a Windows without Windows Forms waits as before, without the window.
+  assert.ok(at('try {\n  Add-Type -AssemblyName System.Windows.Forms, System.Drawing') < shown);
+  assert.ok(at('} catch { $ui = $null }') > shown);
+  assert.ok(WINDOWS_WATCHER.includes('$form.TopMost = $true'));
+  assert.ok(WINDOWS_WATCHER.includes('$form.ControlBox = $false'), 'nothing to close: it would hide the only sign of the update');
+  // The bar keeps moving while the installer runs, then the line says Timon is starting.
+  const pumped = at('while (-not $process.WaitForExit(100)) { if ($ui) { try { [Windows.Forms.Application]::DoEvents() } catch { } } }');
+  assert.ok(at('[Diagnostics.Process]::Start($info)') < pumped && pumped < at('$process.WaitForExit()'));
+  assert.ok(at('$outcome = [string]$process.ExitCode') < at('$label.Text = $starting'));
+  // Closed once a Timon window of this session is up, a minute at most, after the restart check.
+  const closed = at('$ui.Close(); $ui.Dispose()');
+  assert.ok(at('[Diagnostics.Process]::Start($again) | Out-Null') < at('$until = [DateTime]::UtcNow.AddSeconds(60)'));
+  assert.ok(at('$_.SessionId -eq $session -and $_.MainWindowHandle -ne [IntPtr]::Zero') < closed);
+  assert.doesNotMatch(WINDOWS_WATCHER, /ShowDialog|Application\]::Run\(/, 'never a modal loop: the installer must be waited for');
 });
 
 test('Windows: only a granted permission lets the shell quit', async () => {
@@ -224,7 +263,7 @@ test('Windows: the watcher writes how the installer ended, unless it ended well'
   const read = WINDOWS_WATCHER.indexOf('$outcome = [string]$process.ExitCode');
   const written = WINDOWS_WATCHER.indexOf("if ($result -and $outcome -ne '0') { try { [IO.File]::WriteAllText($result, $outcome) } catch { } }");
   assert.ok(started > 0 && started < waited && waited < read && read < written, WINDOWS_WATCHER);
-  assert.ok(written < WINDOWS_WATCHER.indexOf('Start-Sleep -Seconds 5'), 'written before Timon is started again, which reads it');
+  assert.ok(written < WINDOWS_WATCHER.indexOf('Wait-Pumping 5000'), 'written before Timon is started again, which reads it');
   // An installer that never ran (changed bytes, a start Windows refused) is said too, and a stale verdict is not kept.
   assert.ok(WINDOWS_WATCHER.includes(`$outcome = '${WINDOWS_NOT_STARTED}'`));
   const cleared = WINDOWS_WATCHER.indexOf('if ($result) { try { [IO.File]::Delete($result) } catch { } }');
