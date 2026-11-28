@@ -22,7 +22,9 @@ test('firstRun is exactly "the file is absent"', () => {
 test('the profile follows the platform', () => {
   assert.equal(defaultProfile('darwin'), 'macos');
   assert.equal(defaultProfile('win32'), 'windows');
-  assert.equal(defaultProfile('linux'), 'linux-desktop');
+  assert.equal(defaultProfile('linux', () => true), 'linux-desktop');
+  assert.equal(defaultProfile('linux', () => false), 'linux-server', 'a Linux machine without a desktop is a server');
+  assert.equal(defaultProfile('darwin', () => false), 'macos', 'the desktop probe is Linux only');
 });
 
 test('only the answered keys are written — the rest stays a default', () => {
