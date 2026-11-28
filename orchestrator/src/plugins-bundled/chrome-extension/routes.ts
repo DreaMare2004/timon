@@ -401,7 +401,9 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
       res.status(200).type('audio/wav').set('cache-control', 'private, max-age=3600').send(wav);
     } catch (err) {
       if (err instanceof SynthesisError) {
-        res.status(err.code === 'unavailable' ? 503 : 502).json(apiError(err.code === 'unavailable' ? 'tts_unavailable' : 'tts_failed', 'The speech service did not answer.'));
+        // Literal codes: the app's check that every code has a message reads them from the source.
+        if (err.code === 'unavailable') res.status(503).json(apiError('tts_unavailable', 'The speech service did not answer.'));
+        else res.status(502).json(apiError('tts_failed', 'The speech service did not answer.'));
         return;
       }
       throw err;
@@ -450,7 +452,11 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
     const grant = extensionGrant(req)!;
     const outcome = answerCard(grant.user, id.data, body.data.decision === 'deny' ? { decision: 'deny' } : { decision: 'allow', answers: body.data.answers });
     if (!outcome.ok) {
-      res.status(outcome.status).json(apiError(outcome.code, outcome.message));
+      const body = outcome.code === 'card_gone' ? apiError('card_gone', outcome.message)
+        : outcome.code === 'card_app_only' ? apiError('card_app_only', outcome.message)
+        : outcome.code === 'answers_invalid' ? apiError('answers_invalid', outcome.message)
+        : apiError('choice_not_offered', outcome.message);
+      res.status(outcome.status).json(body);
       return;
     }
     dbApi.insertAuditLog({ userId: grant.user.id, action: `chrome_extension.answer_${body.data.decision}`, target: `card:${id.data}`, ip: auditIp(req) });

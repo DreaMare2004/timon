@@ -689,7 +689,6 @@
     "revoked": "The loan of this tab was withdrawn.",
     "tab_not_lent": "This tab is not lent to the agent.",
     "tab_locked": "This tab is held by {holder}. Take it back from them first.",
-    "project_not_found": "Project not found.",
     "project_without_orchestrator": "This project has no orchestrator to receive the message.",
     "group_too_large": "A message reaches at most six agents.",
     "group_send_failed": "No agent received the message.",
@@ -697,6 +696,17 @@
     "watch_not_found": "This watch no longer exists.",
     "watch_unreadable": "Timon cannot read this page by itself.",
     "watches_limit": "Too many watches. Delete one first.",
-    "watch_browser_mode": "This watch is not read by the daemon."
+    "watch_browser_mode": "This watch is not read by the daemon.",
+    "tts_unavailable": "This installation has no speech service.",
+    "tts_failed": "The speech service did not answer.",
+    "clips_limit": "Too many kept pages: delete some first.",
+    "no_agent_for_project": "No agent can take this kind of task in this project.",
+    "clip_not_found": "This kept page no longer exists.",
+    "permission_denied": "This account is not allowed to do that ({permission}).",
+    "secret_in_steps": "A typed value looks like a secret: make it a variable.",
+    "card_gone": "This card was already answered or has expired.",
+    "card_app_only": "This form is answered in the Timon app.",
+    "answers_invalid": "The answers do not fit this form.",
+    "choice_not_offered": "This choice is not offered for this card."
   }
 }
