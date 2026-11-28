@@ -1132,7 +1132,7 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
 
-Built-in browser (NEVER a local Chrome — see system prompt):
+Built-in browser recordings and annotations:
   timon browser recording get <id>           the recording your conversion mission learns (that mission only)
   timon browser annotations get [<id>] [--batch <bab-…>] [--status pending|resolved|dismissed] [--json]
                                              annotations the user sent this mission (or its agent)
