@@ -433,3 +433,17 @@ test('autonomous: switch_profile on a profile that stays without the extension e
     (e: Error & { code?: string }) => e.code === 'profile_not_paired' && /not installed in Bare/.test(e.message) && /in one sentence/.test(e.message));
   auto.setProfileHost(null);
 });
+
+test('autonomous: an extension the folder shows but the page never finds stops after one reopen', async () => {
+  auto.resetAutonomous();
+  db.prepare('DELETE FROM chrome_autonomous_profiles').run();
+  const { markAutopairAbsent } = await import('../../chrome-extension/autopair.js');
+  let opens = 0;
+  auto.setProfileHost({ list: () => DISK, find: () => null, installed: () => true, open: async (_p, url) => { opens++; markAutopairAbsent(String(url).split('#c=')[1]!); } });
+  const started = Date.now();
+  await assert.rejects(auto.switchProfile(user.id, 'auto-agent', 'Bare', { openWaitMs: 3000, installWaitMs: 3000 }),
+    (e: Error & { code?: string }) => e.code === 'profile_not_paired' && /chrome:\/\/extensions/.test(e.message));
+  assert.ok(opens <= 2, `opened ${opens} times`);
+  assert.ok(Date.now() - started < 2000, 'it does not wait out the timeouts');
+  auto.setProfileHost(null);
+});
