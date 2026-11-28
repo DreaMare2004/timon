@@ -80,7 +80,7 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
   };
   const mic = createMic({ input, note, ask: () => consentCard(thread) });
   onSpeechError(() => note(t('listenFailed')));
-  const { chips: lent, button: lendBtn, history: historyBtn, ctl } = createLendSection({ agent, thread, note, onAsk: (open) => { asking = open; showPhase(); } });
+  const { chips: lent, button: lendBtn, bgButton, live, history: historyBtn, ctl } = createLendSection({ agent, thread, note, onAsk: (open) => { asking = open; showPhase(); } });
   if (conversationId) ctl.setMission(conversationId);
   const empty = el('div', { class: 'empty' }, liveAvatar(agent, 'lg', { live: true }).node, el('div', { class: 'title' }, agent.name), el('div', {}, t('emptyThread', agent.name)));
   thread.append(empty);
@@ -245,7 +245,7 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
     ctl.setMission(conversationId);
     if (sent.pageTruncated) note(t('pageTruncated'));
     await follow(sentAt - 2000, reply);
-  } }, suggest, el('div', { class: 'chips' }, chip), lent, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn, historyBtn, mic.node, fillBtn), sendBtn));
+  } }, suggest, el('div', { class: 'chips' }, chip), lent, live, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, lendBtn, bgButton, historyBtn, mic.node, fillBtn), sendBtn));
 
   const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: renderHome }, icon('back'));
   // The agent's earlier conversations, one click away; the latest one is what opening the agent already shows.

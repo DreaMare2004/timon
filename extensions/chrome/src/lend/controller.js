@@ -20,7 +20,7 @@ const siteStore = {
 };
 
 /**
- * `ui`: { ask(site, reason, { always }) -> 'once'|'always'|'deny', changed(ids), journal?(entry|null) }.
+ * `ui`: { ask(site, reason, { always }) -> 'once'|'always'|'deny', changed(ids), journal?(entry|null), activity?(command) }.
  * `api`: { presence(body), result(body) } bound to the paired daemon.
  * `mascot` (optional): the agent's small mascot as data, drawn in the halo of the lent tab near where it acts.
  */
@@ -42,6 +42,8 @@ export function createLendController({ agent, api, ui, mascot }) {
   // What the agent did, in memory only; it is emptied with `forget()` and when the panel closes.
   const journal = createJournal({ onChange: (entry) => ui.journal?.(entry) });
   const groups = new Map(); // tabId -> group id this controller created
+  const background = new Set(); // lent tabs the agent works in away from the person's eyes
+  const paused = new Set(); // lent tabs the person took back: the agent's commands are refused until resumed
   let lastAction = 0;
 
   const lend = createLendState({
@@ -74,7 +76,8 @@ export function createLendController({ agent, api, ui, mascot }) {
   }
 
   // The tab closed or left for a page we cannot drive: the lend ends at once, not at the next heartbeat.
-  const onRemoved = (tabId) => { if (lend.has(tabId)) { lend.revoke(tabId); groups.delete(tabId); } };
+  const forgetTab = (tabId) => { background.delete(tabId); paused.delete(tabId); };
+  const onRemoved = (tabId) => { if (lend.has(tabId)) { lend.revoke(tabId); groups.delete(tabId); forgetTab(tabId); } };
   const onUpdated = (tabId, change, tab) => {
     if (!lend.has(tabId)) return;
     if (change.url || change.title) lend.update(tabId, { url: tab.url, title: tab.title });
@@ -102,7 +105,29 @@ export function createLendController({ agent, api, ui, mascot }) {
       await group(tab.id);
       await cdp.showHalo(tab.id, chrome.i18n.getMessage('haloLabel', [agent]), mascot).catch(() => {});
     },
-    async revoke(tabId) { await lend.revoke(tabId); await release(tabId); },
+    async revoke(tabId) { forgetTab(tabId); await lend.revoke(tabId); await release(tabId); },
+    /**
+     * "Works in the background": the agent gets a copy of the person's page in a tab that is NOT the active one, so the
+     * person keeps their own tab. -> the new tab, or null when it could not be opened.
+     */
+    async lendBackground(tab) {
+      const copy = await chrome.tabs.create({ url: tab.url, active: false, windowId: tab.windowId, index: (tab.index ?? 0) + 1 }).catch(() => null);
+      if (!copy?.id) return null;
+      background.add(copy.id);
+      await this.lend({ id: copy.id, url: tab.url, title: tab.title });
+      return copy;
+    },
+    isBackground: (tabId) => background.has(tabId),
+    isPaused: (tabId) => paused.has(tabId),
+    /** "Take over": the tab comes to the front and the agent's commands are refused until `resume`. */
+    async takeOver(tabId) {
+      paused.add(tabId);
+      const tab = await chrome.tabs.update(tabId, { active: true }).catch(() => null);
+      if (tab?.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    },
+    resume(tabId) { paused.delete(tabId); },
+    /** One small frame of the tab for the live view; null when it cannot be captured. */
+    frame: (tabId) => cdp.frame(tabId),
     journal: () => journal.entries(),
     /** The step "undo" would target, for the button: null | { entry, blocked } | { entry, undo }. */
     undoPlan: () => planUndo(journal.entries()),
@@ -135,7 +160,13 @@ export function createLendController({ agent, api, ui, mascot }) {
     /** "Stop everything": takes every tab back. The journal stays, so the report can still be made. */
     async stopAll() { await Promise.all(lend.ids().map((id) => this.revoke(id))); },
     forget: () => journal.clear(),
-    onCommand(command) { lastAction = Date.now(); return executor.handle(command); },
+    onCommand(command) {
+      lastAction = Date.now();
+      ui.activity?.(command);
+      // The person took the tab back: the agent is told so, and nothing touches the page.
+      if (paused.has(command.tab)) return api.result({ command_id: command.id, ok: false, error: 'paused', message: 'The person took this tab back and paused the agent.' }).catch(() => {});
+      return executor.handle(command);
+    },
     /** The turn ended: "once" answers stop counting. */
     endTurn: () => approvals.endTurn(),
     async end() {
