@@ -17,6 +17,7 @@ import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
 import { bus } from './bus.js';
 import { loadConfig, type AgentConfig } from './agent.js';
+import { agentModelOn, missionModel } from './agent-config.js';
 import { reportReroutedShellPreallow } from './auto-mode-preallow.js';
 import { readRoles, type RoleSpec, type TaskRole } from './projects.js';
 import {
@@ -908,7 +909,7 @@ export function resolveTaskLlm(
     spec?.backend ??
     cfg.backend ??
     (cache ? (cache.defaultBackend ??= defaultBackendName()) : defaultBackendName());
-  const model = task.model_override ?? series?.model ?? spec?.model ?? cfg.model ?? null;
+  const model = task.model_override ?? series?.model ?? spec?.model ?? agentModelOn(cfg, backend);
   return { backend, model: modelOnBackend(backend, model, cache) };
 }
 
@@ -926,7 +927,7 @@ export function missionLlm(
   const backend = mission.backend_override ??
     cfg.backend ??
     (cache ? (cache.defaultBackend ??= defaultBackendName()) : defaultBackendName());
-  return { backend, model: modelOnBackend(backend, mission.model_override ?? cfg.model ?? null, cache) };
+  return { backend, model: modelOnBackend(backend, missionModel(cfg, mission), cache) };
 }
 
 /**
@@ -941,7 +942,7 @@ export function frozenTaskLlm(
 ): { backend: BackendName | null; model: string | null } {
   const backend = resolved.backend ?? asBackendName(runnerCfg.backend) ?? null;
   if (resolved.model || !backend) return { backend, model: resolved.model };
-  return { backend, model: backend === runnerCfg.backend ? runnerCfg.model ?? null : null };
+  return { backend, model: agentModelOn(runnerCfg, backend) };
 }
 
 /** Task types that run IN Timon's working tree: a `code` task writes in its

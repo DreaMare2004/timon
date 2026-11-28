@@ -11,6 +11,7 @@
 import express, { type Request, type Response } from 'express';
 import { z } from 'zod';
 import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isRunning, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, turnPreparing, whileTurnPrepares } from '../../agent.js';
+import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
 import { cooldownReason, fallbackFor } from '../../backend-fallback.js';
 import { messageDateTime } from '../../message-dates.js';
@@ -737,7 +738,7 @@ export function registerRoutes(
         agent_icon_url: servedIconUrl(cfg.icon_url),
         agent_role: cfg.role ?? null,
         agent_role_emoji: null,
-        model: resultModel ?? m.model_override ?? cfg.model ?? null,
+        model: resultModel ?? missionModel(cfg, m),
       };
     });
     // Per-row reads (liveness, pending work, event count, agent config).
