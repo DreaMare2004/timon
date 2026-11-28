@@ -1317,8 +1317,8 @@ export class NativeBrowserEngine {
             preload: fileURLToPath(new URL('./native-browser-preload.cjs', import.meta.url)) },
         },
         createWindow: (options) => {
-          // Electron supplies the popup's existing contents (not present in its v33
-          // public option type). Adopting it preserves window.opener and the navigation.
+          // Electron supplies the popup's existing contents (absent from its public
+          // option type, in 33 as in 45). Adopting it preserves window.opener and the navigation.
           const guest = (options as typeof options & { webContents?: WebContents }).webContents;
           const popup = this.createTab(profile, options.webPreferences, guest, tab.id);
           // Its first requests come before any DevTools command can reach it: the session's header
@@ -1436,9 +1436,10 @@ export class NativeBrowserEngine {
 
   private installInteractionHandlers(profile: BrowserProfile, tab: BrowserTab): void {
     const contents = tab.view.webContents;
-    // Electron 33 has no public dialog delegate. Its internal handler otherwise
-    // opens native message boxes (and refuses prompt()). Keep this adapter covered
-    // by the real Electron smoke when upgrading the pinned runtime.
+    // Electron has no public dialog delegate (33, still 45.3.2, which emits the same
+    // internal event with the same fields). Its internal handler otherwise opens
+    // native message boxes (and refuses prompt()). Keep this adapter covered by the
+    // real Electron smoke when upgrading the pinned runtime.
     contents.removeAllListeners('-run-dialog');
     (contents as unknown as EventEmitter).on('-run-dialog', (info: any, callback: (accepted: boolean, prompt: string) => void) => {
       this.exposeDialog(profile, tab, { type: String(info.dialogType),
@@ -1795,7 +1796,8 @@ ${CHROME_SHIM_SOURCE}`, runImmediately: true,
   }
 
   private async applyViewport(profile: BrowserProfile, tab: BrowserTab): Promise<void> {
-    // Electron 33 can crash in device emulation before a WebContents has its first document.
+    // A WebContents needs a first document before DevTools: Electron 33 could crash in device
+    // emulation, and on 45.3.2 the first command (Page.enable) never answers at all (probed headless).
     if (!tab.view.webContents.getURL()) await tab.view.webContents.loadURL('about:blank');
     await this.cdp(tab, 'Page.enable');
     await this.cdp(tab, 'Page.setInterceptFileChooserDialog', { enabled: true });

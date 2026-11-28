@@ -157,9 +157,9 @@ test('TIM-0162: a Linux x64 package ships pty.node, built for the glibc it promi
 });
 
 /**
- * The packaged daemon runs on the Node the package ships (Electron 33's Node 20
- * lacks `node:sqlite`): its version and archive hashes are pinned, and the pack
- * refuses to complete without it.
+ * The packaged daemon runs on the Node the package ships (the package's Electron
+ * no longer runs as Node, RunAsNode fuse off): its version and archive hashes are
+ * pinned, and the pack refuses to complete without it.
  */
 test('the shipped Node is pinned, hash-checked and required by the pack', () => {
   const spec = JSON.parse(readFileSync(join(root, 'scripts', 'node-runtime.json'), 'utf8')) as {
