@@ -8,6 +8,7 @@ import { MENU_TASK } from './ask/menu.js';
 import { badgeText, newCards, notificationOf } from './control.js';
 import { buildTaskPage, base64OfDataUrl, classifyTabUrl } from './page.js';
 import { PENDING_KEY } from './task-form.js';
+import { annotateTool } from './annotate/page-tool.js';
 
 registerAsk();
 
@@ -88,8 +89,16 @@ const panels = new Set();
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'panel' || port.sender?.id !== chrome.runtime.id) return;
   panels.add(port);
-  port.onDisconnect.addListener(() => panels.delete(port));
+  port.onDisconnect.addListener(() => { panels.delete(port); if (!panels.size) endAnnotation(); });
 });
+
+// "Annotate" leaves no trace: when the panel closes, the layer it drew in the page is removed.
+async function endAnnotation() {
+  const found = (await chrome.storage.session.get('timon.annotateSession').catch(() => ({})))['timon.annotateSession'];
+  if (!found) return;
+  chrome.storage.session.remove('timon.annotateSession').catch(() => {});
+  chrome.scripting.executeScript({ target: { tabId: found.tabId }, func: annotateTool, args: ['stop'] }).catch(() => {});
+}
 
 async function onPendingCards(cards) {
   const stored = (await chrome.storage.session.get(CARDS_KEY))[CARDS_KEY];

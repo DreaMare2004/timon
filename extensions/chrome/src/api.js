@@ -1,12 +1,12 @@
 // The only module that talks to the daemon. The contract is extensions/chrome/API.md:
 //   POST /api/chrome-extension/pair           { code, name? }              -> { token, … }
 //   GET  /api/chrome-extension/projects                                    -> { projects: [{ slug, name, color, workspace }] }
-//   POST /api/chrome-extension/tasks          { project, title, note?, type?, idea_only?, page?, screenshot? } -> { kind, id, status, … }
+//   POST /api/chrome-extension/tasks          { project, title, note?, type?, idea_only?, page?, screenshot?, annotations? } -> { kind, id, status, … }
 //   GET  /api/chrome-extension/tasks?id=<id>                                -> { id, title, status, project, agent }
 //   GET  /api/chrome-extension/agents                                      -> { agents: [{ name, project, role, emoji, color, icon_url }] }
 //   GET  /api/chrome-extension/conversations?agent=<name>&limit=  (agent optional)               -> { conversations: [{ id, agent, title, preview, … }] }
 //   GET  /api/chrome-extension/history?mission=<id>                        -> { messages: [{ role, text, page_attached? }] }
-//   POST /api/chrome-extension/messages       { agent, message, mission_id?, page_context?, image? } -> { mission_id, spawned, page_attached, page_truncated }
+//   POST /api/chrome-extension/messages       { agent, message, mission_id?, page_context?, image?, annotations? } -> { mission_id, spawned, page_attached, page_truncated }
 //   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
 //   POST /api/chrome-extension/tabs/presence { mission_id, tabs: [{ tab_id, url, title }] }  (the tabs lent to a conversation)
 //   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
@@ -127,11 +127,13 @@ export async function listProjects(conn) {
 }
 
 /** Creates a task (or an idea of the project's notebook with `ideaOnly`) from the page. */
-export async function createTask(conn, { project, title, note, type, ideaOnly, page, screenshot }) {
+export async function createTask(conn, { project, title, note, type, ideaOnly, page, screenshot, annotations }) {
   const body = { project, title, type, idea_only: ideaOnly === true };
   if (note) body.note = note;
   if (page) body.page = page;
   if (screenshot) body.screenshot = screenshot;
+  // The points marked on the page (annotate.js): comments and elements, fenced by the daemon.
+  if (annotations) body.annotations = annotations;
   const made = await (await call(conn, '/tasks', { method: 'POST', body })).json();
   if (typeof made?.id !== 'string') throw new ApiError('http', 200);
   return { kind: made.kind === 'idea' ? 'idea' : 'task', id: made.id, status: String(made.status ?? ''), screenshot: made.screenshot === true, appPath: typeof made.app_path === 'string' ? made.app_path : '/kanban' };
@@ -174,12 +176,13 @@ export async function getHistory(conn, mission) {
 }
 
 /** Resolves to { mission, pageTruncated }. `conversation` absent starts a new one. */
-export async function sendMessage(conn, { agent, text, conversation, pageContext, image }) {
+export async function sendMessage(conn, { agent, text, conversation, pageContext, image, annotations }) {
   const body = { agent, message: text };
   if (conversation) body.mission_id = conversation;
   if (pageContext) body.page_context = pageContext;
   // The zone the person drew: { media_type: 'image/png' | 'image/jpeg', data: base64 }.
   if (image) body.image = image;
+  if (annotations) body.annotations = annotations;
   const sent = await (await call(conn, '/messages', { method: 'POST', body })).json();
   if (typeof sent?.mission_id !== 'string') throw new ApiError('http', 200);
   return { mission: sent.mission_id, pageTruncated: sent.page_truncated === true };

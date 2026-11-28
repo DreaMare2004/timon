@@ -1,0 +1,11 @@
+/* "Annotate" view: the tool row, the numbered list of marks. Colours come from the Timon tokens (theme.css). */
+.annot-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.annot-tools .btn.tool[aria-pressed='true'] { background: hsl(var(--primary) / .16); color: hsl(var(--primary)); }
+.annot-list { display: grid; gap: 8px; }
+.annot-row { display: grid; grid-template-columns: 24px 1fr 28px; gap: 8px; align-items: start; background: hsl(var(--muted)); border-radius: 12px; padding: 8px; }
+.annot-n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-size: 12px; font-weight: 700; }
+.annot-body { display: grid; gap: 4px; min-width: 0; }
+.annot-body textarea { width: 100%; resize: vertical; }
+.annot-sel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.annot-form { padding: 12px 0 8px; display: grid; gap: 10px; }
+.annot-form .hint { color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 450; }

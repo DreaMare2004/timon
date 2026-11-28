@@ -14,6 +14,7 @@ import { openPending } from './views/ask.js';
 import { loadPending, PENDING_KEY } from './ask/store.js';
 import { renderControl } from './views/control.js';
 import { renderTask } from './views/task.js';
+import { renderAnnotate } from './views/annotate.js';
 import { PENDING_KEY as TASK_PENDING_KEY } from './task-form.js';
 
 register('pairing', renderSetup);
@@ -24,6 +25,7 @@ register('ask-settings', renderAskSettings);
 register('watches', renderWatches);
 register('control', renderControl);
 register('task', renderTask);
+register('annotate', renderAnnotate);
 
 window.addEventListener('pagehide', endLend);
 // The service worker knows when the panel is open: it sends no notification to someone who is looking.
