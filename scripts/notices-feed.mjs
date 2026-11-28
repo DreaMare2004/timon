@@ -8,7 +8,7 @@
  * a domain of its own: a release manifest signature can never be replayed as a
  * notice feed, nor a feed as a manifest, though one key signs both.
  *
- * Composition and signing run on the release machine (scripts/release/sign-notices.mjs);
+ * The website composes and signs it (its Notices dashboard); this file is the reference,
  * verification is mirrored by the daemon (plugins-bundled/updates/notices-feed.ts),
  * and both are tested on the same envelopes. `node:crypto` only: no file, no
  * network.
