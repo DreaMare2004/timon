@@ -13,6 +13,7 @@ import { checkCwd, cwdProblem } from './cwd-check.js';
 import { join, normalize, resolve, sep } from 'node:path';
 import { agentDir } from './paths.js';
 import { execFileHost } from './host/index.js';
+import { apiError } from './plugins/contract/api-error.js';
 
 const exec = execFileHost;
 
@@ -261,7 +262,7 @@ export async function gitDashboard(cwd: string): Promise<GitDashboard> {
   if (problem) return { ...empty, error: problem };
 
   const notRepo = await notARepository(cwd);
-  if (notRepo === NOT_A_REPOSITORY) return { ...empty, error: notRepo, code: 'not_a_repository' };
+  if (notRepo === NOT_A_REPOSITORY) return { ...empty, ...apiError('not_a_repository', notRepo) };
   if (notRepo) return { ...empty, error: notRepo };
 
   const current = (await git(cwd, ['branch', '--show-current'])) || null;
