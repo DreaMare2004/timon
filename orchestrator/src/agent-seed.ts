@@ -20,7 +20,7 @@ import { existsSync } from 'node:fs';
 import { agentDir, projectDir } from './paths.js';
 import { upsertAgent, type AgentConfig } from './agent.js';
 import { getAgent, listAgents } from './agent.js';
-import { loadConfig } from './agent-config.js';
+import { loadConfig, missionModel } from './agent-config.js';
 import { dbApi } from './db.js';
 import { mainAgentName, projectOrchestratorName } from './main-agent.js';
 import { asBackendName, backendForModel } from './backends/index.js';
@@ -198,8 +198,7 @@ export function llmOfMission(missionId: string | null | undefined): InheritedLlm
   try { cfg = loadConfig(mission.agent_name); } catch { /* agent deleted since */ }
   const backend = asBackendName(mission.backend_override) ?? asBackendName(cfg.backend);
   if (!backend) return null;
-  const sameBackend = !mission.backend_override || mission.backend_override === cfg.backend;
-  const model = mission.model_override ?? (sameBackend ? cfg.model : null) ?? null;
+  const model = missionModel(cfg, mission);
   return { backend, model: model && modelFits(backend, model) ? model : null };
 }
 

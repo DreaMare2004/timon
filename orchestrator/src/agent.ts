@@ -291,6 +291,7 @@ import {
   canonicalAgentName,
   findAgentFolder,
   loadConfig,
+  missionModel,
   configuredAgentCwd,
   loadSoul,
   loadIdentityDocs,
@@ -2279,11 +2280,13 @@ async function spawnTurn(args: {
     cfg.browser_profile_id = profile?.id ?? null;
     if (!missionRow.browser_profile_resolved) dbApi.setMissionBrowserProfile(missionId, cfg.browser_profile_id);
   }
+  if (missionRow) {
+    // Before the backend moves: the agent's model only goes with its own
+    // backend, an override elsewhere runs on that backend's default (#1259).
+    cfg.model = missionModel(cfg, missionRow) ?? undefined;
+  }
   if (missionRow?.backend_override) {
     cfg.backend = missionRow.backend_override as AgentConfig['backend'];
-  }
-  if (missionRow?.model_override) {
-    cfg.model = missionRow.model_override;
   }
   if (missionRow?.reasoning_effort) {
     cfg.reasoningEffort = missionRow.reasoning_effort;
@@ -2966,7 +2969,7 @@ export async function sendToAgent(
   const backendId = m.backend_override ?? cfg.backend ?? defaultBackendName();
   const replay = turn.replayContext && owesContextReplay(m, backendId);
   if (turn.replayContext && !replay && !m.session_id) {
-    announceSessionlessTurn(missionId, backendId, m.model_override ?? cfg.model ?? null);
+    announceSessionlessTurn(missionId, backendId, missionModel(cfg, m));
   }
   await (replay ? spawnRecoveredTurn(nextTurn) : spawnTurn(nextTurn));
   return 'delivered';
@@ -3325,7 +3328,7 @@ export async function setMissionModel(
     );
   }
 
-  const previousModel = m.model_override ?? cfg.model ?? null;
+  const previousModel = missionModel(cfg, m);
   // `setMissionLlmOverrides` writes BOTH columns: re-read the backend and
   // pass it through unchanged, otherwise a simple model change would
   // erase a forked mission's backend_override.
@@ -3598,7 +3601,7 @@ async function replayMissionContext(
   if (!mission) throw new Error('mission not found');
   const cfg = loadConfig(mission.agent_name);
   const backend = mission.backend_override ?? cfg.backend ?? defaultBackendName();
-  const model = mission.model_override ?? cfg.model ?? null;
+  const model = missionModel(cfg, mission);
   const { summarizeForSwitch, buildBackendSwitchKickoff, estimateTokens } = await import('./summary.js');
   let historyId = missionId;
   let plan = await planSwitchContext(missionId, backend, 'auto', throughEventId);
@@ -3728,7 +3731,7 @@ export async function switchMissionBackend(
   }
   const cfg = loadConfig(m.agent_name);
   const previousBackend = (m.backend_override ?? cfg.backend ?? defaultBackendName()) as BackendName;
-  const previousModel = m.model_override ?? cfg.model ?? null;
+  const previousModel = missionModel(cfg, m);
   // Target model: the one requested, otherwise the arriving backend's
   // default. We NEVER silently carry over `previousModel` — it belongs
   // to the provider we're leaving, passing it to the new CLI's `--model`
@@ -6490,7 +6493,7 @@ function fallbackRejectedChat(agent: RunningAgent): void {
   const target = fallbackFor(agent.backend.name, {
     seriesId: dbApi.seriesIdForMission(agent.missionId) ?? agent.missionId,
     scope: 'orchestrator',
-    fromModel: mission.model_override ?? loadConfig(agent.agentName).model ?? null,
+    fromModel: missionModel(loadConfig(agent.agentName), mission),
     missionOwnerUserId: mission.owner_user_id ?? null,
   });
   if (!target) return;
