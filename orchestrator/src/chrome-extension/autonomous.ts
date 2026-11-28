@@ -154,6 +154,19 @@ export function anyProfilePaired(): boolean {
   return db.prepare(`SELECT 1 FROM chrome_autonomous_profiles p JOIN chrome_extension_tokens t ON t.id = p.token_id WHERE t.revoked_at IS NULL LIMIT 1`).get() !== undefined;
 }
 
+/**
+ * Whether an agent can use the person's Chrome now, for the hint the built-in browser's refusal carries:
+ * `none` = no profile paired (the `chrome` server is not injected), `off` = a connected profile has autonomous
+ * mode switched off or Timon paused, `ready` = a connected profile accepts commands, `closed` = paired but no
+ * profile connected (`switch_profile` opens one).
+ */
+export function chromeAvailability(now = Date.now()): 'none' | 'off' | 'ready' | 'closed' {
+  if (!anyProfilePaired()) return 'none';
+  const live = [...connections.values()].filter((c) => liveOf(c.tokenId, now));
+  if (live.length === 0) return 'closed';
+  return live.some((c) => c.enabled && !c.paused) ? 'ready' : 'off';
+}
+
 /** The autonomous agents of one person's Chrome profiles that are working right now (for the control room). */
 export function runningAgents(userId: string, now = Date.now()): Array<{ agent: string; profile: string; windowId: number | null; site: string | null; tabs: number; since: number }> {
   return liveConnections(userId, now).flatMap((c) => c.agents.map((a) => ({ ...a, profile: c.label })));
