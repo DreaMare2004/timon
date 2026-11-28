@@ -24,7 +24,7 @@ export const AUTONOMOUS_MARGIN_MS = 10_000;
 /** Longest wait for a profile the daemon just opened to connect (the browser starts, loads the extension, opens its stream). */
 export const PROFILE_OPEN_WAIT_MS = 30_000;
 /** A profile whose folder could not be found is searched again no sooner than this (the scan reads the profiles' storage). */
-const RESOLVE_RETRY_MS = 5 * 60_000;
+const RESOLVE_RETRY_MS = 20_000;
 
 /** Tools the extension executes. `list_profiles` and `switch_profile` are answered here, from the registry. */
 export const EXTENSION_TOOLS = [
