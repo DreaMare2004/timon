@@ -83,6 +83,7 @@
   "dictationConsentBody": {"message": "Dictation uses Chrome's speech recognition, which may send your voice to Google's servers to turn it into text. Timon does not receive any audio. You can turn it off at any time under Voice."},
   "dictationUse": {"message": "Use dictation"},
   "dictationRefuse": {"message": "No thanks"},
+  "moreTools": {"message": "More"},
   "voice": {"message": "Voice"},
   "voiceSettings": {"message": "Voice settings"},
   "dictationSwitch": {"message": "Dictation"},

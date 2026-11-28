@@ -83,6 +83,7 @@
   "dictationConsentBody": {"message": "La dictée utilise la reconnaissance vocale de Chrome, qui peut envoyer votre voix aux serveurs de Google pour la transcrire. Timon ne reçoit aucun audio. Vous pouvez la désactiver à tout moment dans Voix."},
   "dictationUse": {"message": "Utiliser la dictée"},
   "dictationRefuse": {"message": "Non merci"},
+  "moreTools": {"message": "Plus"},
   "voice": {"message": "Voix"},
   "voiceSettings": {"message": "Réglages de la voix"},
   "dictationSwitch": {"message": "Dictée"},

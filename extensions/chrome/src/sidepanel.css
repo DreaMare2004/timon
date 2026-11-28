@@ -163,6 +163,11 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 .composer:focus-within { box-shadow: 0 0 0 2px hsl(var(--ring) / .55); }
 .composer .actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .composer .tools { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.tools-menu { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-radius: 14px; background: hsl(var(--card)); }
+.tools-menu[hidden] { display: none; }
+.home-actions { display: flex; gap: 6px; flex: none; }
+.home-actions .btn { flex: 1; justify-content: center; }
+.home-nav { display: flex; flex-wrap: wrap; gap: 4px; }
 .suggest { position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; background: hsl(var(--popover)); border-radius: 14px; padding: 4px; display: grid; box-shadow: var(--shadow-2); z-index: 2; }
 .suggest button { text-align: left; padding: 7px 10px; border-radius: 10px; font-weight: 550; }
 .suggest button:hover, .suggest button:focus-visible { background: hsl(var(--muted)); }
