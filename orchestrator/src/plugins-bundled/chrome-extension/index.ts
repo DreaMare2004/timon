@@ -17,6 +17,7 @@ import { config } from '../../config/load.js';
 import { piperSynthesizer, ttsUrlOf } from '../../chrome-extension/voice.js';
 import { tickWatches } from '../../chrome-extension/watch-run.js';
 import { registerChromeExtensionRoutes } from './routes.js';
+import { registerGroupRoutes } from './group-routes.js';
 import { registerWatchRoutes } from './watch-routes.js';
 
 /** How often the due page watches are looked at; each has its own frequency, from 15 minutes. */
@@ -36,6 +37,7 @@ export function apply(ctx: Context): void {
   // Speech is the local piper service when this install has one; without it the panel simply offers no read-aloud.
   const ttsUrl = ttsUrlOf(ctx.host as Host, config());
   registerChromeExtensionRoutes(ctx.http.router(), { synthesize: ttsUrl ? piperSynthesizer(ttsUrl) : null });
+  registerGroupRoutes(ctx.http.router());
   registerWatchRoutes(ctx.http.router());
   // Conversation events never end a lease (the process exits between turns); presence, revocation and tab closing do.
   const onEvent = onConversationEvent;

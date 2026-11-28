@@ -32,6 +32,7 @@ await import('../../../tests/helpers/paid-license.js');
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
 const { registerChromeExtensionRoutes } = await import('./routes.js');
+const { registerGroupRoutes } = await import('./group-routes.js');
 const store = await import('../../chrome-extension/store.js');
 const { truncateUtf8, composeExtensionInput, PAGE_CONTEXT_MAX_BYTES, PAGE_CONTEXT_TOTAL_MAX_BYTES, PAGE_CONTEXT_MAX_PAGES } = await import('../../chrome-extension/page-context.js');
 const { isChromeOrigin, CHROME_ORIGIN } = await import('../../chrome-extension/origin.js');
@@ -59,6 +60,8 @@ registerChromeExtensionRoutes(app, {
     return Buffer.from(`WAV:${text}`);
   },
 });
+
+registerGroupRoutes(app);
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -630,4 +633,95 @@ test('the hint stream says "changed" when a card of the person appears, and stay
   await raiseCard(robinId, 'Bash', { command: 'echo robin' });
   assert.ok(await until('event: changed'));
   abort.abort();
+});
+
+// ── Group messages ─────────────────────────────────────────────────────────
+
+const GROUP_URL = '/api/chrome-extension/messages/group';
+
+test('group message: anonymous callers and every credential but the extension token are refused', async () => {
+  const body = { agents: ['mascot-bot'], message: 'hi' };
+  assert.equal((await call('POST', GROUP_URL, { body })).status, 401);
+  assert.equal((await call('POST', GROUP_URL, { bearer: TOKEN, body })).status, 401);
+  assert.equal((await call('POST', GROUP_URL, { cookie: robin, body })).status, 401);
+  const raw = 'mission-token-for-group-test';
+  dbApi.createApiToken({ tokenHash: (await import('../../users/session.js')).hashSessionToken(raw), userId: dbApi.getActiveSuperadmin()!.id, scope: 'mission', label: 'test' });
+  assert.equal((await call('POST', GROUP_URL, { bearer: raw, body })).status, 401);
+});
+
+test('group message: the body is checked, and unknown agents and projects are refused by name', async () => {
+  const { token } = await authorize(robin);
+  const send = (body: unknown) => call('POST', GROUP_URL, { bearer: token, origin: EXT_ORIGIN, body });
+  assert.equal((await send({ message: 'hi' })).status, 400, 'nobody is addressed');
+  assert.equal((await send({ agents: [], projects: [], message: 'hi' })).status, 400);
+  assert.equal((await send({ agents: ['mascot-bot'], message: '  ' })).status, 400);
+  assert.equal((await send({ agents: ['mascot-bot'], message: 'hi', extra: 1 })).status, 400);
+  assert.equal((await send({ agents: Array.from({ length: 7 }, (_, i) => `a${i}`), message: 'hi' })).status, 400);
+  assert.equal((await send({ agents: ['mascot-bot'], message: 'hi', missions: { 'mascot-bot': 'not-a-uuid' } })).status, 400);
+  const unknown = await send({ agents: ['mascot-bot', 'no-such-agent'], message: 'hi' });
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.json.code, 'agent_not_found');
+  const noProject = await send({ projects: ['no-such-project'], message: 'hi' });
+  assert.equal(noProject.status, 404);
+  assert.equal(noProject.json.code, 'project_not_found');
+});
+
+test('group message: a project is reached through its orchestrator, and one without is refused', async () => {
+  const { mkdirSync } = await import('node:fs');
+  const { createProject } = await import('../../projects.js');
+  createProject('grp-team', { name: 'Team' });
+  createProject('grp-empty', { name: 'Empty' });
+  for (const [name, role] of [['grp-orc', 'orchestrator'], ['grp-worker', 'coder']] as const) {
+    mkdirSync(join(HOME, 'agents', name), { recursive: true });
+    writeFileSync(join(HOME, 'agents', name, 'config.json'), JSON.stringify({ name, cwd: HOME, project: 'grp-team', role }));
+  }
+  const { token } = await authorize(robin);
+  const send = (body: unknown) => call('POST', GROUP_URL, { bearer: token, origin: EXT_ORIGIN, body });
+  const empty = await send({ projects: ['grp-empty'], message: 'hi' });
+  assert.equal(empty.status, 404);
+  assert.equal(empty.json.code, 'project_without_orchestrator');
+  // Naming the project resolves to its orchestrator; whatever the backend does next, the member says who it is.
+  const sent = await send({ projects: ['grp-team'], agents: ['grp-worker'], message: 'hi' });
+  const members = (sent.json.members ?? []) as Array<{ agent: string; lead: boolean; project?: string }>;
+  assert.ok([201, 502].includes(sent.status), JSON.stringify(sent.json));
+  assert.deepEqual(members.map((m) => m.agent).sort(), ['grp-orc', 'grp-worker']);
+  assert.deepEqual(members.find((m) => m.agent === 'grp-orc'), { ...members.find((m) => m.agent === 'grp-orc')!, lead: true, project: 'grp-team' });
+  assert.equal(members.find((m) => m.agent === 'grp-worker')?.lead, false);
+});
+
+test('group message: a conversation to continue must exist and belong to that agent', async () => {
+  const user = dbApi.getActiveSuperadmin()!;
+  const { token } = await authorize(robin);
+  const send = (body: unknown) => call('POST', GROUP_URL, { bearer: token, origin: EXT_ORIGIN, body });
+  const mine = randomUUID();
+  dbApi.createMission(mine, 'recent-a', 'first', { channel: 'chrome' }, user.id);
+  assert.equal((await send({ agents: ['mascot-bot'], message: 'hi', missions: { 'mascot-bot': randomUUID() } })).status, 404, 'unknown conversation');
+  assert.equal((await send({ agents: ['mascot-bot'], message: 'hi', missions: { 'mascot-bot': mine } })).status, 400, 'another agent\'s conversation');
+});
+
+test('group tab lock: a tab goes to one member at a time, and is free once let go', async () => {
+  lease.resetLeases();
+  const { registerGroup, resetGroups } = await import('../../chrome-extension/group.js');
+  resetGroups();
+  const user = dbApi.getActiveSuperadmin()!;
+  const [ann, bob, loner] = [randomUUID(), randomUUID(), randomUUID()];
+  for (const [id, agent] of [[ann, 'recent-a'], [bob, 'recent-b'], [loner, 'tab-agent']] as const) dbApi.createMission(id, agent, 'hi', { channel: 'chrome' }, user.id);
+  registerGroup(randomUUID(), user.id, [{ agent: 'recent-a', mission: ann }, { agent: 'recent-b', mission: bob }]);
+  const { token } = await authorize(robin);
+  const tab = { tab_id: 9, url: 'https://example.com/', title: 'Example' };
+  const present = (mission: string, tabs: object[]) => call('POST', '/api/chrome-extension/tabs/presence', { bearer: token, origin: EXT_ORIGIN, body: { mission_id: mission, tabs } });
+  assert.equal((await present(ann, [tab])).status, 200);
+  // The second member is refused, and told who holds it.
+  const refused = await present(bob, [tab]);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.json.code, 'tab_locked');
+  assert.deepEqual(refused.json.params, { holder: 'recent-a' });
+  // Another tab is not locked; the holder may repeat its own presence; a conversation outside the group is not bound.
+  assert.equal((await present(bob, [{ ...tab, tab_id: 10 }])).status, 200);
+  assert.equal((await present(ann, [tab])).status, 200);
+  assert.equal((await present(loner, [tab])).status, 200);
+  // Letting go frees it for the other member.
+  assert.equal((await present(ann, [])).status, 200);
+  assert.equal((await present(bob, [tab, { ...tab, tab_id: 10 }])).status, 200);
+  lease.resetLeases();
 });

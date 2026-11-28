@@ -91,6 +91,15 @@ export function listLent(missionId: string, now = Date.now()): Array<{ id: strin
   return [...lease.tabs.values()].map((t) => ({ id: tabRef(lease.tokenId, missionId, t.tabId), url: t.url, title: t.title }));
 }
 
+/** Which of these conversations holds a live lease on a browser tab (the lock of a group: one holder at a time). */
+export function holderOfTab(tokenId: string, missionIds: string[], tabId: number, now = Date.now()): { missionId: string; agent: string } | null {
+  for (const missionId of missionIds) {
+    const lease = live(missionId, now);
+    if (lease && lease.tokenId === tokenId && lease.tabs.has(tabId)) return { missionId, agent: lease.agent };
+  }
+  return null;
+}
+
 function failPending(missionId: string, tab: number | null, code: TabLeaseError['code'], message: string): void {
   for (const [id, p] of pending) {
     if (p.missionId === missionId && (tab === null || p.tab === tab)) {

@@ -24,10 +24,11 @@ import {
   isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
 } from '../../chrome-extension/store.js';
 import { answerCard, controlSnapshot, pendingCards, touchesControl } from '../../chrome-extension/control.js';
+import { siblingsOf } from '../../chrome-extension/group.js';
 import { historyOf } from '../../chrome-extension/history.js';
 import { latestTurnIsChrome } from '../../chrome-extension/turn-origin.js';
 import {
-  announce, complete, dispatch, endTokenLeases, isTabAction, listLent, subscribe, TabLeaseError, COMMAND_TIMEOUT_MS,
+  announce, complete, dispatch, endTokenLeases, holderOfTab, isTabAction, listLent, subscribe, TabLeaseError, COMMAND_TIMEOUT_MS,
 } from '../../chrome-extension/tab-lease.js';
 import { SPEECH_MAX_CHARS, SynthesisError, type Synthesizer } from '../../chrome-extension/voice.js';
 import { imageSchema } from '../../chrome-extension/image-attachment.js';
@@ -428,8 +429,18 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
       return;
     }
+    // A tab goes to ONE agent of a group at a time: another member still holding it keeps it until it lets go.
+    const tokenId = extensionGrant(req)!.token.id;
+    const siblings = siblingsOf(mission.id);
+    for (const t of body.data.tabs) {
+      const holder = siblings.length ? holderOfTab(tokenId, siblings, t.tab_id) : null;
+      if (holder) {
+        res.status(409).json(apiError('tab_locked', `This tab is held by ${holder.agent}.`, { holder: holder.agent }));
+        return;
+      }
+    }
     announce(
-      extensionGrant(req)!.token.id, mission.id, mission.agent_name,
+      tokenId, mission.id, mission.agent_name,
       body.data.tabs.map((t) => ({ tabId: t.tab_id, url: t.url, title: t.title })),
     );
     res.json({ ok: true, lent: body.data.tabs.length });
