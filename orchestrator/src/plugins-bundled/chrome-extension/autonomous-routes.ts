@@ -54,6 +54,8 @@ const ARGS: Record<(typeof AUTONOMOUS_TOOLS)[number], z.ZodType<Record<string, u
 const CallBody = z.object({ tool: z.string().min(1).max(32), args: z.record(z.string(), z.unknown()).optional() }).strict();
 
 const PresenceBody = z.object({
+  // The extension's random key, found again on disk to learn which browser profile this is (never a secret).
+  profile_key: z.string().regex(/^[\w-]{16,100}$/).nullable().optional(),
   label: z.string().trim().min(1).max(100),
   account: z.string().trim().max(200).nullable().optional(),
   enabled: z.boolean(),
@@ -122,6 +124,7 @@ export function registerAutonomousRoutes(app: Router): void {
     if (!body.success) return invalid(res, body.error.issues);
     const grant = extensionGrant(req)!;
     announceConnection(grant.token.id, grant.user.id, {
+      profileKey: body.data.profile_key ?? null,
       label: body.data.label, account: body.data.account ?? null, enabled: body.data.enabled, paused: body.data.paused, javascript: body.data.javascript,
       agents: body.data.agents.map((a) => ({ agent: a.agent, windowId: a.window_id ?? null, site: a.site ?? null, tabs: a.tabs, since: a.since })),
     });
@@ -166,7 +169,7 @@ export function registerAutonomousRoutes(app: Router): void {
         return;
       }
       if (tool === 'switch_profile') {
-        res.json(asText(switchProfile(who.userId, who.agent, String(args.data.profile))));
+        res.json(asText(await switchProfile(who.userId, who.agent, String(args.data.profile), { browser: typeof args.data.browser === 'string' ? args.data.browser : undefined })));
         return;
       }
       const result = await dispatchAgentCommand(who.userId, who.agent, tool as ExtensionTool, args.data, { timeoutMs: AUTONOMOUS_TIMEOUT_MS });
@@ -192,6 +195,9 @@ function refuse(res: Response, err: AutonomousError): void {
   switch (err.code) {
     case 'not_connected': res.status(502).json(apiError('chrome_not_connected', err.message)); return;
     case 'profile_not_connected': res.status(502).json(apiError('profile_not_connected', err.message)); return;
+    case 'profile_open_failed': res.status(502).json(apiError('profile_open_failed', err.message)); return;
+    case 'profile_open_timeout': res.status(504).json(apiError('profile_open_timeout', err.message)); return;
+    case 'profile_not_paired': res.status(409).json(apiError('profile_not_paired', err.message)); return;
     case 'disconnected': res.status(502).json(apiError('chrome_disconnected', err.message)); return;
     case 'timeout': res.status(504).json(apiError('chrome_timeout', err.message)); return;
     case 'autonomous_off': res.status(409).json(apiError('autonomous_off', err.message)); return;
