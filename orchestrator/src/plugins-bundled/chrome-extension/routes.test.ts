@@ -497,6 +497,7 @@ test('without a speech service the voice status says so and tts answers 503', as
   } finally {
     bareServer.close();
   }
+});
 
 // ── Control room ───────────────────────────────────────────────────────────
 
