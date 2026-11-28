@@ -458,3 +458,29 @@ test('the provider sends the agent\'s name and "All applications" only for an ag
     assert.equal('allApps' in (bodies.at(-1) ?? {}), false, 'a person\'s command carries no scope');
   } finally { server.close(); }
 });
+
+test('a Timon page refusal from the desktop keeps its own code and never echoes the window title', async () => {
+  const server = (await import('node:http')).createServer((_req, res) => {
+    res.statusCode = 403;
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ ok: false, code: 'computer_timon_page', error: 'The window in front shows a Timon page (secret title).' }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { mkdtempSync, mkdirSync: mk, writeFileSync: write } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const home = mkdtempSync(join(tmpdir(), 'computer-home-'));
+  mk(join(home, 'computer-native'));
+  write(join(home, 'computer-native', 'provider.json'), JSON.stringify({ version: 1, origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, token: 'x'.repeat(40), pid: 1 }));
+  try {
+    await assert.rejects(callNativeComputer('click', { x: 1, y: 1 }, 'agent', { home, allowedApps: [{ app: 'chrome', mode: 'foreground' }] }), (error: NativeComputerError) => {
+      assert.equal(error.status, 403);
+      assert.equal(error.body.code, 'computer_timon_page');
+      assert.match(error.body.error, /Timon page/);
+      assert.match(error.body.error, /Do not work around it/);
+      assert.doesNotMatch(error.body.error, /secret title/);
+      return true;
+    });
+  } finally { server.close(); }
+});
