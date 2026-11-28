@@ -28,7 +28,9 @@ export type ExtensionToken = {
 /** `baseUrl`: the daemon's address, which the extension (not the app) talks to. */
 export type PairingCode = { code: string; expires_at: number; baseUrl: string };
 
-export type PairFailure = 'invalid_id' | 'unavailable' | 'no_extension' | 'rejected' | 'request';
+/** `rejected_*`: the extension answered `ok: false` with a reason (see API.md); a bare `rejected` is an older extension. */
+export type PairFailure = 'invalid_id' | 'unavailable' | 'no_extension' | 'rejected' | 'rejected_origin' | 'rejected_verify' | 'rejected_unreachable' | 'rejected_existing' | 'request';
+const REJECTION_REASONS = new Set(['origin', 'verify', 'unreachable', 'existing']);
 
 export function isExtensionId(value: string): boolean {
   return EXTENSION_ID_PATTERN.test(value);
@@ -64,8 +66,10 @@ export function sendPairToken(extensionId: string, token: string, baseUrl: strin
       runtime.sendMessage(extensionId, { type: 'timon-pair', token, base_url: baseUrl }, (response) => {
         // Reading lastError is what stops Chrome logging "Unchecked runtime.lastError".
         if (runtime.lastError) { resolve('no_extension'); return; }
-        const ok = typeof response === 'object' && response !== null && (response as { ok?: unknown }).ok === true;
-        resolve(ok ? null : 'rejected');
+        const answer = typeof response === 'object' && response !== null ? (response as { ok?: unknown; reason?: unknown }) : null;
+        if (answer?.ok === true) { resolve(null); return; }
+        const reason = typeof answer?.reason === 'string' && REJECTION_REASONS.has(answer.reason) ? answer.reason : '';
+        resolve(reason ? (`rejected_${reason}` as PairFailure) : 'rejected');
       });
     } catch {
       resolve('no_extension');
