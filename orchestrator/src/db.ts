@@ -3156,6 +3156,17 @@ const assignTaskMissionStmt = db.prepare(
                     interrupted_reason = NULL
    WHERE id = ?`,
 );
+// The dispatcher's reservation, taken before the mission exists: only one pass
+// moves a task out of PENDING, whatever snapshot of the queue it read (TODO #1263).
+const claimTaskForDispatchStmt = db.prepare(
+  `UPDATE tasks SET status = 'IN_PROGRESS', updated_at = ? WHERE id = ? AND status = 'PENDING'`,
+);
+// Undoes a reservation whose launch failed, and nothing else: a task someone
+// moved, or that got its mission meanwhile, keeps what they wrote.
+const releaseTaskClaimStmt = db.prepare(
+  `UPDATE tasks SET status = 'PENDING', updated_at = ?
+   WHERE id = ? AND status = 'IN_PROGRESS' AND mission_id IS ?`,
+);
 // death: we set BLOCKED, the qualified cause and a readable sentence in one go.
 // `done_comment` is NOT touched (no clobber of
 // what the agent wrote before dying), and
@@ -5670,8 +5681,23 @@ export const dbApi = {
   publishTaskChange(prev: TaskRow | undefined): void {
     publishTaskDiff(prev);
   },
-  assignTaskMission(id: string, missionId: string): void {
+  /** Reserves a PENDING task for one launch. Returns the row as it was before
+   *  the reservation, or null when another pass (or a person) already moved it:
+   *  the caller then launches nothing. No event here: `assignTaskMission`
+   *  publishes the PENDING → IN_PROGRESS change once the mission exists. */
+  claimTaskForDispatch(id: string): TaskRow | null {
     const prev = getTaskStmt.get(id) as TaskRow | undefined;
+    if (!prev) return null;
+    return claimTaskForDispatchStmt.run(Date.now(), id).changes === 1 ? prev : null;
+  },
+  /** Gives back a reservation whose mission never started. */
+  releaseTaskClaim(claimed: TaskRow): boolean {
+    return releaseTaskClaimStmt.run(Date.now(), claimed.id, claimed.mission_id ?? null).changes === 1;
+  },
+  /** `claimed`: the row `claimTaskForDispatch` returned, so the change readers
+   *  see is the PENDING → IN_PROGRESS the reservation made silently. */
+  assignTaskMission(id: string, missionId: string, claimed?: TaskRow): void {
+    const prev = claimed ?? getTaskStmt.get(id) as TaskRow | undefined;
     assignTaskMissionStmt.run(missionId, Date.now(), id);
     // execution = new reporting cycle: the
     // previous attempt's return must not silence this

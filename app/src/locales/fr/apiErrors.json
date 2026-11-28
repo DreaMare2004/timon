@@ -335,6 +335,7 @@
     "plan_branch_unavailable": "Le réglage des pull requests de ce projet est illisible.",
     "task_mark_merged_failed": "La tâche n’a pas pu être marquée comme mergée.",
     "crash_loop": "Cette tâche ne peut pas encore être remise en file : {detail}",
+    "task_mission_running": "La mission de cette tâche tourne encore : arrêtez-la avant de remettre la tâche en file.",
     "todo_status_filter_invalid": "Choisissez open, done, promoted ou all.",
     "todo_urgency_filter_invalid": "Urgence inconnue dans le filtre.",
     "todo_landing_filter_invalid": "État de pull request inconnu dans le filtre.",

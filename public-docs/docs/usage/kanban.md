@@ -18,6 +18,8 @@ The board uses four statuses:
 
 A task stored with any other status (left by an older version, for example `CANCELLED`) is listed in the **Done** column; the stored value is not changed.
 
+A task runs one mission at a time. Setting a running task back to Pending is refused while its mission is still running: stop the mission first, then set the task back to Pending. A Pending task whose previous mission is still in the middle of a turn, or whose worktree another mission is working in, waits for that turn to end before it starts again.
+
 `PENDING` used to be called `TODO`. The old name is still accepted on input
 (API, CLI, MCP) as a **deprecated** alias, and is never returned in a response.
 Update your scripts: the board's idea column is named "TO DO", and only the
