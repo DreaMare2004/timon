@@ -10,6 +10,7 @@ import { renderThread } from './views/thread.js';
 import { renderSettings } from './views/settings.js';
 import { renderAskSettings } from './views/ask-settings.js';
 import { renderWatches } from './views/watch.js';
+import { renderTeach, renderReplay } from './views/teach.js';
 import { openPending } from './views/ask.js';
 import { loadPending, PENDING_KEY } from './ask/store.js';
 
@@ -19,6 +20,8 @@ register('thread', renderThread);
 register('settings', renderSettings);
 register('ask-settings', renderAskSettings);
 register('watches', renderWatches);
+register('teach', renderTeach);
+register('replay', renderReplay);
 
 window.addEventListener('pagehide', endLend);
 

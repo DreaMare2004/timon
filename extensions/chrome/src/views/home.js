@@ -77,7 +77,8 @@ export async function renderHome() {
   search.addEventListener('input', paintList);
   paintList();
   const watches = el('button', { class: 'row', type: 'button', onclick: () => go('watches') }, icon('eye'), el('span', { class: 'label' }, t('watchesEntry')));
-  show(header(), island(el('div', { class: 'search' }, icon('search'), search), el('div', { class: 'scroll' }, createSuggestions({ agents, settings: true }), watches, recentBox, listBox)));
+  const teach = el('button', { class: 'row', type: 'button', onclick: () => go('teach') }, icon('sparkles'), el('span', { class: 'label' }, t('teachEntry')));
+  show(header(), island(el('div', { class: 'search' }, icon('search'), search), el('div', { class: 'scroll' }, createSuggestions({ agents, settings: true }), watches, teach, recentBox, listBox)));
   try {
     const recent = await api.listConversations(state.conn, undefined, 10);
     recentBox.append(el('h2', { class: 'eyebrow' }, t('recent')));

@@ -301,6 +301,8 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
   onLeave(() => { mic.cancel(); stopSpeaking(); });
   input.focus();
   if (opts.attach) attach.click();
+  // A replay of a taught journey: the active tab is lent at once, so the agent can start as soon as the person sends.
+  if (opts.lend) lendBtn.click();
   if (conversationId) loadHistory().then(() => {
     // A reply still being written when the thread opens keeps drawing live.
     if (conversationId && isRunning(conversation)) { follow(Date.now(), startReply()); }

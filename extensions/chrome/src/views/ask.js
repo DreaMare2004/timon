@@ -29,6 +29,8 @@ export async function openPending(pending) {
     const agent = agents.find((a) => a.name === pending.agent);
     return agent ? go('thread', agent, agents, { id: pending.mission, status: 'running' }) : renderHome();
   }
+  // A routine asked to replay a journey: the person lends the tab it opened.
+  if (pending.kind === 'replay') return go('replay', pending, agents);
   return renderAsk(pending, agents);
 }
 

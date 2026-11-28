@@ -11,6 +11,7 @@
 //   GET  /api/chrome-extension/voice                                       -> { tts: boolean }   (can this install read aloud?)
 //   POST /api/chrome-extension/tts            { text }                     -> audio/wav          (text <= 1000 characters)
 //   GET/POST /api/chrome-extension/watches, PATCH/DELETE …/watches/:id, POST …/watches/:id/{check,reading,ack}, GET …/watches/:id/history  (page watches)
+//   GET/POST /api/chrome-extension/skills   { name, start_url, agent, steps, variables?, routine? } -> { skill: { id, … } }  (journeys the person showed once)
 // Authenticated calls send "Authorization: Bearer <token>".
 
 import { createSseParser, interpretStreamEvent, phaseOfFrame } from './sse.js';
@@ -218,6 +219,15 @@ export async function checkWatch(conn, id) {
 }
 export const postWatchReading = (conn, id, body) => call(conn, `/watches/${encodeURIComponent(id)}/reading`, { method: 'POST', body });
 export const ackWatch = (conn, id, seq) => call(conn, `/watches/${encodeURIComponent(id)}/ack`, { method: 'POST', body: { seq } });
+
+// Journeys shown once. A refusal of a skill carries the daemon's `code` (skill_exists, secret_in_steps, permission_denied).
+export async function listTaughtSkills(conn) {
+  const data = await (await call(conn, '/skills')).json();
+  return Array.isArray(data?.skills) ? data.skills : [];
+}
+export async function createTaughtSkill(conn, body) {
+  return (await (await call(conn, '/skills', { method: 'POST', body })).json()).skill;
+}
 
 /** Cheap reachability and token probe used by the offscreen document. */
 export async function ping(conn) {
