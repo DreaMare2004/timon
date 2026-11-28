@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GUARD_TESTS, changedEntries, changedFiles, decide, decideRun, isClassifier, isSkippable, parseArgs } from './ci-changes.mjs';
+import { CI_WORKFLOW, GUARD_TESTS, changedEntries, changedFiles, decide, decideEvent, decidePush, decideRun, githubTestedRun, isClassifier, isSkippable, mergeOf, parseArgs, testedTreeArtifact } from './ci-changes.mjs';
 import { readWorkflow } from './release/workflow-text.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -212,7 +212,7 @@ test('the command writes both outputs to GITHUB_OUTPUT', () => {
     writeFileSync(output, 'earlier=1\n');
     const run = spawnSync(process.execPath, [SCRIPT, '--event', 'push'], { env: { ...process.env, GITHUB_OUTPUT: output }, encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
-    assert.match(run.stderr, /^suites=full: event push/m);
+    assert.match(run.stderr, /^suites=full: push: --base and --head are required/m);
     const lines = readFileSync(output, 'utf8').split('\n');
     assert.equal(lines[0], 'earlier=1', 'appended, not overwritten');
     assert.ok(lines.includes('suites=full'));
@@ -237,7 +237,7 @@ test('ci.yml: the changes job runs the base\'s classifier on the merge commit, w
   assert.deepEqual([...ci.jobs().keys()], ['changes', 'test', 'docs']);
   assert.equal(ci.keyOf('changes', 'needs'), undefined);
   assert.equal(ci.keyOf('changes', 'if'), undefined, 'it runs on every event, the script decides');
-  assert.deepEqual(ci.blockOf('changes', 'permissions'), null, 'the workflow\'s contents: read applies');
+  assert.deepEqual(ci.blockOf('changes', 'permissions'), ['      contents: read', '      actions: read'], 'reads runs and artifacts, writes nothing');
   const checkout = ci.steps('changes')[0].join('\n');
   assert.match(checkout, /uses: actions\/checkout@/);
   assert.match(checkout, /fetch-depth: 2/);
@@ -245,6 +245,7 @@ test('ci.yml: the changes job runs the base\'s classifier on the merge commit, w
   const decideStep = ci.stepNamed('changes', 'Decide which suites run');
   assert.match(decideStep, /id: decide/);
   assert.match(decideStep, /EVENT: \$\{\{ github\.event_name \}\}/);
+  assert.match(decideStep, /GITHUB_TOKEN: \$\{\{ github\.event_name == 'push' && github\.token \|\| '' \}\}/, 'the token on a push only');
   const lines = decideStep.split('\n');
   const run = lines.slice(lines.findIndex((line) => /^ {8}run: \|$/.test(line)) + 1).map((line) => line.trim()).filter(Boolean);
   assert.deepEqual(run, [
@@ -331,7 +332,11 @@ test('ci.yml: the required checks keep their names, are never skipped, and guard
   // A skipped job counts as passed: not on a failed `changes`, not on a cancelled run.
   assert.equal(ci.keyOf('test', 'if'), '${{ always() }}');
   assert.match(ci.blockOf('test', 'env').join('\n'), /^ {6}SUITES: \$\{\{ needs\.changes\.result == 'success' && needs\.changes\.outputs\.suites == 'guards' && 'guards' \|\| 'full' \}\}$/m);
-  assert.doesNotMatch(ci.job('test').join('\n'), /needs\.changes\.outputs\.suites(?! == 'guards' && 'guards' \|\| 'full')/, 'SUITES is the only reader of the raw output');
+  // SUITES reads the raw output for the suites, the matrix for a tested push: no other reader.
+  const readers = ci.job('test').filter((line) => line.includes('needs.changes.outputs.suites'));
+  assert.equal(readers.length, 2, readers.join('\n'));
+  assert.match(readers[0], /^ {8}os: .*needs\.changes\.outputs\.suites == 'tested' && '\["macos-latest", "windows-latest"\]'/);
+  assert.match(readers[1], /^ {6}SUITES: /);
 });
 
 test('ci.yml: every heavy step stands down on guards, and every required job runs the guards instead', () => {
@@ -369,4 +374,138 @@ test('ci.yml: the last step fails the check unless the suites or the guards pass
   assert.match(last, /\*\) outcome="" ;;/);
   assert.match(last, /if \[ "\$outcome" != success \]; then/);
   assert.match(last, /exit 1/);
+});
+
+/** A throwaway main with one pull request merged by a merge commit, as GitHub's merge button writes it. */
+function mergedRepo({ touch = 'orchestrator/src/feature.ts', fastForward = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-changes-push-'));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  mkdirSync(join(dir, 'orchestrator', 'src'), { recursive: true });
+  writeFileSync(join(dir, 'orchestrator', 'src', 'index.ts'), 'export {};\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'base');
+  git('checkout', '-q', '-b', 'topic');
+  mkdirSync(dirname(join(dir, touch)), { recursive: true });
+  writeFileSync(join(dir, touch), 'export const x = 1;\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'topic');
+  const merged = git('rev-parse', 'HEAD');
+  git('checkout', '-q', 'main');
+  git('merge', '-q', fastForward ? '--ff-only' : '--no-ff', '-m', 'merge: the pull request', 'topic');
+  return { dir, merged, tree: git('rev-parse', 'HEAD^{tree}'), base: git('rev-parse', 'HEAD^1') };
+}
+
+test('a push names the pull request head it merged and its tree, or says why not', () => {
+  const merge = mergedRepo();
+  const ff = mergedRepo({ fastForward: true });
+  try {
+    assert.deepEqual(mergeOf('HEAD^1', 'HEAD', merge.dir), { tree: merge.tree, merged: merge.merged });
+    assert.match(mergeOf('HEAD^2', 'HEAD', merge.dir).reason, /first parent of HEAD is not HEAD\^2/);
+    assert.match(mergeOf('HEAD^1', 'HEAD', ff.dir).reason, /not a merge of two commits/);
+  } finally {
+    for (const d of [merge.dir, ff.dir]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('a push skips what its pull request ran only on proof of that very tree', async () => {
+  const merge = mergedRepo();
+  const workflow = mergedRepo({ touch: '.github/workflows/ci.yml' });
+  const classifier = mergedRepo({ touch: 'scripts/ci-changes.mjs' });
+  const ff = mergedRepo({ fastForward: true });
+  const args = { base: 'HEAD^1', head: 'HEAD' };
+  const asked = [];
+  const proof = async (merged, tree) => { asked.push([merged, tree]); return { id: 7, html_url: 'https://github.com/o/r/actions/runs/7' }; };
+  try {
+    const tested = await decidePush(args, proof, merge.dir);
+    assert.equal(tested.suites, 'tested');
+    assert.match(tested.reason, /actions\/runs\/7 tested this very tree/);
+    assert.deepEqual(asked, [[merge.merged, merge.tree]], 'asked for the merged head and the merge\'s tree');
+
+    assert.equal((await decidePush(args, async () => null, merge.dir)).suites, 'full', 'no run proves the tree');
+    assert.equal((await decidePush(args, null, merge.dir)).suites, 'full', 'no token: no lookup');
+    const failing = await decidePush(args, async () => { throw new Error('GitHub API answered 500'); }, merge.dir);
+    assert.equal(failing.suites, 'full');
+    assert.match(failing.reason, /could not prove the tree tested: GitHub API answered 500/);
+    for (const repo of [workflow, classifier]) {
+      const run = await decidePush(args, proof, repo.dir);
+      assert.equal(run.suites, 'full');
+      assert.match(run.reason, /classifier or a workflow/);
+    }
+    assert.equal((await decidePush(args, proof, ff.dir)).suites, 'full', 'a commit that is no merge');
+    assert.equal((await decidePush({ base: 'HEAD~9', head: 'HEAD' }, proof, merge.dir)).suites, 'full', 'a missing revision');
+    assert.equal((await decidePush({ head: 'HEAD' }, proof, merge.dir)).suites, 'full', 'no base');
+  } finally {
+    for (const d of [merge.dir, workflow.dir, classifier.dir, ff.dir]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('only a push can come out tested: a pull request or a manual run never asks GitHub', async () => {
+  const merge = mergedRepo();
+  try {
+    const env = { GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', GITHUB_API_URL: 'https://api.github.invalid' };
+    for (const event of ['pull_request', 'workflow_dispatch', 'schedule']) {
+      const run = await decideEvent(['--event', event, '--base', 'HEAD^1', '--head', 'HEAD'], env, merge.dir);
+      assert.notEqual(run.suites, 'tested', event);
+    }
+    const noToken = await decideEvent(['--event', 'push', '--base', 'HEAD^1', '--head', 'HEAD'], { GITHUB_REPOSITORY: 'o/r' }, merge.dir);
+    assert.equal(noToken.suites, 'full');
+    assert.match(noToken.reason, /no GitHub token/);
+    assert.equal((await decideEvent(['--event', 'push', '--force'], env, merge.dir)).suites, 'full');
+  } finally {
+    rmSync(merge.dir, { recursive: true, force: true });
+  }
+});
+
+test('the GitHub lookup wants a successful pull request run on the merged head that left the tree\'s artifact', async () => {
+  const head = 'a'.repeat(40);
+  const tree = 'b'.repeat(40);
+  const name = testedTreeArtifact(tree);
+  assert.equal(name, `ci-tested-tree-${tree}`);
+  const calls = [];
+  const fake = (runs, artifactsByRun) => async (url, init) => {
+    calls.push({ url, auth: init.headers.authorization });
+    const json = (body) => ({ ok: true, status: 200, json: async () => body });
+    const runMatch = /\/actions\/runs\/(\d+)\/artifacts\?name=([^&]+)/.exec(url);
+    if (runMatch) return json({ artifacts: (artifactsByRun[runMatch[1]] ?? []).filter((a) => a === decodeURIComponent(runMatch[2])).map((a) => ({ name: a })) });
+    return json({ workflow_runs: runs });
+  };
+  const run = (over) => ({ id: 1, head_sha: head, event: 'pull_request', conclusion: 'success', html_url: 'u', ...over });
+  const lookup = (runs, artifacts) => githubTestedRun({ token: 'tok', repository: 'ai-timon/timon', fetchImpl: fake(runs, artifacts) });
+
+  assert.equal((await lookup([run()], { 1: [name] })(head, tree)).id, 1);
+  assert.match(calls[0].url, new RegExp(`^https://api\\.github\\.com/repos/ai-timon/timon/actions/workflows/${CI_WORKFLOW.replace('.', '\\.')}/runs\\?event=pull_request&status=success&head_sha=${head}&`));
+  assert.equal(calls[0].auth, 'Bearer tok');
+  assert.equal(await lookup([run()], { 1: [testedTreeArtifact('c'.repeat(40))] })(head, tree), null, 'another tree');
+  assert.equal(await lookup([run({ conclusion: 'failure' })], { 1: [name] })(head, tree), null, 'a failed run');
+  assert.equal(await lookup([run({ event: 'push' })], { 1: [name] })(head, tree), null, 'not a pull request run');
+  assert.equal(await lookup([run({ head_sha: 'd'.repeat(40) })], { 1: [name] })(head, tree), null, 'another head');
+  assert.equal((await lookup([run(), run({ id: 2 })], { 2: [name] })(head, tree)).id, 2, 'a later successful run');
+  assert.equal(await lookup([run()], { 1: [name] })('HEAD', tree), null, 'a full sha only');
+
+  const refused = githubTestedRun({ token: 'tok', repository: 'o/r', fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({}) }) });
+  await assert.rejects(refused(head, tree), /GitHub API answered 403/);
+  assert.equal(githubTestedRun({ repository: 'o/r' }), null, 'no token');
+  assert.equal(githubTestedRun({ token: 't', repository: 'o/r/../x' }), null, 'a bad repository');
+  assert.equal(githubTestedRun({ token: 't', repository: 'o/r', apiUrl: 'http://api.example' }), null, 'https only');
+});
+
+test('ci.yml: a pull request run leaves the tree it tested, under the name the push looks for', () => {
+  const named = ci.stepNamed('changes', 'Name the tested tree');
+  assert.match(named, /id: tree$/m);
+  assert.match(named, /if: github\.event_name == 'pull_request'$/m);
+  assert.match(named, /tree=\$\(git rev-parse 'HEAD\^\{tree\}'\)/);
+  const upload = ci.stepNamed('changes', 'Leave the tested tree for the push');
+  assert.match(upload, /if: github\.event_name == 'pull_request'$/m);
+  assert.match(upload, /uses: actions\/upload-artifact@[0-9a-f]{40}$/m, 'pinned on a sha');
+  assert.match(upload, new RegExp(`name: ${testedTreeArtifact('').replace(/-/g, '\\-')}\\$\\{\\{ steps\\.tree\\.outputs\\.tree \\}\\}$`, 'm'));
+  assert.match(upload, /if-no-files-found: error/);
+});
+
+test('ci.yml: a tested push drops Linux and the docs build, never macOS or Windows, and a pull request keeps both', () => {
+  const tested = "github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested'";
+  assert.match(ci.job('test').join('\n'), new RegExp(`os: \\$\\{\\{ fromJSON\\(github\\.event_name == 'pull_request' && '\\["ubuntu-latest"\\]' \\|\\| ${tested.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} && '\\["macos-latest", "windows-latest"\\]' \\|\\| '\\["ubuntu-latest", "macos-latest", "windows-latest"\\]'\\) \\}\\}`));
+  assert.equal(ci.keyOf('docs', 'name'), 'public docs policy', 'a required check keeps its name');
+  assert.equal(ci.keyOf('docs', 'needs'), 'changes');
+  assert.equal(ci.keyOf('docs', 'if'), `\${{ !cancelled() && !(${tested}) }}`, 'skipped on a tested push only, even when changes fails');
 });
