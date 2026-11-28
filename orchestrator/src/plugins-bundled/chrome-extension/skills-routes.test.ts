@@ -202,6 +202,7 @@ test('a routine is a schedule trigger that only notifies, and the list shows it'
   const list = await call('GET', S, { bearer: token });
   const row = (list.json.skills as Array<{ id: string; agents: string[]; routine: { id: string } | null }>).find((s) => s.id === made.id)!;
   assert.deepEqual(row.agents, ['scout']);
+  assert.equal((row as unknown as { start_url: string }).start_url, 'https://billing.example/login');
   assert.equal(row.routine?.id, made.routine.id);
   // Another account's routines are not shown to this one.
   const other = (list.json.skills as Array<{ id: string; routine: unknown }>).find((s) => s.id === 'chrome-download-my-invoice')!;

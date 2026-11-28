@@ -2,7 +2,7 @@
  * Routes of the journeys the person taught ("Show Timon once"). Every route is the extension's, on its
  * own token (`tcx_…`, checked by the gate in `chrome-extension/auth.ts` before anything else).
  *
- *   GET  /api/chrome-extension/skills   the journeys taught from Chrome, each with its routine if it has one
+ *   GET  /api/chrome-extension/skills   the journeys taught from Chrome: agents, start URL and routine
  *   POST /api/chrome-extension/skills   create a skill from recorded steps, attach it to an agent,
  *                                       and optionally schedule a routine that reminds the person to replay it
  *
@@ -19,7 +19,7 @@ import { extensionGrant } from '../../chrome-extension/auth.js';
 import {
   ROUTINE_MARKER, TAUGHT_SKILL_PREFIX, TeachBody, cronOf, renderTaughtSkill, secretStep, skillIdFor,
 } from '../../chrome-extension/taught-skill.js';
-import { listSkills, SkillExistsError, upsertSkill } from '../../skills.js';
+import { getSkill, listSkills, SkillExistsError, upsertSkill } from '../../skills.js';
 import { listSkillAttachments, putSkillAttachment } from '../../skill-attachments.js';
 import { insertTrigger, listTriggerRows, parseTrigger, type TriggerRow } from '../../triggers/store.js';
 import { nextScheduleAt } from '../../triggers/engine.js';
@@ -77,6 +77,8 @@ export function registerSkillsRoutes(app: Router): void {
     const attached = listSkillAttachments({ scope: 'agent' });
     const skills = listSkills().filter((s) => s.id.startsWith(TAUGHT_SKILL_PREFIX)).map((s) => ({
       id: s.id, title: s.title, updated_at: s.updated_at,
+      // Where a replay starts, for the tab a routine opens.
+      start_url: /^Start at (https?:\/\/\S+)$/m.exec(getSkill(s.id)?.content ?? '')?.[1] ?? null,
       agents: attached.filter((a) => a.skill === s.id && !a.exclude).map((a) => a.target),
       routine: routines.get(s.id) ?? null,
     }));
