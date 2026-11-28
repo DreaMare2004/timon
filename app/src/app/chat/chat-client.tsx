@@ -103,6 +103,8 @@ import {
 } from '@/lib/command-requests';
 import { scriptChangedOf, scriptPreviewsOf, type ScriptPreview } from '@/lib/script-preview';
 import { ScriptChangedNotice, ScriptPreviewList } from '@/components/chat/script-preview-list';
+import { CrossProjectNotice } from '@/components/chat/cross-project-notice';
+import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/lib/cross-project-writes';
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
 import { ChatSecretRequestSlot } from '@/components/chat/secret-request-card';
@@ -560,6 +562,8 @@ type Msg = {
     script_previews?: ScriptPreview[];
     /** Files that changed between the card and the Allow, which was refused for it. */
     script_changed?: string[];
+    /** The other projects' files this call would write: the card says so before its buttons. */
+    cross_project?: CrossProjectTarget[];
   };
   /** A command the agent asks the user to decide (role === 'command'). */
   cmd?: CommandRequestView;
@@ -3910,12 +3914,13 @@ export function ChatClient({
     // Permission prompt: orchestrator emits these out-of-band when claude's
     // permission-prompt-tool MCP is invoked. We render a card with Allow/Deny.
     if (meta.type === 'permission_request') {
-      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown };
+      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown; cross_project?: unknown };
       if (!p.id || !p.tool_name) return;
       const scopes = approvalScopesOf(p.scopes);
       const motif = scopes.length && typeof p.approval_motif === 'string' ? p.approval_motif : null;
       const shell = shellCardOf(p);
       const scripts = scriptPreviewsOf(p.script_previews);
+      const crossProject = crossProjectTargetsOf(p.cross_project);
       setMessages((m) => {
         // Replay-safe: don't duplicate if we already have this card.
         if (m.some((x) => x.perm?.request_id === p.id)) return m;
@@ -3933,6 +3938,7 @@ export function ChatClient({
               ...(shell ?? {}),
               ...(typeof p.expires_at === 'number' ? { expires_at: p.expires_at } : {}),
               ...(scripts.length ? { script_previews: scripts } : {}),
+              ...(crossProject.length ? { cross_project: crossProject } : {}),
             },
           },
         ];
@@ -4081,6 +4087,24 @@ export function ChatClient({
           t: fmtTimeAt(meta.timestamp),
           content: '',
           notice: i18n('chatPage.askUserUnrenderable', { defect: p.defect ?? i18n('chatPage.invalidPayload') }),
+          noticeTone: 'alert',
+        },
+      ]);
+      return;
+    }
+    // A mission nobody watches tried to write into another project's folder: refused with no
+    // card, so the thread says it, or the person would never learn it happened.
+    if (meta.type === 'cross_project_write_refused') {
+      const projects = projectsOf(crossProjectTargetsOf((payload as { writes?: unknown }).writes));
+      if (projects.length === 0) return;
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice: i18n('chatSurface.crossProject.refused', { count: projects.length, projects: projects.join(', ') }),
           noticeTone: 'alert',
         },
       ]);
@@ -7781,6 +7805,7 @@ function PermissionCard({
                   {request.rawName}
                 </code>
               )}
+              {perm.cross_project && <CrossProjectNotice targets={perm.cross_project} />}
               {inputPreview && inputPreview !== '{}' && (
                 // code-font: the call input, JSON
                 <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/30 p-2 font-mono text-[11px] leading-relaxed text-foreground/85">
