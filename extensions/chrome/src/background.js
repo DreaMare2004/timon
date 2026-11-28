@@ -5,13 +5,14 @@ import * as api from './api.js';
 import { t } from './i18n.js';
 import { runWatchTick } from './watch/runner.js';
 import { registerAsk } from './ask/index.js';
-import { MENU_TASK } from './ask/menu.js';
+import { MENU_TASK, MENU_KEEP } from './ask/menu.js';
 import { badgeText, newCards, notificationOf } from './control.js';
 import { buildTaskPage, base64OfDataUrl, classifyTabUrl } from './page.js';
 import { PENDING_KEY } from './task-form.js';
 import { CACHE_KEY as NEWTAB_CACHE_KEY } from './newtab/model.js';
 import { registerNewTab } from './newtab/takeover.js';
 import { runRoutineTick, registerRoutineClicks } from './teach/routines.js';
+import { CARDS_KEY } from './views/state.js';
 import { annotateTool } from './annotate/page-tool.js';
 
 registerAsk();
@@ -90,8 +91,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // ── Control room: badge and notifications ───────────────────────────────────
 // The offscreen document reads the cards waiting for the person; here they become the badge and, while the
 // panel is closed, a notification for each new one.
-const CARDS_KEY = 'timon.pending';
-const OPEN_CONTROL_KEY = 'timon.openControl';
 const panels = new Set();
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'panel' || port.sender?.id !== chrome.runtime.id) return;
@@ -157,13 +156,9 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   await opened;
 });
 
-// "Keep this" in the page's context menu: the panel opens on the form, with the page and what was selected.
-const KEEP_MENU = 'timon-keep';
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({ id: KEEP_MENU, title: chrome.i18n.getMessage('keepMenu'), contexts: ['page', 'selection'] }, () => void chrome.runtime.lastError);
-});
+// "Keep this" in the page's context menu (created with the others in ask/menu.js): the panel opens on the form, with the page and what was selected.
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== KEEP_MENU || !tab?.id) return;
+  if (info.menuItemId !== MENU_KEEP || !tab?.id) return;
   // Open first: the panel may only be opened while the click still counts as the person's gesture.
   chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
   const pending = pendingClipOf(info, tab);

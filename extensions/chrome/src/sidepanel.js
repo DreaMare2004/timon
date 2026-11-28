@@ -90,30 +90,25 @@ async function openThread(conn, want) {
   }
 }
 
-// A request that arrives while the panel is open (a second menu click, a captured zone).
+// What arrives while the panel is open: a second menu click or captured zone, a card, a conversation or the
+// control room asked for, a task or a clip sent by the context menu.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'session') return;
-  if (changes[PENDING_KEY]?.newValue && state.conn) openPending(changes[PENDING_KEY].newValue);
-  if (changes[CARDS_KEY]) setPending(changes[CARDS_KEY].newValue?.count ?? 0);
-  if (changes[OPEN_THREAD_KEY]?.newValue && state.conn) {
-    chrome.storage.session.remove(OPEN_THREAD_KEY).catch(() => {});
-    openThread(state.conn, changes[OPEN_THREAD_KEY].newValue).then((ok) => { if (!ok) go('home'); });
+  if (area === 'session') {
+    if (changes[PENDING_KEY]?.newValue && state.conn) openPending(changes[PENDING_KEY].newValue);
+    if (changes[CARDS_KEY]) setPending(changes[CARDS_KEY].newValue?.count ?? 0);
+    if (changes[OPEN_THREAD_KEY]?.newValue && state.conn) {
+      chrome.storage.session.remove(OPEN_THREAD_KEY).catch(() => {});
+      openThread(state.conn, changes[OPEN_THREAD_KEY].newValue).then((ok) => { if (!ok) go('home'); });
+    }
+    if (changes[OPEN_CONTROL_KEY]?.newValue && state.conn) {
+      chrome.storage.session.remove(OPEN_CONTROL_KEY).catch(() => {});
+      go('control');
+    }
+    if (changes[CLIP_PENDING_KEY]?.newValue && state.conn) takePendingClip().then((clip) => { if (clip) go('keep', clip); });
+    if (changes[TASK_PENDING_KEY]?.newValue && state.conn) go('task');
   }
-  if (changes[OPEN_CONTROL_KEY]?.newValue && state.conn) {
-    chrome.storage.session.remove(OPEN_CONTROL_KEY).catch(() => {});
-    go('control');
-  }
-  if (changes[CLIP_PENDING_KEY]?.newValue && state.conn) takePendingClip().then((clip) => { if (clip) go('keep', clip); });
-});
-
-// A pairing received from the web app while the panel is open.
-chrome.storage.onChanged.addListener((changes, area) => {
+  // A pairing received from the web app while the panel is open.
   if (area === 'local' && changes[CONNECTION_KEY]?.newValue && !state.conn) start();
-});
-
-// The context menu, with the panel already open.
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'session' && changes[TASK_PENDING_KEY]?.newValue && state.conn) go('task');
 });
 
 start();

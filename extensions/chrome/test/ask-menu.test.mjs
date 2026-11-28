@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { registerMenus, createMenus, MENU_ASK, MENU_ZONE, MENU_TASK } from '../src/ask/menu.js';
+import { registerMenus, createMenus, MENU_ASK, MENU_ZONE, MENU_TASK, MENU_KEEP } from '../src/ask/menu.js';
 import { PENDING_KEY } from '../src/ask/store.js';
 
 function fakeChrome() {
@@ -24,7 +24,7 @@ const tab = { id: 5, windowId: 1, url: 'https://example.com/a', title: 'Example'
 test('the menu has the three items, the first on a selection, a link or an image', () => {
   const c = fakeChrome();
   createMenus(c);
-  assert.deepEqual(c.calls.created.map((o) => o.id), [MENU_ASK, MENU_ZONE, MENU_TASK]);
+  assert.deepEqual(c.calls.created.map((o) => o.id), [MENU_ASK, MENU_ZONE, MENU_TASK, MENU_KEEP]);
   assert.deepEqual(c.calls.created[0].contexts, ['selection', 'link', 'image']);
 });
 
