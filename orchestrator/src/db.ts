@@ -1443,6 +1443,9 @@ CREATE TABLE IF NOT EXISTS user_prefs (
   // The notices the account closed for good (`users/dismissed-notices.ts`): a
   // JSON array of `<pluginId>:<noticeId>`, so a card closed on one client stays closed on the others.
   if (!prefCols.includes('dismissed_notices')) db.exec(`ALTER TABLE user_prefs ADD COLUMN dismissed_notices TEXT`);
+  // When the account first opened the app, in ms, written once by the server's
+  // clock: the notices scheduled "after N days" count from it, the same on every client.
+  if (!prefCols.includes('notices_first_opened_at')) db.exec(`ALTER TABLE user_prefs ADD COLUMN notices_first_opened_at INTEGER`);
   // The Timon theme became the default in 0.1.7 (the maintainer, 05/11/2026) without
   // changing anyone's screen: every account that exists when this column
   // appears gets a row holding the theme it had (the product theme, which no
@@ -9919,6 +9922,23 @@ export const dbApi = {
          updated_at=excluded.updated_at`,
     ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, Date.now(), JSON.stringify(next));
     return next;
+  },
+  /**
+   * When the account first opened the app (ms): recorded at the first call,
+   * by the server's clock, then only read. A client never chooses it.
+   */
+  userNoticesFirstOpenedMark(userId: string, now: number = Date.now()): number {
+    if (!userId) throw new Error('user_prefs.user_id must not be empty');
+    db.prepare(
+      `INSERT INTO user_prefs (user_id, theme, layout, scheme, updated_at, notices_first_opened_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         notices_first_opened_at=excluded.notices_first_opened_at,
+         updated_at=excluded.updated_at
+       WHERE user_prefs.notices_first_opened_at IS NULL`,
+    ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, now, now);
+    const row = db.prepare(`SELECT notices_first_opened_at FROM user_prefs WHERE user_id=?`).get(userId) as { notices_first_opened_at: number | null } | undefined;
+    return row?.notices_first_opened_at ?? now;
   },
   /** Forgets every closed notice of the account, and only of it: the cards may show again. No row, nothing to do. */
   userDismissedNoticesClear(userId: string): string[] {
