@@ -78,7 +78,7 @@ export function createAutonomousAgents({ api, loadConnection, ask, chromeApi = c
     if (!conn) return;
     const [settings, rows] = await Promise.all([loadSettings(chromeApi.storage.local), sessions.describe()]);
     await api.presence(conn, {
-      label: settings.label, account: settings.account, enabled: settings.enabled, paused: settings.paused, javascript: settings.javascript,
+      profile_key: settings.profileKey, label: settings.label, account: settings.account, enabled: settings.enabled, paused: settings.paused, javascript: settings.javascript,
       agents: rows.map((r) => ({ agent: r.agent, window_id: r.windowId, site: r.site, tabs: r.tabs, since: r.since })),
     }).catch(() => {});
   }

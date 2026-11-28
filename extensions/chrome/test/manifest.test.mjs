@@ -9,7 +9,7 @@ const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
 
 test('manifest keeps permissions minimal and loopback-only', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'contextMenus', 'debugger', 'downloads', 'notifications', 'offscreen', 'scripting', 'sidePanel', 'storage', 'tabGroups', 'tabs']);
+  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'background', 'contextMenus', 'debugger', 'downloads', 'notifications', 'offscreen', 'scripting', 'sidePanel', 'storage', 'tabGroups', 'tabs']);
   assert.deepEqual(manifest.host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
   // Pages are read on a click only: no standing access to websites, just an optional one asked per origin.
   assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);

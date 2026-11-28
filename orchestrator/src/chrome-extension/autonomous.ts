@@ -14,12 +14,17 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '../db.js';
 import { ensureExtensionSchema } from './store.js';
+import { listChromeProfiles, findProfileOfKey, openChromeProfile, type ChromeProfile } from '../host/chrome-profiles.js';
 
 /** The daemon forgets a connection this long after its last presence (the extension repeats every 30 s). */
 export const AUTONOMOUS_TTL_MS = 75_000;
 /** Longest wait for an answer; the extension stops acting AUTONOMOUS_MARGIN_MS before it. */
 export const AUTONOMOUS_TIMEOUT_MS = 120_000;
 export const AUTONOMOUS_MARGIN_MS = 10_000;
+/** Longest wait for a profile the daemon just opened to connect (the browser starts, loads the extension, opens its stream). */
+export const PROFILE_OPEN_WAIT_MS = 30_000;
+/** A profile whose folder could not be found is searched again no sooner than this (the scan reads the profiles' storage). */
+const RESOLVE_RETRY_MS = 20_000;
 
 /** Tools the extension executes. `list_profiles` and `switch_profile` are answered here, from the registry. */
 export const EXTENSION_TOOLS = [
@@ -34,13 +39,15 @@ export function isExtensionTool(value: unknown): value is ExtensionTool {
 
 export type AutonomousAgent = { agent: string; windowId: number | null; site: string | null; tabs: number; since: number };
 export type PresenceInput = {
+  /** The random key the extension keeps in its own storage: how the daemon finds this profile's folder on disk. */
+  profileKey?: string | null;
   label: string; account: string | null; enabled: boolean; paused: boolean; javascript: boolean; agents: AutonomousAgent[];
 };
 export type AutonomousCommand = { id: string; agent: string; tool: ExtensionTool; args: Record<string, unknown>; deadline: number };
 export type AutonomousResult = { ok: boolean; error?: string; data?: unknown };
 
 export type AutonomousErrorCode =
-  | 'not_connected' | 'profile_not_connected' | 'autonomous_off' | 'paused' | 'javascript_off' | 'timeout' | 'disconnected' | 'unknown_profile' | 'ambiguous_profile';
+  | 'not_connected' | 'profile_not_connected' | 'profile_not_paired' | 'profile_open_failed' | 'profile_open_timeout' | 'autonomous_off' | 'paused' | 'javascript_off' | 'timeout' | 'disconnected' | 'unknown_profile' | 'ambiguous_profile';
 
 export class AutonomousError extends Error {
   constructor(readonly code: AutonomousErrorCode, message: string) {
@@ -76,16 +83,22 @@ CREATE TABLE IF NOT EXISTS chrome_autonomous_choice (
   PRIMARY KEY (user_id, agent)
 );
 `);
+  // Added later: the key the extension reports and the folder it was found in (null until found).
+  const columns = (db.prepare(`PRAGMA table_info(chrome_autonomous_profiles)`).all() as Array<{ name: string }>).map((c) => c.name);
+  for (const [name, type] of [['profile_key', 'TEXT'], ['browser_key', 'TEXT'], ['profile_dir', 'TEXT']] as const) {
+    if (!columns.includes(name)) db.exec(`ALTER TABLE chrome_autonomous_profiles ADD COLUMN ${name} ${type}`);
+  }
   schemaReady = true;
 }
 
-type Known = { tokenId: string; label: string; account: string | null; seenAt: number };
+type Known = { tokenId: string; label: string; account: string | null; seenAt: number; profileKey: string | null; browserKey: string | null; profileDir: string | null };
 
 /** The profiles of one person that were ever paired and seen: live or not. Revoked tokens are gone. */
 function knownProfiles(userId: string): Known[] {
   ensureSchema();
   const rows = db.prepare(`
-    SELECT p.token_id AS tokenId, p.label AS label, p.account AS account, p.seen_at AS seenAt
+    SELECT p.token_id AS tokenId, p.label AS label, p.account AS account, p.seen_at AS seenAt,
+      p.profile_key AS profileKey, p.browser_key AS browserKey, p.profile_dir AS profileDir
     FROM chrome_autonomous_profiles p JOIN chrome_extension_tokens t ON t.id = p.token_id
     WHERE t.user_id = ? AND t.revoked_at IS NULL ORDER BY p.seen_at DESC`).all(userId) as Known[];
   return rows;
@@ -113,6 +126,7 @@ export function announceConnection(tokenId: string, userId: string, input: Prese
   db.prepare(`INSERT INTO chrome_autonomous_profiles (token_id, label, account, seen_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(token_id) DO UPDATE SET label = excluded.label, account = excluded.account, seen_at = excluded.seen_at`)
     .run(tokenId, input.label, input.account, now);
+  if (input.profileKey) locateProfile(tokenId, input.profileKey, now);
   // Switching the mode off, or pausing, is felt at once: what is waiting for an answer is not worth waiting for.
   if (!input.enabled || input.paused) failPending(tokenId, input.paused ? 'paused' : 'autonomous_off', input.paused ? 'Timon is paused in Chrome.' : 'Autonomous agents were switched off in Chrome.');
 }
@@ -143,6 +157,81 @@ export function anyProfilePaired(): boolean {
 /** The autonomous agents of one person's Chrome profiles that are working right now (for the control room). */
 export function runningAgents(userId: string, now = Date.now()): Array<{ agent: string; profile: string; windowId: number | null; site: string | null; tabs: number; since: number }> {
   return liveConnections(userId, now).flatMap((c) => c.agents.map((a) => ({ ...a, profile: c.label })));
+}
+
+// ── The browser's own profiles (the OS layer) ──────────────────────────────
+
+/** What the daemon needs from the machine's browsers; replaced in the tests, which never read a real profile or start a browser. */
+export type ProfileHost = {
+  list(): ChromeProfile[];
+  find(key: string): ChromeProfile | null;
+  open(profile: ChromeProfile): Promise<void>;
+};
+const realHost: ProfileHost = {
+  list: () => listChromeProfiles(),
+  find: (key) => findProfileOfKey(key),
+  open: async (profile) => { await openChromeProfile(profile); },
+};
+let profileHost: ProfileHost = realHost;
+/** Test seam. `null` restores the real one. */
+export function setProfileHost(host: ProfileHost | null): void { profileHost = host ?? realHost; }
+
+const lastLocateTry = new Map<string, number>();
+
+/**
+ * Finds which folder of which browser a paired extension lives in, from the key it reports, and remembers it:
+ * that is what lets the daemon open the profile later, when it is closed. Retried while unknown, not too often.
+ */
+function locateProfile(tokenId: string, key: string, now: number): void {
+  const row = db.prepare(`SELECT profile_key AS key, profile_dir AS dir FROM chrome_autonomous_profiles WHERE token_id = ?`).get(tokenId) as { key: string | null; dir: string | null } | undefined;
+  if (row?.key === key && row.dir) return;
+  if (row?.key !== key) {
+    db.prepare(`UPDATE chrome_autonomous_profiles SET profile_key = ?, browser_key = NULL, profile_dir = NULL WHERE token_id = ?`).run(key, tokenId);
+  } else if (now - (lastLocateTry.get(tokenId) ?? 0) < RESOLVE_RETRY_MS) return;
+  lastLocateTry.set(tokenId, now);
+  let found: ChromeProfile | null = null;
+  try { found = profileHost.find(key); } catch { /* an unreadable folder is "not found" */ }
+  if (found) {
+    db.prepare(`UPDATE chrome_autonomous_profiles SET browser_key = ?, profile_dir = ? WHERE token_id = ?`).run(found.browser.key, found.dir, tokenId);
+  }
+}
+
+/** The browser's profile a paired connection stands for, read afresh (a profile the person deleted is gone). */
+function diskProfileOf(k: Known): ChromeProfile | null {
+  if (!k.browserKey || !k.profileDir) return null;
+  return profileHost.list().find((p) => p.browser.key === k.browserKey && p.dir === k.profileDir) ?? null;
+}
+
+const opening = new Map<string, Promise<Connection>>();
+
+/**
+ * Opens a closed profile in the person's session and waits for its extension to connect. One opening per profile at a
+ * time: two agents asking for the same closed profile start one browser, not two.
+ */
+async function openAndWait(userId: string, k: Known, waitMs: number): Promise<Connection> {
+  const running = opening.get(k.tokenId);
+  if (running) return running;
+  const job = (async (): Promise<Connection> => {
+    const disk = diskProfileOf(k);
+    if (!disk) {
+      throw new AutonomousError('profile_not_connected',
+        `Your Chrome profile "${label(k)}" is not connected and Timon does not know where it lives on this computer (the extension has not reported it yet, or the profile was deleted). Use switch_profile for another profile, or ask the user to open Chrome in that profile. Timon does not fall back to another profile.`);
+    }
+    try { await profileHost.open(disk); } catch (err) {
+      throw new AutonomousError('profile_open_failed', `Timon could not open the Chrome profile "${label(k)}" (${(err as Error).message.slice(0, 200)}). Ask the user to open Chrome in that profile.`);
+    }
+    const end = Date.now() + waitMs;
+    for (;;) {
+      const live = connections.get(k.tokenId);
+      if (live && live.userId === userId && liveOf(k.tokenId, Date.now())) return live;
+      if (Date.now() >= end) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new AutonomousError('profile_open_timeout',
+      `Timon opened the Chrome profile "${label(k)}" but its Timon extension did not connect within ${Math.round(waitMs / 1000)} s: the extension may have been removed or disabled in it, or "Autonomous agents" may never have been paired there. Ask the user to check the extension in that profile.`);
+  })();
+  opening.set(k.tokenId, job);
+  try { return await job; } finally { opening.delete(k.tokenId); }
 }
 
 // ── Streams ─────────────────────────────────────────────────────────────────
@@ -195,18 +284,20 @@ const label = (k: { label: string; account: string | null }) => `${k.label}${k.a
  * not connected the answer is an error, never another profile (that would act with the wrong account).
  * Without a choice, the profile connected most recently.
  */
-function connectionFor(userId: string, agent: string, now: number): Connection {
+async function connectionFor(userId: string, agent: string, now: number, waitMs: number): Promise<Connection> {
   const choice = chosenProfile(userId, agent);
   if (choice) {
     const known = knownProfiles(userId).find((k) => k.tokenId === choice);
     const live = connections.get(choice);
     if (live && live.userId === userId && liveOf(choice, now)) return live;
+    // The profile the agent chose is closed: the daemon opens it, in the person's session, and waits for its extension.
+    if (known) return openAndWait(userId, known, waitMs);
     throw new AutonomousError('profile_not_connected',
-      `Your Chrome profile "${known ? label(known) : 'unknown'}" is not connected: Chrome is closed or the Timon extension is not running in it. Use switch_profile for another profile, or ask the user to open Chrome in that profile. Timon does not fall back to another profile.`);
+      'Your Chrome profile is no longer paired. Use switch_profile for another profile. Timon does not fall back to another profile.');
   }
   const [first] = liveConnections(userId, now);
   if (!first) {
-    throw new AutonomousError('not_connected', 'No Chrome is connected to Timon. Ask the user to open Chrome with the Timon extension and to switch on "Autonomous agents" in its settings.');
+    throw new AutonomousError('not_connected', 'No Chrome is connected to Timon. Use switch_profile to open a Chrome profile (list_profiles shows them), or ask the user to open Chrome with the Timon extension and to switch on "Autonomous agents" in its settings.');
   }
   return first;
 }
@@ -215,21 +306,20 @@ function connectionFor(userId: string, agent: string, now: number): Connection {
  * Sends one command to the Chrome profile of the agent and waits for its answer.
  * Refused, never queued, when autonomous mode is off, Timon is paused, or no stream is open.
  */
-export function dispatchAgentCommand(
+export async function dispatchAgentCommand(
   userId: string, agent: string, tool: ExtensionTool, args: Record<string, unknown>,
-  opts: { now?: number; timeoutMs?: number } = {},
+  opts: { now?: number; timeoutMs?: number; openWaitMs?: number } = {},
 ): Promise<AutonomousResult> {
+  const conn = await connectionFor(userId, agent, opts.now ?? Date.now(), opts.openWaitMs ?? PROFILE_OPEN_WAIT_MS);
   const now = opts.now ?? Date.now();
-  let conn: Connection;
-  try { conn = connectionFor(userId, agent, now); } catch (err) { return Promise.reject(err); }
   if (!conn.enabled) {
-    return Promise.reject(new AutonomousError('autonomous_off', 'Autonomous agents are switched off in Chrome. Ask the user to switch them on in the Timon extension settings; do not try another route.'));
+    throw new AutonomousError('autonomous_off', 'Autonomous agents are switched off in Chrome. Ask the user to switch them on in the Timon extension settings; do not try another route.');
   }
   if (conn.paused) {
-    return Promise.reject(new AutonomousError('paused', 'Timon is paused in Chrome. Ask the user to resume it from the extension.'));
+    throw new AutonomousError('paused', 'Timon is paused in Chrome. Ask the user to resume it from the extension.');
   }
   if (tool === 'javascript_exec' && !conn.javascript) {
-    return Promise.reject(new AutonomousError('javascript_off', 'javascript_exec is switched off in the Timon extension settings. Use get_page_text, read_page or find instead.'));
+    throw new AutonomousError('javascript_off', 'javascript_exec is switched off in the Timon extension settings. Use get_page_text, read_page or find instead.');
   }
   const targets = [...(listeners.get(conn.tokenId) ?? [])];
   const timeoutMs = opts.timeoutMs ?? AUTONOMOUS_TIMEOUT_MS;
@@ -248,31 +338,58 @@ export function dispatchAgentCommand(
 
 // ── The two tools answered here ─────────────────────────────────────────────
 
-/** The profiles of the person, with the one the agent uses marked. Closed ones are listed from what was last seen. */
-export function listProfilesText(userId: string, agent: string, now = Date.now()): string {
-  const known = knownProfiles(userId);
-  if (!known.length) return 'No Chrome profile is paired with Timon. Ask the user to install the Timon extension in Chrome and pair it.';
-  const choice = chosenProfile(userId, agent);
-  const current = choice ?? liveConnections(userId, now)[0]?.tokenId ?? null;
-  const lines = known.map((k) => {
-    const on = liveOf(k.tokenId, now) !== null;
-    return `${k.tokenId === current ? '*' : ' '} ${label(k)} — ${on ? 'connected' : 'not connected (Chrome closed or extension not running)'}`;
+/** One profile as the agent sees it: what the browser says it is, joined with what Timon paired. */
+type ProfileRow = { name: string; email: string; browserName: string; dir: string | null; paired: Known | null; disk: ChromeProfile | null };
+
+/** The browsers' profiles on disk, each joined with its pairing when there is one, then the pairings the daemon cannot place. */
+function profileRows(userId: string): ProfileRow[] {
+  const paired = knownProfiles(userId);
+  const used = new Set<string>();
+  let disk: ChromeProfile[] = [];
+  try { disk = profileHost.list(); } catch { /* no readable browser: the pairings alone are listed */ }
+  const rows: ProfileRow[] = disk.map((d) => {
+    // A profile paired twice (the person paired again) keeps the connected pairing, else the most recent one.
+    const same = paired.filter((p) => p.browserKey === d.browser.key && p.profileDir === d.dir);
+    const k = same.find((p) => liveOf(p.tokenId, Date.now()) !== null) ?? same[0] ?? null;
+    for (const p of same) used.add(p.tokenId);
+    return { name: d.name, email: d.email, browserName: d.browser.name, dir: d.dir, paired: k, disk: d };
   });
-  return `${lines.join('\n')}\n\n* = profile you use. switch_profile selects a connected profile; Timon cannot open a closed one.`;
+  for (const k of paired) if (!used.has(k.tokenId)) rows.push({ name: k.label, email: k.account ?? '', browserName: '', dir: null, paired: k, disk: null });
+  return rows;
 }
 
-/** Chooses the profile an agent works in from now on, remembered across its conversations. */
-export function switchProfile(userId: string, agent: string, query: string, now = Date.now()): string {
+const rowLabel = (r: ProfileRow) => `${r.name}${r.email ? ` <${r.email}>` : ''}${r.browserName ? ` (${r.browserName})` : ''}`;
+
+/** The profiles of the person, with the one the agent uses marked. Closed ones are listed, and switch_profile opens them. */
+export function listProfilesText(userId: string, agent: string, now = Date.now()): string {
+  const rows = profileRows(userId);
+  if (!rows.length) return 'No Chrome profile was found on this computer. Ask the user to install the Timon extension in Chrome and pair it.';
+  const choice = chosenProfile(userId, agent);
+  const current = choice ?? liveConnections(userId, now)[0]?.tokenId ?? null;
+  const lines = rows.map((r) => {
+    const status = !r.paired ? 'Timon extension not paired in this profile'
+      : liveOf(r.paired.tokenId, now) !== null ? 'connected' : 'closed (switch_profile opens it)';
+    return `${r.paired && r.paired.tokenId === current ? '*' : ' '} ${rowLabel(r)} — ${status}`;
+  });
+  return `${lines.join('\n')}\n\n* = profile you use. switch_profile selects a profile and opens it when it is closed; the Timon extension must be paired in it.`;
+}
+
+/** Chooses the profile an agent works in from now on, remembered across its conversations. Opens it when it is closed. */
+export async function switchProfile(userId: string, agent: string, query: string, opts: { browser?: string; now?: number; openWaitMs?: number } = {}): Promise<string> {
   const q = query.trim().toLowerCase();
-  const matches = knownProfiles(userId).filter((k) => [k.label, k.account].some((v) => v && v.toLowerCase() === q));
+  const b = opts.browser?.trim().toLowerCase();
+  const matches = profileRows(userId).filter((r) => (!b || r.browserName.toLowerCase() === b)
+    && [r.name, r.email, r.dir].some((v) => v && v.toLowerCase() === q));
   if (matches.length === 0) throw new AutonomousError('unknown_profile', `No profile named "${query}". See list_profiles.`);
-  if (matches.length > 1) throw new AutonomousError('ambiguous_profile', `Several profiles match: ${matches.map(label).join('; ')}. Use the account email.`);
-  const [profile] = matches;
-  if (!liveOf(profile!.tokenId, now)) {
-    throw new AutonomousError('profile_not_connected', `${label(profile!)} is not connected: ask the user to open Chrome in that profile. Your previous choice is unchanged.`);
+  if (matches.length > 1) throw new AutonomousError('ambiguous_profile', `Several profiles match: ${matches.map(rowLabel).join('; ')}. Use the account email, the profile folder, or pass browser.`);
+  const [row] = matches;
+  if (!row!.paired) {
+    throw new AutonomousError('profile_not_paired', `The Timon extension is not paired in ${rowLabel(row!)}. Ask the user to add it to that profile and pair it (Timon › Settings › Chrome extension); Timon can open a profile but cannot install the extension.`);
   }
-  rememberChoice(userId, agent, profile!.tokenId);
-  return `Now using ${label(profile!)}. Tabs from your previous profile stay there.`;
+  const k = row!.paired;
+  if (liveOf(k.tokenId, opts.now ?? Date.now()) === null) await openAndWait(userId, k, opts.openWaitMs ?? PROFILE_OPEN_WAIT_MS);
+  rememberChoice(userId, agent, k.tokenId);
+  return `Now using ${rowLabel(row!)}. Tabs from your previous profile stay there.`;
 }
 
 /** Test seam: forget everything in memory. */
@@ -281,4 +398,6 @@ export function resetAutonomous(): void {
   pending.clear();
   connections.clear();
   listeners.clear();
+  opening.clear();
+  lastLocateTry.clear();
 }

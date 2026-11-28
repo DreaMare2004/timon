@@ -28,8 +28,8 @@ const INSTRUCTIONS = `Controls a Chrome window reserved for you ("Timon · ${age
 - If Chrome says autonomous agents are switched off or Timon is paused, the user decides: ask them, do not retry.`;
 
 const tools = [
-  { name: 'list_profiles', description: 'List the Chrome profiles paired with Timon (name, account), which ones are connected, and the one you use.', inputSchema: { type: 'object', properties: {} } },
-  { name: 'switch_profile', description: 'Use another Chrome profile from now on. Accepts the profile name or account email from list_profiles. The profile must be connected.', inputSchema: { type: 'object', properties: { profile: { type: 'string' }, browser: { type: 'string', description: 'Only when several browsers have a profile with that name.' } }, required: ['profile'] } },
+  { name: 'list_profiles', description: 'List the Chrome profiles on this computer (name, account, browser), which ones are connected to Timon, closed, or have no Timon extension, and the one you use.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'switch_profile', description: 'Use another Chrome profile from now on. Opens the profile if it is closed. Accepts the profile name, account email or folder from list_profiles. The Timon extension must be paired in it.', inputSchema: { type: 'object', properties: { profile: { type: 'string' }, browser: { type: 'string', description: 'Only when several browsers have a profile with that name.' } }, required: ['profile'] } },
   { name: 'tabs_context', description: 'List your tabs (id, title, URL). The current tab is marked with *.', inputSchema: { type: 'object', properties: {} } },
   { name: 'tabs_create', description: 'Open a new tab in your window, optionally at a URL.', inputSchema: { type: 'object', properties: { url: { type: 'string' } } } },
   { name: 'tabs_close', description: 'Close one of your tabs.', inputSchema: { type: 'object', properties: { tabId }, required: ['tabId'] } },

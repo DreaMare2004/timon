@@ -76,6 +76,13 @@ never the person's others; never typing in a password field; blocked sites and t
 and the page cannot see it). It is NOT stopped at password fields, which is why it is off by default. Attached on demand,
 detached after 30 s without a command.
 
+## `background`
+Keeps Chrome running in the background (and with it this extension) after its last window is closed. Without it, on macOS
+and Windows, Chrome unloads the profile when the person closes its last window: the extension stops, and an autonomous agent
+(Settings, off by default) could no longer reach this Chrome. It shows no warning at install and gives the extension no access
+to anything: it only keeps the process alive. A person who does not want Chrome to stay in the background turns it off in
+Chrome's own setting ("Continue running background apps when Google Chrome is closed").
+
 ## `tabs`
 - Autonomous agent: reads the address and title of the tabs it opened itself (never the person's others), to keep them apart per
   agent, apply the blocked-site rules (also after a redirect) and tell the person which site each agent is on.

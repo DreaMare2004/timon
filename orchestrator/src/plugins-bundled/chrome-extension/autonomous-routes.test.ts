@@ -23,7 +23,7 @@ const { registerRoutes: registerUserRoutes } = await import('../users/routes.js'
 const { registerChromeExtensionRoutes } = await import('./routes.js');
 const { registerAutonomousRoutes } = await import('./autonomous-routes.js');
 const auto = await import('../../chrome-extension/autonomous.js');
-const { dbApi } = await import('../../db.js');
+const { dbApi, db } = await import('../../db.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
 
 const TOKEN = 'witness-daemon-token';
@@ -227,6 +227,7 @@ test('autonomous: a command that nobody answers ends at its deadline, and a disc
   const slow = auto.dispatchAgentCommand(userId, 'fresh-agent', 'find', { query: 'x' }, { timeoutMs: 40 });
   await assert.rejects(slow, (e: Error & { code?: string }) => e.code === 'timeout');
   const dropped = auto.dispatchAgentCommand(userId, 'fresh-agent', 'find', { query: 'x' }, { timeoutMs: 5_000 });
+  await new Promise((r) => setImmediate(r)); // the command is on its way once the connection is chosen
   stream.off();
   await assert.rejects(dropped, (e: Error & { code?: string }) => e.code === 'disconnected');
 });
@@ -260,4 +261,116 @@ test('autonomous: the running agents the extension reports are listed for the co
   await presence(token, { agents: [{ agent: 'auto-agent', window_id: 12, site: 'example.com', tabs: 2, since: 1000 }] });
   assert.deepEqual(auto.runningAgents(user.id), [{ agent: 'auto-agent', windowId: 12, site: 'example.com', tabs: 2, since: 1000, profile: 'Work' }]);
   stream.off();
+});
+
+// ── Opening a closed profile ────────────────────────────────────────────────
+
+type DiskProfile = { browser: { key: string; name: string; userDataDir: string; launcher: string }; dir: string; name: string; email: string };
+const chromeBrowser = { key: 'chrome', name: 'Google Chrome', userDataDir: '/fake/chrome', launcher: 'Google Chrome' };
+const DISK: DiskProfile[] = [
+  { browser: chromeBrowser, dir: 'Default', name: 'Personal', email: 'sam@home.test' },
+  { browser: chromeBrowser, dir: 'Profile 2', name: 'Work', email: 'sam@work.test' },
+  { browser: chromeBrowser, dir: 'Profile 3', name: 'Bare', email: '' },
+];
+const KEY = 'timon-aaaaaaaaaaaaaaaaaaaa';
+
+/** A fake machine: which key lives in which folder, and what opening a profile does (the test decides). */
+function fakeMachine(onOpen: (p: DiskProfile) => Promise<void>) {
+  const opened: string[] = [];
+  auto.setProfileHost({
+    list: () => DISK,
+    find: (key) => (key === KEY ? DISK[1]! : null),
+    open: async (p) => { opened.push(p.dir); await onOpen(p as DiskProfile); },
+  });
+  return opened;
+}
+
+test('autonomous: a closed profile is found on disk, opened by the daemon, and the command then runs in it', async () => {
+  auto.resetAutonomous();
+  const work = await authorize();
+  // The extension reports its key once (Chrome open), then goes away (Chrome closed).
+  const first = openStream(work.id);
+  fakeMachine(async () => { /* replaced below */ });
+  assert.equal((await presence(work.token, { profile_key: KEY })).status, 200);
+  assert.equal((await agentCall('switch_profile', { profile: 'sam@work.test' })).status, 200);
+  first.off();
+  assert.equal(auto.liveConnections(user.id).length, 0);
+
+  let reopened: ReturnType<typeof openStream> | null = null;
+  const opened = fakeMachine(async () => {
+    // Chrome starts, the extension reconnects a moment later.
+    setTimeout(() => { reopened = openStream(work.id); void presence(work.token, { profile_key: KEY }); }, 30);
+  });
+  const acting = agentCall('tabs_context');
+  for (let i = 0; i < 300 && !reopened; i++) await new Promise((r) => setTimeout(r, 10));
+  const command = await reopened!.next();
+  assert.equal(command?.tool, 'tabs_context');
+  assert.deepEqual(opened, ['Profile 2']);
+  await call('POST', '/api/chrome-extension/autonomous/result', { bearer: work.token, body: { command_id: command!.id, ok: true, data: { content: [] } } });
+  assert.equal((await acting).status, 200);
+  reopened!.off();
+});
+
+test('autonomous: two agents asking for the same closed profile start one browser', async () => {
+  auto.resetAutonomous();
+  const work = await authorize();
+  const first = openStream(work.id);
+  fakeMachine(async () => {});
+  await presence(work.token, { profile_key: KEY });
+  assert.equal((await agentCall('switch_profile', { profile: 'sam@work.test' })).status, 200);
+  first.off();
+  let again: ReturnType<typeof openStream> | null = null;
+  const opened = fakeMachine(async () => { setTimeout(() => { again = openStream(work.id); void presence(work.token, { profile_key: KEY }); }, 60); });
+  const a = auto.dispatchAgentCommand(user.id, 'auto-agent', 'find', { query: 'a' });
+  const b = auto.dispatchAgentCommand(user.id, 'auto-agent', 'find', { query: 'b' });
+  for (let i = 0; i < 300 && !again; i++) await new Promise((r) => setTimeout(r, 10));
+  for (let n = 0; n < 2; n++) {
+    const c = await again!.next();
+    await call('POST', '/api/chrome-extension/autonomous/result', { bearer: work.token, body: { command_id: c!.id, ok: true, data: { content: [] } } });
+  }
+  await Promise.all([a, b]);
+  assert.equal(opened.length, 1);
+  again!.off();
+});
+
+test('autonomous: an extension that never reconnects, a browser that does not start, and a profile with no extension each have their own error', async () => {
+  auto.resetAutonomous();
+  const work = await authorize();
+  const stream = openStream(work.id);
+  fakeMachine(async () => {});
+  await presence(work.token, { profile_key: KEY });
+  assert.equal((await agentCall('switch_profile', { profile: 'sam@work.test' })).status, 200);
+  stream.off();
+
+  await assert.rejects(auto.dispatchAgentCommand(user.id, 'auto-agent', 'find', { query: 'x' }, { openWaitMs: 300 }), (e: Error & { code?: string }) => e.code === 'profile_open_timeout' && /did not connect/.test(e.message));
+
+  fakeMachine(async () => { throw new Error('spawn ENOENT'); });
+  const failed = await agentCall('tabs_context');
+  assert.equal(failed.status, 502);
+  assert.equal(failed.json.code, 'profile_open_failed');
+
+  // Known to the browser, never paired: Timon can open it but cannot install the extension there.
+  const bare = await agentCall('switch_profile', { profile: 'Bare' });
+  assert.equal(bare.status, 409);
+  assert.equal(bare.json.code, 'profile_not_paired');
+  assert.match(String(bare.json.error), /cannot install the extension/);
+});
+
+test('autonomous: list_profiles shows the browser profiles, connected, closed or without the extension', async () => {
+  auto.resetAutonomous();
+  const work = await authorize();
+  const stream = openStream(work.id);
+  fakeMachine(async () => {});
+  await presence(work.token, { profile_key: KEY });
+  const text = JSON.stringify((await agentCall('list_profiles')).json);
+  assert.match(text, /Personal <sam@home\.test> \(Google Chrome\) — Timon extension not paired/);
+  assert.match(text, /Work <sam@work\.test> \(Google Chrome\) — connected/);
+  stream.off();
+  assert.match(JSON.stringify((await agentCall('list_profiles')).json), /Work <sam@work\.test> \(Google Chrome\) — closed \(switch_profile opens it\)/);
+  // Without any choice and with nothing connected, nothing is opened behind the person's back.
+  db.prepare('DELETE FROM chrome_autonomous_choice').run();
+  const none = await agentCall('tabs_context');
+  assert.equal(none.status, 502);
+  assert.equal(none.json.code, 'chrome_not_connected');
+  auto.setProfileHost(null);
 });
