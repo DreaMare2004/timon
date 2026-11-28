@@ -613,6 +613,8 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
     onGiveUp: () => {
       void settleGiveUp(startup, url).catch((error: unknown) => console.error('[desktop] startup give-up failed', error));
     },
+    // Read by scripts/release/smoke-package.mjs: keep the wording.
+    onLoaded: (loaded) => { console.log(`[desktop] interface loaded: ${new URL(loaded).origin}`); },
   });
   const page: Page = { contentsId: id, machineId, view: { view, startup, closed: null, settle: null, route: routeOfUrl(url, record.origin) } };
   if (process.env.TIMON_RENDERER_DIAGNOSTICS === '1') {
