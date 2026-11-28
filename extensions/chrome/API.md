@@ -270,6 +270,14 @@ memory on the daemon: a restart forgets every lease.
 - Limit: the command stream is held by the side panel, so closing the panel stops presence and the lease lapses after
   75 s. Holding the stream from the offscreen document would lift it; not done here.
 
+### The background view stays in the extension
+
+"Work in the background" lends a copy of the page in a tab that is not active; the daemon sees an ordinary lent
+tab. The live pictures are taken by the panel with the debugger and shown in the panel (or its Picture-in-Picture
+window): no route receives them. While the person has "taken over" a tab, a command for it is answered
+`{ ok: false, error: "paused" }` (the page is not touched); the lease stays, and the agent can retry after the
+person lets it continue.
+
 ### The action history stays in the extension
 
 The history of what an agent did in a lent tab (steps, captures, the value a field had before) is kept in the

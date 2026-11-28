@@ -394,3 +394,17 @@ select:disabled { opacity: .55; }
 .ask { display: grid; padding-top: 4px; }
 .ask[hidden] { display: none; }
 .ask .btn { white-space: normal; text-align: center; padding-top: 6px; padding-bottom: 6px; }
+
+/* Seeing the agent work: the live thumbnail of a lent tab in the background. */
+.live-list { display: grid; gap: 8px; }
+.live-list:empty { display: none; }
+.live { display: grid; gap: 8px; padding: 10px; border-radius: 16px; background: hsl(var(--primary) / .13); }
+.live-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.live-head strong { color: hsl(var(--foreground)); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-screen { position: relative; border-radius: 12px; overflow: hidden; background: hsl(var(--muted)); min-height: 96px; }
+.live-frame { display: block; width: 100%; height: auto; }
+.live-wait { display: grid; place-items: center; min-height: 96px; color: hsl(var(--muted-foreground)); font-size: 12px; }
+.live-action { font-size: 12px; color: hsl(var(--foreground)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-status { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.live .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+body.pip { margin: 0; padding: 10px; background: hsl(var(--background)); color: hsl(var(--foreground)); }

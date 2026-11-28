@@ -8,6 +8,7 @@ export const IDLE_DETACH_MS = 30_000;
 const SNAPSHOT = { maxText: 50_000, maxElements: 300 };
 const WAIT_MAX_MS = 30_000;
 const THUMB_WIDTH = 320;
+const FRAME_WIDTH = 480;
 const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', vk: 13, text: '\r' }, Tab: { key: 'Tab', code: 'Tab', vk: 9 },
   Escape: { key: 'Escape', code: 'Escape', vk: 27 }, Backspace: { key: 'Backspace', code: 'Backspace', vk: 8 },
@@ -26,6 +27,7 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
   let undoSeq = 0;
   const attached = new Map(); // tabId -> idle timer
   const worlds = new Map(); // tabId -> execution context id
+  const focused = new Set(); // tabs whose page was told it has focus (a background tab paints nothing otherwise)
   const serial = new Map(); // tabId -> tail of the queue: one command at a time per tab
 
   const idle = (tabId) => {
@@ -44,6 +46,7 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
     clearTimer(attached.get(tabId));
     attached.delete(tabId);
     worlds.delete(tabId);
+    focused.delete(tabId);
     await api.detach({ tabId }).catch(() => {});
   }
   const send = async (tabId, method, params) => { await ensure(tabId); return api.sendCommand({ tabId }, method, params); };
@@ -74,7 +77,7 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
   api.onEvent?.addListener((source, method, params) => {
     if (method === 'Page.frameNavigated' && !params?.frame?.parentId && source.tabId !== undefined) worlds.delete(source.tabId);
   });
-  api.onDetach?.addListener((source) => { clearTimer(attached.get(source.tabId)); attached.delete(source.tabId); worlds.delete(source.tabId); });
+  api.onDetach?.addListener((source) => { clearTimer(attached.get(source.tabId)); attached.delete(source.tabId); worlds.delete(source.tabId); focused.delete(source.tabId); });
 
   async function click(tabId, x, y) {
     const base = { x, y, button: 'left', clickCount: 1 };
@@ -180,6 +183,17 @@ export function createCdp({ api = chrome.debugger, tabs = chrome.tabs, now = Dat
         await run(tabId, haloVisibleFn, { visible: true }).catch(() => {});
       }
     }).catch(() => null),
+    /**
+     * One frame of the live view of a tab that is not on screen: small, low quality, the halo stays (it is part of the
+     * show). Not queued behind the agent's actions: a long wait must not freeze the picture. Keeps the tab attached.
+     */
+    frame: async (tabId) => {
+      if (!focused.has(tabId)) { await send(tabId, 'Emulation.setFocusEmulationEnabled', { enabled: true }); focused.add(tabId); }
+      const { cssVisualViewport: v } = await send(tabId, 'Page.getLayoutMetrics');
+      const scale = Math.min(1, FRAME_WIDTH / Math.max(v.clientWidth, 1));
+      const shot = await send(tabId, 'Page.captureScreenshot', { format: 'jpeg', quality: 40, clip: { x: 0, y: 0, width: v.clientWidth, height: v.clientHeight, scale } });
+      return shot.data;
+    },
     showHalo: (tabId, label, mascot) => queue(tabId, () => run(tabId, haloFn, { on: true, label, mascot })),
     /** Takes the halo off the page (lend ended); best effort, the tab may already be gone. */
     clearHalo: (tabId) => queue(tabId, () => run(tabId, haloFn, { on: false, label: '' })).catch(() => {}),

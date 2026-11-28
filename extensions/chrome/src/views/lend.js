@@ -7,6 +7,7 @@ import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el } from './dom.js';
 import { createHistorySection } from './history.js';
+import { createLiveView } from './live.js';
 import { state } from './state.js';
 import { haloMascotData } from '../mascot/draw.js';
 import { mascotLookOf } from '../mascot/look.js';
@@ -20,11 +21,13 @@ export function createLendSection({ agent, thread, note, onAsk }) {
   chips.hidden = true;
   let ctl;
   const history = createHistorySection({ agent, thread, note, getCtl: () => ctl });
+  const live = createLiveView({ agent, ctl: { ids: () => ctl.ids(), frame: (id) => ctl.frame(id), isPaused: (id) => ctl.isPaused(id), takeOver: (id) => ctl.takeOver(id), resume: (id) => ctl.resume(id), revoke: (id) => ctl.revoke(id) } });
   const button = el('button', { type: 'button', class: 'btn tool', id: 'lend' }, icon('tab'), t('lendTab'));
+  const bgButton = el('button', { type: 'button', class: 'btn tool', id: 'lend-bg' }, icon('eye'), t('lendBackground'));
   ctl = state.lendCtl = createLendController({
     agent: agent.name,
     api: { presence: (body) => api.postPresence(state.conn, body), result: (body) => api.postResult(state.conn, body) },
-    ui: { ask: askApproval, changed: paint, journal: history.onChange },
+    ui: { ask: askApproval, changed: paint, journal: (entry) => { history.onChange(entry); live.onJournal(entry); }, activity: live.onActivity },
     // The agent's small mascot, drawn in the halo of the lent tab near where it acts.
     mascot: haloMascotData(mascotLookOf(agent)) ?? undefined,
   });
@@ -38,6 +41,7 @@ export function createLendSection({ agent, thread, note, onAsk }) {
     chips.replaceChildren(...rows);
     chips.hidden = !rows.length;
     button.classList.toggle('on', rows.length > 0);
+    live.sync(ctl.ids());
   }
   // The card the person answers: once (this turn), always (this site), or no. Silence is a refusal (policy.js).
   function askApproval(site, reason, { always }) {
@@ -60,5 +64,12 @@ export function createLendSection({ agent, thread, note, onAsk }) {
     if (ctl.ids().includes(tab.id)) return;
     await ctl.lend(tab);
   });
-  return { chips, button, ctl, history: history.button };
+  bgButton.addEventListener('click', async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+    if (!tab || !siteOf(tab.url ?? '')) return note(t('lendRefused'));
+    const copy = await ctl.lendBackground(tab);
+    if (!copy) return note(t('liveOpenFailed'));
+    live.add(copy.id);
+  });
+  return { chips, button, bgButton, live: live.root, ctl, history: history.button };
 }

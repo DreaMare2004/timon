@@ -78,3 +78,33 @@ test('stopAll takes every tab back and keeps the journal for the report; forget 
   ctl.forget();
   assert.equal(ctl.journal().length, 0);
 });
+
+test('a tab lent in the background is a copy that is not active; taking over pauses the agent until it resumes', async () => {
+  const url = { v: 'https://a.test/1' };
+  const calls = install(url);
+  const updates = [];
+  const results = [];
+  chrome.tabs.create = async (o) => { calls.push(['create', o]); return { id: 9, url: o.url }; };
+  chrome.tabs.update = async (id, o) => { updates.push([id, o]); return { id, windowId: 3 }; };
+  chrome.windows = { update: async (id, o) => { updates.push(['win', id, o]); } };
+  const { createLendController } = await import('../src/lend/controller.js');
+  const seen = [];
+  const ctl = createLendController({ agent: 'a', api: { presence: async () => {}, result: async (b) => { results.push(b); } }, ui: { ask: async () => 'once', changed() {}, activity: (c) => seen.push(c.id) } });
+  current = ctl;
+  const copy = await ctl.lendBackground({ id: 5, url: 'https://a.test/1', title: 't', windowId: 3, index: 2 });
+  assert.equal(copy.id, 9);
+  assert.deepEqual(calls.find((c) => c[0] === 'create')[1], { url: 'https://a.test/1', active: false, windowId: 3, index: 3 });
+  assert.ok(ctl.ids().includes(9) && ctl.isBackground(9) && !ctl.ids().includes(5));
+  await ctl.takeOver(9);
+  assert.deepEqual(updates, [[9, { active: true }], ['win', 3, { focused: true }]]);
+  assert.equal(ctl.isPaused(9), true);
+  const before = calls.length;
+  await ctl.onCommand({ id: 'p1', tab: 9, action: 'snapshot', args: {}, deadline: Date.now() + 600_000 });
+  assert.equal(results[0].error, 'paused');
+  assert.equal(calls.length, before, 'nothing touched the page while paused');
+  assert.deepEqual(seen, ['p1']);
+  ctl.resume(9);
+  assert.equal(ctl.isPaused(9), false);
+  await ctl.revoke(9);
+  assert.equal(ctl.isBackground(9), false);
+});
