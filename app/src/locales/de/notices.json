@@ -22,7 +22,8 @@
     "preview": {
       "feed": {
         "title": "Live-Demo am Donnerstag",
-        "body": "Agenten und Plugins, eine Stunde."
+        "body": "Agenten und Plugins, eine Stunde.",
+        "action": "Ansehen"
       },
       "update": {
         "highlight1": "Updates werden in der App heruntergeladen, geprüft und installiert.",

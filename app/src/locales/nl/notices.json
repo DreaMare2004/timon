@@ -22,7 +22,8 @@
     "preview": {
       "feed": {
         "title": "Live demo op donderdag",
-        "body": "Agents en plug-ins, één uur."
+        "body": "Agents en plug-ins, één uur.",
+        "action": "Bekijken"
       },
       "update": {
         "highlight1": "Updates worden in de app gedownload, gecontroleerd en geïnstalleerd.",

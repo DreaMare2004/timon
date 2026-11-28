@@ -22,7 +22,8 @@
     "preview": {
       "feed": {
         "title": "Pokaz na żywo w czwartek",
-        "body": "Agenci i wtyczki, jedna godzina."
+        "body": "Agenci i wtyczki, jedna godzina.",
+        "action": "Obejrzyj"
       },
       "update": {
         "highlight1": "Aktualizacje pobierają się, weryfikują i instalują w aplikacji.",

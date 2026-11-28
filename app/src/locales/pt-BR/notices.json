@@ -22,7 +22,8 @@
     "preview": {
       "feed": {
         "title": "Demo ao vivo na quinta",
-        "body": "Agentes e plugins, uma hora."
+        "body": "Agentes e plugins, uma hora.",
+        "action": "Assistir"
       },
       "update": {
         "highlight1": "As atualizações são baixadas, verificadas e instaladas pelo app.",

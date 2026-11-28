@@ -22,7 +22,8 @@
     "preview": {
       "feed": {
         "title": "Demo en directo el jueves",
-        "body": "Agentes y plugins, una hora."
+        "body": "Agentes y plugins, una hora.",
+        "action": "Ver"
       },
       "update": {
         "highlight1": "Las actualizaciones se descargan, verifican e instalan desde la app.",

@@ -543,34 +543,45 @@ test('the settings module registers the card and the scheduled cards, and the ro
   assert.match(layout, /<NoticesHost \/>/);
 });
 
-test('the signed feed: its notices become cards, as text, a link opens and closes, a withdrawn one leaves', async () => {
+test('the signed feed: its notices become cards in the person\'s language, as text; a link off the allow-list hides the whole notice', async () => {
   const { FeedNotices, UPDATES_NOTICES_URL } = await import('../updates/feed-notices');
   let feed: unknown[] = [
-    { id: 'live-1', tone: 'info', icon: 'youtube', title: '<img src=x onerror="window.__pwned=1">', body: 'Thursday\n<b>6 pm</b>', link: 'https://timon-ai.com/live', endsAt: null },
-    { id: 'plain', tone: 'warning', icon: 'https://evil.example/x.svg', title: 'Maintenance', body: 'Sunday.', link: 'javascript:alert(1)', endsAt: null },
-    { id: 'over', tone: 'info', title: 'Gone', body: 'Already over.', link: null, endsAt: '2000-01-01T00:00:00.000Z' },
+    { id: 'live-1', tone: 'info', icon: 'youtube', title: '<img src=x onerror="window.__pwned=1">', body: 'Thursday\n<b>6 pm</b>', link: 'https://timon-ai.com/live', actionLabel: null, endsAt: null },
+    { id: 'plain', tone: 'warning', icon: 'https://evil.example/x.svg', title: 'Maintenance', body: 'Sunday.', link: null, actionLabel: null, endsAt: null },
+    { id: 'evil', tone: 'info', title: 'Prize', body: 'Click.', link: 'https://evil.example/', actionLabel: null, endsAt: null },
+    { id: 'script', tone: 'info', title: 'Prize', body: 'Click.', link: 'javascript:alert(1)', actionLabel: null, endsAt: null },
+    { id: 'over', tone: 'info', title: 'Gone', body: 'Already over.', link: null, actionLabel: null, endsAt: '2000-01-01T00:00:00.000Z' },
+    {
+      id: 'talk', tone: 'info', icon: 'discord', title: { en: 'Community call', fr: 'Appel communautaire' }, body: { en: 'Friday.', 'pt-BR': 'Sexta.' }, // french-ok: a localized announcement
+      link: 'https://discord.gg/ZQGARNcpZ3', actionLabel: { en: 'Join the call', fr: 'Rejoindre' }, endsAt: null, // french-ok: a localized announcement
+    },
   ];
   const m = await mount({ routes: { [UPDATES_NOTICES_URL]: () => Response.json({ notices: feed }) } });
   try {
     await settle(m);
     await m.React.act(async () => { m.slots.register({ slot: 'notices', pluginId: '@timon/updates', key: 'feed' }, FeedNotices); });
-    await m.until(() => cards().length === 2, 'the two live notices');
-    assert.deepEqual(cards(), ['@timon/updates:feed.plain', '@timon/updates:feed.live-1'], 'warnings first; the ended one never shows');
+    await m.until(() => cards().length === 3, 'the three live notices');
+    assert.deepEqual(cards(), ['@timon/updates:feed.plain', '@timon/updates:feed.live-1', '@timon/updates:feed.talk'], 'warnings first; the ended one and the two off-list links never show');
     const live = document.querySelector('[data-notice="@timon/updates:feed.live-1"]')!;
     assert.match(live.textContent ?? '', /<img src=x/);
     assert.ok(!live.querySelector('img') && !live.querySelector('b'), 'title and body are text');
     assert.equal((globalThis as { __pwned?: number }).__pwned, undefined);
+    assert.equal(live.querySelector('[data-notice-action="0"]')?.textContent, 'Learn more', 'no label of its own: the app\'s');
     const plain = document.querySelector('[data-notice="@timon/updates:feed.plain"]')!;
-    assert.ok(!plain.querySelector('[data-notice-action]'), 'a link that is not https gives no action');
+    assert.ok(!plain.querySelector('[data-notice-action]'), 'no link, no action');
+    const talk = document.querySelector('[data-notice="@timon/updates:feed.talk"]')!;
+    assert.match(talk.textContent ?? '', /Community call/);
+    assert.match(talk.textContent ?? '', /Friday\./);
+    assert.equal(talk.querySelector('[data-notice-action="0"]')?.textContent, 'Join the call', 'the published label, in English');
     assert.equal(live.querySelector('[data-notice-card]')?.getAttribute('data-notice-visual'), 'youtube', 'the feed names its logo');
     assert.equal(plain.querySelector('[data-notice-card]')?.getAttribute('data-notice-visual'), 'warning', 'an unknown logo falls back to the tone');
     await m.click(live.querySelector('[data-notice-action="0"]'));
     assert.deepEqual(m.opened, ['https://timon-ai.com/live']);
-    await m.until(() => cards().length === 1, 'closed after the link');
+    await m.until(() => cards().length === 2, 'closed after the link');
     assert.deepEqual(m.posts, [{ id: '@timon/updates:feed.live-1' }]);
     feed = [];
     await m.React.act(async () => { document.dispatchEvent(new m.dom.window.Event('visibilitychange')); });
-    await m.until(() => cards().length === 0, 'the withdrawn notice taken down');
+    await m.until(() => cards().length === 0, 'the withdrawn notices taken down');
   } finally {
     await m.unmount();
   }

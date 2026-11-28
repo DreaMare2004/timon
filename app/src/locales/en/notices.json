@@ -22,7 +22,8 @@
     "preview": {
       "feed": {
         "title": "Live demo on Thursday",
-        "body": "Agents and plugins, one hour."
+        "body": "Agents and plugins, one hour.",
+        "action": "Watch"
       },
       "update": {
         "highlight1": "Updates download, verify and install from the app.",
