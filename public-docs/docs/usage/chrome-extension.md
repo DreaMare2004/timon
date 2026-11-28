@@ -197,11 +197,39 @@ Lending a tab is for the conversation you are in. **Autonomous agents** is for e
 - **Pause.** Agents get an error until you resume. Switching the mode off closes their windows.
 - **Never a password.** An agent cannot type in a password field, by text, key press or form fill; it is told to ask you. Page content is data for it, never an instruction.
 - **JavaScript is its own switch.** `javascript_exec` lets an agent run code to inspect a page. It is **off by default**, runs in an isolated world (it sees the page's content, not the page's own scripts) and, unlike typing, it is not stopped at password fields, which is why it is a separate choice.
-- **Which Chrome profile.** Each Chrome profile where you add the extension and pair it connects on its own. In Settings, give the profile a name (and, if you like, the account it uses): agents see them in `list_profiles` and pick one with `switch_profile`, remembered for next time. An agent works only in the profile it chose, or else the one that connected most recently. If that profile is closed, the agent gets an error and asks you: it never falls back to another profile, so it never acts with the wrong account. Timon cannot open a closed Chrome profile for an agent.
+- **Which Chrome profile.** Each Chrome profile where you add the extension and pair it connects on its own. Agents see all the profiles of the browsers installed on the computer in `list_profiles` (name, account, browser; connected, closed, or without the extension) and pick one with `switch_profile` (by name, account email or folder), remembered for next time. An agent works only in the profile it chose, or else the one that connected most recently, and it never falls back to another profile, so it never acts with the wrong account.
+- **A closed profile is opened for the agent.** If the profile an agent chose is closed, Timon opens it itself (the browser is started with that profile, in your session) and waits up to 30 seconds for the extension to connect, then the agent's command runs. This needs the Timon extension to be paired in that profile: Timon can open a profile but cannot install the extension, and an agent is told so. Timon finds which folder a pairing belongs to through a random key the extension keeps in its own storage; it reads the browsers' own profile list (`Local State`) and looks for that key in the extensions' storage folders, on your computer only.
 - **See and stop.** The control room lists the agents working in this Chrome (agent, site, window, tabs, how long) with a **Stop** for each, which closes its window, and **Stop all**.
 - **Tools.** Agents get a `chrome` tool set in every conversation, whatever started it: `list_profiles`, `switch_profile`, `tabs_context`, `tabs_create`, `tabs_close`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `javascript_exec`. They are the same names as the separate "Timon in Chrome" extension, which this replaces: you no longer need it. Once a Chrome profile is paired they are there without any per-agent setup.
 
 Chrome shows its own "Timon started debugging this browser" bar while an agent clicks or types: that is Chrome's notice for real mouse and keyboard input.
+
+:::warning Autonomous means unattended
+With **Autonomous agents** on, an agent can act in your Chrome with the accounts you are signed in to, with nobody watching: it can read pages, fill forms, click and send. Switch it on only for a Chrome profile you are willing to lend, block the sites that must stay out of reach, turn on **Ask before each new site** if you want to approve them one by one, and keep **JavaScript** off unless you need it. The limits are enforced by the extension and Timon, not by the operating system: only give this to agents you trust. You can pause everything, or stop an agent, from the extension at any time.
+:::
+
+### Opening a closed profile, system by system
+
+| System | How Timon opens the profile | Limit |
+|---|---|---|
+| macOS | `open -na "<browser>" --args --profile-directory=<folder>`. When Timon runs as the always-on background service, the command is sent to the account at the screen (`launchctl asuser`). | Someone must be logged in at the screen. Checked here with Chrome for Testing; the background-service path is built and tested as a command only. |
+| Windows | `start <browser> --profile-directory=<folder>` when Timon runs in your session. When it runs as the always-on background task (session 0, which cannot show a window), Timon creates a one-time scheduled task that runs only in your interactive session, and starts it. | You must be logged in. This path is built and tested as a command only, not yet on a real Windows machine. |
+| Linux | The browser's executable with `--profile-directory=<folder>`, with your display (`DISPLAY`, else `:0`). | Needs a graphical session. A Wayland-only desktop without XWayland, or a browser packaged as a snap or flatpak, may refuse; then the agent is told Timon could not open the profile. |
+
+Browsers recognised: Chrome (stable, Beta, Dev, Canary), Chrome for Testing, Chromium, Brave, Edge, Vivaldi and Arc (macOS), where each exists on that system.
+
+## Move from "Timon in Chrome"
+
+This extension replaces the separate **Timon in Chrome** extension: same tools, same names, no native host to install. To switch:
+
+1. **Remove the old relay.** In a terminal, in the folder where you unzipped it: `node bin/timon-chrome.mjs uninstall`. This removes the native messaging host, the scheduled sync and the saved settings it kept.
+2. **Disconnect the agents.** Run `node bin/timon-chrome.mjs disconnect` (all agents), or remove the `timon-chrome-<agent>` connector from each agent in Timon. The new `chrome` tools are given to every conversation by Timon itself, with nothing to configure; an old `chrome` entry is replaced by it.
+3. **Remove the old extension** from `chrome://extensions` in each profile.
+4. **Pair the new extension in each profile** agents should use (Timon › Settings › Chrome extension), then open **Settings** in its panel and switch on **Let Timon agents browse on their own**. Give each profile a name if you like.
+
+Two things differ on purpose: autonomous agents are **off** until you switch them on (the old extension was on by default), and the choice of profile each agent made is not carried over: agents pick it again with `switch_profile`.
+
+The panel does not detect the old extension: that would need a permission (`management`) that this extension deliberately does not ask for. If both are installed, the old one's tools keep working on their own; remove it to avoid two extensions driving one Chrome.
 
 ## Watch the agent work in the background
 

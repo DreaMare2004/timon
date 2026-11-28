@@ -340,8 +340,9 @@ The agents Timon starts by itself (routines, Kanban tasks, other agents), not on
 in this Chrome, each in a window of its own. OFF until the person switches it on in the extension (Settings). Everything
 is in memory on the daemon, except the last label of each profile and the profile each agent chose.
 
-- **Presence** — `POST /api/chrome-extension/autonomous/presence` `{ label, account, enabled, paused, javascript, agents:
-  [{ agent, window_id, site, tabs, since }] }`. Sent on every change and every 30 s; the daemon forgets a connection
+- **Presence** — `POST /api/chrome-extension/autonomous/presence` `{ profile_key?, label, account, enabled, paused, javascript, agents:
+  [{ agent, window_id, site, tabs, since }] }`. `profile_key` is a random `timon-…` string the extension keeps in its own
+  storage: the daemon looks for it in the browsers' extension storage folders to learn which profile folder this is. Sent on every change and every 30 s; the daemon forgets a connection
   75 s after the last one. `label` and `account` are what the person typed (the extension cannot read the Chrome profile's
   name without the `identity` permission, which is not requested).
 - **Commands** — `GET /api/chrome-extension/autonomous/stream` (SSE, held by the offscreen document, so the panel can be
@@ -355,7 +356,7 @@ is in memory on the daemon, except the last label of each profile and the profil
   `409 autonomous_off`, `409 paused`, `409 javascript_off`, `502 chrome_not_connected`, `502 profile_not_connected` (the profile
   the agent chose is not connected: an error, **never another profile**), `504 chrome_timeout`, `502 chrome_disconnected`,
   `422 chrome_action_failed` (the extension's own reason: blocked site, password field, stale ref), `404 unknown_profile`,
-  `409 ambiguous_profile`, `400` for input that fails its schema.
+  `409 ambiguous_profile`, `409 profile_not_paired`, `502 profile_open_failed`, `504 profile_open_timeout`, `400` for input that fails its schema.
 - **Tools** (same names and schemas as the separate "Timon in Chrome" extension, so existing instructions stay valid):
   `list_profiles`, `switch_profile` (answered by the daemon from the paired profiles; the choice is remembered per agent and
   account), then `tabs_context`, `tabs_create`, `tabs_close`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`,
@@ -364,10 +365,23 @@ is in memory on the daemon, except the last label of each profile and the profil
   with no per-agent configuration, and pre-approved (the authority is the person's setting in Chrome, not an Allow/Deny card,
   which would be refused in an unattended mission). A `chrome` server an agent configured for the separate extension is replaced
   by this one.
-- **Not carried over from Timon in Chrome**: the native messaging host and the loopback bridge (the daemon is the bridge);
-  opening a closed Chrome profile for an agent (needs a program outside Chrome, and Timon's mission fence forbids it: the agent
-  is told to ask the person); the `timon-chrome install/sync/connect` commands that wrote the `chrome` server into each agent
-  (injection is automatic); reading the Chrome profile's name and account from disk (the person types them in Settings).
+- **Opening a closed profile** (`orchestrator/src/host/chrome-profiles.ts`, the only place that starts a browser). The daemon, not
+  the mission, reads each browser's `Local State` (`profile.info_cache`: folder → name, account; Chrome, Beta, Dev, Canary,
+  Chrome for Testing, Chromium, Brave, Edge, Vivaldi, Arc, per system) and finds the pairing's folder from `profile_key`.
+  `list_profiles` lists every profile found (paired or not, connected or closed); `switch_profile` and any tool aimed at the chosen
+  profile, when it is not connected, start the browser with `--profile-directory=<folder>` in the person's session
+  (macOS `open -na`, `launchctl asuser` from a LaunchDaemon; Windows `start`, or a one-shot interactive scheduled task from
+  session 0; Linux the executable with `DISPLAY`) and wait up to 30 s for the extension's stream. One opening per profile at
+  a time. Errors: `502 profile_open_failed`, `504 profile_open_timeout` (the extension did not connect: removed or disabled
+  there), `409 profile_not_paired` (the browser has the profile, Timon has no pairing in it). With no chosen profile and nothing
+  connected the agent gets `chrome_not_connected`: nothing is opened behind the person's back. `TIMON_CHROME_USER_DATA_DIRS`,
+  `TIMON_CHROME_LAUNCHER` (an absolute path to the browser) and `TIMON_CHROME_LAUNCH_ARGS` (a JSON array) point the host layer at
+  a portable or test browser.
+- **Not carried over from Timon in Chrome**: the native messaging host and the loopback bridge (the daemon is the bridge, which
+  also removes the `nativeMessaging` permission); the `timon-chrome install/sync/connect` commands that wrote the `chrome` server
+  into each agent (injection is automatic); the extension-id allow-list (the pairing token is the credential); autonomous mode
+  ON by default (here it is OFF until the person switches it on); `alarms` (the offscreen document's 30 s presence and the stream
+  keep the connection instead).
 - Control room: the agents working in this Chrome (agent, mascot, site, window, tabs, elapsed time) are listed from the
   browser's own state, with a stop for one agent or all of them (closes the window). The daemon also exposes them
   (`runningAgents`) from the presence it received.
