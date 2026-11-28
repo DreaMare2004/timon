@@ -15,6 +15,8 @@ Open **Agents**, choose the create-agent action and set:
 
 Save, open the agent's chat and start with a small request. An agent configuration is reusable; creating it does not itself complete a mission.
 
+The agents Timon creates for you (the main agent at installation, the teammates it recruits during setup, the coder, reviewer or merger a project's tasks need) get a backend but no model: each mission starts on that backend's default model, so they move to a newer model when the provider's default changes. Pick a model in the **LLM** tab to pin one.
+
 For the CLI equivalent, prepare a plain-text prompt file and replace the example path with your project:
 
 ```bash
@@ -85,7 +87,7 @@ The agent's role is picked in the same tab. There is no separate Role tab.
 
 ### Thinking level
 
-The **LLM** tab has a **Thinking level** slider over the levels the chosen model supports; the choice is saved with the agent. A higher level makes the model think longer before it answers: slower, and it uses more of your subscription. The same slider sits next to the model name in the chat bar, for an agent pinned to a full model version such as `claude-opus-5-5`. A model with no levels shows no slider. With opencode the levels come from opencode itself, model by model, so the slider appears for the models that have some and the chosen level is applied when the mission starts. With Codex the levels follow those your Codex account lists, read from the cache the Codex CLI keeps (`~/.codex/models_cache.json`); that cache is refreshed when you run `codex` yourself, and without it Timon offers its built-in list. A model of a provider you added shows the control that fits it: a level slider, **low / medium / high** budget steps for a model set by a token budget, or **off / on** for a model with a thinking switch (see [Add a provider](./add-a-provider.md#thinking-setting-of-each-model)).
+The **LLM** tab has a **Thinking level** slider over the levels the chosen model supports; the choice is saved with the agent. A higher level makes the model think longer before it answers: slower, and it uses more of your subscription. The same slider sits next to the model name in the chat bar, for an agent pinned to a full model version such as `claude-opus-5-5`. A model with no levels shows no slider. With opencode the levels come from opencode itself, model by model, so the slider appears for the models that have some and the chosen level is applied when the mission starts. With Codex the models and their levels follow your Codex account, read from the cache the Codex CLI keeps (`~/.codex/models_cache.json`): the models your account offers, newest first, with its recommended model as the default, and none it has retired (a model you added by hand stays). That cache is refreshed when you run `codex` yourself, and without it Timon offers its built-in list. A model of a provider you added shows the control that fits it: a level slider, **low / medium / high** budget steps for a model set by a token budget, or **off / on** for a model with a thinking switch (see [Add a provider](./add-a-provider.md#thinking-setting-of-each-model)).
 
 ### Extra folders
 
