@@ -16,15 +16,20 @@
  *
  * The highlights of the version (`### Highlights`, 3 to 5 bullets at the top
  * of its section) are not fragments: they say what matters most in the whole
- * release, which only the maintainer can choose. The script asks for them and
- * writes none: an empty heading would be published as it is.
+ * release, which only the maintainer can choose. The script prints a draft
+ * drawn from the fragments and writes none: a draft or an empty heading would
+ * be published as it is.
+ *
+ * The version pull request merges by auto-merge: the maintainer's go-ahead is
+ * the only gesture, and the merge, which starts the release, waits on the
+ * required checks by itself.
  *
  *   node scripts/bump-version.mjs patch|minor|major|<x.y.z> [--dry-run]
  */
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FRAGMENTS_DIR, readFragments, renderFragments } from './changelog-fragments.mjs';
+import { FRAGMENTS_DIR, readFragments, renderFragments, renderHighlightsDraft } from './changelog-fragments.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** Every package whose version must move as one. `app` holds no version of its
@@ -121,13 +126,23 @@ for (const fragment of released) {
 }
 console.log(`  ${FRAGMENTS_DIR}/: ${released.length} fragment(s) released and deleted, ${fragments.length - released.length} known issue(s) kept`);
 
+const draft = renderHighlightsDraft(fragments);
 console.log(dryRun ? '\nDry run: nothing written.' : `\nWritten. Now write the highlights by hand: 3 to 5 bullets under a
 "### Highlights" heading, first in the [${version}] section of ${CHANGELOG}.
 They head the app's update window; without them it shows only the changelog
-link. Then commit it on a release branch and open its pull request:
+link.${draft ? `
+
+A draft from the fragments, to pick from and reword (never pasted as is):
+
+${draft}` : ''}
+
+Then commit it on a release branch, open its pull request and let it merge
+by itself once the required checks are green: its merge starts the release,
+which tags v${version} when it publishes.
 
   git add -A CHANGELOG.md changes ${PACKAGES.join(' ')}
   git commit -m "chore(release): ${version}"
-
-The tag v${version} goes on main once the pull request is merged.
+  git push -u origin HEAD
+  gh pr create --base main --title "chore(release): ${version}" --body-file <notes>
+  gh pr merge --auto --merge
 `);

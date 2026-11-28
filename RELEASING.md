@@ -27,6 +27,7 @@ From an up-to-date `main`:
 
 ```bash
 node scripts/changelog-fragments.mjs --check
+node scripts/changelog-fragments.mjs --highlights   # a draft of the highlights, ahead of the bump
 node scripts/bump-version.mjs patch        # or minor, major, or an explicit x.y.z
 (cd public-docs && node scripts/gen-changelog.mjs)
 ```
@@ -34,8 +35,12 @@ node scripts/bump-version.mjs patch        # or minor, major, or an explicit x.y
 `bump-version.mjs` sets the same version in the three `package.json` files and
 writes the fragments of `changes/` into the new section of `CHANGELOG.md`; the
 last line regenerates the changelog page of the documentation, which the
-checks compare with `CHANGELOG.md`. Commit as `chore(release): x.y.z`, open the
-pull request and merge it once the required checks are green.
+checks compare with `CHANGELOG.md`. The highlights (`### Highlights`, 3 to 5
+bullets at the top of the section) are written by hand; both scripts print a
+draft drawn from the fragments to start from. Commit as
+`chore(release): x.y.z`, open the pull request and turn on its auto-merge
+(`gh pr merge --auto --merge`): it merges, and so starts the release, as soon
+as the required checks are green.
 
 The version must be final (`x.y.z`). A release candidate never goes through
 this path: it is built by `rc.yml` and never bumps `main`.
