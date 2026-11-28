@@ -259,7 +259,10 @@ function macActionSteps(action: InputAction): MacStep[] {
  * `Rect` gives a window as drawn (DWM extended frame bounds, without the invisible resize border that
  * GetWindowRect counts; composition is always on since Windows 8, the oldest an Electron 45 app runs
  * on), in physical pixels once the process is DPI-aware, divided by the system scale into the points
- * Electron uses, as the accessibility bounds are; null for a minimised or gone window. Compiling the C# helper is what costs
+ * Electron uses, as the accessibility bounds are; null for a minimised or gone window. `At` gives the
+ * top-level window a click at a physical pixel reaches (WindowFromPoint, then GetAncestor GA_ROOT),
+ * walking down the Z order past a window that cannot take it: click-through (WS_EX_TRANSPARENT, as
+ * Timon's ghost pointer sheet over the whole display), cloaked, hidden or minimised. Compiling the C# helper is what costs
  * (hundreds of milliseconds per `powershell.exe`), so the persistent form does it once.
  */
 const WINDOWS_INPUT_LIB = `
@@ -300,6 +303,12 @@ public static class TimonInput {
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] static extern uint GetDpiForSystem();
+  public struct PT { public int X, Y; }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
   public static long Foreground() { return GetForegroundWindow().ToInt64(); }
   public static uint Pid(long h) { uint pid; GetWindowThreadProcessId(new IntPtr(h), out pid); return pid; }
   public static string Title(long h) {
@@ -328,6 +337,14 @@ public static class TimonInput {
     try { SetProcessDPIAware(); s = GetDpiForSystem() / 96.0; } catch (Exception) { }
     if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) return null;
     return new double[] { r.L / s, r.T / s, (r.R - r.L) / s, (r.B - r.T) / s };
+  }
+  public static long At(int x, int y) {
+    PT p; p.X = x; p.Y = y; RECT r; int c;
+    SetProcessDPIAware();
+    for (IntPtr h = GetAncestor(WindowFromPoint(p), 2); h != IntPtr.Zero; h = GetWindow(h, 2))
+      if (IsWindowVisible(h) && !IsIconic(h) && (GetWindowLong(h, -20) & 32) == 0 && (DwmGetWindowAttribute(h, 14, out c, 4) != 0 || c == 0)
+        && DwmGetWindowAttribute(h, 9, out r, 16) == 0 && x >= r.L && x < r.R && y >= r.T && y < r.B) return h.ToInt64();
+    return 0;
   }
 }
 "@
@@ -368,6 +385,7 @@ function Invoke-TimonQuery($q) {
       $result = @(foreach ($h in [TimonInput]::Visible()) { $a = Get-TimonApp $h; @{ id = [string]$h; title = [TimonInput]::Title($h); app = $a.name; exe = $a.exe; focused = ($h -eq $fg) } })
     }
     'focus' { $result = @{ ok = [TimonInput]::Focus([long]$q.id) } }
+    'at' { $h = [TimonInput]::At([int]$q.x, [int]$q.y); $result = @{ title = '' }; if ($h -ne 0) { $result.title = [TimonInput]::Title($h) } }
     'rect' { $r = [TimonInput]::Rect([long]$q.id); if ($r) { $result = @{ x = $r[0]; y = $r[1]; width = $r[2]; height = $r[3] } } }
     'a11y_probe' { try { Initialize-TimonUia; $result = @{ ok = $true } } catch { $result = @{ ok = $false } } }
     'a11y_tree' { $result = Invoke-TimonUiaTree $q }
@@ -383,17 +401,23 @@ function Invoke-TimonQuery($q) {
 }
 `.trim();
 
+/**
+ * The comment lines stay in this source for its readers but never travel: the worker form is capped
+ * at 32 767 characters (an environment variable), and every character there is one less for code.
+ */
+const withoutComments = (script: string): string => script.replace(/^[ \t]*#.*(?:\r?\n|$)/gm, '');
+
 /** One-shot form: the steps arrive as JSON in TIMON_CU_STEPS. */
-export const WINDOWS_INPUT_SCRIPT = `${WINDOWS_INPUT_LIB}
+export const WINDOWS_INPUT_SCRIPT = withoutComments(`${WINDOWS_INPUT_LIB}
 Invoke-TimonSteps ($env:TIMON_CU_STEPS | ConvertFrom-Json)
-`;
+`);
 
 /**
  * Persistent form: one JSON array of steps per line on stdin, answered by one line, "ok" or "error".
  * The steps hold numbers and ASCII only (typed text is sent as UTF-16 unit numbers), so the console
  * code page cannot alter them, and nothing read here is ever evaluated as code.
  */
-export const WINDOWS_WORKER_SCRIPT = `${WINDOWS_INPUT_LIB}
+export const WINDOWS_WORKER_SCRIPT = withoutComments(`${WINDOWS_INPUT_LIB}
 [Console]::Out.WriteLine('ready')
 while ($true) {
   $line = [Console]::In.ReadLine()
@@ -415,7 +439,7 @@ while ($true) {
     [Console]::Out.WriteLine('error')
   }
 }
-`;
+`);
 
 type WinStep =
   | { t: 'move'; x: number; y: number } | { t: 'down' | 'up'; b: MouseButton }
@@ -489,12 +513,13 @@ function windowsActionSteps(action: InputAction, at: (x: number, y: number) => W
 }
 
 /** One-shot form of a query: the request arrives as JSON in TIMON_CU_QUERY and the answer is printed. */
-export const WINDOWS_QUERY_SCRIPT = `${WINDOWS_INPUT_LIB}
+export const WINDOWS_QUERY_SCRIPT = withoutComments(`${WINDOWS_INPUT_LIB}
 Write-Output (Invoke-TimonQuery ($env:TIMON_CU_QUERY | ConvertFrom-Json))
-`;
+`);
 
 export type WindowsQuery =
   | { q: 'foreground' } | { q: 'windows' } | { q: 'focus'; id: string } | { q: 'rect'; id: string }
+  | { q: 'at'; x: number; y: number }
   | { q: 'a11y_probe' }
   | { q: 'a11y_tree'; id: string; maxDepth: number; maxNodes: number }
   | { q: 'a11y_act'; id: string; path: string; action: string; value?: string; background?: boolean };

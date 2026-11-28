@@ -648,6 +648,20 @@ CREATE TABLE IF NOT EXISTS skill_reads (
 CREATE INDEX IF NOT EXISTS idx_skill_reads_agent ON skill_reads(agent, at);
 CREATE INDEX IF NOT EXISTS idx_skill_reads_at ON skill_reads(at);
 
+-- mission_project_writes: the projects other than its own a mission wrote into
+-- (cross-project-writes.ts, TODO #1239), one row per (mission, project), so the
+-- touched project's mission list can show the mission.
+CREATE TABLE IF NOT EXISTS mission_project_writes (
+  mission_id TEXT NOT NULL,
+  project TEXT NOT NULL,
+  writes INTEGER NOT NULL DEFAULT 0,
+  last_path TEXT NOT NULL,
+  first_at INTEGER NOT NULL,
+  last_at INTEGER NOT NULL,
+  PRIMARY KEY (mission_id, project)
+);
+CREATE INDEX IF NOT EXISTS idx_mission_project_writes_project ON mission_project_writes(project, last_at);
+
 -- dream_proposals: review queue of the night "Dreaming". kind=improve
 -- (improvement axis of an existing project) | opportunity (new passive-revenue
 -- vein). project = targeted slug (improve) or suggestion/null (opportunity).
@@ -2761,6 +2775,8 @@ export type ActiveMissionRow = Pick<
 export type MissionListPage = {
   taskId?: string;
   before?: { startedAt: number; id: string };
+  /** With an agent list: also the missions that wrote into this project's folder (TODO #1239). */
+  wroteInto?: string;
 };
 export type MissionListRow = MissionRow & {
   /** Who started it — `mission-origin.ts`. */
@@ -4009,9 +4025,9 @@ export function missionListQuery(
 ): { sql: string; params: unknown[] } | 'all' | 'none' {
   const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
   const scoped = owner.sql !== '1=1';
-  const { taskId, before } = page;
+  const { taskId, before, wroteInto } = page;
   if (!agentNames && !status && !scoped && !origin && taskId === undefined && !before) return 'all';
-  if (agentNames && agentNames.length === 0) return 'none';
+  if (agentNames && agentNames.length === 0 && !wroteInto) return 'none';
   // missing: `/api/missions?status=running` returned the N latest missions of ALL
   // statuses, in silence. An agent diagnosing
   // cap saturation read 100 "running" missions
@@ -4020,8 +4036,13 @@ export function missionListQuery(
   const where: string[] = [];
   const params: unknown[] = [];
   if (agentNames) {
-    where.push(`m.agent_name IN (${agentNames.map(() => '?').join(', ')})`);
+    // A mission of another project that wrote into this one is listed with it.
+    const own = agentNames.length ? `m.agent_name IN (${agentNames.map(() => '?').join(', ')})` : '0';
+    where.push(wroteInto
+      ? `(${own} OR m.id IN (SELECT mission_id FROM mission_project_writes WHERE project = ?))`
+      : own);
     params.push(...agentNames);
+    if (wroteInto) params.push(wroteInto);
   }
   if (status) {
     where.push('m.status = ?');

@@ -543,14 +543,24 @@ test('the handover wait stops extending once the task ends, and a failed query c
   assert.ok(unreadable.waitedMs < 10_000);
 });
 
-test('the handover wait returns at once on an answer, foreign ones included', async () => {
+test('the handover wait settles a foreign answer in seconds, not its whole budget', async () => {
   const foreign: HealthResult = { ok: true, status: 404, identity: 'foreign' };
   const clock = fakeClock();
   const result = await waitWhileBooting({
     probe: async () => foreign, stillBooting: async () => true, baseMs: 90_000, maxMs: 300_000, clock,
   });
   assert.equal(result.health, foreign);
-  assert.equal(clock.slept, 0);
+  assert.ok(clock.slept > 0 && clock.slept < 10_000, String(clock.slept));
+});
+
+test('the handover wait does not take the 404 of a service mounting its routes for an answer', async () => {
+  const foreign: HealthResult = { ok: true, status: 404, identity: 'foreign' };
+  const answers = [foreign, up];
+  const clock = fakeClock();
+  const result = await waitWhileBooting({
+    probe: async () => answers.shift() ?? up, stillBooting: async () => true, baseMs: 90_000, maxMs: 300_000, clock,
+  });
+  assert.equal(result.health, up);
 });
 
 test('a service that shows up after the fallback gets the home, through the same handover (TIM-0158)', async () => {

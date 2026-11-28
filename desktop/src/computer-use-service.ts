@@ -11,7 +11,10 @@ import { clipToDisplay, imageToPoints, pointsToImage, screenshotSize, type Displ
 import { A11Y_DEFAULT_MAX_DEPTH, A11Y_PROBE_MAX_NODES, A11yError, buildTree, parseElementId, probeVerdict, type A11yBackend, type A11yBounds } from './computer-use-a11y.js';
 import type { PointerEvent } from './computer-use-pointer.js';
 import { selectA11yBackend } from './computer-use-a11y-select.js';
-import { appMode, describeApp, findWindow, focusWindow, isAppExcluded, listWindows, readForegroundWindow, windowApp, windowBounds } from './computer-use-windows.js';
+import {
+  appMode, describeApp, findWindow, focusWindow, isAppExcluded, listWindows, readAccessibilityTitle, readForegroundWindow, readWindowTitleAt, windowApp, windowBounds,
+  type ScreenPoint,
+} from './computer-use-windows.js';
 import { isTimonPage } from './computer-use-timon-page.js';
 import {
   MAC_TRUST_SCRIPT, buildInputCommand, macCommand, type InputAction, type InputPlatform, type PointerMotion, type SystemCommand,
@@ -343,7 +346,7 @@ export class ComputerUseService {
       case 'wait':
         await (this.deps.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(command.ms);
         return {};
-      default: return this.input(display, command);
+      default: return this.input(actor, platform, display, command);
     }
   }
 
@@ -447,8 +450,13 @@ export class ComputerUseService {
     catch { throw new ComputerCommandError('Reading the windows failed.', 502, 'windows_failed'); }
     if (!entry) throw this.a11yFailure(new A11yError('stale', 'No such window.'), '');
     const app = entry.identity;
-    // Pressing a button through accessibility approves a card as surely as a click does.
-    if (actor === 'agent') this.refuseTimonPage(entry.title, 'That window');
+    // Pressing a button through accessibility approves a card as surely as a click does. On macOS the
+    // list's title comes from the window server; the window's AXTitle is judged as well.
+    if (actor === 'agent') {
+      this.refuseTimonPage(entry.title, 'That window');
+      const title = await readAccessibilityTitle(platform, this.deps.exec, entry.id);
+      if (title) this.refuseTimonPage(title, 'That window');
+    }
     // An application driven in the background never gets the user's focus, mouse or keyboard.
     const background = actor === 'agent' && this.requireAllowed(app, access, 'The application of that element') === 'background';
     if (background && command.action === 'focus') {
@@ -476,9 +484,9 @@ export class ComputerUseService {
         this.refuseTimonPage(front.title, 'The window in front');
         await this.requireForeground(front.app, access, 'The foreground application');
       }
-      await this.input(display, { command: 'key', keys: platform === 'darwin' ? 'cmd+a' : 'ctrl+a' });
-      if ((command.value ?? '') !== '') await this.input(display, { command: 'type', text: command.value ?? '' });
-      else await this.input(display, { command: 'key', keys: 'Backspace' });
+      await this.input(actor, platform, display, { command: 'key', keys: platform === 'darwin' ? 'cmd+a' : 'ctrl+a' });
+      if ((command.value ?? '') !== '') await this.input(actor, platform, display, { command: 'type', text: command.value ?? '' });
+      else await this.input(actor, platform, display, { command: 'key', keys: 'Backspace' });
       return { ok: true, via: 'keyboard' };
     }
     return { ok: true };
@@ -613,7 +621,24 @@ export class ComputerUseService {
     }
   }
 
-  private async input(display: DisplayInfo, command: ComputerCommand): Promise<unknown> {
+  /**
+   * A click lands on whatever is under the pointer, not on the window in front: a corner of a Timon
+   * window left visible behind an allowed browser would take it. Each point an action aims at is
+   * judged on the top-level window under it. A window the system cannot read there passes, as an
+   * unreadable title in front does: refusing it would stop computer use on a machine missing a tool
+   * (xprop), while the window in front was already judged.
+   */
+  private async refuseTimonUnder(platform: InputPlatform, display: DisplayInfo, action: InputAction): Promise<void> {
+    const points = action.kind === 'drag' ? [{ x: action.fromX, y: action.fromY }, { x: action.toX, y: action.toY }]
+      : action.kind === 'click' || action.kind === 'move' || action.kind === 'scroll' ? [{ x: action.x, y: action.y }] : [];
+    for (const point of points) {
+      const screen: ScreenPoint = { x: (display.originX ?? 0) + point.x, y: (display.originY ?? 0) + point.y };
+      const title = await readWindowTitleAt(platform, this.deps.exec, screen, display.scaleFactor);
+      if (title) this.refuseTimonPage(title, 'The window under that point');
+    }
+  }
+
+  private async input(actor: ComputerActor, platform: InputPlatform, display: DisplayInfo, command: ComputerCommand): Promise<unknown> {
     const frame = this.currentFrame(display);
     const point = (x: number, y: number) => imageToPoints(display, frame, x, y);
     let action: InputAction;
@@ -632,6 +657,7 @@ export class ComputerUseService {
       case 'scroll': action = { kind: 'scroll', ...point(command.x, command.y), deltaX: command.deltaX, deltaY: command.deltaY }; break;
       default: throw new ComputerCommandError('Unknown computer command.', 404, 'unknown_command');
     }
+    if (actor === 'agent') await this.refuseTimonUnder(platform, display, action);
     const motion = this.motion(display);
     const system = buildInputCommand(this.deps.platform as InputPlatform, action, display, motion);
     // The ghost pointer glides alongside the real one, from the same place and for the same time.
