@@ -7,6 +7,7 @@
 //   GET  /api/chrome-extension/conversations?agent=<name>&limit=  (agent optional)               -> { conversations: [{ id, agent, title, preview, … }] }
 //   GET  /api/chrome-extension/history?mission=<id>                        -> { messages: [{ role, text, page_attached? }] }
 //   POST /api/chrome-extension/messages       { agent, message, mission_id?, page_context?, image? } -> { mission_id, spawned, page_attached, page_truncated }
+//   POST /api/chrome-extension/messages/group { agents?, projects?, message, page_context?, image?, group_id?, missions? } -> { group_id, members: [{ agent, mission_id, spawned, lead, project?, error? }], … }
 //   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
 //   POST /api/chrome-extension/tabs/presence { mission_id, tabs: [{ tab_id, url, title }] }  (the tabs lent to a conversation)
 //   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
@@ -43,6 +44,12 @@ const ERROR_LABELS = {
   mission_not_found: 'errMissionNotFound',
   conversation_start_failed: 'errConversationStartFailed',
   unauthorized: 'errUnauthorized',
+  agent_not_found: 'errAgentNotFound',
+  project_not_found: 'errProjectNotFound',
+  project_without_orchestrator: 'errProjectNoOrchestrator',
+  group_too_large: 'errGroupTooLarge',
+  group_send_failed: 'errGroupSendFailed',
+  tab_locked: 'errTabLocked',
 };
 
 /** The locale key of a known daemon error code, or undefined (the daemon's own text is shown then). */
@@ -186,6 +193,28 @@ export async function sendMessage(conn, { agent, text, conversation, pageContext
   const sent = await (await call(conn, '/messages', { method: 'POST', body })).json();
   if (typeof sent?.mission_id !== 'string') throw new ApiError('http', 200);
   return { mission: sent.mission_id, pageTruncated: sent.page_truncated === true };
+}
+
+/**
+ * One text to several agents and/or projects (a project is reached through its orchestrator). `missions` ({ agent: id })
+ * continues the conversations of an earlier group message; `groupId` keeps the group. Resolves to
+ * { groupId, members: [{ agent, mission, spawned, lead, project?, error? }], pageTruncated }. An agent that failed carries `error`
+ * ({ code, message }) and no mission; the others are delivered anyway. Rejects when nobody was reached.
+ */
+export async function sendGroup(conn, { agents = [], projects = [], text, groupId, missions, pageContext, image }) {
+  const body = { agents, projects, message: text };
+  if (groupId) body.group_id = groupId;
+  if (missions && Object.keys(missions).length) body.missions = missions;
+  if (pageContext) body.page_context = pageContext;
+  if (image) body.image = image;
+  const sent = await (await call(conn, '/messages/group', { method: 'POST', body })).json();
+  if (typeof sent?.group_id !== 'string' || !Array.isArray(sent.members)) throw new ApiError('http', 200);
+  const members = sent.members.filter((m) => typeof m?.agent === 'string').map((m) => ({
+    agent: m.agent, mission: typeof m.mission_id === 'string' ? m.mission_id : null, spawned: m.spawned === true, lead: m.lead === true,
+    project: typeof m.project === 'string' ? m.project : null,
+    error: m.error && typeof m.error === 'object' ? { code: String(m.error.code ?? ''), message: String(m.error.message ?? '') } : null,
+  }));
+  return { groupId: sent.group_id, members, pageTruncated: sent.page_truncated === true };
 }
 
 /**

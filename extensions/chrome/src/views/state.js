@@ -7,7 +7,12 @@ export const state = {
   lendCtl: null,
   // How many cards (questions, permissions) wait for the person: the badge of the control room's button.
   pending: 0,
+  // The projects the person can name with an @mention ([{ id, name }]); filled when the agents are listed.
+  projects: [],
 };
+
+/** Keeps the projects of a `listAgents` answer, to resolve an @project mention. */
+export const rememberProjects = (groups) => { state.projects = groups.filter((g) => g.id).map((g) => ({ id: g.id, name: g.name || g.id })); };
 
 /** Where the count of waiting cards is kept for the panel (the service worker writes it). */
 export const CARDS_KEY = 'timon.pending';

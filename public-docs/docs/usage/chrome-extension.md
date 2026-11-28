@@ -47,6 +47,16 @@ Two things are voice, and they do not work the same way.
 
 **Reading aloud.** Each answer has a speaker button that reads it aloud, and a stop button while it plays. It uses Timon's local voice (the same piper speech service as the app), so nothing leaves your machine. Code blocks, links and formatting marks are left out of what is read. Under **Voice**, **Read answers aloud** reads each new answer by itself. The speaker buttons only appear when your Timon installation has its speech service: set it up as described in the settings (`TIMON_TTS_URL`, or the bundled service). All agents use the same voice for now.
 
+### Write to a whole team
+
+Mention several agents, or a project, in one message: `@Coder @Reviewer compare these two quotes`, or `@website plan the launch`. The suggestions under the composer complete each name, and the page you attached (or the tabs you ticked for a comparison) goes to every agent.
+
+- **One lane per agent.** The panel opens a team view. Each agent answers in its own lane, with its mascot and what it is doing (thinking, writing, working, waiting for you), and the answers are drawn as they arrive. Every agent has an ordinary conversation of its own, so it also appears in that agent's list of conversations. Each agent is told who else received the message, so nobody redoes the others' work.
+- **A project is its orchestrator.** Naming a project sends the message to that project's orchestrator, which splits the work among its team. A project with no orchestrator is refused with a message saying so. You can reach up to six agents (and up to three projects) in one message.
+- **A summary at the end.** When the group includes an orchestrator and the others have answered, the panel hands their answers to the orchestrator and its summary appears at the bottom, highlighted. The panel asks for it once the orchestrator has finished its own turn.
+- **The tab is held by one agent at a time.** In a team view, **Lend the tab to** gives your current tab to one agent. The bar above the composer says who holds it, and that agent's lane carries a small tab mark. **Give it to** another agent takes the tab from the first before the second holds it, and the daemon refuses a second holder in the meantime. The approvals and the limits of [lending a tab](#lend-a-tab-to-an-agent) apply to each agent.
+- **Follow-ups.** What you write in the team view goes to every agent that received the first message, each in its own conversation. If one agent could not be reached, the lane says so and the others carry on; the team view cannot be reopened from the history, but each conversation can, from its agent.
+
 ### Suggested actions
 
 At the top of the home screen, and above the composer in a conversation, the panel suggests up to three actions for the tab you are on, each already set up: an agent, a ready-made instruction and the page to attach. It decides from the address and the title of the tab only; the page is read when you select a suggestion, never before. Selecting one opens a fresh conversation with that agent, the instruction typed in the composer and the page being attached; you can edit the instruction before sending, and nothing is sent for you. Inside a conversation with the same agent, the instruction goes into the composer you already have.

@@ -408,3 +408,28 @@ select:disabled { opacity: .55; }
 .live-status { font-size: 12px; color: hsl(var(--muted-foreground)); }
 .live .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 body.pip { margin: 0; padding: 10px; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+
+/* ---- group: several agents answering one message ---- */
+.group-thread { gap: 14px; }
+/* Each agent's answer is a lane: its head on the left, its name and state above the bubble. */
+.turn.lane { align-items: flex-start; }
+.turn.lane .stack { flex: 1; }
+.lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; padding: 0 4px; }
+.lane-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.lane-name strong { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane-role { font-size: 11px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.lane-head .status { font-size: 11.5px; color: hsl(var(--muted-foreground)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane-head .status[data-phase='waiting'] { color: hsl(var(--primary)); }
+.lane-head .status[data-phase='error'] { color: hsl(var(--destructive)); }
+/* The agent that holds the lent tab wears a small tab mark beside its name. */
+.holds { display: inline-flex; color: hsl(var(--primary)); }
+.holds[hidden] { display: none; }
+.turn.lane.summary .msg { background: hsl(var(--primary) / .13); }
+.quiet { color: hsl(var(--muted-foreground)); }
+.mention-kind { color: hsl(var(--muted-foreground)); font-size: 11px; }
+/* The tab lock: who holds the lent tab, and the buttons to hand it to another agent. */
+.tab-bar { display: grid; gap: 6px; flex: none; background: hsl(var(--muted)); border-radius: 14px; padding: 8px 10px; }
+.tab-bar[hidden] { display: none; }
+.tab-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.tab-state[data-held='true'] { color: hsl(var(--primary)); font-weight: 600; }
+.tab-actions { display: flex; flex-wrap: wrap; gap: 6px; }
