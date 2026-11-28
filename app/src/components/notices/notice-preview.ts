@@ -2,7 +2,7 @@
 
 /**
  * The demonstration cards of `/?notices-preview=1`: one of each kind the
- * product shows, to judge the card's look without waiting five days, an
+ * product shows, to judge the card's look without waiting for a scheduled day, an
  * offer or an announcement. Shown by `NoticesHost` instead of the real cards
  * for the life of the page, closings ignored, nothing written
  * (`startNoticesPreview`). Like every card, nothing without a session.
@@ -16,12 +16,11 @@ import { t } from '@/lib/i18n';
 import { formatDate } from '@/lib/intl';
 import type { NoticeInput } from '@/lib/notices';
 import { openUpdatePreview, UPDATE_PREVIEW_VERSION } from '@/components/updates/update-preview';
-import { GITHUB_REPOSITORY_URL, GITHUB_STAR_NOTICE_ID } from './github-star-notice';
+import { DISCORD_INVITE_URL, DISCORD_NOTICE_ID, GITHUB_REPOSITORY_URL, GITHUB_STAR_NOTICE_ID } from './scheduled-notices';
 import { CONFIRM_EMAIL_HREF } from './confirm-email-notice';
 import { licenseNoticeInput } from './license-notices';
 
 export const NOTICES_PREVIEW_PARAM = 'notices-preview';
-export const DISCORD_INVITE_URL = 'https://discord.gg/ZQGARNcpZ3';
 const DAY_MS = 86_400_000;
 
 /** Whether this address asks for the preview: `?notices-preview=1`. */
@@ -41,11 +40,11 @@ export function previewNotices(now: number = Date.now()): (NoticeInput & { plugi
     },
     {
       pluginId: '@timon/settings',
-      id: 'discord',
+      id: DISCORD_NOTICE_ID,
       icon: 'discord',
-      title: t('notices.preview.discord.title'),
-      body: t('notices.preview.discord.body'),
-      actions: [{ label: t('notices.preview.discord.action'), href: DISCORD_INVITE_URL, dismiss: true }],
+      title: t('notices.discord.title'),
+      body: t('notices.discord.body'),
+      actions: [{ label: t('notices.discord.action'), href: DISCORD_INVITE_URL, dismiss: true }],
     },
     {
       pluginId: '@timon/settings',
