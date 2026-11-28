@@ -449,6 +449,36 @@ async function autopair(userId: string, disk: ChromeProfile, waitMs: number): Pr
   throw new AutonomousError('profile_not_paired', `Timon opened ${name} to pair the Timon extension there, but it did not connect within ${Math.round(waitMs / 1000)} s. In one sentence, tell the user to check that the Timon extension is installed and enabled in that profile, or to pair it from its panel.`);
 }
 
+export type ProfileSummary = { browser: string; name: string; email: string; connected: boolean; paired: boolean };
+
+/** The browsers' profiles with whether Timon is paired in each: what the "install everywhere" settings show. */
+export function profileSummaries(userId: string, now = Date.now()): ProfileSummary[] {
+  return profileRows(userId).map((r) => ({
+    browser: r.browserName, name: r.name, email: r.email, paired: r.paired !== null, connected: r.paired !== null && liveOf(r.paired.tokenId, now) !== null,
+  }));
+}
+
+/** Most profiles opened by one "connect my profiles": each is a window on the person's screen. */
+export const CONNECT_PROFILES_MAX = 10;
+
+/**
+ * Opens each profile where Timon is not paired on the pairing page (it pairs the extension where it is installed, and shows how
+ * to install it where it is not). The person asked for this; nothing waits here: the pairing happens as each browser starts.
+ */
+export async function openPairingPages(userId: string): Promise<{ opened: string[]; failed: string[]; skipped: number }> {
+  const todo = profileRows(userId).filter((r) => r.paired === null && r.disk !== null);
+  const opened: string[] = [];
+  const failed: string[] = [];
+  for (const row of todo.slice(0, CONNECT_PROFILES_MAX)) {
+    const { code } = issueAutopairCode(userId, row.disk!.browser.key, row.disk!.dir);
+    try {
+      await profileHost.open(row.disk!, `${daemonReachableUrl()}/api/chrome-extension/pages/autopair#c=${code}`);
+      opened.push(rowLabel(row));
+    } catch { failed.push(rowLabel(row)); }
+  }
+  return { opened, failed, skipped: Math.max(0, todo.length - CONNECT_PROFILES_MAX) };
+}
+
 /** Chooses the profile an agent works in from now on, remembered across its conversations. Opens it when it is closed. */
 export async function switchProfile(userId: string, agent: string, query: string, opts: { browser?: string; now?: number; openWaitMs?: number } = {}): Promise<string> {
   const q = query.trim().toLowerCase();

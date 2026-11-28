@@ -270,3 +270,30 @@ test('shared settings: only the extension on its token reads and writes them; a 
   assert.equal((await call('PUT', '/api/chrome-extension/agents-settings', { ...ext, body: { settings: { paused: true } } })).status, 400);
   assert.equal((await call('PUT', '/api/chrome-extension/agents-settings', { ...ext, body: { settings: { blocked: { '../x': {} } } } })).status, 400);
 });
+
+test('install everywhere and connect profiles: anonymous, agents and extension tokens are refused; nothing is written without confirm', async () => {
+  const { token } = await authorize();
+  for (const [method, path] of [['GET', '/api/chrome-extension/install-everywhere'], ['POST', '/api/chrome-extension/install-everywhere'], ['DELETE', '/api/chrome-extension/install-everywhere'], ['POST', '/api/chrome-extension/connect-profiles']] as const) {
+    assert.equal((await call(method, path, { body: { confirm: true } })).status, 401, `${method} ${path} anonymous`);
+    assert.equal((await call(method, path, { bearer: agentToken, body: { confirm: true } })).status, 403, `${path} agent`);
+    assert.equal((await call(method, path, { bearer: token, origin: EXT_ORIGIN, body: { confirm: true } })).status, 401, `${path} extension token`);
+  }
+  const status = await call('GET', '/api/chrome-extension/install-everywhere', { cookie: robin });
+  assert.equal(status.status, 200);
+  assert.equal(status.json.enabled, false);
+  assert.equal((await call('POST', '/api/chrome-extension/install-everywhere', { cookie: robin, body: {} })).status, 400, 'no confirm');
+  // Without a source (the extension is not on the Web Store) nothing is written, and the answer names the alternative.
+  const refused = await call('POST', '/api/chrome-extension/install-everywhere', { cookie: robin, body: { confirm: true } });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.json.code, 'no_extension_source');
+});
+
+test('connect profiles opens each unpaired profile on the pairing page', async () => {
+  auto.resetAutonomous();
+  forgetProfiles();
+  const opened = machine({}, async () => {});
+  const res = await call('POST', '/api/chrome-extension/connect-profiles', { cookie: robin, body: {} });
+  assert.equal(res.status, 200);
+  assert.equal((res.json.opened as string[]).length, 2);
+  assert.ok(opened.every((o) => /pages\/autopair#c=/.test(o.url ?? '')));
+});

@@ -20,6 +20,10 @@ import {
 import { folderOfProfileKey, rememberPairedProfile } from '../../chrome-extension/autonomous.js';
 import { isKnownExtensionId } from '../../chrome-extension/extension-id.js';
 import { getSharedSettings, putSharedSettings, SHARED_BLOCKED_MAX } from '../../chrome-extension/shared-settings.js';
+import { openPairingPages, profileSummaries } from '../../chrome-extension/autonomous.js';
+import {
+  disableInstallEverywhere, enableInstallEverywhere, InstallEverywhereError, installEverywhereStatus, type InstallEnv,
+} from '../../chrome-extension/install-everywhere.js';
 import { EXTENSION_NAME_MAX, extensionIdOfOrigin } from '../../chrome-extension/store.js';
 import { auditIp } from '../../users/audit-actor.js';
 import { requireAuth } from '../../users/identity.js';
@@ -59,7 +63,20 @@ function personOf(req: Request, res: Response): { id: string } | null {
   return { id: auth.user.id };
 }
 
-export function registerPairingRoutes(app: Router): void {
+const InstallBody = z.object({ confirm: z.literal(true) }).strict();
+
+/** Machine-wide changes: a superadmin's gesture, signed in. Never a mission, the extension, or another account. */
+function administratorOf(req: Request, res: Response): { id: string } | null {
+  const who = personOf(req, res);
+  if (!who) return null;
+  if (!req.auth?.isSuperadmin) {
+    res.status(403).json(apiError('administrator_only', 'Changing this computer\'s browser policy is for an administrator.'));
+    return null;
+  }
+  return who;
+}
+
+export function registerPairingRoutes(app: Router, install: InstallEnv = {}): void {
   // ── Pages ────────────────────────────────────────────────────────────────
 
   app.get('/api/chrome-extension/pages/autopair', (_req, res) => { res.type('html').send(autopairHtml()); });
@@ -148,6 +165,45 @@ export function registerPairingRoutes(app: Router): void {
     if (!ok) { res.status(404).json(apiError('pair_request_not_found', 'This request was already decided or has expired.')); return; }
     dbApi.insertAuditLog({ userId: who.id, action: `chrome_extension.pair_request_${body.data.decision}`, target: `request:${String(req.params.id)}`, ip: auditIp(req) });
     res.json({ ok: true });
+  });
+
+  // ── "Install everywhere" and "Connect my profiles": the person's explicit choices, in the Timon app ──
+
+  app.get('/api/chrome-extension/install-everywhere', (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    res.json({ ...installEverywhereStatus(install), profiles: profileSummaries(who.id) });
+  });
+
+  app.post('/api/chrome-extension/install-everywhere', async (req, res) => {
+    const who = administratorOf(req, res);
+    if (!who) return;
+    const body = InstallBody.safeParse(req.body ?? {});
+    if (!body.success) { res.status(400).json(apiError('not_confirmed', 'Confirm explicitly: this changes the browser policy of this computer.')); return; }
+    try {
+      const status = await enableInstallEverywhere(true, install);
+      dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.install_everywhere', target: 'policy', ip: auditIp(req) });
+      res.json(status);
+    } catch (err) {
+      if (err instanceof InstallEverywhereError) { res.status(409).json(apiError(err.code === 'no_source' ? 'no_extension_source' : 'not_confirmed', err.message)); return; }
+      throw err;
+    }
+  });
+
+  app.delete('/api/chrome-extension/install-everywhere', async (req, res) => {
+    const who = administratorOf(req, res);
+    if (!who) return;
+    const status = await disableInstallEverywhere(install);
+    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.install_everywhere_off', target: 'policy', ip: auditIp(req) });
+    res.json(status);
+  });
+
+  app.post('/api/chrome-extension/connect-profiles', async (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    const result = await openPairingPages(who.id);
+    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.connect_profiles', target: `profiles:${result.opened.length}`, ip: auditIp(req) });
+    res.json(result);
   });
 
   // ── Settings shared between the person's profiles (the extension, on its token) ──

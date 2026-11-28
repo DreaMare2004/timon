@@ -1,4 +1,3 @@
-// french-ok-file: the pairing page speaks the visitor's language; its French column is a translation table
 /**
  * The two static pages the daemon serves for the automatic pairing, on its own loopback address:
  *  - `autopair`: opened by the daemon in a profile it starts (the code is in the URL fragment, which no server ever
@@ -14,7 +13,8 @@
 import { knownExtensionIds } from './extension-id.js';
 
 type Words = Record<string, string>;
-const WORDS: Record<'en' | 'fr', Words> = {
+// English only: the daemon's messages are English (the interface text lives in the app's locales).
+const WORDS: Record<'en', Words> = {
   en: {
     title: 'Timon: connect Chrome',
     pairing: 'Connecting this Chrome profile to Timon…',
@@ -23,15 +23,6 @@ const WORDS: Record<'en' | 'fr', Words> = {
     installTitle: 'Install the Timon extension in this profile',
     installBody: 'An agent wants to work in this Chrome profile, but the Timon extension is not installed here. Open Timon › Settings › Chrome extension for the installation steps, install it in this profile, then ask the agent to try again.',
     unsupported: 'This page works in Chrome and the browsers built on it.',
-  },
-  fr: {
-    title: 'Timon : connecter Chrome',
-    pairing: 'Connexion de ce profil Chrome à Timon…',
-    done: 'Ce profil Chrome est connecté à Timon. Vous pouvez fermer cet onglet.',
-    failed: 'L’extension Timon a refusé de connecter ce profil. Ouvrez son panneau et appairez-la avec un code de Timon › Réglages › Extension Chrome.',
-    installTitle: 'Installer l’extension Timon dans ce profil',
-    installBody: 'Un agent veut travailler dans ce profil Chrome, mais l’extension Timon n’y est pas installée. Ouvrez Timon › Réglages › Extension Chrome pour les étapes d’installation, installez-la dans ce profil, puis demandez à l’agent de réessayer.',
-    unsupported: 'Cette page fonctionne dans Chrome et les navigateurs qui en dérivent.',
   },
 };
 
@@ -50,8 +41,7 @@ export function installHtml(): string {
 export function autopairScript(): string {
   return `(() => {
   const WORDS = ${JSON.stringify(WORDS)};
-  const lang = (navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
-  const w = WORDS[lang];
+  const w = WORDS.en;
   const title = document.getElementById('t');
   const msg = document.getElementById('m');
   const show = (head, body) => { title.textContent = head; msg.textContent = body; document.title = head; };
