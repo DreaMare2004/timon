@@ -165,6 +165,53 @@ export type FencedArgs = {
   readonly levelMissing: boolean;
 };
 
+function isPlainRecord(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function jsonObject(text: string | undefined): Record<string, unknown> | null {
+  if (!text || !text.trimStart().startsWith('{')) return null;
+  try {
+    const value: unknown = JSON.parse(text);
+    return isPlainRecord(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * An option of `offArgs` whose value is a JSON object, which the launch also
+ * passes as a JSON object (claude's `--settings`: the write guard's hook,
+ * TODO #1239), is folded into the launch's own value instead of being passed
+ * twice: a CLI reads one value per option, and the second would silently drop
+ * the first. The declaration's keys win, one level deep. Anything else is
+ * left as it was. Pure.
+ */
+export function mergeJsonOptions(
+  offArgs: readonly string[],
+  args: readonly string[],
+): { offArgs: string[]; launch: string[] } {
+  const off: string[] = [];
+  const launch = [...args];
+  for (let i = 0; i < offArgs.length; i++) {
+    const flag = offArgs[i] ?? '';
+    const offValue = flag.startsWith('-') ? jsonObject(offArgs[i + 1]) : null;
+    const at = offValue ? launch.findIndex((arg, j) => arg === flag && jsonObject(launch[j + 1]) !== null) : -1;
+    if (!offValue || at < 0) {
+      off.push(flag);
+      continue;
+    }
+    const merged: Record<string, unknown> = { ...jsonObject(launch[at + 1])! };
+    for (const [key, value] of Object.entries(offValue)) {
+      const before = merged[key];
+      merged[key] = isPlainRecord(before) && isPlainRecord(value) ? { ...before, ...value } : value;
+    }
+    launch[at + 1] = JSON.stringify(merged);
+    i++;
+  }
+  return { offArgs: off, launch };
+}
+
 /**
  * The arguments of a launch the fence wraps, with the CLI's own sandbox turned
  * off as `declaration` says. Every occurrence of the level option is replaced,
@@ -173,14 +220,15 @@ export type FencedArgs = {
  */
 export function argsUnderFence(args: readonly string[], declaration: NestedSandboxDeclaration | undefined): FencedArgs {
   if (!declaration) return { args: [...args], readOnly: false, levelMissing: false };
-  const out = [...(declaration.offArgs ?? []), ...args];
+  const { offArgs, launch } = mergeJsonOptions(declaration.offArgs ?? [], args);
+  const out = [...offArgs, ...launch];
   const level = declaration.level;
   if (!level) return { args: out, readOnly: false, levelMissing: false };
   const readOnlyLevels = level.readOnly ?? [];
   const prefix = `${level.flag}=`;
   let found = false;
   let readOnly = false;
-  for (let i = (declaration.offArgs ?? []).length; i < out.length; i++) {
+  for (let i = offArgs.length; i < out.length; i++) {
     const arg = out[i] ?? '';
     if (arg === level.flag && i + 1 < out.length) {
       found = true;

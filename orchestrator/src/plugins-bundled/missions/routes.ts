@@ -70,6 +70,16 @@ import { TitleModelBodySchema, effectiveTitleModel, instanceTitleModel, parseTit
 import { apiError } from '../../api-error.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, resolveReplyTo } from '../../reply-to.js';
+import { projectWritesOf } from '../../cross-project-writes.js';
+import { crossProjectWriteGuard } from '../../cross-project-guard.js';
+
+/** What claude's PreToolUse hook sends: the call, as the hook received it. */
+const WriteGuardBodySchema = z.object({
+  mission_id: z.string().min(1).max(200),
+  tool_name: z.string().min(1).max(200),
+  tool_use_id: z.string().min(1).max(200),
+  tool_input: z.unknown().optional(),
+});
 
 const TitleBodySchema = z.object({ title: z.string().max(200).nullable().optional() });
 const PermissionModeBodySchema = z.object({ mode: z.string().trim().min(1).max(40) }).strict();
@@ -618,9 +628,10 @@ export function registerRoutes(
       return;
     }
     const { limit, task_id: taskFilter, before } = query.data;
-    const page = { taskId: taskFilter, before };
     const projectFilter = typeof req.query.project === 'string' ? req.query.project : null;
     const agentFilter = typeof req.query.agent === 'string' ? req.query.agent : null;
+    // A project's list also shows the missions of other projects that wrote into it (TODO #1239).
+    const page = { taskId: taskFilter, before, ...(projectFilter && !agentFilter ? { wroteInto: projectFilter } : {}) };
     // Statuses actually represented by the `missions.status` column. REJECT an
     // unknown value instead of filtering it silently: an empty list is
     // indistinguishable from an idle system, while a 400 explains the problem.
@@ -652,6 +663,7 @@ export function registerRoutes(
     const rows = hasMore ? fetched.slice(0, limit) : fetched;
     const last = rows[rows.length - 1];
     const nextCursor = hasMore && last ? missionListCursor(last) : null;
+    const projectWrites = projectWritesOf(rows.map((m) => m.id));
     timing.mark('db');
     // Group pending permission requests by mission so each card can flag
     // "action required" and deep-link to the earliest unresolved request.
@@ -718,6 +730,8 @@ export function registerRoutes(
         interrupted_reason: fine.interrupted_reason,
         ...dbApi.missionPendingWork(m.id, m.agent_name, m.status),
         event_count: m.event_count,
+        // The other projects this mission wrote into: a badge in either list (TODO #1239).
+        project_writes: projectWrites.get(m.id) ?? [],
         pending_action_at: pa?.created_at ?? null,
         pending_action_id: pa?.id ?? null,
         task_id: m.task_id,
@@ -1757,6 +1771,47 @@ export function registerRoutes(
       res.json(decision);
     } catch (err) {
       res.status(500).json(apiError('permission_request_failed', (err as Error).message, { detail: (err as Error).message }));
+    }
+  });
+
+  // Asked by claude's PreToolUse hook (bin/write-guard-hook.mjs) before every write tool and
+  // shell command (TODO #1239). Auth: a signed-in caller; a mission token only for its own
+  // mission. Answers `none` for a call that writes into no other project, which is nearly all.
+  app.post('/api/permissions/write-guard', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = WriteGuardBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('write_guard_fields_required', 'mission_id, tool_name and tool_use_id are required'));
+      return;
+    }
+    const body = parsed.data;
+    if (req.auth?.kind === 'api-token' && req.auth.missionId && req.auth.missionId !== body.mission_id) {
+      forbidden(req, res, { kind: 'scope', reason: 'mission_id differs from the mission this token belongs to', hint: 'Ask about your own mission only.' });
+      return;
+    }
+    const mission = scopedDb(viewerFromRequest(req)).getMission(body.mission_id);
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    // The person may take their time: the hook holds this socket open until they answer.
+    req.setTimeout(0);
+    res.setTimeout(0);
+    const waiting = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) waiting.abort(); });
+    try {
+      const verdict = await crossProjectWriteGuard({
+        missionId: mission.id,
+        agent: mission.agent_name,
+        toolName: body.tool_name,
+        input: body.tool_input ?? {},
+        toolUseId: body.tool_use_id,
+        signal: waiting.signal,
+      });
+      if (waiting.signal.aborted) return;
+      res.json(verdict);
+    } catch (err) {
+      res.status(500).json(apiError('write_guard_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 

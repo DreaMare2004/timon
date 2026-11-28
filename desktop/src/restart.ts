@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import type { HealthResult } from './health.js';
+import { confirmForeign, type HealthResult } from './health.js';
 import { shellText } from './shell-i18n.js';
 
 export const SETUP_RESTART_CHANNEL = 'timon:restart-after-setup';
@@ -198,9 +198,10 @@ export async function waitWhileBooting(opts: {
   let booting = false;
   let extended = false;
   for (;;) {
-    const health = await opts.probe();
+    // A service still mounting its routes answers 404: checked again before
+    // it counts. A foreign server will not become Timon by waiting.
+    const health = await confirmForeign(await opts.probe(), opts.probe, { clock });
     const waitedMs = clock.now() - start;
-    // A foreign server answering here will not become Timon by waiting.
     if (health.ok) return { health, waitedMs, extended };
     if (waitedMs + interval >= opts.maxMs) return { health, waitedMs, extended };
     if (waitedMs + interval >= opts.baseMs) {

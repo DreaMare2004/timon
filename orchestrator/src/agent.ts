@@ -33,6 +33,7 @@ import {
   restoreAgentBrowserProfiles, revokeAgentBrowserGrants,
 } from './browser-profiles.js';
 import { projectOfTask, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
+import { noteToolCalls, noteToolResults, type WriteScope } from './cross-project-writes.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
@@ -409,6 +410,8 @@ export type RunningAgent = {
   stderrTail?: string;
   /** What the fence of this process applies; null for an unfenced or remote launch. */
   fence?: MissionFenceOutcome | null;
+  /** Where this process may write without a card, and for which projects (`cross-project-writes.ts`). */
+  writeScope?: WriteScope | null;
   /** Fence refusals already recorded for this process, by path (`noteFenceRefusalIn`). */
   fenceRefusals?: Map<string, FenceRefusal>;
   /** A refusal naming no path was already said for this process (`noteFenceSuspicionIn`). */
@@ -2478,6 +2481,12 @@ async function spawnTurn(args: {
     spans: loadSpanState(missionId),
     permissionMode: cfg.permission_mode,
     fence: launched?.fence ?? null,
+    writeScope: {
+      cwd: cfg.cwd ?? null,
+      projects: [...new Set([projectOfTask(missionRow?.task_id ?? null), cfg.project, projectFromCwd(cfg.cwd)]
+        .filter((slug): slug is string => !!slug))],
+      extraDirs: spawnOpts.extraDirs ?? [],
+    },
   };
   running.set(missionId, agent);
   if (!reattach) bus.publish({ kind: 'turn_started', missionId, at: agent.turnSince });
@@ -4439,6 +4448,31 @@ function noteFenceSuspicionIn(agent: RunningAgent, output: string): FenceSuspici
   return suspicion;
 }
 
+/**
+ * Where mission `missionId` may write without a card, and for which projects:
+ * what its live process was launched with, or else what its row and its
+ * agent's config say now. Null for an unknown mission or agent.
+ */
+export function missionWriteScope(missionId: string): WriteScope | null {
+  const live = running.get(missionId)?.writeScope;
+  if (live) return live;
+  const mission = dbApi.getMission(missionId);
+  if (!mission) return null;
+  let cfg: AgentConfig;
+  try {
+    cfg = loadConfig(mission.agent_name);
+  } catch {
+    return null;
+  }
+  const cwd = mission.cwd_override ?? cfg.cwd ?? null;
+  const agentProject = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
+  return {
+    cwd,
+    projects: [...new Set([projectOfTask(mission.task_id), agentProject, projectFromCwd(cwd)].filter((slug): slug is string => !!slug))],
+    extraDirs: missionExtraDirs(mission.agent_name, agentProject),
+  };
+}
+
 export function isRunning(missionId: string): boolean {
   return running.has(missionId);
 }
@@ -6369,6 +6403,17 @@ const sessionPermissionGate: PermissionGate = async (input) => {
   const conversion = conversionMissionById(input.mission_id) !== null;
   const refusal = conversion ? conversionToolCardRefusal(input.tool_name) : null;
   if (refusal) return { behavior: 'deny', message: refusal };
+  // A write into another project's folder is a person's call, never an auto-allow (TODO #1239).
+  if (!conversion) {
+    const { crossProjectWriteGuard } = await import('./cross-project-guard.js');
+    const verdict = await crossProjectWriteGuard({
+      missionId: input.mission_id, agent: input.agent, toolName: input.tool_name, input: input.input,
+      toolUseId: input.tool_use_id, ...(input.signal ? { signal: input.signal } : {}),
+      ...(input.retireAtOnce ? { retireAtOnce: true } : {}),
+    });
+    if (verdict.decision === 'allow') return { behavior: 'allow' };
+    if (verdict.decision === 'deny') return { behavior: 'deny', message: verdict.message };
+  }
   const owner = mission?.owner_user_id ? dbApi.getUserById(mission.owner_user_id) : undefined;
   if (!conversion && owner?.status === 'active' && developerAutoAllows(owner, input.tool_name)) {
     dbApi.insertEvent(input.mission_id, 'permission_dev_allowed', {
@@ -6670,6 +6715,9 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // to fail it — `recordSpans` swallows everything (§12.1).
   recordSpans(agent.backend, agent.spans, stored === payload ? ev : { type, payload: stored }, row.id);
   if (type === 'assistant') journalDirectSkillReads(agent.missionId, payload);
+  // A write into another project's folder is recorded once its result says it went through (TODO #1239).
+  if (type === 'assistant') noteToolCalls(agent.missionId, agent.writeScope ?? null, payload);
+  else if (type === 'user') noteToolResults(agent.missionId, payload);
   // A path the fence refused, in what a tool printed: the turn goes on, but the thread names the fence
   // right after the output that met it, instead of only when a turn bounces (TODO #1167). Outside a
   // turn a tool output is history, not something this process just met.
