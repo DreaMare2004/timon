@@ -15,11 +15,14 @@
  *  - a V8 heap ceiling (`--max-old-space-size` through NODE_OPTIONS, which
  *    every per-file child of `node --test` inherits): a leak dies on its own
  *    with "heap out of memory" instead of eating the machine;
- *  - `--test-timeout` per test, and per FILE: with per-file process isolation
- *    (the default) a file is a test to the runner, which kills its process
- *    when it overruns. So this already stops a synchronous loop, and the 2
- *    minutes are the budget of a whole file, from the start of its process: a
- *    file too long for them under load is to split (TODO #657);
+ *  - `--test-timeout` per test, and the same budget per FILE, from the start
+ *    of its process: a file too long for it under load is to split (TODO
+ *    #657). Node 22's runner held the per-file part itself (with per-file
+ *    process isolation, the default, a file is a test to it); Node 24's
+ *    applies the timeout to each test only. So the file's own process holds
+ *    it (TIMON_TEST_FILE_TIMEOUT_MS, read by test-rss-preload.mjs) from a
+ *    worker thread, which kills that process even while a synchronous loop
+ *    holds its main thread (TODO #1236);
  *  - a wall-clock limit on the whole run AND an inactivity limit (no output
  *    at all), both killing the entire process tree. They cover what the
  *    runner's own timeout does not: the runner itself stuck, a process a
@@ -102,6 +105,18 @@ export function treeRss(dir) {
     if (Number.isFinite(bytes)) sum += bytes;
   }
   return sum;
+}
+
+/** The per-test budget the runner will apply: an explicit `--test-timeout=`
+ *  among the flags wins, as it does on the runner's command line (it comes
+ *  after ours). The file deadline follows it, so the two never disagree. */
+export function testTimeoutOf(flags, fallback) {
+  let ms = fallback;
+  for (const f of flags) {
+    const m = /^--test-timeout=(\d+)$/.exec(f);
+    if (m && Number(m[1]) > 0) ms = Number(m[1]);
+  }
+  return ms;
 }
 
 function readConfig(cwd) {
@@ -253,7 +268,7 @@ function main() {
   const explicit = files.length > 0;
 
   const heapMb = envInt('TIMON_TEST_MAX_OLD_SPACE_MB', 4096);
-  const testTimeoutMs = envInt('TIMON_TEST_TIMEOUT_MS', 2 * MIN);
+  const testTimeoutMs = testTimeoutOf(flags, envInt('TIMON_TEST_TIMEOUT_MS', 2 * MIN));
   // One file has no business running for 10 minutes; the whole suite gets more.
   const totalMs = envInt('TIMON_TEST_TOTAL_TIMEOUT_MS', explicit ? 10 * MIN : 30 * MIN);
   const idleMs = envInt('TIMON_TEST_IDLE_TIMEOUT_MS', 5 * MIN);
@@ -281,6 +296,7 @@ function main() {
     NODE_OPTIONS: withRssPreload(withHeapCeiling(process.env.NODE_OPTIONS, heapMb), pathToFileURL(RSS_PRELOAD).href),
     TIMON_TEST_RSS_DIR: rssDir,
     TIMON_TEST_MAX_RSS_MB: String(rssMb),
+    TIMON_TEST_FILE_TIMEOUT_MS: String(testTimeoutMs),
   };
   // Set by a parent `node --test`: the child would then speak the runner's
   // internal protocol instead of running its own suite.
@@ -394,7 +410,7 @@ function main() {
     }
     if (timedOut) {
       process.stderr.write(
-        `\n[run-tests] A test overran the ${Math.round(testTimeoutMs / 1000)} s per-test limit (TIMON_TEST_TIMEOUT_MS). `
+        `\n[run-tests] A test or a test file overran the ${Math.round(testTimeoutMs / 1000)} s limit (TIMON_TEST_TIMEOUT_MS). `
         + 'An infinite loop or a promise that never settles is a bug to fix, not something to rerun.\n',
       );
     }
