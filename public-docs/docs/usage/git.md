@@ -24,7 +24,7 @@ If you arranged the former single **Git** card, the stack takes its place and it
 
 ## Branches
 
-**Branches** and **Publish** open on one line: the current branch (or **detached HEAD**), the number of uncommitted changes, where the branch stands against its remote (*N to push*, *not published*, *no remote*, *up to date*, or *count unknown*) and **Refresh**. An agent without a project has no repository to show.
+**Branches** and **Publish** open on one line: the current branch (or **detached HEAD**), the number of uncommitted changes, where the branch stands against its remote (*N to push*, *not published*, *no remote*, *up to date*, or *count unknown*) and **Refresh**. An agent without a project has no repository to show. A project folder that is not a Git repository yet is shown as such, not as an error, and the branch beside the message box only appears when the agent's folder is a repository.
 
 Below it, **Branches** lists the working tree (files changed since the last commit), then the local branches. Click a branch to switch the project to it; with uncommitted changes, Timon asks first. A branch checked out in another worktree carries **worktree** and cannot be switched to from here. **local only** marks a branch that was never pushed: its commits only exist on this disk.
 

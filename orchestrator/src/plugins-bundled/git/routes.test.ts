@@ -224,7 +224,7 @@ test('well-formed requests still reach git', async () => {
   assert.equal((await fetch(`${base}/api/git/status?slug=gitproj`, { headers: auth })).status, 200);
   const agent = await fetch(`${base}/api/agents/nobody/git`, { headers: auth });
   assert.equal(agent.status, 200);
-  assert.deepEqual(await agent.json(), { branch: null, dirty: false, worktree: null, added: 0, removed: 0 });
+  assert.deepEqual(await agent.json(), { repo: false, branch: null, dirty: false, worktree: null, added: 0, removed: 0 });
   // With its project, the answer says whether the agent's folder is that repository.
   mkdirSync(agentDir('gitagent'), { recursive: true });
   writeFileSync(agentConfig('gitagent'), JSON.stringify({ name: 'gitagent', cwd: work }));
