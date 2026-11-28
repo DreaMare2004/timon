@@ -72,11 +72,15 @@ async function attach(wsUrl) {
 // The page the agent browses: a button that changes the title.
 const page = createServer((_req, res) => {
   res.setHeader("content-type", "text/html; charset=utf-8");
-  res.end(`<!doctype html><title>Fixture</title><h1>Hello agent</h1><button id=b onclick="document.title='clicked'">Press me</button>`);
+  res.end(`<!doctype html><title>Fixture</title><h1>Hello agent</h1><input id=i aria-label="Your name"><button id=b onclick="document.title='clicked:'+document.getElementById('i').value">Press me</button>`);
 });
 await new Promise((r) => page.listen(0, "127.0.0.1", r));
 cleanups.push(async () => page.close());
 const site = `http://127.0.0.1:${page.address().port}`;
+// The same server under a host name the extension holds NO host permission for (host_permissions is the loopback only):
+// Chrome resolves it to 127.0.0.1 through --host-resolver-rules. This is what a real website looks like to the extension.
+const foreignHost = "wiki.example.test";
+const foreign = `http://${foreignHost}:${page.address().port}`;
 
 const home = mkdtempSync(join(tmpdir(), "timon-mcp-e2e-home-"));
 const profile = mkdtempSync(join(tmpdir(), "timon-mcp-e2e-profile-"));
@@ -84,7 +88,7 @@ cleanups.push(async () => { for (const d of [home, profile]) rmSync(d, { recursi
 const port = 9222 + Math.floor(Math.random() * 500);
 const cdp = `http://127.0.0.1:${port}`;
 const chromeFlags = [
-  `--remote-debugging-port=${port}`, `--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
+  `--host-resolver-rules=MAP ${foreignHost} 127.0.0.1`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
   "--no-first-run", "--no-default-browser-check", "--headless=new", ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
 ];
 
@@ -202,6 +206,35 @@ try {
   r = await tool("tabs_context");
   check(/No open tab/.test(r.text), `after tabs_close: ${r.text}`);
   step("tabs_close closes the tab");
+
+  // 2b. A site the extension has NO host permission for (a real website): reading and acting go through the debugger,
+  // and navigate opens the agent's window by itself, with no tabs_create before.
+  check(!(await sw.eval("chrome.permissions.contains({ origins: ['http://wiki.example.test/*'] })")), "the foreign host must not be covered by a host permission");
+  r = await tool("navigate", { url: `${foreign}/wiki` });
+  check(!r.error && new RegExp(`^Loaded: Fixture — ${foreign.replace(/[.]/g, "\\.")}/wiki`).test(r.text), `navigate with no tab: ${r.text}`);
+  const groups2 = await sw.eval("chrome.tabGroups.query({}).then((g) => g.map((x) => x.title))");
+  check(groups2.join() === "Timon · e2e-agent", `tab group after navigate: ${groups2}`);
+  step("navigate with no tab yet opens the agent's window and group by itself");
+  r = await tool("get_page_text");
+  check(!r.error && /Hello agent/.test(r.text), `get_page_text on a foreign host: ${r.text}`);
+  r = await tool("read_page");
+  check(!r.error && /button "Press me"/.test(r.text), `read_page on a foreign host: ${r.text}`);
+  r = await tool("find", { query: "Your name" });
+  const field = /ref_\d+/.exec(r.text)?.[0];
+  check(field, `find on a foreign host: ${r.text}`);
+  r = await tool("form_input", { ref: field, value: "Ada" });
+  check(!r.error, `form_input on a foreign host: ${r.text}`);
+  r = await tool("find", { query: "Press me" });
+  r = await tool("computer", { action: "left_click", ref: /ref_\d+/.exec(r.text)?.[0] });
+  check(!r.error, `click on a foreign host: ${r.text}`);
+  r = await tool("get_page_text");
+  check(/^clicked:Ada/.test(r.text), `form_input then click must reach the page: ${r.text.slice(0, 80)}`);
+  r = await tool("computer", { action: "screenshot" });
+  check(!r.error && /\[image\]/.test(r.text), `screenshot on a foreign host: ${r.text}`);
+  step("get_page_text, read_page, find, form_input, a click and a screenshot work on a site with no host permission");
+  r = await tool("tabs_context");
+  r = await tool("tabs_close", { tabId: Number(/tabId=(\d+)/.exec(r.text)[1]) });
+  check(!r.error, `tabs_close: ${r.text}`);
 
   // 3. A blocked site is refused, the agent is told.
   await sw.eval("chrome.storage.local.set({ 'timon.agents.blocked': { '127.0.0.1': { agent: 'user', at: 'x' } } })");

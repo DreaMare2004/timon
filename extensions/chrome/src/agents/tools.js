@@ -13,14 +13,12 @@ const text = (value) => [{ type: 'text', text: value }];
  * `cdp` agents/cdp.js. The result of a tool is the `content` array an MCP tool returns.
  */
 export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  const { tabs: tabsApi, scripting } = chromeApi;
+  const { tabs: tabsApi } = chromeApi;
   const scales = new Map(); // tabId -> screenshot pixels per CSS pixel
   tabsApi.onRemoved?.addListener((tabId) => scales.delete(tabId));
 
-  async function inPage(tab, func, ...args) {
-    const [result] = await scripting.executeScript({ target: { tabId: tab.id }, func, args });
-    return result?.result;
-  }
+  // Over the debugger, never chrome.scripting: that needs a host permission for the site, which the extension does not hold.
+  const inPage = (tab, func, ...args) => cdp.inPage(tab.id, func, ...args);
 
   function waitForLoad(tabId, timeout = 30_000) {
     return new Promise((resolve) => {
@@ -98,6 +96,15 @@ export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sl
     },
 
     async navigate(agent, { tabId, url }) {
+      // No tab yet (and none named): the agent's first page opens its window, as in Timon in Chrome.
+      if (tabId === undefined && url && url !== 'back' && url !== 'forward' && !(await sessions.live(agent)).tabs.length) {
+        await access.check(agent, url);
+        const created = await sessions.create(agent, url);
+        await waitForLoad(created.id);
+        const fresh = await tabsApi.get(created.id);
+        await access.check(agent, fresh.url); // a redirect must be allowed too
+        return text(`Loaded: ${fresh.title || ''} — ${fresh.url}`);
+      }
       const tab = await sessions.resolve(agent, tabId);
       if (url === 'back' || url === 'forward') {
         await access.check(agent, tab.url);

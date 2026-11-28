@@ -37,7 +37,8 @@ annotated picture use (`tabs.captureVisibleTab`, once, when the person sends). W
 are sent with no picture.
 
 ## `scripting`
-Runs one function at a time, in the tab, on the person's click (never in the background, except where said):
+Runs one function at a time, in the tab, on the person's click (never in the background, except where said). Autonomous agents
+do **not** use it: they read pages through `debugger`, which needs no host permission (see below).
 
 | Function | When | What it does |
 |---|---|---|
@@ -75,6 +76,12 @@ never the person's others; never typing in a password field; blocked sites and t
 `javascript_exec` has its own switch, off by default, and runs in an isolated world (it sees the page's DOM, not its scripts,
 and the page cannot see it). It is NOT stopped at password fields, which is why it is off by default. Attached on demand,
 detached after 30 s without a command.
+
+It is also how an autonomous agent **reads** a page (`get_page_text`, `read_page`, `find`, `form_input`, the position of an element
+for a click): the extension's own page functions (`src/agents/page-scripts.js`) run in the same isolated world, through
+`Runtime.evaluate`. That is deliberate. `chrome.scripting` would need a host permission for each site, and the extension holds
+none beyond the loopback daemon and never asks for `<all_urls>`; the debugger needs none, and is limited by the same rules (the
+agent's own tabs, blocked sites, per-site approval, pause, no password field).
 
 ## `background`
 Keeps Chrome running in the background (and with it this extension) after its last window is closed. Without it, on macOS
