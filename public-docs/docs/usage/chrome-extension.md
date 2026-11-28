@@ -128,6 +128,23 @@ When a watch fires you get a notification in Timon, and a Chrome notification fr
 
 The list shows each watch with its condition, frequency, last reading and any error, and lets you pause or resume it, check it now (watches read by Timon) or delete it. You can hold 20 watches. Timon keeps a short excerpt of each reading for the history, never the page.
 
+## Show Timon once
+
+Do a journey on the web one time, and an agent can repeat it for you. Select **Show Timon once** on the home screen, open the page where the journey starts, then select **Start showing** (Chrome asks you to allow that site) and do the journey in your tab as you normally would.
+
+The panel writes down each step as you go:
+
+- going to a page, clicking (a button, a link, a choice in a list), typing, pressing Enter, Tab or Esc, and scrolling;
+- each element is described the way a person would (its role and its visible name, like "button Sign in") and by an address that survives a page being reloaded, so the agent can find it again even when the page changes a little.
+
+**Passwords and payment details are never read.** The panel does not read what you type in a password, card number, IBAN or one-time-code field: the step becomes a value that Timon asks you for every time, and nothing about it leaves your tab.
+
+Select **Stop recording** to review the steps. You can rename a step, delete one, add a wait, and turn any typed text into a value Timon asks you for each time (an account name, an order number). Then give the journey a name, pick the agent that should learn it, and select **Save as a skill**. Timon writes the journey into a skill, in readable steps with instructions to replay it, and attaches it to that agent. You can read and edit it from the Skills page of the app (its name starts with `chrome-`). Saving needs an account that may manage skills and agents.
+
+**Replay.** The steps are a guide, not a script: the agent works in a tab you lend it, looks at the page, and adapts when a button moved or a page is different. When something no longer makes sense (a login wall, a missing element) it tells you and asks. It never types a password or payment detail itself, each site still asks for your approval the first time, and you can stop the lending at any time. **Replay it now** opens a conversation with the tab already lent; send the message and the agent starts.
+
+**Make it a routine.** Tick **Also make it a routine** to be reminded on a schedule (every day, every weekday or every week, at a time you choose). At that time Timon notifies you; select the notification and the extension opens the journey's first page and asks you to lend it. A routine never runs on its own: a replay needs a tab that only you can lend. It is an ordinary schedule in Timon, which you can see and switch off from the app, and it needs an account that may manage schedules.
+
 ## Security and privacy
 
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.

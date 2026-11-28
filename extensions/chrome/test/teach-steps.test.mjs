@@ -57,7 +57,7 @@ test('a typed value can be turned into a variable and back; names stay valid and
   steps = setVariable(steps, a, false);
   assert.ok(!('variable' in steps[0]));
   assert.equal(steps[0].value, 'me@example.com');
-  assert.equal(variableName('Numéro de carte'), 'numero_de_carte');
+  assert.equal(variableName('Numéro de carte'), 'numero_de_carte'); // french-ok: accents are what the test is about
   assert.equal(variableName('123'), 'value');
 });
 
