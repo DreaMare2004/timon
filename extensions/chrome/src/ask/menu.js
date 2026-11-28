@@ -8,12 +8,15 @@ import { drawLasso } from './lasso.js';
 
 export const MENU_ASK = 'timon-ask';
 export const MENU_ZONE = 'timon-capture-zone';
+// Handled by the background script (task form); created here because removeAll above would otherwise erase it.
+export const MENU_TASK = 'timon-create-task';
 const CONTEXTS = ['selection', 'link', 'image'];
 
 export function createMenus(c = chrome) {
   c.contextMenus.removeAll(() => {
     c.contextMenus.create({ id: MENU_ASK, title: c.i18n.getMessage('menuAsk'), contexts: CONTEXTS });
     c.contextMenus.create({ id: MENU_ZONE, title: c.i18n.getMessage('menuCaptureZone'), contexts: ['page', ...CONTEXTS] });
+    c.contextMenus.create({ id: MENU_TASK, title: c.i18n.getMessage('taskMenu'), contexts: ['page', 'selection'] });
   });
 }
 

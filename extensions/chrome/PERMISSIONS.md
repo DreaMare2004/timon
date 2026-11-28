@@ -66,7 +66,12 @@ A download started right after an agent's action is paused and always asked abou
 by the person's answer. Without it a lent tab could start a download unnoticed.
 
 ## `contextMenus`
-Adds the two items of the right-click menu: "Ask Timon" (on a selection, a link or an image) and "Capture an area
-for Timon". A click is the person's action: it lets the panel open and grants `activeTab` for that page, which is
+Adds the items of the right-click menu: "Ask Timon" (on a selection, a link or an image) and "Capture an area
+for Timon", and "Create a Timon task from this page". A click is the person's action: it lets the panel open and grants `activeTab` for that page, which is
 what the capture of the zone uses (`chrome.tabs.captureVisibleTab`, cropped on the person's own rectangle). Without
 it there is no context menu; the panel, the attach button and the bubble still work.
+
+The task entry appears on a page and on a selection. Choosing it
+reads that page's address, title and selection (and a picture of the visible tab, through `activeTab`, which the
+click grants) and opens the side panel on the task form; nothing is sent until the person presses the button there.
+Without it the form is still reached from the panel itself.

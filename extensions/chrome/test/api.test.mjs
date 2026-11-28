@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { errorLabel, failureReasons, listAgents, groupAgents, listConversations, getHistory, sendMessage, streamMission, pair, ping, ApiError } from '../src/api.js';
+import { errorLabel, failureReasons, listAgents, groupAgents, listConversations, getHistory, sendMessage, createTask, getTask, listProjects, streamMission, pair, ping, ApiError } from '../src/api.js';
 
 const conn = { baseUrl: 'http://127.0.0.1:3000', token: 't'.repeat(20) };
 const withFetch = async (impl, fn) => {
@@ -198,4 +198,29 @@ test('messages: a captured zone travels as `image`, and only when there is one',
   });
   assert.deepEqual(bodies[0].image, { media_type: 'image/png', data: 'iVBORw0KGgo=' });
   assert.equal('image' in bodies[1], false);
+});
+
+test('createTask posts the form to /tasks and reads what was made', async () => {
+  const seen = [];
+  const made = await withFetch(async (url, init) => { seen.push({ url, init }); return new Response(JSON.stringify({ kind: 'task', id: 'abc', status: 'PENDING', screenshot: true, app_path: '/kanban' }), { status: 201 }); },
+    () => createTask(conn, { project: 'p', title: 'T', type: 'code', ideaOnly: false, page: { url: 'https://example.com/' }, screenshot: 'AAAA' }));
+  assert.deepEqual(made, { kind: 'task', id: 'abc', status: 'PENDING', screenshot: true, appPath: '/kanban' });
+  assert.equal(seen[0].url, 'http://127.0.0.1:3000/api/chrome-extension/tasks');
+  assert.equal(seen[0].init.method, 'POST');
+  assert.equal(seen[0].init.headers.authorization, `Bearer ${conn.token}`);
+  assert.deepEqual(JSON.parse(seen[0].init.body), { project: 'p', title: 'T', type: 'code', idea_only: false, page: { url: 'https://example.com/' }, screenshot: 'AAAA' });
+});
+
+test('createTask: a refusal keeps its status, an answer without an id is an error', async () => {
+  await assert.rejects(withFetch(json(403, { error: 'forbidden', code: 'permission_denied' }), () => createTask(conn, { project: 'p', title: 'T' })), (e) => e.kind === 'http' && e.status === 403);
+  await assert.rejects(withFetch(json(201, {}), () => createTask(conn, { project: 'p', title: 'T' })), ApiError);
+});
+
+test('getTask: the status of a task, null once it is gone', async () => {
+  assert.equal((await withFetch(json(200, { id: 'abc', status: 'DONE' }), () => getTask(conn, 'abc'))).status, 'DONE');
+  assert.equal(await withFetch(json(404, { error: 'task_not_found' }), () => getTask(conn, 'abc')), null);
+});
+
+test('listProjects keeps the projects that have a slug', async () => {
+  assert.deepEqual(await withFetch(json(200, { projects: [{ slug: 'a', name: 'A' }, { name: 'no slug' }, null] }), () => listProjects(conn)), [{ slug: 'a', name: 'A' }]);
 });

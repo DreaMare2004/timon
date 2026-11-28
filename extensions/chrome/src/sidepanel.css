@@ -367,3 +367,17 @@ select:focus-visible { outline: 2px solid hsl(var(--ring) / .7); outline-offset:
 .opt-label { font-weight: 550; }
 .opt-desc { font-size: 12px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
 .ask-text { width: 100%; min-height: 34px; padding: 0 12px; border-radius: 12px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+/* ---- create a task from the page ---- */
+select { width: 100%; background: hsl(var(--card)); color: hsl(var(--foreground)); border: 0; border-radius: 12px; padding: 9px 12px; }
+select:focus-visible { outline: 2px solid hsl(var(--ring) / .7); outline-offset: 0; }
+select:disabled { opacity: .55; }
+.task-form { padding-bottom: 8px; }
+.task-form .hint, .task-done .hint { color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 450; }
+.task-form label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.task-form label.check input { width: auto; flex: none; accent-color: hsl(var(--primary)); }
+.task-form .shot { width: 100%; max-height: 150px; object-fit: cover; object-position: top; border-radius: 12px; background: hsl(var(--card)); }
+.task-done { display: grid; gap: 14px; align-content: start; padding: 8px 4px; }
+.task-done .empty { padding: 12px 0 0; }
+.task-done .hint { text-align: center; }
+.task-done .actions { display: flex; justify-content: center; gap: 8px; }
+.task-done a.btn { text-decoration: none; }

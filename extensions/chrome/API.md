@@ -74,6 +74,8 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `GET /api/chrome-extension/stream?mission=<id>` | Server-Sent Events of ONE conversation. |
 | `GET /api/chrome-extension/voice` | `{ tts: boolean }` — whether this installation has a local speech service. The panel shows its listen buttons only when it is `true`. |
 | `POST /api/chrome-extension/tts` | `{ text }` (1 to 1000 characters, nothing else allowed) → `audio/wav`, spoken by the local piper service with the same default voice as the web app (no per-agent voice exists yet). `400` invalid body, `503 tts_unavailable` (no service, or it is down), `502 tts_failed`. Nothing leaves the machine. |
+| `POST /api/chrome-extension/tasks` | A task, or an idea of the notebook, from a page (see below). |
+| `GET /api/chrome-extension/tasks?id=<uuid>` | `{ id, title, status, project, agent }` — the status of a task the account can see; 404 `task_not_found` otherwise. |
 | `POST /api/chrome-extension/tabs/presence` | The tabs the person lent to a conversation (see "Lending a tab"). |
 | `POST /api/chrome-extension/tabs/result` | The answer to a lend command. |
 | `GET\|POST /api/chrome-extension/watches`, `PATCH\|DELETE …/watches/:id`, `POST …/watches/:id/{check,reading,ack}`, `GET …/watches/:id/history` | Page watches (see "Watching a page"). |
@@ -132,6 +134,26 @@ comes back through `stream` like any reply and is validated in the panel against
 ids dropped, option values matched, types, formats and lengths checked) before anything touches the page. The
 daemon needs no dedicated route and holds no form data; the message is capped like any other (20000 characters:
 a larger form is refused in the panel).
+### `POST /api/chrome-extension/tasks`
+
+```json
+{ "project": "timon", "title": "Crash on save", "note": "seen on the preview", "type": "research",
+  "idea_only": false, "page": { "url": "https://…", "title": "…", "selection": "…" }, "screenshot": "<base64 PNG>" }
+```
+
+- Strict body (zod): `project` (an existing slug) and `title` (≤ 200) are required; `type` is `code`, `research`
+  (default) or `chore`; `note` ≤ 4 000 characters; `page.selection` ≤ 20 000; `screenshot` is base64 without a `data:` prefix.
+- The person's own right to write the Kanban (`kanban:write`) decides: 403 without it, for a task and for an idea. The
+  extension token adds no authority.
+- A task goes through the same function as `POST /api/tasks` (every guard there holds), for the agent that holds the
+  role of `type` in the project. The description is the note, then the page's address and title, then the selection
+  fenced as quoted, untrusted data. With `idea_only: true` an idea is written in the project's TO DO notebook instead and
+  nothing is dispatched.
+- `201 { kind: "task"|"idea", id, status, title, project, type, screenshot, app_path }`. `screenshot` says whether the
+  picture was attached (it is refused without undoing the task when the attachment store refuses it). `app_path` is a path
+  of the Timon app (`/kanban`) to open at the daemon's address.
+- `400` invalid body, `404 project_not_found`, `409 no_agent_for_project`; the Kanban's own refusals keep their status.
+  The creation is audited (`chrome_extension.task`).
 
 ### `GET /api/chrome-extension/stream?mission=<id>`
 
@@ -194,6 +216,7 @@ new question work with the panel closed.
 | `stream` | `GET /api/missions/:id/stream` |
 | `control` | `GET /api/missions`, `GET /api/tasks`, `GET /api/notifications` (the person's own) |
 | `pending`, `pending/:id/answer` | `GET /api/permissions` + `POST /api/permissions/:id/resolve`, `POST /api/terminal/web/proposals/:id/resolve` |
+| `tasks` | `POST /api/tasks` (or `POST /api/project-todo` with `idea_only`), `GET /api/tasks/:id` |
 
 ## Lending a tab
 

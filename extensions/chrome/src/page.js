@@ -73,6 +73,29 @@ export function buildPageContext(raw, maxBytes = PAGE_MAX_BYTES) {
   };
 }
 
+/** The daemon refuses a selection above this many characters (`SELECTION_MAX`). */
+export const TASK_SELECTION_MAX = 20_000;
+
+/**
+ * The page of a task, from what readPage() returned: the address, the title and the selection only. Unlike
+ * an attached page, the text of the whole page is never sent: a task carries what the person pointed at.
+ */
+export function buildTaskPage(raw) {
+  if (typeof raw?.url !== 'string' || !raw.url) return null;
+  const selection = typeof raw.selection === 'string' ? raw.selection.trim() : '';
+  return {
+    url: cleanUrl(raw.url),
+    title: String(raw.title ?? '').slice(0, TITLE_MAX),
+    ...(selection ? { selection: selection.slice(0, TASK_SELECTION_MAX) } : {}),
+  };
+}
+
+/** The base64 of a `data:` URL (what the daemon takes), or null when it is not one. */
+export function base64OfDataUrl(dataUrl) {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof dataUrl === 'string' ? dataUrl : '');
+  return m ? m[1] : null;
+}
+
 /** The domain shown on the preview chip. */
 export function domainOf(url) {
   try {

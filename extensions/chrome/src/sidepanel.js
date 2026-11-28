@@ -13,6 +13,8 @@ import { renderWatches } from './views/watch.js';
 import { openPending } from './views/ask.js';
 import { loadPending, PENDING_KEY } from './ask/store.js';
 import { renderControl } from './views/control.js';
+import { renderTask } from './views/task.js';
+import { PENDING_KEY as TASK_PENDING_KEY } from './task-form.js';
 
 register('pairing', renderSetup);
 register('home', renderHome);
@@ -21,6 +23,7 @@ register('settings', renderSettings);
 register('ask-settings', renderAskSettings);
 register('watches', renderWatches);
 register('control', renderControl);
+register('task', renderTask);
 
 window.addEventListener('pagehide', endLend);
 // The service worker knows when the panel is open: it sends no notification to someone who is looking.
@@ -41,6 +44,8 @@ async function start() {
     chrome.storage.session.remove(OPEN_CONTROL_KEY).catch(() => {});
     return go('control');
   }
+  // The context menu opened the panel on a page: the task form first.
+  if ((await chrome.storage.session.get(TASK_PENDING_KEY).catch(() => ({})))[TASK_PENDING_KEY]) return go('task');
   // Back to the conversation that was open when the panel closed.
   const last = (await chrome.storage.session.get(LAST_KEY).catch(() => ({})))[LAST_KEY];
   if (last?.agent && last?.id) {
@@ -72,6 +77,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // A pairing received from the web app while the panel is open.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[CONNECTION_KEY]?.newValue && !state.conn) start();
+});
+
+// The context menu, with the panel already open.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && changes[TASK_PENDING_KEY]?.newValue && state.conn) go('task');
 });
 
 start();

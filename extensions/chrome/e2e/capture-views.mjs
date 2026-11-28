@@ -144,6 +144,13 @@ const FIXTURE = `(() => {
       if (scn.command) frames.push({ event: 'client-browser-command', data: { id: 'cmd1', tab: window.__lentTab, action: 'scroll', args: {}, deadline: Date.now() + 600000 } });
       return sse(frames, true);
     }
+    if (path === '/tasks' && init?.method === 'POST') {
+      if (scn.taskRefused) return json({ error: 'forbidden', code: 'permission_denied' }, 403);
+      const sent = JSON.parse(init.body);
+      window.__taskBody = sent;
+      return json({ kind: sent.idea_only ? 'idea' : 'task', id: 'task-1', status: 'PENDING', screenshot: !!sent.screenshot, app_path: '/kanban' }, 201);
+    }
+    if (path.startsWith('/tasks?')) return json({ id: 'task-1', title: 'x', status: 'IN_PROGRESS', project: 'timon', agent: 'Coder' });
     if (path.startsWith('/tabs/')) return json({ ok: true });
     return json({}, 404);
   };
@@ -320,6 +327,64 @@ try {
     await sleep(700);
     await both(v.panel, name);
     await close(v.target);
+  }
+
+  // 9. a task from the page: the form (a page with a selection, a picture), the result, an idea only, a refusal
+  {
+    const issuePage = createServer((_req, res) => {
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      res.end("<!doctype html><title>Crash on save · Issue 7 · acme/timon</title><body style='font:20px sans-serif;padding:24px'><h1>Crash on save</h1><p id=s>Saving a draft twice in a row throws a TypeError.</p>");
+    });
+    await new Promise((r) => issuePage.listen(0, "127.0.0.1", r));
+    cleanups.push(async () => issuePage.close());
+    const issueUrl = `http://127.0.0.1:${issuePage.address().port}/acme/timon/issues/7`;
+    const withIssue = async (scenario, fn) => {
+      const v2 = await open(scenario);
+      await until("the home", () => v2.panel.eval("!!document.querySelector('#new-task')"));
+      const tab = await openTab(issueUrl);
+      await until("the page", async () => (await targets()).some((t) => t.id === tab.id && t.title.startsWith("Crash on save")));
+      const page = await attach(tab.webSocketDebuggerUrl);
+      await page.eval("const r = document.createRange(); r.selectNodeContents(document.getElementById('s')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r)");
+      try { await fn(v2, page); } finally { await close(v2.target); await close(tab); }
+    };
+    // The context menu's path: what it read on the click (address, selection, a picture) is left for the panel, which is
+    // already open and switches to the form by itself. (The panel's own click cannot take the picture: only the toolbar
+    // or the menu click grants activeTab, which this harness cannot press.)
+    await withIssue({}, async (v2, page) => {
+      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+      const read = { page: { url: issueUrl, title: "Crash on save · Issue 7 · acme/timon", selection: "Saving a draft twice in a row throws a TypeError." }, screenshot: data };
+      await v2.panel.eval(`chrome.storage.session.set({ 'timon.pendingTask': ${JSON.stringify(read)} })`);
+      await until("the form", () => v2.panel.eval("!!document.querySelector('#task-shot') && document.querySelector('#task-title').value !== ''"));
+      await v2.panel.send("Page.bringToFront");
+      await sleep(300);
+      await both(v2.panel, "19-task-form");
+      await v2.panel.eval("const n = document.querySelector('#task-note'); n.value = 'Seen on the preview site, right after the second save.'; document.querySelector('#task-type').value = 'code'");
+      await v2.panel.eval("document.querySelector('form.task-form').requestSubmit()");
+      await until("the result", () => v2.panel.eval("!!document.querySelector('.task-done')"));
+      await sleep(300);
+      await both(v2.panel, "20-task-created");
+      const sent = await v2.panel.eval("window.__taskBody");
+      if (sent.project !== "timon" || sent.type !== "code" || !sent.page?.selection?.includes("TypeError") || !sent.screenshot) throw new Error(`unexpected task body: ${JSON.stringify(sent).slice(0, 300)}`);
+    });
+    await withIssue({}, async (v2) => {
+      await v2.panel.eval("document.querySelector('#new-task').click()");
+      await until("the form", () => v2.panel.eval("!!document.querySelector('#task-idea')"));
+      await v2.panel.send("Page.bringToFront");
+      await v2.panel.eval("const c = document.querySelector('#task-idea'); c.checked = true; c.dispatchEvent(new Event('change'))");
+      await v2.panel.eval("document.querySelector('form.task-form').requestSubmit()");
+      await until("the result", () => v2.panel.eval("!!document.querySelector('.task-done')"));
+      await sleep(300);
+      await both(v2.panel, "21-task-idea-kept");
+    });
+    await withIssue({ taskRefused: true }, async (v2) => {
+      await v2.panel.eval("document.querySelector('#new-task').click()");
+      await until("the form", () => v2.panel.eval("!!document.querySelector('#task-title')"));
+      await v2.panel.send("Page.bringToFront");
+      await v2.panel.eval("document.querySelector('form.task-form').requestSubmit()");
+      await until("the error", () => v2.panel.eval("!document.querySelector('.task-form .notice.error').hidden"));
+      await sleep(200);
+      await both(v2.panel, "22-task-refused");
+    });
   }
 
   console.log(`captured into ${out} (${label}, ${width}px)`);

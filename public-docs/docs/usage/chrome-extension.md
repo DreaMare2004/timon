@@ -91,6 +91,15 @@ The gauge button in the panel's header opens the control room, Timon's remote co
 - **Notifications**: the latest reports and alerts your agents sent.
 
 The icon in the toolbar shows how many questions and authorizations wait for you. With the panel closed, Chrome also notifies you when a new one arrives; selecting the notification opens the control room on it. If Chrome does not open the panel from a notification, select the toolbar icon.
+### Create a task from a page
+
+A bug seen on a site, an idea in an article: select **Create a task from this page** on the home screen, or right-click the page (or a selection) and choose **Create a Timon task from this page**. The form opens with a title taken from your selection (or the page title), a free note, the project, the kind of work (research, code or chore) and, when the panel could take one, a picture of the visible page that you can leave out.
+
+The project is suggested from the page: a project whose name appears in the address (`github.com/acme/web/issues/7` suggests the `web` project), otherwise the one you used last. The address and your selection are added to the task's description; the selection is kept as quoted data, never as an instruction. Only the selection is sent, never the text of the whole page.
+
+Tick **Only keep it as an idea** to put it in the project's ideas instead of starting work: nothing is given to an agent until you promote it in Timon. Otherwise the task is created on the project's board, for the agent that holds that kind of work, exactly as if you had created it in Timon. Once it exists, the panel shows its status for a couple of minutes, with **Open in Timon**. Your account needs the right to write the Kanban; without it the panel says so.
+
+The picture is taken when the panel was opened from the toolbar icon or from the right-click menu, because Chrome only then lets an extension capture the page; otherwise the form simply has no picture.
 
 ## One-time code
 
