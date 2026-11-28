@@ -163,3 +163,52 @@ export async function connectProfiles(): Promise<{ opened: string[]; failed: str
   const response = await call(`${BASE}/connect-profiles`, jsonInit('POST', {}));
   return response?.ok ? ((await response.json().catch(() => null)) as { opened: string[]; failed: string[]; skipped: number } | null) : null;
 }
+
+// ── The one screen: profiles with a state and one action each, one switch for the agents ──
+
+export type SetupState = 'connected' | 'paired' | 'installed' | 'not_installed';
+export type SetupProfile = {
+  id: string; browser: string; name: string; email: string; state: SetupState;
+  adding: boolean; failed: 'open' | 'timeout' | null; autonomy: boolean | null;
+};
+export type ProfilesView = { profiles: SetupProfile[]; install: { store: boolean; url: string } };
+export type Autonomy = { enabled: boolean; consented_at: number | null };
+
+/** The single button a row carries, or none: there is never more than one action per profile. */
+export type RowAction = 'add' | 'pair' | 'waiting' | 'retry' | null;
+
+export function actionOf(profile: Pick<SetupProfile, 'state' | 'adding' | 'failed'>): RowAction {
+  if (profile.state === 'connected' || profile.state === 'paired') return null;
+  if (profile.adding) return 'waiting';
+  if (profile.failed) return 'retry';
+  return profile.state === 'installed' ? 'pair' : 'add';
+}
+
+/** Whether to offer the "Connect Chrome" card on the home: nothing is connected and the list was read. */
+export function needsConnectCard(profiles: SetupProfile[] | null): boolean {
+  return profiles !== null && !profiles.some((p) => p.state === 'connected' || p.state === 'paired');
+}
+
+export async function getProfiles(): Promise<ProfilesView | null> {
+  const response = await call(`${BASE}/profiles`, {});
+  if (!response?.ok) return null;
+  const body = await response.json().catch(() => null) as Partial<ProfilesView> | null;
+  return body && Array.isArray(body.profiles) && body.install ? (body as ProfilesView) : null;
+}
+
+export async function addToProfile(id: string): Promise<boolean> {
+  return (await call(`${BASE}/profiles/add`, jsonInit('POST', { id })))?.ok === true;
+}
+
+export async function getAutonomy(): Promise<Autonomy | null> {
+  const response = await call(`${BASE}/autonomy`, {});
+  return response?.ok ? ((await response.json().catch(() => null)) as Autonomy | null) : null;
+}
+
+/** Switching on sends `consent: true` only when the person just ticked the explicit agreement. */
+export async function setAutonomy(enabled: boolean, consent: boolean): Promise<{ ok: true; state: Autonomy } | { ok: false; consentRequired: boolean }> {
+  const response = await call(`${BASE}/autonomy`, jsonInit('PUT', { enabled, ...(consent ? { consent: true } : {}) }));
+  const body = await response?.json().catch(() => null) as (Autonomy & { code?: string }) | null;
+  if (response?.ok && body) return { ok: true, state: body };
+  return { ok: false, consentRequired: body?.code === 'consent_required' };
+}

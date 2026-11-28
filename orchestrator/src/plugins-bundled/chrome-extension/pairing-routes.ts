@@ -195,7 +195,10 @@ export function registerPairingRoutes(app: Router, install: InstallEnv = {}): vo
       dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.install_everywhere', target: 'policy', ip: auditIp(req) });
       res.json(status);
     } catch (err) {
-      if (err instanceof InstallEverywhereError) { res.status(409).json(apiError(err.code === 'no_source' ? 'no_extension_source' : 'not_confirmed', err.message)); return; }
+      if (err instanceof InstallEverywhereError) {
+        res.status(409).json(err.code === 'no_source' ? apiError('no_extension_source', err.message) : apiError('not_confirmed', err.message));
+        return;
+      }
       throw err;
     }
   });
