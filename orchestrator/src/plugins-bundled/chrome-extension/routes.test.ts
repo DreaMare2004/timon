@@ -120,6 +120,17 @@ test('anonymous callers are refused on every route but pair', async () => {
   assert.equal((await call('POST', '/api/chrome-extension/pair', { body: { code: 'AAAAA-AAAAA' } })).status, 403);
 });
 
+test('me carries the scheme and theme the person chose, and nothing else of the preferences', async () => {
+  const { token } = await authorize(robin);
+  const res = await call('GET', '/api/chrome-extension/me', { bearer: token });
+  assert.equal(res.status, 200);
+  const look = res.json.appearance as { scheme: string; theme: string };
+  assert.ok(['light', 'dark'].includes(look.scheme));
+  assert.equal(typeof look.theme, 'string');
+  assert.deepEqual(Object.keys(look).sort(), ['scheme', 'theme']);
+  assert.equal((await call('GET', '/api/chrome-extension/me')).status, 401, 'anonymous is refused');
+});
+
 test('the daemon-token, a session and a mission token do not open the extension routes', async () => {
   assert.equal((await call('GET', '/api/chrome-extension/agents', { bearer: TOKEN })).status, 401);
   assert.equal((await call('GET', '/api/chrome-extension/agents', { cookie: robin })).status, 401);
