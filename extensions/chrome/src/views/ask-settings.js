@@ -2,6 +2,8 @@
 // script, so each site is a choice the person makes (and Chrome confirms) for that one origin.
 import { bubbleOrigin, enableSite, disableSite } from '../ask/sites.js';
 import { loadBubbleSettings, loadBubbleSites, saveBubbleSettings } from '../ask/store.js';
+import { ENABLED_KEY } from '../newtab/model.js';
+import { NEWTAB_PAGE } from '../newtab/takeover.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el, show } from './dom.js';
@@ -37,10 +39,16 @@ export async function renderAskSettings() {
       el('button', { class: 'icon-btn', type: 'button', title: t('settingsRemoveSite', new URL(o).hostname), 'aria-label': t('settingsRemoveSite', new URL(o).hostname), onclick: async () => { await disableSite(o); redraw(); } }, icon('close')))))
     : notice(t('settingsNoSites'));
 
+  // Timon in place of Chrome's new tab page: off until the person switches it on (newtab/takeover.js).
+  const newtabOn = (await chrome.storage.local.get(ENABLED_KEY))[ENABLED_KEY] === true;
+  const newtab = el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('ntSettingsTitle')),
+    toggle(t('ntSettingsToggle'), newtabOn, (box) => { chrome.storage.local.set({ [ENABLED_KEY]: box.checked }).catch(() => { box.checked = !box.checked; }); }, t('ntSettingsHelp')),
+    el('button', { class: 'btn small', type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(NEWTAB_PAGE) }) }, t('ntSettingsOpen')));
+
   const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: () => go('home') }, icon('back'));
   show(
     header(el('div', { class: 'who' }, back, el('h1', { class: 'name' }, t('settingsTitle')))),
-    island(el('div', { class: 'scroll' },
+    island(el('div', { class: 'scroll' }, newtab,
       el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('settingsBubbleTitle')), here, status),
       el('div', { class: 'section' }, inputs),
       el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('settingsSitesTitle')), list))),

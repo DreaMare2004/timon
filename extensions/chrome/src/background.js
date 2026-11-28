@@ -4,8 +4,11 @@ import * as api from './api.js';
 import { t } from './i18n.js';
 import { runWatchTick } from './watch/runner.js';
 import { registerAsk } from './ask/index.js';
+import { CACHE_KEY as NEWTAB_CACHE_KEY } from './newtab/model.js';
+import { registerNewTab } from './newtab/takeover.js';
 
 registerAsk();
+registerNewTab();
 import { badgeText, newCards, notificationOf } from './control.js';
 
 // Clicking the toolbar icon opens the side panel.
@@ -60,6 +63,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     clearConnection().then(async () => {
       chrome.action.setBadgeText({ text: '' }).catch(() => {});
       chrome.storage.session.remove(CARDS_KEY).catch(() => {});
+      chrome.storage.local.remove(NEWTAB_CACHE_KEY).catch(() => {});
       if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
       sendResponse({ ok: true });
     });

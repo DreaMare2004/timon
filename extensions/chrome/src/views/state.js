@@ -14,6 +14,9 @@ export const CARDS_KEY = 'timon.pending';
 /** Set when a notification was clicked: the panel opens on the control room. */
 export const OPEN_CONTROL_KEY = 'timon.openControl';
 
+/** Set by the Timon tab: the panel opens this conversation ({ agent, id? }; without an id, the agent's latest one). */
+export const OPEN_THREAD_KEY = 'timon.openThread';
+
 // The conversation the person last had open: the panel comes back to it when it is reopened.
 export const LAST_KEY = 'timon.lastConversation';
 export const remember = (agent, id) => { chrome.storage.session.set({ [LAST_KEY]: { agent, id } }).catch(() => {}); };

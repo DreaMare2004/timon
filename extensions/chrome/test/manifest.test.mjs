@@ -29,7 +29,7 @@ test('referenced files exist and locales define every message used', () => {
   const used = new Set();
   // The panel is split into views/: every module there counts as panel code.
   const views = [...readdirSync(join(root, 'src/views')).map((n) => `src/views/${n}`), 'src/watch/runner.js'];
-  for (const f of ['src/sidepanel.js', 'src/capture.js', ...views]) {
+  for (const f of ['src/sidepanel.js', 'src/newtab.js', 'src/capture.js', ...views]) {
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/\bt\('(\w+)'/g)) used.add(m[1]);
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/t\(`(attachFailed_)\$\{/g)) for (const r of ['forbidden', 'unknown', 'denied', 'empty', 'failed']) used.add(m[1] + r);
   }
