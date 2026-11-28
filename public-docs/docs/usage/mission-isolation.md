@@ -118,6 +118,28 @@ A folder several agents of one project need, a second repository or a shared dat
 
 Without a fence (Windows, or **Off**), a read-only folder is only a request to the AI CLI: Claude Code is not given it at all, so an edit there stays a question for you, and nothing stops a shell command from writing in it.
 
+## Writing into another project
+
+A mission works for its project. When it is about to write into the folder of **another project Timon knows**, outside its agent's and its project's read-and-write extra folders, Timon steps in, whatever the agent's permission mode:
+
+- **In a conversation**, a card asks you first. It names the other project and the files, and offers no "allow for the session" or "always": your answer covers that one write.
+- **On a mission nobody watches** (a Kanban task, a routine, a mission another agent started), the write is refused at once, with no card, and the conversation shows a line saying so. The agent is told to report it instead: an agent of that project should make the change, or you can add the folder to the agent's extra folders.
+
+A write counts as one when a file tool names a file in that folder, or when a shell command runs there or writes there as far as its line says: `cd ../other-project && git commit`, `git -C`, a redirection, `rm`, `mv`, `cp` to it, `sed -i`. Reading another project never asks anything. A script that decides on its own where to write is not seen: this is a guard rail against an agent drifting into the wrong repository, not a sandbox. The fence above is what confines a process.
+
+A write that went through is also recorded against the project it touched. In **Missions**, the mission carries that project's badge, and filtering on that project lists it too, so the conversation can be found from either side.
+
+How each AI CLI is covered:
+
+| CLI | Before the write | Recorded afterwards |
+|---|---|---|
+| Claude Code, and the providers that run on it (GLM, Kimi) | yes, for every file tool and shell command, in every permission mode | yes |
+| opencode, Hermes, Antigravity, Qwen Code, Pi | only for the calls the agent itself asks you about: in a mode where it asks nothing, it writes without a card | yes |
+| Codex (Ollama Cloud included), GitHub Copilot, Grok | no: these CLIs ask nothing during a turn. Their own sandbox and the fence keep them in their folders | yes |
+| LLMTR, which has no permission system | no | yes, when it reports its tool calls |
+
+With Claude Code, the check is a hook Timon adds to each mission. Organisation settings that disable hooks (`disableAllHooks`, or `allowManagedHooksOnly`) turn it off.
+
 ## Package caches
 
 Inside the fence your home folder is read-only, including the caches of npm and the other package managers. A fenced mission's package managers therefore use a cache that belongs to its agent, inside Timon's data folder: the first `npx -y` MCP server an agent starts downloads its package once, and later missions of that agent reuse it. Missions of other agents can neither read nor write it, and your own cache is never written. Deleting or renaming the agent removes it.
