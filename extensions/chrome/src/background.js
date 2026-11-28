@@ -36,7 +36,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
   (off ? agents.stopAll() : agents.announce()).catch(() => {});
 });
 // The stream of commands lives in the offscreen document: it must exist whenever Chrome starts, not only once the panel opens.
-chrome.runtime.onStartup.addListener(() => { loadConnection().then((conn) => conn && ensureOffscreen()).catch(() => {}); });
+// onStartup alone is not enough: it does not fire when the extension is loaded fresh (an unpacked one, or one Chrome just
+// re-enabled), and an agent whose profile the daemon just opened would wait for a stream that never starts. So the service
+// worker also checks each time it starts.
+const keepStreamAlive = () => { loadConnection().then((conn) => conn && ensureOffscreen()).catch(() => {}); };
+chrome.runtime.onStartup.addListener(keepStreamAlive);
+keepStreamAlive();
 registerRoutineClicks();
 
 // Clicking the toolbar icon opens the side panel.
