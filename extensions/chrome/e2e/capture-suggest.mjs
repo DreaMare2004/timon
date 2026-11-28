@@ -146,7 +146,7 @@ try {
   await s.panel.eval("document.querySelector('.sg-head .icon-btn').click()");
   await until("settings", () => s.panel.eval("!!document.querySelector('.sg-rule')"));
   await shot(s.panel, "suggest-settings-dark");
-  await s.panel.eval("document.querySelector('.section > button.btn').click()");
+  await s.panel.eval("document.querySelector('#add-rule').click()");
   await until("the form", () => s.panel.eval("!!document.querySelector('.sg-form')"));
   await s.panel.eval(`(() => { const f = document.querySelector('.sg-form'); const i = f.querySelectorAll('input[type=text]');
     i[0].value = 'Triage issue'; i[1].value = 'github.com/*/*/issues/*'; f.querySelector('textarea').value = 'Triage this issue.';

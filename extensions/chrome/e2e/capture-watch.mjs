@@ -161,7 +161,7 @@ try {
   // 1. the list, with a fired watch, a paused one, an error, one read by Chrome
   let v = await open();
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 1"));
-  await v.panel.eval("document.querySelector('.scroll > button.row').click()");
+  await v.panel.eval("document.querySelector('.home-nav button:nth-child(2)').click()");
   await until("the list", () => v.panel.eval("document.querySelectorAll('.watch').length === 5"));
   await both(v.panel, "01-watch-list");
   await closeTab(v.target);
@@ -169,7 +169,7 @@ try {
   // 2. the empty list
   v = await open({ empty: true });
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 1"));
-  await v.panel.eval("document.querySelector('.scroll > button.row').click()");
+  await v.panel.eval("document.querySelector('.home-nav button:nth-child(2)').click()");
   await until("the empty list", () => v.panel.eval("!!document.querySelector('.empty')"));
   await both(v.panel, "02-watch-empty");
   await closeTab(v.target);
@@ -179,7 +179,7 @@ try {
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 1"));
   const shop = await openTab(pageUrl); // the newest tab is the active one the panel reads
   await until("the page", async () => (await targets()).some((t) => t.id === shop.id && t.title.startsWith("Trail shoes")));
-  await v.panel.eval("document.querySelector('.scroll > button.row').click()");
+  await v.panel.eval("document.querySelector('.home-nav button:nth-child(2)').click()");
   await until("the list", () => v.panel.eval("!!document.querySelector('.watch-bar button')"));
   await v.panel.eval("document.querySelector('.watch-bar button').click()");
   await until("the form", () => v.panel.eval("!!document.querySelector('.watch-form')"));
@@ -245,7 +245,7 @@ try {
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 1"));
   const shop2 = await openTab(pageUrl);
   await until("the page", async () => (await targets()).some((t) => t.id === shop2.id && t.title.startsWith("Trail shoes")));
-  await v.panel.eval("document.querySelector('.scroll > button.row').click()");
+  await v.panel.eval("document.querySelector('.home-nav button:nth-child(2)').click()");
   await until("the list", () => v.panel.eval("!!document.querySelector('.watch-bar button')"));
   await v.panel.eval("document.querySelector('.watch-bar button').click()");
   await until("the form", () => v.panel.eval("!!document.querySelector('.watch-form')"));
@@ -259,7 +259,7 @@ try {
   // 6. the form needs a web page
   v = await open();
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 1"));
-  await v.panel.eval("document.querySelector('.scroll > button.row').click()");
+  await v.panel.eval("document.querySelector('.home-nav button:nth-child(2)').click()");
   await until("the list", () => v.panel.eval("!!document.querySelector('.watch-bar button')"));
   await v.panel.eval("document.querySelector('.watch-bar button').click()");
   await sleep(500);

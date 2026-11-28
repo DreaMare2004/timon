@@ -156,7 +156,7 @@ async function rulesSection(groups) {
   function paint() {
     const mine = el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('rulesMine')));
     if (editing) mine.append(editor(editing));
-    else mine.append(el('button', { class: 'btn small', type: 'button', onclick: () => {
+    else mine.append(el('button', { class: 'btn small', type: 'button', id: 'add-rule', onclick: () => {
       editing = { rule: { id: newRuleId(), attach: true }, isNew: true };
       paint();
     } }, icon('plus'), t('addRule')));

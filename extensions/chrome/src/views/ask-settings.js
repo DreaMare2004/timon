@@ -45,9 +45,9 @@ export async function askSections(redraw) {
     el('button', { class: 'btn small', type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(NEWTAB_PAGE) }) }, t('ntSettingsOpen')));
 
   return [
-    newtab,
     el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('settingsBubbleTitle')), here, status),
     el('div', { class: 'section' }, inputs),
     el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('settingsSitesTitle')), list),
+    newtab,
   ];
 }
