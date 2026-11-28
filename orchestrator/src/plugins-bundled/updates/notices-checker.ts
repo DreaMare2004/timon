@@ -14,25 +14,35 @@
  *
  * A failed fetch shows nothing of what it fetched. The last feed verified stays
  * until it expires, so a network glitch does not take a card down, and a forged
- * feed can add nothing.
+ * feed can add nothing. A 404 is the website saying nothing is published: the
+ * cards go, quietly. Unsigned, it can only take announcements down, never add
+ * one, and the anti-rollback date stays.
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import type { BuildChannel } from '../../build-info.js';
 import { fetchManifest, readCapped, type FetchLike } from './checker.js';
-import type { ReleasePublicKey } from './manifest.js';
-import { NOTICES_ENVELOPE_MAX, NOTICES_URL, activeNotices, verifyNoticesFeed, type NoticeIcon, type NoticesPayload } from './notices-feed.js';
+import {
+  NOTICES_ENVELOPE_MAX, NOTICES_URL, activeNotices, verifyNoticesFeed,
+  type NoticeIcon, type NoticeText, type NoticesPayload, type NoticesPublicKey,
+} from './notices-feed.js';
+import { activeNoticesKeyring } from './notices-keyring.js';
 
-/** What the app receives: text to show as text, a link to open, never to run. */
+/**
+ * What the app receives: text to show as text, a link to open, never to run.
+ * Texts stay localized as published; the app picks the language it shows.
+ */
 export type RemoteNotice = {
   id: string;
   tone: 'info' | 'warning' | 'success';
-  title: string;
-  body: string;
+  title: NoticeText;
+  body: NoticeText;
   /** A brand logo the app draws itself, from a closed list; `null`: the tone's icon. */
   icon: NoticeIcon | null;
   link: string | null;
+  /** The button's text; `null`: the app's own "Learn more". Never without a link. */
+  actionLabel: NoticeText | null;
   endsAt: string | null;
 };
 
@@ -41,7 +51,8 @@ export type NoticesDeps = {
   enabled: () => boolean;
   channel: () => BuildChannel;
   installed: () => string;
-  keyring: () => readonly ReleasePublicKey[];
+  /** The announcement keyring (`notices-keyring.ts`) unless a test hands another. */
+  keyring?: () => readonly NoticesPublicKey[];
   stateFile: string;
   fetch?: FetchLike;
   now?: () => Date;
@@ -95,6 +106,7 @@ export class NoticesFeed {
       body: notice.body,
       icon: notice.icon ?? null,
       link: notice.link ?? null,
+      actionLabel: notice.actionLabel ?? null,
       endsAt: notice.endsAt ?? null,
     }));
   }
@@ -111,10 +123,15 @@ export class NoticesFeed {
     const log = this.deps.log ?? ((message: string) => console.warn(`[updates] ${message}`));
     try {
       const res = await fetchManifest(this.deps.fetch ?? fetch, this.deps.url ?? NOTICES_URL);
+      if (res.status === 404) {
+        await res.body?.cancel().catch(() => undefined);
+        this.payload = null;
+        return;
+      }
       if (!res.ok) throw new Error(`notice feed HTTP ${res.status}`);
       const body = await readCapped(res, NOTICES_ENVELOPE_MAX);
       const persisted = this.readState();
-      const payload = verifyNoticesFeed(body, this.deps.keyring(), { now: this.now(), minIssuedAt: persisted.lastIssuedAt });
+      const payload = verifyNoticesFeed(body, (this.deps.keyring ?? activeNoticesKeyring)(), { now: this.now(), minIssuedAt: persisted.lastIssuedAt });
       if (!persisted.lastIssuedAt || Date.parse(payload.issuedAt) > Date.parse(persisted.lastIssuedAt)) {
         this.writeState({ lastIssuedAt: payload.issuedAt });
       }

@@ -34,7 +34,7 @@ const STATUS: UpdateStatus = {
   host: { os: 'linux', arch: 'x64' }, buildExpiresAt: null,
 };
 let checks = 0;
-const NOTICES = [{ id: 'live-1', tone: 'info' as const, title: 'Live demo', body: 'Thursday, 6 pm.', icon: 'youtube' as const, link: 'https://timon-ai.com/live', endsAt: null }];
+const NOTICES = [{ id: 'live-1', tone: 'info' as const, title: { en: 'Live demo', fr: 'Démo en direct' }, body: 'Thursday, 6 pm.', icon: 'youtube' as const, link: 'https://timon-ai.com/live', actionLabel: { en: 'Watch', fr: 'Regarder' }, endsAt: null }]; // french-ok: a notice localized in French, as the feed carries it
 
 const app = express();
 app.use(createDaemonAuthMiddleware({ token: DAEMON_TOKEN, required: false }));
