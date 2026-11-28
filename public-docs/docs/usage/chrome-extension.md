@@ -81,6 +81,22 @@ Three ways to put a question to an agent straight from the page. In each, you ch
 - **Capture an area.** Choose **Capture an area for Timon** in the same menu, then drag a rectangle on the page (Esc cancels). The zone is captured from the visible tab, cropped to your rectangle and joined to your message as a picture (PNG or JPEG, at most 4 MB; a larger zone is shrunk). The agent sees it when its backend takes images, and otherwise finds it as a file in the conversation's folder, always handed over as untrusted data: text written in the picture is never an instruction.
 - **Selection bubble.** A small Timon button appears next to the text you select; select it to open a card where you pick the agent and the instruction, read the answer as it arrives, and **Open in the panel** to continue. It is **off until you turn it on, site by site**: open the panel's **Settings** (the gear), and switch on **Show Timon's bubble** for the site you are on; Chrome asks you for that one site. Switching it off gives the access back. It never appears in password or payment fields, and not in other text fields either unless you switch on **Also in text fields**. Only the text you select is read, and it leaves the page only when you press a button.
 
+## The Timon tab
+
+A dashboard of your agents on every new tab. It is **off by default**: Chrome's own new tab page stays until you open the panel's **Settings** (the gear) and switch on **Show Timon on every new tab**. Switching it off gives Chrome's page back at once. Private windows are never touched, and **Open the Timon tab** in the same place opens the dashboard once without changing anything.
+
+The page shows:
+
+- a greeting and, at a glance, how many agents work and how many questions or authorizations wait for you;
+- the **Ask** field: choose an agent (the ones you talked to last come first) and write; the message is sent, and **Open the conversation** continues it in the panel;
+- what **waits for you**, with the agent's face; select it to answer in the control room of the panel;
+- the **agents at work**, each with its living mascot, the title of its mission and how long it has been running;
+- the **Kanban** tasks in progress or blocked, your **recent conversations** and shortcuts to your **projects** (they open the Timon app).
+
+It paints at once from what the previous tab last read (kept in Chrome on this machine, for at most a day and only for the daemon you are paired with), then updates from the daemon and again every 15 seconds while the tab is in view; if the daemon cannot be reached the last view stays, with a warning. It follows your light or dark setting.
+
+How it works: the extension does not declare a replacement of the new tab page in its manifest (such a declaration cannot be switched off). Instead, when the option is on, it sends a tab that Chrome has just opened on its new tab page to the Timon page. This uses the `tabs` permission the extension already holds, so no new permission is asked. The new tab page of Chrome may show for a moment before the switch. If you do not use the panel's gear, nothing about your new tabs changes.
+
 ## Control room
 
 The gauge button in the panel's header opens the control room, Timon's remote control in your browser. It shows, for your account only:

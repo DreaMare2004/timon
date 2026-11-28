@@ -8,6 +8,7 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
 - The pairing token and the daemon address, in `chrome.storage.local`, on this machine. "Sign out" removes
   them; revoking the pairing in Timon (Settings, Chrome extension) invalidates the token at once.
 - Your site decisions ("always" / "refuse" per origin) for lent tabs, in the same storage.
+- The last view of the Timon tab (agent names and looks, titles of running missions and tasks, one line of each waiting question or command, recent conversation titles, project names), in the same storage, only to paint the tab at once; it is ignored after a day or for another daemon, and **Sign out** removes it. Your choice to show the Timon tab on new tabs is stored there too.
 - Your voice choices (dictation on or off, automatic reading), in the same storage.
 
 ## Voice
