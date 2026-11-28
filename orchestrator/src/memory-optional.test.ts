@@ -100,7 +100,7 @@ test('outside a booted kernel, everything counts as active: the CLI and the test
 test('memory off: dreams turns off with it rather than blocking the boot', () => {
   const decisions = withMemoryConfig(false, () => planEntries(CATALOG, {
     config: config(),
-    capabilities: ['systemd', 'containers', 'traefik', 'git', 'grepai', 'uvx', 'gui'],
+    capabilities: ['systemd', 'containers', 'git', 'grepai', 'uvx', 'gui'],
     licensed: CATALOG.filter((m) => m.licensed).map((m) => m.id),
   }));
   const byId = Object.fromEntries(decisions.map((d) => [d.id, d]));

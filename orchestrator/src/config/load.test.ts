@@ -23,7 +23,6 @@ test('missing file → defaults', () => {
   assert.equal(cfg.profile, profileForPlatform(process.platform));
   assert.equal(cfg.edition, 'expert');
   assert.equal(cfg.daemon.listen.port, 3000);
-  assert.equal(cfg.host.traefik, process.platform === 'linux');
   assert.deepEqual(cfg.modules, {});
   // Unset, not `false`: the parsed config carries the operator's wish, and
   // `unsignedPluginsAllowed()` turns its absence into a decision against the
@@ -86,6 +85,12 @@ test('~ is expanded in workspacesRoot and the binaries', () => {
   assert.equal(cfg.workspacesRoot, join(homedir(), 'ailleurs'));
   assert.equal(cfg.host.binaries['claude'], join(homedir(), '.local/bin/claude'));
   assert.equal(cfg.host.binaries['git'], null);
+});
+
+test('an older file that still writes host.traefik keeps loading', () => {
+  const cfg = loadConfig(writeConfig({ host: { docker: 'disabled', traefik: true } }));
+  assert.equal(cfg.host.docker, 'disabled');
+  assert.equal('traefik' in cfg.host, false);
 });
 
 test('a missing workspacesRoot stays missing: no more ~/webdev default', () => {

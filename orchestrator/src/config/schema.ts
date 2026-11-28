@@ -198,10 +198,8 @@ export const IsolationSchema = z.object({
 
 export const HostSchema = z.object({
   docker: z.enum(['auto', 'required', 'disabled']).default('auto').describe("Container capability policy."),
-  // Only the Linux server deployment ships a Traefik; elsewhere a `true` default
-  // claimed one that does not exist, and a Docker Desktop host then reconciled
-  // browser containers against it.
-  traefik: z.boolean().default(() => process.platform === 'linux').describe("Whether a Traefik deployment is available; defaults to true on Linux only."),
+  // `traefik` is gone with the container browser engine, its only reader (GH #127).
+  // The object is not strict, so an older file that still writes it keeps loading.
   gui: z.enum(['auto', 'disabled']).default('auto').describe("Native graphical integration policy."),
   /** Absolute path (or `~/…`) of a binary; `null`/absent = looked up in the PATH. */
   binaries: z.record(z.string(), z.string().nullable()).default({}).describe("Binary names mapped to absolute paths; null uses PATH discovery."),

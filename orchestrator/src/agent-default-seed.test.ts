@@ -96,7 +96,7 @@ test('the kernel plans with no removed module: nothing left PENDING', () => {
   assert.equal(CATALOG.some((m) => m.id === '@timon/backlog'), false);
   const decisions = planEntries(CATALOG, {
     config: config(),
-    capabilities: ['systemd', 'containers', 'traefik', 'git', 'grepai', 'uvx', 'gui'],
+    capabilities: ['systemd', 'containers', 'git', 'grepai', 'uvx', 'gui'],
     licensed: CATALOG.filter((m) => m.licensed).map((m) => m.id),
   });
   assert.equal(decisions.some((d) => d.id === '@timon/backlog'), false);

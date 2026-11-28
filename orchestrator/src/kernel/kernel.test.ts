@@ -148,7 +148,7 @@ test('the registry disables what the machine cannot do, and never the kernel', (
       { id: '@timon/grepai', name: './plugins-bundled/grepai/index.js', tier: 'dev', requires: ['grepai', 'systemd'] },
       { id: '@timon/docker-supervision', name: './plugins-bundled/docker-supervision/index.js', tier: 'dev', requires: ['containers'] },
       { id: '@timon/video-factory', name: './plugins-bundled/video-factory/index.js', tier: 'opt' },
-      { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: ['containers', 'traefik'] },
+      { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: ['containers', 'gui'] },
     ],
     { config: cfg, capabilities: ['systemd', 'grepai'] },
   );
@@ -161,7 +161,7 @@ test('the registry disables what the machine cannot do, and never the kernel', (
   // Forced to `true`: it runs despite the missing capabilities, but the gap
   // stays visible: it is a user choice, not an oversight of the system.
   assert.equal(byId['@timon/browser-embedded'].disabled, false);
-  assert.deepEqual(byId['@timon/browser-embedded'].missing, ['containers', 'traefik']);
+  assert.deepEqual(byId['@timon/browser-embedded'].missing, ['containers', 'gui']);
   assert.deepEqual(byId['@timon/browser-embedded'].config, { port: 4444 });
 
   const entries = toLoaderEntries(decisions);
