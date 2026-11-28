@@ -2181,6 +2181,10 @@ function startShell(): void {
       // The window the person clicked "Update" in owns the Windows permission prompt, which then shows in front.
       silentInstall: (input) => silentInstall(input, nodeInstallerSystem(process.execPath, process.env, process.platform, () => windowHandle(BrowserWindow.getFocusedWindow()?.getNativeWindowHandle()))),
       adminPrompt: (version) => shellText(uiLocale())('update.adminPrompt', { version }),
+      installProgress: (version) => {
+        const t = shellText(uiLocale());
+        return { title: t('update.progressTitle', { to: version }), detail: t('update.installingDetail', { version }), starting: t('update.ready') };
+      },
       relaunch: () => { app.relaunch({ args: relaunchOptions(process.platform, process.env, process.argv).args }); },
       consent: {
         grant: (transition) => { grantUpdateConsent(loadDesktopConfig(desktopHome, { packaged: app.isPackaged }).home, transition); },
