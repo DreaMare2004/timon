@@ -11,7 +11,7 @@ const { parseSkillFrontmatter } = await import('../skills.js');
 const base = { name: 'Pay the rent', start_url: 'https://bank.example/', agent: 'scout', steps: [{ kind: 'navigate', url: 'https://bank.example/' }] };
 
 test('the skill id is a bounded lower-case slug under the chrome- prefix', () => {
-  assert.equal(skillIdFor('Télécharger ma facture !'), 'chrome-telecharger-ma-facture');
+  assert.equal(skillIdFor('Télécharger ma facture !'), 'chrome-telecharger-ma-facture'); // french-ok: accents are what the test is about
   assert.equal(skillIdFor('  '), 'chrome-journey');
   assert.equal(skillIdFor('A', '-2'), 'chrome-a-2');
   assert.ok(skillIdFor('x'.repeat(200)).length <= 'chrome-'.length + 48);
