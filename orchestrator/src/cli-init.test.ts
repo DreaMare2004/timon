@@ -165,19 +165,26 @@ test('AI tools: ready, to sign in, or to install', () => {
 
 const LONG_INSTALLER = `c=\${TIMON_RESOLVED_BIN:-copilot};case \`uname\` in D*)d=/opt/homebrew/bin;;*)d=/usr/local/bin;;esac;${'x'.repeat(300)}`;
 
+const WINDOWS_ONE_LINER = 'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "irm https://chatgpt.com/codex/install.ps1 | iex"';
+
 test('AI tools: a long installer script gives way to the vendor page, --verbose prints it', () => {
   const backends = [
     { name: 'claude', label: 'Claude Code', path: null, seedsMainAgent: true, installCommand: 'curl -fsSL https://claude.ai/install.sh | bash', installDocs: 'https://docs.example/claude' },
     { name: 'copilot', label: 'Copilot CLI', path: null, seedsMainAgent: true, installCommand: LONG_INSTALLER, installDocs: 'https://docs.example/copilot' },
-    { name: 'other', label: 'Other', path: null, seedsMainAgent: true, installCommand: `${'y'.repeat(200)}`, installDocs: null },
+    { name: 'codex', label: 'Codex CLI', path: null, seedsMainAgent: true, installCommand: WINDOWS_ONE_LINER, installDocs: 'https://docs.example/codex' },
+    { name: 'other', label: 'Other', path: null, seedsMainAgent: true, installCommand: `${'y'.repeat(201)}`, installDocs: null },
   ];
   const short = aiToolLines(backends).join('\n');
   assert.match(short, /Claude Code +curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash/, 'a one-liner is still printed as it is');
+  assert.ok(short.includes(`Codex CLI     ${WINDOWS_ONE_LINER}`), 'the Windows envelope of a one-liner is printed as it is');
   assert.match(short, /Copilot CLI +official installer; guide: https:\/\/docs\.example\/copilot/);
   assert.match(short, /Other +official installer \(a long script\)/);
   assert.doesNotMatch(short, /TIMON_RESOLVED_BIN|yyyy/, 'the scripts themselves are left out');
   assert.match(short, /timon init --verbose prints the full installer commands/);
-  assert.ok(short.split('\n').every((line) => line.length <= 120), 'every line fits a terminal');
+  assert.ok(
+    short.split('\n').filter((line) => !line.includes(WINDOWS_ONE_LINER)).every((line) => line.length <= 120),
+    'every shortened line fits a terminal',
+  );
 
   const verbose = aiToolLines(backends, { verbose: true }).join('\n');
   assert.ok(verbose.includes(LONG_INSTALLER), 'verbose prints the whole script');

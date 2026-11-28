@@ -119,11 +119,14 @@ export function isLoopbackHost(host) {
 }
 
 /**
- * Longest installer line printed as it is. The vendors' one-liners
- * (`curl … | bash`) fit; a provider whose installer is a whole script (Copilot
- * finds and updates the copy the daemon uses) would fill the screen.
+ * Longest installer line printed as it is. The longest short form to let
+ * through is the Windows envelope of a vendor one-liner
+ * (`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command
+ * "irm … | iex"`, about 120 characters); a provider whose installer is a whole
+ * script (Copilot finds and updates the copy the daemon uses, over 500
+ * characters) would fill the screen.
  */
-const SHORT_INSTALL_COMMAND = 100;
+const SHORT_INSTALL_COMMAND = 200;
 
 /**
  * The AI command-line tools of `GET /api/host/provider-clis` (`SetupBackend`
