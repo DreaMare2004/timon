@@ -154,6 +154,8 @@
     "permission_fields_required": "Une demande de permission a besoin d'une mission, d'un outil et d'un appel d'outil.",
     "permission_request_expired": "La mission est terminée : cette demande de permission a expiré.",
     "permission_request_failed": "La demande de permission a échoué : {detail}",
+    "write_guard_fields_required": "La vérification d'une écriture a besoin d'une mission, d'un outil et d'un appel d'outil.",
+    "write_guard_failed": "La vérification d'une écriture dans un autre projet a échoué : {detail}",
     "permission_behavior_invalid": "Répondez autoriser, refuser ou coller.",
     "approval_scope_invalid": "Choisissez une portée : cette session, ou toujours.",
     "approval_scope_allow_only": "Une portée ne va qu'avec Autoriser.",

@@ -11,6 +11,7 @@ sidebar_position: 10
 | UI cannot reach the daemon | Address, port and authentication | Compare the app's daemon URL with the actual listener |
 | Web interface does not open from another computer or phone | It listens on the loopback by default | See [Remote access to the web interface](remote-access.md) |
 | Address already in use | Host app and Compose app both enabled | Keep one web-app serving mode |
+| Desktop app says "Another service is using http://127.0.0.1:…" | What answers on that port: the diagnostic report names it | Timon checks the port again for a few seconds first, so a daemon that is only restarting is not reported. If the box still shows, another program holds the port: stop it, or change `daemon.listen.port` in `timon.config.json` |
 | Configuration rejected | Error names a key | Correct that key or restore the last working file |
 | Plugin visible but refused | Reason on its gallery card | Check API version, licence and signature; repeatedly toggling cannot fix admission |
 | Feature or model missing | Host capabilities, enabled plugins and backend catalogue | Inspect `timon doctor`, `timon module list` and `timon backends` |
@@ -80,6 +81,8 @@ It names who runs the browser (the Timon app, or the browser host of a server), 
 | no font is installed | `sudo apt-get install fonts-liberation fonts-noto-core fonts-noto-color-emoji` (and `fonts-noto-cjk` for Chinese, Japanese or Korean pages), then restart the browser |
 
 Without any font, pages still load and agents still read them, but screenshots and the live view show them with no text at all. A server image often has none; `install.sh` adds them when it installs Timon on such a server.
+
+When a page of the built-in browser crashes (the page's own process ends, killed or out of memory), Timon reloads the tab by itself, and an agent's command that was waiting on that page fails at once with *The page crashed and is reloading* instead of a time-out: it can try again a moment later. A page that crashes more than three times within a minute is not reloaded again (*The page keeps crashing*): open it again (navigate to it) once its cause is fixed. Each crash is logged by the Timon app, or by the browser host on a server (`journalctl --user -u <unit>`).
 
 **Sign in with Chrome** is refused on a server: it opens a Chrome window, which a machine with no screen cannot show. Sign in to the site directly in the built-in browser.
 
