@@ -1,4 +1,4 @@
-// Settings of the ask feature: the selection bubble, site by site. Why per site: the extension declares no content
+// The bubble and new-tab sections of the Settings screen (views/settings.js): the selection bubble, site by site. Why per site: the extension declares no content
 // script, so each site is a choice the person makes (and Chrome confirms) for that one origin.
 import { bubbleOrigin, enableSite, disableSite } from '../ask/sites.js';
 import { loadBubbleSettings, loadBubbleSites, saveBubbleSettings } from '../ask/store.js';
@@ -7,8 +7,7 @@ import { NEWTAB_PAGE } from '../newtab/takeover.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el, show } from './dom.js';
-import { go } from './router.js';
-import { header, island, notice } from './frame.js';
+import { notice } from './frame.js';
 
 const toggle = (label, checked, onchange, hint) => {
   const box = el('input', { type: 'checkbox', role: 'switch' });
@@ -17,13 +16,13 @@ const toggle = (label, checked, onchange, hint) => {
   return el('label', { class: 'setting' }, box, el('span', { class: 'setting-text' }, el('span', { class: 'setting-label' }, label), ...(hint ? [el('span', { class: 'setting-hint' }, hint)] : [])));
 };
 
-export async function renderAskSettings() {
+/** The Timon tab and the selection bubble, as nodes; `redraw` repaints the screen after a change of sites. */
+export async function askSections(redraw) {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
   const origin = bubbleOrigin(tab?.url);
   const sites = await loadBubbleSites();
   const settings = await loadBubbleSettings();
   const status = el('div', { class: 'section' });
-  const redraw = () => renderAskSettings();
 
   const here = origin
     ? toggle(t('settingsBubbleSite', new URL(origin).hostname), sites.includes(origin), async (box) => {
@@ -45,12 +44,10 @@ export async function renderAskSettings() {
     toggle(t('ntSettingsToggle'), newtabOn, (box) => { chrome.storage.local.set({ [ENABLED_KEY]: box.checked }).catch(() => { box.checked = !box.checked; }); }, t('ntSettingsHelp')),
     el('button', { class: 'btn small', type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(NEWTAB_PAGE) }) }, t('ntSettingsOpen')));
 
-  const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: () => go('home') }, icon('back'));
-  show(
-    header(el('div', { class: 'who' }, back, el('h1', { class: 'name' }, t('settingsTitle')))),
-    island(el('div', { class: 'scroll' }, newtab,
-      el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('settingsBubbleTitle')), here, status),
-      el('div', { class: 'section' }, inputs),
-      el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('settingsSitesTitle')), list))),
-  );
+  return [
+    el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('settingsBubbleTitle')), here, status),
+    el('div', { class: 'section' }, inputs),
+    el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('settingsSitesTitle')), list),
+    newtab,
+  ];
 }

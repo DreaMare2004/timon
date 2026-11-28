@@ -15,7 +15,7 @@ import { avatar, liveAvatar, header, island, notice, renderFailure } from './fra
 import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
-import { autoplay, consentCard, createMic, listenButton, onSpeechError, resetVoiceView, stopSpeaking, voiceSettings } from './voice.js';
+import { autoplay, consentCard, createMic, listenButton, onSpeechError, resetVoiceView, stopSpeaking } from './voice.js';
 import { createSuggestions } from './suggest.js';
 import { createFillSection } from './fill.js';
 import { createCompareSection, tableExports } from './compare.js';
@@ -221,6 +221,15 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
   }
   const { button: fillBtn } = createFillSection({ agent, thread, note, ask: askAgent });
 
+  // The everyday tools stay in the row (attach the page, dictate); the rest sit behind "More" so the composer stays calm.
+  const moreMenu = el('div', { class: 'tools-menu', hidden: '' }, compareBtn, lendBtn, bgButton, historyBtn, fillBtn);
+  moreMenu.hidden = true;
+  const moreBtn = el('button', { type: 'button', class: 'btn tool', id: 'more-tools', 'aria-expanded': 'false', 'aria-haspopup': 'true', title: t('moreTools'), onclick: () => {
+    moreMenu.hidden = !moreMenu.hidden;
+    moreBtn.setAttribute('aria-expanded', String(!moreMenu.hidden));
+  } }, icon('plus'), t('moreTools'));
+  // A choice made in the menu closes it; the button still acts as before.
+  moreMenu.addEventListener('click', (e) => { if (e.target.closest('button')) { moreMenu.hidden = true; moreBtn.setAttribute('aria-expanded', 'false'); } });
   const form = el('form', { class: 'composer', onsubmit: async (e) => {
     e.preventDefault();
     // Several @agents, or an @project, make a group: each agent answers in its own lane (views/group.js).
@@ -276,7 +285,7 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
     ctl.setMission(conversationId);
     if (sent.pageTruncated) note(t('pageTruncated'));
     await follow(sentAt - 2000, reply);
-  } }, suggest, el('div', { class: 'chips' }, chip), comparePanel, lent, live, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, compareBtn, lendBtn, bgButton, historyBtn, mic.node, fillBtn), sendBtn));
+  } }, suggest, el('div', { class: 'chips' }, chip), comparePanel, lent, live, input, el('div', { class: 'actions' }, el('div', { class: 'tools' }, attach, mic.node, moreBtn), sendBtn), moreMenu);
 
   const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: renderHome }, icon('back'));
   // The agent's earlier conversations, one click away; the latest one is what opening the agent already shows.
@@ -299,15 +308,10 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
       past.replaceChildren(notice(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('recentFailed'), 'error'));
     }
   } }, icon('history'), pastLabel);
-  const settings = voiceSettings();
-  const voiceBtn = el('button', { type: 'button', class: 'btn ghost small', 'aria-expanded': 'false', title: t('voiceSettings'), onclick: () => {
-    settings.hidden = !settings.hidden;
-    voiceBtn.setAttribute('aria-expanded', String(!settings.hidden));
-  } }, icon('speaker'), t('voice'));
   const fresh = el('button', { type: 'button', class: 'btn ghost small', id: 'new-conversation', onclick: () => { forget(); go('thread', agent, agents); } }, icon('plus'), t('newConversation'));
   show(
     header(el('div', { class: 'who' }, back, head.node, el('div', { class: 'who-text' }, el('h1', { class: 'name' }, agent.name), statusLine))),
-    island(el('div', { class: 'subbar' }, fresh, pastBtn, voiceBtn), settings, past, thread, createSuggestions({
+    island(el('div', { class: 'subbar' }, fresh, pastBtn), past, thread, createSuggestions({
       agents,
       // The same agent: the instruction goes into this composer; another one opens its own conversation.
       onRun: (s, picked) => {

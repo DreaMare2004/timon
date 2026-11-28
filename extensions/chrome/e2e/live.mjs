@@ -148,7 +148,7 @@ try {
   const pageTab = await openTab(pageUrl); // the newest tab is the active one: the person's own
   await until("the page", async () => (await targets()).some((t) => t.id === pageTab.id && t.title === "Release plan"));
   await panel.eval("document.querySelector('#lend-bg').click()");
-  await until("the live card", () => panel.eval("!!document.querySelector('.live')"));
+  await until("the live card", () => panel.eval("!!document.querySelector('.live-card')"));
   const tabId = await panel.eval("chrome.tabs.query({}).then((tabs) => tabs.filter((t) => t.url.startsWith('http://127.0.0.1') && t.title === 'Release plan').map((t) => t.id).sort().pop())");
   const copy = await panel.eval(`chrome.tabs.get(${tabId}).then((t) => ({ active: t.active }))`);
   check(copy.active === false, "the agent's tab is not the active one");
@@ -187,7 +187,7 @@ try {
 
   // Stop: the lend ends and the card goes.
   await panel.eval("document.getElementById('live-stop').click()");
-  await until("the card gone", () => panel.eval("!document.querySelector('.live')"));
+  await until("the card gone", () => panel.eval("!document.querySelector('.live-card')"));
   check(true, "Stop ends the lend and removes the live view");
   console.log(`captured into ${out}`);
 } catch (err) {

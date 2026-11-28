@@ -9,7 +9,10 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   them; revoking the pairing in Timon (Settings, Chrome extension) invalidates the token at once.
 - Your site decisions ("always" / "refuse" per origin) for lent tabs, in the same storage.
 - The last view of the Timon tab (agent names and looks, titles of running missions and tasks, one line of each waiting question or command, recent conversation titles, project names), in the same storage, only to paint the tab at once; it is ignored after a day or for another daemon, and **Sign out** removes it. Your choice to show the Timon tab on new tabs is stored there too.
-- Your voice choices (dictation on or off, automatic reading), in the same storage.
+- Your voice choices (dictation on or off, automatic reading), the settings of the selection bubble and the sites where it is on, in the same storage.
+- The rules of suggested actions that you write yourself (page address pattern, agent, instruction), in
+  `chrome.storage.sync`: Chrome copies them to your other signed-in browsers through your Google account. The
+  default rules are part of the extension and are not stored.
 
 ## Voice
 
@@ -17,12 +20,8 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   and returns the audio. Nothing leaves your machine.
 - Dictation: the extension never records or sends audio itself. It asks Chrome's speech recognition to
   transcribe, and **Chrome may send your voice to Google's servers** for that: this is Chrome's behaviour, not
-  something the extension controls. It is off until you accept the explanation card, and the "Voice" switch in the
-  panel turns it off again.
-
-- The rules of suggested actions that you write yourself (page address pattern, agent, instruction), in
-  `chrome.storage.sync`: Chrome copies them to your other signed-in browsers through your Google account. The
-  default rules are part of the extension and are not stored.
+  something the extension controls. It is off until you accept the explanation card, and the "Voice" section of
+  Settings turns it off again.
 
 ## What is read from a page
 
@@ -41,7 +40,19 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   You see and edit all of it in the form before pressing "Keep". It is stored by your local daemon, under
   your account, until you delete it; nothing is sent to an agent unless you ask one to summarize pages.
 - Only for a tab you lend to an agent: its content, screenshots and the actions the agent asks for, for as
-  long as you keep the tab lent, after the prompts described in `PERMISSIONS.md`.
+  long as you keep the tab lent, after the prompts described in `PERMISSIONS.md`. The history of those actions
+  (steps, captures, the value a text field held before) stays in the extension's memory and is never sent; the
+  report is a file you choose to save.
+- Only when you press "Fill with Timon": the structure of the page's form (labels, types, options), never a value
+  already typed and never a password, payment, one-time-code or identity field. The agent's proposal is checked in
+  the panel and nothing is submitted.
+- Only when you annotate a page: your comments and drawings, the selector, tag, visible text (never a field's value)
+  and box of each element you pinned, and one picture of the visible tab when you send them to an agent.
+- Only while you show Timon a journey: the clicks, keys, scrolling and typing you do in that tab, until you stop. The
+  value of a password, payment or one-time-code field is never recorded; the steps are yours to edit before they
+  are saved as a skill by your daemon.
+- When you write to several agents or a project (`@Coder @Reviewer`), the same message and attached page go to each
+  of them through your daemon, and the project's orchestrator may write one summary of their answers.
 
 - Only for a page watch you create: the open page's address, title and detected prices to fill the form; then, for a watch
   read by your own Chrome, the watched text (the whole page or one element) read in a background tab on a site you allowed,

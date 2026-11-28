@@ -670,6 +670,17 @@
     "conflict_unresolved": "Des fichiers ne sont pas encore résolus : {detail}",
     "conflict_outside_files": "La résolution change plus que les fichiers en conflit : {detail}",
     "conflict_suggest_unavailable": "Aucun agent ne peut proposer de résolution sans outils ici : {detail}",
-    "conflict_suggest_failed": "La proposition a échoué : {detail}"
+    "conflict_suggest_failed": "La proposition a échoué : {detail}",
+    "tts_unavailable": "Cette installation n'a pas de service de synthèse vocale.",
+    "tts_failed": "Le service de synthèse vocale n'a pas répondu.",
+    "clips_limit": "Trop de pages gardées : supprimez-en d'abord.",
+    "no_agent_for_project": "Aucun agent ne peut prendre ce type de tâche dans ce projet.",
+    "clip_not_found": "Cette page gardée n'existe plus.",
+    "permission_denied": "Ce compte n'a pas le droit de faire cela ({permission}).",
+    "secret_in_steps": "Une valeur saisie ressemble à un secret : faites-en une variable.",
+    "card_gone": "Cette carte a déjà reçu une réponse ou a expiré.",
+    "card_app_only": "Ce formulaire se remplit dans l'application Timon.",
+    "answers_invalid": "Les réponses ne correspondent pas à ce formulaire.",
+    "choice_not_offered": "Ce choix n'est pas proposé pour cette carte."
   }
 }

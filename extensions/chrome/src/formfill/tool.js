@@ -21,8 +21,8 @@ export function formTool(op, arg) {
   const LABEL_MAX = 200;
   const NOT_FILLABLE = new Set(['hidden', 'file', 'submit', 'button', 'reset', 'image', 'range', 'color']);
   const SENSITIVE_AUTOCOMPLETE = /(^|\s)(cc-|current-password|new-password|one-time-code)/i;
-  const IDENTITY = /\b(ssn|social[\s_-]?security|passport|passeport|national[\s_-]?id|id[\s_-]?(number|card)|nif|nir|s[eé]curit[eé][\s_-]?sociale|carte[\s_-]?d.?identit[eé]|permis[\s_-]?de[\s_-]?conduire|driver.?s?[\s_-]?licen[sc]e|tax[\s_-]?id|num[eé]ro[\s_-]?fiscal)\b/i;
-  const PAYMENT = /\b(iban|bic|swift|cvv|cvc|cvv2|card[\s_-]?number|credit[\s_-]?card|num[eé]ro[\s_-]?de[\s_-]?carte|carte[\s_-]?bancaire|routing[\s_-]?number|account[\s_-]?number)\b/i;
+  const IDENTITY = /\b(ssn|social[\s_-]?security|passport|passeport|national[\s_-]?id|id[\s_-]?(number|card)|nif|nir|s[eé]curit[eé][\s_-]?sociale|carte[\s_-]?d.?identit[eé]|permis[\s_-]?de[\s_-]?conduire|driver.?s?[\s_-]?licen[sc]e|tax[\s_-]?id|num[eé]ro[\s_-]?fiscal)\b/i; // french-ok: French field names a form can carry
+  const PAYMENT = /\b(iban|bic|swift|cvv|cvc|cvv2|card[\s_-]?number|credit[\s_-]?card|num[eé]ro[\s_-]?de[\s_-]?carte|carte[\s_-]?bancaire|routing[\s_-]?number|account[\s_-]?number)\b/i; // french-ok: French field names a form can carry
   const SECRET = /\b(password|passwd|mot[\s_-]?de[\s_-]?passe|pin|otp|2fa|captcha|token|secret)\b/i;
   const INNER = new Set(['SELECT', 'INPUT', 'TEXTAREA', 'OPTION', 'SCRIPT', 'STYLE']);
 

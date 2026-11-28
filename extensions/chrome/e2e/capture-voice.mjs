@@ -195,9 +195,9 @@ try {
   check((await panel.eval("chrome.storage.local.get('timon.voice').then((o) => o['timon.voice'].dictation)")) === "on", "the choice is kept");
   ok("a second tap stops it, and the choice is saved");
 
-  // The Voice panel: both switches, then dictation off asks again.
-  await click('.subbar button:last-child');
-  await sleep(200);
+  // The Voice section of Settings: both switches, then dictation off asks again.
+  await click('.topbar-tools .icon-btn:nth-last-child(2)');
+  await until("the settings", () => panel.eval("!!document.querySelector('.voice-settings input')"));
   await shot("05-voice-settings");
   await panel.eval("document.querySelectorAll('.voice-settings input')[1].click()");
   await until("autoplay saved", () => panel.eval("chrome.storage.local.get('timon.voice').then((o) => o['timon.voice'].autoplay === true)"));

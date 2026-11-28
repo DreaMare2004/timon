@@ -1,5 +1,6 @@
-// Settings of the suggested actions: switch the default rules on and off, add or edit your own (URL pattern,
-// agent, instruction), export them and import them. Rules live in chrome.storage.sync (suggest-store.js).
+// The one Settings screen, by section: the Timon tab, the selection bubble and its sites, the voice, and the
+// suggested actions (switch the default rules on and off, add or edit your own, export and import them; the rules
+// live in chrome.storage.sync, suggest-store.js).
 import * as api from '../api.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
@@ -8,6 +9,8 @@ import { loadRules, saveRules } from '../suggest-store.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state } from './state.js';
+import { askSections } from './ask-settings.js';
+import { voiceSettings } from './voice.js';
 import { header, island, notice, renderFailure } from './frame.js';
 
 // What the agent select offers: nobody in particular, a role, or one agent by name.
@@ -19,19 +22,13 @@ const withTarget = (rule, value) => {
   return rest;
 };
 
-export async function renderSettings() {
-  let groups = [];
-  try {
-    groups = await api.listAgents(state.conn);
-  } catch (err) {
-    if (err?.kind === 'unauthorized') return renderFailure(err, renderSettings);
-    // The rules can still be edited without the list of agents: the target select then only keeps what is stored.
-  }
+// The suggested-actions section: the rules and their editor. `say` shows a message above the list.
+async function rulesSection(groups) {
   let { rules, disabled } = await loadRules();
   const agents = groups.flatMap((g) => g.agents);
   const roles = [...new Set(agents.map((a) => a.role).filter(Boolean))].sort();
   const status = el('div', { class: 'sg-status', role: 'status' });
-  const body = el('div', { class: 'scroll' });
+  const body = el('div', { class: 'sg-body' });
   let editing = null;
 
   const say = (text, kind = '') => status.replaceChildren(...(text ? [notice(text, kind)] : []));
@@ -44,8 +41,6 @@ export async function renderSettings() {
       return false;
     }
   };
-  const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: () => go('home') }, icon('back'));
-
   const targetLabel = (rule) => (rule.agent ? rule.agent : rule.role ? t('ruleRoleOption', rule.role) : t('chooseAgent'));
 
   const defaultRow = (rule) => {
@@ -161,7 +156,7 @@ export async function renderSettings() {
   function paint() {
     const mine = el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('rulesMine')));
     if (editing) mine.append(editor(editing));
-    else mine.append(el('button', { class: 'btn small', type: 'button', onclick: () => {
+    else mine.append(el('button', { class: 'btn small', type: 'button', id: 'add-rule', onclick: () => {
       editing = { rule: { id: newRuleId(), attach: true }, isNew: true };
       paint();
     } }, icon('plus'), t('addRule')));
@@ -172,8 +167,26 @@ export async function renderSettings() {
   }
 
   paint();
+  return el('div', { class: 'section-group' }, el('h2', { class: 'eyebrow' }, t('suggestSettings')), el('p', { class: 'sg-intro' }, t('suggestIntro')), status, body);
+}
+
+export async function renderSettings() {
+  let groups = [];
+  try {
+    groups = await api.listAgents(state.conn);
+  } catch (err) {
+    if (err?.kind === 'unauthorized') return renderFailure(err, renderSettings);
+    // The rules can still be edited without the list of agents: the target select then only keeps what is stored.
+  }
+  const back = el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: () => go('home') }, icon('back'));
+  // The voice switches act on the next dictation or reply, so they are shown open here.
+  const voice = voiceSettings();
+  voice.hidden = false;
   show(
-    header(el('div', { class: 'who' }, back, el('h1', { class: 'name' }, t('suggestSettings')))),
-    island(el('p', { class: 'sg-intro' }, t('suggestIntro')), status, body),
+    header(el('div', { class: 'who' }, back, el('h1', { class: 'name' }, t('settingsTitle')))),
+    island(el('div', { class: 'scroll' },
+      ...(await askSections(renderSettings)),
+      el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('voice')), voice),
+      await rulesSection(groups))),
   );
 }

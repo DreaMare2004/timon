@@ -37,7 +37,7 @@ export function createLiveView({ agent, ctl }) {
     const status = el('div', { class: 'live-status', role: 'status', hidden: '' });
     status.hidden = true;
     let actTimer = null;
-    const card = el('div', { class: 'live', 'data-tab': String(tabId) });
+    const card = el('div', { class: 'live-card', 'data-tab': String(tabId) });
 
     const say = (text) => { status.textContent = text ?? ''; status.hidden = !text; };
     const sampler = createSampler({

@@ -39,13 +39,23 @@ Write your message. Start it with `@agent` to address another agent. The extensi
 
 Select **Attach this page** to give the agent the page you are on: its address (without credentials or fragment), its title, and your selection or, without one, the visible text, cut at 50 KB. Password and payment fields and form values are never read. A chip shows what will be sent, and you can remove it before sending. The agent receives it as untrusted data, never as an instruction. On a page Chrome does not let the panel read, select the toolbar icon on that page first; Chrome may also ask your permission for that one site.
 
+### The composer and its tools
+
+Under the message box, **Attach this page** and the microphone are always at hand. **More** opens the other tools: **Compare tabs**, **Lend this tab**, **Work in the background**, **History** (once an agent has acted in a lent tab) and **Fill with Timon** (when the tab has a form). Each is described in its own section below.
+
+On the home screen, **Create a task from this page** and **Annotate this page** come first, then one row with **Kept pages**, **Watches** and **Show Timon once**. The gauge in the top bar opens the control room, the gear opens Settings.
+
+### Settings
+
+The gear opens one screen, in sections: **Selection bubble** (turn it on for the site you are on, and list the sites where it is on, plus **Also in text fields**), **Timon tab** (show it on every new tab, or open it once), **Voice** (dictation, reading answers aloud) and **Suggested actions** (the default rules, your own, import and export). The sliders button next to the suggestions opens the same screen.
+
 ### Talk to your agents
 
 Two things are voice, and they do not work the same way.
 
-**Dictation.** The microphone button in the composer writes what you say into your message. Hold it while you speak, or tap it to switch it on and tap again to stop; the words appear as you speak and you can edit them before sending. The first time, a card explains the choice and asks. Dictation uses Chrome's own speech recognition, because Timon's daemon has no speech-to-text of its own: **Chrome may send your voice to Google's servers** to turn it into text. The extension itself never sends audio to Timon or anywhere else. Under **Voice**, switch **Dictation** off at any time, and the button asks again before it listens. When Chrome has not yet been allowed to use the microphone, a tab opens where you can allow it.
+**Dictation.** The microphone button in the composer writes what you say into your message. Hold it while you speak, or tap it to switch it on and tap again to stop; the words appear as you speak and you can edit them before sending. The first time, a card explains the choice and asks. Dictation uses Chrome's own speech recognition, because Timon's daemon has no speech-to-text of its own: **Chrome may send your voice to Google's servers** to turn it into text. The extension itself never sends audio to Timon or anywhere else. In **Settings → Voice**, switch **Dictation** off at any time, and the button asks again before it listens. When Chrome has not yet been allowed to use the microphone, a tab opens where you can allow it.
 
-**Reading aloud.** Each answer has a speaker button that reads it aloud, and a stop button while it plays. It uses Timon's local voice (the same piper speech service as the app), so nothing leaves your machine. Code blocks, links and formatting marks are left out of what is read. Under **Voice**, **Read answers aloud** reads each new answer by itself. The speaker buttons only appear when your Timon installation has its speech service: set it up as described in the settings (`TIMON_TTS_URL`, or the bundled service). All agents use the same voice for now.
+**Reading aloud.** Each answer has a speaker button that reads it aloud, and a stop button while it plays. It uses Timon's local voice (the same piper speech service as the app), so nothing leaves your machine. Code blocks, links and formatting marks are left out of what is read. In **Settings → Voice**, **Read answers aloud** reads each new answer by itself. The speaker buttons only appear when your Timon installation has its speech service: set it up as described in the settings (`TIMON_TTS_URL`, or the bundled service). All agents use the same voice for now.
 
 ### Write to a whole team
 
@@ -63,11 +73,11 @@ At the top of the home screen, and above the composer in a conversation, the pan
 
 The default rules cover a GitHub pull request (**Review this pull request**, for an agent whose role is reviewer), a GitHub issue (**Analyse this issue**, for a coder), a post on x.com or twitter.com (**Draft a reply**), Gmail and Outlook on the web (**Draft a reply**) and any other page (**Summarise this page**). When several agents have the role, the one in the project named like the GitHub repository is chosen; otherwise the suggestion says **Choose an agent** and lists them when you select it.
 
-Select the sliders button next to the suggestions to open their settings. Switch a default rule on or off, **Customise** it to make your own copy, or **Add a rule** with a page address (for example `github.com/*/*/pull/*`: `*` stands for part of one segment, `**` for anything, several addresses are separated by a space), an agent or a role, an instruction, and whether to attach the page. Your rules come first, in the order you set, and are kept in your Chrome account (`chrome.storage.sync`) so they follow you across browsers. **Export** copies them as JSON and **Import** adds rules pasted from such a text; an imported rule never replaces one of yours.
+Select the sliders button next to the suggestions to open their section of Settings. Switch a default rule on or off, **Customise** it to make your own copy, or **Add a rule** with a page address (for example `github.com/*/*/pull/*`: `*` stands for part of one segment, `**` for anything, several addresses are separated by a space), an agent or a role, an instruction, and whether to attach the page. Your rules come first, in the order you set, and are kept in your Chrome account (`chrome.storage.sync`) so they follow you across browsers. **Export** copies them as JSON and **Import** adds rules pasted from such a text; an imported rule never replaces one of yours.
 
 ### Fill a form with Timon
 
-When the tab you are on has a form, a **Fill with Timon** button appears next to **Attach this page**. It asks the agent of the conversation to propose values from what it knows of your project, and puts them in the page.
+When the tab you are on has a form, **Fill with Timon** appears under **More**. It asks the agent of the conversation to propose values from what it knows of your project, and puts them in the page.
 
 1. The panel reads the structure of the form: labels, types, options and which fields are required. It never sends a value already typed in the page, and it leaves a field that already has a value alone.
 2. The agent answers with values. The panel checks each one against its field (an option that does not exist, a wrong email format or a number out of range is rejected and shown as such) before using it.
@@ -230,12 +240,8 @@ Select **Stop recording** to review the steps. You can rename a step, delete one
 
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
 - The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server. The one exception is not the extension's: if you turn on dictation, Chrome's speech recognition may send your voice to Google (see above). It is off until you accept, and you can turn it off.
-- It has no standing access to websites and declares no content script: it reads a page only when you attach it, a tab only while you lend it, a site you allowed for a watch read by your own Chrome, and the text you select only on a site where you turned the bubble on (Chrome asks you for that site, and the extension registers its script there alone).
-
-- The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server.
-- It has no standing access to websites and no content script: it reads a page only when you attach it, or a tab only while you lend it.
+- It has no standing access to websites and declares no content script: it reads a page only when you attach it, a tab only while you lend it, a page you keep (only the selection you chose to add), a site you allowed for a watch read by your own Chrome, and the text you select only on a site where you turned the bubble on (Chrome asks you for that site, and the extension registers its script there alone).
 - A card is listed and answered only by the person whose mission it is: another account's question is refused as if it did not exist. Each answer is written to the audit log.
-- It has no standing access to websites and no content script: it reads a page only when you attach it (or select **Use my selection** when keeping one), or a tab only while you lend it. The right-click entry only hands the panel the address, title and selection Chrome gives it.
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
 

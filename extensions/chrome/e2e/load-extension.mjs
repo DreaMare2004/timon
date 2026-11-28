@@ -99,6 +99,10 @@ async function attach(wsUrl) {
       writeFileSync(file, Buffer.from(out.data, "base64"));
     },
     /** Evaluates an expression in the page (promises awaited) and returns its JSON value. */
+    /** Gives the page the size of the side panel (a tab is much wider), until the next call. */
+    async resize(width = 380, height = 760) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false });
+    },
     async eval(expression) {
       const out = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
       if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description ?? out.exceptionDetails.text);
@@ -250,7 +254,9 @@ try {
     check(/Markdown/.test(compared.message), `no comparison instruction: ${compared.message}`);
     step(`compared ${pages.length} tabs: page_context is an array (${pages.map((p) => p.title).join(", ")}), instruction sent, password left out`);
 
-    // The answer: a table in a scroll box, with its exports. Drawn the way an agent reply is.
+    // The answer: a table in a scroll box, with its exports. Drawn the way an agent reply is, at the panel's width
+    // (opened as a tab the page is wider and a short table would not need to scroll).
+    await panel.resize();
     const shape = await panel.eval(`(async () => {
       const { renderMarkdown } = await import('./markdown.js');
       const { tableExports } = await import('./views/compare.js');

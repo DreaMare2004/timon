@@ -207,7 +207,7 @@ try {
   check(!(await pg.allText()).includes("Ask Timon") && !(await pg.eval("!!document.querySelector('timon-selection-bubble')")), "the bubble showed before it was turned on");
   step("no bubble before the person turns it on: the extension declares no content script");
 
-  await panel.eval("(() => { const b = [...document.querySelectorAll(\"header button\")]; if (b.length < 2) throw new Error(\"header buttons: \" + b.length + \" \" + document.querySelector(\"header\")?.outerHTML); b[0].click(); })()");
+  await panel.eval("document.querySelector('.topbar-tools .icon-btn:nth-last-child(2)').click()");
   await until("the settings", () => panel.eval("!!document.querySelector('.setting input')"));
   await panel.shot("D-settings.png");
   // A real click: Chrome only answers a permission request that comes from a user gesture.

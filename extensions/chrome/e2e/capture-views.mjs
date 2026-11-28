@@ -434,6 +434,22 @@ try {
   await both(v.panel, "24-kept-empty");
   await close(v.target);
 
+  // 10. the one Settings screen, and the composer with its More menu open
+  v = await open({});
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await v.panel.eval("document.querySelector('.topbar-tools .icon-btn:nth-last-child(2)').click()");
+  await until("the settings", () => v.panel.eval("!!document.querySelector('.voice-settings') && !!document.querySelector('.sg-rule')"));
+  await both(v.panel, "25-settings");
+  await close(v.target);
+  v = await open({});
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await clickText(v.panel, "button.row", "Coder");
+  await until("the thread", () => v.panel.eval("!!document.querySelector('#more-tools')"));
+  await v.panel.eval("document.querySelector('#more-tools').click()");
+  await sleep(200);
+  await both(v.panel, "26-composer-more-menu");
+  await close(v.target);
+
   console.log(`captured into ${out} (${label}, ${width}px)`);
   console.log(overflow.length ? `overflow:\n  ${overflow.join("\n  ")}` : "no view overflows sideways");
 } catch (err) {
