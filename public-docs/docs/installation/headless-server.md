@@ -55,7 +55,7 @@ The web interface and the daemon only listen on the server itself (the loopback)
 timon init
 ```
 
-It asks for your first name, your email and a password (typed hidden, twice), creates the account, and shows which AI tools (`claude`, `codex`…) are ready, installed but not signed in, or missing. If the background service is not installed yet, it offers to install it first. For a script, pipe the password instead of typing it: `printf '%s\n' "$PASSWORD" | timon init --email you@example.com --password-stdin`. The password is never accepted as an argument.
+It asks for your first name, your email and a password (typed hidden, twice), creates the account, and shows which AI tools (`claude`, `codex`…) are ready, installed but not signed in, or missing. For a missing one it prints the vendor's install command, or its installation page when that command is a long script; `timon init --verbose` prints every install command in full. If the background service is not installed yet, it offers to install it first. For a script, pipe the password instead of typing it: `printf '%s\n' "$PASSWORD" | timon init --email you@example.com --password-stdin`. The password is never accepted as an argument.
 
 `timon init` only works on the server itself, as the account that owns Timon's data: it proves who you are with that account's daemon token, so it asks neither for the one-time setup token nor for an email code.
 
