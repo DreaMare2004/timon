@@ -23,7 +23,7 @@ If the extension does not answer, check that it is installed and enabled and tha
 
 ## Use the side panel
 
-The home screen starts with your recent conversations, then your projects grouped by pole, with the projects that have no pole last. Projects fold, and the search field at the top finds an agent by name.
+The home screen starts with the search field and a round **+** button, a short greeting from the mascot of your latest agent (it waves once when the panel opens), then your recent conversations, then your projects grouped by pole, with the projects that have no pole last. Projects fold, and the search field at the top finds an agent by name.
 
 Select an agent to pick up its latest conversation, with its earlier messages; a reply still being written keeps appearing live. **New conversation** starts a fresh one, and **Conversations** lists the agent's recent ones with their date and whether they are still answering. When you reopen the panel, it comes back to the conversation you had open.
 
@@ -43,9 +43,11 @@ Select **Attach this page** to give the agent the page you are on: its address (
 
 Under the message box, **Attach this page** and the microphone are always at hand. **More** opens the other tools: **Compare tabs**, **Lend this tab**, **Work in the background**, **History** (once an agent has acted in a lent tab) and **Fill with Timon** (when the tab has a form). Each is described in its own section below.
 
-On the home screen, **Create a task from this page** and **Annotate this page** come first, then one row with **Kept pages**, **Watches** and **Show Timon once**. The gauge in the top bar opens the control room, the gear opens Settings.
+On the home screen, the **+** next to the search field holds everything you can do with the page you are on: **Create a task from this page**, **Annotate this page**, **Keep this page**, **Watch this page** and **Show Timon once**. The same actions are in the right-click menu of a page. **Kept pages** and **Watches** are under **Library**, folded at the bottom of the home screen. The gauge in the top bar opens the control room, the gear opens Settings.
 
 ### Settings
+
+**Appearance** chooses the look of the panel and of the Timon tab: **Like Timon** (the default) follows the light or dark look you chose in Timon, and **Light**, **Dark** and **System** override it. The panel reads Timon's choice when it opens and when you come back to it.
 
 The gear opens one screen, in sections: **Selection bubble** (turn it on for the site you are on, and list the sites where it is on, plus **Also in text fields**), **Timon tab** (show it on every new tab, or open it once), **Voice** (dictation, reading answers aloud) and **Suggested actions** (the default rules, your own, import and export). The sliders button next to the suggestions opens the same screen.
 
@@ -69,11 +71,11 @@ Mention several agents, or a project, in one message: `@Coder @Reviewer compare 
 
 ### Suggested actions
 
-At the top of the home screen, and above the composer in a conversation, the panel suggests up to three actions for the tab you are on, each already set up: an agent, a ready-made instruction and the page to attach. It decides from the address and the title of the tab only; the page is read when you select a suggestion, never before. Selecting one opens a fresh conversation with that agent, the instruction typed in the composer and the page being attached; you can edit the instruction before sending, and nothing is sent for you. Inside a conversation with the same agent, the instruction goes into the composer you already have.
+On the home screen the panel shows one compact line, which you can hide with the cross, and above the composer in a conversation up to three actions for the tab you are on, each already set up: an agent, a ready-made instruction and the page to attach. It decides from the address and the title of the tab only; the page is read when you select a suggestion, never before. Selecting one opens a fresh conversation with that agent, the instruction typed in the composer and the page being attached; you can edit the instruction before sending, and nothing is sent for you. Inside a conversation with the same agent, the instruction goes into the composer you already have.
 
 The default rules cover a GitHub pull request (**Review this pull request**, for an agent whose role is reviewer), a GitHub issue (**Analyse this issue**, for a coder), a post on x.com or twitter.com (**Draft a reply**), Gmail and Outlook on the web (**Draft a reply**) and any other page (**Summarise this page**). When several agents have the role, the one in the project named like the GitHub repository is chosen; otherwise the suggestion says **Choose an agent** and lists them when you select it.
 
-Select the sliders button next to the suggestions to open their section of Settings. Switch a default rule on or off, **Customise** it to make your own copy, or **Add a rule** with a page address (for example `github.com/*/*/pull/*`: `*` stands for part of one segment, `**` for anything, several addresses are separated by a space), an agent or a role, an instruction, and whether to attach the page. Your rules come first, in the order you set, and are kept in your Chrome account (`chrome.storage.sync`) so they follow you across browsers. **Export** copies them as JSON and **Import** adds rules pasted from such a text; an imported rule never replaces one of yours.
+Nothing is suggested on Timon's own pages, on pages of the browser (`chrome://`) or on a blank tab. Open **Settings** (the gear) to reach the section of the suggestions. Switch a default rule on or off, **Customise** it to make your own copy, or **Add a rule** with a page address (for example `github.com/*/*/pull/*`: `*` stands for part of one segment, `**` for anything, several addresses are separated by a space), an agent or a role, an instruction, and whether to attach the page. Your rules come first, in the order you set, and are kept in your Chrome account (`chrome.storage.sync`) so they follow you across browsers. **Export** copies them as JSON and **Import** adds rules pasted from such a text; an imported rule never replaces one of yours.
 
 ### Fill a form with Timon
 

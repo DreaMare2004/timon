@@ -11,6 +11,11 @@ export const MENU_ZONE = 'timon-capture-zone';
 // Handled by the background script (task form, "keep this"); created here because removeAll above would otherwise erase it.
 export const MENU_TASK = 'timon-create-task';
 export const MENU_KEEP = 'timon-keep';
+// The two that only open a view of the panel on the page (OPEN_VIEW_KEY); handled below.
+export const MENU_ANNOTATE = 'timon-annotate';
+export const MENU_WATCH = 'timon-watch';
+const VIEW_OF = { [MENU_ANNOTATE]: 'annotate', [MENU_WATCH]: 'watch-form' };
+const OPEN_VIEW_KEY = 'timon.openView';
 const CONTEXTS = ['selection', 'link', 'image'];
 
 export function createMenus(c = chrome) {
@@ -19,6 +24,8 @@ export function createMenus(c = chrome) {
     c.contextMenus.create({ id: MENU_ZONE, title: c.i18n.getMessage('menuCaptureZone'), contexts: ['page', ...CONTEXTS] });
     c.contextMenus.create({ id: MENU_TASK, title: c.i18n.getMessage('taskMenu'), contexts: ['page', 'selection'] });
     c.contextMenus.create({ id: MENU_KEEP, title: c.i18n.getMessage('keepMenu'), contexts: ['page', 'selection'] });
+    c.contextMenus.create({ id: MENU_ANNOTATE, title: c.i18n.getMessage('menuAnnotate'), contexts: ['page'] });
+    c.contextMenus.create({ id: MENU_WATCH, title: c.i18n.getMessage('menuWatch'), contexts: ['page'] });
   });
 }
 
@@ -70,6 +77,12 @@ export function registerMenus(c = chrome) {
       // Opened first, while the click still counts; the panel reads the request when it is up (or sees it arrive).
       const opened = openPanel(tab.id, c);
       savePending(pending, c).then(() => opened);
+      return;
+    }
+    if (VIEW_OF[info.menuItemId]) {
+      // Opened first, while the click still counts; the panel opens the view when it is up (or sees the request arrive).
+      const opened = openPanel(tab.id, c);
+      c.storage.session.set({ [OPEN_VIEW_KEY]: VIEW_OF[info.menuItemId] }).then(() => opened);
       return;
     }
     if (info.menuItemId === MENU_ZONE) {

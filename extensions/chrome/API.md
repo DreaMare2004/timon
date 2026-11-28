@@ -65,7 +65,7 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 
 | Route | Answer |
 |---|---|
-| `GET /api/chrome-extension/me` | `{ user: { id, name }, extension_id, token_id }` — also a cheap "is my token still valid" probe (401 = re-pair). |
+| `GET /api/chrome-extension/me` | `{ user: { id, name }, appearance: { scheme: 'light' | 'dark', theme }, extension_id, token_id }` (`appearance` is the look the person chose in Timon, which the panel wears by default) — also a cheap "is my token still valid" probe (401 = re-pair). |
 | `GET /api/chrome-extension/projects` | `{ projects: [{ slug, name, color, workspace }] }` — `workspace` is the project's pole `{ slug, name, color }`, or `null` |
 | `GET /api/chrome-extension/agents?project=` | `{ agents: [{ name, project, role, emoji, color, icon_url, look, avatar }] }` — identity only; `look` is the agent's mascot `{ shape, color, eyes, acc }` or `null`, `avatar` the head it picked (`emoji`, `image`, `mascot`) or `null` (the panel then follows the app's order); `icon_url` is a path served by the daemon (`/api/uploads/…`), fetch it with the token. |
 | `GET /api/chrome-extension/conversations?agent=&limit=` | `{ conversations: [{ id, agent, title, preview, status, started_at, ended_at }] }` — recent conversations the person started with this agent (`limit` ≤ 30, default 15). Without `agent`: the recent ones across every agent the person sees. |

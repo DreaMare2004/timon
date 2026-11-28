@@ -237,7 +237,10 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
 
   app.get('/api/chrome-extension/me', (req, res) => {
     const grant = extensionGrant(req)!;
-    res.json({ user: { id: grant.user.id, name: grant.user.name }, extension_id: grant.token.extension_id, token_id: grant.token.id });
+    // The person's own look (the scheme and the theme they chose in Timon), so the panel can wear it: two short
+    // identifiers, nothing else of the preferences.
+    const { scheme, theme } = dbApi.userPrefsGet(grant.user.id);
+    res.json({ user: { id: grant.user.id, name: grant.user.name }, appearance: { scheme, theme }, extension_id: grant.token.extension_id, token_id: grant.token.id });
   });
 
   app.get('/api/chrome-extension/projects', (_req, res) => {

@@ -7,6 +7,7 @@ import { state, releaseMascots, OPEN_THREAD_KEY, OPEN_CONTROL_KEY } from './view
 import { liveAvatar } from './views/frame.js';
 import { el } from './views/dom.js';
 import { createNewTab } from './views/newtab.js';
+import { startAppearance } from './appearance.js';
 import { CACHE_KEY, cacheEntry, fetchModel, readCache } from './newtab/model.js';
 
 const REFRESH_MS = 15_000;
@@ -23,7 +24,11 @@ const toPanel = async (key, value) => {
   await openPanel().catch(() => {});
 };
 
+const look = startAppearance(() => (state.conn ? api.getScheme(state.conn) : null));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) look.then((l) => l.refresh()); });
+
 async function start() {
+  await look;
   const stored = await chrome.storage.local.get([CONNECTION_KEY, CACHE_KEY]);
   const conn = stored[CONNECTION_KEY]?.token && stored[CONNECTION_KEY]?.baseUrl ? stored[CONNECTION_KEY] : null;
   if (!conn) {
@@ -34,6 +39,7 @@ async function start() {
     return;
   }
   state.conn = conn;
+  look.then((l) => l.refresh());
   const view = createNewTab({
     t, locale: chrome.i18n.getUILanguage(), now: Date.now, hour: () => new Date().getHours(),
     avatarOf: (agent, size, s) => liveAvatar(agent, size, { live: true, state: s }).node,

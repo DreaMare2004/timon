@@ -340,6 +340,12 @@ export async function createTaughtSkill(conn, body) {
   return (await (await call(conn, '/skills', { method: 'POST', body })).json()).skill;
 }
 
+/** The look the person chose in Timon: 'light' | 'dark', or null when the daemon does not say (an older one). */
+export async function getScheme(conn) {
+  const scheme = (await (await call(conn, '/me')).json())?.appearance?.scheme;
+  return scheme === 'light' || scheme === 'dark' ? scheme : null;
+}
+
 /** Cheap reachability and token probe used by the offscreen document. */
 export async function ping(conn) {
   try {

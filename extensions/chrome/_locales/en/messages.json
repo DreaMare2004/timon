@@ -578,5 +578,20 @@
   "tabGiveTo": { "message": "Give it to $AGENT$", "placeholders": { "agent": { "content": "$1" } } },
   "tabTakeBack": { "message": "Take it back" },
   "tabLendTo": { "message": "Lend the tab to $AGENT$", "placeholders": { "agent": { "content": "$1" } } },
-  "mentionProject": { "message": "project" }
+  "mentionProject": { "message": "project" },
+  "appearanceTitle": {"message": "Appearance"},
+  "appearanceTimon": {"message": "Like Timon"},
+  "appearanceLight": {"message": "Light"},
+  "appearanceDark": {"message": "Dark"},
+  "appearanceSystem": {"message": "System"},
+  "appearanceHelp": {"message": "“Like Timon” follows the look you chose in Timon. It also applies to the Timon tab."},
+  "pageActions": {"message": "Actions on this page"},
+  "libraryTitle": {"message": "Library"},
+  "sgHide": {"message": "Hide this suggestion"},
+  "homeHeroLast": {"message": "Pick up where you left off with $AGENT$, or start something new.", "placeholders": {"agent": {"content": "$1"}}},
+  "homeHeroNew": {"message": "Ask anything, or pick an agent below."},
+  "menuAnnotate": {"message": "Annotate this page with Timon"},
+  "menuWatch": {"message": "Watch this page with Timon"},
+  "noConversationsTitle": {"message": "No conversation yet"},
+  "noConversationsHelp": {"message": "Pick an agent below to start one."}
 }

@@ -11,6 +11,7 @@ import { go } from './router.js';
 import { state } from './state.js';
 import { askSections } from './ask-settings.js';
 import { voiceSettings } from './voice.js';
+import { MODES, loadAppearance, saveAppearance } from '../appearance.js';
 import { header, island, notice, renderFailure } from './frame.js';
 
 // What the agent select offers: nobody in particular, a role, or one agent by name.
@@ -170,6 +171,21 @@ async function rulesSection(groups) {
   return el('div', { class: 'section-group' }, el('h2', { class: 'eyebrow' }, t('suggestSettings')), el('p', { class: 'sg-intro' }, t('suggestIntro')), status, body);
 }
 
+// How the panel and the Timon tab look: like Timon (the default: the look chosen in Timon), light, dark, or the system's.
+async function appearanceSection() {
+  const current = await loadAppearance();
+  const label = { timon: 'appearanceTimon', light: 'appearanceLight', dark: 'appearanceDark', system: 'appearanceSystem' };
+  const buttons = MODES.map((mode) => el('button', { type: 'button', class: 'segment', role: 'radio', id: `appearance-${mode}`, 'aria-checked': String(mode === current.mode), onclick: async () => {
+    // The pages apply it themselves, from the storage change: nothing to repaint here.
+    await saveAppearance({ ...current, mode }).catch(() => {});
+    current.mode = mode;
+    for (const [i, b] of buttons.entries()) b.setAttribute('aria-checked', String(MODES[i] === mode));
+  } }, t(label[mode])));
+  return el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('appearanceTitle')),
+    el('div', { class: 'segments', role: 'radiogroup', 'aria-label': t('appearanceTitle') }, ...buttons),
+    el('p', { class: 'sg-intro' }, t('appearanceHelp')));
+}
+
 export async function renderSettings() {
   let groups = [];
   try {
@@ -185,6 +201,7 @@ export async function renderSettings() {
   show(
     header(el('div', { class: 'who' }, back, el('h1', { class: 'name' }, t('settingsTitle')))),
     island(el('div', { class: 'scroll' },
+      await appearanceSection(),
       ...(await askSections(renderSettings)),
       el('div', { class: 'section' }, el('h2', { class: 'eyebrow' }, t('voice')), voice),
       await rulesSection(groups))),

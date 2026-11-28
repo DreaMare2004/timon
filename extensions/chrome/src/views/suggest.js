@@ -5,7 +5,7 @@ import * as api from '../api.js';
 import { domainOf, classifyTabUrl } from '../page.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
-import { suggestionsFor, effectiveRules } from '../suggest-rules.js';
+import { suggestionsFor, effectiveRules, suggestible } from '../suggest-rules.js';
 import { loadRules } from '../suggest-store.js';
 import { el } from './dom.js';
 import { go } from './router.js';
@@ -13,10 +13,12 @@ import { state } from './state.js';
 import { liveAvatar } from './frame.js';
 
 const CANDIDATES_SHOWN = 12;
+// Sites whose suggestion the person hid, until the panel closes.
+const hidden = new Set();
 
 async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  return tab?.url && classifyTabUrl(tab.url).ok ? { url: tab.url, title: tab.title ?? '' } : null;
+  return tab?.url && classifyTabUrl(tab.url).ok && suggestible(tab.url, state.conn?.baseUrl) ? { url: tab.url, title: tab.title ?? '' } : null;
 }
 
 /** Calls `onChange` when the person switches tab or the active tab navigates; returns the function that stops it. */
@@ -42,8 +44,8 @@ export function openSuggestion(s, agent, agents) {
  * The block of suggestions, kept in step with the active tab for as long as it is on screen.
  * - `agents`: the flat list of agents, handed to the thread a suggestion opens;
  * - `onRun(suggestion, agent)`: what a click does (default: open that agent's thread);
- * - `settings`: show the title row with the button to the rules screen (home), else the block stays out of
- *   the way when there is nothing to suggest (the composer).
+ * - `settings`: the home's form, one compact line the person can hide (the rules are in Settings); else the
+ *   composer's, up to three. Nothing is shown on Timon's own pages, the browser's or a blank one.
  */
 export function createSuggestions({ agents, onRun, settings = false }) {
   const run = onRun ?? ((s, agent) => openSuggestion(s, agent, agents));
@@ -69,13 +71,11 @@ export function createSuggestions({ agents, onRun, settings = false }) {
     }
     if (mine !== turn) return;
     const found = suggestionsFor(tab, { rules: effectiveRules(rules.rules), disabled: rules.disabled, groups: groups ?? [], text: t });
-    box.hidden = !found.length && !settings;
+    // On the home, one line for the best suggestion; the person can hide it. In the composer, up to three.
+    const shown = settings ? found.slice(0, 1).filter(() => !hidden.has(domainOf(tab.url))) : found;
+    box.hidden = !shown.length;
     const nodes = [];
-    if (settings) {
-      const gear = el('button', { class: 'icon-btn', type: 'button', title: t('suggestSettings'), 'aria-label': t('suggestSettings'), onclick: () => go('settings') }, icon('sliders'));
-      nodes.push(el('div', { class: 'sg-head' }, el('h2', { class: 'eyebrow' }, icon('sparkles'), tab ? t('suggestedFor', domainOf(tab.url)) : t('suggestedActions')), gear));
-    }
-    for (const s of found) nodes.push(suggestionNode(s, run));
+    for (const s of shown) nodes.push(suggestionNode(s, run, settings ? () => { hidden.add(domainOf(tab.url)); paint(); } : null));
     box.replaceChildren(...nodes);
   };
   stop = watchTab(paint);
@@ -83,7 +83,7 @@ export function createSuggestions({ agents, onRun, settings = false }) {
   return box;
 }
 
-function suggestionNode(s, run) {
+function suggestionNode(s, run, hide) {
   const picker = el('div', { class: 'sg-pick', hidden: '' });
   picker.hidden = true;
   const who = s.agent ? s.agent.name : t('chooseAgent');
@@ -91,10 +91,11 @@ function suggestionNode(s, run) {
     if (s.agent) return run(s, s.agent);
     picker.hidden = !picker.hidden;
     button.setAttribute('aria-expanded', String(!picker.hidden));
-  } }, el('span', { class: 'sg-name' }, s.name), el('span', { class: 'sg-who' }, who));
+  } }, ...(hide ? [icon('sparkles')] : []), el('span', { class: 'sg-name' }, s.name), el('span', { class: 'sg-who' }, who));
   if (!s.agent) {
     picker.replaceChildren(...s.candidates.slice(0, CANDIDATES_SHOWN).map((c) =>
       el('button', { class: 'row', type: 'button', onclick: () => run(s, c.agent) }, liveAvatar(c.agent, 'sm').node, el('span', { class: 'label' }, c.agent.name), ...(c.project.name ? [el('span', { class: 'sg-project' }, c.project.name)] : []))));
   }
-  return el('div', { class: 'sg-row' }, button, picker);
+  const close = hide ? el('button', { class: 'icon-btn sg-hide', type: 'button', title: t('sgHide'), 'aria-label': t('sgHide'), onclick: hide }, icon('close')) : null;
+  return el('div', { class: 'sg-row' }, close ? el('div', { class: 'sg-line' }, button, close) : button, picker);
 }

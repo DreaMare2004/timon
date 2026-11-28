@@ -578,5 +578,20 @@
   "tabGiveTo": { "message": "Le confier à $AGENT$", "placeholders": { "agent": { "content": "$1" } } },
   "tabTakeBack": { "message": "Le reprendre" },
   "tabLendTo": { "message": "Prêter l’onglet à $AGENT$", "placeholders": { "agent": { "content": "$1" } } },
-  "mentionProject": { "message": "projet" }
+  "mentionProject": { "message": "projet" },
+  "appearanceTitle": {"message": "Apparence"},
+  "appearanceTimon": {"message": "Comme Timon"},
+  "appearanceLight": {"message": "Clair"},
+  "appearanceDark": {"message": "Sombre"},
+  "appearanceSystem": {"message": "Système"},
+  "appearanceHelp": {"message": "« Comme Timon » suit l'apparence choisie dans Timon. Elle s'applique aussi à l'onglet Timon."},
+  "pageActions": {"message": "Actions sur cette page"},
+  "libraryTitle": {"message": "Bibliothèque"},
+  "sgHide": {"message": "Masquer cette suggestion"},
+  "homeHeroLast": {"message": "Reprenez avec $AGENT$ là où vous en étiez, ou commencez autre chose.", "placeholders": {"agent": {"content": "$1"}}},
+  "homeHeroNew": {"message": "Posez une question, ou choisissez un agent ci-dessous."},
+  "menuAnnotate": {"message": "Annoter cette page avec Timon"},
+  "menuWatch": {"message": "Surveiller cette page avec Timon"},
+  "noConversationsTitle": {"message": "Aucune conversation pour l'instant"},
+  "noConversationsHelp": {"message": "Choisissez un agent ci-dessous pour en commencer une."}
 }

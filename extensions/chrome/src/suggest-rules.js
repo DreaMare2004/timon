@@ -170,3 +170,20 @@ export const exportRules = (rules) => JSON.stringify({ format: 'timon-suggested-
 
 /** The effective list: the person's rules first (they win), then the default ones. */
 export const effectiveRules = (custom) => [...custom, ...DEFAULT_RULES];
+
+/**
+ * Whether a suggestion makes sense on this page: an ordinary web page, and never Timon itself (the daemon's own
+ * address, which also serves the app), nor a page of the browser, nor a blank one.
+ */
+export function suggestible(url, appBase) {
+  let page;
+  try { page = new URL(url); } catch { return false; }
+  if (page.protocol !== 'http:' && page.protocol !== 'https:') return false;
+  if (!page.hostname) return false;
+  try {
+    const app = new URL(appBase);
+    const loop = (h) => h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
+    if (page.port === app.port && (page.hostname === app.hostname || (loop(page.hostname) && loop(app.hostname)))) return false;
+  } catch { /* no known address of Timon: nothing to exclude */ }
+  return true;
+}

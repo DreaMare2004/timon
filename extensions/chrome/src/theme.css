@@ -2,7 +2,8 @@
  *
  * A COPY of the tokens of the built-in Timon theme (plugins/theme-timon/lib/client.js, mirrored in
  * app/src/plugins-client/theme-timon-floor.ts): same names, same values, dark first, light under
- * prefers-color-scheme. Colours are HSL triples ("h s% l%") used as hsl(var(--token) / alpha), exactly as in
+ * `data-theme="light"` on the root (set by appearance.js from the person's choice in Timon or in Settings; without
+ * it, prefers-color-scheme). Colours are HSL triples ("h s% l%") used as hsl(var(--token) / alpha), exactly as in
  * the web app, so a surface here is the surface there. Keep it in step when the theme changes.
  * The page measures (--timon-island-*) are the ones of app/src/styles/globals.css. */
 
@@ -65,8 +66,44 @@
   --timon-island-radius: 16px;
 }
 
+/* Light: chosen (data-theme), or the system's while nothing is chosen. The two blocks are the same tokens. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --surface-0: 33 32% 93.2%;
+  --surface-1: 35 38% 97.6%;
+  --surface-2: 33 30% 91.4%;
+  --surface-3: 35 40% 98.8%;
+  --surface-4: 32 30% 88.4%;
+  --surface-sunken: 33 30% 91.4%;
+  --chrome: 32 24% 87.8%;
+  --surface-chip: var(--surface-2);
+
+  --shadow-1: 0 1px 2px hsl(15 30% 20% / 0.08);
+  --shadow-2: 0 6px 18px -6px hsl(15 30% 20% / 0.14), 0 2px 6px -2px hsl(15 30% 20% / 0.08);
+
+  --foreground: 345 12% 13%;
+  --card-foreground: 345 12% 13%;
+  --primary: 21 48% 47.8%;
+  --primary-foreground: 30 60% 97.5%;
+  --secondary-foreground: 345 12% 13%;
+  --muted-foreground: 18 10% 30%;
+  --accent-foreground: 30 60% 97.5%;
+  --destructive: 4 62% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 30 24% 81.5%;
+  --input: 30 24% 81.5%;
+  --success: 144 50% 36%;
+  --warning: 39 100% 32%;
+  --info: 212 60% 41%;
+
+  --bubble-user: color-mix(in srgb, hsl(var(--primary)) 3%, hsl(var(--surface-2)));
+  --bubble-user-border: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--surface-2)));
+  --timon-scrollbar-thumb: hsl(var(--primary) / 0.28);
+  --timon-scrollbar-thumb-hover: hsl(var(--primary) / 0.48)
+}
+
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme]) {
     color-scheme: light;
     --surface-0: 33 32% 93.2%;
     --surface-1: 35 38% 97.6%;
@@ -76,10 +113,10 @@
     --surface-sunken: 33 30% 91.4%;
     --chrome: 32 24% 87.8%;
     --surface-chip: var(--surface-2);
-
+  
     --shadow-1: 0 1px 2px hsl(15 30% 20% / 0.08);
     --shadow-2: 0 6px 18px -6px hsl(15 30% 20% / 0.14), 0 2px 6px -2px hsl(15 30% 20% / 0.08);
-
+  
     --foreground: 345 12% 13%;
     --card-foreground: 345 12% 13%;
     --primary: 21 48% 47.8%;
@@ -94,10 +131,10 @@
     --success: 144 50% 36%;
     --warning: 39 100% 32%;
     --info: 212 60% 41%;
-
+  
     --bubble-user: color-mix(in srgb, hsl(var(--primary)) 3%, hsl(var(--surface-2)));
     --bubble-user-border: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--surface-2)));
     --timon-scrollbar-thumb: hsl(var(--primary) / 0.28);
-    --timon-scrollbar-thumb-hover: hsl(var(--primary) / 0.48);
+    --timon-scrollbar-thumb-hover: hsl(var(--primary) / 0.48)
   }
 }
