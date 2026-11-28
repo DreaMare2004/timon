@@ -82,6 +82,7 @@ test('Windows: the shell waits for a PowerShell launcher, by absolute path, whic
 });
 
 test('Windows: the progress window says what the shell gives it, as literals no character breaks out of', async () => {
+  // french-ok: accented, non-ASCII words the base64 literals must carry intact
   const progress = { title: `Mise à jour vers 0.1.9 ${HOSTILE}`, detail: 'Timon s’installe… $(calc)', starting: 'Démarrage…' };
   const { system, ran } = fakeSystem('win32');
   await silentInstall({ format: 'nsis', path: 'C:\\u\\Timon Setup 0.1.9.exe', sha256: SHA, prompt: '', progress }, system);
