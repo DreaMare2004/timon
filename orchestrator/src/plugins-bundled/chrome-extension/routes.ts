@@ -29,6 +29,7 @@ import {
   announce, complete, dispatch, endTokenLeases, isTabAction, listLent, subscribe, TabLeaseError, COMMAND_TIMEOUT_MS,
 } from '../../chrome-extension/tab-lease.js';
 import { SPEECH_MAX_CHARS, SynthesisError, type Synthesizer } from '../../chrome-extension/voice.js';
+import { AnnotationsSchema, formatAnnotations } from '../../chrome-extension/annotation-brief.js';
 import { checkImage, imageSchema, prepareImage, type PreparedImage } from '../../chrome-extension/image-attachment.js';
 import { backendCapabilities } from '../../backends/capabilities.js';
 import { defaultBackendName } from '../../backends/index.js';
@@ -68,6 +69,8 @@ const MessageBody = z.object({
   page_context: pageContextsSchema.optional(),
   /** The zone of the page the person drew (the lasso): one picture, PNG or JPEG. */
   image: imageSchema.optional(),
+  /** The points marked on the page ("Annotate"): comments and elements, to be fixed. */
+  annotations: AnnotationsSchema.optional(),
 }).strict();
 /** `agent` absent: the person's recent conversations across every agent they see. */
 const ConversationsQuery = z.object({ agent: AgentName.optional(), limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
@@ -293,24 +296,28 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
     }
     const composed = composeExtensionInput(message, page);
     const bounded = composed.pages.length ? composed.pages : null;
+    // The marked points follow the page, in their own fenced block (the person's comments, then what the page said).
+    const marked = body.data.annotations ? formatAnnotations(body.data.annotations) : null;
+    const composedInput = marked ? `${composed.input}\n\n${marked}` : composed.input;
     // What this turn is, once the mission (so the backend, so what it can read) is known. The picture goes inline
     // and, for a backend that reads Timon's disk, as a file too; its mention is an instruction part, like the page.
     const turnFor = (missionId: string, backend: string): { input: string; shown: { text: string; presentation: PromptPresentation }; images?: PreparedImage['inline'] } => {
       const picture = image?.ok ? prepareImage(missionId, body.data.image!, image.bytes, backendCapabilities(backend).attachments) : null;
       // The guidance is an instruction part: sent to the agent, not drawn in the thread.
-      const input = withChromeTurnGuidance(picture ? `${composed.input}${picture.part.text}` : composed.input);
+      const input = withChromeTurnGuidance(picture ? `${composedInput}${picture.part.text}` : composedInput);
       const prompt = composePrompt([
         { kind: 'text', text: message },
         ...(bounded ? [{ kind: 'instruction' as const, text: `\n\n${formatPageContexts(bounded)}` }] : []),
+        ...(marked ? [{ kind: 'instruction' as const, text: `\n\n${marked}` }] : []),
         ...(picture ? [picture.part] : []),
-        { kind: 'instruction' as const, text: input.slice(composed.input.length + (picture?.part.text.length ?? 0)) },
+        { kind: 'instruction' as const, text: input.slice(composedInput.length + (picture?.part.text.length ?? 0)) },
       ]);
       return { input, shown: { text: input, presentation: prompt.presentation }, images: picture?.inline };
     };
     const backendOf = (name: string, override?: string | null): string => {
       try { return override ?? loadConfig(name).backend ?? defaultBackendName(); } catch { return override ?? defaultBackendName(); }
     };
-    const attached = bounded !== null || image !== null;
+    const attached = bounded !== null || image !== null || marked !== null;
 
     if (body.data.mission_id) {
       const mission = scopedDb(viewerFromRequest(req)).getMission(body.data.mission_id);

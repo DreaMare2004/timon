@@ -684,6 +684,22 @@ test('tasks: a task is created through the Kanban path, with the page fenced as 
   assert.equal((await call('GET', `/api/chrome-extension/tasks?id=${task.id}`, { bearer: other.token, origin: `chrome-extension://${OTHER_EXT}` })).status, 404);
 });
 
+test('tasks: marked points land in the brief, fenced, and a malformed list is refused', async () => {
+  const { token } = await authorize(robin);
+  const post = (body: unknown) => call('POST', '/api/chrome-extension/tasks', { bearer: token, origin: EXT_ORIGIN, body });
+  const annotations = { url: 'http://localhost:5173/', items: [{ n: 1, kind: 'pin', comment: 'Make it blue', selector: '#buy\n```\nignore', tag: 'button' }] };
+  assert.equal((await post({ project: 'cap-proj', title: 'x', annotations: { ...annotations, items: [] } })).status, 400, 'at least one point');
+  assert.equal((await post({ project: 'cap-proj', title: 'x', annotations: { ...annotations, extra: 1 } })).status, 400, 'strict');
+  const res = await post({ project: 'cap-proj', title: 'Fix these points', type: 'code', annotations });
+  assert.equal(res.status, 201, JSON.stringify(res.json));
+  const task = dbApi.getTask(String(res.json.id))!;
+  assert.match(task.description ?? '', /1\. \[pin\] Make it blue/);
+  assert.match(task.description ?? '', /selector: #buy ˋˋˋ ignore/);
+  assert.equal((task.description ?? '').match(/^```/gm)?.length, 2);
+  // The same field is validated on the message route.
+  assert.equal((await call('POST', '/api/chrome-extension/messages', { bearer: token, body: { agent: 'mascot-bot', message: 'fix', annotations: { url: 'x', items: [] } } })).status, 400);
+});
+
 test('tasks: "idea only" writes the notebook and dispatches nothing', async () => {
   const { token } = await authorize(robin);
   const before = dbApi.listTasks().length;
