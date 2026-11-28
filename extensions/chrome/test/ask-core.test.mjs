@@ -41,11 +41,11 @@ test('recent agents: newest first, no duplicate, five at most', () => {
 });
 
 test('the agents offered: recent ones that still exist first, a search ignores case and accents', () => {
-  const agents = [{ name: 'Ada' }, { name: 'Bob' }, { name: 'Éloïse' }];
+  const agents = [{ name: 'Ada' }, { name: 'Bob' }, { name: 'Éloïse' }]; // french-ok: an accented name to match
   const offer = offerAgents(agents, ['Bob', 'gone'], '');
   assert.deepEqual(offer.recent.map((a) => a.name), ['Bob']);
-  assert.deepEqual(offer.others.map((a) => a.name), ['Ada', 'Éloïse']);
-  assert.deepEqual(offerAgents(agents, ['Bob'], 'eloi').others.map((a) => a.name), ['Éloïse']);
+  assert.deepEqual(offer.others.map((a) => a.name), ['Ada', 'Éloïse']); // french-ok: an accented name to match
+  assert.deepEqual(offerAgents(agents, ['Bob'], 'eloi').others.map((a) => a.name), ['Éloïse']); // french-ok: an accented name to match
   assert.deepEqual(offerAgents(agents, ['Bob'], 'bo').recent, []);
   assert.deepEqual(offerAgents(agents, ['Bob'], 'bo').others.map((a) => a.name), ['Bob']);
 });
