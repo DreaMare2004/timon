@@ -21,8 +21,8 @@ test('claude passes the module’s list, plus the ask-form tools, to --allowedTo
   assert.ok(flag >= 0);
   const passed = spawn.args[flag + 1]!.split(',');
   assert.deepEqual(passed, ['Read', ...claudeAskToolNames(), ...PRE_APPROVED_MCP_TOOLS]);
-  // 48 of the `timon` server (the 47 names PROVIDERS-SDK S1 counts, plus setup_create_tim) and the 12 of the `chrome` server.
-  assert.equal(passed.length - 1, 48 + 12);
+  // 49 of the `timon` server (the 47 names PROVIDERS-SDK S1 counts, plus setup_create_tim and computer_use_propose) and the 12 of the `chrome` server.
+  assert.equal(passed.length - 1, 49 + 12);
   assert.equal(PRE_APPROVED_MCP_TOOLS.filter((name) => name.startsWith('mcp__chrome__')).length, 12);
   // The setup conversation calls them: a card in front of them stalls the first minutes of a fresh install.
   for (const name of ['setup_set_soul', 'setup_recruit_team', 'setup_create_tim', 'setup_finish', 'onboarding_profile_get', 'onboarding_profile_set']) {
