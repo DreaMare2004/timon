@@ -21,6 +21,7 @@ import { dirname } from 'node:path';
 import { usableProviders } from './backends/usable.js';
 import { config, configSource, CONFIG_FILE } from './config/load.js';
 import { EditionSchema, ProfileSchema, TimonConfigSchema, profileForPlatform } from './config/schema.js';
+import { linuxHasDesktop } from './host/desktop-session.js';
 
 /**
  * Values the environment decided for THIS run, which the file must inherit
@@ -101,8 +102,11 @@ export function isFirstRun(file: string = CONFIG_FILE): boolean {
 }
 
 /** The profile that matches this machine, used as the wizard's default. */
-export function defaultProfile(platform: NodeJS.Platform = process.platform): string {
-  return profileForPlatform(platform);
+export function defaultProfile(
+  platform: NodeJS.Platform = process.platform,
+  hasDesktop: () => boolean = linuxHasDesktop,
+): string {
+  return profileForPlatform(platform, hasDesktop);
 }
 
 /**

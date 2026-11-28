@@ -69,7 +69,7 @@ try {
       // The default is the directory of the running daemon's own code: a
       // machine path, never published. Its meaning is.
       if (path === 'daemon.installDir') displayDefault = "Directory of the running daemon's code";
-      if (path === 'profile') displayDefault = 'Profile of the running OS: "linux-desktop", "macos" or "windows"';
+      if (path === 'profile') displayDefault = 'Profile of the running OS: "linux-desktop" ("linux-server" on Linux without a desktop session), "macos" or "windows"';
       if (node.properties) displayDefault = 'See child fields';
       const description = applyRewrites(node.description, 'config', usedRewrites);
       rows.push(`| \`${path}\` | ${cell(type(node))} | ${cell(displayDefault)} | ${cell(description.text)} | ${overrides.has(path) ? '`'+overrides.get(path)+'`' : path === 'settings' ? 'Same key as each registry setting' : '—'} |`);

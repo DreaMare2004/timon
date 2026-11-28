@@ -45,13 +45,19 @@ export const ProfileSchema = z.enum(['linux-desktop', 'linux-server', 'macos', '
  *
  * A fixed `linux-desktop` default made every config-less home (a test home, a
  * first launch before the wizard writes the file) report a Linux profile on
- * macOS and Windows, in `doctor` and in the boot line. `linux-server` is never
- * guessed: nothing tells a headless Linux from a desktop one reliably.
+ * macOS and Windows, in `doctor` and in the boot line; and a Linux server with
+ * no desktop reported `linux-desktop` too. `hasDesktop` answers the second
+ * half: this file stays free of any probe (the documentation generator
+ * evaluates it in a sandbox), so the schema default assumes a desktop and
+ * `loadConfig` / the setup wizard pass `linuxHasDesktop`.
  */
-export function profileForPlatform(platform: NodeJS.Platform): z.infer<typeof ProfileSchema> {
+export function profileForPlatform(
+  platform: NodeJS.Platform,
+  hasDesktop: () => boolean = () => true,
+): z.infer<typeof ProfileSchema> {
   if (platform === 'darwin') return 'macos';
   if (platform === 'win32') return 'windows';
-  return 'linux-desktop';
+  return hasDesktop() ? 'linux-desktop' : 'linux-server';
 }
 export const EditionSchema = z.enum(['expert', 'lite']);
 

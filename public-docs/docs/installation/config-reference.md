@@ -12,7 +12,7 @@ Generated from the configuration schema and the loader's environment override ta
 | Key | Type | Default | Description | Environment |
 | --- | --- | --- | --- | --- |
 | `version` | 1 | 1 | Configuration schema version. | — |
-| `profile` | "linux-desktop" &#124; "linux-server" &#124; "macos" &#124; "windows" | Profile of the running OS: "linux-desktop", "macos" or "windows" | Host platform profile; defaults to the profile of the running operating system. | — |
+| `profile` | "linux-desktop" &#124; "linux-server" &#124; "macos" &#124; "windows" | Profile of the running OS: "linux-desktop" ("linux-server" on Linux without a desktop session), "macos" or "windows" | Host platform profile; defaults to the profile of the running operating system. | — |
 | `edition` | "expert" &#124; "lite" | "expert" | Requested edition; the effective edition remains constrained by the licence. | — |
 | `workspacesRoot` | string | Not set | Working folder of the agents created during onboarding; when unset, they share the `home` folder inside the workspace folder of the Timon home. | — |
 | `daemon` | object | See child fields | Daemon process and listener configuration. | — |
