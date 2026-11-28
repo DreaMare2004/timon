@@ -335,6 +335,7 @@
     "plan_branch_unavailable": "This project's pull request setting cannot be read.",
     "task_mark_merged_failed": "The task could not be marked merged.",
     "crash_loop": "This task cannot be put back in the queue yet: {detail}",
+    "task_mission_running": "This task's mission is still running: stop it before putting the task back in the queue.",
     "todo_status_filter_invalid": "Choose open, done, promoted or all.",
     "todo_urgency_filter_invalid": "Unknown urgency in the filter.",
     "todo_landing_filter_invalid": "Unknown pull request state in the filter.",
