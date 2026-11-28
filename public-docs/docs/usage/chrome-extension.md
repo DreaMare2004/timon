@@ -100,6 +100,13 @@ The project is suggested from the page: a project whose name appears in the addr
 Tick **Only keep it as an idea** to put it in the project's ideas instead of starting work: nothing is given to an agent until you promote it in Timon. Otherwise the task is created on the project's board, for the agent that holds that kind of work, exactly as if you had created it in Timon. Once it exists, the panel shows its status for a couple of minutes, with **Open in Timon**. Your account needs the right to write the Kanban; without it the panel says so.
 
 The picture is taken when the panel was opened from the toolbar icon or from the right-click menu, because Chrome only then lets an extension capture the page; otherwise the form simply has no picture.
+### Keep a page, find it again
+
+Select **Keep the current page** in **Kept pages** (from the home screen), or right-click a page or a selection and choose **Keep this in Timon**. A form opens with the title, the address and the selection; add a note and, if you like, a project, then select **Keep**. Only web pages (`http` and `https`) can be kept, and nothing is read from the page until you select **Use my selection**.
+
+Type in the search field of **Kept pages** to ask yourself "what did I keep about…?". Every word you type must appear in a kept page's title, your note, its address or the text you kept, whatever the accents or capitals; the best matches come first. Select a result to reopen the page. Tick some results (or none, for all of them) and select **Ask an agent to summarize these**: you choose the agent, and a new conversation opens with your pages and notes already sent. The trash icon forgets a page.
+
+Kept pages are stored by your Timon daemon, on your machine, and each account sees only its own. An account can keep up to 2,000 pages.
 
 ## One-time code
 
@@ -157,6 +164,7 @@ The list shows each watch with its condition, frequency, last reading and any er
 - The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server.
 - It has no standing access to websites and no content script: it reads a page only when you attach it, or a tab only while you lend it.
 - A card is listed and answered only by the person whose mission it is: another account's question is refused as if it did not exist. Each answer is written to the audit log.
+- It has no standing access to websites and no content script: it reads a page only when you attach it (or select **Use my selection** when keeping one), or a tab only while you lend it. The right-click entry only hands the panel the address, title and selection Chrome gives it.
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
 

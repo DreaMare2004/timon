@@ -79,6 +79,9 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `POST /api/chrome-extension/tabs/presence` | The tabs the person lent to a conversation (see "Lending a tab"). |
 | `POST /api/chrome-extension/tabs/result` | The answer to a lend command. |
 | `GET\|POST /api/chrome-extension/watches`, `PATCH\|DELETE …/watches/:id`, `POST …/watches/:id/{check,reading,ack}`, `GET …/watches/:id/history` | Page watches (see "Watching a page"). |
+| `POST /api/chrome-extension/clips` | Keeps a page, see "Kept pages". |
+| `GET /api/chrome-extension/clips?q=&project=&limit=` | The pages kept by the account, see "Kept pages". |
+| `DELETE /api/chrome-extension/clips/<id>` | Forgets one. |
 
 ### `POST /api/chrome-extension/messages`
 
@@ -203,6 +206,24 @@ another person's), `400 choice_not_offered`, `409 card_app_only`. Each answer is
 person may have changed (a card, a mission, a task, a notification), and `: ping` keep-alives. It carries no content:
 read `control` or `pending` again. The offscreen document holds it, so the toolbar badge and the notification of a
 new question work with the panel closed.
+## Kept pages
+
+"Keep this" stores what the person wants to find again: a page, what they selected on it and a note of their own.
+It has a store of its own (table `chrome_clips`, `orchestrator/src/chrome-extension/clips.ts`) because none of the
+existing ones fits: the TO DO notebook ranks and dispatches ideas, the memory holds rules injected into agents, the
+vault is an optional folder of Markdown. A clip belongs to the account behind the token; another account's clip is
+a 404, never a 403.
+
+- `POST /clips` body `{ title (1–300), url (http/https, ≤ 2048), excerpt? (≤ 20 000), note? (≤ 2 000), project? (slug) }`,
+  nothing else (strict) → `201 { clip: { id, title, url, excerpt, note, project, created_at } }`.
+  400 invalid body; 404 `project_not_found`; 429 `clips_limit` (2 000 clips per account).
+- `GET /clips?q=&project=&limit=` (`limit` ≤ 200, default 50) → `{ clips: [...] }`. Without `q`, newest first. With `q`,
+  every word must appear in the title, the note, the address or the text, accents and case ignored; best matches first
+  (title, then note, then address, then text), newest among equals.
+- `DELETE /clips/<uuid>` → `{ ok: true }`; 404 `clip_not_found` for an unknown or foreign clip.
+
+"Ask an agent to summarize these" needs no route: the panel composes one message from the clips and sends it with
+`POST /messages` (new conversation), so the agent answers in a normal thread.
 
 ## Equivalences with the app's API
 

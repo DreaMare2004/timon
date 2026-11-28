@@ -3,7 +3,7 @@
  *  - the extension, on its own token (`tcx_…`, checked by the gate in
  *    `chrome-extension/auth.ts` before anything else): `pair` (the one-time code
  *    is the credential), `me`, `projects`, `agents`, `conversations`,
- *    `messages`, `stream`;
+ *    `messages`, `stream`, `clips`;
  *  - a signed-in person (session or paired device), or the operator's CLI, for
  *    what mints, lists or revokes tokens: `authorize`, `codes`, `tokens`.
  * Nobody else: not a mission token, and the extension's token reaches no route
@@ -23,6 +23,7 @@ import {
   isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
 } from '../../chrome-extension/store.js';
 import { answerCard, controlSnapshot, pendingCards, touchesControl } from '../../chrome-extension/control.js';
+import { addClip, ClipLimitError, deleteClip, listClips, CLIP_EXCERPT_MAX, CLIP_NOTE_MAX, CLIP_TITLE_MAX, CLIP_URL_MAX, type ClipRow } from '../../chrome-extension/clips.js';
 import { historyOf } from '../../chrome-extension/history.js';
 import { latestTurnIsChrome } from '../../chrome-extension/turn-origin.js';
 import {
@@ -108,6 +109,24 @@ const AnswerBody = z.object({
 /** Largest answer the extension may post back (a screenshot is the big one). */
 const TAB_RESULT_MAX_BYTES = 8 * 1024 * 1024;
 
+/** A page the person keeps: only web addresses (the clip is reopened from the panel), text trimmed. */
+const ClipUrl = z.string().trim().max(CLIP_URL_MAX).refine((u) => {
+  try { return ['http:', 'https:'].includes(new URL(u).protocol); } catch { return false; }
+}, 'url must be an http(s) address');
+const ClipBody = z.object({
+  title: z.string().trim().min(1).max(CLIP_TITLE_MAX),
+  url: ClipUrl,
+  excerpt: z.string().max(CLIP_EXCERPT_MAX).optional(),
+  note: z.string().trim().max(CLIP_NOTE_MAX).optional(),
+  project: z.string().min(1).max(128).optional(),
+}).strict();
+const ClipsQuery = z.object({
+  q: z.string().max(200).optional(),
+  project: z.string().min(1).max(128).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+const ClipId = z.string().uuid();
+
 const invalid = (res: Response, issues?: z.ZodIssue[]): void => {
   res.status(400).json({ ...apiError('invalid_request', 'invalid request'), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
 };
@@ -121,6 +140,10 @@ function managerOf(req: Request, res: Response): { id: string; isSuperadmin: boo
     return null;
   }
   return { id: auth.user.id, isSuperadmin: auth.isSuperadmin };
+}
+
+function clipView(row: ClipRow) {
+  return { id: row.id, title: row.title, url: row.url, excerpt: row.excerpt, note: row.note, project: row.project, created_at: row.created_at };
 }
 
 function tokenView(row: ExtensionTokenRow) {
@@ -398,6 +421,28 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
     }
   });
 
+  // ── Clips: what the person keeps from the web ────────────────────────────
+  // The extension's token only; every read and delete is scoped to the account behind it.
+
+  app.post('/api/chrome-extension/clips', (req, res) => {
+    const body = ClipBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res, body.error.issues);
+    if (body.data.project !== undefined && !listProjects().includes(body.data.project)) {
+      res.status(404).json(apiError('project_not_found', 'project not found'));
+      return;
+    }
+    try {
+      const row = addClip(extensionGrant(req)!.user.id, body.data);
+      res.status(201).json({ clip: clipView(row) });
+    } catch (err) {
+      if (err instanceof ClipLimitError) {
+        res.status(429).json(apiError('clips_limit', 'Too many kept pages: delete some first.'));
+        return;
+      }
+      throw err;
+    }
+  });
+
   // ── Control room: what runs, what waits, answered from the browser ──────
   // Every read and answer is narrowed to the person behind the token (their missions, their cards), even
   // when that person is an administrator who could read more in the app.
@@ -505,6 +550,24 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
       return;
     }
     res.json({ id: task.id, title: task.title, status: task.status, project: task.project ?? null, agent: task.agent_name });
+  });
+
+  app.get('/api/chrome-extension/clips', (req, res) => {
+    const query = ClipsQuery.safeParse(req.query);
+    if (!query.success) return invalid(res, query.error.issues);
+    const rows = listClips(extensionGrant(req)!.user.id, { query: query.data.q, project: query.data.project, limit: query.data.limit });
+    res.json({ clips: rows.map(clipView) });
+  });
+
+  app.delete('/api/chrome-extension/clips/:id', (req, res) => {
+    const id = ClipId.safeParse(req.params.id);
+    if (!id.success) return invalid(res, id.error.issues);
+    // Someone else's clip is a 404, like an unknown one.
+    if (!deleteClip(extensionGrant(req)!.user.id, id.data)) {
+      res.status(404).json(apiError('clip_not_found', 'clip not found'));
+      return;
+    }
+    res.json({ ok: true });
   });
 
   // ── Lent tabs: presence and results, from the extension ─────────────────

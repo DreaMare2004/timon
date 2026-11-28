@@ -151,6 +151,18 @@ const FIXTURE = `(() => {
       return json({ kind: sent.idea_only ? 'idea' : 'task', id: 'task-1', status: 'PENDING', screenshot: !!sent.screenshot, app_path: '/kanban' }, 201);
     }
     if (path.startsWith('/tasks?')) return json({ id: 'task-1', title: 'x', status: 'IN_PROGRESS', project: 'timon', agent: 'Coder' });
+    if (path.startsWith('/clips')) {
+      // Kept pages: a small store that lives as long as the page, so keeping and deleting show up in the list.
+      const kept = (window.__clips ||= [
+        { id: 'k1', title: 'Release plan - March', url: 'https://example.com/plan', excerpt: 'Three milestones: freeze, beta, notes.', note: 'check the beta date', project: 'timon', created_at: now - 2 * 3600e3 },
+        { id: 'k2', title: 'How plugins are signed', url: 'https://docs.example.org/signing', excerpt: 'Plugins carry an Ed25519 signature checked at install.', note: '', project: null, created_at: now - 30 * 3600e3 },
+        { id: 'k3', title: 'Resume of the board meeting', url: 'https://example.net/board', excerpt: '', note: 'the pricing decision is on page 3', project: 'site', created_at: now - 4 * 86400e3 },
+      ]);
+      if ((init?.method ?? 'GET') === 'POST') { const b = JSON.parse(init.body); const c = { id: 'k' + (kept.length + 1), excerpt: '', note: '', project: null, created_at: Date.now(), ...b }; kept.unshift(c); return json({ clip: c }, 201); }
+      if (init?.method === 'DELETE') { const i = kept.findIndex((c) => path.endsWith('/' + c.id)); if (i >= 0) kept.splice(i, 1); return json({ ok: true }); }
+      const q = (new URL(u).searchParams.get('q') || '').toLowerCase();
+      return json({ clips: scn.noClips ? [] : kept.filter((c) => !q || q.split(/\\s+/).every((w) => (c.title + c.note + c.url + c.excerpt).toLowerCase().includes(w))) });
+    }
     if (path.startsWith('/tabs/')) return json({ ok: true });
     return json({}, 404);
   };
@@ -386,6 +398,41 @@ try {
       await both(v2.panel, "22-task-refused");
     });
   }
+  // 9. kept pages: the form, the list, a search, the choice of an agent, and the empty list
+  v = await open({});
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await v.panel.eval("document.querySelector('.kept-entry').click()");
+  await until("the list", () => v.panel.eval("document.querySelectorAll('.clip').length === 3"));
+  await both(v.panel, "19-kept-list");
+  await v.panel.eval("{ const s = document.querySelector('input[type=search]'); s.value = 'resume pricing'; s.dispatchEvent(new Event('input')); }");
+  await until("the search", () => v.panel.eval("document.querySelectorAll('.clip').length === 1"));
+  await both(v.panel, "20-kept-search");
+  await v.panel.eval("{ const s = document.querySelector('input[type=search]'); s.value = ''; s.dispatchEvent(new Event('input')); }");
+  await until("the list", () => v.panel.eval("document.querySelectorAll('.clip').length === 3"));
+  await v.panel.eval("document.querySelector('.clip-check').click()");
+  await v.panel.eval("document.querySelector('.ask .btn').click()");
+  await until("the agents", () => v.panel.eval("!!document.querySelector('.kept-status .list')"));
+  await both(v.panel, "21-kept-ask-agent");
+  await close(v.target);
+  const keepPage = await openTab(pageUrl);
+  await until("the page", async () => (await targets()).some((t) => t.id === keepPage.id && t.title.startsWith("Release plan")));
+  v = await open({});
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await v.panel.eval(`chrome.storage.session.set({ 'timon.pendingClip': { url: ${JSON.stringify(pageUrl)}, title: 'Release plan - March', selection: 'Three milestones.' } })`);
+  await until("the form", () => v.panel.eval("!!document.querySelector('form.keep')"));
+  await v.panel.eval("{ const n = document.querySelector('form.keep textarea:last-of-type'); n.value = 'to compare with the April plan'; }");
+  await both(v.panel, "22-keep-form");
+  await v.panel.eval("document.querySelector('form.keep').requestSubmit()");
+  await until("the saved list", () => v.panel.eval("document.querySelectorAll('.clip').length === 4 && !!document.querySelector('.notice')"));
+  await both(v.panel, "23-kept-saved");
+  await close(v.target);
+  await close(keepPage);
+  v = await open({ noClips: true });
+  await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+  await v.panel.eval("document.querySelector('.kept-entry').click()");
+  await until("the empty list", () => v.panel.eval("!!document.querySelector('.empty')"));
+  await both(v.panel, "24-kept-empty");
+  await close(v.target);
 
   console.log(`captured into ${out} (${label}, ${width}px)`);
   console.log(overflow.length ? `overflow:\n  ${overflow.join("\n  ")}` : "no view overflows sideways");

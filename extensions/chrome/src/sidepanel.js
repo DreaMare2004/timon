@@ -15,6 +15,8 @@ import { loadPending, PENDING_KEY } from './ask/store.js';
 import { renderControl } from './views/control.js';
 import { renderTask } from './views/task.js';
 import { PENDING_KEY as TASK_PENDING_KEY } from './task-form.js';
+import { renderKept, renderKeep, takePendingClip } from './views/memory.js';
+import { PENDING_KEY as CLIP_PENDING_KEY } from './clips.js';
 
 register('pairing', renderSetup);
 register('home', renderHome);
@@ -24,6 +26,8 @@ register('ask-settings', renderAskSettings);
 register('watches', renderWatches);
 register('control', renderControl);
 register('task', renderTask);
+register('kept', renderKept);
+register('keep', renderKeep);
 
 window.addEventListener('pagehide', endLend);
 // The service worker knows when the panel is open: it sends no notification to someone who is looking.
@@ -46,6 +50,9 @@ async function start() {
   }
   // The context menu opened the panel on a page: the task form first.
   if ((await chrome.storage.session.get(TASK_PENDING_KEY).catch(() => ({})))[TASK_PENDING_KEY]) return go('task');
+  // A page sent by the context menu opens the "keep" form.
+  const clip = await takePendingClip();
+  if (clip) return go('keep', clip);
   // Back to the conversation that was open when the panel closed.
   const last = (await chrome.storage.session.get(LAST_KEY).catch(() => ({})))[LAST_KEY];
   if (last?.agent && last?.id) {
@@ -72,6 +79,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     chrome.storage.session.remove(OPEN_CONTROL_KEY).catch(() => {});
     go('control');
   }
+  if (changes[CLIP_PENDING_KEY]?.newValue && state.conn) takePendingClip().then((clip) => { if (clip) go('keep', clip); });
 });
 
 // A pairing received from the web app while the panel is open.

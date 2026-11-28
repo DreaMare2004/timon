@@ -708,3 +708,68 @@ test('tasks: an account without the right to write the Kanban is refused, for a 
     assert.equal(res.status, 403, JSON.stringify(res.json));
   }
 });
+
+test('clips: anonymous, daemon-token, session and wrong-origin callers are refused on every route', async () => {
+  const id = '00000000-0000-4000-8000-000000000000';
+  const calls = [['POST', '/api/chrome-extension/clips'], ['GET', '/api/chrome-extension/clips'], ['DELETE', `/api/chrome-extension/clips/${id}`]] as const;
+  const body = { title: 't', url: 'https://example.com/' };
+  for (const [method, path] of calls) {
+    assert.equal((await call(method, path, { body })).status, 401, `${method} ${path} anonymous`);
+    assert.equal((await call(method, path, { body, bearer: TOKEN })).status, 401, `${method} ${path} daemon token`);
+    assert.equal((await call(method, path, { body, cookie: robin })).status, 401, `${method} ${path} session`);
+  }
+  const { token } = await authorize(robin);
+  assert.equal((await call('GET', '/api/chrome-extension/clips', { bearer: token, origin: `chrome-extension://${OTHER_EXT}` })).status, 403);
+  assert.equal((await call('GET', '/api/chrome-extension/clips', { bearer: token, origin: 'https://evil.example' })).status, 403);
+});
+
+test('clips: keep, find (accents and case ignored, every word), list and delete', async () => {
+  const { token } = await authorize(robin);
+  const opts = { bearer: token, origin: EXT_ORIGIN };
+  const keep = (body: unknown) => call('POST', '/api/chrome-extension/clips', { ...opts, body });
+  const first = await keep({ title: 'Résumé du rapport', url: 'https://example.com/a', excerpt: 'Les chiffres du Trimestre', note: 'à relire' }); // french-ok: accent-folding fixture
+  assert.equal(first.status, 201, JSON.stringify(first.json));
+  const second = await keep({ title: 'Autre page', url: 'https://example.org/b', excerpt: 'rien', note: 'resume rapide' });
+  assert.equal(second.status, 201);
+  const firstId = (first.json.clip as { id: string }).id;
+  const found = async (q: string) => ((await call('GET', `/api/chrome-extension/clips?q=${encodeURIComponent(q)}`, opts)).json.clips as Array<{ id: string }>).map((c) => c.id);
+  // Title beats note: the first clip leads even though both mention "resume".
+  assert.deepEqual(await found('RESUME'), [firstId, (second.json.clip as { id: string }).id]);
+  assert.deepEqual(await found('trimestre rapport'), [firstId]);
+  assert.deepEqual(await found('trimestre absent'), []);
+  const all = await call('GET', '/api/chrome-extension/clips', opts);
+  assert.equal((all.json.clips as unknown[]).length, 2);
+  assert.equal((await call('DELETE', `/api/chrome-extension/clips/${firstId}`, opts)).status, 200);
+  assert.equal((await call('DELETE', `/api/chrome-extension/clips/${firstId}`, opts)).status, 404);
+  assert.deepEqual(await found('trimestre'), []);
+});
+
+test('clips: a project must exist, the body is validated, and another account never sees them', async () => {
+  const { createProject } = await import('../../projects.js');
+  createProject('clip-proj', { name: 'Clip project' });
+  const mine = (await authorize(robin)).token;
+  const theirs = (await authorize(bob)).token;
+  const post = (token: string, body: unknown) => call('POST', '/api/chrome-extension/clips', { bearer: token, origin: EXT_ORIGIN, body });
+  assert.equal((await post(mine, { title: 'x', url: 'https://example.com/', project: 'no-such-project' })).status, 404);
+  assert.equal((await post(mine, { title: 'x', url: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await post(mine, { title: 'x', url: 'file:///etc/passwd' })).status, 400);
+  assert.equal((await post(mine, { title: '  ', url: 'https://example.com/' })).status, 400);
+  assert.equal((await post(mine, { title: 'x', url: 'https://example.com/', extra: 1 })).status, 400);
+  const kept = await post(mine, { title: 'Secret plan', url: 'https://example.com/plan', project: 'clip-proj' });
+  assert.equal(kept.status, 201, JSON.stringify(kept.json));
+  assert.equal((kept.json.clip as { project: string }).project, 'clip-proj');
+  const id = (kept.json.clip as { id: string }).id;
+  const seen = await call('GET', '/api/chrome-extension/clips?q=secret', { bearer: theirs, origin: EXT_ORIGIN });
+  assert.deepEqual(seen.json.clips, []);
+  assert.equal((await call('DELETE', `/api/chrome-extension/clips/${id}`, { bearer: theirs, origin: EXT_ORIGIN })).status, 404);
+  const byProject = await call('GET', '/api/chrome-extension/clips?project=clip-proj', { bearer: mine, origin: EXT_ORIGIN });
+  assert.equal((byProject.json.clips as unknown[]).length, 1);
+  assert.equal((await call('GET', '/api/chrome-extension/clips?limit=0', { bearer: mine, origin: EXT_ORIGIN })).status, 400);
+  assert.equal((await call('DELETE', '/api/chrome-extension/clips/not-a-uuid', { bearer: mine, origin: EXT_ORIGIN })).status, 401);
+});
+
+test('clips: the preflight admits DELETE for a paired extension', async () => {
+  await authorize(robin);
+  const res = await fetch(`${base}/api/chrome-extension/clips/00000000-0000-4000-8000-000000000000`, { method: 'OPTIONS', headers: { origin: EXT_ORIGIN } });
+  assert.match(res.headers.get('access-control-allow-methods') ?? '', /DELETE/);
+});

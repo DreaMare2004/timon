@@ -1,4 +1,5 @@
 import { parseExternalPairing, canReplaceConnection } from './pairing.js';
+import { pendingClipOf, PENDING_KEY as CLIP_PENDING_KEY } from './clips.js';
 import { saveConnection, clearConnection, loadConnection } from './config.js';
 import * as api from './api.js';
 import { t } from './i18n.js';
@@ -139,4 +140,17 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const page = buildTaskPage({ url, title: tab.title, selection: info.selectionText ?? '' });
   await chrome.storage.session.set({ [PENDING_KEY]: { page, screenshot } });
   await opened;
+});
+
+// "Keep this" in the page's context menu: the panel opens on the form, with the page and what was selected.
+const KEEP_MENU = 'timon-keep';
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: KEEP_MENU, title: chrome.i18n.getMessage('keepMenu'), contexts: ['page', 'selection'] }, () => void chrome.runtime.lastError);
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== KEEP_MENU || !tab?.id) return;
+  // Open first: the panel may only be opened while the click still counts as the person's gesture.
+  chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+  const pending = pendingClipOf(info, tab);
+  if (pending) chrome.storage.session.set({ [CLIP_PENDING_KEY]: pending }).catch(() => {});
 });

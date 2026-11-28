@@ -75,3 +75,6 @@ The task entry appears on a page and on a selection. Choosing it
 reads that page's address, title and selection (and a picture of the visible tab, through `activeTab`, which the
 click grants) and opens the side panel on the task form; nothing is sent until the person presses the button there.
 Without it the form is still reached from the panel itself.
+Adds one entry, "Keep this in Timon", to the right-click menu of a web page. It opens the panel on the form that
+keeps the page (address, title, what was selected); nothing is read or sent until the person presses "Keep".
+Without it the same form opens from the panel's "Kept pages" view.
