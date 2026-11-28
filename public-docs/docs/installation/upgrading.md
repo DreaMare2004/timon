@@ -71,7 +71,7 @@ Clicking **Restart and install** or **Install** is your approval of the update: 
 - **Check**: asks now. When the check cannot reach the list, the row says **Check failed** and the button becomes **Retry**;
 - **Update**, when a newer version is out: opens the update window, as the card does.
 
-The **…** menu next to it links the release notes and the installer for a download by hand (from a browser, or for a Timon running without a window), and turns the automatic check on or off. Checking and turning the check on or off need the right to change settings: an account without it sees the state only. **Show closed cards again**, in the same menu and open to every account, brings back the cards you closed at the bottom left (announcements, the GitHub star, a version put off), on all your devices.
+The **…** menu next to it links the release notes and the installer for a download by hand (from a browser, or for a Timon running without a window), and turns the automatic check on or off. Checking and turning the check on or off need the right to change settings: an account without it sees the state only. **Show closed cards again**, in the same menu and open to every account, brings back the cards you closed at the bottom left (announcements, the GitHub star, the Discord invitation, a version put off), on all your devices.
 
 From a terminal:
 
@@ -90,7 +90,7 @@ The environment variable `TIMON_UPDATES_CHECK=0` overrides both. Turned off, Tim
 
 ### Announcements
 
-With the same check, Timon reads a signed list of announcements on `timon-ai.com` and shows each one as a card at the bottom left, with **Learn more** when it has a link. A list whose signature does not check out, an expired one or one older than the last list read is ignored. Close a card and it does not come back, on any of your devices, until you choose **Show closed cards again**. To stop them, switch off **Announcements** in the **…** menu of **Settings › System › Updates**, or set it in `timon.config.json`:
+With the same check, Timon reads a list of announcements published by `timon-ai.com` and shows each one as a card at the bottom left, in your language when the announcement has it (English otherwise), with a button when it has a link. The list is signed with a key of its own, which can sign no release; a list whose signature does not check out, an expired one or one older than the last list read is ignored. A link only ever leads to `timon-ai.com`, the project's GitHub repositories, Discord, YouTube or X: an announcement pointing anywhere else is not shown. Close a card and it does not come back, on any of your devices, until you choose **Show closed cards again**. To stop them, switch off **Announcements** in the **…** menu of **Settings › System › Updates**, or set it in `timon.config.json`:
 
 ```json
 { "settings": { "TIMON_NOTICES_CHECK": false } }
