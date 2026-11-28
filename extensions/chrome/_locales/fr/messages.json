@@ -633,5 +633,13 @@
   "agentsApproveLead": {"message": "Un agent demande à travailler sur ce site dans sa propre fenêtre."},
   "agentsApprove_always": {"message": "Autoriser ce site"},
   "agentsApprove_once": {"message": "Seulement cette fois"},
-  "agentsApprove_deny": {"message": "Refuser"}
+  "agentsApprove_deny": {"message": "Refuser"},
+  "pairAuto": { "message": "Appairer avec le Timon de cet ordinateur" },
+  "pairAutoHint": { "message": "Aucun code à saisir : Timon sur cet ordinateur vous demande d’approuver ce profil, dans l’app ou dans un autre profil déjà appairé." },
+  "pairWaiting": { "message": "En attente de votre approbation dans Timon… Ouvrez l’app Timon, ou le panneau Timon d’un autre profil Chrome, et autorisez ce profil." },
+  "pairCancel": { "message": "Annuler" },
+  "pairDenied": { "message": "L’appairage a été refusé dans Timon." },
+  "pairTimeout": { "message": "Personne n’a approuvé l’appairage à temps. Réessayez." },
+  "agentsShared": { "message": "Mêmes réglages dans tous mes profils Chrome" },
+  "agentsSharedHint": { "message": "Le mode, les questions avant chaque site, JavaScript et les sites bloqués vous suivent d’un profil à l’autre. Désactivez pour garder ceux de ce profil." }
 }

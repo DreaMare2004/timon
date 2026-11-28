@@ -633,5 +633,13 @@
   "agentsApproveLead": {"message": "An agent is asking to work on this site in its own window."},
   "agentsApprove_always": {"message": "Allow this site"},
   "agentsApprove_once": {"message": "Only this time"},
-  "agentsApprove_deny": {"message": "Refuse"}
+  "agentsApprove_deny": {"message": "Refuse"},
+  "pairAuto": { "message": "Pair with this computer’s Timon" },
+  "pairAutoHint": { "message": "No code needed: Timon on this computer asks you to approve this profile, in the app or in another profile that is already paired." },
+  "pairWaiting": { "message": "Waiting for your approval in Timon… Open the Timon app, or the Timon panel of another Chrome profile, and allow this profile." },
+  "pairCancel": { "message": "Cancel" },
+  "pairDenied": { "message": "The pairing was refused in Timon." },
+  "pairTimeout": { "message": "Nobody approved the pairing in time. Try again." },
+  "agentsShared": { "message": "Same settings in all my Chrome profiles" },
+  "agentsSharedHint": { "message": "The mode, the questions before each site, JavaScript and the blocked sites follow you from one profile to the next. Turn it off to keep this profile’s own." }
 }
