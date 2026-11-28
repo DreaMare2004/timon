@@ -126,8 +126,8 @@ Some permissions act on other people's work, validate an action, hand out a secr
 | `system:logs` | Daemon logs. |
 | `backup:read` | Whether and where backups run: a superadmin's request, or a job. |
 | `backup:manage` | Turns backups on. |
-| `browser:read` | The project browsers and their state: they hold sign-ins. |
-| `browser:manage` | Starts and stops browsers. |
+| `browser:read` | The project browsers and their state (deprecated: there are none any more). |
+| `browser:manage` | Started and stopped project browsers (deprecated: `start` is refused). |
 | `browser:recordings:read` | What the user did and typed in their browser, ready to become a skill. |
 | `browser:recordings:write` | Edits and deletes those recordings, masks included. |
 | `browser:control` | Drives a signed-in browsing session and can fill saved credentials. |
