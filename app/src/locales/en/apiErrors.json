@@ -153,6 +153,8 @@
     "permission_fields_required": "A permission request needs a mission, a tool and a tool call.",
     "permission_request_expired": "The mission has ended: this permission request expired.",
     "permission_request_failed": "The permission request failed: {detail}",
+    "write_guard_fields_required": "A write check needs a mission, a tool and a tool call.",
+    "write_guard_failed": "The check of a write into another project failed: {detail}",
     "permission_behavior_invalid": "Answer allow, deny or paste.",
     "approval_scope_invalid": "Choose a scope: this session, or always.",
     "approval_scope_allow_only": "A scope only goes with Allow.",
