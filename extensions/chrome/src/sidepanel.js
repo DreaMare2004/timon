@@ -2,13 +2,13 @@
 import { loadConnection, CONNECTION_KEY } from './config.js';
 import * as api from './api.js';
 import { register, go } from './views/router.js';
-import { state, endLend, rememberProjects, LAST_KEY, CARDS_KEY, OPEN_CONTROL_KEY, OPEN_THREAD_KEY } from './views/state.js';
+import { state, endLend, rememberProjects, LAST_KEY, CARDS_KEY, OPEN_CONTROL_KEY, OPEN_THREAD_KEY, OPEN_VIEW_KEY, OPEN_VIEWS } from './views/state.js';
 import { renderFailure, setPending } from './views/frame.js';
 import { renderSetup } from './views/pairing.js';
 import { renderHome, openAgent } from './views/home.js';
 import { renderThread } from './views/thread.js';
 import { renderSettings } from './views/settings.js';
-import { renderWatches } from './views/watch.js';
+import { renderWatches, renderWatchForm } from './views/watch.js';
 import { renderTeach, renderReplay } from './views/teach.js';
 import { openPending } from './views/ask.js';
 import { loadPending, PENDING_KEY } from './ask/store.js';
@@ -19,12 +19,14 @@ import { PENDING_KEY as TASK_PENDING_KEY } from './task-form.js';
 import { renderKept, renderKeep, takePendingClip } from './views/memory.js';
 import { PENDING_KEY as CLIP_PENDING_KEY } from './clips.js';
 import { renderGroup } from './views/group.js';
+import { startAppearance } from './appearance.js';
 
 register('pairing', renderSetup);
 register('home', renderHome);
 register('thread', renderThread);
 register('settings', renderSettings);
 register('watches', renderWatches);
+register('watch-form', renderWatchForm);
 register('control', renderControl);
 register('task', renderTask);
 register('kept', renderKept);
@@ -38,10 +40,18 @@ window.addEventListener('pagehide', endLend);
 // The service worker knows when the panel is open: it sends no notification to someone who is looking.
 chrome.runtime.connect({ name: 'panel' });
 
+// The panel wears the look chosen in Timon (or in Settings): dressed from the stored choice before the first view,
+// then read again from the daemon when the panel opens and whenever it comes back into view.
+const look = startAppearance(() => (state.conn ? api.getScheme(state.conn) : null));
+const refreshLook = () => look.then((l) => l.refresh());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLook(); });
+
 async function start() {
+  await look;
   state.conn = await loadConnection();
   const conn = state.conn;
   if (!conn) return go('pairing');
+  refreshLook();
   chrome.runtime.sendMessage({ type: 'ensure-offscreen' }).catch(() => {});
   // A question the person just asked from the context menu, the bubble or the lasso comes first.
   const pending = await loadPending();
@@ -55,6 +65,12 @@ async function start() {
   }
   // The context menu opened the panel on a page: the task form first.
   if ((await chrome.storage.session.get(TASK_PENDING_KEY).catch(() => ({})))[TASK_PENDING_KEY]) return go('task');
+  // The right-click menu asked for a view of the page (notes, watch, show Timon).
+  const view = (await chrome.storage.session.get(OPEN_VIEW_KEY).catch(() => ({})))[OPEN_VIEW_KEY];
+  if (view) {
+    chrome.storage.session.remove(OPEN_VIEW_KEY).catch(() => {});
+    if (OPEN_VIEWS.includes(view)) return go(view);
+  }
   // A page sent by the context menu opens the "keep" form.
   const clip = await takePendingClip();
   if (clip) return go('keep', clip);
@@ -101,6 +117,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes[OPEN_CONTROL_KEY]?.newValue && state.conn) {
       chrome.storage.session.remove(OPEN_CONTROL_KEY).catch(() => {});
       go('control');
+    }
+    if (changes[OPEN_VIEW_KEY]?.newValue && state.conn) {
+      chrome.storage.session.remove(OPEN_VIEW_KEY).catch(() => {});
+      if (OPEN_VIEWS.includes(changes[OPEN_VIEW_KEY].newValue)) go(changes[OPEN_VIEW_KEY].newValue);
     }
     if (changes[CLIP_PENDING_KEY]?.newValue && state.conn) takePendingClip().then((clip) => { if (clip) go('keep', clip); });
     if (changes[TASK_PENDING_KEY]?.newValue && state.conn) go('task');

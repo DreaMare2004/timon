@@ -235,6 +235,14 @@ try {
   v = await open({});
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 5"));
   await both(v.panel, "03-home");
+  // The "+" menu of the page actions (absent in panels that predate it).
+  if (await v.panel.eval("!!document.querySelector('#page-actions')")) {
+    await v.panel.eval("document.querySelector('#page-actions').click()");
+    await sleep(350);
+    await both(v.panel, "03b-home-plus-menu");
+    await v.panel.eval("document.querySelector('#page-actions').click()");
+    await sleep(200);
+  }
   await v.panel.eval("const s = document.querySelector('input[type=search]'); s.value = 'r'; s.dispatchEvent(new Event('input'))");
   await sleep(200);
   await both(v.panel, "04-home-search");

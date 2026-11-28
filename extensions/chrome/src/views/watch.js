@@ -10,7 +10,7 @@ import { watchPageScript } from '../watch/page-script.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget } from './state.js';
-import { header, island, notice, renderFailure } from './frame.js';
+import { header, island, mascotEmpty, notice, renderFailure } from './frame.js';
 
 const INTERVALS = [15, 30, 60, 180, 360, 720, 1440];
 const KNOWN_ERRORS = new Set(['blocked_destination', 'login_required', 'http_error', 'not_html', 'too_large', 'fetch_failed', 'element_not_found', 'selector_unsupported']);
@@ -66,7 +66,7 @@ export async function renderWatches() {
   const add = el('button', { type: 'button', class: 'btn primary', onclick: renderWatchForm }, icon('plus'), t('watchThisPage'));
   const body = watches.length
     ? el('div', { class: 'list' }, ...watches.map((w) => watchCard(w, renderWatches)))
-    : el('div', { class: 'empty' }, icon('eye'), el('div', {}, t('watchNone')));
+    : mascotEmpty(t('watchNone'));
   show(top(), island(el('div', { class: 'scroll' }, body), el('div', { class: 'watch-bar' }, add)));
 }
 

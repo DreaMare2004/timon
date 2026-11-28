@@ -9,7 +9,7 @@ import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget } from './state.js';
-import { header, island, notice, renderFailure } from './frame.js';
+import { header, island, mascotEmpty, notice, renderFailure } from './frame.js';
 
 const back = () => el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: () => go('home') }, icon('back'));
 const top = (title) => header(el('div', { class: 'brand' }, back(), el('span', { class: 'name' }, title)));
@@ -126,7 +126,7 @@ export async function renderKept({ saved = false } = {}) {
 
   const paint = () => {
     paintAsker();
-    if (!clips.length) return results.replaceChildren(el('div', { class: 'empty' }, icon('bookmark'), el('div', {}, search.value.trim() ? t('keptNoMatch') : t('keptEmpty'))));
+    if (!clips.length) return results.replaceChildren(mascotEmpty(search.value.trim() ? t('keptNoMatch') : t('keptEmpty')));
     results.replaceChildren(...clips.map((c) => clipRow(c)));
   };
   const clipRow = (c) => {

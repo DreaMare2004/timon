@@ -10,6 +10,7 @@ import { go } from './router.js';
 import { state, endLend, forget, trackMascot } from './state.js';
 import { createMascot } from '../mascot/draw.js';
 import { mascotLookOf } from '../mascot/look.js';
+import { DEFAULT_LOOK } from '../mascot/geometry.js';
 
 // The agent's head, as in the app: its mascot (skull, fur, eyes, tool of its `look`), else its picture, its emoji,
 // its initial, on a disc of its colour. `live` makes the mascot move with what the agent does (setState).
@@ -71,6 +72,11 @@ const paintBadge = (badge) => { badge.textContent = badgeText(state.pending); ba
 export function setPending(count) {
   state.pending = count;
   for (const badge of badges) badge.isConnected ? paintBadge(badge) : badges.delete(badge);
+}
+/** An empty state with Timon's mascot instead of text alone: `title` (optional), then the sentence that says what to do. */
+export function mascotEmpty(text, { title, state = 'sleeping' } = {}) {
+  const m = trackMascot(createMascot({ look: DEFAULT_LOOK, size: 72, live: true, state, label: null }));
+  return el('div', { class: 'empty illustrated' }, el('span', { class: 'avatar lg mascot-head', 'aria-hidden': 'true' }, m.node), ...(title ? [el('div', { class: 'title' }, title)] : []), el('div', {}, text));
 }
 export const island = (...nodes) => el('div', { class: 'island' }, ...nodes);
 export const notice = (text, kind = '') => el('div', { class: `notice${kind ? ` ${kind}` : ''}` }, ...(kind === 'error' ? [icon('alert')] : []), el('div', {}, text));

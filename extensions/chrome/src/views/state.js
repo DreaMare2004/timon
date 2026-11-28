@@ -9,6 +9,8 @@ export const state = {
   pending: 0,
   // The projects the person can name with an @mention ([{ id, name }]); filled when the agents are listed.
   projects: [],
+  // Whether the mascot has already saluted since the panel opened (it does so once).
+  greeted: false,
 };
 
 /** Keeps the projects of a `listAgents` answer, to resolve an @project mention. */
@@ -21,6 +23,10 @@ export const OPEN_CONTROL_KEY = 'timon.openControl';
 
 /** Set by the Timon tab: the panel opens this conversation ({ agent, id? }; without an id, the agent's latest one). */
 export const OPEN_THREAD_KEY = 'timon.openThread';
+
+/** Set by the browser's right-click menu: the panel opens this view of the page (one of OPEN_VIEWS). */
+export const OPEN_VIEW_KEY = 'timon.openView';
+export const OPEN_VIEWS = ['annotate', 'watch-form', 'teach'];
 
 // The conversation the person last had open: the panel comes back to it when it is reopened.
 export const LAST_KEY = 'timon.lastConversation';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { registerMenus, createMenus, MENU_ASK, MENU_ZONE, MENU_TASK, MENU_KEEP } from '../src/ask/menu.js';
+import { registerMenus, createMenus, MENU_ASK, MENU_ZONE, MENU_TASK, MENU_KEEP, MENU_ANNOTATE, MENU_WATCH } from '../src/ask/menu.js';
 import { PENDING_KEY } from '../src/ask/store.js';
 
 function fakeChrome() {
@@ -21,10 +21,10 @@ function fakeChrome() {
 }
 const tab = { id: 5, windowId: 1, url: 'https://example.com/a', title: 'Example' };
 
-test('the menu has the three items, the first on a selection, a link or an image', () => {
+test('the menu has its items, the first on a selection, a link or an image', () => {
   const c = fakeChrome();
   createMenus(c);
-  assert.deepEqual(c.calls.created.map((o) => o.id), [MENU_ASK, MENU_ZONE, MENU_TASK, MENU_KEEP]);
+  assert.deepEqual(c.calls.created.map((o) => o.id), [MENU_ASK, MENU_ZONE, MENU_TASK, MENU_KEEP, MENU_ANNOTATE, MENU_WATCH]);
   assert.deepEqual(c.calls.created[0].contexts, ['selection', 'link', 'image']);
 });
 
@@ -67,4 +67,16 @@ test('the lasso overlay goes into the clicked tab only, and only an answer from 
   c.l.message[0](answer, { id: 'self', tab: { id: 5 } });
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(c.calls.captured, 0, 'a second answer from the same tab is not a drawing in progress');
+});
+
+test('"Annotate" and "Watch" open the panel on that tab and leave the view to open', async () => {
+  const c = fakeChrome();
+  registerMenus(c);
+  c.l.clicked[0]({ menuItemId: MENU_ANNOTATE, pageUrl: tab.url }, tab);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(c.calls.opened, [{ tabId: 5 }]);
+  assert.equal(c.session['timon.openView'], 'annotate');
+  c.l.clicked[0]({ menuItemId: MENU_WATCH, pageUrl: tab.url }, tab);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(c.session['timon.openView'], 'watch-form');
 });

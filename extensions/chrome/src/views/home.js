@@ -1,14 +1,15 @@
-// Home: recent conversations, then projects -> agents.
+// Home: search and the page actions' "+", the suggestion line, the greeting, recent conversations, then poles -> projects -> agents.
 import * as api from '../api.js';
 import { groupByWorkspace, filterGroups, relativeTime, isRunning, safeColor } from '../home.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
-import { el, show } from './dom.js';
+import { el, settle, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget, rememberProjects } from './state.js';
-import { avatar, header, island, notice, renderFailure } from './frame.js';
+import { avatar, header, island, liveAvatar, mascotEmpty, notice, renderFailure } from './frame.js';
+import { greetingKey } from '../newtab/model.js';
+import { createPageActions } from './page-actions.js';
 import { createSuggestions } from './suggest.js';
-import { markIcon } from '../annotate/icons.js';
 
 // Above this many agents, projects start folded so the home stays readable.
 const FOLD_ABOVE = 12;
@@ -51,8 +52,9 @@ export async function renderHome() {
   }
   rememberProjects(projects);
   const agents = projects.flatMap((p) => p.agents ?? []);
-  if (!agents.length) return show(header(), island(el('div', { class: 'empty' }, icon('chat'), el('div', {}, t('noAgents')))));
+  if (!agents.length) return show(header(), island(mascotEmpty(t('noAgents'), { state: 'idle' })));
   const search = el('input', { type: 'search', placeholder: t('searchAgents'), 'aria-label': t('searchAgents'), autocomplete: 'off' });
+  const heroBox = el('div', { class: 'hero-line' });
   const recentBox = el('div', { class: 'section' });
   const listBox = el('div', { class: 'section' });
   const paintList = () => {
@@ -78,24 +80,44 @@ export async function renderHome() {
   };
   search.addEventListener('input', paintList);
   paintList();
-  const watches = el('button', { class: 'btn tool', type: 'button', onclick: () => go('watches') }, icon('eye'), t('watchesEntry'));
-  const teach = el('button', { class: 'btn tool', type: 'button', onclick: () => go('teach') }, icon('sparkles'), t('teachEntry'));
+  // Kept pages and watches are places to go to, not things to do: a quiet, folded section at the bottom.
   const kept = el('button', { class: 'btn tool kept-entry', type: 'button', onclick: () => go('kept') }, icon('bookmark'), t('keptTitle'));
-  // A bug on a site, an idea in an article: one click to a Timon task.
-  const newTask = el('button', { class: 'btn tool', type: 'button', id: 'new-task', onclick: () => go('task') }, icon('plus'), t('taskFromPage'));
-  // Draw and pin comments on a page, then hand them to the project's coder.
-  const annotate = el('button', { class: 'btn tool', type: 'button', id: 'annotate-page', onclick: () => go('annotate') }, markIcon('pin'), t('annotateEntry'));
-  show(header(), island(el('div', { class: 'search' }, icon('search'), search), el('div', { class: 'home-actions' }, newTask, annotate), el('div', { class: 'scroll' }, createSuggestions({ agents, settings: true }), el('div', { class: 'home-nav' }, kept, watches, teach), recentBox, listBox)));
+  const watches = el('button', { class: 'btn tool', type: 'button', onclick: () => go('watches') }, icon('eye'), t('watchesEntry'));
+  const library = el('details', { class: 'project library' }, el('summary', {}, icon('chevron'), t('libraryTitle')), el('div', { class: 'home-nav' }, kept, watches));
+  const top = el('div', { class: 'search-row' }, el('div', { class: 'search' }, icon('search'), search), createPageActions());
+  show(header(), island(top, el('div', { class: 'scroll' }, createSuggestions({ agents, settings: true }), heroBox, recentBox, listBox, library)));
+  const main = agents.find((a) => a.role === 'main') ?? agents[0];
   try {
     const recent = await api.listConversations(state.conn, undefined, 10);
+    paintHero(heroBox, recent.length ? agents.find((a) => a.name === recent[0].agent) ?? main : main, recent.length > 0);
     recentBox.append(el('h2', { class: 'eyebrow' }, t('recent')));
-    if (!recent.length) recentBox.append(notice(t('noConversations')));
-    else recentBox.append(el('div', { class: 'list' }, ...recent.map((c) => {
-      const agent = agents.find((a) => a.name === c.agent) ?? { name: c.agent ?? '?' };
-      return el('button', { class: 'row', type: 'button', onclick: () => go('thread', agent, agents, c) }, avatar(agent), conversationLabel(c, agent.name));
-    })));
+    if (!recent.length) recentBox.append(mascotEmpty(t('noConversationsHelp'), { title: t('noConversationsTitle') }));
+    else {
+      recentBox.append(el('div', { class: 'list' }, ...recent.map((c, i) => {
+        const agent = agents.find((a) => a.name === c.agent) ?? { name: c.agent ?? '?' };
+        // The first few heads are alive: busy ones work, the others breathe.
+        const head = liveAvatar(agent, '', { live: i < 5, state: isRunning(c) ? 'working' : 'idle' });
+        const row = el('button', { class: `row conv-row${isRunning(c) ? ' running' : ''}`, type: 'button', onclick: () => go('thread', agent, agents, c) }, head.node, conversationLabel(c, agent.name));
+        settle(row, { delay: 40 * i, distance: 5 });
+        return row;
+      })));
+    }
   } catch (err) {
     if (err?.kind === 'unauthorized') return renderFailure(err, renderHome);
+    paintHero(heroBox, main, false);
     recentBox.append(el('h2', { class: 'eyebrow' }, t('recent')), notice(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('recentFailed'), 'error'));
   }
+}
+
+// The greeting: the head of the latest agent (Timon's own when there is none) salutes once when the panel opens.
+function paintHero(box, agent, resume) {
+  const head = liveAvatar(agent, 'lg', { live: true, state: state.greeted ? 'idle' : 'done' });
+  if (!state.greeted) {
+    state.greeted = true;
+    // A brief wave, then back to rest.
+    setTimeout(() => head.setState('idle'), 2400);
+  }
+  const hour = new Date().getHours();
+  box.replaceChildren(head.node, el('div', { class: 'hero-text' }, el('div', { class: 'hero-title' }, t(greetingKey(hour))), el('div', { class: 'hero-sub' }, resume ? t('homeHeroLast', agent.name) : t('homeHeroNew'))));
+  settle(box, { distance: 4 });
 }
