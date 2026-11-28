@@ -167,6 +167,23 @@ export function chromeAvailability(now = Date.now()): 'none' | 'off' | 'ready' |
   return live.some((c) => c.enabled && !c.paused) ? 'ready' : 'off';
 }
 
+/**
+ * The refusal of `chrome_tabs` / `chrome_tab_act` outside a turn typed in the Chrome side panel. The agent that hits it
+ * often wanted "Chrome" in general: it is pointed at the `chrome` server when usable, or told how to switch it on.
+ * The `chrome` server is chosen when a conversation's process starts, so a conversation opened before the pairing or
+ * the activation does not have it: the message says so, for the agent to relay.
+ */
+export function lentTabRefusal(state: ReturnType<typeof chromeAvailability> = chromeAvailability()): string {
+  const base = 'No tab is lent for this turn (lent tabs exist only for turns typed in the Chrome side panel).';
+  if (state === 'ready' || state === 'closed') {
+    return `${base} Chrome is available: use mcp__chrome__navigate (the \`chrome\` MCP tools; switch_profile opens a closed Chrome profile) instead. If you have no such tool, this conversation started before Chrome was paired or autonomous agents were switched on: tell the person to open a new conversation to use Chrome.`;
+  }
+  if (state === 'off') {
+    return `${base} Chrome is paired but autonomous agents are switched off (or Timon is paused) in the Timon extension: tell the person to switch on "Autonomous agents" in the extension settings, then to open a new conversation.`;
+  }
+  return `${base} To work in Chrome, the person lends a tab from the Timon side panel, or pairs the extension and switches on "Autonomous agents" in its settings.`;
+}
+
 /** The autonomous agents of one person's Chrome profiles that are working right now (for the control room). */
 export function runningAgents(userId: string, now = Date.now()): Array<{ agent: string; profile: string; windowId: number | null; site: string | null; tabs: number; since: number }> {
   return liveConnections(userId, now).flatMap((c) => c.agents.map((a) => ({ ...a, profile: c.label })));

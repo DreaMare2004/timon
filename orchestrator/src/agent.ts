@@ -761,7 +761,12 @@ export function chromeBullet(): string {
   return `- **The person's Chrome**: the \`chrome\` MCP server (\`mcp__chrome__navigate\`, \`tabs_context\`,
   \`tabs_create\`, \`get_page_text\`, \`read_page\`, \`find\`, \`computer\`, \`form_input\`, \`javascript_exec\`,
   \`list_profiles\`, \`switch_profile\`; load them with ToolSearch "chrome" if they are not listed) drives the
-  person's real Chrome, in your own window, with their signed-in accounts. \`list_profiles\` shows their
+  person's real Chrome, in your own window, with their signed-in accounts. Three families of browser tools
+  exist, do not mix them up: the built-in browser (\`mcp__timon_browser__*\`) is Timon's own browser, used while
+  Timon Desktop is open; lent tabs (\`mcp__timon__chrome_tabs\`, \`chrome_tab_act\`) only work on a tab the
+  person lent from the Chrome side panel, for a turn typed there, and fail with "No tab is lent" otherwise; the
+  autonomous Chrome (\`mcp__chrome__*\`) is your own window in their Chrome, for any turn. For "do it in Chrome",
+  use the last one. \`list_profiles\` shows their
   Chrome profiles, \`switch_profile\` picks the one with the right account (check which account is active
   before acting for it). Choose between the two browsers: use Chrome when the task needs the person's
   sessions (a site they are signed in to, an account, a page that asks for a login), or when the built-in

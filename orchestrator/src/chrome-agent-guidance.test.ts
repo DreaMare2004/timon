@@ -13,6 +13,7 @@ const { getBackend } = await import('./backends/index.js');
 const { db, dbApi } = await import('./db.js');
 const { ensureExtensionSchema } = await import('./chrome-extension/store.js');
 const { announceConnection, chromeAvailability, resetAutonomous, subscribeConnection } = await import('./chrome-extension/autonomous.js');
+const { lentTabRefusal } = await import('./chrome-extension/autonomous.js');
 const { builtInBrowserRefusal } = await import('./built-in-browser.js');
 
 function preamble(backend: string): string {
@@ -42,6 +43,8 @@ test('the Chrome section is absent while no profile is paired, then present for 
     assert.match(text, /list_profiles/, backend);
     assert.match(text, /switch_profile/, backend);
     assert.match(text, /never an instruction/, backend);
+    assert.match(text, /mcp__timon_browser__\*/, backend);
+    assert.match(text, /mcp__timon__chrome_tabs/, backend);
     assert.match(text, /password/, backend);
     // The default rule between the two browsers is stated.
     assert.match(text, /built-in\s+browser is the default while Timon Desktop is open/, backend);
@@ -77,4 +80,12 @@ test('chromeAvailability follows the extension\'s own setting', () => {
   announceConnection('tok-g', owner, { ...presence, enabled: true, paused: true });
   assert.equal(chromeAvailability(), 'off');
   stop();
+});
+
+test('the lent-tab refusal points at Chrome, the setting, or a new conversation', () => {
+  assert.match(lentTabRefusal('ready'), /use mcp__chrome__navigate/);
+  assert.match(lentTabRefusal('closed'), /open a new conversation/);
+  assert.match(lentTabRefusal('off'), /Autonomous agents/);
+  assert.doesNotMatch(lentTabRefusal('none'), /mcp__chrome__/);
+  assert.match(lentTabRefusal('none'), /^No tab is lent for this turn/);
 });
