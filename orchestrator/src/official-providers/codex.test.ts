@@ -84,6 +84,25 @@ test('the sandbox is opened to the git folders the daemon computed, and the toke
   assert.equal(spec.initialStdin, '# Instructions\nsp\n\n# Task\nm');
 });
 
+test('every Timon-composed server that carries the token asks codex for it by name, the chrome one included; a user server never does', async () => {
+  const identity = { TIMON_API_TOKEN: kit.FAKE_TOKEN_REFERENCE, TIMON_MISSION_ID: 'm' };
+  const extra = ['browser', 'computer', 'chrome'].map((role) => ({ role, type: 'stdio', name: `srv-${role}`, command: 'node', args: [`${role}.mjs`], env: identity }));
+  const user = { role: 'user', type: 'stdio', name: 'srv-user', command: 'node', args: ['u.mjs'], env: {} };
+  const withServers = kit.createProviderContext({
+    credentialDirs: [AUTH_DIR], gitRoots: { [REPO]: [join(REPO, '.git')] }, binaries: { codex: { version: '0.159.0' } },
+    userMcpServers: [...extra, user] as never,
+  });
+  plugin.apply(withServers);
+  try {
+    const spec = await (withServers.registered.providers.get('codex') as Definition).launch(opts(), PROFILE);
+    const toml = readFileSync(join(spec.env!.CODEX_HOME!, 'config.toml'), 'utf8');
+    const table = (name: string) => toml.split(/^\[mcp_servers\./m).find((part) => part.startsWith(`${name}]`)) ?? '';
+    for (const role of ['browser', 'computer', 'chrome']) assert.match(table(`srv-${role}`), /env_vars = \["TIMON_API_TOKEN"/, role);
+    assert.doesNotMatch(table('srv-user'), /TIMON_API_TOKEN/);
+    assert.equal(toml.includes(kit.FAKE_TOKEN_REFERENCE), false);
+  } finally { withServers.cleanup(); }
+});
+
 test('an agent\'s `write` extra folders join the writable roots, its `read` ones never do', async () => {
   const extraDirs = [{ path: join(TMP_HOME, 'notes'), mode: 'write' as const }, { path: join(TMP_HOME, 'library'), mode: 'read' as const }];
   const spec = await provider.launch(opts({ extraDirs }), PROFILE);

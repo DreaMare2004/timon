@@ -364,7 +364,9 @@ is in memory on the daemon, except the last label of each profile and the profil
   (`bin/chrome-mcp.mjs`, tools `mcp__chrome__…`) that the daemon injects into **every** mission once a Chrome profile is paired,
   with no per-agent configuration, and pre-approved (the authority is the person's setting in Chrome, not an Allow/Deny card,
   which would be refused in an unattended mission). A `chrome` server an agent configured for the separate extension is replaced
-  by this one.
+  by this one. It works with every provider: the mission's token reaches it through the plan the daemon composes (Codex asks
+  for it by name for each server whose plan environment carries it, Claude and the others inherit it), not through a role
+  list kept in each provider; a parity test in `codex.test.ts` guards it.
 - **Opening a closed profile** (`orchestrator/src/host/chrome-profiles.ts`, the only place that starts a browser). The daemon, not
   the mission, reads each browser's `Local State` (`profile.info_cache`: folder → name, account; Chrome, Beta, Dev, Canary,
   Chrome for Testing, Chromium, Brave, Edge, Vivaldi, Arc, per system) and finds the pairing's folder from `profile_key`.
