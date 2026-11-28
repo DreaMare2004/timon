@@ -266,6 +266,12 @@ Coordinates are in the pixels of the last screenshot; the shell converts them to
   - "All applications": an agent command may carry `allApps: true` with `excludedApps` (names, at most 200; required when on). Every application is
     then allowed, the unlisted ones in the command's `mode`, a listed one in its own; an excluded one is refused with `computer_app_excluded` (403),
     an explicit entry included. Only a person turns it on in the daemon; the desktop never assumes an empty exclusion list.
+  - Timon pages: an agent's mouse and keyboard (`click`, `double_click`, `move`, `drag`, `type`, `key`, `scroll`) and its `a11y_action` are
+    refused with `computer_timon_page` (403) when the window in front, or the window of the element, shows Timon, whatever its application
+    and the allowed list: a title starting with `Timon` (case matters), or carrying the `host:port` of this home's app or daemon (loopback
+    spellings included). Only a person approves a card or a permission, and an injected click carries their session cookie. Screenshots and
+    `a11y_tree` stay open. Decision in `computer-use-timon-page.ts`; the title is read with the application in front (AXTitle of the focused
+    window on macOS, `GetWindowText` on Windows, `xdotool getwindowname` on Linux).
 - Code: `desktop/src/computer-use-*.ts`. Scripts are fixed text fed with JSON; typed text never reaches a script or a shell.
 
 ## Uninstall

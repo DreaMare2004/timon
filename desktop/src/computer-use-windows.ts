@@ -88,12 +88,23 @@ function pickWindow(app, pid, number) {
 
 // ── macOS ──────────────────────────────────────────────────────────────────
 
+// The title of the focused window comes from the Accessibility API the input already needs: the window
+// server only gives titles under Screen Recording, and a browser's AXTitle is its page's title.
 const MAC_FOREGROUND_SCRIPT = `
 ObjC.import('AppKit');
+ObjC.import('ApplicationServices');
 function run() {
   const app = $.NSWorkspace.sharedWorkspace.frontmostApplication;
   const text = (value) => { const v = value ? ObjC.unwrap(value) : ''; return typeof v === 'string' ? v : ''; };
-  return JSON.stringify({ bundle: text(app.bundleIdentifier), name: text(app.localizedName), exe: text(app.executableURL ? app.executableURL.lastPathComponent : null) });
+  let title = '';
+  try {
+    const win = Ref();
+    if ($.AXUIElementCopyAttributeValue($.AXUIElementCreateApplication(Number(app.processIdentifier)), $('AXFocusedWindow'), win) === 0 && win[0]) {
+      const name = Ref();
+      if ($.AXUIElementCopyAttributeValue(ObjC.castRefToObject(win[0]), $('AXTitle'), name) === 0 && name[0]) title = text(ObjC.castRefToObject(name[0]));
+    }
+  } catch (e) { title = ''; }
+  return JSON.stringify({ bundle: text(app.bundleIdentifier), name: text(app.localizedName), exe: text(app.executableURL ? app.executableURL.lastPathComponent : null), title });
 }
 `.trim();
 
@@ -330,20 +341,39 @@ async function linuxBounds(exec: Exec, id: string): Promise<WindowBounds | null>
 
 // ── Per-OS entry points ────────────────────────────────────────────────────
 
-/** The application in front, or null when the system cannot tell. */
-export async function readForegroundApp(platform: InputPlatform, exec: Exec): Promise<AppIdentity | null> {
+/** The window in front: its application (null when the system cannot tell) and its title ('' when unreadable). */
+export interface ForegroundWindow { app: AppIdentity | null; title: string }
+
+/** A script's answer: the application, and the title it printed beside it. */
+function foregroundOf(stdout: string): ForegroundWindow {
+  const value = parseJson(stdout);
+  const title = value && typeof value === 'object' ? str((value as Record<string, unknown>).title) : '';
+  return { app: identityOf(value), title };
+}
+
+/** The window in front, read in one go: the allowed applications are judged on its application, the Timon page guard on its title. */
+export async function readForegroundWindow(platform: InputPlatform, exec: Exec): Promise<ForegroundWindow> {
   try {
-    if (platform === 'darwin') return identityOf(parseJson((await exec(macCommand(MAC_FOREGROUND_SCRIPT))).stdout));
-    if (platform === 'win32') return identityOf(parseJson((await exec(windowsQueryCommand({ q: 'foreground' }))).stdout));
+    if (platform === 'darwin') return foregroundOf((await exec(macCommand(MAC_FOREGROUND_SCRIPT))).stdout);
+    if (platform === 'win32') return foregroundOf((await exec(windowsQueryCommand({ q: 'foreground' }))).stdout);
     // Without a window manager there is no active window: the window holding the input focus is the next best.
     let active = (await exec(xdotool('getactivewindow')).catch(() => ({ stdout: '' }))).stdout.trim();
     if (!/^\d+$/.test(active)) active = (await exec(xdotool('getwindowfocus'))).stdout.trim();
-    return /^\d+$/.test(active) ? await linuxIdentity(exec, active) : null;
+    if (!/^\d+$/.test(active)) return { app: null, title: '' };
+    const app = await linuxIdentity(exec, active);
+    let title = '';
+    try { title = (await exec(xdotool('getwindowname', active))).stdout.trim(); } catch { /* untitled */ }
+    return { app, title };
   } catch (error) {
     // Diagnostic mode only: a null here becomes a refusal ("could not be read"), which said nothing about why.
     if (process.env.TIMON_COMPUTER_USE_DEBUG === '1') console.error(`[computer-use] reading the foreground application failed: ${error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300)}`);
-    return null;
+    return { app: null, title: '' };
   }
+}
+
+/** The application in front, or null when the system cannot tell. */
+export async function readForegroundApp(platform: InputPlatform, exec: Exec): Promise<AppIdentity | null> {
+  return (await readForegroundWindow(platform, exec)).app;
 }
 
 async function entries(platform: InputPlatform, exec: Exec): Promise<WindowEntry[]> {
