@@ -23,7 +23,7 @@ import { GLOBAL_INSTRUCTIONS_MAX_CHARS, readGlobalInstructions, writeGlobalInstr
 import { agentConfigRefusal, agentWideningDenied, canonicalizePermissionMode, isPrivilegedCaller, overrideAuthority, personOnlyComputerDenied, PRIVILEGED_CONFIG_PERMISSION, promptRewriteRefusal, rejectOverride, skillWideningDenied } from '../../users/privileged-overrides.js';
 import { listSkillAttachments } from '../../skill-attachments.js';
 import { scopedDb } from '../../users/scoped-db.js';
-import { browseAgentFiles, deleteAgentPath, mkdirAgentPath, moveAgentPath, openAgentFileRaw, openExternalFileRaw, readExternalFile, renameAgentPath, writeAgentFile, writeExternalFile } from '../../files.js';
+import { AgentNoCwdError, browseAgentFiles, deleteAgentPath, mkdirAgentPath, moveAgentPath, openAgentFileRaw, openExternalFileRaw, readExternalFile, renameAgentPath, writeAgentFile, writeExternalFile } from '../../files.js';
 import { sendMedia } from '../../media-send.js';
 import { handleSpawn } from '../../http-helpers.js';
 import { defaultExcludedMcpIds, deleteMcp, getMcp, listMcp, mcpOAuthClient, missionTransport, presentMcpServer, redactMcpServer, setMcpOAuth, type McpHttpConfig, type McpStdioConfig, upsertMcp } from '../../mcp.js';
@@ -170,6 +170,14 @@ const STATE_RANK: Record<ActiveState, number> = {
  *  invented path (for example `/workspace/projects/foo`): that creates an
  *  agent that crashes immediately on every spawn with ENOENT, without a useful
  *  signal in the UI. Seen in production on 2026-05-21 with agent `assoJS`. */
+/** The body of a refused operation in an agent's folder. An agent with no
+ *  folder gets its own code: the Files widget shows it as an empty state. */
+function agentFileError(err: unknown): ReturnType<typeof apiError> {
+  const message = (err as Error).message;
+  if (err instanceof AgentNoCwdError) return apiError('agent_no_cwd', message);
+  return apiError('agent_file_refused', message, { detail: message });
+}
+
 function validateCwd(cwd: unknown): void {
   if (cwd === undefined || cwd === null || cwd === '') return;
   if (typeof cwd !== 'string') {
@@ -1857,7 +1865,7 @@ export function registerRoutes(app: express.IRouter): void {
       const r = browseAgentFiles(req.params.name, rel);
       res.json(r);
     } catch (err) {
-      res.status(400).json(apiError('agent_file_refused', (err as Error).message, { detail: (err as Error).message }));
+      res.status(400).json(agentFileError(err));
     }
   });
 
@@ -1909,7 +1917,7 @@ export function registerRoutes(app: express.IRouter): void {
       const r = deleteAgentPath(req.params.name, rel);
       res.json(r);
     } catch (err) {
-      res.status(400).json(apiError('agent_file_refused', (err as Error).message, { detail: (err as Error).message }));
+      res.status(400).json(agentFileError(err));
     }
   });
 
@@ -1930,7 +1938,7 @@ export function registerRoutes(app: express.IRouter): void {
         res.json(writeAgentFile(req.params.name, rel, ''));
       }
     } catch (err) {
-      res.status(400).json(apiError('agent_file_refused', (err as Error).message, { detail: (err as Error).message }));
+      res.status(400).json(agentFileError(err));
     }
   });
 
@@ -1944,7 +1952,7 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       res.json(writeAgentFile(req.params.name, rel, content));
     } catch (err) {
-      res.status(400).json(apiError('agent_file_refused', (err as Error).message, { detail: (err as Error).message }));
+      res.status(400).json(agentFileError(err));
     }
   });
 
