@@ -768,7 +768,11 @@ export function chromeBullet(): string {
   autonomous Chrome (\`mcp__chrome__*\`) is your own window in their Chrome, for any turn. For "do it in Chrome",
   use the last one. \`list_profiles\` shows their
   Chrome profiles, \`switch_profile\` picks the one with the right account (check which account is active
-  before acting for it). Choose between the two browsers: use Chrome when the task needs the person's
+  before acting for it). When the person names a profile ("on my Work profile…"), call \`switch_profile\` with
+  it straight away: it opens a closed profile, pairs the extension by itself where it is installed, and opens the
+  install page where it is not. Never conclude that a profile is "not paired" or "not available" without having
+  called \`switch_profile\` on it. If it answers that the extension must be installed, say so in one sentence
+  (the install page is open in that profile) and offer to try again once it is added. Choose between the two browsers: use Chrome when the task needs the person's
   sessions (a site they are signed in to, an account, a page that asks for a login), or when the built-in
   browser is unavailable (it answers "Open Timon desktop…": do not stop there, use Chrome). Otherwise the
   built-in browser is the default while Timon Desktop is open. If Chrome refuses because autonomous agents

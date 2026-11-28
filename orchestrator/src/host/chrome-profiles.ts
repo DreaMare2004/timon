@@ -191,6 +191,28 @@ export function findProfileOfKey(key: string, ctx: ChromeEnv = realEnv(), fs: Pr
   return null;
 }
 
+/**
+ * Whether one of the extension ids is installed in a profile, read from the profile's folder: an extension folder
+ * (Web Store or packed install), its storage folder (any install, once it stored something), or its entry in the
+ * profile's preferences (an unpacked install, which has no extension folder). Chrome writes the preferences a few
+ * seconds after an install, so "not installed" can lag a fresh install; the caller that waits simply asks again.
+ */
+export function profileHasExtension(profile: ChromeProfile, ids: readonly string[], ctx: ChromeEnv = realEnv(), fs: ProfileFs = diskProfileFs): boolean {
+  const pathJoin = ctx.platform === 'win32' ? win32.join : posix.join;
+  const root = pathJoin(profile.browser.userDataDir, profile.dir);
+  const folders = new Set([...fs.list(pathJoin(root, 'Extensions')), ...fs.list(pathJoin(root, 'Local Extension Settings'))]);
+  if (ids.some((id) => folders.has(id))) return true;
+  for (const file of ['Secure Preferences', 'Preferences']) {
+    const text = fs.readText(pathJoin(root, file));
+    if (text === null) continue;
+    try {
+      const settings = (JSON.parse(text) as { extensions?: { settings?: Record<string, unknown> } }).extensions?.settings;
+      if (settings && ids.some((id) => id in settings)) return true;
+    } catch { /* a half-written preferences file: ask again later */ }
+  }
+  return false;
+}
+
 // ── Opening a closed profile ────────────────────────────────────────────────
 
 export type ChromeLaunch = {
