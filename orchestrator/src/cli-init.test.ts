@@ -20,7 +20,7 @@ const TOKEN = 'init-test-daemon-token';
 
 type Seen = { method: string; path: string; auth: string | undefined; cookie: string | undefined; body: string };
 
-async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; setupError?: string; backends?: unknown[] }) {
+async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; setupError?: string; backends?: unknown[]; firstRun?: boolean }) {
   const seen: Seen[] = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -48,6 +48,7 @@ async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; set
         ] });
       }
       if (req.url === '/api/auth/logout') return json(200, { ok: true });
+      if (req.url === '/api/capabilities') return json(200, { firstRun: opts.firstRun ?? true });
       return json(404, { error: 'not_found' });
     });
   });
@@ -94,6 +95,8 @@ test('timon init creates the first account with the daemon token, then reads the
     assert.ok(daemon.seen.some((s) => s.path === '/api/auth/logout' && s.cookie === 'timon_session=s3ss10n'), 'the session is closed');
     assert.match(r.out, /Account created for robin@example\.com/);
     assert.match(r.out, /Claude Code +ready/);
+    assert.match(r.out, /Next: finish the setup in the (web interface|Timon app) \(choose your AI, then meet your main agent\)/, 'the account is not the whole setup');
+    assert.doesNotMatch(r.out, /connect one of these AI tools/, 'Claude Code is ready');
     assert.doesNotMatch(r.out + r.err, /correct horse/, 'the password is never printed');
   } finally {
     daemon.server.close();
@@ -106,7 +109,35 @@ test('timon init leaves an existing account alone', async () => {
     const r = await runInit(homeFor(daemon.port), ['--email', 'robin@example.com', '--password-stdin'], 'correct horse\n');
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /already has an account/);
+    assert.match(r.out, /Setup +to finish in the web interface/, 'its onboarding has not ended (no configuration yet)');
     assert.ok(!daemon.seen.some((s) => s.path === '/api/auth/setup'));
+  } finally {
+    daemon.server.close();
+  }
+});
+
+test('timon init on a finished setup says nothing more is left to do there', async () => {
+  const daemon = await fakeDaemon({ needsSetup: false, firstRun: false });
+  try {
+    const r = await runInit(homeFor(daemon.port), [], '');
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /already has an account/);
+    assert.doesNotMatch(r.out, /finish the setup/);
+  } finally {
+    daemon.server.close();
+  }
+});
+
+test('timon init with no AI tool signed in says to connect one before the web interface', async () => {
+  const daemon = await fakeDaemon({ needsSetup: true, backends: [
+    { name: 'claude', label: 'Claude Code', path: '/usr/bin/claude', signedIn: false, signInCommand: 'claude', signInThen: '/login', seedsMainAgent: true },
+  ] });
+  try {
+    const r = await runInit(homeFor(daemon.port), ['--email', 'robin@example.com', '--password-stdin'], 'correct horse\n');
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /Claude Code +not signed in: claude, then \/login/);
+    assert.match(r.out, /First connect one of these AI tools, in this terminal/);
+    assert.match(r.out, /finish the setup/);
   } finally {
     daemon.server.close();
   }

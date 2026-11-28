@@ -96,7 +96,18 @@ export type SetupInput = {
 
 export class SetupError extends Error {}
 
-/** No config file = nobody has ever answered these questions on this machine. */
+/**
+ * No config file = nobody has ever answered these questions on this machine.
+ *
+ * Deliberately not "no AI tool is ready": the file is written by the last step
+ * of the onboarding, so its absence means that onboarding has not ended (AI
+ * chosen, main agent named), which a signed-in CLI says nothing about. A
+ * machine where Claude Code was already set up would otherwise skip the whole
+ * onboarding. `timon init` does not write it either: it creates the account
+ * only, and says the web interface finishes the setup. The onboarding reads
+ * the AI tools live, so one signed in over SSH is seen there, and
+ * `POST /api/setup` still refuses to end a setup with none.
+ */
 export function isFirstRun(file: string = CONFIG_FILE): boolean {
   return !existsSync(file);
 }

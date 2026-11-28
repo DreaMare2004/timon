@@ -31,7 +31,7 @@ import { homedir, hostname, userInfo } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { isLocalDaemonUrl, resolveApiUrl } from './cli-api.mjs';
 import { isBundledNode, packagedLauncher } from './cli-runtime.mjs';
-import { aiToolLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
+import { aiToolLines, finishSetupLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
 import { readAvatarFile } from './avatar-file.mjs';
 import { installConsoleAscii } from './console-ascii.mjs';
 import { PRESERVED_ON_REWRITE } from './mcp-tools-agents.mjs';
@@ -126,9 +126,25 @@ async function cmdOverview(remote) {
       const me = await httpRaw('GET', '/api/auth/me', undefined, 2500);
       if (me.ok && typeof me.body?.needsSetup === 'boolean') state.needsSetup = me.body.needsSetup;
     } catch { /* Account state unknown. */ }
+    if (state.needsSetup === false) state.firstRun = await daemonFirstRun(2500);
   }
   if (local) Object.assign(state, await localWebInterface(state.version));
   process.stdout.write(overviewLines(state).join('\n') + '\n');
+}
+
+/**
+ * `capabilities.firstRun` of the daemon: no `timon.config.json` yet, so the web
+ * onboarding has not ended and every page of the interface opens on it. Asked
+ * of the daemon rather than read from this home: it is the daemon's file that
+ * the interface's guard looks at. `null` when it does not say.
+ */
+async function daemonFirstRun(timeoutMs) {
+  try {
+    const caps = await httpRaw('GET', '/api/capabilities', undefined, timeoutMs);
+    return caps.ok && typeof caps.body?.firstRun === 'boolean' ? caps.body.firstRun : null;
+  } catch {
+    return null;
+  }
 }
 
 /** This machine's web interface when its daemon serves it, and the SSH session to tunnel from. */
@@ -253,7 +269,8 @@ async function cmdInit(argv, remote) {
   const web = await localWebInterface(null);
   if (me.body?.needsSetup === false) {
     process.stdout.write('This Timon already has an account.\n');
-    for (const line of overviewLines({ api: API, reachable: true, needsSetup: false, ...web }).slice(2)) process.stdout.write(line + '\n');
+    const firstRun = await daemonFirstRun(5000);
+    for (const line of overviewLines({ api: API, reachable: true, needsSetup: false, firstRun, ...web }).slice(2)) process.stdout.write(line + '\n');
     return;
   }
 
@@ -319,27 +336,24 @@ async function cmdInit(argv, remote) {
   // The route opened a session for the new account: the AI tools are a
   // superadmin's view, read once with it, then the session is closed.
   const cookie = (r.headers.get('set-cookie') ?? '').split(';')[0];
+  // Unknown (`null`) unless the tools were read: the closing lines then say nothing about them.
+  let aiReady = null;
   if (cookie.startsWith('timon_session=')) {
     try {
       const tools = await fetch(`${API}/api/host/provider-clis`, { headers: { cookie }, signal: AbortSignal.timeout(20_000) });
       if (tools.ok) {
         const listing = await tools.json();
         process.stdout.write(aiToolLines(listing?.backends, { verbose }).join('\n') + '\n\n');
+        if (Array.isArray(listing?.backends)) aiReady = listing.backends.some((b) => b?.signedIn === true);
       }
     } catch { /* The web interface shows them too. */ }
     await fetch(`${API}/api/auth/logout`, { method: 'POST', headers: { cookie }, signal: AbortSignal.timeout(5000) }).catch(() => {});
   }
 
-  if (web.appUrl && web.ssh && web.appLocalOnly) {
-    const port = new URL(web.appUrl).port || '80';
-    process.stdout.write('Meet your main agent in the web interface. From your computer, open a tunnel:\n');
-    process.stdout.write(`  ssh -N -L ${port}:127.0.0.1:${port} ${web.ssh.user}@${web.ssh.host}\n`);
-    process.stdout.write(`then open http://127.0.0.1:${port} and sign in as ${email}.\n`);
-  } else if (web.appUrl) {
-    process.stdout.write(`Meet your main agent in the web interface: open ${web.appUrl} and sign in as ${email}.\n`);
-  } else {
-    process.stdout.write('Meet your main agent in the Timon app, signed in with this account.\n');
-  }
+  // The account is not the whole setup: the web onboarding goes on from its
+  // AI step and writes `timon.config.json` at its end. Saying so here is what
+  // keeps a server's owner from taking that screen for a fault.
+  process.stdout.write(finishSetupLines({ ...web, email, aiReady }).join('\n') + '\n');
 }
 
 function isHttpUrl(s) {
