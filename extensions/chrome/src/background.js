@@ -1,4 +1,4 @@
-import { parseExternalPairing, parseExternalAutopair, canReplaceConnection } from './pairing.js';
+import { checkExternalPairing, acceptExternalPairing, parseExternalAutopair } from './pairing.js';
 import { redeemWithRetry } from './auto-pair.js';
 import { createSharedSettings } from './agents/shared.js';
 import { pendingClipOf, PENDING_KEY as CLIP_PENDING_KEY } from './clips.js';
@@ -69,21 +69,28 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     autopair(automatic).then((ok) => sendResponse({ ok })).catch(() => sendResponse({ ok: false }));
     return true;
   }
-  const pairing = parseExternalPairing(message, sender);
+  const pairing = checkExternalPairing(message, sender);
   if (!pairing) {
     sendResponse({ ok: false });
     return false;
   }
+  if (pairing.reason) {
+    sendResponse({ ok: false, reason: pairing.reason });
+    return false;
+  }
   // A page may refresh the token of the daemon we already trust, but never repoint
-  // an existing pairing to another origin: the user must disconnect first.
+  // an existing pairing to another origin: the user must disconnect first. Then the
+  // daemon at the claimed address must vouch for the token (app and daemon are on
+  // different ports, so the origin alone proves nothing).
   loadConnection()
     .then(async (existing) => {
-      if (!canReplaceConnection(existing, pairing)) return sendResponse({ ok: false });
-      await saveConnection(pairing);
+      const verdict = await acceptExternalPairing(pairing, { existing, verify: api.verifyToken });
+      if (!verdict.ok) return sendResponse(verdict);
+      await saveConnection({ baseUrl: pairing.baseUrl, token: pairing.token });
       await ensureOffscreen();
       sendResponse({ ok: true });
     })
-    .catch(() => sendResponse({ ok: false }));
+    .catch(() => sendResponse({ ok: false, reason: 'verify' }));
   return true;
 });
 

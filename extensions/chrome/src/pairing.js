@@ -20,25 +20,47 @@ export function normalizeBaseUrl(input) {
 
 /**
  * Validates a pairing message from the Timon web app (runtime.onMessageExternal).
- * The token is accepted only from a loopback origin, and only for the daemon
- * at that same origin: a page can never hand us a token for another host.
- * Returns { token, baseUrl } or null.
+ * The sender must be a loopback page. Its `base_url` is the DAEMON's address, which in a normal install is another
+ * port than the page's (app 3100, daemon 3000), so the two origins may differ; both must be loopback. A page can
+ * claim any loopback address, so the caller then checks the token against that daemon (GET /me, `verifyPairing`)
+ * before storing anything: only a daemon that vouches for the token for this extension is ever paired.
+ * Returns { token, baseUrl } or { reason: 'origin' | 'token' | 'base_url' }, or null for a message that is not ours.
  */
-export function parseExternalPairing(message, sender) {
+export function checkExternalPairing(message, sender) {
   if (!message || message.type !== 'timon-pair') return null;
-  if (typeof message.token !== 'string' || message.token.length < 16) return null;
+  if (typeof message.token !== 'string' || message.token.length < 16) return { reason: 'token' };
   const origin = normalizeBaseUrl(sender?.origin ?? sender?.url);
-  if (!origin) return null;
+  if (!origin) return { reason: 'origin' };
   // The app's message says `base_url` (API.md); `baseUrl` is tolerated.
   const claimed = message.base_url ?? message.baseUrl;
   const baseUrl = claimed === undefined ? origin : normalizeBaseUrl(claimed);
-  if (baseUrl !== origin) return null;
+  if (!baseUrl) return { reason: 'base_url' };
   return { token: message.token, baseUrl };
+}
+
+/** Same as checkExternalPairing, but null for anything refused. */
+export function parseExternalPairing(message, sender) {
+  const out = checkExternalPairing(message, sender);
+  return out && out.token ? out : null;
 }
 
 /** An existing pairing is only replaced by one for the same daemon origin (token refresh). */
 export function canReplaceConnection(existing, pairing) {
   return !existing || existing.baseUrl === pairing.baseUrl;
+}
+
+/**
+ * Decides whether a checked pairing may be stored: not over a pairing to another daemon, and only when the daemon at the
+ * claimed address vouches for the token (`verify` rejects otherwise). Resolves to { ok: true } or { ok: false, reason }.
+ */
+export async function acceptExternalPairing(pairing, { existing, verify }) {
+  if (!canReplaceConnection(existing, pairing)) return { ok: false, reason: 'existing' };
+  try {
+    await verify(pairing.baseUrl, pairing.token);
+  } catch (err) {
+    return { ok: false, reason: err?.kind === 'unreachable' ? 'unreachable' : 'verify' };
+  }
+  return { ok: true };
 }
 
 const AUTOPAIR_CODE = /^[0-9A-Za-z]{5}-?[0-9A-Za-z]{5}$/;
