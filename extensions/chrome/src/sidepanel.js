@@ -2,10 +2,10 @@
 import { loadConnection, CONNECTION_KEY } from './config.js';
 import * as api from './api.js';
 import { register, go } from './views/router.js';
-import { state, endLend, LAST_KEY, CARDS_KEY, OPEN_CONTROL_KEY } from './views/state.js';
+import { state, endLend, LAST_KEY, CARDS_KEY, OPEN_CONTROL_KEY, OPEN_THREAD_KEY } from './views/state.js';
 import { renderFailure, setPending } from './views/frame.js';
 import { renderSetup } from './views/pairing.js';
-import { renderHome } from './views/home.js';
+import { renderHome, openAgent } from './views/home.js';
 import { renderThread } from './views/thread.js';
 import { renderSettings } from './views/settings.js';
 import { renderAskSettings } from './views/ask-settings.js';
@@ -53,21 +53,32 @@ async function start() {
   // A page sent by the context menu opens the "keep" form.
   const clip = await takePendingClip();
   if (clip) return go('keep', clip);
+  // The Timon tab asked for a conversation.
+  const asked = (await chrome.storage.session.get(OPEN_THREAD_KEY).catch(() => ({})))[OPEN_THREAD_KEY];
+  if (asked) {
+    chrome.storage.session.remove(OPEN_THREAD_KEY).catch(() => {});
+    if (await openThread(conn, asked)) return;
+  }
   // Back to the conversation that was open when the panel closed.
   const last = (await chrome.storage.session.get(LAST_KEY).catch(() => ({})))[LAST_KEY];
-  if (last?.agent && last?.id) {
-    try {
-      const agents = (await api.listAgents(conn)).flatMap((p) => p.agents ?? []);
-      const agent = agents.find((a) => a.name === last.agent);
-      if (agent) {
-        const known = (await api.listConversations(conn, agent.name, 30).catch(() => [])).find((c) => c.id === last.id);
-        return go('thread', agent, agents, known ?? { id: last.id });
-      }
-    } catch (err) {
-      if (err?.kind === 'unauthorized') return renderFailure(err);
-    }
-  }
+  if (last?.agent && last?.id && await openThread(conn, last)) return;
   go('home');
+}
+
+// Opens a conversation of an agent; false when the agent is unknown, so the caller falls back to the home.
+async function openThread(conn, want) {
+  try {
+    const agents = (await api.listAgents(conn)).flatMap((p) => p.agents ?? []);
+    const agent = agents.find((a) => a.name === want.agent);
+    if (!agent) return false;
+    if (!want.id) { await openAgent(agent, agents); return true; }
+    const known = (await api.listConversations(conn, agent.name, 30).catch(() => [])).find((c) => c.id === want.id);
+    go('thread', agent, agents, known ?? { id: want.id });
+    return true;
+  } catch (err) {
+    if (err?.kind === 'unauthorized') { renderFailure(err); return true; }
+    return false;
+  }
 }
 
 // A request that arrives while the panel is open (a second menu click, a captured zone).
@@ -75,6 +86,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'session') return;
   if (changes[PENDING_KEY]?.newValue && state.conn) openPending(changes[PENDING_KEY].newValue);
   if (changes[CARDS_KEY]) setPending(changes[CARDS_KEY].newValue?.count ?? 0);
+  if (changes[OPEN_THREAD_KEY]?.newValue && state.conn) {
+    chrome.storage.session.remove(OPEN_THREAD_KEY).catch(() => {});
+    openThread(state.conn, changes[OPEN_THREAD_KEY].newValue).then((ok) => { if (!ok) go('home'); });
+  }
   if (changes[OPEN_CONTROL_KEY]?.newValue && state.conn) {
     chrome.storage.session.remove(OPEN_CONTROL_KEY).catch(() => {});
     go('control');

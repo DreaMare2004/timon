@@ -51,6 +51,8 @@ it. Only tabs the person lent are ever read this way. It also lets "Compare tabs
 the tabs open in the person's window, in the picker, when they open it; the text of a tab is read only for those they
 ticked, on the click on "Compare". Also opens, reads and closes the background tab of a page watch the person chose to have read by their own Chrome (only on a site they allowed when creating the watch, only while Chrome is open).
 
+The Timon tab (optional, off by default) also uses `tabs`: when the person switched it on, a tab Chrome just opened on its own new tab page is sent to the extension's page (`src/newtab/takeover.js`). Only the address of a newly created tab is read, in a normal window; private windows are skipped. The manifest declares no `chrome_url_overrides`, which could not be switched off.
+
 ## `tabGroups`
 Puts a lent tab in a group named "Timon · <agent>", so the person sees at a glance which tabs an agent can
 reach. Without it the lend still works, without the group.

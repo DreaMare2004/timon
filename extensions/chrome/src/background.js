@@ -9,8 +9,11 @@ import { MENU_TASK } from './ask/menu.js';
 import { badgeText, newCards, notificationOf } from './control.js';
 import { buildTaskPage, base64OfDataUrl, classifyTabUrl } from './page.js';
 import { PENDING_KEY } from './task-form.js';
+import { CACHE_KEY as NEWTAB_CACHE_KEY } from './newtab/model.js';
+import { registerNewTab } from './newtab/takeover.js';
 
 registerAsk();
+registerNewTab();
 
 // Clicking the toolbar icon opens the side panel.
 chrome.runtime.onInstalled.addListener(() => {
@@ -64,6 +67,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     clearConnection().then(async () => {
       chrome.action.setBadgeText({ text: '' }).catch(() => {});
       chrome.storage.session.remove(CARDS_KEY).catch(() => {});
+      chrome.storage.local.remove(NEWTAB_CACHE_KEY).catch(() => {});
       if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
       sendResponse({ ok: true });
     });

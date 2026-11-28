@@ -33,6 +33,8 @@ The panel is one module per view under `src/views/`, so several features can add
 - `views/dom.js`: `el` and `show` (nodes and text only, never markup). `views/frame.js`: header, island, notice, agent avatar, failures and sign-out.
 - `views/pairing.js`, `views/home.js`, `views/thread.js`, `views/lend.js` (the lend chips, button and approval cards of a thread), `views/compare.js` (the tab picker and the table exports; the reading and export logic is in `src/compare.js`).
 
+- The Timon tab is a page of its own (`newtab.html`, `newtab.js`, `newtab.css`) with `views/newtab.js` for the rendering (it takes its browser and daemon actions in a `ctx`, so tests use fakes) and `newtab/model.js` (pure: the model, the cache, the greeting) and `newtab/takeover.js` (the opt-in redirect of Chrome's new tab page, registered in `background.js`). `e2e/newtab.mjs` checks it in a real Chrome.
+
 To add a view: create `views/<name>.js` exporting a `render…` function, register it in `sidepanel.js`, open it with `go('<name>', …)`, add its `t()` messages to both locales, and its test under `test/`. Keep shared files (`sidepanel.js`, `background.js`, the manifest, the locales) to minimal additions.
 
 Pairing: the web app sends `{ type: "timon-pair", token, base_url }`; fallback is the daemon
