@@ -22,8 +22,9 @@ export type SeriesPlanDraft = {
   note: string;
   /** The branch topic typed in place of the proposed one; absent when untouched. */
   branch?: string;
-  /** "Existing" was chosen over a new branch; absent for a new one. */
-  branchKind?: 'existing';
+  /** The branch kind chosen against the form's default (a new branch, or the
+   *  job under way among the existing ones); absent when untouched. */
+  branchKind?: 'existing' | 'new';
   /** The existing branch picked in the list; absent when none. */
   existing?: string;
   /** The destination chosen against the form's default; absent when untouched. */
@@ -116,7 +117,7 @@ export function loadSeriesPlanDraft(
     groupCustom: {},
     note: typeof stored.note === 'string' ? stored.note : '',
     ...(typeof stored.branch === 'string' ? { branch: stored.branch } : {}),
-    ...(stored.branchKind === 'existing' ? { branchKind: 'existing' as const } : {}),
+    ...(stored.branchKind === 'existing' || stored.branchKind === 'new' ? { branchKind: stored.branchKind } : {}),
     ...(typeof stored.existing === 'string' && stored.existing !== '' ? { existing: stored.existing } : {}),
     ...(stored.finish === 'merge' || stored.finish === 'keep' ? { finish: stored.finish } : {}),
     ...(stored.resolvesIssues === true ? { resolvesIssues: true as const } : {}),
