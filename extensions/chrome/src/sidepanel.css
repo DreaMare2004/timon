@@ -251,7 +251,6 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 .sg-field small { font-weight: 400; color: hsl(var(--muted-foreground)); }
 .sg-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .sg-check input { width: auto; }
-select { width: 100%; border: 0; border-radius: 12px; padding: 9px 12px; color: hsl(var(--foreground)); font: inherit; }
 /* "Fill with Timon": the card that reviews the values put in the page */
 .fill-review { display: grid; gap: 10px; background: hsl(var(--card)); border-radius: 16px; padding: 12px; }
 .fill-head { display: flex; gap: 10px; align-items: flex-start; }
@@ -321,7 +320,6 @@ select { width: 100%; border: 0; border-radius: 12px; padding: 9px 12px; color: 
 .watch-last.bad { color: hsl(var(--destructive)); }
 .watch-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .tag { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
-.btn.danger { color: hsl(var(--destructive)); }
 .watch-bar { flex: none; display: flex; justify-content: flex-end; padding-top: 8px; }
 .watch-form { gap: 16px; }
 .watch-form .section { gap: 8px; }
@@ -390,8 +388,6 @@ select:focus-visible { outline: 2px solid hsl(var(--ring) / .7); outline-offset:
 .opt-desc { font-size: 12px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
 .ask-text { width: 100%; min-height: 34px; padding: 0 12px; border-radius: 12px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
 /* ---- create a task from the page ---- */
-select { width: 100%; background: hsl(var(--card)); color: hsl(var(--foreground)); border: 0; border-radius: 12px; padding: 9px 12px; }
-select:focus-visible { outline: 2px solid hsl(var(--ring) / .7); outline-offset: 0; }
 select:disabled { opacity: .55; }
 .task-form { padding-bottom: 8px; }
 .task-form .hint, .task-done .hint { color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 450; }
@@ -420,7 +416,7 @@ select:disabled { opacity: .55; }
 /* Seeing the agent work: the live thumbnail of a lent tab in the background. */
 .live-list { display: grid; gap: 8px; }
 .live-list:empty { display: none; }
-.live { display: grid; gap: 8px; padding: 10px; border-radius: 16px; background: hsl(var(--primary) / .13); }
+.live-card { display: grid; gap: 8px; padding: 10px; border-radius: 16px; background: hsl(var(--primary) / .13); }
 .live-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .live-head strong { color: hsl(var(--foreground)); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-screen { position: relative; border-radius: 12px; overflow: hidden; background: hsl(var(--muted)); min-height: 96px; }
@@ -428,7 +424,7 @@ select:disabled { opacity: .55; }
 .live-wait { display: grid; place-items: center; min-height: 96px; color: hsl(var(--muted-foreground)); font-size: 12px; }
 .live-action { font-size: 12px; color: hsl(var(--foreground)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-status { font-size: 12px; color: hsl(var(--muted-foreground)); }
-.live .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.live-card .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 body.pip { margin: 0; padding: 10px; background: hsl(var(--background)); color: hsl(var(--foreground)); }
 
 /* ---- group: several agents answering one message ---- */
