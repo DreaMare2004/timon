@@ -16,8 +16,8 @@ import {
   AUTONOMOUS_TIMEOUT_MS, AutonomousError, announceConnection, completeCommand, dispatchAgentCommand,
   listProfilesText, subscribeConnection, switchProfile, AUTONOMOUS_TOOLS, type ExtensionTool,
 } from '../../chrome-extension/autonomous.js';
-import { dbApi } from '../../db.js';
-import { requireAuth } from '../../users/identity.js';
+import { requireAuth, viewerFromRequest } from '../../users/identity.js';
+import { scopedDb } from '../../users/scoped-db.js';
 
 /** Largest answer the extension may post back (a screenshot is the big one). */
 const RESULT_MAX_BYTES = 8 * 1024 * 1024;
@@ -87,7 +87,7 @@ function agentOf(req: Request, res: Response): { agent: string; userId: string }
     res.status(403).json(apiError('chrome_agent_only', 'The Chrome tools are reached by the agent of a conversation.'));
     return null;
   }
-  const mission = dbApi.getMission(auth.missionId);
+  const mission = scopedDb(viewerFromRequest(req)).getMission(auth.missionId);
   if (!mission || !AGENT_NAME.test(mission.agent_name)) {
     res.status(404).json(apiError('mission_not_found', 'mission not found'));
     return null;
