@@ -231,6 +231,8 @@ When a folder holds several pictures, the viewer lets you browse them: the **lef
 
 The **Refresh** button of the widget reloads the folder listing and the open file.
 
+An agent with no working folder yet, such as the main agent of a fresh install, has no files to show: the widget says so and offers only **Refresh**. Give the agent a folder in its settings, then refresh.
+
 Files open in a window, like the terminal and the browser: move it by its title bar, resize it from its bottom-right corner, or dock it to the **left** or **right** of the app to keep the file in view while you chat. The window remembers its place on each device. **Escape** and the arrow keys act on the window only when it has the focus, so typing in the chat never closes it.
 
 Text and code files still open in the editor; Markdown files open on their rendered preview, and the **View** (eye) and **Edit** (pencil) buttons switch between the two. SVG files open as source, never as pictures. The older `.doc`, `.xls` and `.ppt` formats have no preview. A file opened from the tree must sit inside the agent's working folder; Office files are limited to 50 MB.
