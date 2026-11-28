@@ -97,6 +97,12 @@ registerFileProfile('local-file', {
   env: { OPENAI_API_KEY: { secret: 'MY_ENDPOINT_KEY' } },
 });
 
+// A second provider of the vendor the bundled Hermes agent names: the list must not read it as a duplicate.
+registerFileProfile('local-file', {
+  id: 'hermes-elsewhere', dialect: 'codex', label: 'Hermes elsewhere', vendor: 'Nous Research',
+  models: [{ slug: 'hermes-elsewhere/default', label: 'Default' }], defaultModel: 'hermes-elsewhere/default',
+});
+
 // A file of the backends folder that does not even parse: still the person's provider, blocked, with the reason.
 mkdirSync(dirname(localBackendFile('broken-endpoint')), { recursive: true });
 writeFileSync(localBackendFile('broken-endpoint'), '{ not json');
@@ -226,6 +232,19 @@ test('one record per provider: plugins, split multi-backend plugins, hand-added 
     assert.equal(acme.status, 'needs-authorization');
     assert.deepEqual(acme.programs.map((p) => [p.name, p.path, p.authorization]), [['acme-overview-agent', AGENT, 'authorize']]);
   }
+});
+
+test('two providers of one vendor are told apart by their own label; a vendor alone keeps its name', async () => {
+  const { providers } = (await call('')).json;
+  const byId = new Map(providers!.map((p) => [p.id, p]));
+  assert.equal(byId.get('provider-acp.hermes')?.name, 'Hermes (Nous Research)');
+  assert.equal(byId.get('user:hermes-elsewhere')?.name, 'Hermes elsewhere');
+  assert.equal(providers!.filter((p) => p.name === 'Nous Research').length, 0, 'no name listed twice');
+  const names = providers!.map((p) => p.name);
+  assert.equal(new Set(names).size, names.length, 'every row reads apart');
+  assert.equal(byId.get('provider-acp.opencode')?.name, 'OpenCode', 'the only provider of its vendor keeps the vendor');
+  const page = await call('/provider-acp.hermes');
+  assert.equal(page.json.provider?.name, 'Hermes (Nous Research)', 'its page reads the same name');
 });
 
 test('one provider by id; unknown is 404, malformed is 400', async () => {
