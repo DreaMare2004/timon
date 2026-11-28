@@ -334,6 +334,44 @@ extension's memory only. No route receives it: the daemon sees the same commands
 command's answer never carries a form value; the previous value of a text field is read by the extension, kept
 for "Undo last step" and never sent. The report is built in the panel and saved through a `blob:` download of
 the extension, which the download guard does not mistake for an agent's download.
+## Autonomous agents
+
+The agents Timon starts by itself (routines, Kanban tasks, other agents), not only the one answering the panel, browse
+in this Chrome, each in a window of its own. OFF until the person switches it on in the extension (Settings). Everything
+is in memory on the daemon, except the last label of each profile and the profile each agent chose.
+
+- **Presence** — `POST /api/chrome-extension/autonomous/presence` `{ label, account, enabled, paused, javascript, agents:
+  [{ agent, window_id, site, tabs, since }] }`. Sent on every change and every 30 s; the daemon forgets a connection
+  75 s after the last one. `label` and `account` are what the person typed (the extension cannot read the Chrome profile's
+  name without the `identity` permission, which is not requested).
+- **Commands** — `GET /api/chrome-extension/autonomous/stream` (SSE, held by the offscreen document, so the panel can be
+  closed): `event: autonomous-command`, `data: { id, agent, tool, args, deadline }`. `agent` is the mission's agent, never
+  a value the agent supplies. The extension does nothing within 10 s of `deadline` (120 s after the agent asked); the
+  approval window gives up after 100 s so the agent reads a refusal, not a timeout.
+- **Result** — `POST /api/chrome-extension/autonomous/result` `{ command_id, ok, error?, data? }`; `data.content` is the MCP
+  `content` array. `404 command_not_found` for an unknown, expired or another token's command.
+- **Agent side** (mission token, any mission): `POST /api/chrome-agent/call` `{ tool, args }` → `{ content }`. The mission's
+  launcher decides whose Chrome: a mission with no account gets `403 chrome_agent_no_owner`. Refusals, never queued:
+  `409 autonomous_off`, `409 paused`, `409 javascript_off`, `502 chrome_not_connected`, `502 profile_not_connected` (the profile
+  the agent chose is not connected: an error, **never another profile**), `504 chrome_timeout`, `502 chrome_disconnected`,
+  `422 chrome_action_failed` (the extension's own reason: blocked site, password field, stale ref), `404 unknown_profile`,
+  `409 ambiguous_profile`, `400` for input that fails its schema.
+- **Tools** (same names and schemas as the separate "Timon in Chrome" extension, so existing instructions stay valid):
+  `list_profiles`, `switch_profile` (answered by the daemon from the paired profiles; the choice is remembered per agent and
+  account), then `tabs_context`, `tabs_create`, `tabs_close`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`,
+  `form_input`, `javascript_exec` (run by the extension). They are served by a stdio MCP server named `chrome`
+  (`bin/chrome-mcp.mjs`, tools `mcp__chrome__…`) that the daemon injects into **every** mission once a Chrome profile is paired,
+  with no per-agent configuration, and pre-approved (the authority is the person's setting in Chrome, not an Allow/Deny card,
+  which would be refused in an unattended mission). A `chrome` server an agent configured for the separate extension is replaced
+  by this one.
+- **Not carried over from Timon in Chrome**: the native messaging host and the loopback bridge (the daemon is the bridge);
+  opening a closed Chrome profile for an agent (needs a program outside Chrome, and Timon's mission fence forbids it: the agent
+  is told to ask the person); the `timon-chrome install/sync/connect` commands that wrote the `chrome` server into each agent
+  (injection is automatic); reading the Chrome profile's name and account from disk (the person types them in Settings).
+- Control room: the agents working in this Chrome (agent, mascot, site, window, tabs, elapsed time) are listed from the
+  browser's own state, with a stop for one agent or all of them (closes the window). The daemon also exposes them
+  (`runningAgents`) from the presence it received.
+
 ## Watching a page
 
 "Tell me when this page changes". A watch belongs to the ACCOUNT behind the token (re-pairing keeps it); another

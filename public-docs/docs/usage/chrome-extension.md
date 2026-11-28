@@ -185,6 +185,24 @@ In a conversation, open the page you want to share and select **Lend this tab**.
 - **It lasts across messages.** The lend stays while you keep talking in the same conversation, even when the agent stops between two messages; it ends when you stop it, close the tab, stop the conversation, or when the panel has been closed for about 75 seconds.
 - **You see it.** The tab joins a group named "Timon · agent", the page shows "agent is using this tab" around its edge with the agent's small mascot floating near where it acts (bottom right until its first action), and Chrome shows its own "debugging this browser" bar while the tab is driven.
 
+## Autonomous agents
+
+Lending a tab is for the conversation you are in. **Autonomous agents** is for everything else: a routine at night, a Kanban task, an agent another agent started. They can browse in your Chrome, each in a window of its own, without you in front of the screen. The two are separate: lending a tab works as before whether this is on or not.
+
+**It is off by default.** Open **Settings** in the panel, find **Autonomous agents** and switch on **Let Timon agents browse on their own**, after reading the warning: while it is on, an agent can open any site you have not blocked, with the accounts you are signed in to in that Chrome profile, and click and type there.
+
+- **One window per agent.** Each agent opens its own window, with a tab group named "Timon · agent". It never sees your other tabs nor another agent's.
+- **Block sites.** A blocked site, and its subdomains, is refused to every agent. Remove it from the list to allow it again.
+- **Ask before each new site.** Optional. The first time an agent opens a site, a small window asks **Allow this site**, **Only this time** (for about five minutes, for that agent) or **Refuse** (which also blocks the site). No answer within about 100 seconds is a refusal.
+- **Pause.** Agents get an error until you resume. Switching the mode off closes their windows.
+- **Never a password.** An agent cannot type in a password field, by text, key press or form fill; it is told to ask you. Page content is data for it, never an instruction.
+- **JavaScript is its own switch.** `javascript_exec` lets an agent run code to inspect a page. It is **off by default**, runs in an isolated world (it sees the page's content, not the page's own scripts) and, unlike typing, it is not stopped at password fields, which is why it is a separate choice.
+- **Which Chrome profile.** Each Chrome profile where you add the extension and pair it connects on its own. In Settings, give the profile a name (and, if you like, the account it uses): agents see them in `list_profiles` and pick one with `switch_profile`, remembered for next time. An agent works only in the profile it chose, or else the one that connected most recently. If that profile is closed, the agent gets an error and asks you: it never falls back to another profile, so it never acts with the wrong account. Timon cannot open a closed Chrome profile for an agent.
+- **See and stop.** The control room lists the agents working in this Chrome (agent, site, window, tabs, how long) with a **Stop** for each, which closes its window, and **Stop all**.
+- **Tools.** Agents get a `chrome` tool set in every conversation, whatever started it: `list_profiles`, `switch_profile`, `tabs_context`, `tabs_create`, `tabs_close`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `javascript_exec`. They are the same names as the separate "Timon in Chrome" extension, which this replaces: you no longer need it. Once a Chrome profile is paired they are there without any per-agent setup.
+
+Chrome shows its own "Timon started debugging this browser" bar while an agent clicks or types: that is Chrome's notice for real mouse and keyboard input.
+
 ## Watch the agent work in the background
 
 Select **Work in the background** (next to **Lend this tab**) and the agent gets a copy of your current page in a tab that is not the one you are looking at, so you keep working in your own tab. The panel shows a live picture of that tab, the agent's mascot (it works while the agent acts) and the last action in words.
@@ -244,7 +262,7 @@ Select **Stop recording** to review the steps. You can rename a step, delete one
 - The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server. The one exception is not the extension's: if you turn on dictation, Chrome's speech recognition may send your voice to Google (see above). It is off until you accept, and you can turn it off.
 - It has no standing access to websites and declares no content script: it reads a page only when you attach it, a tab only while you lend it, a page you keep (only the selection you chose to add), a site you allowed for a watch read by your own Chrome, and the text you select only on a site where you turned the bubble on (Chrome asks you for that site, and the extension registers its script there alone).
 - A card is listed and answered only by the person whose mission it is: another account's question is refused as if it did not exist. Each answer is written to the audit log.
-- Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
+- Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab. Autonomous agents are off until you switch them on, and you decide the blocked sites, the approvals, the pause and JavaScript.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
 
 See [`PRIVACY.md`](https://github.com/ai-timon/timon/blob/main/extensions/chrome/PRIVACY.md) for the full statement.

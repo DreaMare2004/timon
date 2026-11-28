@@ -59,7 +59,8 @@ site the bubble is on for.
 
 ## `offscreen`
 Keeps the link to the local daemon alive while the panel is closed: it holds the control stream that tells the
-extension a question or an authorization is waiting (badge and notification), and the tick of the page watches.
+extension a question or an authorization is waiting (badge and notification), the tick of the page watches, and the
+stream of commands for the autonomous agents (Settings, off by default).
 
 ## `debugger`
 Drives a tab the person lent to an agent (Chrome DevTools Protocol 1.3): reads it, clicks, types, takes a screenshot,
@@ -68,7 +69,16 @@ the background (only while the panel looks at them). Attached when a command arr
 without one (or without a live view); Chrome shows its own "started debugging this browser" bar meanwhile. Scripts run
 in an isolated world. Without it a tab cannot be lent; the rest of the extension still works.
 
+Also drives the tabs of an **autonomous agent** (Settings, off by default): real mouse and keyboard events, screenshots and
+`javascript_exec`. This is the most sensitive use of the permission, so it is limited: only the tabs the agent itself opened,
+never the person's others; never typing in a password field; blocked sites and the optional per-site approval apply first;
+`javascript_exec` has its own switch, off by default, and runs in an isolated world (it sees the page's DOM, not its scripts,
+and the page cannot see it). It is NOT stopped at password fields, which is why it is off by default. Attached on demand,
+detached after 30 s without a command.
+
 ## `tabs`
+- Autonomous agent: reads the address and title of the tabs it opened itself (never the person's others), to keep them apart per
+  agent, apply the blocked-site rules (also after a redirect) and tell the person which site each agent is on.
 - Lent tab: reads its address and title, reports when it closes or navigates (the lend ends at once), closes it when
   the agent asks and the person allowed it. Only tabs the person lent are read this way.
 - "Compare tabs": lists the address and title of the tabs of the person's window in the picker; the text of a tab is read
@@ -82,8 +92,8 @@ in an isolated world. Without it a tab cannot be lent; the rest of the extension
   private windows are skipped. The manifest declares no `chrome_url_overrides`, which could not be switched off.
 
 ## `tabGroups`
-Puts a lent tab in a group named "Timon · <agent>", so the person sees at a glance which tabs an agent can reach.
-Without it the lend still works, without the group.
+Puts a lent tab, and every tab of an autonomous agent's window, in a group named "Timon · <agent>", so the person sees at a
+glance which tabs an agent can reach. Without it the lend still works, without the group.
 
 ## `notifications`
 Brings the person back while the panel is hidden: an agent needs an answer (approval card, question, permission; a click

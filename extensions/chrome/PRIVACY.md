@@ -59,6 +59,11 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   and sent to your local daemon. The daemon keeps a 300-character excerpt of each reading, never the page. For a watch read
   by Timon, the daemon itself fetches the public page, without your cookies.
 
+- Only if you switch on **Autonomous agents** (off by default): the name and account label you typed for this Chrome profile, the
+  addresses of the sites the agents are on and how many tabs each has, to your own daemon. What an agent reads in its window
+  (page text, outline, screenshots, the result of `javascript_exec`) goes to the agent that asked, through your daemon and
+  the agent's model provider like any other tool result. Agents act with the sessions you are signed in to in that profile,
+  except on sites you blocked, and never type in a password field. Nothing goes to any other server.
 - Only when you use the right-click menu: "Ask Timon" shares the text you selected (or the link or image
   address you pointed at) and the page's address and title; "Capture an area" shares a picture of the zone you
   drew, taken from the visible tab. Nothing is sent until you pick an instruction.
