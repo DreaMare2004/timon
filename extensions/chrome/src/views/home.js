@@ -78,9 +78,10 @@ export async function renderHome() {
   search.addEventListener('input', paintList);
   paintList();
   const watches = el('button', { class: 'row', type: 'button', onclick: () => go('watches') }, icon('eye'), el('span', { class: 'label' }, t('watchesEntry')));
+  const teach = el('button', { class: 'row', type: 'button', onclick: () => go('teach') }, icon('sparkles'), el('span', { class: 'label' }, t('teachEntry')));
   // A bug on a site, an idea in an article: one click to a Timon task.
   const newTask = el('button', { class: 'btn tool', type: 'button', id: 'new-task', onclick: () => go('task') }, icon('plus'), t('taskFromPage'));
-  show(header(), island(el('div', { class: 'search' }, icon('search'), search), el('div', {}, newTask), el('div', { class: 'scroll' }, createSuggestions({ agents, settings: true }), el('button', { class: 'btn tool kept-entry', type: 'button', onclick: () => go('kept') }, icon('bookmark'), t('keptTitle')), watches, recentBox, listBox)));
+  show(header(), island(el('div', { class: 'search' }, icon('search'), search), el('div', {}, newTask), el('div', { class: 'scroll' }, createSuggestions({ agents, settings: true }), el('button', { class: 'btn tool kept-entry', type: 'button', onclick: () => go('kept') }, icon('bookmark'), t('keptTitle')), watches, teach, recentBox, listBox)));
   try {
     const recent = await api.listConversations(state.conn, undefined, 10);
     recentBox.append(el('h2', { class: 'eyebrow' }, t('recent')));

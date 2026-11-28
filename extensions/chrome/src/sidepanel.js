@@ -10,6 +10,7 @@ import { renderThread } from './views/thread.js';
 import { renderSettings } from './views/settings.js';
 import { renderAskSettings } from './views/ask-settings.js';
 import { renderWatches } from './views/watch.js';
+import { renderTeach, renderReplay } from './views/teach.js';
 import { openPending } from './views/ask.js';
 import { loadPending, PENDING_KEY } from './ask/store.js';
 import { renderControl } from './views/control.js';
@@ -30,6 +31,8 @@ register('task', renderTask);
 register('kept', renderKept);
 register('keep', renderKeep);
 register('group', renderGroup);
+register('teach', renderTeach);
+register('replay', renderReplay);
 
 window.addEventListener('pagehide', endLend);
 // The service worker knows when the panel is open: it sends no notification to someone who is looking.

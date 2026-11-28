@@ -11,9 +11,11 @@ import { buildTaskPage, base64OfDataUrl, classifyTabUrl } from './page.js';
 import { PENDING_KEY } from './task-form.js';
 import { CACHE_KEY as NEWTAB_CACHE_KEY } from './newtab/model.js';
 import { registerNewTab } from './newtab/takeover.js';
+import { runRoutineTick, registerRoutineClicks } from './teach/routines.js';
 
 registerAsk();
 registerNewTab();
+registerRoutineClicks();
 
 // Clicking the toolbar icon opens the side panel.
 chrome.runtime.onInstalled.addListener(() => {
@@ -75,7 +77,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   // Every tick of the offscreen document: the alerts of the page watches, and the ones only this Chrome can read.
   if (message?.type === 'watch-tick') {
-    loadConnection().then((conn) => conn && runWatchTick({ conn, api, translate: t })).catch(() => {});
+    loadConnection().then((conn) => conn && Promise.all([runWatchTick({ conn, api, translate: t }), runRoutineTick({ conn, api, translate: t })])).catch(() => {});
     return false;
   }
   if (message?.type === 'daemon-status') {

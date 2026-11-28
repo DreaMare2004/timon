@@ -19,6 +19,7 @@ import { tickWatches } from '../../chrome-extension/watch-run.js';
 import { registerChromeExtensionRoutes } from './routes.js';
 import { registerGroupRoutes } from './group-routes.js';
 import { registerWatchRoutes } from './watch-routes.js';
+import { registerSkillsRoutes } from './skills-routes.js';
 
 /** How often the due page watches are looked at; each has its own frequency, from 15 minutes. */
 const WATCH_TICK_MS = 60_000;
@@ -39,6 +40,7 @@ export function apply(ctx: Context): void {
   registerChromeExtensionRoutes(ctx.http.router(), { synthesize: ttsUrl ? piperSynthesizer(ttsUrl) : null });
   registerGroupRoutes(ctx.http.router());
   registerWatchRoutes(ctx.http.router());
+  registerSkillsRoutes(ctx.http.router());
   // Conversation events never end a lease (the process exits between turns); presence, revocation and tab closing do.
   const onEvent = onConversationEvent;
   ctx.effect(() => {

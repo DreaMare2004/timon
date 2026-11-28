@@ -79,6 +79,7 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 | `GET /api/chrome-extension/tasks?id=<uuid>` | `{ id, title, status, project, agent }` — the status of a task the account can see; 404 `task_not_found` otherwise. |
 | `POST /api/chrome-extension/tabs/presence` | The tabs the person lent to a conversation (see "Lending a tab"). |
 | `POST /api/chrome-extension/tabs/result` | The answer to a lend command. |
+| `GET\|POST /api/chrome-extension/skills` | Journeys the person showed once, saved as skills (see "Showing a journey once"). |
 | `GET\|POST /api/chrome-extension/watches`, `PATCH\|DELETE …/watches/:id`, `POST …/watches/:id/{check,reading,ack}`, `GET …/watches/:id/history` | Page watches (see "Watching a page"). |
 | `POST /api/chrome-extension/clips` | Keeps a page, see "Kept pages". |
 | `GET /api/chrome-extension/clips?q=&project=&limit=` | The pages kept by the account, see "Kept pages". |
@@ -364,3 +365,33 @@ runs code in the daemon, so this is a small tick of its own rather than a new pu
 extension reads them when Chrome is open (see `PERMISSIONS.md`), and a watch overdue because Chrome was closed is read at the
 next opportunity.
 
+## Showing a journey once
+
+"Show Timon once". The panel records the steps of a journey in the person's tab (`src/teach/`), the person fixes them, and the
+daemon turns them into a skill. Every route is the extension's, on its token; CORS admits `GET, POST`.
+
+- **Create** — `POST /api/chrome-extension/skills`
+  `{ name, start_url, agent, steps, description?, variables?, routine? }` → `201 { skill: { id, agent, steps, routine } }`.
+  - `steps` (1 to 100), each one of: `{ kind: 'navigate', url }`, `{ kind: 'click', target }`, `{ kind: 'type', target, value }` or
+    `{ kind: 'type', target, variable }` (exactly one of the two), `{ kind: 'key', key }`, `{ kind: 'scroll', direction: 'up'|'down' }`,
+    `{ kind: 'wait', seconds: 1..60 }`; every step may carry a `label` (what the person renamed it). `target`:
+    `{ role?, name?, tag?, selector? }`, how the page showed the element.
+  - `variables`: `[{ name, hint? }]`, every `variable` a step uses must be declared (`[a-z][a-z0-9_]{0,39}`). A variable is a NAME: the
+    value is asked of the person at replay. The panel never sends the value of a password, payment or one-time-code field,
+    and the daemon refuses a literal that looks like a card number (`422 secret_in_steps`).
+  - `routine`: `{ every: 'day'|'weekday'|'week', at: 'HH:MM', tz? }`; absent: no routine.
+  - The skill is written under `~/.timon/skills/chrome-<slug>/SKILL.md` (create-only: a name already taken gets `-2`, `-3`…), with
+    standard `name` and `description` frontmatter and no `allowed-tools`, then attached to `agent` (agent scope, `include` mode).
+    The body lists the steps as readable lines (what a page called its elements is escaped, so it cannot open markup or a link),
+    the values to ask for, and how to replay with `chrome_tab_act` on a lent tab: take a `snapshot` first, find the element by
+    role and text before the selector, adapt, stop and ask when a step no longer makes sense.
+  - Permissions of the account: `skills:manage` and `agents:manage` (the attachment rewrites the agent's prompt), plus
+    `triggers:manage` with a `routine`; otherwise `403 permission_denied`. An unknown agent is `404 agent_not_found`.
+- **List** — `GET …/skills` (`skills:manage`) → `{ skills: [{ id, title, updated_at, start_url, agents, routine }] }`, the skills whose id starts with
+  `chrome-`. `routine`: `{ id, cron, tz, enabled, last_run_at, next_run_at }` or `null`.
+
+**A routine is a schedule trigger with a `notify` action only**, owned by the account, made like any trigger a person creates
+(a cron built from `every` and `at`, at most once a minute like every schedule). The notification's body carries
+`chrome-skill:<skill id>`, which is how the list pairs a routine with its skill. The routine never starts an agent by itself: a
+replay needs a tab only the person can lend. The extension reads `last_run_at` on the tick of the page watches; when it moved,
+it shows a Chrome notification, and a click opens a tab at `start_url` and the panel asks the person to lend it.

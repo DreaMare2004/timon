@@ -24,6 +24,7 @@ Reads the page the person is on when they click "Attach this page" or the toolba
 
 ## `scripting`
 Runs the one function that reads the visible text of the attached page (`src/page.js`) on that click, and the one that reads, fills and restores the form of the page for "Fill with Timon" (`src/formfill/tool.js`, on a click too; it never submits a form and never reads or fills password, payment, one-time-code or identity fields). The only exception to "on a click" is a light check, while the panel is open, of whether the active tab has a form (it reads nothing but a count), and only on a tab the extension can already reach. It also reads the text of each tab the person ticked, on the click on "Compare". It also runs the one function of `src/watch/page-script.js`: it detects the prices of the open page, lets the person point at an element with the mouse, and reads the watched text of a page watch that only this Chrome can read.
+It also runs the one function of `src/teach/page-script.js` while the person shows Timon a journey ("Show Timon once"): it is injected into the active tab only after the person selects **Start showing** and allows that site, listens to clicks, typing, keys and scrolling, and is removed when they stop (or leave the view, or close the tab). It never reads the value of a password, payment or one-time-code field, writes nothing into the page, and reports only to the panel.
 It also runs the overlay on which the person draws the zone to capture (`src/ask/lasso.js`), on a click of the context menu.
 
 It also registers the selection bubble (`src/selection/`). That is a content script, but not a declared one: a
@@ -49,7 +50,7 @@ Reads the address and title of a lent tab (to ask for the right site and to show
 when it closes or navigates (the lend ends at once), and closes it when the agent asks and the person allowed
 it. Only tabs the person lent are ever read this way. It also lets "Compare tabs" list the address and title of
 the tabs open in the person's window, in the picker, when they open it; the text of a tab is read only for those they
-ticked, on the click on "Compare". Also opens, reads and closes the background tab of a page watch the person chose to have read by their own Chrome (only on a site they allowed when creating the watch, only while Chrome is open).
+ticked, on the click on "Compare". While the person shows a journey, it also reports the recorded tab's address changes (they become steps) and the end of the recording if the tab closes. Also opens, reads and closes the background tab of a page watch the person chose to have read by their own Chrome (only on a site they allowed when creating the watch, only while Chrome is open).
 
 The Timon tab (optional, off by default) also uses `tabs`: when the person switched it on, a tab Chrome just opened on its own new tab page is sent to the extension's page (`src/newtab/takeover.js`). Only the address of a newly created tab is read, in a normal window; private windows are skipped. The manifest declares no `chrome_url_overrides`, which could not be switched off.
 
@@ -59,9 +60,7 @@ reach. Without it the lend still works, without the group.
 
 ## `notifications`
 Brings the person back when an agent needs an answer (an approval card, a question, a permission) while the panel
-is hidden; a click opens the control room. Without it the card waits in the panel (and in the badge), and silence
-is a refusal after 100 s on a lent-tab approval. Also shows a page watch that fired ("the price fell below 100");
-without it the alert still reaches Timon's notification centre and the panel's list.
+is hidden; a click opens the control room. Without it the card waits in the panel (and in the badge), and silence is a refusal after 100 s on a lent-tab approval. Also shows a page watch that fired ("the price fell below 100"), and a routine of a taught journey ("time to replay…"; a click opens the journey's first page and asks to lend it); without it the alert still reaches Timon's notification centre and the panel's list.
 
 ## `downloads`
 A download started right after an agent's action is paused and always asked about; it is resumed or cancelled

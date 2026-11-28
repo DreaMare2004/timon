@@ -52,6 +52,10 @@ test('referenced files exist and locales define every message used', () => {
   for (const a of ['navigate', 'click', 'click_plain', 'type', 'type_plain', 'press', 'scroll', 'snapshot', 'screenshot', 'wait_for', 'close_tab', 'undo', 'failed']) used.add(`step_${a}`);
   for (const r of ['back', 'value']) used.add(`undoDone_${r}`);
   for (const r of ['nothing', 'press', 'click', 'closed', 'field_private', 'field_gone', 'moved', 'tab_gone', 'failed', 'irreversible']) used.add(`undo_${r}`);
+  // The taught-journey steps and the routine notification are translated through a `translate` function.
+  for (const k of ['navigate', 'click', 'type', 'typeVariable', 'key', 'scroll_up', 'scroll_down', 'wait']) used.add(`teachStep_${k}`);
+  for (const k of ['teachElement', 'routineNotifTitle', 'routineNotifMessage']) used.add(k);
+  for (const k of ['day', 'weekday', 'week']) used.add(`teachEvery_${k}`);
   for (const k of used) assert.ok(en[k], `missing message ${k}`);
 });
 
