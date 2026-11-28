@@ -209,6 +209,8 @@
     "landing_move_failed": "La branche cible n'a pas pu avancer : {detail}",
     "connection_account_required": "Une connexion appartient à un compte : connectez-vous en tant qu'utilisateur.",
     "person_required": "Seule une personne connectée peut faire cela.",
+    "avatar_url_refused": "Seule une photo de GitHub peut être affichée.",
+    "avatar_unavailable": "La photo n'a pas pu être chargée depuis GitHub.",
     "connection_refused": "La demande de connexion a été refusée : {detail}",
     "connection_request_failed": "La demande de connexion a échoué.",
     "receipt_refused": "La demande sur ce reçu a été refusée : {detail}",

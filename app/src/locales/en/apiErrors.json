@@ -209,6 +209,8 @@
     "landing_move_failed": "The target branch could not be moved: {detail}",
     "connection_account_required": "A connection belongs to an account: sign in as a user.",
     "person_required": "Only a signed-in person can do this.",
+    "avatar_url_refused": "Only a picture from GitHub can be shown.",
+    "avatar_unavailable": "The picture could not be loaded from GitHub.",
     "connection_refused": "The connection request was refused: {detail}",
     "connection_request_failed": "The connection request failed.",
     "receipt_refused": "The receipt request was refused: {detail}",
