@@ -49,7 +49,7 @@
       "deny": "Refuse",
       "requestGone": "This request was already decided or has expired.",
       "title": "All my Chrome profiles",
-      "hint": "Timon can open each profile that is not connected on a page that pairs the extension where it is installed, and shows how to install it where it is not. Each profile opens a window.",
+      "hint": "Approve a profile that asks to connect, or write a browser rule that installs the extension in every profile of this computer.",
       "connect": "Connect my profiles ({count})",
       "connected": "{count} profile(s) opened.",
       "connectError": "The profiles could not be opened.",
@@ -58,7 +58,7 @@
       "notPaired": "not paired",
       "installTitle": "Install the extension in every profile",
       "installWarning": "Off by default. This writes an administration rule for the browsers of this whole computer, not only for Timon: it applies to every profile and to every account that uses this browser, until you remove it here.",
-      "noSource": "The extension is not on the Chrome Web Store yet and no update address is configured, so there is nothing a rule could install. Use “Connect my profiles” above.",
+      "noSource": "The extension is not on the Chrome Web Store yet and no update address is configured, so there is nothing a rule could install. Use “Add to this profile” above.",
       "installOn": "Install everywhere…",
       "installConfirm": "I understand, write the rule",
       "cancel": "Cancel",
@@ -67,6 +67,62 @@
       "installedPending": "The rule is prepared: finish it as described below.",
       "manual": "Install this configuration profile in System Settings: {path}",
       "installError": "The rule could not be changed (administrator only)."
+    },
+    "connect": {
+      "title": "Connect Chrome",
+      "intro": "Timon works in your Chrome through a small extension. Add it to each profile you use: one click per profile, nothing to type.",
+      "none": "No Chrome profile was found on this computer. Install Chrome, open it once, then come back.",
+      "loadError": "Timon could not read your Chrome profiles.",
+      "refresh": "Refresh",
+      "state": {
+        "connected": "Connected",
+        "paired": "Connected (window closed)",
+        "installed": "Extension installed, not connected",
+        "not_installed": "Extension not added"
+      },
+      "action": {
+        "add": "Add to this profile",
+        "pair": "Connect this profile",
+        "waiting": "Waiting for the extension…",
+        "retry": "Try again"
+      },
+      "waitingHint": "A window opened in that profile. Add the extension there: this row turns to “Connected” by itself.",
+      "failedHint": "The extension did not show up in time.",
+      "browserProfile": "{name} ({browser})",
+      "store": {
+        "title": "From the Chrome Web Store",
+        "body": "“Add to this profile” opens the Timon extension page in that profile."
+      },
+      "provisional": {
+        "title": "Provisional: not on the Chrome Web Store yet",
+        "body": "Until the extension is published, “Add to this profile” opens a help page for contributors (Developer mode, Load unpacked). It is not meant for everyone yet."
+      },
+      "autonomy": {
+        "title": "Let my agents browse on their own",
+        "intro": "One switch for all your connected profiles. Off by default.",
+        "on": "Agents may browse on their own in every connected profile.",
+        "off": "Agents cannot browse on their own.",
+        "applied": "{count} of {total} connected profiles apply it.",
+        "enable": "Switch on…",
+        "disable": "Switch off",
+        "consentTitle": "What agents will be able to do",
+        "consentBody": "Agents Timon starts (routines, tasks, other agents) will open sites in a window of their own in your connected Chrome profiles, with the accounts you are signed in to there, and click and type without you being at the screen. They never type in a password field and never see your other tabs.",
+        "guardrails": "Your limits: block sites, ask before each new site, switch JavaScript off, pause or stop everything from the extension. An agent can never switch this on by itself: only you, here or in the extension.",
+        "agree": "I understand and I agree",
+        "confirm": "Switch on",
+        "cancel": "Cancel",
+        "error": "The setting could not be changed."
+      },
+      "advanced": {
+        "title": "Advanced",
+        "hint": "Pairing by extension ID or one-time code, paired extensions, and the browser rule for every profile. Most people never need this."
+      },
+      "card": {
+        "title": "Connect Chrome",
+        "body": "Let your agents work in your browser. It takes a minute and nothing to type.",
+        "action": "Connect Chrome",
+        "pending": "A Chrome profile asks to connect. Allow it below."
+      }
     }
   }
 }

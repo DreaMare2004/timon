@@ -108,6 +108,10 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 
 /* ---- pairing ---- */
 .setup { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.setup-find { display: flex; flex-direction: column; gap: 10px; }
+.setup-advanced { display: flex; flex-direction: column; gap: 10px; }
+.setup-advanced > summary { cursor: pointer; color: var(--muted, inherit); font-size: 12px; }
+.setup-advanced[open] > summary { margin-bottom: 8px; }
 .hero { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 10px 0 4px; }
 .hero img { width: 56px; height: 56px; border-radius: 15px; }
 .hero h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.015em; }

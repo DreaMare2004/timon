@@ -12,7 +12,11 @@
 import { createHash } from 'node:crypto';
 
 export const TIMON_EXTENSION_ID = 'ilpelimkemhnfbmplblingkmhjencclf';
-/** Empty until the extension is published on the Chrome Web Store. */
+/**
+ * Empty until the extension is published on the Chrome Web Store. Maintainers set it, once, when the listing exists
+ * (`extensions/chrome/store/PUBLISHING.md`): the app and the daemon then send people to the store page instead of the
+ * provisional developer-mode instructions.
+ */
 export const WEB_STORE_EXTENSION_ID = '';
 
 const ID_RE = /^[a-p]{32}$/;
@@ -31,4 +35,9 @@ export function isKnownExtensionId(id: string, env: NodeJS.ProcessEnv = process.
 export function extensionIdOfKey(keyBase64: string): string {
   const hex = createHash('sha256').update(Buffer.from(keyBase64, 'base64')).digest('hex').slice(0, 32);
   return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+}
+
+/** The store page that adds the extension to a profile, or null while the extension is not published. */
+export function webStoreUrl(id: string = WEB_STORE_EXTENSION_ID): string | null {
+  return ID_RE.test(id) ? `https://chromewebstore.google.com/detail/${id}` : null;
 }

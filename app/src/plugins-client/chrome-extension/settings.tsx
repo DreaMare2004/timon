@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Settings › Chrome extension: authorize the Chrome side panel (the web app
- * hands it a token of its own), fall back to a one-time code, and revoke the
- * extensions already paired. The token is never displayed.
+ * Settings › Chrome extension. The first thing is the connect screen: every profile, one action each, one switch for the agents
+ * (`connect-chrome.tsx`). Everything older sits under "Advanced", folded: authorize an extension by its id, a one-time code, the
+ * paired extensions to revoke, the browser rule. The token is never displayed.
  */
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { toast } from 'sonner';
@@ -14,6 +14,7 @@ import {
 } from '@/lib/chrome-extension/pairing';
 import { t } from '@/lib/i18n';
 import { AllProfilesSettings } from './all-profiles';
+import { ConnectChromePanel } from './connect-chrome';
 import { formatDateTime } from '@/lib/intl';
 
 const INPUT = 'h-8 w-full min-w-0 rounded-md border border-border bg-background px-2 text-[12.5px]';
@@ -101,7 +102,13 @@ export function ChromeExtensionSettings(): ReactElement {
 
   return (
     <div className="space-y-6">
-      <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('chromeExtension.description')}</p>
+      <ConnectChromePanel />
+
+      <details className="group space-y-4 rounded-md bg-muted/20 px-4 py-3">
+        <summary className="cursor-pointer text-[13px] font-medium">{t('chromeExtension.connect.advanced.title')}</summary>
+        <p className="mt-2 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('chromeExtension.connect.advanced.hint')}</p>
+        <div className="mt-4 space-y-6">
+          <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('chromeExtension.description')}</p>
 
       <form onSubmit={(event) => void authorize(event)} aria-label={t('chromeExtension.authorize.title')} className="space-y-3 rounded-md bg-muted/30 px-4 py-3">
         <h3 className="text-[13px] font-medium">{t('chromeExtension.authorize.title')}</h3>
@@ -148,6 +155,8 @@ export function ChromeExtensionSettings(): ReactElement {
       <TokenList tokens={tokens} failed={listFailed} onRevoke={(id) => void revoke(id)} />
 
       <AllProfilesSettings />
+        </div>
+      </details>
     </div>
   );
 }

@@ -4,7 +4,10 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { authorizeExtension, extensionIdFromSearch, isExtensionId, listExtensionTokens, sendPairToken } from './pairing';
+import { readFileSync } from 'node:fs';
+import {
+  actionOf, authorizeExtension, extensionIdFromSearch, getProfiles, isExtensionId, listExtensionTokens, needsConnectCard, sendPairToken, setAutonomy,
+} from './pairing';
 
 const ID = 'abcdefghijklmnopabcdefghijklmnop';
 const g = globalThis as Record<string, unknown>;
@@ -86,4 +89,58 @@ test('an extension refusal with a reason is reported as that reason', async () =
       assert.equal(await sendPairToken(ID, 'tcx_secret', 'http://127.0.0.1:3000'), expected);
     });
   }
+});
+
+// ── The one screen ──
+
+const row = (state: 'connected' | 'paired' | 'installed' | 'not_installed', extra: { adding?: boolean; failed?: 'open' | 'timeout' | null } = {}) => ({ state, adding: false, failed: null, ...extra });
+
+test('each profile carries one action, chosen from its state alone', () => {
+  assert.equal(actionOf(row('not_installed')), 'add');
+  assert.equal(actionOf(row('installed')), 'pair');
+  assert.equal(actionOf(row('not_installed', { adding: true })), 'waiting');
+  assert.equal(actionOf(row('not_installed', { failed: 'timeout' })), 'retry');
+  assert.equal(actionOf(row('connected')), null, 'nothing to do once connected');
+  assert.equal(actionOf(row('paired')), null);
+  assert.equal(actionOf(row('connected', { adding: true })), null, 'a connected row never shows a stale wait');
+});
+
+test('the home card shows only while nothing is connected, and not before the list was read', () => {
+  const profile = (state: 'connected' | 'paired' | 'installed' | 'not_installed') => ({ id: state, browser: 'Chrome', name: 'a', email: '', state, adding: false, failed: null, autonomy: null });
+  assert.equal(needsConnectCard(null), false);
+  assert.equal(needsConnectCard([]), true);
+  assert.equal(needsConnectCard([profile('not_installed'), profile('installed')]), true);
+  assert.equal(needsConnectCard([profile('not_installed'), profile('paired')]), false);
+  assert.equal(needsConnectCard([profile('connected')]), false);
+});
+
+test('switching the agents on sends the consent only when it was given, and tells when the daemon asks for it', async () => {
+  const bodies: unknown[] = [];
+  const fake = async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { enabled: boolean; consent?: boolean };
+    bodies.push(body);
+    if (body.enabled && body.consent !== true) return new Response(JSON.stringify({ code: 'consent_required' }), { status: 400 });
+    return new Response(JSON.stringify({ enabled: body.enabled, consented_at: 1 }), { status: 200 });
+  };
+  await withGlobals({ fetch: fake }, async () => {
+    assert.deepEqual(await setAutonomy(true, false), { ok: false, consentRequired: true });
+    assert.deepEqual(await setAutonomy(true, true), { ok: true, state: { enabled: true, consented_at: 1 } });
+    assert.deepEqual(await setAutonomy(false, false), { ok: true, state: { enabled: false, consented_at: 1 } });
+  });
+  assert.deepEqual(bodies, [{ enabled: true }, { enabled: true, consent: true }, { enabled: false }]);
+});
+
+test('an unreadable profile list is null, never an empty list that would show the card by mistake', async () => {
+  await withGlobals({ fetch: async () => new Response('{}', { status: 502 }) }, async () => { assert.equal(await getProfiles(), null); });
+  await withGlobals({ fetch: async () => new Response('{"profiles":3}', { status: 200 }) }, async () => { assert.equal(await getProfiles(), null); });
+});
+
+test('the connect screen never asks for an extension id, the manual form is folded under Advanced', () => {
+  const dir = new URL('../../plugins-client/chrome-extension/', import.meta.url);
+  const panel = readFileSync(new URL('connect-chrome.tsx', dir), 'utf8');
+  assert.doesNotMatch(panel, /isExtensionId|extensionId|<input[^>]*type="text"|idLabel/, 'no id to type on the one screen');
+  const settings = readFileSync(new URL('settings.tsx', dir), 'utf8');
+  const advanced = settings.indexOf('<details');
+  assert.ok(advanced > settings.indexOf('<ConnectChromePanel />'), 'the connect screen comes first');
+  assert.ok(settings.indexOf("chromeExtension.authorize.idLabel") > advanced, 'the id field is inside the folded Advanced section');
 });

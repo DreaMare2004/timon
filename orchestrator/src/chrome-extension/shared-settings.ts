@@ -28,6 +28,12 @@ CREATE TABLE IF NOT EXISTS chrome_shared_agent_settings (
   updated_at INTEGER NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS chrome_autonomy_consent (
+  user_id TEXT PRIMARY KEY,
+  consented_at INTEGER NOT NULL,
+  version INTEGER NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
 `);
   schemaReady = true;
 }
@@ -56,4 +62,31 @@ export function putSharedSettings(userId: string, patch: Partial<SharedSettings>
       .run(userId, JSON.stringify(merged), rev, now);
     return { rev, settings: merged, updated_at: now };
   })();
+}
+
+/** The wording the person agreed to changes the version: a person who agreed to an older text is asked again. */
+export const AUTONOMY_CONSENT_VERSION = 1;
+
+/** When the person explicitly accepted what autonomous agents may do, or null: they have not. */
+export function autonomyConsent(userId: string): number | null {
+  ensureSchema();
+  const row = db.prepare(`SELECT consented_at, version FROM chrome_autonomy_consent WHERE user_id = ?`).get(userId) as { consented_at: number; version: number } | undefined;
+  return row && row.version >= AUTONOMY_CONSENT_VERSION ? row.consented_at : null;
+}
+
+export class ConsentRequiredError extends Error {}
+
+/**
+ * The person's single switch for every profile that shares its settings. Switching ON needs the explicit consent, given once;
+ * switching OFF never does. Only a signed-in person reaches this (the route refuses a mission, the daemon token and the
+ * extension itself): an agent can never enable its own access.
+ */
+export function setAutonomyByPerson(userId: string, enabled: boolean, consent: boolean, now: number = Date.now()): SharedState {
+  ensureSchema();
+  if (enabled && autonomyConsent(userId) === null) {
+    if (!consent) throw new ConsentRequiredError('consent_required');
+    db.prepare(`INSERT INTO chrome_autonomy_consent (user_id, consented_at, version) VALUES (?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET consented_at = excluded.consented_at, version = excluded.version`).run(userId, now, AUTONOMY_CONSENT_VERSION);
+  }
+  return putSharedSettings(userId, { enabled }, now);
 }

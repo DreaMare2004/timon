@@ -21,20 +21,21 @@ const WORDS: Record<'en', Words> = {
     done: 'This Chrome profile is connected to Timon. You can close this tab.',
     failed: 'The Timon extension refused to connect this profile. Open its panel and pair it with a code from Timon › Settings › Chrome extension.',
     installTitle: 'Install the Timon extension in this profile',
-    installBody: 'An agent wants to work in this Chrome profile, but the Timon extension is not installed here. Open Timon › Settings › Chrome extension for the installation steps, install it in this profile, then ask the agent to try again.',
+    installBody: 'The Timon extension is not installed in this Chrome profile. Timon is waiting: as soon as you add it here, it connects by itself, and you can close this tab.',
+    provisional: 'Provisional, for contributors: Timon is not on the Chrome Web Store yet. Open chrome://extensions in this window, switch on Developer mode, choose "Load unpacked" and pick the extensions/chrome folder of the Timon source. Once the extension is published, "Add to this profile" in Timon opens its store page instead.',
     unsupported: 'This page works in Chrome and the browsers built on it.',
   },
 };
 
-const STYLE = 'body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.5rem;color:#222;background:#faf8f5}h1{font-size:1.25rem}';
+const STYLE = 'body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.5rem;color:#222;background:#faf8f5}h1{font-size:1.25rem}@media (prefers-color-scheme:dark){body{color:#ece8e2;background:#1c1b19}}';
 
 /** `autopair`: the markup. The ids the page may message are public constants, not a secret. */
 export function autopairHtml(): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Timon</title><style>${STYLE}</style></head><body data-ids="${knownExtensionIds().join(',')}"><h1 id="t">Timon</h1><p id="m"></p><script src="/api/chrome-extension/pages/autopair.js"></script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Timon</title><style>${STYLE}</style></head><body data-ids="${knownExtensionIds().join(',')}"><h1 id="t">Timon</h1><p id="m"></p><p id="p"></p><script src="/api/chrome-extension/pages/autopair.js"></script></body></html>`;
 }
 
 export function installHtml(): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Timon</title><style>${STYLE}</style></head><body data-ids="" data-mode="install"><h1 id="t">Timon</h1><p id="m"></p><script src="/api/chrome-extension/pages/autopair.js"></script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Timon</title><style>${STYLE}</style></head><body data-ids="" data-mode="install"><h1 id="t">Timon</h1><p id="m"></p><p id="p"></p><script src="/api/chrome-extension/pages/autopair.js"></script></body></html>`;
 }
 
 /** The page's script. Strings are embedded as JSON, never interpolated into code. */
@@ -44,13 +45,14 @@ export function autopairScript(): string {
   const w = WORDS.en;
   const title = document.getElementById('t');
   const msg = document.getElementById('m');
-  const show = (head, body) => { title.textContent = head; msg.textContent = body; document.title = head; };
+  const note = document.getElementById('p');
+  const show = (head, body, extra) => { title.textContent = head; msg.textContent = body; document.title = head; if (note) note.textContent = extra || ''; };
   const ids = (document.body.dataset.ids || '').split(',').filter(Boolean);
   const hash = new URLSearchParams(location.hash.slice(1));
   const code = hash.get('c');
   // The code is for this page's script alone: out of the address bar and the history at once.
   if (location.hash) history.replaceState(null, '', location.pathname);
-  if (document.body.dataset.mode === 'install' || !code) { show(w.installTitle, w.installBody); return; }
+  if (document.body.dataset.mode === 'install' || !code) { show(w.installTitle, w.installBody, w.provisional); return; }
   show(w.title, w.pairing);
   const tryId = (id) => new Promise((resolve) => {
     try {
@@ -72,7 +74,7 @@ export function autopairScript(): string {
     await absent();
   })();
   async function absent() {
-    show(w.installTitle, w.installBody);
+    show(w.installTitle, w.installBody, w.provisional);
     // Tells the daemon at once that nothing here can answer, so the agent that waits is not left waiting.
     try { await fetch('/api/chrome-extension/autopair/absent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }); } catch { /* the daemon times out by itself */ }
   }
