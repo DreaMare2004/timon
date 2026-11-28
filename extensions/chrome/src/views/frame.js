@@ -55,7 +55,7 @@ export const brand = () => el('div', { class: 'brand' }, el('img', { class: 'log
 // The Timon mark on the chrome colour, then what the view puts there, then sign-out.
 export function header(left) {
   const out = el('button', { class: 'icon-btn', type: 'button', title: t('disconnect'), 'aria-label': t('disconnect'), onclick: signOut }, icon('logout'));
-  const settings = el('button', { class: 'icon-btn', type: 'button', title: t('settingsOpen'), 'aria-label': t('settingsOpen'), onclick: () => go('ask-settings') }, icon('settings'));
+  const settings = el('button', { class: 'icon-btn', type: 'button', title: t('settingsOpen'), 'aria-label': t('settingsOpen'), onclick: () => go('settings') }, icon('settings'));
   const tools = el('div', { class: 'topbar-tools' }, ...(state.conn ? [controlButton()] : []), settings, out);
   return el('header', { class: 'topbar' }, left ?? brand(), tools);
 }

@@ -15,7 +15,7 @@ import { avatar, liveAvatar, header, island, notice, renderFailure } from './fra
 import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
-import { autoplay, consentCard, createMic, listenButton, onSpeechError, resetVoiceView, stopSpeaking, voiceSettings } from './voice.js';
+import { autoplay, consentCard, createMic, listenButton, onSpeechError, resetVoiceView, stopSpeaking } from './voice.js';
 import { createSuggestions } from './suggest.js';
 import { createFillSection } from './fill.js';
 import { createCompareSection, tableExports } from './compare.js';
@@ -299,15 +299,10 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
       past.replaceChildren(notice(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('recentFailed'), 'error'));
     }
   } }, icon('history'), pastLabel);
-  const settings = voiceSettings();
-  const voiceBtn = el('button', { type: 'button', class: 'btn ghost small', 'aria-expanded': 'false', title: t('voiceSettings'), onclick: () => {
-    settings.hidden = !settings.hidden;
-    voiceBtn.setAttribute('aria-expanded', String(!settings.hidden));
-  } }, icon('speaker'), t('voice'));
   const fresh = el('button', { type: 'button', class: 'btn ghost small', id: 'new-conversation', onclick: () => { forget(); go('thread', agent, agents); } }, icon('plus'), t('newConversation'));
   show(
     header(el('div', { class: 'who' }, back, head.node, el('div', { class: 'who-text' }, el('h1', { class: 'name' }, agent.name), statusLine))),
-    island(el('div', { class: 'subbar' }, fresh, pastBtn, voiceBtn), settings, past, thread, createSuggestions({
+    island(el('div', { class: 'subbar' }, fresh, pastBtn), past, thread, createSuggestions({
       agents,
       // The same agent: the instruction goes into this composer; another one opens its own conversation.
       onRun: (s, picked) => {
