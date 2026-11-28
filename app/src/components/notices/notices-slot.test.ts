@@ -4,9 +4,10 @@
  * the account's closed list is read, nor without a session; a plugin pushes
  * through `ctx.notices` and its cards leave with it; at most three show,
  * warnings first; a closed card is remembered by the daemon and stays closed;
- * text is text; an action runs and may close; the GitHub star waits for five
- * days of use; and the `examples/plugin-notice` template takes the card's
- * place with the SDK alone.
+ * text is text; an action runs and may close; a card with `afterDays` waits
+ * for that many days after the account first opened the app (the GitHub star
+ * one, Discord three); and the `examples/plugin-notice` template takes the
+ * card's place with the SDK alone.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +20,12 @@ import { waitUntil } from '../../lib/test-wait';
 
 type Mounted = Awaited<ReturnType<typeof mount>>;
 
-async function mount({ dismissed = [] as string[], session = true, usageDays = [] as string[], routes = {} as Record<string, () => Response>, url = 'http://localhost/' } = {}) {
+const DAY = 86_400_000;
+
+async function mount({
+  dismissed = [] as string[], session = true, firstOpenedAt = new Date().toISOString() as string | null, usageDays = [] as string[],
+  routes = {} as Record<string, () => Response>, url = 'http://localhost/',
+} = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<html><body><div id="root"></div></body></html>', { url, pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -40,9 +46,15 @@ async function mount({ dismissed = [] as string[], session = true, usageDays = [
   const server = new Set(dismissed);
   const posts: unknown[] = [];
   const writes: string[] = [];
+  let firstOpened = firstOpenedAt;
   install('fetch', async (input: string, init?: RequestInit) => {
     const url = String(input);
     if (init?.method && init.method !== 'GET') writes.push(`${init.method} ${url}`);
+    if (url === '/api/ui/prefs/notices-first-opened') {
+      if (!session) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      if (firstOpened === null) return Response.json({ error: 'unavailable' }, { status: 503 });
+      return Response.json({ firstOpenedAt: firstOpened });
+    }
     if (url === '/api/ui/prefs/dismissed-notices') {
       if (!session) return Response.json({ error: 'unauthorized' }, { status: 401 });
       if (init?.method === 'DELETE') server.clear();
@@ -90,7 +102,8 @@ async function mount({ dismissed = [] as string[], session = true, usageDays = [
       else delete (globalThis as Record<string, unknown>)[k];
     }
   };
-  return { React, slots, notices, ProductNoticeCard, until, click, pluginContext, unmount, posts, writes, opened, server, dom };
+  const setFirstOpened = (next: string | null) => { firstOpened = next; };
+  return { React, slots, notices, ProductNoticeCard, until, click, pluginContext, unmount, posts, writes, opened, server, dom, setFirstOpened };
 }
 
 const cards = () => Array.from(document.querySelectorAll('[data-notice]'), (el) => el.getAttribute('data-notice'));
@@ -376,43 +389,110 @@ test('useNotices() and useNotice() are null outside their slots', async () => {
   assert.deepEqual(outside, [null, null]);
 });
 
-test('the GitHub star waits for five different days of use, then offers the repository and closes for good', async () => {
-  const { GitHubStarNotice, GITHUB_REPOSITORY_URL } = await import('./github-star-notice');
-  const early = await mount({ usageDays: ['2026-01-01', '2026-01-02'] });
+test('a card with afterDays waits for that many days after the first opening, then shows on time, the page left open', async () => {
+  const daysAgo = (days: number, extraMs = 0) => new Date(Date.now() - days * DAY - extraMs).toISOString();
+  const unknown = await mount({ firstOpenedAt: null });
   try {
-    await settle(early);
-    await early.React.act(async () => { early.slots.register({ slot: 'notices', pluginId: '@timon/settings', key: 'github-star' }, GitHubStarNotice); });
-    await early.until(() => true, 'a pass');
-    assert.deepEqual(cards(), [], 'three days are not enough');
-    assert.equal(JSON.parse(localStorage.getItem('timon-notices-usage-days')!).length, 3, 'today was counted');
+    await settle(unknown);
+    await unknown.React.act(async () => unknown.pluginContext('acme').notices.push({ id: 'later', title: 'Later', afterDays: 0 }));
+    await unknown.until(() => true, 'a pass');
+    assert.deepEqual(cards(), [], 'the start unknown, a scheduled card does not show');
   } finally {
-    await early.unmount();
+    await unknown.unmount();
   }
 
-  const m = await mount({ usageDays: ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04'] });
+  const m = await mount({ firstOpenedAt: daysAgo(2, -80) });
   try {
     await settle(m);
-    await m.React.act(async () => { m.slots.register({ slot: 'notices', pluginId: '@timon/settings', key: 'github-star' }, GitHubStarNotice); });
-    await m.until(() => cards().includes('@timon/settings:github-star'), 'the star card');
-    assert.match(document.querySelector('[data-notice]')?.textContent ?? '', /A star on GitHub\?/);
-    assert.equal(document.querySelector('[data-notice-card]')?.getAttribute('data-notice-visual'), 'github');
-    assert.equal(document.querySelector('[data-notice-action="0"]')?.textContent, 'Star on GitHub');
-    await m.click(document.querySelector('[data-notice-action="0"]'));
-    assert.deepEqual(m.opened, [GITHUB_REPOSITORY_URL]);
-    await m.until(() => cards().length === 0, 'closed after starring');
-    assert.deepEqual(m.posts, [{ id: '@timon/settings:github-star' }]);
+    const ctx = m.pluginContext('acme');
+    await m.React.act(async () => {
+      ctx.notices.push({ id: 'now', title: 'Now' });
+      ctx.notices.push({ id: 'one', title: 'One', afterDays: 1 });
+      ctx.notices.push({ id: 'two', title: 'Two', afterDays: 2 });
+      ctx.notices.push({ id: 'ten', title: 'Ten', afterDays: 10 });
+    });
+    await m.until(() => cards().length === 2, 'the cards already due');
+    assert.deepEqual(cards(), ['acme:now', 'acme:one']);
+    // Day two is 80 ms away: the store wakes up by itself.
+    await m.until(() => cards().includes('acme:two'), 'the day-two card, on time');
+    assert.deepEqual(cards(), ['acme:now', 'acme:one', 'acme:two']);
+    assert.ok(m.writes.includes('POST /api/ui/prefs/notices-first-opened'), 'the start comes from the daemon');
+    assert.throws(() => ctx.notices.push({ id: 'bad', title: 'Bad', afterDays: 1.5 }), /afterDays/);
+    assert.throws(() => ctx.notices.push({ id: 'bad', title: 'Bad', afterDays: 366 }), /afterDays/);
+
+    // Another account on the page: its own first opening is read, not the previous account's.
+    const { announceAccount } = await import('@/lib/account-change');
+    announceAccount('ada');
+    m.setFirstOpened(new Date().toISOString());
+    const asks = m.writes.filter((w) => w === 'POST /api/ui/prefs/notices-first-opened').length;
+    await m.React.act(async () => { announceAccount('bob'); });
+    await m.until(() => m.writes.filter((w) => w === 'POST /api/ui/prefs/notices-first-opened').length === asks + 1, 'the date asked again');
+    await m.until(() => cards().length === 1, 'only the unscheduled card for the new account');
+    assert.deepEqual(cards(), ['acme:now']);
+    announceAccount(null);
   } finally {
     await m.unmount();
   }
+});
 
-  const closed = await mount({ dismissed: ['@timon/settings:github-star'], usageDays: ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04'] });
+test('the GitHub star the day after the first opening, Discord three days after; each closes for good', async () => {
+  const { ScheduledNotices, GITHUB_REPOSITORY_URL, DISCORD_INVITE_URL } = await import('./scheduled-notices');
+  const register = (m: Mounted) => m.React.act(async () => {
+    m.slots.register({ slot: 'notices', pluginId: '@timon/settings', key: 'scheduled' }, ScheduledNotices);
+  });
+  const at = (days: number) => new Date(Date.now() - days * DAY - 60_000).toISOString();
+
+  const first = await mount({ firstOpenedAt: new Date().toISOString(), usageDays: ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05'] });
   try {
-    await settle(closed);
-    await closed.React.act(async () => { closed.slots.register({ slot: 'notices', pluginId: '@timon/settings', key: 'github-star' }, GitHubStarNotice); });
-    await closed.until(() => true, 'a pass');
-    assert.deepEqual(cards(), [], 'closed once, never again');
+    await settle(first);
+    await register(first);
+    await first.until(() => localStorage.getItem('timon-notices-usage-days') === null, 'the retired counter removed');
+    assert.deepEqual(cards(), [], 'nothing on the first day, whatever the old counter said');
   } finally {
-    await closed.unmount();
+    await first.unmount();
+  }
+
+  const dayOne = await mount({ firstOpenedAt: at(1) });
+  try {
+    await settle(dayOne);
+    await register(dayOne);
+    await dayOne.until(() => cards().includes('@timon/settings:github-star'), 'the star card');
+    assert.deepEqual(cards(), ['@timon/settings:github-star'], 'Discord waits for day three');
+    assert.match(document.querySelector('[data-notice]')?.textContent ?? '', /A star on GitHub\?/);
+    assert.equal(document.querySelector('[data-notice-card]')?.getAttribute('data-notice-visual'), 'github');
+    assert.equal(document.querySelector('[data-notice-action="0"]')?.textContent, 'Star on GitHub');
+    await dayOne.click(document.querySelector('[data-notice-action="0"]'));
+    assert.deepEqual(dayOne.opened, [GITHUB_REPOSITORY_URL]);
+    await dayOne.until(() => cards().length === 0, 'closed after starring');
+    assert.deepEqual(dayOne.posts, [{ id: '@timon/settings:github-star' }]);
+  } finally {
+    await dayOne.unmount();
+  }
+
+  const dayThree = await mount({ firstOpenedAt: at(3), dismissed: ['@timon/settings:github-star'] });
+  try {
+    await settle(dayThree);
+    await register(dayThree);
+    await dayThree.until(() => cards().includes('@timon/settings:discord'), 'the Discord card');
+    assert.deepEqual(cards(), ['@timon/settings:discord'], 'the star, closed once, never again');
+    const card = document.querySelector('[data-notice="@timon/settings:discord"]')!;
+    assert.match(card.textContent ?? '', /Join the community/);
+    assert.equal(card.querySelector('[data-notice-card]')?.getAttribute('data-notice-visual'), 'discord');
+    await dayThree.click(card.querySelector('[data-notice-action="0"]'));
+    assert.deepEqual(dayThree.opened, [DISCORD_INVITE_URL]);
+    await dayThree.until(() => cards().length === 0, 'closed after joining');
+  } finally {
+    await dayThree.unmount();
+  }
+
+  const signedOut = await mount({ session: false, firstOpenedAt: at(5) });
+  try {
+    await register(signedOut);
+    await signedOut.until(() => true, 'a pass');
+    assert.deepEqual(cards(), [], 'no session, no card');
+    assert.ok(!signedOut.writes.includes('POST /api/ui/prefs/notices-first-opened'), 'the sign-in page asks nothing more');
+  } finally {
+    await signedOut.unmount();
   }
 });
 
@@ -468,42 +548,53 @@ test('the examples/plugin-notice template pushes its card and paints every card,
   }
 });
 
-test('the settings module registers the card and the star, and the root layout mounts the host', () => {
+test('the settings module registers the card and the scheduled cards, and the root layout mounts the host', () => {
   const client = readFileSync(resolve(process.cwd(), 'src', 'plugins-client', 'settings.tsx'), 'utf8');
   assert.match(client, /ctx\.register\(\{ slot: NOTICE_CARD_SLOT, fallback: true \}, ProductNoticeCard\)/);
-  assert.match(client, /ctx\.register\(\{ slot: NOTICES_SLOT, key: 'github-star' \}, GitHubStarNotice\)/);
+  assert.match(client, /ctx\.register\(\{ slot: NOTICES_SLOT, key: 'scheduled' \}, ScheduledNotices\)/);
   const layout = readFileSync(resolve(process.cwd(), 'src', 'app', 'layout.tsx'), 'utf8');
   assert.match(layout, /<NoticesHost \/>/);
 });
 
-test('the signed feed: its notices become cards, as text, a link opens and closes, a withdrawn one leaves', async () => {
+test('the signed feed: its notices become cards in the person\'s language, as text; a link off the allow-list hides the whole notice', async () => {
   const { FeedNotices, UPDATES_NOTICES_URL } = await import('../updates/feed-notices');
   let feed: unknown[] = [
-    { id: 'live-1', tone: 'info', icon: 'youtube', title: '<img src=x onerror="window.__pwned=1">', body: 'Thursday\n<b>6 pm</b>', link: 'https://timon-ai.com/live', endsAt: null },
-    { id: 'plain', tone: 'warning', icon: 'https://evil.example/x.svg', title: 'Maintenance', body: 'Sunday.', link: 'javascript:alert(1)', endsAt: null },
-    { id: 'over', tone: 'info', title: 'Gone', body: 'Already over.', link: null, endsAt: '2000-01-01T00:00:00.000Z' },
+    { id: 'live-1', tone: 'info', icon: 'youtube', title: '<img src=x onerror="window.__pwned=1">', body: 'Thursday\n<b>6 pm</b>', link: 'https://timon-ai.com/live', actionLabel: null, endsAt: null },
+    { id: 'plain', tone: 'warning', icon: 'https://evil.example/x.svg', title: 'Maintenance', body: 'Sunday.', link: null, actionLabel: null, endsAt: null },
+    { id: 'evil', tone: 'info', title: 'Prize', body: 'Click.', link: 'https://evil.example/', actionLabel: null, endsAt: null },
+    { id: 'script', tone: 'info', title: 'Prize', body: 'Click.', link: 'javascript:alert(1)', actionLabel: null, endsAt: null },
+    { id: 'over', tone: 'info', title: 'Gone', body: 'Already over.', link: null, actionLabel: null, endsAt: '2000-01-01T00:00:00.000Z' },
+    {
+      id: 'talk', tone: 'info', icon: 'discord', title: { en: 'Community call', fr: 'Appel communautaire' }, body: { en: 'Friday.', 'pt-BR': 'Sexta.' }, // french-ok: a localized announcement
+      link: 'https://discord.gg/ZQGARNcpZ3', actionLabel: { en: 'Join the call', fr: 'Rejoindre' }, endsAt: null, // french-ok: a localized announcement
+    },
   ];
   const m = await mount({ routes: { [UPDATES_NOTICES_URL]: () => Response.json({ notices: feed }) } });
   try {
     await settle(m);
     await m.React.act(async () => { m.slots.register({ slot: 'notices', pluginId: '@timon/updates', key: 'feed' }, FeedNotices); });
-    await m.until(() => cards().length === 2, 'the two live notices');
-    assert.deepEqual(cards(), ['@timon/updates:feed.plain', '@timon/updates:feed.live-1'], 'warnings first; the ended one never shows');
+    await m.until(() => cards().length === 3, 'the three live notices');
+    assert.deepEqual(cards(), ['@timon/updates:feed.plain', '@timon/updates:feed.live-1', '@timon/updates:feed.talk'], 'warnings first; the ended one and the two off-list links never show');
     const live = document.querySelector('[data-notice="@timon/updates:feed.live-1"]')!;
     assert.match(live.textContent ?? '', /<img src=x/);
     assert.ok(!live.querySelector('img') && !live.querySelector('b'), 'title and body are text');
     assert.equal((globalThis as { __pwned?: number }).__pwned, undefined);
+    assert.equal(live.querySelector('[data-notice-action="0"]')?.textContent, 'Learn more', 'no label of its own: the app\'s');
     const plain = document.querySelector('[data-notice="@timon/updates:feed.plain"]')!;
-    assert.ok(!plain.querySelector('[data-notice-action]'), 'a link that is not https gives no action');
+    assert.ok(!plain.querySelector('[data-notice-action]'), 'no link, no action');
+    const talk = document.querySelector('[data-notice="@timon/updates:feed.talk"]')!;
+    assert.match(talk.textContent ?? '', /Community call/);
+    assert.match(talk.textContent ?? '', /Friday\./);
+    assert.equal(talk.querySelector('[data-notice-action="0"]')?.textContent, 'Join the call', 'the published label, in English');
     assert.equal(live.querySelector('[data-notice-card]')?.getAttribute('data-notice-visual'), 'youtube', 'the feed names its logo');
     assert.equal(plain.querySelector('[data-notice-card]')?.getAttribute('data-notice-visual'), 'warning', 'an unknown logo falls back to the tone');
     await m.click(live.querySelector('[data-notice-action="0"]'));
     assert.deepEqual(m.opened, ['https://timon-ai.com/live']);
-    await m.until(() => cards().length === 1, 'closed after the link');
+    await m.until(() => cards().length === 2, 'closed after the link');
     assert.deepEqual(m.posts, [{ id: '@timon/updates:feed.live-1' }]);
     feed = [];
     await m.React.act(async () => { document.dispatchEvent(new m.dom.window.Event('visibilitychange')); });
-    await m.until(() => cards().length === 0, 'the withdrawn notice taken down');
+    await m.until(() => cards().length === 0, 'the withdrawn notices taken down');
   } finally {
     await m.unmount();
   }

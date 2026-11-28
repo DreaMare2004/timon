@@ -54,7 +54,7 @@ import { installationTheme } from '../../users/public-theme.js';
 import { MODEL_FAVORITES_MAX, ModelFavoritesBodySchema } from '../../users/model-favorites.js';
 import { onboardingStep } from '../../onboarding-events.js';
 import { PLAN_PRESET_NAME_MAX, PLAN_PRESETS_MAX, PlanPresetsBodySchema } from '../../users/plan-presets.js';
-import { DismissNoticeBodySchema } from '../../users/dismissed-notices.js';
+import { DismissNoticeBodySchema, NoticesFirstOpenedBodySchema } from '../../users/dismissed-notices.js';
 import {
   SESSION_COOKIE,
   clearSessionCookie,
@@ -465,6 +465,28 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       return;
     }
     res.json({ dismissed: dbApi.userDismissedNoticesClear(userId) });
+  });
+
+  /**
+   * When the caller first opened the app: the notices scheduled "after N
+   * days" (`afterDays`, docs/NOTICES.md) count from it, the same on the
+   * desktop and in a browser. Set at the first call by the server's clock,
+   * then returned unchanged; the body is empty, so a client cannot move it.
+   * Same authentication as the closings: an account is required to write.
+   */
+  app.post('/api/prefs/notices-first-opened', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    if (!NoticesFirstOpenedBodySchema.safeParse(req.body ?? {}).success) {
+      res.status(400).json({ error: 'this request takes no body' });
+      return;
+    }
+    res.json({ firstOpenedAt: new Date(dbApi.userNoticesFirstOpenedMark(userId)).toISOString() });
   });
 
   /**

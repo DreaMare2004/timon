@@ -6,7 +6,7 @@ import { ResourceMemoryPresets } from './settings/resource-memory-presets';
 import { CONFIRM_DIALOG_SLOT, DIRECTORY_PICKER_SLOT, NOTICE_CARD_SLOT, NOTICES_SLOT } from '@/lib/plugin-host/slots';
 import { ProductConfirmDialog } from '@/components/confirm-dialog/confirm-dialog';
 import { ProductNoticeCard } from '@/components/notices/notices-host';
-import { GitHubStarNotice } from '@/components/notices/github-star-notice';
+import { ScheduledNotices } from '@/components/notices/scheduled-notices';
 import { ConfirmEmailNotice } from '@/components/notices/confirm-email-notice';
 import { LicenseNotices } from '@/components/notices/license-notices';
 
@@ -29,8 +29,9 @@ export const coreSettingsClient: BundledClientPlugin = {
     // Default occupant of `notices.card` (a boot slot, docs/NOTICES.md): every
     // bottom-left card. The host in the root layout already imports it.
     ctx.register({ slot: NOTICE_CARD_SLOT, fallback: true }, ProductNoticeCard);
-    // The product's first notice: a star on GitHub, after a few days of use.
-    ctx.register({ slot: NOTICES_SLOT, key: 'github-star' }, GitHubStarNotice);
+    // The product's scheduled cards: a star on GitHub the day after the first
+    // opening, the community on Discord three days after (`afterDays`).
+    ctx.register({ slot: NOTICES_SLOT, key: 'scheduled' }, ScheduledNotices);
     // An account whose address was never confirmed: no reset code reaches it.
     ctx.register({ slot: NOTICES_SLOT, key: 'confirm-email' }, ConfirmEmailNotice);
     // What the licence has to say (paid features paused, a refused licence, a

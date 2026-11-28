@@ -2,7 +2,7 @@
 
 /**
  * The demonstration cards of `/?notices-preview=1`: one of each kind the
- * product shows, to judge the card's look without waiting five days, an
+ * product shows, to judge the card's look without waiting for a scheduled day, an
  * offer or an announcement. Shown by `NoticesHost` instead of the real cards
  * for the life of the page, closings ignored, nothing written
  * (`startNoticesPreview`). Like every card, nothing without a session.
@@ -12,21 +12,42 @@
  * preview (`update-preview.ts`). None starts a download or changes a setting.
  */
 
-import { t } from '@/lib/i18n';
 import { formatDate } from '@/lib/intl';
 import type { NoticeInput } from '@/lib/notices';
+import { getLocale, sourceText, t } from '@/lib/i18n';
 import { openUpdatePreview, UPDATE_PREVIEW_VERSION } from '@/components/updates/update-preview';
-import { GITHUB_REPOSITORY_URL, GITHUB_STAR_NOTICE_ID } from './github-star-notice';
+import { feedNoticeInput } from '@/components/updates/feed-notices';
+import { DISCORD_INVITE_URL, DISCORD_NOTICE_ID, GITHUB_REPOSITORY_URL, GITHUB_STAR_NOTICE_ID } from './scheduled-notices';
 import { CONFIRM_EMAIL_HREF } from './confirm-email-notice';
 import { licenseNoticeInput } from './license-notices';
 
 export const NOTICES_PREVIEW_PARAM = 'notices-preview';
-export const DISCORD_INVITE_URL = 'https://discord.gg/ZQGARNcpZ3';
 const DAY_MS = 86_400_000;
 
 /** Whether this address asks for the preview: `?notices-preview=1`. */
 export function noticesPreviewRequested(search: string): boolean {
   return new URLSearchParams(search).get(NOTICES_PREVIEW_PARAM) === '1';
+}
+
+/** `{ en, <current locale> }` from the catalog, as the website would publish it. */
+function localized(key: string): Record<string, string> {
+  return { en: sourceText(key) ?? t(key), [getLocale()]: t(key) };
+}
+
+function previewFeedCards(): (NoticeInput & { pluginId: string })[] {
+  const card = feedNoticeInput({
+    id: 'preview',
+    tone: 'info',
+    icon: 'youtube',
+    title: localized('notices.preview.feed.title'),
+    body: localized('notices.preview.feed.body'),
+    link: 'https://timon-ai.com/',
+    actionLabel: localized('notices.preview.feed.action'),
+    endsAt: null,
+  }, getLocale());
+  if (!card) return [];
+  const { endsAt: _endsAt, ...notice } = card;
+  return [{ pluginId: '@timon/updates', ...notice }];
 }
 
 export function previewNotices(now: number = Date.now()): (NoticeInput & { pluginId: string })[] {
@@ -41,11 +62,11 @@ export function previewNotices(now: number = Date.now()): (NoticeInput & { plugi
     },
     {
       pluginId: '@timon/settings',
-      id: 'discord',
+      id: DISCORD_NOTICE_ID,
       icon: 'discord',
-      title: t('notices.preview.discord.title'),
-      body: t('notices.preview.discord.body'),
-      actions: [{ label: t('notices.preview.discord.action'), href: DISCORD_INVITE_URL, dismiss: true }],
+      title: t('notices.discord.title'),
+      body: t('notices.discord.body'),
+      actions: [{ label: t('notices.discord.action'), href: DISCORD_INVITE_URL, dismiss: true }],
     },
     {
       pluginId: '@timon/settings',
@@ -71,13 +92,8 @@ export function previewNotices(now: number = Date.now()): (NoticeInput & { plugi
     // paused once the offline tolerance ran out, and a licence refused for good.
     { pluginId: '@timon/settings', ...licenseNoticeInput({ kind: 'paused', id: 'license-paused-preview' }, { canEnterKey: true }) },
     { pluginId: '@timon/settings', ...licenseNoticeInput({ kind: 'refused', id: 'license-refused-preview' }, { canEnterKey: true }) },
-    {
-      pluginId: '@timon/updates',
-      id: 'feed.preview',
-      icon: 'youtube',
-      title: t('notices.preview.feed.title'),
-      body: t('notices.preview.feed.body'),
-      actions: [{ label: t('notices.feed.open'), href: 'https://timon-ai.com/', dismiss: true }],
-    },
+    // An announcement as the daemon hands it, texts by language and a button
+    // label of its own, turned into a card by the feed source's own code.
+    ...previewFeedCards(),
   ];
 }

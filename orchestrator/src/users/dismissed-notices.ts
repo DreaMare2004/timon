@@ -20,6 +20,9 @@ export const DismissNoticeBodySchema = z.object({
   id: z.string().regex(DISMISSED_NOTICE_KEY_RE),
 }).strict();
 
+/** `POST /api/prefs/notices-first-opened` takes nothing: the date is the server's. */
+export const NoticesFirstOpenedBodySchema = z.object({}).strict();
+
 /** Appends `key` once, newest last, keeping at most `DISMISSED_NOTICES_MAX`. */
 export function addDismissedNotice(list: readonly string[], key: string): string[] {
   const next = list.filter((item) => item !== key);

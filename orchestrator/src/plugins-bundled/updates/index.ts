@@ -5,7 +5,8 @@
  * `update_available` and leaves one notification per version. It downloads
  * and installs nothing: the banner links to the installer.
  *
- * It also reads the signed notice feed, `timon-notices.json` (§10), whose
+ * It also reads the signed notice feed, `timon-notices.json` (§10), that the
+ * website publishes with a key of its own (`notices-keyring.ts`), whose
  * announcements the app shows as notice cards.
  *
  * Tier `std`: on by default. `TIMON_UPDATES_CHECK` (env > config > settings >
@@ -64,7 +65,6 @@ export function createNoticesFeed(): NoticesFeed {
     enabled: noticesEnabled,
     channel: () => buildInfo().channel,
     installed: timonVersion,
-    keyring: activeReleaseKeyring,
     stateFile: noticesStateFileIn(TIMON_HOME),
   });
 }
