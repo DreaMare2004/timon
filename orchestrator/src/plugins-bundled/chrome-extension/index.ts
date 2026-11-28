@@ -20,6 +20,7 @@ import { registerChromeExtensionRoutes } from './routes.js';
 import { registerGroupRoutes } from './group-routes.js';
 import { registerWatchRoutes } from './watch-routes.js';
 import { registerSkillsRoutes } from './skills-routes.js';
+import { registerAutonomousRoutes } from './autonomous-routes.js';
 
 /** How often the due page watches are looked at; each has its own frequency, from 15 minutes. */
 const WATCH_TICK_MS = 60_000;
@@ -41,6 +42,7 @@ export function apply(ctx: Context): void {
   registerGroupRoutes(ctx.http.router());
   registerWatchRoutes(ctx.http.router());
   registerSkillsRoutes(ctx.http.router());
+  registerAutonomousRoutes(ctx.http.router());
   // Conversation events never end a lease (the process exits between turns); presence, revocation and tab closing do.
   const onEvent = onConversationEvent;
   ctx.effect(() => {

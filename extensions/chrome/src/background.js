@@ -14,9 +14,29 @@ import { registerNewTab } from './newtab/takeover.js';
 import { runRoutineTick, registerRoutineClicks } from './teach/routines.js';
 import { CARDS_KEY } from './views/state.js';
 import { annotateTool } from './annotate/page-tool.js';
+import { createAutonomousAgents } from './agents/index.js';
+import { createApprovalWindow } from './agents/approve.js';
+import { KEYS as AGENT_KEYS } from './agents/settings.js';
 
 registerAsk();
 registerNewTab();
+
+// Autonomous agents: the agents Timon starts anywhere (routines, tasks, other agents) browse in windows of their own.
+// OFF until the person switches it on in the settings; agents/index.js holds the rules.
+const agents = createAutonomousAgents({
+  api: { presence: api.postAutonomousPresence, result: api.postAutonomousResult },
+  loadConnection,
+  ask: createApprovalWindow(),
+});
+chrome.tabs.onRemoved.addListener((tabId) => { agents.sessions.forgetTab(tabId).catch(() => {}); });
+// A setting that changed is told to the daemon at once, and switching the mode off closes the agents' windows.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !Object.keys(changes).some((k) => k.startsWith('timon.agents.'))) return;
+  const off = changes[AGENT_KEYS.enabled] && changes[AGENT_KEYS.enabled].newValue !== true;
+  (off ? agents.stopAll() : agents.announce()).catch(() => {});
+});
+// The stream of commands lives in the offscreen document: it must exist whenever Chrome starts, not only once the panel opens.
+chrome.runtime.onStartup.addListener(() => { loadConnection().then((conn) => conn && ensureOffscreen()).catch(() => {}); });
 registerRoutineClicks();
 
 // Clicking the toolbar icon opens the side panel.
@@ -79,8 +99,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   // Every tick of the offscreen document: the alerts of the page watches, and the ones only this Chrome can read.
   if (message?.type === 'watch-tick') {
+    agents.announce().catch(() => {});
     loadConnection().then((conn) => conn && Promise.all([runWatchTick({ conn, api, translate: t }), runRoutineTick({ conn, api, translate: t })])).catch(() => {});
     return false;
+  }
+  // A command for an autonomous agent, from the daemon's stream held by the offscreen document.
+  if (message?.type === 'agents-command') {
+    agents.handleCommand(message.command).catch(() => {});
+    return false;
+  }
+  // The person's stop, from the panel: one agent, or all.
+  if (message?.type === 'agents-stop') {
+    (typeof message.agent === 'string' ? agents.stop(message.agent) : agents.stopAll()).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+    return true;
   }
   if (message?.type === 'daemon-status') {
     chrome.storage.session.set({ 'timon.daemonStatus': message.status });

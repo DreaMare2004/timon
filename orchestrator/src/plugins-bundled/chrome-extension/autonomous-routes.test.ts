@@ -1,0 +1,263 @@
+/**
+ * Autonomous agents in Chrome: every refusal first (anonymous, wrong credential, mode off, pause), then the
+ * paths that must pass (routing to the profile, the remembered choice, no silent fallback, the deadline).
+ * Witness server on 127.0.0.1:0, never :3000.
+ */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+
+const HOME = mkdtempSync(join(tmpdir(), 'timon-chrome-auto-'));
+process.env.TIMON_HOME = HOME;
+process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
+writeFileSync(join(HOME, 'timon.config.json'), JSON.stringify({ version: 1, authThrottle: { maxAttempts: 50, windowMs: 60_000, lockoutMs: 150, maxLockoutMs: 300 } }));
+
+await import('../../../tests/helpers/paid-license.js');
+const { createDaemonAuthMiddleware } = await import('../http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
+const { registerChromeExtensionRoutes } = await import('./routes.js');
+const { registerAutonomousRoutes } = await import('./autonomous-routes.js');
+const auto = await import('../../chrome-extension/autonomous.js');
+const { dbApi } = await import('../../db.js');
+const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
+
+const TOKEN = 'witness-daemon-token';
+const PASSWORD = 'super-secret';
+const EXT = 'a'.repeat(32);
+const OTHER_EXT = 'b'.repeat(32);
+const EXT_ORIGIN = `chrome-extension://${EXT}`;
+
+const app = express();
+app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
+app.use(express.json());
+registerUserRoutes(app, { setupPolicy: 'free' });
+registerChromeExtensionRoutes(app, { synthesize: null });
+registerAutonomousRoutes(app);
+const server = app.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const { port } = server.address() as AddressInfo;
+assert.notEqual(port, 3000, 'the witness must not take the production port');
+const base = `http://127.0.0.1:${port}`;
+test.after(() => { server.close(); });
+
+async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; bearer?: string; origin?: string } = {}) {
+  const headers: Record<string, string> = {};
+  if (opts.body !== undefined) headers['content-type'] = 'application/json';
+  if (opts.cookie) headers.cookie = `${SESSION_COOKIE}=${encodeURIComponent(opts.cookie)}`;
+  if (opts.bearer) headers.authorization = `Bearer ${opts.bearer}`;
+  if (opts.origin) headers.origin = opts.origin;
+  const res = await fetch(`${base}${path}`, { method, headers, ...(opts.body === undefined || method === 'GET' ? {} : { body: JSON.stringify(opts.body) }) });
+  const text = await res.text();
+  return { status: res.status, json: text ? JSON.parse(text) as Record<string, unknown> : {}, res };
+}
+
+const setup = await call('POST', '/api/auth/setup', { body: { email: 'robin@example.com', name: 'Robin', password: PASSWORD } });
+assert.equal(setup.status, 201);
+const login = await call('POST', '/api/auth/login', { body: { email: 'robin@example.com', password: PASSWORD } });
+let robin = '';
+for (const line of login.res.headers.getSetCookie()) {
+  const m = new RegExp(`^${SESSION_COOKIE}=([^;]+)`).exec(line);
+  if (m?.[1]) robin = decodeURIComponent(m[1]);
+}
+const user = dbApi.getActiveSuperadmin()!;
+
+async function authorize(extensionId = EXT): Promise<{ id: string; token: string }> {
+  const res = await call('POST', '/api/chrome-extension/authorize', { cookie: robin, body: { extension_id: extensionId } });
+  assert.equal(res.status, 201, JSON.stringify(res.json));
+  return { id: String(res.json.id), token: String(res.json.token) };
+}
+
+const MISSION = '66666666-6666-4666-8666-666666666666';
+dbApi.createMission(MISSION, 'auto-agent', 'hello', undefined, user.id);
+const agentToken = 'mission-token-autonomous';
+dbApi.createApiToken({ tokenHash: hashSessionToken(agentToken), userId: user.id, scope: 'mission', label: 'test', missionId: MISSION });
+
+const presence = (token: string, over: Record<string, unknown> = {}) => call('POST', '/api/chrome-extension/autonomous/presence', {
+  bearer: token, origin: EXT_ORIGIN,
+  body: { label: 'Work', account: 'robin@work.test', enabled: true, paused: false, javascript: true, agents: [], ...over },
+});
+const agentCall = (tool: string, args: object = {}, bearer = agentToken) => call('POST', '/api/chrome-agent/call', { bearer, body: { tool, args } });
+
+/** A fake open stream: the commands it receives, and a helper that answers the next one. */
+function openStream(tokenId: string) {
+  const got: Array<{ id: string; agent: string; tool: string; args: Record<string, unknown> }> = [];
+  const off = auto.subscribeConnection(tokenId, (c) => got.push(c));
+  const next = async () => { for (let i = 0; i < 200 && got.length === 0; i++) await new Promise((r) => setTimeout(r, 10)); return got.shift(); };
+  return { got, off, next };
+}
+
+test('autonomous: anonymous callers and the wrong credentials are refused on every route', async () => {
+  const { token } = await authorize();
+  for (const [method, path] of [['GET', '/api/chrome-extension/autonomous/stream'], ['POST', '/api/chrome-extension/autonomous/presence'], ['POST', '/api/chrome-extension/autonomous/result']] as const) {
+    assert.equal((await call(method, path, { body: {} })).status, 401, `${path} anonymous`);
+    assert.equal((await call(method, path, { bearer: TOKEN, body: {} })).status, 401, `${path} with the daemon token`);
+    assert.equal((await call(method, path, { cookie: robin, body: {} })).status, 401, `${path} with a session`);
+    assert.equal((await call(method, path, { bearer: agentToken, body: {} })).status, 401, `${path} with a mission token`);
+  }
+  // The agent's door: nobody anonymous, and the extension's token, the daemon token or a session are not the agent.
+  assert.equal((await call('POST', '/api/chrome-agent/call', { body: { tool: 'tabs_context' } })).status, 401);
+  assert.equal((await call('POST', '/api/chrome-agent/call', { bearer: token, body: { tool: 'tabs_context' } })).status, 401);
+  assert.equal((await call('POST', '/api/chrome-agent/call', { cookie: robin, body: { tool: 'tabs_context' } })).status, 403);
+  // A wrong origin is refused even with the right token.
+  assert.equal((await call('POST', '/api/chrome-extension/autonomous/presence', { bearer: token, origin: `chrome-extension://${OTHER_EXT}`, body: {} })).status, 403);
+});
+
+test('autonomous: nothing is sent while the mode is off or Timon is paused, and the error says who decides', async () => {
+  auto.resetAutonomous();
+  const { id, token } = await authorize();
+  const stream = openStream(id);
+  assert.equal((await presence(token, { enabled: false })).status, 200);
+  const off = await agentCall('tabs_context');
+  assert.equal(off.status, 409);
+  assert.equal(off.json.code, 'autonomous_off');
+  assert.equal(stream.got.length, 0, 'a refused command is never pushed');
+
+  assert.equal((await presence(token, { enabled: true, paused: true })).status, 200);
+  const paused = await agentCall('tabs_context');
+  assert.equal(paused.status, 409);
+  assert.equal(paused.json.code, 'paused');
+
+  assert.equal((await presence(token, { javascript: false })).status, 200);
+  const js = await agentCall('javascript_exec', { code: '1' });
+  assert.equal(js.status, 409);
+  assert.equal(js.json.code, 'javascript_off');
+  assert.equal(stream.got.length, 0);
+  stream.off();
+});
+
+test('autonomous: a command reaches the profile, only its token answers, and the agent reads the content', async () => {
+  auto.resetAutonomous();
+  const { id, token } = await authorize();
+  const stream = openStream(id);
+  assert.equal((await presence(token)).status, 200);
+
+  const acting = agentCall('navigate', { url: 'https://example.com/', tabId: 3 });
+  const command = await stream.next();
+  assert.equal(command?.tool, 'navigate');
+  assert.equal(command?.agent, 'auto-agent', 'the agent is the mission\'s, never what the call claims');
+  assert.deepEqual(command?.args, { url: 'https://example.com/', tabId: 3 });
+  // Another extension token cannot answer for this one.
+  const intruder = await authorize(OTHER_EXT);
+  assert.equal((await call('POST', '/api/chrome-extension/autonomous/result', { bearer: intruder.token, body: { command_id: command!.id, ok: true } })).status, 404);
+  assert.equal((await call('POST', '/api/chrome-extension/autonomous/result', {
+    bearer: token, origin: EXT_ORIGIN, body: { command_id: command!.id, ok: true, data: { content: [{ type: 'text', text: 'Loaded' }] } },
+  })).status, 200);
+  const done = await acting;
+  assert.equal(done.status, 200);
+  assert.deepEqual(done.json, { content: [{ type: 'text', text: 'Loaded' }] });
+
+  // The extension's refusal (a blocked site) is shown to the agent as it is.
+  const blocked = agentCall('tabs_create', { url: 'https://blocked.test/' });
+  const second = await stream.next();
+  await call('POST', '/api/chrome-extension/autonomous/result', { bearer: token, body: { command_id: second!.id, ok: false, error: 'The user blocked blocked.test. Do not retry.' } });
+  const refused = await blocked;
+  assert.equal(refused.status, 422);
+  assert.match(String(refused.json.error), /blocked blocked\.test/);
+  stream.off();
+});
+
+test('autonomous: input is validated, and an unknown tool is refused before anything is sent', async () => {
+  auto.resetAutonomous();
+  const { id, token } = await authorize();
+  const stream = openStream(id);
+  await presence(token);
+  assert.equal((await agentCall('rm_rf')).status, 400);
+  assert.equal((await agentCall('navigate', { url: 5 })).status, 400);
+  assert.equal((await agentCall('computer', { action: 'explode' })).status, 400);
+  assert.equal((await agentCall('computer', { action: 'left_click', coordinate: [1] })).status, 400);
+  assert.equal((await call('POST', '/api/chrome-agent/call', { bearer: agentToken, body: { tool: 'tabs_context', extra: 1 } })).status, 400);
+  assert.equal((await call('POST', '/api/chrome-extension/autonomous/presence', { bearer: token, body: { label: 'x' } })).status, 400);
+  assert.equal(stream.got.length, 0);
+  stream.off();
+});
+
+test('autonomous: the chosen profile is remembered per agent, and never replaced by another one', async () => {
+  auto.resetAutonomous();
+  const work = await authorize();
+  const home = await authorize(OTHER_EXT);
+  const workStream = openStream(work.id);
+  const homeStream = openStream(home.id);
+  await presence(work.token, { label: 'Work', account: 'robin@work.test' });
+  await call('POST', '/api/chrome-extension/autonomous/presence', { bearer: home.token, body: { label: 'Home', account: 'robin@home.test', enabled: true, paused: false, javascript: true, agents: [] } });
+
+  const listing = await agentCall('list_profiles');
+  assert.equal(listing.status, 200);
+  const shown = JSON.stringify(listing.json);
+  assert.match(shown, /Work/);
+  assert.match(shown, /Home/);
+
+  assert.equal((await agentCall('switch_profile', { profile: 'robin@home.test' })).status, 200);
+  assert.equal(auto.chosenProfile(user.id, 'auto-agent'), home.id);
+  const acting = agentCall('tabs_context');
+  const command = await homeStream.next();
+  assert.equal(command?.tool, 'tabs_context');
+  assert.equal(workStream.got.length, 0, 'the other profile saw nothing');
+  await call('POST', '/api/chrome-extension/autonomous/result', { bearer: home.token, body: { command_id: command!.id, ok: true, data: { content: [] } } });
+  assert.equal((await acting).status, 200);
+
+  // The chosen profile goes away: an error, not the other profile.
+  homeStream.off();
+  const lost = await agentCall('tabs_context');
+  assert.equal(lost.status, 502);
+  assert.equal(lost.json.code, 'profile_not_connected');
+  assert.match(String(lost.json.error), /does not fall back/);
+  assert.equal(workStream.got.length, 0);
+
+  assert.equal((await agentCall('switch_profile', { profile: 'nobody' })).status, 404);
+  workStream.off();
+});
+
+test('autonomous: no connection, no profile named: not_connected', async () => {
+  auto.resetAutonomous();
+  const res = await agentCall('tabs_context');
+  assert.equal(res.status, 502);
+});
+
+test('autonomous: a command that nobody answers ends at its deadline, and a disconnect fails it at once', async () => {
+  auto.resetAutonomous();
+  const { id, token } = await authorize();
+  const stream = openStream(id);
+  await presence(token);
+  const userId = user.id;
+  const slow = auto.dispatchAgentCommand(userId, 'fresh-agent', 'find', { query: 'x' }, { timeoutMs: 40 });
+  await assert.rejects(slow, (e: Error & { code?: string }) => e.code === 'timeout');
+  const dropped = auto.dispatchAgentCommand(userId, 'fresh-agent', 'find', { query: 'x' }, { timeoutMs: 5_000 });
+  stream.off();
+  await assert.rejects(dropped, (e: Error & { code?: string }) => e.code === 'disconnected');
+});
+
+test('autonomous: a connection whose presence expired is not connected', async () => {
+  auto.resetAutonomous();
+  const { id, token } = await authorize();
+  const stream = openStream(id);
+  await presence(token);
+  const later = Date.now() + auto.AUTONOMOUS_TTL_MS + 1_000;
+  await assert.rejects(auto.dispatchAgentCommand(user.id, 'fresh-agent', 'find', { query: 'x' }, { now: later }), (e: Error & { code?: string }) => e.code === 'not_connected');
+  stream.off();
+});
+
+test('autonomous: revoking the extension token ends its connection', async () => {
+  auto.resetAutonomous();
+  const { id, token } = await authorize();
+  const stream = openStream(id);
+  await presence(token);
+  assert.equal(auto.liveConnections(user.id).length, 1);
+  assert.equal((await call('DELETE', `/api/chrome-extension/tokens/${id}`, { cookie: robin })).status, 200);
+  assert.equal(auto.liveConnections(user.id).length, 0);
+  assert.equal((await presence(token)).status, 401);
+  stream.off();
+});
+
+test('autonomous: the running agents the extension reports are listed for the control room', async () => {
+  auto.resetAutonomous();
+  const { id, token } = await authorize();
+  const stream = openStream(id);
+  await presence(token, { agents: [{ agent: 'auto-agent', window_id: 12, site: 'example.com', tabs: 2, since: 1000 }] });
+  assert.deepEqual(auto.runningAgents(user.id), [{ agent: 'auto-agent', windowId: 12, site: 'example.com', tabs: 2, since: 1000, profile: 'Work' }]);
+  stream.off();
+});

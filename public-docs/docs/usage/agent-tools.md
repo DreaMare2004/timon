@@ -70,6 +70,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Show you an image or a video in the chat | `chat_show_media` |
 | Show you a table, a chart, a preview or a form as an HTML card in the chat, and read your answer ([HTML cards in the chat](html-cards.md)) | `ui_render`, `ui_document_get` |
 | Work in the browser tabs you lent from the Chrome side panel, on a message typed there ([Lend a tab](chrome-extension.md#lend-a-tab-to-an-agent)) | `chrome_tabs`, `chrome_tab_act` |
+| Browse in a Chrome window of your own, in any conversation, once you switched on [Autonomous agents](chrome-extension.md#autonomous-agents) in the extension | `mcp__chrome__tabs_context`, `tabs_create`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `javascript_exec`, `list_profiles`, `switch_profile`, `tabs_close` |
 | Suggest a command for your terminal | `terminal_propose` |
 | Read and rearrange your widgets and chat columns | `widgets_get`, `widgets_propose`, `widgets_preset_save` |
 | Split your screen into islands, and keep an arrangement under a name | `islands_get`, `islands_propose`, `islands_preset_save`, `islands_arrangements_list`, `islands_arrangement_save` |

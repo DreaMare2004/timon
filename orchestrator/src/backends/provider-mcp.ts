@@ -33,17 +33,25 @@ import type { ProviderMcpOptions, ProviderMcpPlan, ProviderMcpServer } from './p
 import type { BuildSpawnOpts } from './types.js';
 import { resolve } from 'node:path';
 import { mcpScriptPaths } from './mcp-paths.js';
+import { anyProfilePaired } from '../chrome-extension/autonomous.js';
+import { CHROME_AGENT_MCP_KEY } from '../injected-mcp.js';
+const CHROME_MCP_PATH = process.env.TIMON_CHROME_MCP_PATH ?? resolve(import.meta.dirname, '..', '..', 'bin', 'chrome-mcp.mjs');
 const { timon: TIMON_MCP_PATH, forms: PERMISSION_MCP_PATH } = mcpScriptPaths(resolve(import.meta.dirname, '..', '..'), { timon: process.env.TIMON_MCP_PATH, forms: process.env.TIMON_PERMISSION_MCP_PATH });
 
-/** The agent's own servers, minus the ones Timon injects itself: an entry of the agent's named like the project's index or browser would shadow the one bound to this project. */
-function userServerIds(spawn: BuildSpawnOpts): string[] {
+/** The name a server of the agent's has in the CLI's configuration. */
+function serverKey(id: string): string {
+  const server = getMcp(id);
+  return (server?.name && /^[A-Za-z0-9_-]+$/.test(server.name) ? server.name : id).replace(/[^A-Za-z0-9_-]+/g, '_');
+}
+
+/** The agent's own servers, minus the ones Timon injects itself: an entry of the agent's named like the project's index, browser or Chrome would shadow the one Timon binds. */
+function userServerIds(spawn: BuildSpawnOpts, chromeInjected: boolean): string[] {
   const { cfg } = spawn;
   return (cfg.mcp_servers ?? []).filter((id) => {
     if (id === 'grepai') return false;
-    if (cfg.browser_profile_id === undefined) return true;
-    const server = getMcp(id);
-    const key = (server?.name && /^[A-Za-z0-9_-]+$/.test(server.name) ? server.name : id).replace(/[^A-Za-z0-9_-]+/g, '_');
-    return key !== CHROME_DEVTOOLS_MCP_KEY;
+    // The separate "Timon in Chrome" extension served a `chrome` server of its own: the one Timon injects replaces it.
+    if (chromeInjected && serverKey(id) === CHROME_AGENT_MCP_KEY) return false;
+    return cfg.browser_profile_id === undefined || serverKey(id) !== CHROME_DEVTOOLS_MCP_KEY;
   });
 }
 
@@ -102,6 +110,13 @@ export async function providerMcpPlan(input: {
   // browser recording, TODO #471) is not handed it.
   const grepai = spawn.readOnlyTools ? null : grepaiMcpEntry(cfg.cwd);
   if (grepai) servers.push({ role: 'grepai', type: 'stdio', name: 'grepai', command: grepai.command, args: grepai.args, env: {} });
+  // The agent's own Chrome window (`bin/chrome-mcp.mjs`): in every mission, wherever it started, once a Chrome profile is
+  // paired with this daemon. Switched on or off in Chrome itself; a mission that must read no file gets no browser either.
+  const chromeInjected = spawn.timonMcp !== false && !spawn.readOnlyTools && anyProfilePaired();
+  if (chromeInjected) {
+    const node = input.node ?? nodeRuntime(config());
+    servers.push({ role: 'chrome', type: 'stdio', name: CHROME_AGENT_MCP_KEY, command: node.command, args: [CHROME_MCP_PATH], env: { ...identityEnv, ...node.env } });
+  }
   const browser = chromeDevtoolsMcpEntry(cfg);
   if (browser) {
     servers.push({
@@ -112,7 +127,7 @@ export async function providerMcpPlan(input: {
     // this mission. A probe asks for the plan without launching anything.
     if (seal) noteBrowserSessionSpawned(cfg);
   }
-  const ids = seal ? userServerIds(spawn) : [];
+  const ids = seal ? userServerIds(spawn, chromeInjected) : [];
   if (seal && ids.length) {
     // An OAuth server becomes the daemon's relay, bound to this agent and this mission:
     // the CLI's configuration holds a relay token, never the bearer.

@@ -25,6 +25,7 @@ import {
 } from '../../chrome-extension/store.js';
 import { answerCard, controlSnapshot, pendingCards, touchesControl } from '../../chrome-extension/control.js';
 import { addClip, ClipLimitError, deleteClip, listClips, CLIP_EXCERPT_MAX, CLIP_NOTE_MAX, CLIP_TITLE_MAX, CLIP_URL_MAX, type ClipRow } from '../../chrome-extension/clips.js';
+import { endTokenConnection } from '../../chrome-extension/autonomous.js';
 import { siblingsOf } from '../../chrome-extension/group.js';
 import { historyOf } from '../../chrome-extension/history.js';
 import { latestTurnIsChrome } from '../../chrome-extension/turn-origin.js';
@@ -207,6 +208,7 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
     }
     const revoked = revokeExtensionToken(row.id);
     endTokenLeases(row.id);
+    endTokenConnection(row.id);
     if (revoked) dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.revoke', target: `extension:${row.extension_id}`, ip: auditIp(req) });
     res.json({ ok: true, revoked });
   });

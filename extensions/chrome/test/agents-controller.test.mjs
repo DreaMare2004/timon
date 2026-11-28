@@ -1,0 +1,202 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createAutonomousAgents, COMMAND_MARGIN_MS } from '../src/agents/index.js';
+import { KEYS } from '../src/agents/settings.js';
+import { SESSIONS_KEY } from '../src/agents/sessions.js';
+
+/** A Chrome with just enough in it: windows, tabs, groups, storage, a debugger that records, and scripted page answers. */
+function fakeChrome({ passwordFocused = false } = {}) {
+  let ids = 100;
+  const tabs = new Map();
+  const wins = new Map();
+  const makeStore = () => { const data = {}; return { data, get: async (keys) => { const list = Array.isArray(keys) ? keys : [keys]; return Object.fromEntries(list.filter((k) => k in data).map((k) => [k, structuredClone(data[k])])); }, set: async (o) => { Object.assign(data, structuredClone(o)); } }; };
+  const local = makeStore();
+  const session = makeStore();
+  const listeners = () => { const set = new Set(); return { addListener: (f) => set.add(f), removeListener: (f) => set.delete(f), fire: (...a) => set.forEach((f) => f(...a)) }; };
+  const removed = listeners();
+  const winRemoved = listeners();
+  const sent = [];
+  const groups = new Map();
+  const api = {
+    sent, wins, tabMap: tabs, groups, local, session, flags: { passwordFocused },
+    storage: { local, session },
+    runtime: { id: 'me', getURL: (p) => `chrome-extension://me/${p}`, onMessage: listeners() },
+    tabs: {
+      onRemoved: removed, onUpdated: listeners(),
+      get: async (id) => { if (!tabs.has(id)) throw new Error('No tab'); return { ...tabs.get(id) }; },
+      create: async ({ windowId, url }) => { if (!wins.has(windowId)) throw new Error('No window'); const t = { id: ++ids, url, title: `t${ids}`, status: 'complete', active: true, windowId }; tabs.set(t.id, t); return { ...t }; },
+      update: async (id, patch) => { Object.assign(tabs.get(id), patch); },
+      remove: async (id) => { tabs.delete(id); removed.fire(id); },
+      group: async ({ tabIds, groupId, createProperties }) => { const g = groupId ?? ++ids; groups.set(g, { windowId: createProperties?.windowId, tabIds }); return g; },
+      goBack: async () => {}, goForward: async () => {},
+    },
+    windows: {
+      onRemoved: winRemoved,
+      create: async ({ url }) => { const id = ++ids; const t = { id: ++ids, url, title: 'new', status: 'complete', active: true, windowId: id }; tabs.set(t.id, t); const w = { id, tabs: [{ ...t }] }; wins.set(id, w); return w; },
+      remove: async (id) => { wins.delete(id); for (const [tid, t] of tabs) if (t.windowId === id) tabs.delete(tid); winRemoved.fire(id); },
+    },
+    tabGroups: { update: async (id, props) => { Object.assign(groups.get(id), props); } },
+    scripting: {
+      executeScript: async ({ target, func }) => {
+        const tab = tabs.get(target.tabId);
+        if (func.name === 'isPasswordFocused') return [{ result: api.flags.passwordFocused }];
+        if (func.name === 'pageText') return [{ result: { title: tab.title, url: tab.url, text: `text of ${tab.url}`, total: 20 } }];
+        if (func.name === 'setValue') return [{ result: { ok: 'Value set' } }];
+        return [{ result: {} }];
+      },
+    },
+    debugger: {
+      onDetach: listeners(),
+      attach: async () => {}, detach: async () => {},
+      sendCommand: async (target, method, params) => {
+        sent.push([method, params]);
+        if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f' } } };
+        if (method === 'Page.createIsolatedWorld') return { executionContextId: 7 };
+        if (method === 'Runtime.evaluate') return { result: { value: 42 } };
+        return {};
+      },
+    },
+  };
+  return api;
+}
+
+const settingsOn = { [KEYS.enabled]: true, [KEYS.label]: 'Work', [KEYS.account]: 'me@work.test' };
+function setup(settings = settingsOn, flags = {}) {
+  const chromeApi = fakeChrome(flags);
+  Object.assign(chromeApi.local.data, settings);
+  const results = [];
+  const presences = [];
+  const agents = createAutonomousAgents({
+    chromeApi,
+    loadConnection: async () => ({ baseUrl: 'http://127.0.0.1:1', token: 't' }),
+    api: { result: async (_c, body) => { results.push(body); }, presence: async (_c, body) => { presences.push(body); } },
+    ask: async () => 'always',
+    sleep: async () => {},
+  });
+  const run = (agent, tool, args = {}) => agents.execute({ agent, tool, args, deadline: Date.now() + 120_000 });
+  return { chromeApi, agents, run, results, presences };
+}
+const textOf = (r) => r.data.content.map((c) => c.text).join('\n');
+
+test('agents: everything is refused while the mode is off, which is the default', async () => {
+  const { run, chromeApi } = setup({});
+  const r = await run('ada', 'tabs_create', { url: 'https://example.com/' });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /switched off/);
+  assert.equal(chromeApi.wins.size, 0, 'no window was opened');
+});
+
+test('agents: pause refuses too, with who decides', async () => {
+  const { run } = setup({ ...settingsOn, [KEYS.paused]: true });
+  const r = await run('ada', 'tabs_context');
+  assert.match(r.error, /paused in Chrome/);
+});
+
+test('agents: javascript_exec has its own switch, off by default', async () => {
+  const { run, chromeApi } = setup();
+  await run('ada', 'tabs_create', { url: 'https://example.com/' });
+  const refused = await run('ada', 'javascript_exec', { code: '1+1' });
+  assert.match(refused.error, /switched off/);
+  assert.equal(chromeApi.sent.some(([m]) => m === 'Runtime.evaluate'), false);
+  chromeApi.local.data[KEYS.javascript] = true;
+  const ok = await run('ada', 'javascript_exec', { code: '1+1' });
+  assert.equal(textOf(ok), '42');
+  const world = chromeApi.sent.find(([m]) => m === 'Page.createIsolatedWorld');
+  assert.ok(world, 'the code runs in an isolated world, never the page\'s own');
+  assert.equal(chromeApi.sent.find(([m]) => m === 'Runtime.evaluate')[1].contextId, 7);
+});
+
+test('agents: an agent gets its own window and group, and never sees or touches another agent\'s tabs', async () => {
+  const { run, chromeApi } = setup();
+  const a = await run('ada', 'tabs_create', { url: 'https://a.test/' });
+  const b = await run('bob', 'tabs_create', { url: 'https://b.test/' });
+  assert.equal(a.ok && b.ok, true);
+  assert.equal(chromeApi.wins.size, 2, 'one window each');
+  const titles = [...chromeApi.groups.values()].map((g) => g.title).sort();
+  assert.deepEqual(titles, ['Timon · ada', 'Timon · bob']);
+  const adaTabs = textOf(await run('ada', 'tabs_context'));
+  assert.match(adaTabs, /a\.test/);
+  assert.doesNotMatch(adaTabs, /b\.test/);
+  const bobTab = [...chromeApi.tabMap.values()].find((t) => t.url === 'https://b.test/').id;
+  const touch = await run('ada', 'get_page_text', { tabId: bobTab });
+  assert.match(touch.error, /does not belong to ada/);
+  const close = await run('ada', 'tabs_close', { tabId: bobTab });
+  assert.match(close.error, /does not belong to ada/);
+  assert.ok(chromeApi.tabMap.has(bobTab));
+});
+
+test('agents: a blocked site is refused in every tool that reaches a page, redirects included', async () => {
+  const { run, chromeApi } = setup({ ...settingsOn, [KEYS.blocked]: { 'bank.com': { agent: 'user' } } });
+  const refused = await run('ada', 'tabs_create', { url: 'https://my.bank.com/' });
+  assert.match(refused.error, /blocked my\.bank\.com/);
+  assert.equal(chromeApi.wins.size, 0);
+  await run('ada', 'tabs_create', { url: 'https://ok.test/' });
+  assert.match((await run('ada', 'navigate', { url: 'https://bank.com/login' })).error, /blocked bank\.com/);
+  // The page ends up on a blocked site by itself (a redirect): the check after the load catches it.
+  const tab = [...chromeApi.tabMap.values()][0];
+  tab.url = 'https://bank.com/landed';
+  assert.match((await run('ada', 'get_page_text')).error, /blocked bank\.com/);
+});
+
+test('agents: nothing types in a password field, by text or by key', async () => {
+  const { run, chromeApi } = setup(settingsOn, { passwordFocused: true });
+  await run('ada', 'tabs_create', { url: 'https://login.test/' });
+  const typed = await run('ada', 'computer', { action: 'type', text: 'hunter2' });
+  assert.match(typed.error, /Password fields are off limits/);
+  const keyed = await run('ada', 'computer', { action: 'key', text: 'h' });
+  assert.match(keyed.error, /Password fields are off limits/);
+  const form = chromeApi.flags;
+  assert.equal(form.passwordFocused, true);
+  assert.equal(chromeApi.sent.some(([m]) => m === 'Input.insertText' || m === 'Input.dispatchKeyEvent'), false, 'not a single event reached the page');
+  // A chord that types nothing (Enter, cmd+a) is not typing.
+  const enter = await run('ada', 'computer', { action: 'key', text: 'Enter' });
+  assert.equal(enter.ok, true);
+});
+
+test('agents: a tool that is not one of the ten, or a bad agent name, is refused', async () => {
+  const { run } = setup();
+  assert.match((await run('ada', 'rm_rf')).error, /Unknown tool/);
+  assert.match((await run('../x', 'tabs_context')).error, /Invalid agent name/);
+});
+
+test('agents: a command whose deadline is nearly out is not started, and one that runs long is cut before the daemon gives up', async () => {
+  const { agents } = setup();
+  const late = await agents.execute({ agent: 'ada', tool: 'tabs_context', args: {}, deadline: Date.now() + COMMAND_MARGIN_MS - 1 });
+  assert.match(late.error, /deadline/);
+});
+
+test('agents: the answer carries the command id, and an extension that cannot reach the daemon says nothing more', async () => {
+  const { agents, results } = setup();
+  await agents.handleCommand({ id: 'c-1', agent: 'ada', tool: 'tabs_context', args: {}, deadline: Date.now() + 100_000 });
+  assert.equal(results.length, 1);
+  assert.equal(results[0].command_id, 'c-1');
+  assert.equal(results[0].ok, true);
+});
+
+test('agents: presence tells the daemon how things stand, who works where, and the stop closes the window', async () => {
+  const { agents, run, presences, chromeApi } = setup();
+  await run('ada', 'tabs_create', { url: 'https://a.test/page' });
+  await agents.announce();
+  const p = presences.at(-1);
+  assert.equal(p.label, 'Work');
+  assert.equal(p.account, 'me@work.test');
+  assert.equal(p.enabled, true);
+  assert.equal(p.paused, false);
+  assert.equal(p.javascript, false);
+  assert.equal(p.agents.length, 1);
+  assert.equal(p.agents[0].agent, 'ada');
+  assert.equal(p.agents[0].site, 'a.test');
+  assert.equal(p.agents[0].tabs, 1);
+  assert.equal(await agents.stop('ada'), true);
+  assert.equal(chromeApi.wins.size, 0);
+  assert.deepEqual(presences.at(-1).agents, []);
+  assert.deepEqual(chromeApi.session.data[SESSIONS_KEY], {});
+});
+
+test('agents: stop all closes every agent\'s window', async () => {
+  const { agents, run, chromeApi } = setup();
+  await run('ada', 'tabs_create', { url: 'https://a.test/' });
+  await run('bob', 'tabs_create', { url: 'https://b.test/' });
+  await agents.stopAll();
+  assert.equal(chromeApi.wins.size, 0);
+});

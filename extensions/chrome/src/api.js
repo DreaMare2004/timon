@@ -11,6 +11,9 @@
 //   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
 //   POST /api/chrome-extension/tabs/presence { mission_id, tabs: [{ tab_id, url, title }] }  (the tabs lent to a conversation)
 //   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
+//   GET  /api/chrome-extension/autonomous/stream                          (SSE: `autonomous-command` frames for the agents working in this Chrome)
+//   POST /api/chrome-extension/autonomous/presence { label, account, enabled, paused, javascript, agents: [{ agent, window_id, site, tabs, since }] }
+//   POST /api/chrome-extension/autonomous/result   { command_id, ok, error?, data? }               (answer to an `autonomous-command` frame)
 //   GET  /api/chrome-extension/voice                                       -> { tts: boolean }   (can this install read aloud?)
 //   POST /api/chrome-extension/tts            { text }                     -> audio/wav          (text <= 1000 characters)
 //   GET/POST /api/chrome-extension/watches, PATCH/DELETE …/watches/:id, POST …/watches/:id/{check,reading,ack}, GET …/watches/:id/history  (page watches)
@@ -298,6 +301,21 @@ export const deleteClip = (conn, id) => call(conn, `/clips/${encodeURIComponent(
 
 export const postPresence = (conn, body) => call(conn, '/tabs/presence', { method: 'POST', body });
 export const postResult = (conn, body) => call(conn, '/tabs/result', { method: 'POST', body });
+
+// Autonomous agents: how this Chrome stands, the commands for the agents working in it, and the answers.
+export const postAutonomousPresence = (conn, body) => call(conn, '/autonomous/presence', { method: 'POST', body });
+export const postAutonomousResult = (conn, body) => call(conn, '/autonomous/result', { method: 'POST', body });
+
+/** Follows the stream of commands until it ends. `onCommand` gets each `autonomous-command` frame, already parsed. */
+export async function streamAutonomous(conn, { onCommand, signal }) {
+  const res = await call(conn, '/autonomous/stream', { signal });
+  const decoder = new TextDecoder();
+  const parser = createSseParser((evt) => {
+    if (evt.event !== 'autonomous-command') return;
+    try { onCommand(JSON.parse(evt.data)); } catch { /* a malformed frame is dropped */ }
+  });
+  for await (const chunk of res.body) parser.push(decoder.decode(chunk, { stream: true }));
+}
 
 /** Whether the daemon can read aloud (it has a local speech service). A failure counts as no. */
 export async function voiceAvailable(conn) {
