@@ -231,6 +231,24 @@ test('messages: an unknown agent is a 404 and a malformed body a 400', async () 
   assert.equal((await call('GET', '/api/chrome-extension/stream', { bearer: token })).status, 400);
 });
 
+test('messages: a picture is refused unless it is a real PNG or JPEG of the type it announces', async () => {
+  const { token } = await authorize(robin);
+  const send = (image: unknown) => call('POST', '/api/chrome-extension/messages', { bearer: token, body: { agent: 'mascot-bot', message: 'what is this?', image } });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]).toString('base64');
+  // Not an accepted type, extra field, not base64, empty.
+  assert.equal((await send({ media_type: 'image/gif', data: png })).status, 400);
+  assert.equal((await send({ media_type: 'image/png', data: png, path: '/etc/passwd' })).status, 400);
+  assert.equal((await send({ media_type: 'image/png', data: 'not base64!' })).status, 400);
+  assert.equal((await send({ media_type: 'image/png', data: '' })).status, 400);
+  // Well-formed base64 whose bytes are not a picture, or are one of the other type.
+  const refused = await send({ media_type: 'image/png', data: Buffer.from('<svg onload=alert(1)>').toString('base64') });
+  assert.equal(refused.status, 400);
+  assert.equal((refused.json.params as { reason?: string }).reason, 'not_an_image');
+  assert.equal((await send({ media_type: 'image/jpeg', data: png })).status, 400);
+  // Anonymous and revoked callers never reach the check.
+  assert.equal((await call('POST', '/api/chrome-extension/messages', { body: { agent: 'mascot-bot', message: 'hi', image: { media_type: 'image/png', data: png } } })).status, 401);
+});
+
 test('history: a malformed or unknown conversation is refused, and an anonymous call too', async () => {
   const { token } = await authorize(robin);
   assert.equal((await call('GET', '/api/chrome-extension/history', { bearer: token })).status, 400);

@@ -9,10 +9,11 @@ const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
 
 test('manifest keeps permissions minimal and loopback-only', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'debugger', 'downloads', 'notifications', 'offscreen', 'scripting', 'sidePanel', 'storage', 'tabGroups', 'tabs']);
+  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'contextMenus', 'debugger', 'downloads', 'notifications', 'offscreen', 'scripting', 'sidePanel', 'storage', 'tabGroups', 'tabs']);
   assert.deepEqual(manifest.host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
   // Pages are read on a click only: no standing access to websites, just an optional one asked per origin.
   assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
+  // No declared content script: the selection bubble is registered per site, on the person's request (PERMISSIONS.md).
   assert.equal(manifest.content_scripts, undefined);
   assert.deepEqual(manifest.externally_connectable.matches, manifest.host_permissions);
   assert.equal(manifest.minimum_chrome_version, '116');
@@ -33,14 +34,18 @@ test('referenced files exist and locales define every message used', () => {
     for (const m of readFileSync(join(root, f), 'utf8').matchAll(/t\(`(attachFailed_)\$\{/g)) for (const r of ['forbidden', 'unknown', 'denied', 'empty', 'failed']) used.add(m[1] + r);
   }
   // Messages built from a template literal in the lend code (the approval cards, the notification, the halo).
-  for (const f of ['src/sidepanel.js', ...views, 'src/lend/controller.js']) {
-    for (const m of readFileSync(join(root, f), 'utf8').matchAll(/(?:t|getMessage)\('(\w+)'/g)) used.add(m[1]);
+  const ask = readdirSync(join(root, 'src/ask')).map((n) => `src/ask/${n}`);
+  for (const f of ['src/sidepanel.js', ...views, ...ask, 'src/selection/content.js', 'src/lend/controller.js']) {
+    for (const m of readFileSync(join(root, f), 'utf8').matchAll(/(?:\bt|getMessage|\bmsg)\('(\w+)'/g)) if (!m[1].endsWith('_')) used.add(m[1]); // 'name_' + x: the family is added below
   }
   for (const r of ['type', 'option', 'length', 'format', 'range']) used.add(`fillInvalid_${r}`);
   // Watch texts built from a code: the conditions, the frequencies, the reasons a page cannot be read, the notifications.
   for (const c of ['change', 'below', 'contains', 'not_contains']) for (const p of ['condOption_', 'watchCond_', 'watchNotif_']) used.add(p + c);
   for (const m of [15, 30, 60, 180, 360, 720, 1440]) used.add(`interval_${m}`);
   for (const r of ['blocked_destination', 'login_required', 'http_error', 'not_html', 'too_large', 'fetch_failed', 'element_not_found', 'selector_unsupported', 'generic']) used.add(`watchErr_${r}`);
+  // Built from a template literal or a name in a loop: the quick instructions, the context kinds.
+  for (const a of ['explain', 'summarize', 'translate', 'reply']) { used.add(`quick_${a}`); used.add(`quickLabel_${a}`); }
+  for (const k of ['selection', 'link', 'image', 'zone']) used.add(`askContext_${k}`);
   for (const r of ['thinking', 'writing', 'working', 'acting', 'waiting', 'done', 'error']) used.add(`phase_${r}`);
   for (const r of ['site', 'oauth', 'sensitiveField', 'closedContext', 'download']) used.add(`approve_${r}`);
   // The history sheet builds its message keys from a step kind, an undo reason or a result.

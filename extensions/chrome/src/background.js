@@ -3,6 +3,9 @@ import { saveConnection, clearConnection, loadConnection } from './config.js';
 import * as api from './api.js';
 import { t } from './i18n.js';
 import { runWatchTick } from './watch/runner.js';
+import { registerAsk } from './ask/index.js';
+
+registerAsk();
 
 // Clicking the toolbar icon opens the side panel.
 chrome.runtime.onInstalled.addListener(() => {

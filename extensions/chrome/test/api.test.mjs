@@ -188,3 +188,14 @@ test('listConversations sends an optional agent and limit', async () => {
   assert.ok(urls[0].endsWith('/conversations'));
   assert.ok(urls[1].endsWith('/conversations?agent=ada&limit=1'));
 });
+
+test('messages: a captured zone travels as `image`, and only when there is one', async () => {
+  const bodies = [];
+  const fake = async (u, init) => { bodies.push(JSON.parse(init.body)); return new Response('{"mission_id":"m1","spawned":true}'); };
+  await withFetch(fake, async () => {
+    await sendMessage(conn, { agent: 'ada', text: 'what is this?', image: { media_type: 'image/png', data: 'iVBORw0KGgo=' } });
+    await sendMessage(conn, { agent: 'ada', text: 'hello' });
+  });
+  assert.deepEqual(bodies[0].image, { media_type: 'image/png', data: 'iVBORw0KGgo=' });
+  assert.equal('image' in bodies[1], false);
+});

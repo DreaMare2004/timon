@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError } from '../../api-error.js';
-import { canonicalAgentName, listAgents, spawnAgent, teamVisibleAgents, BackendExhaustedError } from '../../agent.js';
+import { canonicalAgentName, listAgents, loadConfig, spawnAgent, teamVisibleAgents, BackendExhaustedError } from '../../agent.js';
 import { extensionGrant } from '../../chrome-extension/auth.js';
 import { daemonReachableUrl } from '../../chrome-extension/daemon-url.js';
 import { CHROME_ORIGIN } from '../../chrome-extension/origin.js';
@@ -28,7 +28,10 @@ import {
   announce, complete, dispatch, endTokenLeases, isTabAction, listLent, subscribe, TabLeaseError, COMMAND_TIMEOUT_MS,
 } from '../../chrome-extension/tab-lease.js';
 import { SPEECH_MAX_CHARS, SynthesisError, type Synthesizer } from '../../chrome-extension/voice.js';
-import { composePrompt } from '../../prompt-presentation.js';
+import { checkImage, imageSchema, prepareImage, type PreparedImage } from '../../chrome-extension/image-attachment.js';
+import { backendCapabilities } from '../../backends/capabilities.js';
+import { defaultBackendName } from '../../backends/index.js';
+import { composePrompt, type PromptPresentation } from '../../prompt-presentation.js';
 import { listProjects, readMeta, autoColorFor } from '../../projects.js';
 import { sseHandler } from '../../sse.js';
 import { dbApi } from '../../db.js';
@@ -54,6 +57,8 @@ const MessageBody = z.object({
   mission_id: z.string().uuid().optional(),
   message: z.string().max(MESSAGE_MAX).refine((text) => text.trim() !== '', 'message is empty'),
   page_context: pageContextsSchema.optional(),
+  /** The zone of the page the person drew (the lasso): one picture, PNG or JPEG. */
+  image: imageSchema.optional(),
 }).strict();
 /** `agent` absent: the person's recent conversations across every agent they see. */
 const ConversationsQuery = z.object({ agent: AgentName.optional(), limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
@@ -260,16 +265,32 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
       return;
     }
     // What the agent reads (the person's words, then the page as fenced, untrusted data) and what the thread draws.
+    const image = body.data.image ? checkImage(body.data.image) : null;
+    if (image && !image.ok) {
+      const status = image.reason === 'too_large' ? 413 : 400;
+      res.status(status).json(apiError('image_refused', `The picture is refused: ${image.reason.replace(/_/g, ' ')}.`, { reason: image.reason }));
+      return;
+    }
     const composed = composeExtensionInput(message, page);
     const bounded = composed.pages.length ? composed.pages : null;
-    // The guidance is an instruction part: sent to the agent, not drawn in the thread.
-    const input = withChromeTurnGuidance(composed.input);
-    const prompt = composePrompt([
-      { kind: 'text', text: message },
-      ...(bounded ? [{ kind: 'instruction' as const, text: `\n\n${formatPageContexts(bounded)}` }] : []),
-      { kind: 'instruction' as const, text: input.slice(composed.input.length) },
-    ]);
-    const shown = { text: input, presentation: prompt.presentation };
+    // What this turn is, once the mission (so the backend, so what it can read) is known. The picture goes inline
+    // and, for a backend that reads Timon's disk, as a file too; its mention is an instruction part, like the page.
+    const turnFor = (missionId: string, backend: string): { input: string; shown: { text: string; presentation: PromptPresentation }; images?: PreparedImage['inline'] } => {
+      const picture = image?.ok ? prepareImage(missionId, body.data.image!, image.bytes, backendCapabilities(backend).attachments) : null;
+      // The guidance is an instruction part: sent to the agent, not drawn in the thread.
+      const input = withChromeTurnGuidance(picture ? `${composed.input}${picture.part.text}` : composed.input);
+      const prompt = composePrompt([
+        { kind: 'text', text: message },
+        ...(bounded ? [{ kind: 'instruction' as const, text: `\n\n${formatPageContexts(bounded)}` }] : []),
+        ...(picture ? [picture.part] : []),
+        { kind: 'instruction' as const, text: input.slice(composed.input.length + (picture?.part.text.length ?? 0)) },
+      ]);
+      return { input, shown: { text: input, presentation: prompt.presentation }, images: picture?.inline };
+    };
+    const backendOf = (name: string, override?: string | null): string => {
+      try { return override ?? loadConfig(name).backend ?? defaultBackendName(); } catch { return override ?? defaultBackendName(); }
+    };
+    const attached = bounded !== null || image !== null;
 
     if (body.data.mission_id) {
       const mission = scopedDb(viewerFromRequest(req)).getMission(body.data.mission_id);
@@ -281,13 +302,14 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
         res.status(400).json(apiError('mission_agent_mismatch', 'This conversation belongs to another agent.'));
         return;
       }
-      const outcome = await sendMissionTurn(mission, { input }, CHROME_ORIGIN, shown);
+      const turn = turnFor(mission.id, backendOf(agent, mission.backend_override));
+      const outcome = await sendMissionTurn(mission, { input: turn.input, images: turn.images }, CHROME_ORIGIN, turn.shown);
       if (outcome.status >= 300) {
         res.status(outcome.status).json(outcome.body);
         return;
       }
       dbApi.markMissionUserEngaged(mission.id);
-      res.status(200).json({ mission_id: mission.id, spawned: false, page_attached: bounded !== null, pages_attached: bounded?.length ?? 0, page_truncated: bounded?.some((p) => p.truncated) ?? false });
+      res.status(200).json({ mission_id: mission.id, spawned: false, page_attached: attached, pages_attached: bounded?.length ?? 0, page_truncated: bounded?.some((p) => p.truncated) ?? false });
       return;
     }
 
@@ -296,9 +318,10 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
       return;
     }
     const missionId = randomUUID();
+    const first = turnFor(missionId, backendOf(agent));
     try {
-      await spawnAgent(agent, input, undefined, {
-        missionId, ownerUserId: extensionGrant(req)!.user.id, origin: CHROME_ORIGIN, presentation: prompt.presentation,
+      await spawnAgent(agent, first.input, undefined, {
+        missionId, ownerUserId: extensionGrant(req)!.user.id, origin: CHROME_ORIGIN, presentation: first.shown.presentation, images: first.images,
         missionLabel: message.trim().slice(0, 200), explicitResume: null,
       });
     } catch (err) {
@@ -309,7 +332,7 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
       res.status(500).json(apiError('conversation_start_failed', (err as Error).message, { detail: (err as Error).message }));
       return;
     }
-    res.status(201).json({ mission_id: missionId, spawned: true, page_attached: bounded !== null, pages_attached: bounded?.length ?? 0, page_truncated: bounded?.some((p) => p.truncated) ?? false });
+    res.status(201).json({ mission_id: missionId, spawned: true, page_attached: attached, pages_attached: bounded?.length ?? 0, page_truncated: bounded?.some((p) => p.truncated) ?? false });
   });
 
   // The mechanism the app already uses (`sse.ts`), narrowed to ONE conversation: the global stream

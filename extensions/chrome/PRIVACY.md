@@ -43,4 +43,12 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   and sent to your local daemon. The daemon keeps a 300-character excerpt of each reading, never the page. For a watch read
   by Timon, the daemon itself fetches the public page, without your cookies.
 
-The extension has no content script and no standing access to websites.
+- Only when you use the right-click menu: "Ask Timon" shares the text you selected (or the link or image
+  address you pointed at) and the page's address and title; "Capture an area" shares a picture of the zone you
+  drew, taken from the visible tab. Nothing is sent until you pick an instruction.
+- Only on a site where you turned on the selection bubble (Settings, then "Show Timon's bubble"; Chrome asks you
+  for that site): the text you select there, when you press a button of the bubble. Password and payment fields
+  are never read, and other text fields only if you switch on "Also in text fields".
+
+The extension declares no content script and has no standing access to websites (a site you allow for a watch is read by your own Chrome, on that request only). The selection bubble is a
+script registered for one site at a time, at your request; turning it off removes it and gives the access back.

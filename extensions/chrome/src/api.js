@@ -4,7 +4,7 @@
 //   GET  /api/chrome-extension/agents                                      -> { agents: [{ name, project, role, emoji, color, icon_url }] }
 //   GET  /api/chrome-extension/conversations?agent=<name>&limit=  (agent optional)               -> { conversations: [{ id, agent, title, preview, … }] }
 //   GET  /api/chrome-extension/history?mission=<id>                        -> { messages: [{ role, text, page_attached? }] }
-//   POST /api/chrome-extension/messages       { agent, message, mission_id?, page_context? } -> { mission_id, spawned, page_attached, page_truncated }
+//   POST /api/chrome-extension/messages       { agent, message, mission_id?, page_context?, image? } -> { mission_id, spawned, page_attached, page_truncated }
 //   GET  /api/chrome-extension/stream?mission=<id>   (the app's SSE, narrowed to one conversation)
 //   POST /api/chrome-extension/tabs/presence { mission_id, tabs: [{ tab_id, url, title }] }  (the tabs lent to a conversation)
 //   POST /api/chrome-extension/tabs/result   { command_id, ok, error?, data? }               (answer to a `client-browser-command` frame)
@@ -141,10 +141,12 @@ export async function getHistory(conn, mission) {
 }
 
 /** Resolves to { mission, pageTruncated }. `conversation` absent starts a new one. */
-export async function sendMessage(conn, { agent, text, conversation, pageContext }) {
+export async function sendMessage(conn, { agent, text, conversation, pageContext, image }) {
   const body = { agent, message: text };
   if (conversation) body.mission_id = conversation;
   if (pageContext) body.page_context = pageContext;
+  // The zone the person drew: { media_type: 'image/png' | 'image/jpeg', data: base64 }.
+  if (image) body.image = image;
   const sent = await (await call(conn, '/messages', { method: 'POST', body })).json();
   if (typeof sent?.mission_id !== 'string') throw new ApiError('http', 200);
   return { mission: sent.mission_id, pageTruncated: sent.page_truncated === true };

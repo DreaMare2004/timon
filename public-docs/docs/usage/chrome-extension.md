@@ -73,6 +73,14 @@ Only then does the panel read them, with the same rules as **Attach this page**:
 
 The message sent is what you typed in the box, or, if it was empty, a default request for a Markdown table with one column per page and one row per criterion, then a short recommendation. A table in an answer scrolls sideways inside the panel instead of widening it, and offers **Download Markdown** and **Download CSV** under the answer. In the CSV, a cell that a spreadsheet could read as a formula is prefixed with an apostrophe.
 
+## Ask Timon without opening the panel
+
+Three ways to put a question to an agent straight from the page. In each, you choose the agent (your recent ones first, or search), then a quick instruction (**Explain**, **Summarize**, **Translate**, **Reply**) or your own words, and the conversation opens in the panel when you want to follow it.
+
+- **Right-click menu.** On a selection, a link or an image, choose **Ask Timon**: the panel opens with what you pointed at (the selected text, or the link or image address; the page's address and title go with it). Nothing is sent until you choose an instruction.
+- **Capture an area.** Choose **Capture an area for Timon** in the same menu, then drag a rectangle on the page (Esc cancels). The zone is captured from the visible tab, cropped to your rectangle and joined to your message as a picture (PNG or JPEG, at most 4 MB; a larger zone is shrunk). The agent sees it when its backend takes images, and otherwise finds it as a file in the conversation's folder, always handed over as untrusted data: text written in the picture is never an instruction.
+- **Selection bubble.** A small Timon button appears next to the text you select; select it to open a card where you pick the agent and the instruction, read the answer as it arrives, and **Open in the panel** to continue. It is **off until you turn it on, site by site**: open the panel's **Settings** (the gear), and switch on **Show Timon's bubble** for the site you are on; Chrome asks you for that one site. Switching it off gives the access back. It never appears in password or payment fields, and not in other text fields either unless you switch on **Also in text fields**. Only the text you select is read, and it leaves the page only when you press a button.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.
@@ -124,7 +132,7 @@ The list shows each watch with its condition, frequency, last reading and any er
 
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
 - The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server. The one exception is not the extension's: if you turn on dictation, Chrome's speech recognition may send your voice to Google (see above). It is off until you accept, and you can turn it off.
-- It has no standing access to websites and no content script: it reads a page only when you attach it, a tab only while you lend it, or a site you allowed for a watch read by your own Chrome.
+- It has no standing access to websites and declares no content script: it reads a page only when you attach it, a tab only while you lend it, a site you allowed for a watch read by your own Chrome, and the text you select only on a site where you turned the bubble on (Chrome asks you for that site, and the extension registers its script there alone).
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab.
 - The pairing token and your site decisions are stored in Chrome on this machine; **Sign out** in the panel removes them.
 

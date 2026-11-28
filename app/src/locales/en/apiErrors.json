@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "image_refused": "The picture was refused ({reason}).",
     "mission_fence_refused": "Timon refused to start this mission: the mission isolation is set to required, and this machine cannot fence it. Change the mode in the Security settings, or fix what the diagnostic reports.",
     "mission_fence_blocked": "Timon did not start this mission: the mission fence ({mechanism}) does not let it {access, select, read {read} other {write to}} {path}, which its CLI needs. See Mission isolation in the Security settings.",
     "extra_dir_refused": "Timon cannot open {path} to an agent: the folder is missing, too wide (a whole home folder or disk), or holds the Timon home or credentials.",
