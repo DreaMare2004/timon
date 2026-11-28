@@ -27,6 +27,13 @@
 #            relays releases/latest/download/<list>: the lists go public with
 #            the installers they name, with no commit and no pull request.
 #            Last, it checks that the latest release serves them.
+#   site     compares the one-line installers the site serves
+#            (timon-ai.com/install.sh and install.ps1) byte for byte with
+#            scripts/ of the published commit. The site is another repository,
+#            deployed by hand: nothing else notices when it serves older
+#            scripts. No key, no token; its own job, so that once the site is
+#            redeployed "Re-run failed jobs" runs it alone, with no new
+#            approval and nothing published twice.
 #
 # What reaches what:
 #   - no step gets a secret it does not use, through `env:` on that step only;
@@ -335,3 +342,54 @@ jobs:
             [ -n "$served" ] || { echo "::error::the latest release does not serve the $name of v$VERSION"; exit 1; }
           done
           echo "The latest release is v$VERSION and serves both signed lists"
+
+  # After the publication, apart from it: a stale site leaves the release
+  # published (its installers and lists are right) and this job red, with the
+  # sizes and digests the site should serve on the run's summary page.
+  site:
+    name: check the site's install scripts
+    needs: [check, publish]
+    if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # The scripts to compare, as the published tag holds them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          path: src
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ needs.check.outputs.node }}
+          package-manager-cache: false
+
+      # Exit 1: the site serves other bytes, or nothing, and waiting will not
+      # change it. Exit 2: the site did not answer; tried again for two minutes
+      # before giving up.
+      - name: Compare the site's install scripts with the published commit
+        working-directory: src
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            status=0
+            node scripts/release/check-site-install-scripts.mjs --ref "$SHA" --annotate > "$RUNNER_TEMP/site-check.txt" || status=$?
+            [ "$status" -eq 2 ] || break
+            echo "Attempt $attempt: the site did not answer"
+            [ "$attempt" -eq 6 ] || sleep 20
+          done
+          cat "$RUNNER_TEMP/site-check.txt"
+          if [ "$status" -eq 1 ]; then
+            echo "::error title=Site install scripts::v$VERSION is published, but the site serves other install scripts: redeploy the site, then re-run this job"
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Site install scripts::v$VERSION is published, but the site could not be checked: re-run this job"
+            exit "$status"
+          fi
+          echo "The site serves the install scripts of v$VERSION"
