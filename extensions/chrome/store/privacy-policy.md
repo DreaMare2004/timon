@@ -1,7 +1,7 @@
 # Privacy policy: Timon for Chrome
 
 The store asks for a public address for this text. Maintainers publish it at the documentation site
-(`public-docs/docs/usage/chrome-extension.md`, section "Privacy") and give that address in the dashboard.
+(`public-docs/docs/usage/chrome-extension.md`, section "Security and privacy") and give that address in the dashboard.
 
 The full, maintained statement is [`../PRIVACY.md`](../PRIVACY.md). In short:
 

@@ -21,7 +21,7 @@ test('the short descriptions fit the store limit and the detailed ones exist in 
     const text = read(file);
     const short = /\n    (.+)\n/.exec(text)?.[1] ?? '';
     assert.ok(short.length > 20 && short.length <= 132, `${file}: short description is ${short.length} characters`);
-    assert.match(text, /Detailed description|Description détaillée/);
+    assert.match(text, /Detailed description|Description d\u00e9taill\u00e9e/);
   }
 });
 

@@ -1,3 +1,4 @@
+<!-- french-ok-file: the French listing of the Chrome Web Store -->
 # Fiche Chrome Web Store : français
 
 Nom : Timon pour Chrome

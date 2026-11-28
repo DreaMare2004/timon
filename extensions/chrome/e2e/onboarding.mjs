@@ -86,7 +86,7 @@ const cdp = { A: `http://127.0.0.1:${portA}`, B: `http://127.0.0.1:${portB}` };
 const marker = { A: join(tools, "installed-a"), B: join(tools, "installed-b") };
 const flags = [
   `--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
-  "--no-first-run", "--no-default-browser-check", "--headless=new", ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
+  "--no-first-run", "--no-default-browser-check", "--lang=en-US", "--headless=new", ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
 ];
 // The daemon starts browsers through this launcher. Each browser gets its own debugging port, and loads the extension only once
 // its "installed" marker exists: that is how "the person added the extension" is simulated.
