@@ -20,10 +20,11 @@ Shows the conversation beside the page. Without it there is no interface.
 Keeps the pairing token and the site decisions ("always" / "refuse" per origin) on this machine. Nothing leaves it. The rules of the suggested actions you write yourself go in `chrome.storage.sync`, so Chrome carries them to your other signed-in browsers.
 
 ## `activeTab`
-Reads the page the person is on when they click "Attach this page" or the toolbar icon, and only then.
+Reads the page the person is on when they click "Attach this page" or the toolbar icon, and only then. It is also what lets "Annotate" take the picture of the annotated tab (`tabs.captureVisibleTab`), once, when the person sends; without it the points are sent with no picture.
 
 ## `scripting`
 Runs the one function that reads the visible text of the attached page (`src/page.js`) on that click, and the one that reads, fills and restores the form of the page for "Fill with Timon" (`src/formfill/tool.js`, on a click too; it never submits a form and never reads or fills password, payment, one-time-code or identity fields). The only exception to "on a click" is a light check, while the panel is open, of whether the active tab has a form (it reads nothing but a count), and only on a tab the extension can already reach. It also reads the text of each tab the person ticked, on the click on "Compare". It also runs the one function of `src/watch/page-script.js`: it detects the prices of the open page, lets the person point at an element with the mouse, and reads the watched text of a page watch that only this Chrome can read.
+It also runs the layer of "Annotate" (`src/annotate/page-tool.js`), on a click on "Annotate this page": a canvas over the page in a closed shadow root, where the person pins comments and draws. It records, for each mark, the selector, tag, visible text (never a field's value) and box of the element, sends nothing by itself, and is removed when the person leaves the view, sends, or closes the panel (the service worker removes it if the panel closes).
 It also runs the overlay on which the person draws the zone to capture (`src/ask/lasso.js`), on a click of the context menu.
 
 It also registers the selection bubble (`src/selection/`). That is a content script, but not a declared one: a

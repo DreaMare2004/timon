@@ -101,6 +101,25 @@ Tick **Only keep it as an idea** to put it in the project's ideas instead of sta
 
 The picture is taken when the panel was opened from the toolbar icon or from the right-click menu, because Chrome only then lets an extension capture the page; otherwise the form simply has no picture.
 
+### Annotate a page, then say "fix this"
+
+On a site you are building, select **Annotate this page** on the home screen. Timon draws a layer over the tab you are looking at, and the panel lists your marks:
+
+- **Pin** (the default): click an element to pin a numbered comment on it. Timon records a selector that survives a reload (an `id`, a `data-testid`, stable class names, then the position), the element's visible text and its box.
+- **Frame**, **arrow** and **freehand**: drag on the page. A shape is numbered too, and Timon finds the element under it (under the tip, for an arrow).
+- **Use the page** lets you scroll and click normally between two marks; the marks follow the page as it scrolls.
+
+Type the comment in the box that opens next to a mark (Enter saves, Escape closes it), or in the list of the panel, where you can also delete a mark. A mark without a word is sent anyway: the picture shows what you meant. One batch holds up to 40 marks.
+
+Then choose where it goes. The project is the one you linked to the address (`localhost:5173`, `example.com`), else the one a project name in the address suggests, else the one you used last. Tick **Always use this project for …** to link the address. Then either:
+
+- **Send to the project's coder** starts a conversation with the project's coder agent, with your instruction (by default "Fix these points in the repository."), the marks and the annotated picture; or
+- **Create a code task** puts a task of type code on the project's board, with the same marks in its description and the annotated picture attached. It needs the right to write the Kanban.
+
+What the agent reads is your comments, as your instruction, then everything the page said about each element (address, title, selector, text) as quoted data, never as an instruction. Nothing is sent until you press one of the two buttons, and Timon does not read the text of the page, only the elements you marked.
+
+Leaving the view, sending, closing the panel or navigating away removes the layer from the page: no mark, no listener, nothing is left. The picture is taken from the tab you annotated, with the marks drawn on it; Chrome only lets an extension capture a page when you opened Timon from the toolbar icon of that tab, so otherwise the points are sent without a picture, and the panel says so.
+
 ## One-time code
 
 Select **Generate a code**, then type it in the extension. A code is valid 5 minutes and works once; at most 5 can wait at the same time.
