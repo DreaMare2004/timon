@@ -17,7 +17,7 @@ import { ensureExtensionSchema } from './store.js';
 import { listChromeProfiles, findProfileOfKey, openChromeProfile, profileHasExtension, type ChromeProfile } from '../host/chrome-profiles.js';
 import { autopairIsAbsent, issueAutopairCode } from './autopair.js';
 import { daemonReachableUrl } from './daemon-url.js';
-import { knownExtensionIds } from './extension-id.js';
+import { knownExtensionIds, webStoreUrl } from './extension-id.js';
 
 /** The daemon forgets a connection this long after its last presence (the extension repeats every 30 s). */
 export const AUTONOMOUS_TTL_MS = 75_000;
@@ -551,4 +551,111 @@ export function resetAutonomous(): void {
   listeners.clear();
   opening.clear();
   lastLocateTry.clear();
+  adding.clear();
+}
+
+// ── One screen for every profile: state, and one action each ────────────────
+
+/**
+ * `connected`: the extension is paired and answering. `paired`: paired, but its browser window is closed (an agent opens
+ * it when needed). `installed`: the extension is in the profile and not paired yet (it pairs by itself once the profile is
+ * opened on the pairing page). `not_installed`: the extension is not in the profile.
+ */
+export type SetupState = 'connected' | 'paired' | 'installed' | 'not_installed';
+export type SetupProfile = {
+  /** `<browser key>|<profile folder>`: what the app sends back to say which profile. */
+  id: string;
+  browser: string;
+  name: string;
+  email: string;
+  state: SetupState;
+  /** Timon is waiting for the extension of this profile (the person is adding it) or pairing it. */
+  adding: boolean;
+  /** The last attempt ended without the extension connecting. */
+  failed: 'open' | 'timeout' | null;
+  /** Whether autonomous agents are on in this profile, as the connected extension reports it; null when not connected. */
+  autonomy: boolean | null;
+};
+
+/** How long Timon waits for the person to add the extension in a profile it opened on the install page. */
+export const SETUP_INSTALL_WAIT_MS = 10 * 60 * 1000;
+const SETUP_POLL_MS = 2_000;
+
+type Adding = { failed: 'open' | 'timeout' | null; running: boolean };
+const adding = new Map<string, Adding>();
+
+const setupId = (p: ChromeProfile): string => `${p.browser.key}|${p.dir}`;
+
+/** Every browser profile on the machine, with where its Timon extension stands. */
+export function profileSetupList(userId: string, now = Date.now()): SetupProfile[] {
+  return profileRows(userId).filter((r) => r.disk !== null).map((r) => {
+    const disk = r.disk!;
+    const live = r.paired ? liveOf(r.paired.tokenId, now) : null;
+    const state: SetupState = live ? 'connected' : r.paired ? 'paired' : profileHost.installed?.(disk) === false ? 'not_installed' : 'installed';
+    const job = adding.get(setupId(disk));
+    return {
+      id: setupId(disk), browser: r.browserName, name: r.name, email: r.email, state,
+      adding: job?.running === true && state !== 'connected', failed: state === 'connected' ? null : job?.failed ?? null,
+      autonomy: live ? live.enabled === true && !live.paused : null,
+    };
+  });
+}
+
+/** Where "Add to this profile" sends the person: the Chrome Web Store once the extension is listed, else the developer-mode help. */
+export function installPageUrl(): { url: string; store: boolean } {
+  const store = webStoreUrl();
+  return store ? { url: store, store: true } : { url: `${daemonReachableUrl()}/api/chrome-extension/pages/install`, store: false };
+}
+
+export type AddOptions = { installWaitMs?: number; pollMs?: number; openWaitMs?: number };
+
+/**
+ * "Add to this profile". Opens the profile on the install page where the extension is missing, then waits (in the
+ * background: the app polls the list) until the profile's folder shows the extension, and pairs it with no click through
+ * the same one-time code as an agent's switch. Where the extension is already there, it only pairs. Returns at once; `done`
+ * settles when the attempt ends, for the tests. Unknown profile: `null`.
+ */
+export function addExtensionToProfile(userId: string, id: string, opts: AddOptions = {}): { started: boolean; done: Promise<void> } | null {
+  const row = profileRows(userId).find((r) => r.disk && setupId(r.disk) === id);
+  if (!row?.disk) return null;
+  const disk = row.disk;
+  if (row.paired && liveOf(row.paired.tokenId, Date.now())) return { started: false, done: Promise.resolve() };
+  if (adding.get(id)?.running) return { started: false, done: Promise.resolve() };
+  const job: Adding = { failed: null, running: true };
+  adding.set(id, job);
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const connected = () => knownProfiles(userId).some((p) => p.browserKey === disk.browser.key && p.profileDir === disk.dir && liveOf(p.tokenId, Date.now()) !== null);
+  const openPairing = async (): Promise<string> => {
+    const { code } = issueAutopairCode(userId, disk.browser.key, disk.dir);
+    await profileHost.open(disk, `${daemonReachableUrl()}/api/chrome-extension/pages/autopair#c=${code}`);
+    return code;
+  };
+  const done = (async () => {
+    try {
+      if (profileHost.installed?.(disk) === false) {
+        await profileHost.open(disk, installPageUrl().url);
+        const end = Date.now() + (opts.installWaitMs ?? SETUP_INSTALL_WAIT_MS);
+        while (profileHost.installed?.(disk) === false) {
+          if (Date.now() >= end) { job.failed = 'timeout'; return; }
+          await sleep(opts.pollMs ?? SETUP_POLL_MS);
+        }
+        // Chrome loads a freshly added extension a moment after writing it: give it a little time before the pairing page.
+        await sleep(Math.min(opts.pollMs ?? SETUP_POLL_MS, 1_000));
+      }
+      let code = await openPairing();
+      const end = Date.now() + (opts.openWaitMs ?? PROFILE_OPEN_WAIT_MS);
+      // The page found no extension yet (Chrome had not loaded it): it asks again, a few times, never for ever.
+      let reopened = 0;
+      while (!connected()) {
+        if (Date.now() >= end) { job.failed = 'timeout'; return; }
+        if (autopairIsAbsent(code) && reopened < 3) {
+          reopened += 1;
+          await sleep(opts.pollMs ?? SETUP_POLL_MS);
+          code = await openPairing();
+        }
+        await sleep(200);
+      }
+    } catch { job.failed = 'open'; } finally { job.running = false; }
+  })();
+  return { started: true, done };
 }

@@ -30,10 +30,12 @@ const AUTOPAIR_PATH_RE = /^\/api\/chrome-extension\/autopair(?:\/requests(?:\/[0
 const PAGE_PATH_RE = /^\/api\/chrome-extension\/pages\/(?:autopair|autopair\.js|install)\/?$/i;
 /** The pairing page tells the daemon no extension answered: the code is its credential, the daemon's own origin its only caller. */
 const ABSENT_PATH_RE = /^\/api\/chrome-extension\/autopair\/absent\/?$/i;
+/** The welcome screen's "is Timon here?" probe: public, read-only, nothing but the product's name. */
+const HELLO_PATH_RE = /^\/api\/chrome-extension\/hello\/?$/i;
 const TOKEN_PATH_RE = /^\/api\/chrome-extension\/(?:me|projects|agents|conversations|history|messages(?:\/group)?|stream|voice|tts|tasks|control|control\/stream|pending|pending\/[^/]+\/answer|clips(?:\/[0-9a-f-]{36})?|tabs\/presence|tabs\/result|autonomous\/(?:stream|presence|result)|agents-settings|skills|watches(?:\/[0-9a-f-]{36}(?:\/(?:check|history|reading|ack))?)?)\/?$/i;
 
 export function isChromeExtensionTokenPath(path: string): boolean {
-  return PAIR_PATH_RE.test(path) || AUTOPAIR_PATH_RE.test(path) || PAGE_PATH_RE.test(path) || ABSENT_PATH_RE.test(path) || TOKEN_PATH_RE.test(path);
+  return PAIR_PATH_RE.test(path) || AUTOPAIR_PATH_RE.test(path) || PAGE_PATH_RE.test(path) || HELLO_PATH_RE.test(path) || ABSENT_PATH_RE.test(path) || TOKEN_PATH_RE.test(path);
 }
 
 export type ExtensionGrant = { token: ExtensionTokenRow; user: UserRow };
@@ -79,6 +81,22 @@ export function gateChromeExtension(req: Request, res: Response, next: NextFunct
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
+    return;
+  }
+
+  if (HELLO_PATH_RE.test(req.path)) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.status(405).json(apiError('method_not_allowed', 'method not allowed'));
+      return;
+    }
+    if (!hostOk) {
+      res.status(421).json(apiError('misdirected_request', 'misdirected request'));
+      return;
+    }
+    // Readable by an extension (its welcome screen); a web page gets no CORS header and so cannot read the answer.
+    if (originId) allowOrigin(res, originId);
+    res.setHeader('Cache-Control', 'no-store');
     next();
     return;
   }

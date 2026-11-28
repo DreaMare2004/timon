@@ -297,3 +297,93 @@ test('connect profiles opens each unpaired profile on the pairing page', async (
   assert.equal((res.json.opened as string[]).length, 2);
   assert.ok(opened.every((o) => /pages\/autopair#c=/.test(o.url ?? '')));
 });
+
+// ── The one screen: states, "add to this profile", the single autonomy switch ──
+
+test('profiles, add and autonomy: anonymous, agents and extension tokens are refused', async () => {
+  const { token } = await authorize();
+  for (const [method, path, body] of [
+    ['GET', '/api/chrome-extension/profiles', undefined], ['POST', '/api/chrome-extension/profiles/add', { id: 'chrome|Default' }],
+    ['GET', '/api/chrome-extension/autonomy', undefined], ['PUT', '/api/chrome-extension/autonomy', { enabled: true, consent: true }],
+  ] as const) {
+    assert.equal((await call(method, path, { body })).status, 401, `${method} ${path} anonymous`);
+    assert.equal((await call(method, path, { bearer: agentToken, body })).status, 403, `${path} agent: it never switches its own access on`);
+    assert.equal((await call(method, path, { bearer: token, origin: EXT_ORIGIN, body })).status, 401, `${path} extension token`);
+  }
+  db.prepare('DELETE FROM chrome_shared_agent_settings').run();
+  assert.equal((await call('GET', '/api/chrome-extension/autonomy', { cookie: robin })).json.enabled, false, 'off by default');
+});
+
+test('hello: anonymous, says only what Timon is', async () => {
+  const res = await call('GET', '/api/chrome-extension/hello');
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.json, { product: 'timon', pairing: true });
+  assert.equal(res.res.headers.get('access-control-allow-origin'), null, 'a web page cannot read it');
+  assert.equal((await call('GET', '/api/chrome-extension/hello', { origin: EXT_ORIGIN })).res.headers.get('access-control-allow-origin'), EXT_ORIGIN);
+  assert.equal((await call('POST', '/api/chrome-extension/hello', { body: {} })).status, 405);
+});
+
+test('autonomy: switching on needs the explicit consent once, writes the shared settings every profile reads, off needs none', async () => {
+  db.prepare('DELETE FROM chrome_autonomy_consent').run();
+  db.prepare('DELETE FROM chrome_shared_agent_settings').run();
+  assert.equal((await call('PUT', '/api/chrome-extension/autonomy', { cookie: robin, body: { enabled: true } })).status, 400, 'no consent');
+  assert.equal((await call('PUT', '/api/chrome-extension/autonomy', { cookie: robin, body: { enabled: true, consent: false } })).status, 400);
+  assert.equal((await call('PUT', '/api/chrome-extension/autonomy', { cookie: robin, body: { enabled: true, extra: 1 } })).status, 400, 'strict body');
+  assert.equal((await call('GET', '/api/chrome-extension/autonomy', { cookie: robin })).json.enabled, false, 'a refusal changes nothing');
+  const on = await call('PUT', '/api/chrome-extension/autonomy', { cookie: robin, body: { enabled: true, consent: true } });
+  assert.equal(on.status, 200);
+  assert.equal(on.json.enabled, true);
+  assert.equal(typeof on.json.consented_at, 'number');
+  const { token } = await authorize();
+  const shared = await call('GET', '/api/chrome-extension/agents-settings', { bearer: token, origin: EXT_ORIGIN });
+  assert.equal((shared.json.settings as { enabled: boolean }).enabled, true, 'the extensions of every profile read it');
+  // Off, then on again: the consent was given once.
+  assert.equal((await call('PUT', '/api/chrome-extension/autonomy', { cookie: robin, body: { enabled: false } })).json.enabled, false);
+  assert.equal((await call('PUT', '/api/chrome-extension/autonomy', { cookie: robin, body: { enabled: true } })).status, 200);
+  await call('PUT', '/api/chrome-extension/autonomy', { cookie: robin, body: { enabled: false } });
+});
+
+test('profiles: states per profile, and "add" installs then pairs without a click', async () => {
+  auto.resetAutonomous();
+  forgetProfiles();
+  let installed = false;
+  const pages: string[] = [];
+  const settleLater = (url: string | undefined) => {
+    const code = String(url).split('#c=')[1]!;
+    setTimeout(() => {
+      const out = pair.redeemAutopairCode(code, TIMON_EXTENSION_ID, 'Work', KEY_WORK, () => ({ browserKey: 'chrome', profileDir: 'Profile 2' }));
+      if (!out.ok) return;
+      auto.rememberPairedProfile(out.row.id, out.browserKey, out.profileDir, KEY_WORK, 'Work');
+      auto.subscribeConnection(out.row.id, () => {});
+      auto.announceConnection(out.row.id, user.id, { label: 'Work', account: null, enabled: true, paused: false, javascript: false, agents: [] });
+    }, 20);
+  };
+  auto.setProfileHost({
+    list: () => DISK, find: () => DISK[1]!, installed: (p) => p.dir === 'Default' || installed,
+    open: async (p, url) => { pages.push(`${p.dir} ${url}`); if (/pages\/autopair#c=/.test(String(url))) settleLater(url); },
+  });
+  const states = async () => ((await call('GET', '/api/chrome-extension/profiles', { cookie: robin })).json.profiles as Array<{ id: string; state: string; adding: boolean }>);
+  let list = await states();
+  assert.deepEqual(list.map((p) => [p.id, p.state]), [['chrome|Default', 'installed'], ['chrome|Profile 2', 'not_installed']]);
+  assert.equal((await call('GET', '/api/chrome-extension/profiles', { cookie: robin })).json.install && true, true);
+
+  assert.equal((await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: 'chrome|Nowhere' } })).status, 404);
+  assert.equal((await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: '../../x|y' } })).status, 400);
+  const added = await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: 'chrome|Profile 2' } });
+  assert.equal(added.status, 202);
+  assert.equal(added.json.started, true);
+  assert.equal((await states())[1]!.adding, true, 'the screen shows it is waiting for the install');
+  assert.match(pages[0]!, /^Profile 2 http:\/\/127\.0\.0\.1:\d+\/api\/chrome-extension\/pages\/install$/, 'no store id yet: the provisional help page');
+  // A second click while it waits starts nothing more.
+  assert.equal((await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: 'chrome|Profile 2' } })).json.started, false);
+  installed = true; // the person adds the extension in that window
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline && (await states())[1]!.state !== 'connected') await new Promise((r) => setTimeout(r, 200));
+  list = await states();
+  assert.equal(list[1]!.state, 'connected');
+  assert.equal(list[1]!.autonomy, true);
+  assert.equal(list[1]!.adding, false);
+  assert.ok(pages.some((p) => /^Profile 2 .*pages\/autopair#c=/.test(p)), 'then the pairing page, with a one-time code');
+  assert.equal((await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: 'chrome|Profile 2' } })).json.started, false, 'already connected');
+  auto.setProfileHost(null);
+});

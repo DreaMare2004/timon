@@ -5,7 +5,9 @@
  *    `autopair/requests` (asks; gets nothing until a person approves) and its `claim` (a secret only the asker holds);
  *  - the pairing PAGE: `autopair/absent` (same origin, the code is the credential);
  *  - the EXTENSION on its token: `agents-settings` (the shared settings);
- *  - a SIGNED-IN PERSON (session or paired device): `pair-requests` to list and decide the requests.
+ *  - the unauthenticated `hello`: the product's name only, so the extension's welcome screen can find Timon;
+ *  - a SIGNED-IN PERSON (session or paired device): `pair-requests` to list and decide the requests, `profiles` (states and
+ *    the "add to this profile" action) and `autonomy` (the one switch for the agents).
  * Never the daemon token, a mission token or an anonymous request for anything that creates or reads a credential.
  */
 import type { Request, Response, Router } from 'express';
@@ -19,8 +21,10 @@ import {
 } from '../../chrome-extension/autopair.js';
 import { folderOfProfileKey, rememberPairedProfile } from '../../chrome-extension/autonomous.js';
 import { isKnownExtensionId } from '../../chrome-extension/extension-id.js';
-import { getSharedSettings, putSharedSettings, SHARED_BLOCKED_MAX } from '../../chrome-extension/shared-settings.js';
-import { openPairingPages, profileSummaries } from '../../chrome-extension/autonomous.js';
+import {
+  autonomyConsent, ConsentRequiredError, getSharedSettings, putSharedSettings, setAutonomyByPerson, SHARED_BLOCKED_MAX,
+} from '../../chrome-extension/shared-settings.js';
+import { addExtensionToProfile, installPageUrl, openPairingPages, profileSetupList, profileSummaries } from '../../chrome-extension/autonomous.js';
 import {
   disableInstallEverywhere, enableInstallEverywhere, InstallEverywhereError, installEverywhereStatus, type InstallEnv,
 } from '../../chrome-extension/install-everywhere.js';
@@ -63,6 +67,9 @@ function personOf(req: Request, res: Response): { id: string } | null {
   return { id: auth.user.id };
 }
 
+const AddProfileBody = z.object({ id: z.string().regex(/^[\w-]{1,40}\|[\w .-]{1,64}$/) }).strict();
+const AutonomyBody = z.object({ enabled: z.boolean(), consent: z.boolean().optional() }).strict();
+
 const InstallBody = z.object({ confirm: z.literal(true) }).strict();
 
 /** Machine-wide changes: a superadmin's gesture, signed in. Never a mission, the extension, or another account. */
@@ -82,6 +89,9 @@ export function registerPairingRoutes(app: Router, install: InstallEnv = {}): vo
   app.get('/api/chrome-extension/pages/autopair', (_req, res) => { res.type('html').send(autopairHtml()); });
   app.get('/api/chrome-extension/pages/install', (_req, res) => { res.type('html').send(installHtml()); });
   app.get('/api/chrome-extension/pages/autopair.js', (_req, res) => { res.type('application/javascript').send(autopairScript()); });
+
+  // The extension's welcome screen looks for Timon on the usual ports with this: no credential, nothing but the product's name.
+  app.get('/api/chrome-extension/hello', (_req, res) => { res.json({ product: 'timon', pairing: true }); });
 
   app.post('/api/chrome-extension/autopair/absent', (req, res) => {
     const body = AbsentBody.safeParse(req.body ?? {});
@@ -196,6 +206,48 @@ export function registerPairingRoutes(app: Router, install: InstallEnv = {}): vo
     const status = await disableInstallEverywhere(install);
     dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.install_everywhere_off', target: 'policy', ip: auditIp(req) });
     res.json(status);
+  });
+
+  // ── The one screen of the app: every profile with its state, one action each, one switch for the agents ──
+
+  app.get('/api/chrome-extension/profiles', (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    const page = installPageUrl();
+    res.json({ profiles: profileSetupList(who.id), install: { store: page.store, url: page.url } });
+  });
+
+  app.post('/api/chrome-extension/profiles/add', (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    const body = AddProfileBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res);
+    const job = addExtensionToProfile(who.id, body.data.id);
+    if (!job) { res.status(404).json(apiError('profile_not_found', 'This browser profile was not found on this computer.')); return; }
+    if (job.started) dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.add_profile', target: 'profile', ip: auditIp(req) });
+    res.status(202).json({ started: job.started });
+  });
+
+  app.get('/api/chrome-extension/autonomy', (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    const state = getSharedSettings(who.id);
+    res.json({ enabled: state?.settings.enabled === true, consented_at: autonomyConsent(who.id) });
+  });
+
+  app.put('/api/chrome-extension/autonomy', (req, res) => {
+    const who = personOf(req, res);
+    if (!who) return;
+    const body = AutonomyBody.safeParse(req.body ?? {});
+    if (!body.success) return invalid(res);
+    try {
+      const state = setAutonomyByPerson(who.id, body.data.enabled, body.data.consent === true);
+      dbApi.insertAuditLog({ userId: who.id, action: body.data.enabled ? 'chrome_extension.autonomy_on' : 'chrome_extension.autonomy_off', target: 'all-profiles', ip: auditIp(req) });
+      res.json({ enabled: state.settings.enabled, consented_at: autonomyConsent(who.id) });
+    } catch (err) {
+      if (err instanceof ConsentRequiredError) { res.status(400).json(apiError('consent_required', 'Read and accept what agents may do in Chrome first.')); return; }
+      throw err;
+    }
   });
 
   app.post('/api/chrome-extension/connect-profiles', async (req, res) => {
