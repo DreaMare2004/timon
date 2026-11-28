@@ -32,6 +32,7 @@ import {
   announce, complete, dispatch, endTokenLeases, holderOfTab, isTabAction, listLent, subscribe, TabLeaseError, COMMAND_TIMEOUT_MS,
 } from '../../chrome-extension/tab-lease.js';
 import { SPEECH_MAX_CHARS, SynthesisError, type Synthesizer } from '../../chrome-extension/voice.js';
+import { AnnotationsSchema, formatAnnotations } from '../../chrome-extension/annotation-brief.js';
 import { imageSchema } from '../../chrome-extension/image-attachment.js';
 import { defaultBackendName } from '../../backends/index.js';
 import { composePrompt, type PromptPresentation } from '../../prompt-presentation.js';
@@ -70,6 +71,8 @@ const MessageBody = z.object({
   page_context: pageContextsSchema.optional(),
   /** The zone of the page the person drew (the lasso): one picture, PNG or JPEG. */
   image: imageSchema.optional(),
+  /** The points marked on the page ("Annotate"): comments and elements, to be fixed. */
+  annotations: AnnotationsSchema.optional(),
 }).strict();
 /** `agent` absent: the person's recent conversations across every agent they see. */
 const ConversationsQuery = z.object({ agent: AgentName.optional(), limit: z.coerce.number().int().min(1).max(CONVERSATIONS_MAX).optional() });
@@ -308,7 +311,7 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
       res.status(404).json(apiError('agent_not_found', 'agent not found'));
       return;
     }
-    const plan = planTurn(message, page, body.data.image);
+    const plan = planTurn(message, page, body.data.image, body.data.annotations ? formatAnnotations(body.data.annotations) : null);
     if (!plan.ok) {
       res.status(plan.status).json(plan.body);
       return;

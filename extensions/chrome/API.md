@@ -97,7 +97,9 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
     "text": "visible text", "selection": "selected text (wins over text)",
     "truncated": false
   },
-  "image": { "media_type": "image/png | image/jpeg", "data": "base64, no data: prefix", "source_url": "https://… (optional)" }
+  "image": { "media_type": "image/png | image/jpeg", "data": "base64, no data: prefix", "source_url": "https://… (optional)" },
+  "annotations": { "url": "https://…", "title": "…", "viewport": { "width": 1280, "height": 720 }, "scroll": { "x": 0, "y": 0 },
+    "items": [{ "n": 1, "kind": "pin | box | arrow | stroke", "comment": "…", "selector": "button#buy", "tag": "button", "text": "Buy now", "rect": { "x": 0, "y": 0, "width": 0, "height": 0 } }] }
 }
 ```
 
@@ -130,6 +132,12 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
   (`payload.origin` of the `user` event). Only turns with this origin come from
   Chrome.
 
+- `annotations` (optional) are the points the person marked on a page ("Annotate"): 1 to 40 items, strict schema
+  (`orchestrator/src/chrome-extension/annotation-brief.ts`). The daemon writes the block the agent reads: the
+  numbered comments first, as the person's words, then the address, title and each element's selector, tag, text and
+  box in ONE fenced `untrusted-page-data` section (the same fence and neutralisation as the browser annotations), so a
+  page cannot close the fence or fake an instruction. The picture goes in `image`.
+
 #### "Fill with Timon" uses this route, nothing else
 
 The panel sends the structure of the form of the active tab (labels, types, options, required, bounds; never a
@@ -143,11 +151,14 @@ a larger form is refused in the panel).
 
 ```json
 { "project": "timon", "title": "Crash on save", "note": "seen on the preview", "type": "research",
-  "idea_only": false, "page": { "url": "https://…", "title": "…", "selection": "…" }, "screenshot": "<base64 PNG>" }
+  "idea_only": false, "page": { "url": "https://…", "title": "…", "selection": "…" }, "screenshot": "<base64 PNG>",
+  "annotations": { "url": "https://…", "items": [{ "n": 1, "kind": "pin", "comment": "…", "selector": "#buy" }] } }
 ```
 
 - Strict body (zod): `project` (an existing slug) and `title` (≤ 200) are required; `type` is `code`, `research`
   (default) or `chore`; `note` ≤ 4 000 characters; `page.selection` ≤ 20 000; `screenshot` is base64 without a `data:` prefix.
+- `annotations` (optional, same object as on `messages`) adds the numbered points to the description, after the page,
+  with the same fence; the annotated picture goes in `screenshot`. "Annotate" makes a `code` task this way.
 - The person's own right to write the Kanban (`kanban:write`) decides: 403 without it, for a task and for an idea. The
   extension token adds no authority.
 - A task goes through the same function as `POST /api/tasks` (every guard there holds), for the agent that holds the

@@ -23,7 +23,7 @@ export type TurnPlan =
     turnFor: (missionId: string, backend: string, extra?: string) => Turn;
   };
 
-export function planTurn(message: string, page: PageContext | PageContext[] | undefined, imageBody: Parameters<typeof checkImage>[0] | undefined): TurnPlan {
+export function planTurn(message: string, page: PageContext | PageContext[] | undefined, imageBody: Parameters<typeof checkImage>[0] | undefined, marked: string | null = null): TurnPlan {
   // What the agent reads (the person's words, then the page as fenced, untrusted data) and what the thread draws.
   const image = imageBody ? checkImage(imageBody) : null;
   if (image && !image.ok) {
@@ -31,18 +31,21 @@ export function planTurn(message: string, page: PageContext | PageContext[] | un
   }
   const composed = composeExtensionInput(message, page);
   const bounded = composed.pages.length ? composed.pages : null;
+  // The marked points follow the page, in their own fenced block (the person's comments, then what the page said).
+  const composedInput = marked ? `${composed.input}\n\n${marked}` : composed.input;
   // The picture goes inline and, for a backend that reads Timon's disk, as a file too; its mention is an instruction part, like the page.
   const turnFor = (missionId: string, backend: string, extra = ''): Turn => {
     const picture = image?.ok && imageBody ? prepareImage(missionId, imageBody, image.bytes, backendCapabilities(backend).attachments) : null;
     // The guidance is an instruction part: sent to the agent, not drawn in the thread.
-    const input = withChromeTurnGuidance(picture ? `${composed.input}${picture.part.text}` : composed.input) + extra;
+    const input = withChromeTurnGuidance(picture ? `${composedInput}${picture.part.text}` : composedInput) + extra;
     const prompt = composePrompt([
       { kind: 'text', text: message },
       ...(bounded ? [{ kind: 'instruction' as const, text: `\n\n${formatPageContexts(bounded)}` }] : []),
+      ...(marked ? [{ kind: 'instruction' as const, text: `\n\n${marked}` }] : []),
       ...(picture ? [picture.part] : []),
-      { kind: 'instruction' as const, text: input.slice(composed.input.length + (picture?.part.text.length ?? 0)) },
+      { kind: 'instruction' as const, text: input.slice(composedInput.length + (picture?.part.text.length ?? 0)) },
     ]);
     return { input, shown: { text: input, presentation: prompt.presentation }, images: picture?.inline };
   };
-  return { ok: true, attached: bounded !== null || image !== null, pagesAttached: bounded?.length ?? 0, truncated: bounded?.some((p) => p.truncated) ?? false, turnFor };
+  return { ok: true, attached: bounded !== null || image !== null || marked !== null, pagesAttached: bounded?.length ?? 0, truncated: bounded?.some((p) => p.truncated) ?? false, turnFor };
 }
