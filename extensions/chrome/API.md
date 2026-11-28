@@ -360,7 +360,11 @@ is in memory on the daemon, except the last label of each profile and the profil
 - **Tools** (same names and schemas as the separate "Timon in Chrome" extension, so existing instructions stay valid):
   `list_profiles`, `switch_profile` (answered by the daemon from the paired profiles; the choice is remembered per agent and
   account), then `tabs_context`, `tabs_create`, `tabs_close`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`,
-  `form_input`, `javascript_exec` (run by the extension). They are served by a stdio MCP server named `chrome`
+  `form_input`, `javascript_exec` (run by the extension). The extension reads and acts through `chrome.debugger` only
+  (`src/agents/cdp.js`: `inPage` runs a page function in an isolated world made with `Page.createIsolatedWorld`, `Input.*` for
+  events, `Page.captureScreenshot`), never `chrome.scripting`, so a site needs no host permission. `navigate` with a `url` and no
+  tab yet opens the agent's window and tab group first (as `tabs_create` would); the other tools say `No tab yet` and point at
+  `tabs_create` or `navigate`. They are served by a stdio MCP server named `chrome`
   (`bin/chrome-mcp.mjs`, tools `mcp__chrome__…`) that the daemon injects into **every** mission once a Chrome profile is paired,
   with no per-agent configuration, and pre-approved (the authority is the person's setting in Chrome, not an Allow/Deny card,
   which would be refused in an unattended mission). A `chrome` server an agent configured for the separate extension is replaced

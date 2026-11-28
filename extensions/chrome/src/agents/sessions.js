@@ -32,7 +32,7 @@ export function createSessions({ chromeApi = chrome } = {}) {
   async function resolve(agent, tabId) {
     const { entry, tabs: open } = await live(agent);
     const id = tabId ?? (open.some((t) => t.id === entry.current) ? entry.current : open.at(-1)?.id);
-    if (id === undefined || id === null) throw new SessionError('No tab yet: call tabs_create first.');
+    if (id === undefined || id === null) throw new SessionError('No tab yet: call tabs_create, or navigate with a url, first.');
     const tab = open.find((t) => t.id === Number(id));
     if (!tab) throw new SessionError(`Tab ${id} is closed or does not belong to ${agent}. See tabs_context.`);
     if (entry.current !== tab.id) { const all = await read(); all[agent] = { ...entry, current: tab.id }; await write(all); }

@@ -54,5 +54,17 @@ export function createAgentCdp({ api = chrome.debugger, setTimer = setTimeout, c
     }
   }
 
-  return { send, detach, onDetach, evaluate, attached: () => [...attached.keys()] };
+  /**
+   * Runs a self-contained function (agents/page-scripts.js) in the same isolated world and returns its value. This is
+   * what chrome.scripting.executeScript used to do, but over the debugger: scripting needs a host permission for the
+   * site (the extension holds none beyond loopback, and never asks for <all_urls>), the debugger does not.
+   * A function that throws is an error for the agent, not a silent undefined.
+   */
+  async function inPage(tabId, func, ...args) {
+    const r = await evaluate(tabId, `(${func.toString()})(...${JSON.stringify(args)})`);
+    if (r.exceptionDetails) throw new Error(`Page script failed: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
+    return r.result?.value;
+  }
+
+  return { send, detach, onDetach, evaluate, inPage, attached: () => [...attached.keys()] };
 }

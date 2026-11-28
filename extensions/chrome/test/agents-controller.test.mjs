@@ -36,15 +36,7 @@ function fakeChrome({ passwordFocused = false } = {}) {
       remove: async (id) => { wins.delete(id); for (const [tid, t] of tabs) if (t.windowId === id) tabs.delete(tid); winRemoved.fire(id); },
     },
     tabGroups: { update: async (id, props) => { Object.assign(groups.get(id), props); } },
-    scripting: {
-      executeScript: async ({ target, func }) => {
-        const tab = tabs.get(target.tabId);
-        if (func.name === 'isPasswordFocused') return [{ result: api.flags.passwordFocused }];
-        if (func.name === 'pageText') return [{ result: { title: tab.title, url: tab.url, text: `text of ${tab.url}`, total: 20 } }];
-        if (func.name === 'setValue') return [{ result: { ok: 'Value set' } }];
-        return [{ result: {} }];
-      },
-    },
+    // No `scripting` here on purpose: the agents must not need it (it needs a host permission for the site).
     debugger: {
       onDetach: listeners(),
       attach: async () => {}, detach: async () => {},
@@ -52,7 +44,15 @@ function fakeChrome({ passwordFocused = false } = {}) {
         sent.push([method, params]);
         if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f' } } };
         if (method === 'Page.createIsolatedWorld') return { executionContextId: 7 };
-        if (method === 'Runtime.evaluate') return { result: { value: 42 } };
+        if (method === 'Runtime.evaluate') {
+          const fn = /^\(function (\w+)/.exec(params.expression)?.[1];
+          const tab = tabs.get(target.tabId);
+          if (fn === 'isPasswordFocused') return { result: { value: api.flags.passwordFocused } };
+          if (fn === 'pageText') return { result: { value: { title: tab.title, url: tab.url, text: `text of ${tab.url}`, total: 20 } } };
+          if (fn === 'setValue') return { result: { value: { ok: 'Value set' } } };
+          if (fn === 'throws') return { exceptionDetails: { text: 'Uncaught', exception: { description: 'Error: boom' } } };
+          return { result: { value: 42 } };
+        }
         return {};
       },
     },
@@ -201,4 +201,59 @@ test('agents: stop all closes every agent\'s window', async () => {
   await run('bob', 'tabs_create', { url: 'https://b.test/' });
   await agents.stopAll();
   assert.equal(chromeApi.wins.size, 0);
+});
+
+test('agents: reading and acting go through the debugger in the isolated world, never chrome.scripting (no host permission needed)', async () => {
+  const { run, chromeApi } = setup();
+  assert.equal(chromeApi.scripting, undefined);
+  await run('ada', 'tabs_create', { url: 'https://fr.wikipedia.org/wiki/Chat' });
+  const page = await run('ada', 'get_page_text');
+  assert.match(textOf(page), /text of https:\/\/fr\.wikipedia\.org\/wiki\/Chat/);
+  const form = await run('ada', 'form_input', { ref: 'ref_1', value: 'x' });
+  assert.equal(textOf(form), 'Value set');
+  const evals = chromeApi.sent.filter(([m]) => m === 'Runtime.evaluate');
+  assert.ok(evals.length >= 2);
+  for (const [, params] of evals) assert.equal(params.contextId, 7, 'every read runs in the isolated world');
+  assert.match(evals[0][1].expression, /^\(function pageText/);
+  assert.match(evals[1][1].expression, /\)\(\.\.\.\["ref_1","x"\]\)$/, 'arguments travel as JSON');
+});
+
+test('agents: the isolated world is made again after a navigation destroyed it', async () => {
+  const { run, chromeApi } = setup();
+  await run('ada', 'tabs_create', { url: 'https://a.test/' });
+  await run('ada', 'get_page_text');
+  const real = chromeApi.debugger.sendCommand;
+  let failOnce = true;
+  chromeApi.debugger.sendCommand = async (t, m, p) => {
+    if (m === 'Runtime.evaluate' && failOnce) { failOnce = false; throw new Error('Cannot find context with specified id'); }
+    return real(t, m, p);
+  };
+  assert.match(textOf(await run('ada', 'get_page_text')), /text of/);
+  assert.equal(chromeApi.sent.filter(([m]) => m === 'Page.createIsolatedWorld').length, 2);
+});
+
+test('agents: a page script that throws is an error for the agent', async () => {
+  const { chromeApi } = setup();
+  const { createAgentCdp } = await import('../src/agents/cdp.js');
+  const cdp = createAgentCdp({ api: chromeApi.debugger });
+  await assert.rejects(cdp.inPage(1, function throws() {}), /Page script failed: Error: boom/);
+  await cdp.detach(1);
+});
+
+test('agents: navigate with no tab yet opens the agent\'s window and group, then loads the page', async () => {
+  const { run, chromeApi } = setup();
+  const r = await run('ada', 'navigate', { url: 'https://fr.wikipedia.org/' });
+  assert.equal(r.ok, true, r.error);
+  assert.match(textOf(r), /^Loaded: .* — https:\/\/fr\.wikipedia\.org\//);
+  assert.equal(chromeApi.wins.size, 1);
+  assert.deepEqual([...chromeApi.groups.values()].map((g) => g.title), ['Timon · ada']);
+  assert.match(textOf(await run('ada', 'tabs_context')), /wikipedia/);
+});
+
+test('agents: navigate with no tab still checks the site first, and back/forward without a tab explain themselves', async () => {
+  const { run, chromeApi } = setup({ ...settingsOn, [KEYS.blocked]: { 'bank.com': { agent: 'user' } } });
+  assert.match((await run('ada', 'navigate', { url: 'https://bank.com/' })).error, /blocked bank\.com/);
+  assert.equal(chromeApi.wins.size, 0);
+  assert.match((await run('ada', 'navigate', { url: 'back' })).error, /No tab yet: call tabs_create, or navigate with a url/);
+  assert.match((await run('ada', 'get_page_text')).error, /No tab yet/);
 });
