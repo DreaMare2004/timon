@@ -134,7 +134,11 @@ export function useUpdateFlow(value: UpdateStatusValue | null, open?: () => void
     }
     if (state.phase !== 'ready') return { step: 'idle', line: null, command: null, alert: false, actions: [update] };
 
-    if (installing) return { step: 'installing', line: t('updates.download.installing'), command: null, alert: false, actions: [] };
+    // Windows installs silently for minutes while Timon is closed: said before it closes, or the wait looks like a failure.
+    const windows = state.format === 'nsis';
+    if (installing) {
+      return { step: 'installing', line: t(windows ? 'updates.download.installingWindows' : 'updates.download.installing'), command: null, alert: false, actions: [] };
+    }
     const installAction: UpdateFlowAction = {
       label: t(state.format === 'appimage' ? 'updates.download.installRestart' : 'updates.download.install'),
       run: () => install(false),
@@ -153,7 +157,7 @@ export function useUpdateFlow(value: UpdateStatusValue | null, open?: () => void
             { label: t('updates.download.wait'), run: () => setOutcome(null), marker: 'wait' },
           ],
         };
-      case 'restarting': return said('restarting', 'updates.download.restarting');
+      case 'restarting': return said('restarting', windows ? 'updates.download.restartingWindows' : 'updates.download.restarting');
       case 'closing': return said('closing', 'updates.download.closing');
       case 'opened': return said('opened', 'updates.download.pkgOpened');
       case 'guided':
@@ -184,7 +188,7 @@ export function useUpdateFlow(value: UpdateStatusValue | null, open?: () => void
       default:
         return {
           step: 'ready',
-          line: openFailed ? t('updates.download.openFailed') : t('updates.download.ready', { name: state.name }),
+          line: openFailed ? t('updates.download.openFailed') : t(windows ? 'updates.download.readyWindows' : 'updates.download.ready', { name: state.name }),
           command: null,
           alert: openFailed,
           actions: openFailed ? [installAction, showFolder] : [installAction],
