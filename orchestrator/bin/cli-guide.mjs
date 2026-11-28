@@ -119,11 +119,19 @@ export function isLoopbackHost(host) {
 }
 
 /**
+ * Longest installer line printed as it is. The vendors' one-liners
+ * (`curl … | bash`) fit; a provider whose installer is a whole script (Copilot
+ * finds and updates the copy the daemon uses) would fill the screen.
+ */
+const SHORT_INSTALL_COMMAND = 100;
+
+/**
  * The AI command-line tools of `GET /api/host/provider-clis` (`SetupBackend`
  * of `src/onboarding.ts`), told from the terminal: what is ready, what to
- * sign in, and what to install when nothing is there.
+ * sign in, and what to install when nothing is there. `verbose` prints every
+ * installer line in full; otherwise a long one gives way to the vendor's page.
  */
-export function aiToolLines(backends) {
+export function aiToolLines(backends, { verbose = false } = {}) {
   const list = Array.isArray(backends) ? backends : [];
   const found = list.filter((b) => b && typeof b.path === 'string' && b.path);
   const lines = ['AI tools (your agents work through them, under this account):'];
@@ -136,10 +144,18 @@ export function aiToolLines(backends) {
   }
   if (!found.length) {
     lines.push('  None found. Install one, then sign in to it:');
+    let shortened = false;
     for (const b of list.filter((entry) => entry?.seedsMainAgent)) {
-      const how = b.installCommand ?? b.installDocs;
+      const command = typeof b.installCommand === 'string' && b.installCommand ? b.installCommand : null;
+      const docs = typeof b.installDocs === 'string' && b.installDocs ? b.installDocs : null;
+      let how = command ?? docs;
+      if (command && !verbose && (command.length > SHORT_INSTALL_COMMAND || /[\r\n]/.test(command))) {
+        how = docs ? `official installer; guide: ${docs}` : 'official installer (a long script)';
+        shortened = true;
+      }
       if (how) lines.push(`  ${String(b.label ?? b.name).padEnd(14)}${how}`);
     }
+    if (shortened) lines.push('  timon init --verbose prints the full installer commands; the web interface can also run them.');
   }
   return lines;
 }

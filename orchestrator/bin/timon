@@ -187,12 +187,13 @@ async function askLine(question) {
  * an argument, which any process could read.
  */
 async function cmdInit(argv, remote) {
-  const usage = 'usage: timon init [--email ADDRESS] [--name NAME] [--password-stdin] [--yes]\n';
+  const usage = 'usage: timon init [--email ADDRESS] [--name NAME] [--password-stdin] [--yes] [--verbose]\n';
   const email0 = takeFlag(argv, 'email');
   const name0 = takeFlag(argv, 'name');
   const passwordStdin = argv.includes('--password-stdin');
   const yes = argv.includes('--yes') || argv.includes('-y');
-  const unknown = argv.filter((a) => !['--password-stdin', '--yes', '-y'].includes(a));
+  const verbose = argv.includes('--verbose');
+  const unknown = argv.filter((a) => !['--password-stdin', '--yes', '-y', '--verbose'].includes(a));
   if (unknown.length) { process.stderr.write(`timon init: unknown argument ${unknown[0]}\n${usage}`); process.exit(64); }
   const interactive = Boolean(process.stdin.isTTY) && !passwordStdin;
   if (remote || !isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() })) {
@@ -323,7 +324,7 @@ async function cmdInit(argv, remote) {
       const tools = await fetch(`${API}/api/host/provider-clis`, { headers: { cookie }, signal: AbortSignal.timeout(20_000) });
       if (tools.ok) {
         const listing = await tools.json();
-        process.stdout.write(aiToolLines(listing?.backends).join('\n') + '\n\n');
+        process.stdout.write(aiToolLines(listing?.backends, { verbose }).join('\n') + '\n\n');
       }
     } catch { /* The web interface shows them too. */ }
     await fetch(`${API}/api/auth/logout`, { method: 'POST', headers: { cookie }, signal: AbortSignal.timeout(5000) }).catch(() => {});
@@ -763,7 +764,8 @@ function help() {
 Getting started:
   timon                                   where this installation stands, and the next command
   timon init [--email A] [--name N]       finish the setup from the terminal: background service,
-             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden)
+             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden;
+             [--verbose]                  --verbose prints the full installer commands)
 
 Updates (run on the daemon host):
   timon update check [--json]            ask timon-ai.com whether a newer Timon is published
