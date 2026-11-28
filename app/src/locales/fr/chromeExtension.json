@@ -37,6 +37,32 @@
       "revoke": "Révoquer",
       "revoked": "Extension révoquée.",
       "revokeError": "L'extension n'a pas pu être révoquée."
+    },
+    "all": {
+      "requestsTitle": "Un profil Chrome demande à se connecter",
+      "requestText": "Le profil Chrome « {label} » demande à se connecter à Timon sur cet ordinateur.",
+      "allow": "Autoriser",
+      "deny": "Refuser",
+      "requestGone": "Cette demande a déjà été traitée ou a expiré.",
+      "title": "Tous mes profils Chrome",
+      "hint": "Timon peut ouvrir chaque profil non connecté sur une page qui appaire l’extension là où elle est installée, et montre comment l’installer sinon. Chaque profil ouvre une fenêtre.",
+      "connect": "Connecter mes profils ({count})",
+      "connected": "{count} profil(s) ouvert(s).",
+      "connectError": "Les profils n’ont pas pu être ouverts.",
+      "connectedState": "connecté",
+      "pairedState": "appairé, fermé",
+      "notPaired": "non appairé",
+      "installTitle": "Installer l’extension dans chaque profil",
+      "installWarning": "Coupé par défaut. Cela écrit une règle d’administration pour les navigateurs de tout cet ordinateur, pas seulement pour Timon : elle s’applique à chaque profil et à chaque compte qui utilise ce navigateur, jusqu’à ce que vous la retiriez ici.",
+      "noSource": "L’extension n’est pas encore sur le Chrome Web Store et aucune adresse de mise à jour n’est configurée : aucune règle ne pourrait l’installer. Utilisez « Connecter mes profils » ci-dessus.",
+      "installOn": "Installer partout…",
+      "installConfirm": "Je comprends, écrire la règle",
+      "cancel": "Annuler",
+      "installOff": "Retirer la règle",
+      "installedOn": "La règle est en place.",
+      "installedPending": "La règle est préparée : terminez-la comme décrit ci-dessous.",
+      "manual": "Installez ce profil de configuration dans Réglages Système : {path}",
+      "installError": "La règle n’a pas pu être modifiée (administrateur uniquement)."
     }
   }
 }

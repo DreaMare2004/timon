@@ -122,3 +122,40 @@ export async function revokeExtensionToken(id: string): Promise<boolean> {
   const response = await call(`${BASE}/tokens/${encodeURIComponent(id)}`, jsonInit('DELETE'));
   return response?.ok === true;
 }
+
+// ── All profiles: requests to approve, "install everywhere", "connect my profiles" ──
+
+export type PairRequest = { id: string; label: string; extension_id: string; created_at: number; expires_at: number };
+export type ProfileSummary = { browser: string; name: string; email: string; connected: boolean; paired: boolean };
+export type InstallEverywhere = {
+  enabled: boolean; platform: string; source: { kind: string; id: string } | null; limits: string | null; applied: boolean;
+  commands: string[]; manual: string | null; removeHint: string | null; profiles: ProfileSummary[];
+};
+
+export async function listPairRequests(): Promise<PairRequest[] | null> {
+  const response = await call(`${BASE}/pair-requests`, {});
+  if (!response?.ok) return null;
+  return ((await response.json().catch(() => null)) as { requests?: PairRequest[] } | null)?.requests ?? [];
+}
+
+export async function decidePairRequest(id: string, decision: 'allow' | 'deny'): Promise<boolean> {
+  return (await call(`${BASE}/pair-requests/${encodeURIComponent(id)}`, jsonInit('POST', { decision })))?.ok === true;
+}
+
+export async function getInstallEverywhere(): Promise<InstallEverywhere | null> {
+  const response = await call(`${BASE}/install-everywhere`, {});
+  return response?.ok ? ((await response.json().catch(() => null)) as InstallEverywhere | null) : null;
+}
+
+/** `ok: false` carries the daemon's own readable reason (no source, not an administrator). */
+export async function setInstallEverywhere(on: boolean): Promise<{ ok: true; status: InstallEverywhere } | { ok: false; message: string }> {
+  const response = await call(`${BASE}/install-everywhere`, jsonInit(on ? 'POST' : 'DELETE', on ? {} : undefined));
+  const body = await response?.json().catch(() => null) as (InstallEverywhere & { error?: string; message?: string }) | null;
+  if (response?.ok && body) return { ok: true, status: body };
+  return { ok: false, message: typeof body?.error === 'string' ? body.error : '' };
+}
+
+export async function connectProfiles(): Promise<{ opened: string[]; failed: string[]; skipped: number } | null> {
+  const response = await call(`${BASE}/connect-profiles`, jsonInit('POST', {}));
+  return response?.ok ? ((await response.json().catch(() => null)) as { opened: string[]; failed: string[]; skipped: number } | null) : null;
+}

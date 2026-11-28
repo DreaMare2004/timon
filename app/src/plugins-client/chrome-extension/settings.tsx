@@ -13,6 +13,7 @@ import {
   listExtensionTokens, revokeExtensionToken, type ExtensionToken, type PairingCode,
 } from '@/lib/chrome-extension/pairing';
 import { t } from '@/lib/i18n';
+import { AllProfilesSettings } from './all-profiles';
 import { formatDateTime } from '@/lib/intl';
 
 const INPUT = 'h-8 w-full min-w-0 rounded-md border border-border bg-background px-2 text-[12.5px]';
@@ -145,6 +146,8 @@ export function ChromeExtensionSettings(): ReactElement {
       </section>
 
       <TokenList tokens={tokens} failed={listFailed} onRevoke={(id) => void revoke(id)} />
+
+      <AllProfilesSettings />
     </div>
   );
 }
