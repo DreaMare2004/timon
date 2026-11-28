@@ -154,6 +154,8 @@ try {
 
   // An extension page of ours, to write the storage and to create tabs from.
   const admin = await attach((await openTab(`chrome-extension://${host}/src/sidepanel.html`)).webSocketDebuggerUrl);
+  // The page can attach before the extension's APIs are there: reload it until they are.
+  await until("the extension page", async () => (await admin.eval("typeof chrome !== 'undefined' && !!chrome.storage")) || (await admin.send("Page.reload"), false));
   await admin.eval(`chrome.storage.local.set({ 'timon.connection': { baseUrl: 'http://127.0.0.1:1', token: 'tcx_capture' } })`);
   const newTab = async () => {
     const before = new Set((await targets()).map((t) => t.id));
