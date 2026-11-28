@@ -1132,17 +1132,12 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
 
-Project's embedded browser (NEVER a local Chrome — see system prompt):
-  timon browser status [<slug>] [--json]     does the project have a browser up?
-  timon browser start  [<slug>]              starts it (persistent profile, sessions kept)
-  timon browser stop   [<slug>]              stops it (the profile itself survives)
-  timon browser list   [--json]              all known sessions
+Built-in browser (NEVER a local Chrome — see system prompt):
   timon browser recording get <id>           the recording your conversion mission learns (that mission only)
   timon browser annotations get [<id>] [--batch <bab-…>] [--status pending|resolved|dismissed] [--json]
                                              annotations the user sent this mission (or its agent)
   timon browser annotations resolve <id> --summary "<what you changed>"
   timon browser annotations dismiss <id> --reason "<why not>"
-    default slug: $TIMON_PROJECT, otherwise derived from cwd.
 
 Widget arrangement of the user's screen (an agent's mission owner):
   timon widgets get [--view PATH] [--project SLUG]
@@ -3701,118 +3696,7 @@ async function cmdNotify(argv) {
   process.stdout.write(`notification created: ${id}\n`);
 }
 
-/* ─── embedded browser ──────────────────────────────────────────────────────
-   One Chromium container per project, with a PERSISTENT profile (sessions,
-   cookies, 2FA already validated). This is the only browser an agent should
-   drive: it is wired as the `timon-browser` MCP; the user's own `chrome-devtools`
-   (a LOCAL Chrome with no session) is a separate server Timon leaves alone. */
-
-/** Project slug targeted by a `timon browser` command.
- *
- *  Same precedence as `taskProjectSlug` on the orchestrator side: explicit
- *  argument > agent's declared project (injected in env at spawn) > cwd. cwd
- *  comes last because a `code` task runs in a worktree
- *  `~/.timon/worktrees/<id>` from which no slug can be inferred. */
-async function browserSlug(argv) {
-  const explicit = takeFlag(argv, 'project') ?? (argv[0] && !argv[0].startsWith('-') ? argv.shift() : undefined);
-  if (explicit) return explicit;
-  if (process.env.TIMON_PROJECT) return process.env.TIMON_PROJECT;
-
-  // A project's slug is NOT its folder name: `acme` may live in `acme-site`,
-  // and `blog` be nested under `websites/`. Deriving the slug from the path therefore gave a
-  // nonexistent project, and `browser status` answered "STOPPED" on a
-  // browser that might well have been running. We query the projects table
-  // and keep the longest declared path that contains the cwd — the most
-  // specific one wins, for nested projects.
-  const cwd = process.cwd();
-  try {
-    const j = await http('GET', '/api/projects');
-    const projects = (j.projects || j || []).filter((p) => p && p.cwd);
-    let winner = null;
-    for (const p of projects) {
-      if (cwd !== p.cwd && !cwd.startsWith(p.cwd + '/')) continue;
-      if (!winner || p.cwd.length > winner.cwd.length) winner = p;
-    }
-    if (winner) return winner.slug;
-  } catch {
-    // Orchestrator unreachable: fall back to the folder name, which stays
-    // correct for most projects.
-  }
-
-  const m = /\/projects\/([A-Za-z0-9._-]+)(?:\/|$)/.exec(cwd);
-  if (m) return m[1];
-  process.stderr.write(
-    'timon browser: could not find a project from cwd — pass the slug: timon browser status <slug>\n',
-  );
-  process.exit(64);
-}
-
-function printBrowser(session, slug, json) {
-  if (json) {
-    process.stdout.write(JSON.stringify(session ?? null, null, 2) + '\n');
-    return;
-  }
-  if (!session || session.status !== 'running') {
-    process.stdout.write(
-      `browser ${slug}: STOPPED\n` +
-      `  → start it with: timon browser start ${slug}\n` +
-      '  (then restart your mission/task: the timon-browser MCP config is frozen at spawn)\n',
-    );
-    return;
-  }
-  const out = [`browser ${slug}: RUNNING`];
-  out.push(`  CDP        : ${session.cdp_url}`);
-  if (session.url) out.push(`  desktop    : ${session.url}`);
-  out.push(`  container  : ${session.container_name}`);
-  process.stdout.write(out.join('\n') + '\n');
-}
-
-async function cmdBrowserStatus(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  const j = await http('GET', `/api/browser/${encodeURIComponent(slug)}/status`);
-  printBrowser(j.session, slug, json);
-}
-
-async function cmdBrowserStart(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  // First start pulls the Chromium image: can take several minutes.
-  const j = await http('POST', `/api/browser/${encodeURIComponent(slug)}/start`, {});
-  printBrowser(j.session, slug, json);
-  if (!json && j.session && j.session.status === 'running') {
-    process.stdout.write(
-      '  ⚠ If your mission was ALREADY running before this start, the timon-browser\n' +
-      '    tools are not wired yet: they appear at the next spawn of your mission.\n',
-    );
-  }
-}
-
-async function cmdBrowserStop(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  const j = await http('POST', `/api/browser/${encodeURIComponent(slug)}/stop`, {});
-  if (json) process.stdout.write(JSON.stringify(j.session ?? null, null, 2) + '\n');
-  else process.stdout.write(`browser ${slug}: stopped (profile kept)\n`);
-}
-
-async function cmdBrowserList(argv) {
-  const j = await http('GET', '/api/browser');
-  const sessions = j.sessions || [];
-  if (argv.includes('--json')) {
-    process.stdout.write(JSON.stringify(sessions, null, 2) + '\n');
-    return;
-  }
-  if (!sessions.length) {
-    process.stdout.write('no known browser\n');
-    return;
-  }
-  for (const s of sessions) {
-    process.stdout.write(
-      `${s.status === 'running' ? '●' : '○'} ${s.project.padEnd(20)} ${s.status.padEnd(9)} ${s.cdp_url ?? ''}\n`,
-    );
-  }
-}
+/* ─── built-in browser: recordings and annotations ─────────────────────────── */
 
 /** `timon browser recording get <id>` — same route as the MCP tool `browser_recording_get`:
  *  the daemon answers only to the conversion mission the recording names. */
@@ -3868,15 +3752,20 @@ async function cmdBrowserAnnotations(argv) {
 async function cmdBrowser(argv) {
   const [sub, ...rest] = argv;
   switch (sub) {
-    case undefined:
-    case 'status': return cmdBrowserStatus(rest);
-    case 'start':  return cmdBrowserStart(rest);
-    case 'stop':   return cmdBrowserStop(rest);
-    case 'list':   return cmdBrowserList(rest);
     case 'recording': return cmdBrowserRecording(rest);
     case 'annotations': return cmdBrowserAnnotations(rest);
+    // The per-project container browser these drove is gone: say so rather than a bare usage line.
+    case 'status':
+    case 'start':
+    case 'stop':
+    case 'list':
+      process.stderr.write(
+        `timon browser ${sub}: the per-project container browser was removed. Agents use the built-in browser,\n` +
+        'which needs no start: check it with "timon doctor --browser".\n',
+      );
+      process.exit(64);
     default:
-      process.stderr.write('usage: timon browser status|start|stop|list [<slug>] [--json] | recording get <id> | annotations get|resolve|dismiss\n');
+      process.stderr.write('usage: timon browser recording get <id> | annotations get|resolve|dismiss\n');
       process.exit(64);
   }
 }

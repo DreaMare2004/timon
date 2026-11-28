@@ -787,16 +787,14 @@ function timonBrowserBullet(): string {
   \`fill\`, \`take_screenshot\`… — the same tools as chrome-devtools-mcp) — NOT by the \`timon\` MCP,
   which has no browser tool. If they are not in your tool list, load them (ToolSearch
   "timon-browser") before concluding there are none. A \`chrome-devtools\` server you may also see
-  is the user's own Chrome, not the built-in browser: use it only if asked.
-  \`browser_status\` / \`browser_start\` / \`browser_stop\` (MCP \`timon\`; CLI \`timon browser …\`) only manage
-  the project's browser process (start it if it is down; the tools appear at your next spawn). "No browser" or a
+  is the user's own Chrome, not the built-in browser: use it only if asked. "No browser" or a
   forbidden profile is a refusal: never switch to another profile, a local Chrome, or a
   browser you launch yourself (Playwright, Puppeteer, Docker).
 `;
 }
 
 /** Same, for an agent without Timon's MCP servers: the browser server is still
- *  declared to it, but `browser_status` / `start` / `stop` are tools of `timon`. */
+ *  declared to it, the `timon` MCP is not: the bullet names no tool of that server. */
 function timonBrowserBulletBare(): string {
   return `- **Browser**: each mission has an isolated browser profile (Timon's built-in browser), driven by
   the \`timon-browser\` MCP tools (\`mcp__timon-browser__navigate_page\`, \`take_snapshot\`, \`click\`,
