@@ -27,7 +27,7 @@ const WORDS: Record<'en', Words> = {
   },
 };
 
-const STYLE = 'body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.5rem;color:#222;background:#faf8f5}h1{font-size:1.25rem}';
+const STYLE = 'body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.5rem;color:#222;background:#faf8f5}h1{font-size:1.25rem}@media (prefers-color-scheme:dark){body{color:#ece8e2;background:#1c1b19}}';
 
 /** `autopair`: the markup. The ids the page may message are public constants, not a secret. */
 export function autopairHtml(): string {

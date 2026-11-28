@@ -57,6 +57,8 @@ export function renderSetup(error) {
         el('button', { class: 'btn', type: 'button', id: 'welcome-retry', onclick: look }, t('welcomeRetry')));
     }
   };
+  // Changing the address in "Advanced" looks again there first.
+  address.addEventListener('change', look);
   const form = el(
     'form',
     { class: 'setup', onsubmit: async (e) => {
