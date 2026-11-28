@@ -334,6 +334,53 @@ extension's memory only. No route receives it: the daemon sees the same commands
 command's answer never carries a form value; the previous value of a text field is read by the extension, kept
 for "Undo last step" and never sent. The report is built in the panel and saved through a `blob:` download of
 the extension, which the download guard does not mistake for an agent's download.
+## Every profile, without friction
+
+The extension id is the same in every profile and on every machine: `manifest.json` carries a `key` (the public half of a key, not a
+secret), from which Chrome derives `ilpelimkemhnfbmplblingkmhjencclf`. The Chrome Web Store assigns the published item its own id (its
+key is Google's): put it in `WEB_STORE_EXTENSION_ID` (`orchestrator/src/chrome-extension/extension-id.ts`) when the listing exists;
+`TIMON_CHROME_EXTENSION_IDS` (comma-separated) adds ids for forks and test builds. Only known ids are served below.
+
+### Automatic pairing, the daemon opens the profile
+
+When an agent switches to a profile where the extension is not paired, the daemon issues a one-time code (60 s, single use, stored as a
+hash, bound to that profile's folder) and opens the profile on `GET /api/chrome-extension/pages/autopair#c=<code>`: a static page, no
+session, strict CSP (`script-src 'self'`), the code in the URL fragment, which no server sees and which the script erases at once. The
+page calls `chrome.runtime.sendMessage(<id>, { type: 'timon-autopair', code, base_url })` (the manifest's `externally_connectable`
+admits loopback pages); the extension accepts it only when it is not paired, and redeems the code AT THE ORIGIN THAT SERVED THE PAGE:
+
+- `POST /api/chrome-extension/autopair` `{ code, profile_key, name? }`, from the extension's origin only → `201 { id, token, extension_id }`.
+  The daemon finds the folder holding `profile_key` (the random key the extension keeps in its own storage) and refuses unless it is
+  the folder the code was issued for: a code read off a command line cannot pair another profile (and is burnt by the attempt).
+  `401 invalid_code` is the one answer for unknown, used, expired and wrong-profile; `409 profile_unverified` means "the key is not on
+  disk yet, ask again" (the code stays good, at most 30 tries). Throttled like `pair`.
+- When the page finds no extension it calls `POST /api/chrome-extension/autopair/absent` `{ code }` (same origin only), so the waiting
+  agent is told at once that the extension is not installed, and the page shows the installation steps.
+
+### Automatic pairing, the extension asks
+
+- `POST /api/chrome-extension/autopair/requests` `{ profile_key, label? }` (extension origin) → `201 { id, secret, expires_at }`. At most 3
+  pending, five minutes. Nothing is granted: a card "Pair a Chrome profile" (Allow / Refuse) appears in the Timon app (Settings › Chrome
+  extension) and in the control room of every profile already paired.
+- `GET /api/chrome-extension/pair-requests` and `POST /api/chrome-extension/pair-requests/<id>` `{ decision }`: a signed-in person
+  (session or paired device), never a mission or an extension token. The token is made for the approver's account.
+- `POST /api/chrome-extension/autopair/requests/<id>/claim` `{ secret }` (extension origin) → `{ status: 'pending' | 'denied' }` or
+  `{ status: 'approved', token }`, once; every other case is `404`.
+
+### Settings shared between profiles (the extension's own token only)
+
+- `GET /api/chrome-extension/agents-settings` → `{ rev, settings | null }`; `PUT` `{ settings: { enabled?, ask?, javascript?, blocked? } }` →
+  `{ rev, settings }` (merged, last write wins). Shared: the mode, "ask before each new site", `javascript_exec`, the blocked sites. Not
+  shared: Timon's pause, the approved sites, the profile's name and account. The extension pulls on connection and every 30 s and pushes
+  at each change; a profile can opt out (`timon.agents.shared`). No agent route reads or writes this, so an agent cannot enable its own access.
+
+### Install everywhere and connect all profiles (a signed-in person)
+
+- `GET /api/chrome-extension/install-everywhere` → `{ enabled, platform, source, limits, applied, commands, manual, removeHint, profiles }`.
+- `POST` (superadmin, body `{ confirm: true }`) writes the browsers' administration rule; `DELETE` removes exactly that rule. `409
+  no_extension_source` when there is nothing to name (see the public documentation for why).
+- `POST /api/chrome-extension/connect-profiles` opens each profile with no pairing on the pairing page (at most 10).
+
 ## Autonomous agents
 
 The agents Timon starts by itself (routines, Kanban tasks, other agents), not only the one answering the panel, browse
@@ -379,7 +426,7 @@ is in memory on the daemon, except the last label of each profile and the profil
   (macOS `open -na`, `launchctl asuser` from a LaunchDaemon; Windows `start`, or a one-shot interactive scheduled task from
   session 0; Linux the executable with `DISPLAY`) and wait up to 30 s for the extension's stream. One opening per profile at
   a time. Errors: `502 profile_open_failed`, `504 profile_open_timeout` (the extension did not connect: removed or disabled
-  there), `409 profile_not_paired` (the browser has the profile, Timon has no pairing in it). With no chosen profile and nothing
+  there), `409 profile_not_paired` (the pairing page found no extension in the profile, or it did not connect: the agent is told to say so in one sentence). With no chosen profile and nothing
   connected the agent gets `chrome_not_connected`: nothing is opened behind the person's back. `TIMON_CHROME_USER_DATA_DIRS`,
   `TIMON_CHROME_LAUNCHER` (an absolute path to the browser) and `TIMON_CHROME_LAUNCH_ARGS` (a JSON array) point the host layer at
   a portable or test browser.
