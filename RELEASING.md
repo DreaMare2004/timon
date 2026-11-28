@@ -52,6 +52,7 @@ The merge changes `orchestrator/package.json` on `main`, which starts
 | `attest · <os>` | none | Checks the installers against the `SHA256SUMS` their build wrote, then attests their provenance. Runs no npm and none of the built code. |
 | `draft release` | none | Gathers the three builds and creates the **draft** release `v<version>` with its installers and its notes (the changelog section). Holds no signing key. |
 | `publish the release` | `release` | Waits for a maintainer's approval. Then reads the release lists in force from the latest published release, signs the next two in memory, checks them against the keys the clients pin, attaches them to the draft beside the installers, and publishes the release (which creates the tag `v<version>` on the built commit and makes it the latest release). Last, it checks that the latest release serves the new lists. |
+| `check the site's install scripts` | none | Compares the one-line installers the website serves (`https://timon-ai.com/install.sh` and `install.ps1`) byte for byte with `scripts/` of the published commit, with [`scripts/release/check-site-install-scripts.mjs`](scripts/release/check-site-install-scripts.mjs). Holds no key and no token. |
 
 ### 3. Review, then approve
 
@@ -86,6 +87,18 @@ done
 
 The website keeps a short cache: it may take a few minutes to catch up.
 
+The one-line installers are not assets of the release: the website serves them
+from its own repository, deployed by hand. `check the site's install scripts`
+fails when they are not the published commit's, and lists on the run's summary
+page the size and SHA-256 the website should serve. The same check, by hand:
+
+```bash
+node scripts/release/check-site-install-scripts.mjs --ref v<version>
+```
+
+Exit `0`: both identical. `1`: at least one differs, is not served, or
+redirects off the site. `2`: the website did not answer, nothing is known.
+
 ### When something fails
 
 - **A build failed.** Nothing is public. Re-run the failed jobs of the run, or
@@ -99,6 +112,12 @@ The website keeps a short cache: it may take a few minutes to catch up.
   is, keeps the lists it already serves (or attaches the ones it lacks) and
   checks again what the latest release serves. A manual run would not help:
   the tag exists, so `check` stops there.
+- **`check the site's install scripts` failed.** The release is published
+  and its installers and lists are right; only the website is behind. Copy
+  `scripts/install.sh` and `scripts/install.ps1` of the tag into the website's
+  repository, deploy it, then re-run the failed job: it runs alone, with no
+  approval, and publishes nothing. If the website only did not answer, re-run
+  it as it is.
 - **The latest release carries no `releases.json`.** `publish the release`
   stops before anything is published: it carries the channels over from the
   latest release's lists and will not start them afresh. Attach the lists in
