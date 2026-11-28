@@ -165,11 +165,6 @@ const STATE_RANK: Record<ActiveState, number> = {
   needs_action: 4, thinking: 3, idle: 2, done: 1,
 };
 
-/** Verifies that an agent config cwd points to a real directory. Prevents an
- *  agent (typically the `_main` LLM) from creating/patching a config with an
- *  invented path (for example `/workspace/projects/foo`): that creates an
- *  agent that crashes immediately on every spawn with ENOENT, without a useful
- *  signal in the UI. Seen in production on 2026-05-21 with agent `assoJS`. */
 /** The body of a refused operation in an agent's folder. An agent with no
  *  folder gets its own code: the Files widget shows it as an empty state. */
 function agentFileError(err: unknown): ReturnType<typeof apiError> {
@@ -178,6 +173,11 @@ function agentFileError(err: unknown): ReturnType<typeof apiError> {
   return apiError('agent_file_refused', message, { detail: message });
 }
 
+/** Verifies that an agent config cwd points to a real directory. Prevents an
+ *  agent (typically the main agent's LLM) from creating/patching a config with an
+ *  invented path (for example `/workspace/projects/foo`): that creates an
+ *  agent that crashes immediately on every spawn with ENOENT, without a useful
+ *  signal in the UI. Seen in production on 2026-05-21 with agent `assoJS`. */
 function validateCwd(cwd: unknown): void {
   if (cwd === undefined || cwd === null || cwd === '') return;
   if (typeof cwd !== 'string') {
