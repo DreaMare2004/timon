@@ -20,7 +20,7 @@ const TOKEN = 'init-test-daemon-token';
 
 type Seen = { method: string; path: string; auth: string | undefined; cookie: string | undefined; body: string };
 
-async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; setupError?: string }) {
+async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; setupError?: string; backends?: unknown[] }) {
   const seen: Seen[] = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -42,7 +42,7 @@ async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; set
       }
       if (req.url === '/api/host/provider-clis') {
         if (req.headers.cookie !== 'timon_session=s3ss10n') return json(401, { error: 'unauthorized' });
-        return json(200, { backends: [
+        return json(200, { backends: opts.backends ?? [
           { name: 'claude', label: 'Claude Code', path: '/usr/bin/claude', signedIn: true, signInCommand: 'claude', signInThen: '/login', seedsMainAgent: true },
           { name: 'codex', label: 'Codex', path: null, signedIn: null, signInCommand: 'codex login', seedsMainAgent: true, installCommand: 'npm i -g @openai/codex' },
         ] });
@@ -161,4 +161,53 @@ test('AI tools: ready, to sign in, or to install', () => {
   assert.match(none, /None found/);
   assert.match(none, /Claude Code +curl -fsSL/);
   assert.doesNotMatch(none, /Grok/);
+});
+
+const LONG_INSTALLER = `c=\${TIMON_RESOLVED_BIN:-copilot};case \`uname\` in D*)d=/opt/homebrew/bin;;*)d=/usr/local/bin;;esac;${'x'.repeat(300)}`;
+
+const WINDOWS_ONE_LINER = 'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "irm https://chatgpt.com/codex/install.ps1 | iex"';
+
+test('AI tools: a long installer script gives way to the vendor page, --verbose prints it', () => {
+  const backends = [
+    { name: 'claude', label: 'Claude Code', path: null, seedsMainAgent: true, installCommand: 'curl -fsSL https://claude.ai/install.sh | bash', installDocs: 'https://docs.example/claude' },
+    { name: 'copilot', label: 'Copilot CLI', path: null, seedsMainAgent: true, installCommand: LONG_INSTALLER, installDocs: 'https://docs.example/copilot' },
+    { name: 'codex', label: 'Codex CLI', path: null, seedsMainAgent: true, installCommand: WINDOWS_ONE_LINER, installDocs: 'https://docs.example/codex' },
+    { name: 'other', label: 'Other', path: null, seedsMainAgent: true, installCommand: `${'y'.repeat(201)}`, installDocs: null },
+  ];
+  const short = aiToolLines(backends).join('\n');
+  assert.match(short, /Claude Code +curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash/, 'a one-liner is still printed as it is');
+  assert.ok(short.includes(`Codex CLI     ${WINDOWS_ONE_LINER}`), 'the Windows envelope of a one-liner is printed as it is');
+  assert.match(short, /Copilot CLI +official installer; guide: https:\/\/docs\.example\/copilot/);
+  assert.match(short, /Other +official installer \(a long script\)/);
+  assert.doesNotMatch(short, /TIMON_RESOLVED_BIN|yyyy/, 'the scripts themselves are left out');
+  assert.match(short, /timon init --verbose prints the full installer commands/);
+  assert.ok(
+    short.split('\n').filter((line) => !line.includes(WINDOWS_ONE_LINER)).every((line) => line.length <= 120),
+    'every shortened line fits a terminal',
+  );
+
+  const verbose = aiToolLines(backends, { verbose: true }).join('\n');
+  assert.ok(verbose.includes(LONG_INSTALLER), 'verbose prints the whole script');
+  assert.doesNotMatch(verbose, /--verbose prints/);
+
+  const allShort = aiToolLines([backends[0]!]).join('\n');
+  assert.doesNotMatch(allShort, /--verbose/, 'no hint when nothing was shortened');
+});
+
+test('timon init --verbose prints the full installer commands', async () => {
+  const daemon = await fakeDaemon({ needsSetup: true, backends: [
+    { name: 'copilot', label: 'Copilot CLI', path: null, signedIn: null, signInCommand: 'copilot', seedsMainAgent: true, installCommand: LONG_INSTALLER, installDocs: 'https://docs.example/copilot' },
+  ] });
+  try {
+    const plain = await runInit(homeFor(daemon.port), ['--email', 'robin@example.com', '--password-stdin'], 'correct horse\n');
+    assert.equal(plain.code, 0, plain.err);
+    assert.match(plain.out, /Copilot CLI +official installer; guide: https:\/\/docs\.example\/copilot/);
+    assert.ok(!plain.out.includes(LONG_INSTALLER));
+
+    const verbose = await runInit(homeFor(daemon.port), ['--email', 'robin@example.com', '--password-stdin', '--verbose'], 'correct horse\n');
+    assert.equal(verbose.code, 0, verbose.err);
+    assert.ok(verbose.out.includes(LONG_INSTALLER), 'the whole script, on request');
+  } finally {
+    daemon.server.close();
+  }
 });
