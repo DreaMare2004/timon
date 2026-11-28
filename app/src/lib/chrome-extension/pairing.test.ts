@@ -78,3 +78,12 @@ test('the list hides revoked tokens', async () => {
     assert.deepEqual((await listExtensionTokens())?.map((r) => r.id), ['a']);
   });
 });
+
+test('an extension refusal with a reason is reported as that reason', async () => {
+  for (const [reason, expected] of [['verify', 'rejected_verify'], ['existing', 'rejected_existing'], ['origin', 'rejected_origin'], ['unreachable', 'rejected_unreachable'], ['whatever', 'rejected']] as const) {
+    const chrome = { runtime: { lastError: undefined, sendMessage: (_id: string, _m: unknown, cb: (r?: unknown) => void) => cb({ ok: false, reason }) } };
+    await withGlobals({ chrome }, async () => {
+      assert.equal(await sendPairToken(ID, 'tcx_secret', 'http://127.0.0.1:3000'), expected);
+    });
+  }
+});

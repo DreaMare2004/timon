@@ -37,8 +37,21 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
    The `token` is shown ONCE. `base_url` is the daemon's reachable address (not the
    app's): the page passes it on as is.
 2. The page sends it with `chrome.runtime.sendMessage("<extension id>", { type: "timon-pair", token, base_url })`.
-   The extension verifies `sender.origin` is a local Timon origin and stores the
-   token.
+   The page is served by the app and `base_url` is the daemon's address, so in a
+   normal install (app 3100, daemon 3000) the two origins differ. Threat model:
+   a loopback page can claim any loopback address, so the origin alone proves
+   nothing. The extension therefore (a) requires `sender.origin` and `base_url`
+   to be loopback `http` origins (any port), (b) requires a token of at least
+   16 characters, (c) never repoints an existing pairing to another origin
+   (the person disconnects first), and (d) calls `GET {base_url}/api/chrome-extension/me`
+   with the token: only a `200` (the daemon at that address knows the token, for
+   this extension) lets it store the pairing. A page that does not control a
+   daemon holding a valid token for this extension cannot pair anything.
+   The extension answers `{ ok: true }` or `{ ok: false, reason }`, `reason` being
+   `origin` (sender not a loopback page), `token` (missing or too short),
+   `base_url` (not loopback), `existing` (already paired to another Timon:
+   disconnect first), `verify` (the daemon refused the token) or `unreachable`
+   (the daemon did not answer). The app turns each into its own message.
 
 ### Fallback: one-time code
 

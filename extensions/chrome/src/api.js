@@ -110,6 +110,11 @@ async function call(conn, path, { method = 'GET', body, signal } = {}) {
   throw failure;
 }
 
+/** The daemon's answer to "is this token yours, for this extension?": resolves on 200, throws ApiError otherwise. */
+export async function verifyToken(baseUrl, token) {
+  return (await call({ baseUrl, token }, '/me')).json();
+}
+
 export async function pair(baseUrl, code, name = 'Chrome') {
   const res = await call({ baseUrl }, '/pair', { method: 'POST', body: { code, name } });
   const { token } = await res.json();

@@ -16,6 +16,10 @@
         "unavailable": "This browser cannot message extensions. Open this page in Chrome, or use a one-time code.",
         "no_extension": "The extension did not answer. Check its ID, that it is installed and enabled, then try again.",
         "rejected": "The extension refused the pairing. Check that it comes from this Timon.",
+        "rejected_origin": "The extension refused the pairing: this page is not a local Timon page.",
+        "rejected_verify": "The extension could not confirm the token with the Timon daemon. Try again, or use a one-time code.",
+        "rejected_unreachable": "The extension could not reach the Timon daemon. Check that it is running, then try again.",
+        "rejected_existing": "The extension is already connected to another Timon. Disconnect it in the extension first, then authorize again.",
         "request": "Timon could not authorize the extension. Try again."
       }
     },
