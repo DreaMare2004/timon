@@ -179,6 +179,8 @@ test('agents: presence tells the daemon how things stand, who works where, and t
   await agents.announce();
   const p = presences.at(-1);
   assert.equal(p.label, 'Work');
+  assert.match(p.profile_key, /^timon-[\w-]{16,}$/, 'the key the daemon finds on disk to learn which profile this is');
+  assert.equal((await agents.announce(), presences.at(-1).profile_key), p.profile_key, 'it is stable');
   assert.equal(p.account, 'me@work.test');
   assert.equal(p.enabled, true);
   assert.equal(p.paused, false);

@@ -11,6 +11,7 @@ export const KEYS = {
   label: 'timon.agents.label',
   account: 'timon.agents.account',
   instance: 'timon.agents.instance',
+  profileKey: 'timon.agents.profile_key',
 };
 
 export const LABEL_MAX = 100;
@@ -36,8 +37,16 @@ export async function loadSettings(area = chrome.storage.local) {
     instance = crypto.randomUUID().slice(0, 4);
     await area.set({ [KEYS.instance]: instance });
   }
+  // A random key that identifies this profile to the daemon: Chrome writes it to this extension's storage folder, where the
+  // daemon finds it, which tells it which browser profile folder this is (so it can open the profile when it is closed).
+  let profileKey = stored[KEYS.profileKey];
+  if (typeof profileKey !== 'string' || !/^timon-[\w-]{16,90}$/.test(profileKey)) {
+    profileKey = `timon-${crypto.randomUUID()}`;
+    await area.set({ [KEYS.profileKey]: profileKey });
+  }
   const label = typeof stored[KEYS.label] === 'string' && stored[KEYS.label].trim() ? stored[KEYS.label].trim().slice(0, LABEL_MAX) : `Chrome ${instance}`;
   return {
+    profileKey,
     enabled: stored[KEYS.enabled] === true,
     paused: stored[KEYS.paused] === true,
     ask: stored[KEYS.ask] === true,
