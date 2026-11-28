@@ -1,82 +1,108 @@
 # Why the extension asks for each permission
 
-Every entry of `permissions` in `manifest.json` is listed here with what breaks without it. A test
-(`test/manifest.test.mjs`) fails if one is added without a section.
+Every entry of `permissions` in `manifest.json` is listed here once, with what each feature does with it and what
+breaks without it. A test (`test/manifest.test.mjs`) fails if one is added without a section.
 
-The extension holds no standing access to websites: `host_permissions` is the loopback daemon only, and
-`optional_host_permissions` is asked per origin, on a click. It declares no content script in the manifest: the selection bubble is registered afterwards, for one site at a time, on the person's request (see `scripting`).
+The extension holds no standing access to websites:
+
+- `host_permissions` is the loopback daemon only;
+- `optional_host_permissions` (`http://*/*`, `https://*/*`) is never granted at install: Chrome asks for **one origin**
+  at a time, on a click (a page the panel cannot reach, the selection bubble, a page watch read by your own Chrome, a
+  journey being shown), and the person can refuse or take it back;
+- it declares **no content script**: the selection bubble is registered afterwards, for one site at a time (see
+  `scripting`);
+- `externally_connectable` is the loopback origins, so the Timon web app can hand over the pairing token.
 
 ## Microphone (no manifest permission)
-Dictation uses the browser's speech recognition, which asks Chrome for the microphone through its normal prompt:
-no entry in `permissions` is needed. The prompt may not appear inside the side panel, so on a refusal the panel
-opens `src/mic.html`, a page whose only job is to show it (the stream is opened and closed at once, nothing is
-recorded). Chrome may send the audio to its own speech service; that is why dictation asks the person first and
-has an off switch. Reading aloud needs no permission: it plays audio the local daemon returns.
+Dictation uses the browser's speech recognition, which asks Chrome for the microphone through its normal prompt. The
+prompt may not appear inside the side panel, so on a refusal the panel opens `src/mic.html`, a page whose only job is
+to show it (the stream is opened and closed at once, nothing is recorded). Chrome may send the audio to its own speech
+service; that is why dictation asks the person first and has an off switch. Reading aloud needs no permission: it
+plays audio the local daemon returns.
 
 ## `sidePanel`
 Shows the conversation beside the page. Without it there is no interface.
 
 ## `storage`
-Keeps the pairing token and the site decisions ("always" / "refuse" per origin) on this machine. Nothing leaves it. The rules of the suggested actions you write yourself go in `chrome.storage.sync`, so Chrome carries them to your other signed-in browsers.
+- `local`: the pairing token, the site decisions ("always" / "refuse" per origin), the voice choices, the last view of
+  the Timon tab and the bubble's settings. Nothing leaves the machine.
+- `session`: what the panel hands over between its parts (a question from the context menu, a card count, the open
+  conversation, the annotation in progress).
+- `sync`: only the suggested-action rules you write yourself, so Chrome carries them to your other signed-in browsers.
 
 ## `activeTab`
-Reads the page the person is on when they click "Attach this page" or the toolbar icon, and only then. It is also what lets "Annotate" take the picture of the annotated tab (`tabs.captureVisibleTab`), once, when the person sends; without it the points are sent with no picture.
+Reads the page the person is on when they click "Attach this page" or the toolbar icon, and only then. A click on a
+context-menu item grants it for that page too, which is what the capture of a zone, the task form's picture and the
+annotated picture use (`tabs.captureVisibleTab`, once, when the person sends). Without it the points of an annotation
+are sent with no picture.
 
 ## `scripting`
-Runs the one function that reads the visible text of the attached page (`src/page.js`) on that click, and the one that reads, fills and restores the form of the page for "Fill with Timon" (`src/formfill/tool.js`, on a click too; it never submits a form and never reads or fills password, payment, one-time-code or identity fields). The only exception to "on a click" is a light check, while the panel is open, of whether the active tab has a form (it reads nothing but a count), and only on a tab the extension can already reach. It also reads the text of each tab the person ticked, on the click on "Compare". It also runs the one function of `src/watch/page-script.js`: it detects the prices of the open page, lets the person point at an element with the mouse, and reads the watched text of a page watch that only this Chrome can read.
-It also runs the one function of `src/teach/page-script.js` while the person shows Timon a journey ("Show Timon once"): it is injected into the active tab only after the person selects **Start showing** and allows that site, listens to clicks, typing, keys and scrolling, and is removed when they stop (or leave the view, or close the tab). It never reads the value of a password, payment or one-time-code field, writes nothing into the page, and reports only to the panel.
-It also runs the layer of "Annotate" (`src/annotate/page-tool.js`), on a click on "Annotate this page": a canvas over the page in a closed shadow root, where the person pins comments and draws. It records, for each mark, the selector, tag, visible text (never a field's value) and box of the element, sends nothing by itself, and is removed when the person leaves the view, sends, or closes the panel (the service worker removes it if the panel closes).
-It also runs the overlay on which the person draws the zone to capture (`src/ask/lasso.js`), on a click of the context menu.
+Runs one function at a time, in the tab, on the person's click (never in the background, except where said):
 
-It also registers the selection bubble (`src/selection/`). That is a content script, but not a declared one: a
-declared script would run on every page from the first install. Instead the person turns the bubble on for a site
-in the settings, Chrome asks them for that one site (`optional_host_permissions`), and only then is the script
-registered for that origin with `chrome.scripting.registerContentScripts`. Turning it off unregisters the script and
-gives the permission back. The script reads what the person selects, never a password or payment field (it checks the
-field before it reads anything, and refuses a selection that sweeps over one), and by default not text fields at all.
-It holds no token: it asks the background script, which refuses any sender that is not a site the bubble is on for.
+| Function | When | What it does |
+|---|---|---|
+| `src/page.js` | "Attach this page", "Compare" (for each ticked tab), the task form | Reads the visible text or the selection. Never a password, payment or form value. |
+| `src/formfill/tool.js` | "Fill with Timon" | Reads, fills and restores the form. Never submits; never reads or fills password, payment, one-time-code or identity fields. A light check while the panel is open only counts forms, on a tab the extension can already reach. |
+| `src/watch/page-script.js` | Creating a page watch, and each check of a watch only this Chrome can read | Detects prices, lets the person point at an element, reads the watched text. |
+| `src/teach/page-script.js` | "Show Timon once", after **Start showing** and the site's approval | Listens to clicks, typing (never a password, payment or one-time-code value), keys and scrolling; removed when the person stops, leaves the view or closes the tab. Reports only to the panel. |
+| `src/annotate/page-tool.js` | "Annotate this page" | A canvas in a closed shadow root where the person pins comments and draws. Records each mark's selector, tag, visible text (never a field's value) and box. Removed when the person leaves, sends, or closes the panel (the service worker removes it too). |
+| `src/ask/lasso.js` | "Capture an area" in the context menu | The overlay on which the person draws the zone. |
+| `src/lend/page-scripts.js` | A lent tab | The halo and the helpers the agent's commands run through, in an isolated world. |
+
+It also registers the selection bubble (`src/selection/`, `chrome.scripting.registerContentScripts`). That is a content
+script, but not a declared one: a declared script would run on every page from the first install. The person turns the
+bubble on for a site in Settings, Chrome asks them for that one site, and only then is the script registered for that
+origin. Turning it off unregisters it and gives the permission back. It reads what the person selects, never a password
+or payment field (it checks the field before it reads anything, and refuses a selection that sweeps over one), and by
+default no text field at all. It holds no token: it asks the background script, which refuses any sender that is not a
+site the bubble is on for.
 
 ## `offscreen`
 Keeps the link to the local daemon alive while the panel is closed: it holds the control stream that tells the
-extension a question or an authorization is waiting, so the toolbar badge and the notification stay true.
+extension a question or an authorization is waiting (badge and notification), and the tick of the page watches.
 
 ## `debugger`
-Drives a tab the person lent to an agent (Chrome DevTools Protocol 1.3): reads it, clicks, types, takes a
-screenshot, and takes the small capture of each step shown in the history, and the small pictures of the live view of a tab lent in the background (a few per second at most, only while the panel looks at them; the tab stays attached during that view). Attached when a command arrives for a lent tab, detached after 30 s without one (or without a live view); Chrome
-shows its own "started debugging this browser" bar while attached. Scripts run in an isolated world. Without
-it, a tab cannot be lent, and the rest of the extension still works.
+Drives a tab the person lent to an agent (Chrome DevTools Protocol 1.3): reads it, clicks, types, takes a screenshot,
+takes the small capture of each step of the history, and the few pictures per second of the live view of a tab lent in
+the background (only while the panel looks at them). Attached when a command arrives for a lent tab, detached after 30 s
+without one (or without a live view); Chrome shows its own "started debugging this browser" bar meanwhile. Scripts run
+in an isolated world. Without it a tab cannot be lent; the rest of the extension still works.
 
 ## `tabs`
-Reads the address and title of a lent tab (to ask for the right site and to show it in the panel), reports
-when it closes or navigates (the lend ends at once), and closes it when the agent asks and the person allowed
-it. Only tabs the person lent are ever read this way. It also lets "Compare tabs" list the address and title of
-the tabs open in the person's window, in the picker, when they open it; the text of a tab is read only for those they
-ticked, on the click on "Compare". While the person shows a journey, it also reports the recorded tab's address changes (they become steps) and the end of the recording if the tab closes. Also opens, reads and closes the background tab of a page watch the person chose to have read by their own Chrome (only on a site they allowed when creating the watch, only while Chrome is open).
-
-The Timon tab (optional, off by default) also uses `tabs`: when the person switched it on, a tab Chrome just opened on its own new tab page is sent to the extension's page (`src/newtab/takeover.js`). Only the address of a newly created tab is read, in a normal window; private windows are skipped. The manifest declares no `chrome_url_overrides`, which could not be switched off.
+- Lent tab: reads its address and title, reports when it closes or navigates (the lend ends at once), closes it when
+  the agent asks and the person allowed it. Only tabs the person lent are read this way.
+- "Compare tabs": lists the address and title of the tabs of the person's window in the picker; the text of a tab is read
+  only for those they ticked, on the click on "Compare".
+- "Show Timon once": reports the recorded tab's address changes (they become steps) and the end of the recording if the
+  tab closes.
+- Page watch read by your own Chrome: opens, reads and closes a background tab, only on a site the person allowed when
+  creating the watch, only while Chrome is open. A taught routine opens its first page the same way, on a click.
+- Timon tab (optional, off by default): when switched on, a tab Chrome just opened on its own new tab page is sent to the
+  extension's page (`src/newtab/takeover.js`). Only the address of a newly created tab is read, in a normal window;
+  private windows are skipped. The manifest declares no `chrome_url_overrides`, which could not be switched off.
 
 ## `tabGroups`
-Puts a lent tab in a group named "Timon · <agent>", so the person sees at a glance which tabs an agent can
-reach. Without it the lend still works, without the group.
+Puts a lent tab in a group named "Timon · <agent>", so the person sees at a glance which tabs an agent can reach.
+Without it the lend still works, without the group.
 
 ## `notifications`
-Brings the person back when an agent needs an answer (an approval card, a question, a permission) while the panel
-is hidden; a click opens the control room. Without it the card waits in the panel (and in the badge), and silence is a refusal after 100 s on a lent-tab approval. Also shows a page watch that fired ("the price fell below 100"), and a routine of a taught journey ("time to replay…"; a click opens the journey's first page and asks to lend it); without it the alert still reaches Timon's notification centre and the panel's list.
+Brings the person back while the panel is hidden: an agent needs an answer (approval card, question, permission; a click
+opens the control room), a page watch fired, or a taught routine is due (a click opens the journey's first page and asks
+to lend it). Without it the card waits in the panel and the badge (silence is a refusal after 100 s on a lent-tab
+approval), and the alerts still reach Timon's notification centre.
 
 ## `downloads`
-A download started right after an agent's action is paused and always asked about; it is resumed or cancelled
-by the person's answer. Without it a lent tab could start a download unnoticed.
+A download started right after an agent's action is paused and always asked about; it is resumed or cancelled by the
+person's answer. Without it a lent tab could start a download unnoticed. The history's report is saved through a
+`blob:` download of the extension itself, which the guard does not mistake for an agent's.
 
 ## `contextMenus`
-Adds the items of the right-click menu: "Ask Timon" (on a selection, a link or an image) and "Capture an area
-for Timon", and "Create a Timon task from this page". A click is the person's action: it lets the panel open and grants `activeTab` for that page, which is
-what the capture of the zone uses (`chrome.tabs.captureVisibleTab`, cropped on the person's own rectangle). Without
-it there is no context menu; the panel, the attach button and the bubble still work.
+Adds the items of the right-click menu, all created together in `src/ask/menu.js`:
+- "Ask Timon" (on a selection, a link or an image) and "Capture an area for Timon";
+- "Create a Timon task from this page" (page, selection): reads the page's address, title and selection and opens the
+  task form; nothing is sent until the person presses the button there;
+- "Keep this in Timon" (page, selection): opens the form that keeps the page; nothing is read or sent until the person
+  presses "Keep".
 
-The task entry appears on a page and on a selection. Choosing it
-reads that page's address, title and selection (and a picture of the visible tab, through `activeTab`, which the
-click grants) and opens the side panel on the task form; nothing is sent until the person presses the button there.
-Without it the form is still reached from the panel itself.
-Adds one entry, "Keep this in Timon", to the right-click menu of a web page. It opens the panel on the form that
-keeps the page (address, title, what was selected); nothing is read or sent until the person presses "Keep".
-Without it the same form opens from the panel's "Kept pages" view.
+A click is the person's action: it lets the panel open and grants `activeTab` for that page. Without the permission
+there is no context menu; the panel (its views and buttons) and the bubble still work.
