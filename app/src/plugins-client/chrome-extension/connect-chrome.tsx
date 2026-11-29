@@ -10,8 +10,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import {
-  actionOf, addToProfile, CHROME_EXTENSION_MODULE, getAutonomy, getProfiles, needsConnectCard, setAutonomy,
-  type Autonomy, type ProfilesView, type SetupProfile,
+  actionOf, addToProfile, CHROME_EXTENSION_MODULE, getAutonomy, getProfiles, needsConnectCard, setAutonomy, setEverywhere,
+  type Autonomy, type Everywhere, type ProfilesView, type SetupProfile,
 } from '@/lib/chrome-extension/pairing';
 import { t } from '@/lib/i18n';
 import { openSettingsFromAnywhere } from '@/lib/settings-navigation';
@@ -58,6 +58,45 @@ function ProfileRow({ profile, onAdd }: { profile: SetupProfile; onAdd: (id: str
         </Button>
       )}
     </li>
+  );
+}
+
+/**
+ * The main button: offer the extension to every profile of the browsers on this computer, through the browsers' own entry.
+ * Chrome then asks, once in each profile, to enable it, and the rows below turn to "Connected" as that happens. It waits, off,
+ * for the publication on the Chrome Web Store: without a store id there is nothing for the browsers to install.
+ */
+function EverywhereBox({ everywhere, pending, onChange }: { everywhere: Everywhere; pending: number; onChange: () => Promise<void> }): ReactElement {
+  const [busy, setBusy] = useState(false);
+  const run = async (on: boolean) => {
+    setBusy(true);
+    const result = await setEverywhere(on);
+    setBusy(false);
+    if (!result) toast.error(t('chromeExtension.connect.everywhere.error'));
+    await onChange();
+  };
+  return (
+    <section className="space-y-2 rounded-md bg-muted/30 px-4 py-3" aria-label={t('chromeExtension.connect.everywhere.title')} data-testid="chrome-everywhere" data-available={everywhere.available} data-placed={everywhere.placed}>
+      <h3 className="text-[13px] font-medium">{t('chromeExtension.connect.everywhere.title')}</h3>
+      <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('chromeExtension.connect.everywhere.intro')}</p>
+      {!everywhere.available && <p className="text-[12px] text-muted-foreground" role="status">{t('chromeExtension.connect.everywhere.unavailable')}</p>}
+      {everywhere.available && everywhere.placed && (
+        <p className="max-w-[65ch] text-[12px] leading-snug" role="status">
+          {t('chromeExtension.connect.everywhere.placed')}{pending > 0 && ` ${t('chromeExtension.connect.everywhere.waiting', { count: String(pending) })}`}
+        </p>
+      )}
+      <span className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" className="h-7 text-[12px]" disabled={!everywhere.available || busy || everywhere.placed} onClick={() => void run(true)}>
+          {t('chromeExtension.connect.everywhere.add')}
+        </Button>
+        {everywhere.placed && (
+          <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={busy} onClick={() => void run(false)}>
+            {t('chromeExtension.connect.everywhere.remove')}
+          </Button>
+        )}
+      </span>
+      {everywhere.placed && <p className="max-w-[65ch] text-[11px] leading-snug text-muted-foreground">{t('chromeExtension.connect.everywhere.removeHint')}</p>}
+    </section>
   );
 }
 
@@ -131,6 +170,7 @@ export function ConnectChromePanel(): ReactElement {
   return (
     <div className="space-y-4">
       <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('chromeExtension.connect.intro')}</p>
+      {view && <EverywhereBox everywhere={view.everywhere} pending={view.profiles.filter((p) => p.state !== 'connected' && p.state !== 'paired').length} onChange={refresh} />}
       <PairRequests />
       {failed && <p role="alert" className="text-[12px] text-destructive">{t('chromeExtension.connect.loadError')}</p>}
       {view && view.profiles.length === 0 && <p className="text-[12px] text-muted-foreground">{t('chromeExtension.connect.none')}</p>}

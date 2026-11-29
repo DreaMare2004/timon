@@ -127,14 +127,9 @@ export async function revokeExtensionToken(id: string): Promise<boolean> {
   return response?.ok === true;
 }
 
-// ── All profiles: requests to approve, "install everywhere", "connect my profiles" ──
+// ── All profiles: requests to approve, "connect my profiles" ──
 
 export type PairRequest = { id: string; label: string; extension_id: string; created_at: number; expires_at: number };
-export type ProfileSummary = { browser: string; name: string; email: string; connected: boolean; paired: boolean };
-export type InstallEverywhere = {
-  enabled: boolean; platform: string; source: { kind: string; id: string } | null; limits: string | null; applied: boolean;
-  commands: string[]; manual: string | null; removeHint: string | null; profiles: ProfileSummary[];
-};
 
 export async function listPairRequests(): Promise<PairRequest[] | null> {
   const response = await call(`${BASE}/pair-requests`, {});
@@ -144,19 +139,6 @@ export async function listPairRequests(): Promise<PairRequest[] | null> {
 
 export async function decidePairRequest(id: string, decision: 'allow' | 'deny'): Promise<boolean> {
   return (await call(`${BASE}/pair-requests/${encodeURIComponent(id)}`, jsonInit('POST', { decision })))?.ok === true;
-}
-
-export async function getInstallEverywhere(): Promise<InstallEverywhere | null> {
-  const response = await call(`${BASE}/install-everywhere`, {});
-  return response?.ok ? ((await response.json().catch(() => null)) as InstallEverywhere | null) : null;
-}
-
-/** `ok: false` carries the daemon's own readable reason (no source, not an administrator). */
-export async function setInstallEverywhere(on: boolean): Promise<{ ok: true; status: InstallEverywhere } | { ok: false; message: string }> {
-  const response = await call(`${BASE}/install-everywhere`, jsonInit(on ? 'POST' : 'DELETE', on ? {} : undefined));
-  const body = await response?.json().catch(() => null) as (InstallEverywhere & { error?: string; message?: string }) | null;
-  if (response?.ok && body) return { ok: true, status: body };
-  return { ok: false, message: typeof body?.error === 'string' ? body.error : '' };
 }
 
 export async function connectProfiles(): Promise<{ opened: string[]; failed: string[]; skipped: number } | null> {
@@ -171,7 +153,12 @@ export type SetupProfile = {
   id: string; browser: string; name: string; email: string; state: SetupState;
   adding: boolean; failed: 'open' | 'timeout' | null; autonomy: boolean | null;
 };
-export type ProfilesView = { profiles: SetupProfile[]; install: { store: boolean; url: string } };
+/**
+ * `available`: a Chrome Web Store id is configured, so the browsers can be offered the extension. `placed`: that offer is in
+ * place for every browser that can take it. Without a store id the "add to all my profiles" button stays off.
+ */
+export type Everywhere = { available: boolean; placed: boolean; browsers: { key: string; name: string; placed: boolean }[] };
+export type ProfilesView = { profiles: SetupProfile[]; install: { store: boolean; url: string }; everywhere: Everywhere };
 export type Autonomy = { enabled: boolean; consented_at: number | null };
 
 /** The single button a row carries, or none: there is never more than one action per profile. */
@@ -193,7 +180,13 @@ export async function getProfiles(): Promise<ProfilesView | null> {
   const response = await call(`${BASE}/profiles`, {});
   if (!response?.ok) return null;
   const body = await response.json().catch(() => null) as Partial<ProfilesView> | null;
-  return body && Array.isArray(body.profiles) && body.install ? (body as ProfilesView) : null;
+  return body && Array.isArray(body.profiles) && body.install ? ({ ...body, everywhere: body.everywhere ?? { available: false, placed: false, browsers: [] } } as ProfilesView) : null;
+}
+
+/** "Add to all my profiles" (`on`) or "Remove from all my profiles": the daemon writes or removes the browsers' own entry. */
+export async function setEverywhere(on: boolean): Promise<Everywhere | null> {
+  const response = await call(`${BASE}/everywhere`, jsonInit(on ? 'POST' : 'DELETE', on ? {} : undefined));
+  return response?.ok ? ((await response.json().catch(() => null)) as Everywhere | null) : null;
 }
 
 export async function addToProfile(id: string): Promise<boolean> {

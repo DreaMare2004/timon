@@ -3,17 +3,17 @@ import { proxyJson } from '@/lib/ui/proxy';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** What "install everywhere" would do on this computer, and whether it is on. */
+/** Whether the browsers of this computer are offered the extension, and whether a store id exists to offer it from. */
 export async function GET(): Promise<Response> {
-  return proxyJson('GET', '/api/chrome-extension/install-everywhere');
+  return proxyJson('GET', '/api/chrome-extension/everywhere');
 }
 
-/** Turns it on: the body is fixed to the explicit confirmation, nothing else of the browser's body is forwarded. */
+/** "Add to all my profiles": no body is forwarded, the daemon decides what to write. */
 export async function POST(): Promise<Response> {
-  return proxyJson('POST', '/api/chrome-extension/install-everywhere', { confirm: true });
+  return proxyJson('POST', '/api/chrome-extension/everywhere', {});
 }
 
-/** Turns it off again. */
+/** "Remove from all my profiles": takes the entry away. */
 export async function DELETE(): Promise<Response> {
-  return proxyJson('DELETE', '/api/chrome-extension/install-everywhere');
+  return proxyJson('DELETE', '/api/chrome-extension/everywhere');
 }

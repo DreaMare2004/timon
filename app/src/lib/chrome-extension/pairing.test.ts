@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
-  actionOf, authorizeExtension, extensionIdFromSearch, getProfiles, isExtensionId, listExtensionTokens, needsConnectCard, sendPairToken, setAutonomy,
+  actionOf, authorizeExtension, extensionIdFromSearch, getProfiles, isExtensionId, listExtensionTokens, needsConnectCard, sendPairToken, setAutonomy, setEverywhere,
 } from './pairing';
 
 const ID = 'abcdefghijklmnopabcdefghijklmnop';
@@ -143,4 +143,36 @@ test('the connect screen never asks for an extension id, the manual form is fold
   const advanced = settings.indexOf('<details');
   assert.ok(advanced > settings.indexOf('<ConnectChromePanel />'), 'the connect screen comes first');
   assert.ok(settings.indexOf("chromeExtension.authorize.idLabel") > advanced, 'the id field is inside the folded Advanced section');
+});
+
+test('add to all my profiles: POST to add, DELETE to remove, null when the daemon refuses (no store id yet)', async () => {
+  const seen: string[] = [];
+  const fake = async (url: unknown, init?: RequestInit) => {
+    seen.push(`${init?.method} ${String(url)}`);
+    return init?.method === 'POST' ? new Response('{"code":"no_extension_source"}', { status: 409 }) : new Response('{"available":true,"placed":false,"browsers":[]}', { status: 200 });
+  };
+  await withGlobals({ fetch: fake }, async () => {
+    assert.equal(await setEverywhere(true), null);
+    assert.deepEqual(await setEverywhere(false), { available: true, placed: false, browsers: [] });
+  });
+  assert.deepEqual(seen, ['POST /api/ui/chrome-extension/everywhere', 'DELETE /api/ui/chrome-extension/everywhere']);
+});
+
+test('a daemon that does not report the offer yet reads as "not available", never as placed', async () => {
+  const body = { profiles: [], install: { store: false, url: 'x' } };
+  await withGlobals({ fetch: async () => new Response(JSON.stringify(body), { status: 200 }) }, async () => {
+    assert.deepEqual((await getProfiles())?.everywhere, { available: false, placed: false, browsers: [] });
+  });
+});
+
+test('the main button is disabled with the publication notice while no store id exists, and removal appears only once placed', () => {
+  const dir = new URL('../../plugins-client/chrome-extension/', import.meta.url);
+  const panel = readFileSync(new URL('connect-chrome.tsx', dir), 'utf8');
+  assert.match(panel, /disabled=\{!everywhere\.available \|\| busy \|\| everywhere\.placed\}/);
+  assert.match(panel, /\{!everywhere\.available && <p[^>]*>\{t\('chromeExtension\.connect\.everywhere\.unavailable'\)\}/);
+  assert.match(panel, /\{everywhere\.placed && \(\s*<Button/);
+  const locale = JSON.parse(readFileSync(new URL('../../locales/en/chromeExtension.json', import.meta.url), 'utf8')) as { chromeExtension: { connect: { everywhere: Record<string, string> } } };
+  assert.match(locale.chromeExtension.connect.everywhere.unavailable!, /Chrome Web Store/);
+  assert.match(locale.chromeExtension.connect.everywhere.intro!, /enable the extension in each profile/);
+  assert.match(locale.chromeExtension.connect.everywhere.removeHint!, /already installed stays/);
 });
