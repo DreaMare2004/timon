@@ -131,7 +131,8 @@ export async function providerMcpPlan(input: {
     // A stdio server with variables is run by the daemon and reached through the same relay:
     // its variables stay in the daemon. One that cannot start is left out, never written in clear.
     // Only for an agent that can be handed an HTTP server: an ACP agent says so only once it runs
-    // (`mcpCapabilities.http`), so it keeps starting the server itself, as when the setting is off.
+    // (`mcpCapabilities.http`), so it keeps starting the server itself, as when the setting is off,
+    // unless its provider affirms it takes HTTP servers (`AcpAgentSpec.mcpHttp: 'always'`).
     const bridgeOn = settingBool('TIMON_MCP_STDIO_BRIDGE');
     const takesHttp = backendTakesHttpMcp(seal.backend);
     const bridge = bridgeOn && takesHttp
