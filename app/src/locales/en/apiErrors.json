@@ -482,6 +482,7 @@
     "computer_app_not_allowed": "{detail}",
     "computer_background_only": "This agent works in the background: use a11y_tree and a11y_action. The screen, the mouse, the keyboard and focusing a window are refused.",
     "computer_window_not_found": "That window no longer exists. List the open windows again.",
+    "computer_remote_not_allowed": "This computer does not let the agent {agent} from {machine} control it. Allow it in Settings › Machines on this computer.",
     "computer_proposal_mission_required": "Only an agent mission can propose computer-use access: a person edits the agent directly.",
     "computer_proposal_mission_unknown": "This mission is unknown.",
     "computer_proposal_invalid": "Expected an agent, then addApps (up to 20), removeApps (up to 20), enable or note.",
