@@ -351,7 +351,9 @@ the extension, which the download guard does not mistake for an agent's download
 
 The extension id is the same in every profile and on every machine: `manifest.json` carries a `key` (the public half of a key, not a
 secret), from which Chrome derives `ilpelimkemhnfbmplblingkmhjencclf`. The Chrome Web Store assigns the published item its own id (its
-key is Google's): put it in `WEB_STORE_EXTENSION_ID` (`orchestrator/src/chrome-extension/extension-id.ts`) when the listing exists;
+key is Google's): put it in `WEB_STORE_EXTENSION_ID` (`orchestrator/src/chrome-extension/extension-id.ts`) when the listing exists (that also
+turns on "Add to all my profiles"; `TIMON_CHROME_WEB_STORE_ID` sets it for a test, and the Microsoft Edge Add-ons id has its own
+`EDGE_ADDONS_EXTENSION_ID` / `TIMON_EDGE_ADDONS_ID`);
 `TIMON_CHROME_EXTENSION_IDS` (comma-separated) adds ids for forks and test builds. Only known ids are served below.
 
 ### Automatic pairing, the daemon opens the profile
@@ -387,11 +389,15 @@ admits loopback pages); the extension accepts it only when it is not paired, and
   shared: Timon's pause, the approved sites, the profile's name and account. The extension pulls on connection and every 30 s and pushes
   at each change; a profile can opt out (`timon.agents.shared`). No agent route reads or writes this, so an agent cannot enable its own access.
 
-### Install everywhere and connect all profiles (a signed-in person)
+### Add to all my profiles and connect all profiles (a signed-in person)
 
-- `GET /api/chrome-extension/install-everywhere` → `{ enabled, platform, source, limits, applied, commands, manual, removeHint, profiles }`.
-- `POST` (superadmin, body `{ confirm: true }`) writes the browsers' administration rule; `DELETE` removes exactly that rule. `409
-  no_extension_source` when there is nothing to name (see the public documentation for why).
+- `GET /api/chrome-extension/everywhere` → `{ available, placed, browsers: [{ key, name, placed }] }`. `available`: a store id is configured
+  (`WEB_STORE_EXTENSION_ID`, or `TIMON_CHROME_WEB_STORE_ID`); `placed`: the browsers' external-extension entry is in place for every
+  browser found (macOS and Linux: `<id>.json` in the browser's `External Extensions` folder; Windows: `HKCU\Software\<vendor>\<browser>\Extensions\<id>`).
+  The same object is `everywhere` in `GET /api/chrome-extension/profiles`.
+- `POST` (superadmin) writes the entry for each browser found, then watches the profiles that are not connected so each pairs by itself once
+  the person enables the extension in it; `DELETE` removes exactly that entry (an installed extension stays). `409 no_extension_source`
+  while no store id is configured, `409 no_browser` when no browser can take it. Idempotent both ways.
 - `POST /api/chrome-extension/connect-profiles` opens each profile with no pairing on the pairing page (at most 10).
 
 ## Autonomous agents
