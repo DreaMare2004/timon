@@ -282,7 +282,8 @@ test('the draft goes without keys; the approved job attaches the lists to the re
   assert.match(draft, /GH_TOKEN: \$\{\{ github\.token \}\}/);
   const publish = stepNamed('publish', 'Publish the release');
   // The lists in force are those the site serves: the latest release's.
-  assert.match(publish, /node src\/scripts\/release\/publish\.mjs --version "\$VERSION" --input input --previous-latest --manifests-dir lists$/m);
+  // A final version goes to beta first; release-promote.yml moves it to stable.
+  assert.match(publish, /node src\/scripts\/release\/publish\.mjs --version "\$VERSION" --input input --previous-latest --channels beta --manifests-dir lists$/m);
   assert.match(publish, /GH_TOKEN: \$\{\{ github\.token \}\}/);
   assert.doesNotMatch(publish, /--draft|--dry-run|--previous /);
   // No checkout of main, no branch, no pull request, no token of its own.

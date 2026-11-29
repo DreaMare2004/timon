@@ -1,0 +1,109 @@
+# Moves a published version from the `beta` channel to `stable`.
+#
+# release.yml publishes a final version on `beta` only. Every hour this
+# workflow looks at the lists the latest release serves (the ones the site
+# relays): once `beta` has offered that version for N hours (the repository
+# variable RELEASE_PROMOTION_HOURS, 24 when unset) and no open issue carries
+# the label `release-alert`, `stable` gets the very entry `beta` carries, in
+# lists signed afresh (scripts/release/channels.mjs promote).
+#
+#   decide   reads the public lists and the open alerts, with the workflow
+#            token and no key, and says whether a promotion is due. Most runs
+#            end here, in a minute, with nothing changed and no deployment.
+#   promote  only when due: in the `release` environment, which holds the
+#            list-signing keys, decides again on verified lists, re-signs them
+#            and puts them in place on the latest release, then checks what
+#            the latest release serves.
+#
+# To hold a version on beta: open an issue labelled `release-alert` (the
+# promotion waits until it is closed), or withdraw it (release-rollback.yml).
+#
+# Every value reaches a script through an environment variable, never pasted
+# into it: `${{ }}` inside `run:` would turn a value into shell code.
+name: Release promotion
+
+on:
+  schedule:
+    # Every hour, off the round hour that every other schedule takes.
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  decide:
+    name: decide whether to promote
+    if: github.repository == 'ai-timon/timon' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      due: ${{ steps.decide.outputs.due }}
+      node: ${{ steps.pin.outputs.node }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          persist-credentials: false
+
+      - name: Pin the Node version
+        id: pin
+        working-directory: src
+        run: |
+          node=$(jq -r .version desktop/scripts/node-runtime.json)
+          [[ "$node" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected Node version in desktop/scripts/node-runtime.json"; exit 1; }
+          echo "node=$node" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.pin.outputs.node }}
+          package-manager-cache: false
+
+      # The public lists, read without a key: a decision only, made again on
+      # verified lists by the job that signs.
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOURS: ${{ vars.RELEASE_PROMOTION_HOURS || '24' }}
+        run: node src/scripts/release/channels.mjs promote --check --hours "$HOURS"
+
+  promote:
+    name: promote to stable
+    needs: decide
+    if: needs.decide.outputs.due == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: read
+    # One move of the lists at a time, with release-rollback.yml.
+    concurrency:
+      group: release-channels
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ needs.decide.outputs.node }}
+          package-manager-cache: false
+
+      - name: Promote and re-sign the release lists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOURS: ${{ vars.RELEASE_PROMOTION_HOURS || '24' }}
+          TIMON_RELEASE_ED25519_KEY: ${{ secrets.TIMON_RELEASE_ED25519_KEY }}
+          TIMON_RELEASE_P256_KEY: ${{ secrets.TIMON_RELEASE_P256_KEY }}
+        run: node src/scripts/release/channels.mjs promote --hours "$HOURS"
