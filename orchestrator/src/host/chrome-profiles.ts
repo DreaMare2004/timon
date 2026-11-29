@@ -192,6 +192,16 @@ export function findProfileOfKey(key: string, ctx: ChromeEnv = realEnv(), fs: Pr
 }
 
 /**
+ * Whether a preferences entry describes an installation. Chrome keeps the key of an uninstalled extension in Secure
+ * Preferences (its MAC fingerprints), emptied of path, state, location and manifest: that shell is not an install.
+ */
+function isRealInstall(entry: unknown): boolean {
+  if (typeof entry !== 'object' || entry === null) return false;
+  const e = entry as Record<string, unknown>;
+  return ['path', 'location', 'manifest', 'state'].some((k) => e[k] !== undefined && e[k] !== null && e[k] !== '');
+}
+
+/**
  * Whether one of the extension ids is installed in a profile, read from the profile's folder: an extension folder
  * (Web Store or packed install), its storage folder (any install, once it stored something), or its entry in the
  * profile's preferences (an unpacked install, which has no extension folder). Chrome writes the preferences a few
@@ -207,7 +217,7 @@ export function profileHasExtension(profile: ChromeProfile, ids: readonly string
     if (text === null) continue;
     try {
       const settings = (JSON.parse(text) as { extensions?: { settings?: Record<string, unknown> } }).extensions?.settings;
-      if (settings && ids.some((id) => id in settings)) return true;
+      if (settings && ids.some((id) => isRealInstall(settings[id]))) return true;
     } catch { /* a half-written preferences file: ask again later */ }
   }
   return false;

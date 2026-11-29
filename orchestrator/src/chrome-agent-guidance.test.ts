@@ -62,7 +62,7 @@ test('the refusal of the built-in browser names Chrome when it is usable, and th
   assert.match(ready.error, /Chrome is available: use mcp__chrome__navigate/);
 
   const off = builtInBrowserRefusal(desktopDown, 'off');
-  assert.match(off.error, /Autonomous agents/);
+  assert.match(off.error, /Timon → Settings → Chrome extension \(one switch for all profiles\)/);
   assert.doesNotMatch(off.error, /Chrome is available/);
   assert.equal(off.code, 'browser_desktop_unavailable');
 });
@@ -85,7 +85,7 @@ test('chromeAvailability follows the extension\'s own setting', () => {
 test('the lent-tab refusal points at Chrome, the setting, or a new conversation', () => {
   assert.match(lentTabRefusal('ready'), /use mcp__chrome__navigate/);
   assert.match(lentTabRefusal('closed'), /open a new conversation/);
-  assert.match(lentTabRefusal('off'), /Autonomous agents/);
+  assert.match(lentTabRefusal('off'), /Timon → Settings → Chrome extension \(one switch for all profiles\)/);
   assert.doesNotMatch(lentTabRefusal('none'), /mcp__chrome__/);
   assert.match(lentTabRefusal('none'), /^No tab is lent for this turn/);
 });

@@ -215,7 +215,7 @@ type ChromeState = ReturnType<typeof chromeAvailability>;
 function desktopChromeHint(chrome: ChromeState): string {
   if (chrome === 'ready') return ' Chrome is available: use mcp__chrome__navigate (the `chrome` MCP tools) instead of this browser; do not retry this one.';
   if (chrome === 'closed') return ' Chrome is available: use mcp__chrome__navigate (the `chrome` MCP tools; switch_profile opens a closed Chrome profile) instead of this browser; do not retry this one.';
-  if (chrome === 'off') return ' Chrome is paired but autonomous agents are switched off (or Timon is paused) in the Timon extension: do not retry this browser; tell the user to open the Timon app, or to switch on "Autonomous agents" in the extension settings so you can use their Chrome.';
+  if (chrome === 'off') return ' Chrome is paired but autonomous agents are switched off in Timon → Settings → Chrome extension (one switch for all profiles), or Timon is paused in the extension: do not retry this browser; tell the user to open the Timon app, or to switch them on there (or resume Timon) so you can use their Chrome.';
   return ' Do not retry the browser: tell the user to open the Timon app.';
 }
 

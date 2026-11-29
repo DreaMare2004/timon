@@ -185,9 +185,9 @@ export function lentTabRefusal(state: ReturnType<typeof chromeAvailability> = ch
     return `${base} Chrome is available: use mcp__chrome__navigate (the \`chrome\` MCP tools; switch_profile opens a closed Chrome profile) instead. If you have no such tool, this conversation started before Chrome was paired or autonomous agents were switched on: tell the person to open a new conversation to use Chrome.`;
   }
   if (state === 'off') {
-    return `${base} Chrome is paired but autonomous agents are switched off (or Timon is paused) in the Timon extension: tell the person to switch on "Autonomous agents" in the extension settings, then to open a new conversation.`;
+    return `${base} Chrome is paired but autonomous agents are switched off in Timon → Settings → Chrome extension (one switch for all profiles), or Timon is paused in the extension: tell the person to switch them on there (or resume Timon), then to open a new conversation.`;
   }
-  return `${base} To work in Chrome, the person lends a tab from the Timon side panel, or pairs the extension and switches on "Autonomous agents" in its settings.`;
+  return `${base} To work in Chrome, the person lends a tab from the Timon side panel, or pairs the extension and switches on "Autonomous agents" in Timon → Settings → Chrome extension (one switch for all profiles).`;
 }
 
 /** The autonomous agents of one person's Chrome profiles that are working right now (for the control room). */
@@ -290,7 +290,7 @@ async function openAndWait(userId: string, k: Known, waitMs: number): Promise<Co
       await new Promise((r) => setTimeout(r, 200));
     }
     throw new AutonomousError('profile_open_timeout',
-      `Timon opened the Chrome profile "${label(k)}" but its Timon extension did not connect within ${Math.round(waitMs / 1000)} s: the extension may have been removed or disabled in it, or "Autonomous agents" may never have been paired there. Ask the user to check the extension in that profile.`);
+      `Timon opened the Chrome profile "${label(k)}" but its Timon extension did not connect within ${Math.round(waitMs / 1000)} s: the extension may have been removed or disabled in it, or the profile may never have been paired. Ask the user to check the extension in that profile.`);
   })();
   opening.set(k.tokenId, job);
   try { return await job; } finally { opening.delete(k.tokenId); }
@@ -374,7 +374,7 @@ async function connectionFor(userId: string, agent: string, now: number, waitMs:
   const [first] = liveConnections(userId, now);
   if (!first) {
     if (autonomyOff(userId)) throw new AutonomousError('autonomous_off', AUTONOMY_OFF_MESSAGE);
-    throw new AutonomousError('not_connected', 'No Chrome is connected to Timon. Use switch_profile to open a Chrome profile (list_profiles shows them), or ask the user to open Chrome with the Timon extension and to switch on "Autonomous agents" in its settings.');
+    throw new AutonomousError('not_connected', 'No Chrome is connected to Timon. Use switch_profile to open a Chrome profile (list_profiles shows them), or ask the user to open Chrome with the Timon extension and to switch on "Autonomous agents" in Timon → Settings → Chrome extension (one switch for all profiles).');
   }
   return first;
 }
@@ -390,7 +390,7 @@ export async function dispatchAgentCommand(
   const conn = await connectionFor(userId, agent, opts.now ?? Date.now(), opts.openWaitMs ?? PROFILE_OPEN_WAIT_MS);
   const now = opts.now ?? Date.now();
   if (!conn.enabled) {
-    throw new AutonomousError('autonomous_off', 'Autonomous agents are switched off in Chrome. Ask the user to switch them on in the Timon extension settings; do not try another route.');
+    throw new AutonomousError('autonomous_off', 'Autonomous agents are switched off in Chrome. Ask the user to switch them on in Timon → Settings → Chrome extension (one switch for all profiles); do not try another route.');
   }
   if (conn.paused) {
     throw new AutonomousError('paused', 'Timon is paused in Chrome. Ask the user to resume it from the extension.');

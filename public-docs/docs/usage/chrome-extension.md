@@ -240,9 +240,9 @@ When a Chrome profile is paired, every agent is told that your Chrome exists (th
 - **Chrome** when the task needs your own sessions (a site you are signed in to, an account, a page that asks for a login), or when the built-in browser is not available.
 - **The built-in browser** otherwise, as long as Timon Desktop is open: it is isolated from your accounts.
 
-If the built-in browser answers "Open Timon desktop…", the answer now adds "Chrome is available: use `mcp__chrome__navigate`", and the agent carries on in Chrome. If **Autonomous agents** is off (or Timon is paused), the answer tells the agent to ask you to switch it on in the extension's Settings.
+If the built-in browser answers "Open Timon desktop…", the answer now adds "Chrome is available: use `mcp__chrome__navigate`", and the agent carries on in Chrome. If **Autonomous agents** is off (or Timon is paused), the answer tells the agent to ask you to switch it on in Timon → Settings → Chrome extension (one switch for all profiles).
 
-Agents are told the three kinds of browser tools apart: the built-in browser, lent tabs (`chrome_tabs`, only for a turn typed in the Chrome side panel) and your Chrome as an autonomous agent (`mcp__chrome__*`). If an agent calls `chrome_tabs` outside the panel, the refusal points it at `mcp__chrome__navigate` when Chrome is usable, or at the **Autonomous agents** setting.
+Agents are told the three kinds of browser tools apart: the built-in browser, lent tabs (`chrome_tabs`, only for a turn typed in the Chrome side panel) and your Chrome as an autonomous agent (`mcp__chrome__*`). If an agent calls `chrome_tabs` outside the panel, the refusal points it at `mcp__chrome__navigate` when Chrome is usable, or at the switch in Timon → Settings → Chrome extension.
 
 **A conversation started before you paired the extension or switched on Autonomous agents does not get Chrome.** Which tools an agent has is decided when its conversation starts, and it is not recalculated afterwards. Open a new conversation to use Chrome; the agent is told to say so.
 
