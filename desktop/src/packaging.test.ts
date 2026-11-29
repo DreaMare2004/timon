@@ -407,7 +407,7 @@ test('right before the copy, the installer ends everything run from its folder a
   assert.match(windowsInstallFailureReason(String(NSIS_FILES_IN_USE)), /still in use, so nothing was replaced/);
 
   // electron-builder's own check is replaced, in the installer and the uninstaller alike.
-  assert.match(nsh, /!macro customCheckAppRunning\s+!insertmacro timonSweep\s+!macroend/);
+  assert.match(nsh, /!macro customCheckAppRunning\s+!insertmacro timonSweep\s+!ifndef BUILD_UNINSTALLER\s/);
   const sweep = nsh.match(/!macro timonSweep\s+([\s\S]*?)!macroend/)?.[1] ?? '';
   assert.ok(sweep.length > 0);
   assert.match(sweep, /-File "\$PLUGINSDIR\\timon-service-pause\.ps1" -Sweep end -InstallerPid \$0 -Exe "\$\{APP_EXECUTABLE_FILENAME\}" -InstallDir "\$INSTDIR"/);
@@ -434,6 +434,82 @@ test('right before the copy, the installer ends everything run from its folder a
   assert.match(phase, /foreach \(\$folder in @\(\$root, \(Join-Path \$root 'locales'\), \(Join-Path \$root 'resources'\)\)\)/);
   assert.match(phase, /\[IO\.File\]::Open\(\$path, \[IO\.FileMode\]::Open, \[IO\.FileAccess\]::Read, \[IO\.FileShare\]::None\)/);
   assert.match(phase, /exit \$filesInUse\s+\}\s+& \$note \("sweep: exit 0[^\n]*\n\s+exit 0\s+\}\s*$/);
+});
+
+/** A macro of an NSIS file, from its `!macro` line to its `!macroend`. */
+function nsisMacro(text: string, name: string): string {
+  const found = text.match(new RegExp(`!macro ${name}\\b[^\\n]*\\n([\\s\\S]*?)\\n\\s*!macroend`));
+  assert.ok(found, `no macro ${name}`);
+  return found[1]!;
+}
+
+test('29/11/2026: an update moves the previous version away whole and the new one into place, never file by file', () => {
+  const require = createRequire(import.meta.url);
+  const templates = join(dirname(require.resolve('app-builder-lib/package.json')), 'templates', 'nsis');
+  const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
+  const extract = readFileSync(join(root, 'build', 'timon-extract.nsh'), 'utf8');
+  const section = readFileSync(join(templates, 'installSection.nsh'), 'utf8');
+  const original = nsisMacro(readFileSync(join(templates, 'include', 'extractAppPackage.nsh'), 'utf8'), 'extractUsing7za FILE');
+
+  // The replacement only works because electron-builder defines its extraction, then checks the
+  // app (our hook, which redefines it), then installs the files: in that order, in the installer only.
+  const include = section.indexOf('!include installer.nsh');
+  const check = section.indexOf('!insertmacro CHECK_APP_RUNNING');
+  const files = section.indexOf('!insertmacro installApplicationFiles');
+  assert.ok(include >= 0 && include < check && check < files, 'installSection.nsh changed its order: re-read timon-extract.nsh');
+  const hook = nsisMacro(nsh, 'customCheckAppRunning');
+  assert.match(hook, /^\s*!insertmacro timonSweep\s+!ifndef BUILD_UNINSTALLER\s+!insertmacro timonSetAsidePrevious\s+[\s\S]*?!include "\$\{BUILD_RESOURCES_DIR\}\\timon-extract\.nsh"\s+!endif\s*$/);
+  assert.match(extract, /^!macroundef extractUsing7za\n!macro extractUsing7za FILE\n/m);
+
+  // Unpacked under the installation (same volume, same permissions), then each entry it lacks moved in.
+  const ours = nsisMacro(extract, 'extractUsing7za FILE');
+  assert.match(ours, /StrCpy \$R0 \$OUTDIR[\s\S]*StrCpy \$R2 "\$R0\\\.timon-unpack"\s+RMDir \/r "\$R2"\s+CreateDirectory "\$R2"\s+ClearErrors\s+SetOutPath "\$R2"\s+Nsis7z::Extract "\$\{FILE\}"\s+SetOutPath \$R0/);
+  assert.match(ours, /\$\{AndIfNot\} \$\{FileExists\} "\$R0\\\$R4"\s+Rename "\$R2\\\$R4" "\$R0\\\$R4"/);
+  assert.match(ours, /Push \$R2\s+Push \$R3\s+Push \$R4[\s\S]*Pop \$R4\s+Pop \$R3\s+Pop \$R2\s*$/, 'the registers it borrows are given back');
+  // What could not move goes through electron-builder's own copy, tries and last resort, word for word.
+  const tail = (text: string) => text.slice(text.indexOf('LoopExtract7za:'), text.indexOf('DoneExtract7za:'));
+  assert.ok(tail(original).length > 0, 'electron-builder renamed its copy loop: re-read timon-extract.nsh');
+  assert.equal(tail(ours), tail(original).replaceAll('"$PLUGINSDIR\\7z-out\\*"', '"$R2\\*"').replaceAll('"$PLUGINSDIR\\7z-out"', '"$R2"'));
+  assert.match(original, /CopyFiles \/SILENT "\$PLUGINSDIR\\7z-out\\\*" \$OUTDIR/, 'electron-builder still copies every file: the reason for the replacement');
+
+  // The previous version's two big folders leave in one rename each, into the installer's temporary
+  // folder, and come back if its uninstaller fails; never in the uninstaller itself.
+  const aside = nsisMacro(nsh, 'timonSetAsidePrevious');
+  for (const folder of ['resources', 'locales']) {
+    assert.match(aside, new RegExp(`Rename "\\$INSTDIR\\\\${folder}" "\\$PLUGINSDIR\\\\timon-previous\\\\${folder}"`));
+    assert.match(nsisMacro(nsh, 'timonRestorePrevious'), new RegExp(`Rename "\\$PLUGINSDIR\\\\timon-previous\\\\${folder}" "\\$INSTDIR\\\\${folder}"`));
+  }
+  assert.match(aside, /\$\{If\} \$\{FileExists\} "\$INSTDIR\\\$\{UNINSTALL_FILENAME\}"/, 'only over an installation');
+  // electron-builder's handling of a failed uninstall, kept, with the restore before it gives up.
+  const handler = readFileSync(join(templates, 'include', 'installUtil.nsh'), 'utf8');
+  assert.match(handler, /!ifmacrodef customUnInstallCheck\s+!insertmacro customUnInstallCheck\s+Return/);
+  for (const line of ['MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0"', 'DetailPrint `Uninstall was not successful. Uninstaller error code: $R0.`', 'SetErrorLevel 2', 'DetailPrint `Uninstall was not successful. Not able to launch uninstaller!`']) {
+    assert.ok(handler.includes(line), `electron-builder changed its uninstall result handling: ${line}`);
+    assert.ok(nsisMacro(nsh, 'customUnInstallCheck').includes(line), line);
+  }
+  const failed = nsisMacro(nsh, 'customUnInstallCheck');
+  assert.ok(failed.indexOf('!insertmacro timonRestorePrevious') < failed.indexOf('MessageBox'), 'restored before the installer stops');
+
+  // Deleted while Timon starts again, by a hidden rd beside the plugins folder, not at the installer's exit.
+  const discard = nsisMacro(nsh, 'timonDiscardPrevious');
+  assert.match(discard, /Rename "\$PLUGINSDIR\\timon-previous" "\$1"\s+\$\{IfNot\} \$\{Errors\}\s+ExecShell "open" "\$SYSDIR\\cmd\.exe" '\/d \/c rd \/s \/q "\$1"' SW_HIDE/);
+  assert.match(nsisMacro(nsh, 'customInstall'), /^\s*!insertmacro timonDiscardPrevious\n/);
+});
+
+test('29/11/2026: the CLI PATH script only runs when the PATH lacks the installation\'s entry', () => {
+  const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
+  const ps1 = readFileSync(join(root, '..', 'orchestrator', 'src', 'host', 'windows-cli-path.ps1'), 'utf8');
+  const listed = nsisMacro(nsh, 'timonCliPathListed');
+  // The same key and value the script edits, for each scope.
+  assert.match(ps1, /'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'/);
+  assert.match(ps1, /\$root\.OpenSubKey\(\$subkey, \$true\)[\s\S]*GetValue\('Path'/);
+  assert.match(listed, /ReadRegStr \$1 HKLM "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment" "Path"/);
+  assert.match(listed, /ReadRegStr \$1 HKCU "Environment" "Path"/);
+  // One whole entry, the folder the script writes, else (unreadable PATH included) the script runs.
+  assert.match(ps1, /\$directory = \[IO\.Path\]::Combine\(\$InstallDirectory, 'cli'\)/);
+  assert.match(listed, /StrCpy \$1 ";\$1;"\s+StrCpy \$2 ";\$INSTDIR\\cli;"/);
+  assert.match(listed, /StrCpy \$0 "0"[\s\S]*\$\{IfNot\} \$\{Errors\}/);
+  assert.match(nsisMacro(nsh, 'customInstall'), /!insertmacro timonCliPathListed\s+\$\{If\} \$0 != "1"\s+!insertmacro timonCliPath install\s+\$\{EndIf\}/);
 });
 
 // 0.1.7 to 0.1.8 update: the pause ended nothing on two testers' PCs and no
