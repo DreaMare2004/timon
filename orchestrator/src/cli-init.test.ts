@@ -20,7 +20,7 @@ const TOKEN = 'init-test-daemon-token';
 
 type Seen = { method: string; path: string; auth: string | undefined; cookie: string | undefined; body: string };
 
-async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; setupError?: string; backends?: unknown[]; firstRun?: boolean }) {
+async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; setupError?: string; backends?: unknown[]; firstRun?: boolean; toolsStatus?: number }) {
   const seen: Seen[] = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -41,7 +41,10 @@ async function fakeDaemon(opts: { needsSetup: boolean; setupStatus?: number; set
         return json(201, { user: { id: 'u1' } }, { 'set-cookie': 'timon_session=s3ss10n; Path=/; HttpOnly; SameSite=Strict' });
       }
       if (req.url === '/api/host/provider-clis') {
-        if (req.headers.cookie !== 'timon_session=s3ss10n') return json(401, { error: 'unauthorized' });
+        // The new account's session, or the operator's daemon token (read-only, TODO #1268).
+        const operator = req.method === 'GET' && req.headers.authorization === `Bearer ${TOKEN}` && !req.headers['x-timon-mission'];
+        if (req.headers.cookie !== 'timon_session=s3ss10n' && !operator) return json(401, { error: 'unauthorized' });
+        if (opts.toolsStatus) return json(opts.toolsStatus, { error: 'forbidden' });
         return json(200, { backends: opts.backends ?? [
           { name: 'claude', label: 'Claude Code', path: '/usr/bin/claude', signedIn: true, signInCommand: 'claude', signInThen: '/login', seedsMainAgent: true },
           { name: 'codex', label: 'Codex', path: null, signedIn: null, signInCommand: 'codex login', seedsMainAgent: true, installCommand: 'npm i -g @openai/codex' },
@@ -111,6 +114,50 @@ test('timon init leaves an existing account alone', async () => {
     assert.match(r.out, /already has an account/);
     assert.match(r.out, /Setup +to finish in the web interface/, 'its onboarding has not ended (no configuration yet)');
     assert.ok(!daemon.seen.some((s) => s.path === '/api/auth/setup'));
+  } finally {
+    daemon.server.close();
+  }
+});
+
+test('timon init --verbose on an existing account lists the AI tools again, with the daemon token', async () => {
+  const daemon = await fakeDaemon({ needsSetup: false, firstRun: false, backends: [
+    { name: 'copilot', label: 'Copilot CLI', path: null, signedIn: null, signInCommand: 'copilot', seedsMainAgent: true, installCommand: LONG_INSTALLER, installDocs: 'https://docs.example/copilot' },
+  ] });
+  try {
+    const r = await runInit(homeFor(daemon.port), ['--verbose'], '');
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /already has an account/);
+    assert.match(r.out, /AI tools \(your agents work through them/);
+    assert.ok(r.out.includes(LONG_INSTALLER), 'the whole installer line, as at the account creation');
+    const tools = daemon.seen.find((s) => s.path === '/api/host/provider-clis');
+    assert.ok(tools, 'the AI tools were read');
+    assert.equal(tools.method, 'GET');
+    assert.equal(tools.auth, `Bearer ${TOKEN}`, 'the operator CLI reads them with the daemon token');
+    assert.ok(!daemon.seen.some((s) => s.path === '/api/auth/setup'), 'no account is created');
+  } finally {
+    daemon.server.close();
+  }
+});
+
+test('timon init without --verbose on an existing account does not read the AI tools', async () => {
+  const daemon = await fakeDaemon({ needsSetup: false, firstRun: false });
+  try {
+    const r = await runInit(homeFor(daemon.port), [], '');
+    assert.equal(r.code, 0, r.err);
+    assert.ok(!daemon.seen.some((s) => s.path === '/api/host/provider-clis'));
+  } finally {
+    daemon.server.close();
+  }
+});
+
+test('timon init --verbose on an existing account points to the web interface when the daemon refuses the read', async () => {
+  const daemon = await fakeDaemon({ needsSetup: false, firstRun: false, toolsStatus: 403 });
+  try {
+    const r = await runInit(homeFor(daemon.port), ['--verbose'], '');
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.err, /could not read the AI tools \(403\)/);
+    assert.match(r.err, /Settings > AI models > Providers/);
+    assert.doesNotMatch(r.out, /AI tools \(your agents/);
   } finally {
     daemon.server.close();
   }
