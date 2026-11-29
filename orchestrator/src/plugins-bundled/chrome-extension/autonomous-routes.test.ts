@@ -447,3 +447,68 @@ test('autonomous: an extension the folder shows but the page never finds stops a
   assert.ok(Date.now() - started < 2000, 'it does not wait out the timeouts');
   auto.setProfileHost(null);
 });
+
+// ── Stale states, unknown connections, switched-off autonomy, readable validation errors ──
+
+test('autonomous: a validation refusal says which field and what is expected', async () => {
+  auto.resetAutonomous();
+  await authorize();
+  const scroll = await agentCall('computer', { action: 'scroll', scroll_direction: 'down', scroll_amount: 590 });
+  assert.equal(scroll.status, 400);
+  assert.match(String(scroll.json.error), /scroll_amount must be at most 50 \(scroll ticks, not pixels\)/);
+  assert.match(String(scroll.json.error), /for computer/);
+  assert.match(String((await agentCall('computer', { action: 'explode' })).json.error), /action must be one of: screenshot/);
+  assert.match(String((await agentCall('navigate', {})).json.error), /url is required/);
+});
+
+test('autonomous: a profile whose extension was removed from disk is "not installed", not "closed", and is not opened', async () => {
+  auto.resetAutonomous();
+  const work = await authorize();
+  const stream = openStream(work.id);
+  let installed = true;
+  const opened: string[] = [];
+  auto.setProfileHost({ list: () => DISK, find: (key) => (key === KEY ? DISK[1]! : null), open: async (p) => { opened.push(p.dir); }, installed: (p) => p.dir !== 'Profile 2' || installed });
+  await presence(work.token, { profile_key: KEY });
+  assert.equal((await agentCall('switch_profile', { profile: 'sam@work.test' })).status, 200);
+  stream.off();
+  installed = false;
+  assert.match(JSON.stringify((await agentCall('list_profiles')).json), /Work <sam@work\.test> \(Google Chrome\) — Timon extension not installed \(it was removed from this profile/);
+  const row = auto.profileSetupList(user.id).find((p) => p.name === 'Work')!;
+  assert.equal(row.state, 'not_installed');
+  assert.equal(row.removed, true);
+  const refused = await agentCall('tabs_context');
+  assert.equal(refused.status, 409);
+  assert.match(String(refused.json.error), /was removed from the Chrome profile/);
+  assert.deepEqual(opened, [], 'no browser is started for an extension that is gone');
+  auto.setProfileHost(null);
+});
+
+test('autonomous: a connected Chrome outside the profile inventory is listed as connected', async () => {
+  auto.resetAutonomous();
+  const testing = await authorize();
+  const stream = openStream(testing.id);
+  auto.setProfileHost({ list: () => [], find: () => null, open: async () => {} });
+  await presence(testing.token, { label: 'Chrome for Testing', account: null });
+  const text = JSON.stringify((await agentCall('list_profiles')).json);
+  assert.match(text, /Chrome for Testing — connected/);
+  stream.off();
+  auto.setProfileHost(null);
+});
+
+test('autonomous: when autonomous agents are switched off, list_profiles and switch_profile say so', async () => {
+  auto.resetAutonomous();
+  const { putSharedSettings } = await import('../../chrome-extension/shared-settings.js');
+  const work = await authorize();
+  fakeMachine(async () => {});
+  const stream = openStream(work.id);
+  await presence(work.token, { profile_key: KEY });
+  stream.off();
+  putSharedSettings(user.id, { enabled: false });
+  assert.match(JSON.stringify((await agentCall('list_profiles')).json), /Autonomous agents are switched off: the person turns them on in Timon → Settings → Chrome extension/);
+  const opened = fakeMachine(async () => {});
+  const switched = await agentCall('switch_profile', { profile: 'sam@work.test' });
+  assert.match(String(switched.json.error), /Autonomous agents are switched off/);
+  assert.deepEqual(opened, []);
+  putSharedSettings(user.id, { enabled: true });
+  auto.setProfileHost(null);
+});

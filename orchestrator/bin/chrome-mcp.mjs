@@ -49,7 +49,7 @@ const tools = [
         ref: { type: 'string' },
         text: { type: 'string' },
         scroll_direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] },
-        scroll_amount: { type: 'integer', default: 3 },
+        scroll_amount: { type: 'integer', minimum: 1, maximum: 50, default: 3, description: 'Scroll ticks (1-50), not pixels.' },
         duration: { type: 'number', description: 'Seconds for wait, at most 10.' },
       },
       required: ['action'],

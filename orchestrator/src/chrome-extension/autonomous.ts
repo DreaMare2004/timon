@@ -18,6 +18,7 @@ import { listChromeProfiles, findProfileOfKey, openChromeProfile, profileHasExte
 import { autopairIsAbsent, issueAutopairCode } from './autopair.js';
 import { daemonReachableUrl } from './daemon-url.js';
 import { knownExtensionIds, webStoreUrl } from './extension-id.js';
+import { getSharedSettings } from './shared-settings.js';
 
 /** The daemon forgets a connection this long after its last presence (the extension repeats every 30 s). */
 export const AUTONOMOUS_TTL_MS = 75_000;
@@ -274,6 +275,10 @@ async function openAndWait(userId: string, k: Known, waitMs: number): Promise<Co
       throw new AutonomousError('profile_not_connected',
         `Your Chrome profile "${label(k)}" is not connected and Timon does not know where it lives on this computer (the extension has not reported it yet, or the profile was deleted). Use switch_profile for another profile, or ask the user to open Chrome in that profile. Timon does not fall back to another profile.`);
     }
+    if (autonomyOff(userId)) throw new AutonomousError('autonomous_off', AUTONOMY_OFF_MESSAGE);
+    if (extensionRemoved(disk)) {
+      throw new AutonomousError('profile_not_paired', `The Timon extension was removed from the Chrome profile "${label(k)}", so it cannot connect. Use switch_profile for another profile, or ask the user to add the extension to that profile again (Timon → Settings → Chrome extension).`);
+    }
     try { await profileHost.open(disk); } catch (err) {
       throw new AutonomousError('profile_open_failed', `Timon could not open the Chrome profile "${label(k)}" (${(err as Error).message.slice(0, 200)}). Ask the user to open Chrome in that profile.`);
     }
@@ -334,6 +339,20 @@ export function completeCommand(tokenId: string, commandId: string, result: Auto
 
 // ── Routing ─────────────────────────────────────────────────────────────────
 
+/**
+ * Said when the person's shared settings show autonomous agents switched off: an extension then does not announce itself,
+ * so a profile looks "closed" or "not connected" for a reason the agent would otherwise misreport.
+ */
+export const AUTONOMY_OFF_MESSAGE = 'Autonomous agents are switched off: the person turns them on in Timon → Settings → Chrome extension. Until then no Chrome profile accepts commands; do not try switch_profile or another route.';
+function autonomyOff(userId: string): boolean {
+  try { return getSharedSettings(userId)?.settings.enabled === false; } catch { return false; }
+}
+
+/** The extension was removed from the profile's folder after it was paired: the pairing is stale, nothing will connect. */
+function extensionRemoved(disk: ChromeProfile | null): boolean {
+  return disk !== null && profileHost.installed?.(disk) === false;
+}
+
 const label = (k: { label: string; account: string | null }) => `${k.label}${k.account ? ` <${k.account}>` : ''}`;
 
 /**
@@ -354,6 +373,7 @@ async function connectionFor(userId: string, agent: string, now: number, waitMs:
   }
   const [first] = liveConnections(userId, now);
   if (!first) {
+    if (autonomyOff(userId)) throw new AutonomousError('autonomous_off', AUTONOMY_OFF_MESSAGE);
     throw new AutonomousError('not_connected', 'No Chrome is connected to Timon. Use switch_profile to open a Chrome profile (list_profiles shows them), or ask the user to open Chrome with the Timon extension and to switch on "Autonomous agents" in its settings.');
   }
   return first;
@@ -426,12 +446,16 @@ export function listProfilesText(userId: string, agent: string, now = Date.now()
   const lines = rows.map((r) => {
     return `${r.paired && r.paired.tokenId === current ? '*' : ' '} ${rowLabel(r)} — ${profileStatus(r, now)}`;
   });
-  return `${lines.join('\n')}\n\n* = profile you use. Whatever the status, call switch_profile with the profile the person names: it opens a closed profile, pairs the extension by itself where it is installed, and opens the install page where it is not. Never tell the person a profile is "not paired" without having called switch_profile.`;
+  const off = autonomyOff(userId) ? `${AUTONOMY_OFF_MESSAGE}\n\n` : '';
+  return `${off}${lines.join('\n')}\n\n* = profile you use. Whatever the status, call switch_profile with the profile the person names: it opens a closed profile, pairs the extension by itself where it is installed, and opens the install page where it is not. Never tell the person a profile is "not paired" without having called switch_profile.`;
 }
 
 /** What the daemon knows of one profile, worded for the agent: the next step is always switch_profile. */
 function profileStatus(r: ProfileRow, now: number): string {
   if (r.paired && liveOf(r.paired.tokenId, now) !== null) return 'connected';
+  if (r.paired && extensionRemoved(r.disk)) {
+    return 'Timon extension not installed (it was removed from this profile; switch_profile opens the install page, the person adds the extension again)';
+  }
   if (r.paired) return 'closed (switch_profile opens it)';
   if (r.disk && profileHost.installed?.(r.disk) === false) {
     return 'Timon extension not installed (switch_profile opens the install page in this profile; the person adds the extension once, then it pairs itself)';
@@ -534,6 +558,10 @@ export async function switchProfile(userId: string, agent: string, query: string
   if (matches.length > 1) throw new AutonomousError('ambiguous_profile', `Several profiles match: ${matches.map(rowLabel).join('; ')}. Use the account email, the profile folder, or pass browser.`);
   const [row] = matches;
   let k = row!.paired;
+  const live = k !== null && liveOf(k.tokenId, opts.now ?? Date.now()) !== null;
+  if (!live && autonomyOff(userId)) throw new AutonomousError('autonomous_off', AUTONOMY_OFF_MESSAGE);
+  // A pairing whose extension was removed from the folder is stale: treat the profile as not paired (install page, then pairing).
+  if (k && !live && extensionRemoved(row!.disk)) k = null;
   if (!k) {
     if (!row!.disk) throw new AutonomousError('profile_not_paired', `The Timon extension is not paired in ${rowLabel(row!)} and Timon cannot find that profile on this computer.`);
     k = await autopair(userId, row!.disk, opts.openWaitMs ?? PROFILE_OPEN_WAIT_MS, opts.installWaitMs ?? EXTENSION_INSTALL_WAIT_MS);
@@ -569,6 +597,8 @@ export type SetupProfile = {
   name: string;
   email: string;
   state: SetupState;
+  /** Paired once, but the extension is no longer in this profile (the state is `not_installed`). */
+  removed: boolean;
   /** Timon is waiting for the extension of this profile (the person is adding it) or pairing it. */
   adding: boolean;
   /** The last attempt ended without the extension connecting. */
@@ -591,10 +621,11 @@ export function profileSetupList(userId: string, now = Date.now()): SetupProfile
   return profileRows(userId).filter((r) => r.disk !== null).map((r) => {
     const disk = r.disk!;
     const live = r.paired ? liveOf(r.paired.tokenId, now) : null;
-    const state: SetupState = live ? 'connected' : r.paired ? 'paired' : profileHost.installed?.(disk) === false ? 'not_installed' : 'installed';
+    const removed = !live && r.paired !== null && extensionRemoved(disk);
+    const state: SetupState = live ? 'connected' : removed ? 'not_installed' : r.paired ? 'paired' : profileHost.installed?.(disk) === false ? 'not_installed' : 'installed';
     const job = adding.get(setupId(disk));
     return {
-      id: setupId(disk), browser: r.browserName, name: r.name, email: r.email, state,
+      id: setupId(disk), browser: r.browserName, name: r.name, email: r.email, state, removed,
       adding: job?.running === true && state !== 'connected', failed: state === 'connected' ? null : job?.failed ?? null,
       autonomy: live ? live.enabled === true && !live.paused : null,
     };
