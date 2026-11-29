@@ -299,8 +299,63 @@
   Pop $0
 !macroend
 
+; An update's uninstaller (the previous version's, which this file cannot
+; change) moves the files of the installation into its temporary folder one by
+; one, ~11 000 of them, before deleting them: 13.6 s on the VM (29/11/2026).
+; Once the sweep has said nothing runs from the folder, the two folders that
+; hold nearly all of them are moved away whole, two renames, into the
+; installer's own temporary folder: the uninstaller then took 3 s, and
+; timonDiscardPrevious deletes them while Timon starts again. Another volume
+; refuses a rename: the uninstaller then moves them itself, as before. Should
+; the uninstaller fail, they come back before the installer stops
+; (customUnInstallCheck).
+!macro timonSetAsidePrevious
+  ${If} ${FileExists} "$INSTDIR\${UNINSTALL_FILENAME}"
+    CreateDirectory "$PLUGINSDIR\timon-previous"
+    ClearErrors
+    Rename "$INSTDIR\resources" "$PLUGINSDIR\timon-previous\resources"
+    ClearErrors
+    Rename "$INSTDIR\locales" "$PLUGINSDIR\timon-previous\locales"
+    ClearErrors
+  ${EndIf}
+!macroend
+
+!macro timonRestorePrevious
+  ${If} ${FileExists} "$PLUGINSDIR\timon-previous\resources\*.*"
+  ${AndIfNot} ${FileExists} "$INSTDIR\resources\*.*"
+    Rename "$PLUGINSDIR\timon-previous\resources" "$INSTDIR\resources"
+  ${EndIf}
+  ${If} ${FileExists} "$PLUGINSDIR\timon-previous\locales\*.*"
+  ${AndIfNot} ${FileExists} "$INSTDIR\locales\*.*"
+    Rename "$PLUGINSDIR\timon-previous\locales" "$INSTDIR\locales"
+  ${EndIf}
+  ClearErrors
+!macroend
+
 !macro customCheckAppRunning
   !insertmacro timonSweep
+  !ifndef BUILD_UNINSTALLER
+    !insertmacro timonSetAsidePrevious
+    ; Inserted after electron-builder defined its extraction (installSection.nsh
+    ; includes it first), so that this file can replace it: see the file.
+    !include "${BUILD_RESOURCES_DIR}\timon-extract.nsh"
+  !endif
+!macroend
+
+; electron-builder's result handling of the previous version's uninstaller,
+; word for word (handleUninstallResult, installUtil.nsh), plus one step: what
+; timonSetAsidePrevious moved away goes back before the installer gives up,
+; so that a refused update leaves the previous installation whole.
+!macro customUnInstallCheck
+  ${If} ${Errors}
+    DetailPrint `Uninstall was not successful. Not able to launch uninstaller!`
+  ${ElseIf} $R0 != 0
+    !insertmacro timonRestorePrevious
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0"
+    DetailPrint `Uninstall was not successful. Uninstaller error code: $R0.`
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
 !macroend
 
 !macro customUnInit
@@ -371,9 +426,85 @@
   Pop $0
 !macroend
 
-!macro customInstall
+; The previous version, set aside by timonSetAsidePrevious, is deleted while
+; Timon starts again rather than before. Left in the plugins folder, Windows
+; deletes it as the installer exits, ~11 000 files, 4 to 5 s on the VM
+; (29/11/2026), and the service pause only ends when the installer has
+; exited: the daemon, and the window waiting for it, started that much later.
+; The folder is moved beside the plugins folder (same volume) and a hidden
+; `rd` deletes it on its own. Should the move fail, Windows deletes it at the
+; installer's exit, as before; should `rd` fail, it stays in the temporary
+; folder, which Windows cleans.
+!macro timonDiscardPrevious
   Push $0
-  !insertmacro timonCliPath install
+  Push $1
+  ${If} ${FileExists} "$PLUGINSDIR\timon-previous\*.*"
+    System::Call 'kernel32::GetCurrentProcessId() i .r0'
+    StrCpy $1 "$TEMP\timon-previous-$0"
+    ClearErrors
+    Rename "$PLUGINSDIR\timon-previous" "$1"
+    ${IfNot} ${Errors}
+      ExecShell "open" "$SYSDIR\cmd.exe" '/d /c rd /s /q "$1"' SW_HIDE
+    ${EndIf}
+    ClearErrors
+  ${EndIf}
+  Pop $1
+  Pop $0
+!macroend
+
+; Whether the PATH of this installation's scope already lists its `cli`
+; folder as one entry, written as windows-cli-path.ps1 writes it. Every update
+; reinstalls into the same folder, so the entry is there: the script would
+; change nothing, and the broadcast after it can wait up to 5 s on a window
+; that does not answer, while Timon is not started yet. Any other form (case
+; aside), or a PATH this installer cannot read whole, runs the script as
+; before. Sets $0 to "1" when the entry is there.
+!macro timonCliPathListed
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  StrCpy $0 "0"
+  ClearErrors
+  ${If} $installMode == "all"
+    ReadRegStr $1 HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "Path"
+  ${Else}
+    ReadRegStr $1 HKCU "Environment" "Path"
+  ${EndIf}
+  ${IfNot} ${Errors}
+    StrCpy $1 ";$1;"
+    StrCpy $2 ";$INSTDIR\cli;"
+    StrLen $3 $2
+    StrCpy $4 0
+    ${Do}
+      StrCpy $5 $1 $3 $4
+      ${If} $5 == ""
+        ${ExitDo}
+      ${EndIf}
+      ; StrCmp, behind ==, ignores case, as the script does.
+      ${If} $5 == $2
+        StrCpy $0 "1"
+        ${ExitDo}
+      ${EndIf}
+      IntOp $4 $4 + 1
+    ${Loop}
+  ${EndIf}
+  ClearErrors
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+!macroend
+
+!macro customInstall
+  !insertmacro timonDiscardPrevious
+  Push $0
+  Push $5
+  !insertmacro timonCliPathListed
+  ${If} $0 != "1"
+    !insertmacro timonCliPath install
+  ${EndIf}
+  Pop $5
   Pop $0
   !insertmacro timonPrerequisites
 !macroend
