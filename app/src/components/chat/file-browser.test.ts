@@ -84,9 +84,9 @@ test('an agent with no folder gets an explanation, not an error, and no action t
   try {
     const note = document.querySelector('[data-files-no-folder]');
     assert.match(note?.textContent ?? '', /no folder yet/);
-    assert.equal(document.querySelector('.text-destructive'), null, 'no error banner');
-    assert.equal(document.querySelector('button[aria-label="New file"]'), null);
-    assert.equal(document.querySelector('button[aria-label="New folder"]'), null);
+    assert.ok(!document.querySelector('.text-destructive'), 'no error banner');
+    assert.ok(!document.querySelector('button[aria-label="New file"]'));
+    assert.ok(!document.querySelector('button[aria-label="New folder"]'));
     assert.ok(document.querySelector('button[aria-label="Refresh files"]'), 'Refresh stays, for once the folder is set');
   } finally {
     await ui.unmount();

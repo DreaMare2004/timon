@@ -209,7 +209,8 @@ export type TaskRecipient = { agent: string; toMission: string | null; standIn: 
  * produce. Resolving from the task mission's `parent_agent` alone sent every
  * task blocked before its mission existed to the main agent: on 29/11/2026, 23
  * "Task blocked" recaps of a series piloted by a live `timon.main` mission
- * woke `telos.main`, which then requeued another orchestrator's tasks.
+ * woke `acme.main`, another project's orchestrator, which then requeued the
+ * tasks of a series it did not pilot.
  *
  * A pilot mission that runs, or that can be resumed in place, is named as the
  * mission to deliver into: a recap leaving from the system mission carries no

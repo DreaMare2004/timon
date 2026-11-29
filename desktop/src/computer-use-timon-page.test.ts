@@ -30,7 +30,7 @@ test('other windows are not Timon pages, a folder or a word that merely contains
     '',
     'timon — Visual Studio Code',
     'AGENTS.md — timon — Visual Studio Code',
-    'riderfx3@host: ~/webdev/projects/timon',
+    'user@host: ~/projects/timon',
     'Timonerie - Wikipedia - Mozilla Firefox',
     'timon e2e',
     'Docs - Firefox',

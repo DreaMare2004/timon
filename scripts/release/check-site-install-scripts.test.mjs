@@ -44,7 +44,7 @@ test('a different script: exit 1 with the size difference, both digests and what
   assert.match(report, /install\.sh: identical/);
   const diff = stale.length - scripts['install.ps1'].length;
   assert.match(report, new RegExp(`install\\.ps1: DIFFERS .* serves ${stale.length} bytes \\(${diff}\\), sha256 ${sha(stale)}; expected ${scripts['install.ps1'].length} bytes, sha256 ${sha(scripts['install.ps1'])}`));
-  assert.match(report, /resynchronise the site repository \(timon-site\) .* at v0\.1\.12 \(bbbbbbbbbbbb\)/);
+  assert.match(report, /resynchronise the website repository .* at v0\.1\.12 \(bbbbbbbbbbbb\)/);
   // A line ending rewritten by the site is a difference too: the check is byte for byte.
   const crlf = await checkSiteInstallScripts({ scripts, fetchImpl: site({ ...scripts, 'install.sh': Buffer.from('#!/bin/sh\r\necho timon\r\n') }) });
   assert.equal(crlf.status, 'mismatch');
@@ -106,7 +106,7 @@ test('main compares the site with scripts/ at the ref and returns the exit statu
   assert.match(bySha[0], new RegExp(`at ${head} \\(`));
   const { out: diff, print: report } = lines();
   assert.equal(await main(['--ref', 'HEAD', '--annotate'], { fetchImpl: site({ ...expected.scripts, 'install.sh': Buffer.from('old') }), print: report }), 1);
-  assert.match(diff.at(-1), /^::error .*resynchronise the site repository/);
+  assert.match(diff.at(-1), /^::error .*resynchronise the website repository/);
   assert.equal(await main(['--ref', 'HEAD'], { fetchImpl: async () => { throw new Error('ENOTFOUND'); }, print: () => {} }), 2);
   assert.throws(() => expectedScripts(ROOT, 'no-such-ref-anywhere'), /git rev-parse/);
 });
