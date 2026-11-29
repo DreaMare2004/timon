@@ -111,6 +111,15 @@ export const NSIS_SERVICE_STILL_RUNNING = 5;
  */
 export const NSIS_SERVICE_PAUSE_FAILED = 6;
 
+/**
+ * Exit status of the NSIS installer when, right before it moves the previous
+ * files away, something still ran from the installation folder or one of its
+ * files stayed open (`TIMON_FILES_IN_USE` in `installer.nsh`, `$filesInUse` in
+ * `timon-service-pause.ps1`). It stops there: copying over an open file is how
+ * an update left a Timon.exe beside another version's resources.pak.
+ */
+export const NSIS_FILES_IN_USE = 7;
+
 /** Written by the Windows watcher beside the installer when it did not end with 0; the next launch reads it. */
 export const WINDOWS_RESULT_FILE = 'install-result.txt';
 /** What the watcher writes when the installer never ran: its bytes changed, or Windows would not start it. */
@@ -296,6 +305,10 @@ export function windowsInstallFailureReason(outcome: string): string {
   if (outcome === String(NSIS_SERVICE_PAUSE_FAILED)) {
     return 'The installer could not check that Timon was stopped in the background (Windows PowerShell did not run its check), so nothing was installed. '
       + 'Install the update again; if it fails again, restart the computer first, or run the Timon installer yourself to read its message.';
+  }
+  if (outcome === String(NSIS_FILES_IN_USE)) {
+    return 'Some of Timon\'s files were still in use, so nothing was replaced. '
+      + 'Install the update again; if it fails again, restart the computer first.';
   }
   if (outcome === WINDOWS_NOT_STARTED) return 'The installer could not be started. Nothing was installed.';
   return `The installer ended with code ${outcome}. Nothing may have been installed.`;
