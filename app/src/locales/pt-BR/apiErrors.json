@@ -32,6 +32,7 @@
     "already_dismissed": "Não encontrado ou já dispensado.",
     "mcp_not_found": "Servidor MCP não encontrado.",
     "plugin_unknown": "Plugin desconhecido.",
+    "team_document_invalid": "Não é possível ler o documento deste pacote de equipe.",
     "backend_unknown": "Backend desconhecido.",
     "backend_file_write_failed": "Não foi possível gravar o arquivo do backend.",
     "account_unknown": "Conta desconhecida.",

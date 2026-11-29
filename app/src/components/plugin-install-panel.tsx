@@ -48,6 +48,7 @@ import { nativePickerReachesDaemon } from '@/lib/directory-pick';
 import { activeMachineId } from '@/lib/machines/machine-storage';
 import { sseOn } from '@/lib/sse-stream';
 import { t } from '@/lib/i18n';
+import { openTeamAssistantOnFirstEnable } from '@/lib/team-packs';
 
 type NativePicker = (kind: 'folder' | 'archive') => Promise<string | null>;
 
@@ -166,6 +167,7 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
       for (const notice of childExecNotices(outcome, target.children ?? [])) toast.warning(notice);
       for (const notice of childVaultNotices(outcome, target.children ?? [])) toast.warning(notice);
       await Promise.all([onInstalled().catch(() => {}), loadCandidates()]);
+      if (outcome.ok && target.team) void openTeamAssistantOnFirstEnable(outcome.id, name);
     } catch (err) {
       if (isStalePreview(err)) await refresh(target, (err as Error).message);
       else toast.error(t('pluginsPage.install.failed'), { description: (err as Error).message });
