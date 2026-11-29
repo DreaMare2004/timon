@@ -12,9 +12,11 @@ export const CHECK_WINDOW_DELAY_MS = 1000;
 const WORKER_URL = new URL('../scripts/release-integrity-worker.mjs', import.meta.url);
 
 /**
- * `verifyRelease` in a worker thread: the same function, the same files, the
- * same verdict, but the main thread stays free to paint a window. A failure
- * keeps the message `verifyRelease` threw, so the startup dialog is unchanged.
+ * `verifyReleaseAsync` in a worker thread: the checks of `verifyRelease`, the
+ * same files, the same verdict, but the main thread stays free to paint a
+ * window, and the files are read concurrently, which an antivirus scanning
+ * each one at its first opening needs (`RELEASE_READS_IN_FLIGHT`). A failure
+ * keeps the message `verifyRelease` throws, so the startup dialog is unchanged.
  */
 export function verifyReleaseInWorker(root: string, publicKey: string, script: URL = WORKER_URL): Promise<ReleaseManifest> {
   return new Promise((resolve, reject) => {

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { RELEASE_MANIFEST_VERSION, digest, productFiles, verifyRelease } from '../scripts/release-integrity.mjs';
+import { RELEASE_MANIFEST_VERSION, digest, productFiles, verifyRelease, verifyReleaseAsync } from '../scripts/release-integrity.mjs';
 import { checkWithWindow, verifyReleaseInWorker } from './release-check.js';
 import { waitingPage } from './waiting-page.js';
 
@@ -35,6 +35,29 @@ function syncMessage(root: string): string {
 test('TODO #439: the worker accepts an intact release and returns the signed inventory', async (t) => {
   const root = release(t);
   assert.deepEqual(await verifyReleaseInWorker(root, publicKey), verifyRelease(root, publicKey));
+});
+
+test('the concurrent check returns what the synchronous one does, one read or many at a time', async (t) => {
+  const root = release(t);
+  for (let i = 0; i < 20; i++) writeFileSync(join(root, `dist/chunk-${i}.js`), `export const n = ${i};`);
+  const files = Object.fromEntries(productFiles(root).map((name) => [name, digest(join(root, name))]));
+  const body = Buffer.from(JSON.stringify({ version: RELEASE_MANIFEST_VERSION, files }));
+  writeFileSync(join(root, 'release-manifest.json'), body);
+  writeFileSync(join(root, 'release-manifest.sig'), sign(null, body, pair.privateKey));
+  const expected = verifyRelease(root, publicKey);
+  for (const inFlight of [1, 3, 8, 64]) assert.deepEqual(await verifyReleaseAsync(root, publicKey, inFlight), expected);
+});
+
+test('the concurrent check reports the first mismatch in inventory order, as the synchronous one does', async (t) => {
+  const root = release(t);
+  writeFileSync(join(root, 'dist/boot.js'), 'export const cracked = 1;');
+  writeFileSync(join(root, 'bin/timon'), '#!/usr/bin/env cracked');
+  writeFileSync(join(root, 'package.json'), '{"type":"commonjs"}');
+  const expected = syncMessage(root);
+  assert.equal(expected, 'Release integrity failed: bin/timon');
+  for (const inFlight of [1, 8]) {
+    await assert.rejects(verifyReleaseAsync(root, publicKey, inFlight), (error: Error) => error.message === expected);
+  }
 });
 
 const tampering: Record<string, (root: string) => void> = {
