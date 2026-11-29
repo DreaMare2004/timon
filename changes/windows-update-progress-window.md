@@ -1,4 +1,4 @@
 ---
 type: fixed
 ---
-Updating from the app on Windows no longer leaves the screen empty for minutes: the update window says the installation takes a few minutes, and a small "Updating Timon" window with a moving bar stays up until Timon reopens.
+Updating from the app on Windows no longer leaves the screen empty: a window with the Timon logo lists every step of the update as it happens, with the real percentage while the files unpack, and Timon's waiting card goes on with the same list until the interface is ready.
