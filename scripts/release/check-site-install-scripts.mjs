@@ -78,7 +78,7 @@ async function checkOne(name, expected, { site, fetchImpl, timeoutMs }) {
   const want = describe(expected);
   let response;
   try {
-    response = await fetchImpl(url, { headers: { 'User-Agent': 'timon-site-check', 'Cache-Control': 'no-cache' }, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
+    response = await fetchImpl(url, { headers: { 'User-Agent': 'timon-release-check', 'Cache-Control': 'no-cache' }, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
     return { name, url, status: 'network', expected: want, error: error?.message ?? String(error) };
   }
@@ -117,7 +117,7 @@ export function formatReport({ status, results }, { site = SITE, ref, commit, an
     if (r.status === 'mismatch') return error(`${r.name}: DIFFERS from scripts/${r.name} at ${at}: ${r.error}; expected ${want}`);
     return warning(`${r.name}: cannot reach ${r.url} (${r.error})`);
   });
-  if (status === 'mismatch') lines.push(error(`${site} is out of date: resynchronise the site repository (timon-site) with scripts/install.sh and scripts/install.ps1 at ${at}, deploy it, then run this check again`));
+  if (status === 'mismatch') lines.push(error(`${site} is out of date: resynchronise the website repository with scripts/install.sh and scripts/install.ps1 at ${at}, deploy it, then run this check again`));
   if (status === 'network') lines.push(warning(`${site} could not be checked: nothing is known about the scripts it serves, run this check again`));
   return lines;
 }

@@ -92,7 +92,7 @@ test('Windows: the progress window says what the shell gives it, as literals no 
   assert.ok(!script.includes('calc') && !script.includes('Mise'), 'no character of the text reaches the program text');
 });
 
-// Rom's run on Windows 11 (0.1.12-rc.2 to 0.1.12): nearly three minutes
+// The maintainer's run on Windows 11 (0.1.12-rc.2 to 0.1.12): nearly three minutes
 // without anything on screen between the permission prompt and the new
 // window, taken for a failed update.
 test('Windows: a progress window stays up from the permission to the new Timon\'s window, and never stands in the way', () => {

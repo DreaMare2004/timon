@@ -4,8 +4,8 @@
  * Incident of 29/11/2026: 23 code tasks of a series piloted by a live
  * `timon.main` mission were blocked at dispatch, before any mission ran them.
  * The recap resolved its recipient from the task mission's `parent_agent`,
- * found none, and went to the main agent (`telos.main`), which then requeued
- * the tasks of another orchestrator's series.
+ * found none, and went to the main agent (`acme.main`, another project's
+ * orchestrator), which then requeued the tasks of a series it did not pilot.
  */
 import './test-home.js';
 import '../tests/helpers/paid-license.js';
@@ -23,7 +23,7 @@ const { handleTaskBlocked, recipientForTask } = await import('./wake.js');
 const { MAIN_AGENT_KEY, mainAgentNameOrSeed } = await import('./main-agent.js');
 
 const PILOT = 'series.pilot';
-// The instance's main agent is another orchestrator, as `telos.main` was.
+// The instance's main agent is another orchestrator, as `acme.main` was.
 for (const name of [PILOT, 'instance.main']) {
   upsertAgent({
     name,
