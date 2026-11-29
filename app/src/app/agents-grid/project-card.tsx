@@ -27,7 +27,6 @@ import {
   ExternalLink,
   GitBranch,
   Pencil,
-  Globe,
   Play,
   RefreshCw,
   RotateCw,
@@ -56,7 +55,7 @@ import {
   type CreateRemoteOptions,
 } from '@/components/git-remote-create-dialog';
 import { cwdValue } from './cwd-value';
-import type { Agent, Browser, Docker, GitRemote, Project, Watcher } from './types';
+import type { Agent, Docker, GitRemote, Project, Watcher } from './types';
 import { GREPAI_STALE_AFTER_MS, humanAge } from './types';
 import { apiErrorMessage } from '@/lib/api-error';
 
@@ -69,12 +68,9 @@ export type ProjectCardProps = {
   watcher: Watcher | null;
   git: GitRemote | null;
   docker: Docker | null;
-  /** Browser session of the project: `null` until the poll has returned. */
-  browser: Browser | null;
   onWatcher: (w: Watcher) => void;
   onGit: (g: GitRemote) => void;
   onDocker: (d: Docker) => void;
-  onBrowser: (b: Browser) => void;
   /** Hidden project, shown only because "show hidden" is on. */
   hidden: boolean;
   onToggleHidden: () => void;
@@ -281,11 +277,9 @@ export function ProjectCard({
   watcher,
   git,
   docker,
-  browser,
   onWatcher,
   onGit,
   onDocker,
-  onBrowser,
   hidden,
   onToggleHidden,
   onEdited,
@@ -330,25 +324,6 @@ export function ProjectCard({
       const j = (await r.json()) as { docker?: Docker; error?: string };
       if (!r.ok) throw new Error(apiErrorMessage(j, { status: r.status }));
       if (j.docker) onDocker(j.docker);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  // The first start pulls the Chromium image: possibly several minutes, hence
-  // no client-side timeout; the button simply stays busy.
-  async function browserAct(action: 'start' | 'stop') {
-    setBusy(`browser:${action}`);
-    setErr(null);
-    try {
-      const r = await fetch(`/api/ui/browser/${encodeURIComponent(project.slug)}/${action}`, {
-        method: 'POST',
-      });
-      const j = (await r.json()) as { session?: Browser; error?: string };
-      if (!r.ok) throw new Error(apiErrorMessage(j, { status: r.status }));
-      if (j.session) onBrowser(j.session);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -507,7 +482,6 @@ export function ProjectCard({
           }}
         />
         <DockerRow docker={docker} busy={busy} onAct={dockerAct} />
-        <BrowserRow browser={browser} busy={busy} onAct={browserAct} />
         {err && <p className="break-words pl-[42px] text-[10px] text-red-500">{err}</p>}
       </div>
 
@@ -693,63 +667,6 @@ function DockerRow({
           target="_blank"
           rel="noreferrer"
           title={t('agentsGrid.openUrl', { url: docker.url })}
-          className="inline-flex size-[22px] items-center justify-center rounded border border-transparent text-muted-foreground/50 transition-all hover:border-border hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
-        >
-          <ExternalLink className="size-3" />
-        </a>
-      )}
-    </SignalRow>
-  );
-}
-
-/** Browser line: present on EVERY card, even without a known session. It is
- *  the only place where a glance tells whether an agent of this project will
- *  be able to drive a real browser: without a browser up at spawn time, its
- *  `chrome-devtools` MCP falls back on a local Chrome opened on the screen,
- *  which we never want. */
-function BrowserRow({
-  browser,
-  busy,
-  onAct,
-}: {
-  browser: Browser | null;
-  busy: string | null;
-  onAct: (a: 'start' | 'stop') => void;
-}) {
-  const running = browser?.status === 'running';
-  const port = browser ? `:${browser.cdp_port}` : '';
-
-  return (
-    <SignalRow
-      severity={running ? 'ok' : 'idle'}
-      label={t('agentsGrid.projectBrowser')}
-      icon={<Globe className="size-3.5" />}
-      value={running ? t('agentsGrid.browserRunning', { port }) : t('agentsGrid.browserStopped')}
-    >
-      {!running && (
-        <QuietButton
-          onClick={() => onAct('start')}
-          disabled={busy !== null}
-          title={t('agentsGrid.startProjectBrowser')}
-        >
-          {busy === 'browser:start' ? <RefreshCw className="size-3 animate-spin" /> : <Play className="size-3" />}
-        </QuietButton>
-      )}
-      {running && (
-        <QuietButton
-          onClick={() => onAct('stop')}
-          disabled={busy !== null}
-          title={t('agentsGrid.stopBrowser')}
-        >
-          <Square className="size-3" />
-        </QuietButton>
-      )}
-      {running && browser?.url && (
-        <a
-          href={browser.url}
-          target="_blank"
-          rel="noreferrer"
-          title={t('agentsGrid.openBrowserDesktop', { url: browser.url })}
           className="inline-flex size-[22px] items-center justify-center rounded border border-transparent text-muted-foreground/50 transition-all hover:border-border hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
         >
           <ExternalLink className="size-3" />

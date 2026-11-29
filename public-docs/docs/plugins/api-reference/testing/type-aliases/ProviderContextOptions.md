@@ -77,7 +77,7 @@ Services whose `account.osCredential(...).remove()` the store refuses, as a lock
 > `readonly` `optional` **osCredentials?**: `Readonly`\<`Record`\<`string`, `string`\>\>
 
 What `ctx.provider.osCredentials` holds, by `service` or `service|account`. A key that is not here reads as null.
-`ctx.provider.account.osCredential(profile, service).read()` reads the same keys, and `remove(expected)`
+`ctx.provider.account.osCredential(profile, service).read()` and `account.readOsCredential(profile, service)` read the same keys, and `remove(expected)`
 deletes one while it still holds `expected`. `setOsCredential` changes them during a test.
 
 ***

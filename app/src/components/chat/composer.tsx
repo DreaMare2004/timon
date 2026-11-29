@@ -1053,7 +1053,8 @@ function ComposerHeader({
             * edited. The same switches stay in the topbar's Customize
             * interface menu. */}
           <ChatAppearanceButton compact={compact} />
-          {appearance.showBranch && g && (
+          {/* No repository, no branch: a null branch alone reads as a detached HEAD. */}
+          {appearance.showBranch && g && g.repo !== false && (
             <GitBranchPicker slug={gitSlug} info={g} cwd={agent.cwd} compact={compact} />
           )}
           <TerminalButton cwd={cwd} agent={agent} small />

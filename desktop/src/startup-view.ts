@@ -36,6 +36,13 @@ export type ViewDeps = {
   now: () => number;
   /** The interface never answered within the budget. */
   onGiveUp: () => void;
+  /**
+   * The interface page finished loading (its load promise resolved). The
+   * package smoke test of the release workflow waits for the line the shell
+   * logs here: it is the proof that the window opened the app, not only that
+   * a port answered.
+   */
+  onLoaded?: (url: string) => void;
 };
 
 /**
@@ -113,7 +120,8 @@ export class StartupView {
         this.state = 'ready';
         const route = this.restarting?.route;
         this.restarting = null;
-        void this.target.loadURL(route ? new URL(route, this.url).href : this.url).catch(() => { /* did-fail-load reports it */ });
+        const target = route ? new URL(route, this.url).href : this.url;
+        void this.target.loadURL(target).then(() => { this.deps.onLoaded?.(target); }, () => { /* did-fail-load reports it */ });
         return;
       }
       await this.deps.sleep(RELOAD_DELAY_MS / 2);

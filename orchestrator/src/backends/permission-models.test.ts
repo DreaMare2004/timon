@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  argsUnderFence, nestedSandboxProblems, PERMISSION_MODEL_OBLIGATIONS, resolveSupportedPermissionMode, sandboxLevelForPermissionMode,
+  argsUnderFence, mergeJsonOptions, nestedSandboxProblems, PERMISSION_MODEL_OBLIGATIONS, resolveSupportedPermissionMode, sandboxLevelForPermissionMode,
 } from './permission-models.js';
 import { PERMISSION_MODELS } from './types.js';
 
@@ -78,4 +78,17 @@ test('a nestedSandbox declaration is checked for its author', () => {
   assert.ok(nestedSandboxProblems({ offArgs: Array.from({ length: 9 }, () => '-x') }).some((p) => p.includes('offArgs')));
   assert.ok(nestedSandboxProblems({ level: { flag: '--sandbox', off: 'x', readOnly: 'ro' } }).some((p) => p.includes('readOnly')));
   assert.ok(nestedSandboxProblems({ offArgs: ['-x'] }, 'nestedSandbox').every((p) => !p.includes('permission.')));
+});
+
+test('a JSON option the fence adds is folded into the launch\'s own, never passed twice', () => {
+  const off = { offArgs: ['--settings', '{"sandbox":{"enabled":false}}'] } as const;
+  const hooks = '{"hooks":{"PreToolUse":[]},"sandbox":{"network":true}}';
+  const fenced = argsUnderFence(['-p', '--settings', hooks, '--model', 'x'], off);
+  assert.equal(fenced.args.filter((a) => a === '--settings').length, 1);
+  const value = JSON.parse(fenced.args[fenced.args.indexOf('--settings') + 1]!);
+  assert.deepEqual(value, { hooks: { PreToolUse: [] }, sandbox: { network: true, enabled: false } });
+  // A launch with no such option, or one whose value is a file, keeps the old prepend.
+  assert.deepEqual(argsUnderFence(['-p'], off).args, ['--settings', '{"sandbox":{"enabled":false}}', '-p']);
+  assert.deepEqual(mergeJsonOptions(['--settings', '{"a":1}'], ['--settings', '/tmp/s.json']),
+    { offArgs: ['--settings', '{"a":1}'], launch: ['--settings', '/tmp/s.json'] });
 });

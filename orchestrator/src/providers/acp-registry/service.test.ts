@@ -765,3 +765,59 @@ test('logo: a logo that cannot be kept on disk never fails the install', async (
   assert.equal(view.installed?.state, 'ok');
   assert.deepEqual(setup.icons, [LOGO]);
 });
+
+test('logo backfill: an agent installed without a logo gets it at the next read of the registry, once', async () => {
+  const { parseRegistry } = await import('./schema.js');
+  // Installed while the daemon carried no registry logo: nothing kept on disk.
+  const setup = iconSetup('late-logo', ICON_URL);
+  setup.served.set(ICON_URL, { status: 503 });
+  const first = setup.make();
+  await first.install('late-logo');
+  first.dispose();
+  assert.equal(existsSync(setup.iconFile), false);
+
+  setup.served.set(ICON_URL, Buffer.from(LOGO));
+  const booted = setup.make();
+  try {
+    await booted.restore();
+    assert.deepEqual(setup.icons, [null, null], 'restored without a logo');
+    setup.seen.length = 0;
+    const listed = await booted.list({ refresh: true });
+    assert.equal(listed.agents.find((agent) => agent.id === 'late-logo')?.installed?.state, 'ok');
+    // Queued behind the backfill the read started: resolves once it is done.
+    const doc = parseRegistry(JSON.parse(setup.served.get(REGISTRY_URL)!.toString()));
+    await booted.backfillIcons(doc);
+    assert.deepEqual(setup.icons, [null, null, LOGO], 're-registered with the logo');
+    assert.equal(readFileSync(setup.iconFile, 'utf8'), LOGO, 'kept for the next restore');
+    assert.equal(setup.seen.filter((url) => url === ICON_URL).length, 1, 'downloaded once');
+
+    await booted.list({ refresh: true });
+    await booted.backfillIcons(doc);
+    assert.equal(setup.seen.filter((url) => url === ICON_URL).length, 1, 'a kept logo is never asked again');
+    assert.equal(setup.icons.length, 3);
+  } finally { booted.dispose(); }
+});
+
+test('logo backfill: a refused logo is asked once per run, an unreachable one again at the next read', async () => {
+  const { parseRegistry } = await import('./schema.js');
+  const setup = iconSetup('shy-logo', ICON_URL);
+  setup.served.set(ICON_URL, { status: 503 });
+  const service = setup.make();
+  try {
+    await service.install('shy-logo');
+    const doc = parseRegistry(JSON.parse(setup.served.get(REGISTRY_URL)!.toString()));
+    const asked = () => setup.seen.filter((url) => url === ICON_URL).length;
+    // The install read the registry, which queued a backfill already: queued behind it, this one waits for it.
+    await service.backfillIcons(doc);
+    const before = asked();
+    await service.backfillIcons(doc);
+    assert.equal(asked(), before + 1, 'unreachable: asked again');
+
+    setup.served.set(ICON_URL, Buffer.from('<svg onload="alert(1)"><path/></svg>'));
+    await service.backfillIcons(doc);
+    await service.backfillIcons(doc);
+    assert.equal(asked(), before + 2, 'refused: asked once');
+    assert.equal(existsSync(setup.iconFile), false);
+    assert.deepEqual(setup.icons, [null], 'never re-registered without a logo to show');
+  } finally { service.dispose(); }
+});

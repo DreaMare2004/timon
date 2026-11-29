@@ -49,7 +49,6 @@ try {
     ['<texte…>', '<text…>'], ['<url|nom>', '<url|name>'], ['<commande>', '<command>'],
     ['sinon ~/.timon/daemon-token (sous $TIMON_HOME)', 'otherwise ~/.timon/daemon-token (under $TIMON_HOME)'],
     ['mid-chantier', 'during a project'],
-    ["Project's embedded browser (NEVER a local Chrome — see system prompt):", "Project's embedded browser:"],
     ['      This is THE way to memorize: writing to pieges.md no longer injects anything.\n', ''],
   ]);
   // A long usage line is cut between two whole arguments, never mid-flag

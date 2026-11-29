@@ -1,0 +1,82 @@
+# Withdraws a published version, in one command:
+#
+#   gh workflow run release-rollback.yml -R ai-timon/timon -f version=<x.y.z>
+#
+# Every update channel that offers <x.y.z> offers the previous final release
+# instead (or the version given with `-f to=<x.y.z>`), in release lists signed
+# afresh and put in place on the latest release, which the site relays
+# (scripts/release/channels.mjs rollback). The release itself stays published:
+# a published asset never changes. An installed app never goes back to an
+# older version: the withdrawal stops the version from spreading, and those
+# who already run it get the next one.
+#
+# Every value reaches a script through an environment variable, never pasted
+# into it: `${{ }}` inside `run:` would turn a value into shell code.
+name: Release rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to withdraw (x.y.z)
+        required: true
+        type: string
+      to:
+        description: The final version to offer instead (default, the newest final release before it)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rollback:
+    name: withdraw the version
+    if: github.repository == 'ai-timon/timon' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    # One move of the lists at a time, with release-promote.yml.
+    concurrency:
+      group: release-channels
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          persist-credentials: false
+
+      - name: Pin the Node version
+        id: pin
+        working-directory: src
+        run: |
+          node=$(jq -r .version desktop/scripts/node-runtime.json)
+          [[ "$node" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected Node version in desktop/scripts/node-runtime.json"; exit 1; }
+          echo "node=$node" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.pin.outputs.node }}
+          package-manager-cache: false
+
+      # channels.mjs refuses anything but final versions, the second before the first.
+      - name: Withdraw the version and re-sign the release lists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          TO: ${{ inputs.to }}
+          TIMON_RELEASE_ED25519_KEY: ${{ secrets.TIMON_RELEASE_ED25519_KEY }}
+          TIMON_RELEASE_P256_KEY: ${{ secrets.TIMON_RELEASE_P256_KEY }}
+        run: |
+          if [ -n "$TO" ]; then
+            node src/scripts/release/channels.mjs rollback --version "$VERSION" --to "$TO"
+          else
+            node src/scripts/release/channels.mjs rollback --version "$VERSION"
+          fi

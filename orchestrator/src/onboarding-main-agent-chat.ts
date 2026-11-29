@@ -40,21 +40,6 @@ function publish(missionId: string, type: string, payload: object): void {
   bus.publish({ kind: 'event', missionId, type, timestamp: row.timestamp, payload });
 }
 
-/**
- * The model a fresh install's main agent starts on, by the backend it runs on.
- * Not a promise about quality: a sensible default so the first conversation is
- * neither the cheapest nor the slowest. Anything not listed keeps its seed.
- */
-export const SETUP_DEFAULT_MODELS: ReadonlyArray<{ backend: RegExp; model: string }> = [
-  { backend: /^claude/i, model: 'sonnet' },
-  { backend: /^codex/i, model: 'gpt-5.6-sol' },
-];
-
-export function setupDefaultModel(backend: string | null | undefined): string | null {
-  if (!backend) return null;
-  return SETUP_DEFAULT_MODELS.find((m) => m.backend.test(backend))?.model ?? null;
-}
-
 /** The interface language, named in English for the brief (`fr` → `French`); the tag itself when unknown. */
 export function languageName(locale: string): string {
   try {
@@ -125,8 +110,7 @@ const starting = new Map<string, Promise<{ missionId: string; agent: string; res
 
 /**
  * Opens the conversation, or hands back the one already open
- * (`openSetupMission`, `resumed: true`): gives the agent its default model,
- * then starts a mission whose first turn is the bundled skill. The skill is
+ * (`openSetupMission`, `resumed: true`): starts a mission whose first turn is the bundled skill. The skill is
  * expanded the way a typed `/command` is; the turn is marked by origin so the
  * chat can keep it out of the transcript — the user should meet an agent that
  * speaks first.
@@ -163,11 +147,10 @@ async function spawnSetupChat(
   const others = availableSeededLlmDefaults().map((d) => d.backend).filter((b) => b !== current);
   let lastError: unknown = null;
   for (const [index, backend] of [current, ...others].entries()) {
-    if (index > 0) patchAgentConfig(agent, { backend });
+    // No model is written: the agent follows its backend's catalogue default at every spawn,
+    // and a model of the backend it leaves would not run on the next one.
+    if (index > 0) patchAgentConfig(agent, { backend, model: undefined });
     const config = loadConfig(agent);
-    const model = setupDefaultModel(config.backend);
-    if (model && config.model !== model) patchAgentConfig(agent, { model });
-    else if (index > 0 && !model) patchAgentConfig(agent, { model: undefined });
 
     // The card the person just filled in, read back from the agent's config: the
     // conversation starts from it instead of asking again. The name is given here

@@ -33,7 +33,7 @@ export const CODEX_PROFILE = {
     // Codex reports token counts without a context limit, so only a declared window can
     // give the context gauge a denominator. Missing values stay unknown.
     models: [
-      { slug: 'gpt-5.6-sol', label: 'gpt-5.6-sol (default)', tier: 'flagship', contextWindow: 1_050_000, presetLabel: 'GPT-5.6 Sol', presetRank: 50, supportedReasoningLevels: ['low', 'medium', 'high', 'xhigh'] },
+      { slug: 'gpt-5.6-sol', label: 'gpt-5.6-sol', tier: 'flagship', contextWindow: 1_050_000, presetLabel: 'GPT-5.6 Sol', presetRank: 50, supportedReasoningLevels: ['low', 'medium', 'high', 'xhigh'] },
       { slug: 'gpt-6-astra', label: 'gpt-6-astra', tier: 'flagship', contextWindow: 1_050_000, presetLabel: 'GPT-6 Astra', presetRank: 48, supportedReasoningLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] },
       { slug: 'gpt-5.6-terra', label: 'gpt-5.6-terra', tier: 'mid', contextWindow: 1_050_000, presetLabel: 'GPT-5.6 Terra', presetRank: 60, supportedReasoningLevels: ['low', 'medium', 'high', 'xhigh'] },
       { slug: 'gpt-5.6-luna', label: 'gpt-5.6-luna', tier: 'small', contextWindow: 1_050_000, presetLabel: 'GPT-5.6 Luna', presetRank: 70, supportedReasoningLevels: ['low', 'medium', 'high', 'xhigh'] },

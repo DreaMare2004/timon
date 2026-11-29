@@ -68,7 +68,7 @@ import { installDaemonShutdown, onDaemonShutdown, requestDaemonShutdown } from '
 import { inspectListenPort } from './host/listen-port.js';
 import { endRecordedMissionProcesses, missionProcessDir, sweepOpsFor } from './host/mission-processes.js';
 import { bus } from './bus.js';
-import { backendNames, onBackendsChanged, primeModelDiscovery } from './backends/index.js';
+import { backendNames, onBackendsChanged, onCatalogModelsChanged, primeModelDiscovery } from './backends/index.js';
 import { onProviderSignInChanged, primeProviderSignIn, setSignInEnv } from './backends/sign-in-state.js';
 import { mainAgentAuthEnv } from './doctor.js';
 import { reportBackendBinaries } from './backends/binary-check.js';
@@ -229,6 +229,8 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   onBackendsChanged(() => bus.publish({ kind: 'backends_changed' }));
   // The catalogue and the providers overview carry each provider's sign-in: a flip is a change too.
   onProviderSignInChanged(() => bus.publish({ kind: 'backends_changed' }));
+  // A model list that moved with the registry still: a discovery that landed, an account cache the CLI rewrote.
+  onCatalogModelsChanged(() => bus.publish({ kind: 'backends_changed' }));
 
   try {
     const loader = new PluginLoader(ctx, {

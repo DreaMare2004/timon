@@ -553,31 +553,6 @@
       "label": "Public app URL",
       "description": "Where the user returns after an OAuth dance."
     },
-    "TIMON_TRAEFIK_HOST": {
-      "label": "Traefik container name",
-      "description": "Host reachable for Traefik from the docker network."
-    },
-    "TIMON_BROWSER_IMAGE": {
-      "label": "Embedded browser image"
-    },
-    "TIMON_BROWSER_PROXY_IMAGE": {
-      "label": "CDP relay image"
-    },
-    "TIMON_BROWSER_NETWORK": {
-      "label": "Browser docker network"
-    },
-    "TIMON_BROWSER_HOSTS": {
-      "label": "Routable hosts of the browser stream",
-      "description": "Comma-separated."
-    },
-    "TIMON_BROWSER_WEB_PORT": {
-      "label": "Browser container web port"
-    },
-    "TIMON_BROWSER_IDLE_MINUTES": {
-      "label": "Auto-close the browser after inactivity",
-      "description": "≤ 0 disables automatic close.",
-      "unit": "min"
-    },
     "TIMON_BROWSER_RECORDING_RETENTION_DAYS": {
       "label": "Keep unlearned browser recordings",
       "description": "Recordings not turned into a skill are deleted after this many days. ≤ 0 keeps them until deleted by hand.",
@@ -592,9 +567,6 @@
       "label": "Keep resolved browser annotations",
       "description": "Resolved or dismissed annotations are deleted this many days after their resolution. ≤ 0 keeps them until deleted by hand.",
       "unit": "days"
-    },
-    "TIMON_CHROME_DEVTOOLS_MCP": {
-      "label": "chrome-devtools MCP npm package"
     },
     "TIMON_VAPID_SUBJECT": {
       "label": "VAPID subject (Web Push)"

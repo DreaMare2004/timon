@@ -20,6 +20,7 @@ import { watchLocalBackends } from '../../backends/local-profiles.js';
 import { acpRegistryService } from '../../providers/acp-registry/index.js';
 import { providersPending } from '../../backends/registry.js';
 import { startQuotaRecheckSweep } from '../../backend-recheck.js';
+import { startCatalogModelsWatch } from '../../backends/catalog.js';
 
 export const manifest: ModuleManifest = {
   name: '@timon/backends',
@@ -68,6 +69,9 @@ export function apply(ctx: Context): void {
   // only when a spawn comes: an account nobody picks would otherwise stay
   // "Out of quota" until its estimate ran out (TIM-0122).
   ctx.effect(() => startQuotaRecheckSweep());
+  // An account cache the CLI rewrites (`~/.codex/models_cache.json`) is only read when the catalogue is:
+  // a bounded look on a timer announces the new list to the open tabs (`backends_changed`).
+  ctx.effect(() => startCatalogModelsWatch());
   // The installed and published versions of the AI CLIs, for "Update available": shortly after
   // boot, then every TIMON_CLI_UPDATE_INTERVAL_HOURS. Never on a request's path.
   // Not under the test runner: a suite that boots the kernel must not ask npm for anything.

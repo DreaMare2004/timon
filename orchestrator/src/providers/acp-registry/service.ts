@@ -222,6 +222,8 @@ export class AcpRegistryService {
   private readonly live = new Map<string, () => void>();
   private readonly health = new Map<string, InstallState>();
   private cache: { at: number; registry: ParsedRegistry } | null = null;
+  /** Agents whose missing logo was already asked for in this run: a refused one is not downloaded at every read. */
+  private readonly iconAsked = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(opts: ServiceOptions) {
@@ -256,6 +258,8 @@ export class AcpRegistryService {
       if (text.length > REGISTRY_MAX_BYTES) throw new Error('registry document too large');
       const registry = parseRegistry(JSON.parse(text));
       this.cache = { at: this.now(), registry };
+      // Not awaited: a logo is decoration, the list must not wait for it.
+      void this.backfillIcons(registry);
       return { registry, stale: false };
     } catch (err) {
       // A registry that cannot be reached must not take the installed agents with it.
@@ -464,6 +468,49 @@ export class AcpRegistryService {
       rmSync(work, { recursive: true, force: true });
       rmSync(partial, { recursive: true, force: true });
     }
+  }
+
+  /**
+   * The logo of an agent installed without one, typically before the daemon carried registry logos: the install is
+   * the only other moment a logo is downloaded, so such an agent would wear the initial badge until its next update.
+   * Only fills a gap: a kept logo, even one that no longer passes its check, is the install's and update's to judge.
+   * Never throws.
+   */
+  backfillIcons(registry: ParsedRegistry): Promise<void> {
+    return this.serial(async () => {
+      for (const entry of Object.values(readState(this.paths))) {
+        if (this.iconAsked.has(entry.id) || this.health.get(entry.id) !== 'ok' || !this.live.has(entry.id)) continue;
+        const iconFile = this.paths.iconFile(entry.id);
+        if (existsSync(iconFile)) continue;
+        const url = registry.agents.find((agent) => agent.id === entry.id)?.icon;
+        if (!url) continue;
+        const work = join(this.paths.tmp, randomBytes(8).toString('hex'));
+        try {
+          mkdirSync(work, { recursive: true, mode: 0o700 });
+          const icon = await fetchIcon(url, work, this.fetchFn);
+          // An unreachable logo is asked again at the next read of the registry; a refused one waits for a restart.
+          if (icon.kind !== 'unreachable') this.iconAsked.add(entry.id);
+          if (icon.kind !== 'svg') {
+            if (icon.kind !== 'none') console.warn(`[acp-registry] ${entry.id}: logo not kept: ${icon.reason}`);
+            continue;
+          }
+          const program = join(this.paths.versionDir(entry.id, entry.version), ...entry.cmd.split('/'));
+          try {
+            this.swapIn(entry, program, icon.svg);
+          } catch (err) {
+            // `swapIn` unregistered the agent before failing: it goes back live as it was, without the logo.
+            this.swapIn(entry, program, null);
+            throw err;
+          }
+          writeIcon(iconFile, icon.svg);
+        } catch (err) {
+          this.iconAsked.add(entry.id);
+          console.warn(`[acp-registry] ${entry.id}: logo could not be added: ${(err as Error).message}`);
+        } finally {
+          rmSync(work, { recursive: true, force: true });
+        }
+      }
+    }).catch(() => undefined);
   }
 
   /* ── sign-in ───────────────────────────────────────────────────────────── */

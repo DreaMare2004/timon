@@ -75,8 +75,6 @@ export async function disposeDoneTaskWorktree(
   opts: {
     /** Refs the worktree's HEAD must be in, instead of the task's own holders. */
     holders?: readonly string[];
-    /** Remove the folder only: the branch and its record stay. */
-    keepBranch?: boolean;
   } = {},
 ): Promise<GuardedRemovalResult> {
   const path = task.worktree_path;
@@ -87,7 +85,7 @@ export async function disposeDoneTaskWorktree(
     path,
     sourceRepo: repo,
     holders: opts.holders ?? taskHolders(task),
-    branch: opts.keepBranch ? null : branch,
+    branch,
     claim: () => {
       const fresh = dbApi.getTask(task.id);
       if (!fresh || fresh.status !== 'DONE' || fresh.worktree_path !== path) return null;

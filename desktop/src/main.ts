@@ -44,7 +44,7 @@ import {
 import { queueAppImageRelaunch } from './appimage-restart.js';
 import { LEAVE as UNLOAD_LEAVE, unloadPrompt } from './unload-prompt.js';
 import { daemonEnvOverrides, loadDesktopConfig, originOf, packagedFirstRun, resolveTimonHome, type DesktopConfig } from './config.js';
-import { isTimon, probeHealth, waitForHealth, type HealthResult } from './health.js';
+import { confirmForeign, isTimon, probeHealth, unidentified, waitForHealth, type HealthResult } from './health.js';
 import {
   daemonEntryOf,
   daemonInstallDirOf,
@@ -613,6 +613,8 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
     onGiveUp: () => {
       void settleGiveUp(startup, url).catch((error: unknown) => console.error('[desktop] startup give-up failed', error));
     },
+    // Read by scripts/release/smoke-package.mjs: keep the wording.
+    onLoaded: (loaded) => { console.log(`[desktop] interface loaded: ${new URL(loaded).origin}`); },
   });
   const page: Page = { contentsId: id, machineId, view: { view, startup, closed: null, settle: null, route: routeOfUrl(url, record.origin) } };
   if (process.env.TIMON_RENDERER_DIAGNOSTICS === '1') {
@@ -1161,7 +1163,7 @@ async function startEmbeddedDaemon(cfg: DesktopConfig, uiUrl: string): Promise<v
 
   // Last-moment lock: between the first probe and here, a service could have
   // come up. Two daemons on one TIMON_HOME write the same database.
-  const raced = await probeHealth(originOf(cfg.daemon.listen));
+  const raced = await settledHealth(originOf(cfg.daemon.listen));
   if (isTimon(raced, cfg.home)) {
     await completeApprovedUpdate(cfg);
     daemonUp = true;
@@ -1173,6 +1175,7 @@ async function startEmbeddedDaemon(cfg: DesktopConfig, uiUrl: string): Promise<v
   // Not ours, but the port is taken: spawning here would give a daemon that
   // cannot bind, then five restarts and a crash dialog blaming the daemon.
   if (raced.ok) {
+    console.log(`[desktop] last-moment probe: ${describeHealth(raced, cfg.home)}`);
     reportForeignDaemon(cfg);
     return;
   }
@@ -1464,6 +1467,19 @@ async function verifyInstalledRelease(): Promise<void> {
     releasePending = false;
     console.log(`[desktop] release check: ${Date.now() - started} ms`);
   }
+}
+
+/**
+ * One probe, and an unidentified answer checked again before the startup
+ * reads it as another service holding the port: a daemon restarting answers
+ * 404 for a moment, and the advice to change the port broke a working setup.
+ */
+async function settledHealth(origin: string): Promise<HealthResult> {
+  const first = await probeHealth(origin);
+  if (!unidentified(first)) return first;
+  // The verdict is logged by the caller, with the home it is compared to.
+  console.log(`[desktop] ${origin} answered without naming itself (HTTP ${first.ok ? first.status : '-'}): checking again before calling the port taken`);
+  return confirmForeign(first, () => probeHealth(origin));
 }
 
 /** One line for the desktop log: what answered, and whether it is this home's Timon. */
@@ -1783,12 +1799,12 @@ async function main(): Promise<void> {
   reportSilentInstallFailure(cfg.home);
   if (restoreId) await waitForRestoreBoot(cfg, restoreId);
   let daemonOrigin = originOf(cfg.daemon.listen);
-  let health = await probeHealth(daemonOrigin);
+  let health = await settledHealth(daemonOrigin);
   if (cfg.packagedDefaults && !hasDesktopService(cfg.home)
     && (!health.ok || (health.identity === 'timon' && health.instance && !isTimon(health, cfg.home)))) {
     await assignBootstrapPorts(cfg);
     daemonOrigin = originOf(cfg.daemon.listen);
-    health = await probeHealth(daemonOrigin);
+    health = await settledHealth(daemonOrigin);
   }
   const uiUrl = originOf(cfg.app.listen);
   interfaceUrl = uiUrl;
@@ -2181,6 +2197,10 @@ function startShell(): void {
       // The window the person clicked "Update" in owns the Windows permission prompt, which then shows in front.
       silentInstall: (input) => silentInstall(input, nodeInstallerSystem(process.execPath, process.env, process.platform, () => windowHandle(BrowserWindow.getFocusedWindow()?.getNativeWindowHandle()))),
       adminPrompt: (version) => shellText(uiLocale())('update.adminPrompt', { version }),
+      installProgress: (version) => {
+        const t = shellText(uiLocale());
+        return { title: t('update.progressTitle', { to: version }), detail: t('update.installingDetail', { version }), starting: t('update.ready') };
+      },
       relaunch: () => { app.relaunch({ args: relaunchOptions(process.platform, process.env, process.argv).args }); },
       consent: {
         grant: (transition) => { grantUpdateConsent(loadDesktopConfig(desktopHome, { packaged: app.isPackaged }).home, transition); },

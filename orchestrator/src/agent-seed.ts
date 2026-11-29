@@ -20,7 +20,7 @@ import { existsSync } from 'node:fs';
 import { agentDir, projectDir } from './paths.js';
 import { upsertAgent, type AgentConfig } from './agent.js';
 import { getAgent, listAgents } from './agent.js';
-import { loadConfig } from './agent-config.js';
+import { loadConfig, missionModel } from './agent-config.js';
 import { dbApi } from './db.js';
 import { mainAgentName, projectOrchestratorName } from './main-agent.js';
 import { asBackendName, backendForModel } from './backends/index.js';
@@ -47,13 +47,12 @@ export function roleForTaskType(type: string): string {
 /** `name` is the agent being seeded — it is NOT always `<slug>.<role>`: a
  *  project can pin any agent to a role, and its prompt must call it by the
  *  name it actually carries. */
-type RoleDefaults = { model: string; permissionMode: string; prompt: (slug: string, name: string) => string };
+type RoleDefaults = { permissionMode: string; prompt: (slug: string, name: string) => string };
 
 const NO_COAUTHOR = 'No "Claude" / "Anthropic" / "Codex" / "Co-Authored-By" mention in commits.';
 
 const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
   coder: {
-    model: 'opus',
     permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, the code/editing executor of project \`${slug}\`.
 
@@ -72,7 +71,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
 - ${NO_COAUTHOR}`,
   },
   reviewer: {
-    model: 'claude-sonnet-4-6',
     permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, the reviewer of the branches produced by the coder of project \`${slug}\`.
 
@@ -89,7 +87,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
 - Long comment → pass it with \`--comment-file PATH\` or \`--comment-stdin < PATH\` (redirected stdin, never a pipe), never as a huge inline shell argument (quoting can truncate the JSON and break the verdict parse).`,
   },
   merger: {
-    model: 'claude-sonnet-4-6',
     permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, who merges the review-approved branches of project \`${slug}\` into the base (\`main\`).
 
@@ -105,7 +102,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
 - ${NO_COAUTHOR}`,
   },
   researcher: {
-    model: 'claude-sonnet-4-6',
     permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, the investigation/planning agent of project \`${slug}\`.
 
@@ -119,7 +115,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
 - You do not modify the code (read-only). Close with \`timon task done --comment\`.`,
   },
   ops: {
-    model: 'claude-sonnet-4-6',
     permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, the ops/maintenance agent of project \`${slug}\`.
 
@@ -142,7 +137,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
  * tour (`ensureProjectOrchestrator`).
  */
 ROLE_DEFAULTS.orchestrator = {
-  model: 'opus',
   permissionMode: 'auto',
   prompt: (slug, name) => `You are \`${name}\`, the orchestrator of the project \`${slug}\`.
 
@@ -167,8 +161,8 @@ type RoleSpecLike = {
   permission_mode?: string | null;
 };
 
-/** The backend + model a seeded agent should run on when nothing more specific
- *  decides: those of whoever asked for the work. */
+/** The backend + model of whoever asked for the work. A seeded agent copies the
+ *  backend only: its model is left to the backend's catalogue default. */
 export type InheritedLlm = { backend: string; model: string | null };
 
 /** True when `model` can run on `backend`: the catalogue claims it, or no
@@ -182,8 +176,8 @@ function modelFits(backend: string | null, model: string): boolean {
 /**
  * Backend + model of the mission that created a task — the orchestrator the
  * work is done for. `null` when it is unknown OR when it is the default
- * backend left implicit: nothing to inherit then, the seed's Claude defaults
- * are already the right answer.
+ * backend left implicit: nothing to inherit then, the seed's default backend
+ * is already the right answer.
  *
  * Read from the mission first (`backend_override` is what a switch to another
  * backend writes), then from its agent's own config. The mission's model only
@@ -198,8 +192,7 @@ export function llmOfMission(missionId: string | null | undefined): InheritedLlm
   try { cfg = loadConfig(mission.agent_name); } catch { /* agent deleted since */ }
   const backend = asBackendName(mission.backend_override) ?? asBackendName(cfg.backend);
   if (!backend) return null;
-  const sameBackend = !mission.backend_override || mission.backend_override === cfg.backend;
-  const model = mission.model_override ?? (sameBackend ? cfg.model : null) ?? null;
+  const model = missionModel(cfg, mission);
   return { backend, model: model && modelFits(backend, model) ? model : null };
 }
 
@@ -231,7 +224,7 @@ export function inheritedLlm(creatorMissionId: string | null | undefined): Inher
 
 /**
  * True for the provider the product's templates are written for (the one that declared the daemon's
- * own tasks as its job, C5 `oneShot`) and its account instances: the seeded agents' model tiers are its.
+ * own tasks as its job, C5 `oneShot`) and its account instances: the backend a seed falls back on.
  */
 export function isTemplateBackend(backend: string | null | undefined): boolean {
   return !backend || oneShotProviderIds().includes(baseBackendId(backend));
@@ -442,10 +435,10 @@ export function resolveRoleAgentPreview(
  * - `name`: canonical name (roles.json `agent` or the `<slug>.<role>` convention).
  * - `role`: role suffix (coder/reviewer/merger/researcher/ops) → picks the template.
  * - `backend` / `model`: those of the project role (roles.json), with priority.
- * - `inherit`: backend + model of the orchestrator asking for the work,
- *   used as a fallback. Without either, the agent is a Claude agent, with the
- *   template's model — the historical default, not a choice made for the
- *   person whose orchestrator runs on another backend (TIM-0082).
+ * - `inherit`: the backend of the orchestrator asking for the work, used as a
+ *   fallback (TIM-0082). Without either, the agent runs on the default backend.
+ * No model is written unless the project role names one: the agent follows its
+ * backend's catalogue default at every spawn.
  * Returns true if the agent exists (already present or seeded), false if it
  * could not be created (unknown role, missing cwd).
  */
@@ -472,13 +465,11 @@ export function ensureProjectAgent(
     return false;
   }
   const backend = asBackendName(opts.backend) ?? asBackendName(opts.inherit?.backend) ?? null;
-  // The template's models are the template provider's tiers (opus for the coder, a cheaper one
-  // for the reviewer): they apply to its family only. On any other
-  // backend the inherited model, or none — the backend's own default — stands
-  // in; writing `opus` next to `backend: codex` is what the dispatcher would
-  // then have to discard.
-  const candidates = [opts.model, isTemplateBackend(backend) ? defaults.model : opts.inherit?.model];
-  const model = candidates.find((m): m is string => !!m && modelFits(backend, m)) ?? null;
+  // Only the project role's explicit model is written. Neither a template tier nor the pilot's
+  // model is copied: a slug written at seed time stays in the config for good, while an agent
+  // without one follows its backend's catalogue default at every spawn, so it moves when the
+  // catalogue does (testers' agents stuck on retired slugs, 24/11/2026).
+  const model = opts.model && modelFits(backend, opts.model) ? opts.model : null;
   const config: AgentConfig = {
     cwd: opts.cwd,
     project: opts.slug,
@@ -541,7 +532,8 @@ Templates use {{input.x}}, {{vars.x}}, {{nodes.<id>.output}}. Conditions use poi
 When you have a complete, validated definition, call workflow_propose(workflow_id, definition, rationale) exactly once. The tool validates the schema and stores a proposal. A human accepts or rejects it. Never PUT the workflow, never publish, never run.`;
 
 /** Seeds the architect from the main agent's resolved configuration. The seed
- * deliberately copies no model literal: project policy remains authoritative. */
+ * copies its backend and no model: the architect follows the backend's
+ * catalogue default, and project policy remains authoritative. */
 export function seedWorkflowArchitect(): void {
   const name = 'timon.workflow-architect';
   const main = mainAgentName();
@@ -558,7 +550,6 @@ export function seedWorkflowArchitect(): void {
     cwd: source.cwd,
     ...(source.project ? { project: source.project } : {}),
     backend: source.backend,
-    ...(source.model ? { model: source.model } : {}),
     ...(source.permission_mode ? { permission_mode: source.permission_mode } : {}),
     role: 'orchestrator',
   };

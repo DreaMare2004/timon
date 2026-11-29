@@ -1,7 +1,9 @@
 /**
- * A chain merged into an integration branch is integrated, not landed: the GC
- * keeps its worktree and branch until the integration is 'merged'
- * (`docs/KANBAN-PR-PIPELINE.md` §2.7). A local chain is unchanged.
+ * A chain merged into an integration branch is integrated, not landed, but its
+ * task branch and worktree serve no more: the integration branch holds the
+ * work. The GC releases them once the whole chain is DONE with a merge sha,
+ * whatever the integration's state (TODO #1225, `docs/KANBAN-PR-PIPELINE.md`
+ * §2.7). The integration branch itself is never touched here.
  */
 import './test-home.js';
 import assert from 'node:assert/strict';
@@ -53,41 +55,40 @@ async function mergedTask(base: string, mode: string | null): Promise<{ id: stri
   return { id, branch: info.branch, path: info.path };
 }
 
-test('a task integrated into a branch that has not landed keeps its worktree and branch, until it lands', async () => {
+test('a task integrated into a branch that has not landed loses its worktree and branch, the branch stays', async () => {
   git(repo, 'branch', 'feat/landing-guard', 'main');
-  const row = dbApi.recordIntegration({ repo, branch: 'feat/landing-guard', remote: 'origin', target: 'main', mode: 'pr' });
+  dbApi.recordIntegration({ repo, branch: 'feat/landing-guard', remote: 'origin', target: 'main', mode: 'pr' });
   const t = await mergedTask('feat/landing-guard', 'pr');
 
   await reconcileStaleWorktrees();
-  assert.ok(existsSync(t.path), 'worktree kept');
-  assert.ok(branchExists(t.branch), 'branch kept');
-  assert.equal(dbApi.getTask(t.id)?.worktree_path, t.path);
-
-  db.prepare(`UPDATE integrations SET state = 'closed' WHERE id = ?`).run(row.id);
-  await reconcileStaleWorktrees();
-  assert.ok(branchExists(t.branch), 'a closed pull request keeps everything');
-
-  dbApi.markIntegrationMerged(row.id, null);
-  await reconcileStaleWorktrees();
-  assert.equal(existsSync(t.path), false, 'disposed once landed');
-  assert.equal(branchExists(t.branch), false);
+  assert.equal(existsSync(t.path), false, 'folder removed, residual folder included');
+  assert.equal(branchExists(t.branch), false, 'task branch deleted');
+  assert.equal(dbApi.getTask(t.id)?.worktree_path, null);
   assert.ok(branchExists('feat/landing-guard'), 'the integration branch itself is never touched');
 });
 
-test('a detached branch integrated into a branch that has not landed is kept too', async () => {
+test('a closed pull request releases the task branches too: the integration branch keeps the work', async () => {
+  git(repo, 'branch', 'feat/landing-closed', 'main');
+  const row = dbApi.recordIntegration({ repo, branch: 'feat/landing-closed', remote: 'origin', target: 'main', mode: 'pr' });
+  db.prepare(`UPDATE integrations SET state = 'closed' WHERE id = ?`).run(row.id);
+  const t = await mergedTask('feat/landing-closed', 'pr');
+
+  await reconcileStaleWorktrees();
+  assert.equal(branchExists(t.branch), false);
+  assert.ok(branchExists('feat/landing-closed'));
+});
+
+test('a detached branch integrated into a branch that has not landed is deleted', async () => {
   git(repo, 'branch', 'feat/landing-detached', 'main');
-  const row = dbApi.recordIntegration({ repo, branch: 'feat/landing-detached', remote: 'origin', target: 'main', mode: 'pr' });
+  dbApi.recordIntegration({ repo, branch: 'feat/landing-detached', remote: 'origin', target: 'main', mode: 'pr' });
   const t = await mergedTask('feat/landing-detached', 'pr');
   git(repo, 'worktree', 'remove', '--force', t.path);
   dbApi.detachTaskWorktree(t.id);
   db.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?').run(LONG_AGO, t.id);
 
   await reconcileStaleWorktrees();
-  assert.ok(branchExists(t.branch));
-
-  dbApi.markIntegrationMerged(row.id, null);
-  await reconcileStaleWorktrees();
   assert.equal(branchExists(t.branch), false);
+  assert.equal(dbApi.getTask(t.id)?.branch_name, null, 'the task forgets it');
 });
 
 test('a local chain is unchanged: disposed as soon as it is merged', async () => {
@@ -98,31 +99,33 @@ test('a local chain is unchanged: disposed as soon as it is merged', async () =>
   assert.equal(branchExists(t.branch), false);
 });
 
-test("a worktree whose work reached the remote's target goes, its branch stays, without the integration turning 'merged'", async () => {
+test("an integration branch deleted since: the remote's target holds the work", async () => {
   git(repo, 'branch', 'feat/landed-on-forge', 'main');
   dbApi.recordIntegration({ repo, branch: 'feat/landed-on-forge', remote: 'origin', target: 'main', mode: 'pr' });
   const t = await mergedTask('feat/landed-on-forge', 'pr');
+  const tip = git(repo, 'rev-parse', 'feat/landed-on-forge');
+  // A person deleted the local integration branch, and the merge sha is forgotten.
+  git(repo, 'branch', '-D', 'feat/landed-on-forge');
+  db.prepare('UPDATE tasks SET merged_commit_sha = ? WHERE id = ?').run(git(repo, 'rev-parse', 'main'), t.id);
 
   await reconcileStaleWorktrees();
-  assert.ok(existsSync(t.path), 'not in origin/main yet: kept');
+  assert.ok(existsSync(t.path), 'nothing holds the work: kept');
 
   // The pull request merged on the forge, then fetched: origin/main holds the work.
-  git(repo, 'update-ref', 'refs/remotes/origin/main', git(repo, 'rev-parse', 'feat/landed-on-forge'));
+  git(repo, 'update-ref', 'refs/remotes/origin/main', tip);
   await reconcileStaleWorktrees();
-  assert.equal(existsSync(t.path), false, 'folder removed, residual folder included');
-  assert.ok(branchExists(t.branch), 'branch kept');
+  assert.equal(existsSync(t.path), false);
+  assert.equal(branchExists(t.branch), false);
   assert.equal(dbApi.getTask(t.id)?.worktree_path, null);
-  assert.equal(dbApi.getTask(t.id)?.branch_name, t.branch);
 });
 
-test('the remote-target release refuses a dirty worktree, a commit made after the merge, a chain without a merge sha or still running', async () => {
+test('the release refuses a dirty worktree, a commit made after the merge, a chain without a merge sha or still running', async () => {
   git(repo, 'branch', 'feat/landed-guards', 'main');
   dbApi.recordIntegration({ repo, branch: 'feat/landed-guards', remote: 'origin', target: 'main', mode: 'pr' });
   const dirty = await mergedTask('feat/landed-guards', 'pr');
   const late = await mergedTask('feat/landed-guards', 'pr');
   const noSha = await mergedTask('feat/landed-guards', 'pr');
   const running = await mergedTask('feat/landed-guards', 'pr');
-  git(repo, 'update-ref', 'refs/remotes/origin/main', git(repo, 'rev-parse', 'feat/landed-guards'));
 
   writeFileSync(join(dirty.path, 'untracked'), 'x');
   writeFileSync(join(late.path, 'later'), 'x');
@@ -135,15 +138,18 @@ test('the remote-target release refuses a dirty worktree, a commit made after th
   await reconcileStaleWorktrees();
   for (const t of [dirty, late, noSha, running]) {
     assert.ok(existsSync(t.path), `${t.id} kept`);
+    assert.ok(branchExists(t.branch), `${t.id} branch kept`);
     assert.equal(dbApi.getTask(t.id)?.worktree_path, t.path);
   }
 });
 
-test('the remote-target release is a setting', async () => {
+test("the remote's target as a holder is a setting", async () => {
   git(repo, 'branch', 'feat/landed-off', 'main');
   dbApi.recordIntegration({ repo, branch: 'feat/landed-off', remote: 'origin', target: 'main', mode: 'pr' });
   const t = await mergedTask('feat/landed-off', 'pr');
   git(repo, 'update-ref', 'refs/remotes/origin/main', git(repo, 'rev-parse', 'feat/landed-off'));
+  git(repo, 'branch', '-D', 'feat/landed-off');
+  db.prepare('UPDATE tasks SET merged_commit_sha = ? WHERE id = ?').run(git(repo, 'rev-parse', 'main'), t.id);
   setSetting('TIMON_WORKTREE_GC_REMOTE_TARGET', 'false');
   try {
     await reconcileStaleWorktrees();

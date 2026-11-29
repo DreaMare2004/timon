@@ -2,9 +2,11 @@ import { spawn } from 'node:child_process';
 import { accessSync, closeSync, constants, mkdirSync, openSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
-// Electron 33's relaunch helper inherits Chromium's NoNewPrivs flag. That
-// prevents fusermount from mounting a second AppImage. A native child of the
-// main process preserves its permissions; renderer sandboxing is unchanged.
+// Electron's relaunch helper starts with Chromium's NoNewPrivs flag set (Electron
+// 33, and still 45.3.2: the first test of appimage-restart.test.ts measures it on
+// the installed binary). That prevents fusermount from mounting a second AppImage.
+// A native child of the main process preserves its permissions; renderer
+// sandboxing is unchanged.
 // FD 3 is a lifetime pipe: EOF after the arm message means the parent exited.
 // Do not interpolate paths or arguments into this fixed shell program.
 const WAIT_FOR_EXIT = `

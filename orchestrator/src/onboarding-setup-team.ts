@@ -5,7 +5,7 @@
  *
  * Narrow like the other `setup_*` tools: the route only answers THE setup
  * conversation while the step is pending. What it writes is fixed here — two
- * roles, the main agent's folder and model, nobody else's config touched — so a
+ * roles, the main agent's folder and backend, nobody else's config touched — so a
  * conversation cannot turn it into a general agent factory. Recruiting twice
  * returns the same two: a model that repeats the call after a reload does not
  * fill the Agents page with copies.
@@ -97,8 +97,8 @@ export function recruitSetupTeam(input: { coder: string; reviewer: string }): Se
     if (mine.has(teammate.name)) continue;
     const config: AgentConfig = {
       cwd: main.cwd,
+      // The backend, not the model: a copied slug would stay pinned while the catalogue moves on.
       ...(main.backend ? { backend: main.backend } : {}),
-      ...(main.model ? { model: main.model } : {}),
       role: teammate.role,
       permission_mode: 'default',
       reports_to: lead,
