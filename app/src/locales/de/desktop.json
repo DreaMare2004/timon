@@ -231,6 +231,14 @@
       "saveFailed": "Die Annotation konnte nicht gespeichert werden.",
       "pinTitle": "Annotation {count}: klicken zum Bearbeiten",
       "full": "Die Warteschlange ist voll: Sende sie, bevor du weitere hinzufügst."
+    },
+    "install": {
+      "incomplete": {
+        "message": "Die Installation von Timon ist unvollständig",
+        "detail": "Einige Dateien von Timon fehlen oder gehören zu einer anderen Version, meist nach einem Update, das nicht abgeschlossen wurde. Timon würde mit fehlerhaften Seiten öffnen. Laden Sie Timon herunter und führen Sie das Installationsprogramm erneut aus: Ihre Daten bleiben erhalten.",
+        "download": "Timon herunterladen",
+        "quit": "Beenden"
+      }
     }
   }
 }

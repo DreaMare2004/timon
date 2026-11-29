@@ -77,6 +77,19 @@ test('the shell\'s languages travel as resources/locales, prepared and checked',
   assert.ok((pkg as { dependencies?: Record<string, string> }).dependencies?.['intl-messageformat']);
 });
 
+test('29/11/2026: the package records its Electron runtime, and the shell checks it before any window', () => {
+  const hooks = readFileSync(join(root, 'scripts', 'release-hooks.mjs'), 'utf8');
+  // The version electron-builder packs, never the one of the machine's npm tree.
+  assert.match(hooks, /writeRuntimeManifest\(resources, context\.packager\.info\.framework\.version, platform === 'darwin' \? null : app\)/);
+  // Written after the binary checks and before the fuses: from `dist/`, built by `npm run dist` first.
+  assert.ok(hooks.indexOf('writeRuntimeManifest(') < hooks.indexOf('await flipFuses('));
+  const main = readFileSync(join(root, 'src', 'main.ts'), 'utf8');
+  const check = main.indexOf('checkRuntime({ resources: process.resourcesPath');
+  assert.ok(check > 0, 'main.ts checks the runtime');
+  assert.ok(check < main.indexOf('else if (app.requestSingleInstanceLock(ownLaunch)) startShell();'), 'before the lock and the first window');
+  assert.match(main, /if \(runtimeProblem\) refuseIncompleteInstall\(runtimeProblem\);/);
+});
+
 test('the standalone app is completed and checked before it ships', () => {
   const prepare = readFileSync(join(root, 'scripts', 'prepare-daemon-deps.mjs'), 'utf8');
   for (const entry of ["'server.cjs'", "'telegram-poll.cjs'", "'mission-watcher.cjs'"]) {
