@@ -1598,6 +1598,10 @@ CREATE TABLE IF NOT EXISTS computer_journal (
 );
 CREATE INDEX IF NOT EXISTS idx_computer_journal_agent ON computer_journal(agent, id DESC);
 `);
+// The machine a command came from, when it was driven from another daemon of the fleet (NULL = this machine's own agents).
+if (!(db.prepare(`PRAGMA table_info(computer_journal)`).all() as { name: string }[]).some((c) => c.name === 'origin')) {
+  db.exec(`ALTER TABLE computer_journal ADD COLUMN origin TEXT`);
+}
 
 // secu-9 — who acted when it was not a person: 'daemon' (daemon-token, i.e.
 // the CLI or the dispatcher), 'api-token' (a spawned agent), NULL (a browser
@@ -5456,11 +5460,14 @@ export interface ComputerJournalInput {
   args: Record<string, unknown>;
   result: string;
   duration_ms: number;
+  /** The fleet machine (its name here) the command was relayed from; absent for a local agent. */
+  origin?: string | null;
 }
 export interface ComputerJournalRow {
   id: number;
   at: number;
   agent: string;
+  origin: string | null;
   mission_id: string | null;
   command: string;
   args: Record<string, unknown>;
@@ -10270,17 +10277,17 @@ export const dbApi = {
   /** Append one computer-use command to the journal, then drop what exceeds the last `keep` rows. */
   recordComputerJournal(entry: ComputerJournalInput, keep = COMPUTER_JOURNAL_KEEP): void {
     db.prepare(
-      `INSERT INTO computer_journal (at, agent, mission_id, command, args, result, duration_ms)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO computer_journal (at, agent, mission_id, command, args, result, duration_ms, origin)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(entry.at ?? Date.now(), entry.agent, entry.mission_id ?? null, entry.command,
-      JSON.stringify(entry.args), entry.result, Math.max(0, Math.round(entry.duration_ms)));
+      JSON.stringify(entry.args), entry.result, Math.max(0, Math.round(entry.duration_ms)), entry.origin ?? null);
     db.prepare(`DELETE FROM computer_journal WHERE id <= (SELECT MAX(id) FROM computer_journal) - ?`).run(keep);
   },
 
   /** The journal of one agent, most recent first. */
   listComputerJournal(agent: string, limit = 50): ComputerJournalRow[] {
     const rows = db.prepare(
-      `SELECT id, at, agent, mission_id, command, args, result, duration_ms
+      `SELECT id, at, agent, origin, mission_id, command, args, result, duration_ms
          FROM computer_journal WHERE agent=? ORDER BY id DESC LIMIT ?`,
     ).all(agent, Math.max(1, Math.min(Math.trunc(limit) || 50, 500))) as Array<Omit<ComputerJournalRow, 'args'> & { args: string }>;
     return rows.map((row) => ({ ...row, args: JSON.parse(row.args) as Record<string, unknown> }));

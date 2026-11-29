@@ -14,7 +14,7 @@ const empty = z.object({}).strict();
 const point = z.object({ x: coord, y: coord }).strict();
 
 /** The closed list of commands, each with the only arguments it accepts. */
-const SCHEMAS = {
+export const SCHEMAS = {
   status: empty,
   screenshot: z.object({ maxWidth: z.number().int().min(64).max(4096).optional() }).strict(),
   cursor_position: empty,
@@ -49,9 +49,9 @@ const SCHEMAS = {
   request_permissions: empty,
   restart_app: empty,
 } as const;
-type ComputerCommand = keyof typeof SCHEMAS;
+export type ComputerCommand = keyof typeof SCHEMAS;
 
-const isCommand = (value: string): value is ComputerCommand => Object.hasOwn(SCHEMAS, value);
+export const isComputerCommand = (value: string): value is ComputerCommand => Object.hasOwn(SCHEMAS, value);
 // A person's session may read the state, list the open windows (to fill the allowed applications) and use the stop switch; nothing else.
 const personCommands = new Set<ComputerCommand>(['status', 'list_windows', 'a11y_probe_app', 'stop', 'resume', 'request_permissions', 'restart_app']);
 // The user's switch: an agent never stops or resumes itself.
@@ -98,7 +98,7 @@ function journalContext(req: Request): { agent: string; missionId: string } | nu
 }
 
 /** What the journal keeps of the arguments: coordinates and keys yes, typed text and a set value never (only their length). */
-function journalArgs(command: ComputerCommand, body: unknown): Record<string, unknown> {
+export function journalArgs(command: ComputerCommand, body: unknown): Record<string, unknown> {
   const parsed = SCHEMAS[command].safeParse(body ?? {});
   if (!parsed.success) return { invalid: true };
   const args = parsed.data as Record<string, unknown>;
@@ -152,7 +152,7 @@ export function registerComputerRoutes(app: Router, deps: { call?: typeof callNa
     let result = 'ok';
     try {
       const command = String(req.params.command);
-      if (!isCommand(command)) refuse(apiError('computer_command_unknown', 'Unknown computer command.'), 400);
+      if (!isComputerCommand(command)) refuse(apiError('computer_command_unknown', 'Unknown computer command.'), 400);
       known = command;
       ctx = journalContext(req);
       const { actor, allowedApps, mode } = actorOf(req, command);
