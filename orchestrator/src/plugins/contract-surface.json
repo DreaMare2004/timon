@@ -50,6 +50,11 @@
       "arity": 1,
       "since": 15
     },
+    "accountProvider.serveDirectory": {
+      "type": "function",
+      "arity": 1,
+      "since": 20
+    },
     "accountProvider.update": {
       "type": "function",
       "arity": 2,
