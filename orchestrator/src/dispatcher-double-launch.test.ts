@@ -26,6 +26,9 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
+// The load back-pressure defers every tick on a busy CI runner (load1 4.9 over
+// a 3.6 threshold on 4 cores), and the launch this file waits for never comes.
+process.env.TIMON_LOAD_THRESHOLD = '1000';
 
 const { getHost } = await import('./host/index.js');
 await import('../tests/helpers/claude-provider.js');
