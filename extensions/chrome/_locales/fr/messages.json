@@ -669,5 +669,12 @@
   "connectionLocal": {"message": "Connecté à Timon sur cet ordinateur ($ADDRESS$).", "placeholders": {"address": {"content": "$1"}}},
   "connectionRemote": {"message": "Connecté à Timon sur un autre ordinateur : $ADDRESS$", "placeholders": {"address": {"content": "$1"}}},
   "connectionRemoteNote": {"message": "Ce Chrome est sur un autre ordinateur que ce Timon : seuls ses profils connectés sont pilotables, et Timon ne peut pas ouvrir un profil fermé à votre place."},
-  "connectionDisconnect": {"message": "Se déconnecter de ce Timon"}
+  "connectionDisconnect": {"message": "Se déconnecter de ce Timon"},
+  "allSitesTitle": {"message": "Accès aux sites web"},
+  "allSitesToggle": {"message": "Autoriser Timon à lire les pages de tous les sites quand je le demande"},
+  "allSitesChanges": {"message": "Activé, Chrome ne demande plus site par site quand vous joignez une page, comparez des onglets, annotez, remplissez un formulaire, gardez une page, surveillez une page, utilisez la bulle de sélection, montrez un parcours ou créez une tâche."},
+  "allSitesUnchanged": {"message": "Rien ne change quant au moment où les pages sont lues : jamais sans votre clic. Les agents autonomes gardent leurs propres garde-fous et les sites bloqués restent bloqués. Désactivez quand vous voulez pour revenir à une question par site."},
+  "allSitesRefused": {"message": "Chrome n'a pas accordé l'accès à tous les sites : Timon continue de demander site par site."},
+  "allSitesLink": {"message": "Autoriser sur tous les sites"},
+  "welcomeAllSites": {"message": "Chrome demande l'accord site par site avant que Timon lise une page. Vous pourrez le remplacer plus tard par une seule autorisation globale, dans les Réglages."}
 }

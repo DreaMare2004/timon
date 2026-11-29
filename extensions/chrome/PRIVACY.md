@@ -9,6 +9,7 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
   them; revoking the pairing in Timon (Settings, Chrome extension) invalidates the token at once.
 - Your site decisions ("always" / "refuse" per origin) for lent tabs, in the same storage.
 - The last view of the Timon tab (agent names and looks, titles of running missions and tasks, one line of each waiting question or command, recent conversation titles, project names), in the same storage, only to paint the tab at once; it is ignored after a day or for another daemon, and **Sign out** removes it. Your choice to show the Timon tab on new tabs is stored there too.
+- Whether you allowed Timon to read pages on all sites ("Allow on all sites" in Settings) is Chrome's own permission state, not something we store: switch it off in Settings, or in Chrome's extension settings, to take it back. It changes when Chrome asks, never when a page is read: that stays on your click.
 - Your voice choices (dictation on or off, automatic reading), the settings of the selection bubble and the sites where it is on, in the same storage.
 - The rules of suggested actions that you write yourself (page address pattern, agent, instruction), in
   `chrome.storage.sync`: Chrome copies them to your other signed-in browsers through your Google account. The

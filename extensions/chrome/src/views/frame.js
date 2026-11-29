@@ -84,6 +84,17 @@ export function mascotEmpty(text, { title, state = 'sleeping' } = {}) {
 export const island = (...nodes) => el('div', { class: 'island' }, ...nodes);
 export const notice = (text, kind = '') => el('div', { class: `notice${kind ? ` ${kind}` : ''}` }, ...(kind === 'error' ? [icon('alert')] : []), el('div', {}, text));
 
+/**
+ * The text of a refused page access: the message, then a link to the setting that ends the per-site questions
+ * ("Allow on all sites"). Other reasons stay plain text. A Node, which notice() and the views' `note` accept.
+ */
+export function accessMessage(reason) {
+  const text = t(`attachFailed_${reason}`);
+  return reason === 'denied' ? withAllSitesLink(text) : text;
+}
+
+export const withAllSitesLink = (text) => el('span', {}, `${text} `, el('a', { href: '#', class: 'all-sites-link', onclick: (e) => { e.preventDefault(); go('settings'); } }, t('allSitesLink')));
+
 export function renderFailure(err, retry) {
   if (err?.kind === 'unauthorized') {
     clearConnection().then(() => { state.conn = null; go('pairing', t('sessionExpired')); });

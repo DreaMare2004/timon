@@ -137,7 +137,7 @@ export function renderSetup(error) {
         renderSetup(err.kind === 'unreachable' ? t('daemonUnreachable') : t('pairingFailed'));
       }
     } },
-    el('div', { class: 'hero' }, el('img', { src: '../icons/icon128.png', alt: '' }), el('h1', {}, t('welcomeTitle')), el('p', {}, t('welcomeIntro'))),
+    el('div', { class: 'hero' }, el('img', { src: '../icons/icon128.png', alt: '' }), el('h1', {}, t('welcomeTitle')), el('p', {}, t('welcomeIntro')), el('p', { class: 'welcome-sites' }, t('welcomeAllSites'))),
     modeSwitch('local'),
     message,
     finding,

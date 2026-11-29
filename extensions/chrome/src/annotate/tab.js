@@ -3,6 +3,7 @@
 import { classifyTabUrl } from '../page.js';
 import { annotateTool } from './page-tool.js';
 import { cleanSnapshot } from './model.js';
+import { ensureOrigins } from '../all-sites.js';
 
 /** A message a PNG may weigh before the daemon refuses it (`IMAGE_MAX_BYTES`): past it the picture is sent as JPEG. */
 export const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
@@ -23,7 +24,7 @@ export async function startAnnotating(c, { tool, labels }) {
   try {
     started = await open();
   } catch {
-    const granted = await c.permissions.request({ origins: [`${kind.origin}/*`] }).catch(() => false);
+    const granted = await ensureOrigins([`${kind.origin}/*`], c);
     if (!granted) return { ok: false, reason: 'denied' };
     try { started = await open(); } catch { return { ok: false, reason: 'failed' }; }
   }

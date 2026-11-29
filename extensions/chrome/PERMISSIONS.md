@@ -9,6 +9,15 @@ The extension holds no standing access to websites:
 - `optional_host_permissions` (`http://*/*`, `https://*/*`) is never granted at install: Chrome asks for **one origin**
   at a time, on a click (a page the panel cannot reach, the selection bubble, a page watch read by your own Chrome, a
   journey being shown), and the person can refuse or take it back;
+- the same optional entry also backs **Allow on all sites**, a switch in the panel's Settings (off by default, never
+  asked at install). Why broad origins are declared at all: Chrome only lets an extension request an origin it lists in
+  `optional_host_permissions`, and "every site" is the one choice that ends the per-site question for a person who
+  attaches, compares, annotates, fills, keeps and watches pages all day. It is requested on the person's click
+  (`chrome.permissions.request`), shown from Chrome's own state (`permissions.contains`, kept current by `onAdded` /
+  `onRemoved`) and given back with `permissions.remove` when it is switched off. It never sits in `host_permissions`.
+  It changes **when Chrome asks**, not **when a page is read**: pages are still read only on a click, autonomous agents
+  keep their own safeguards (blocked sites, approvals, pause), and blocked sites stay blocked. `test/manifest.test.mjs`
+  guards that the broad origins are optional only;
 - the one address of a **Timon on another computer** is such an optional host permission too: when the person connects to a
   Timon on a server (the welcome screen's "Timon on another computer"), Chrome asks for that HTTPS origin only, on the
   click that connects, and the extension gives it back when the person signs out or the pairing fails. Nothing else

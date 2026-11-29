@@ -9,7 +9,7 @@ import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget } from './state.js';
-import { header, island, mascotEmpty, notice, renderFailure } from './frame.js';
+import { header, island, mascotEmpty, notice, renderFailure, accessMessage } from './frame.js';
 
 const back = () => el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: () => go('home') }, icon('back'));
 const top = (title) => header(el('div', { class: 'brand' }, back(), el('span', { class: 'name' }, title)));
@@ -51,7 +51,7 @@ export async function renderKeep(page) {
     useSelection.disabled = true;
     try {
       const out = await captureActiveTab();
-      if (!out.ok) return messages.replaceChildren(notice(t(`attachFailed_${out.reason}`), 'error'));
+      if (!out.ok) return messages.replaceChildren(notice(accessMessage(out.reason), 'error'));
       excerpt.value = out.context.selection ?? out.context.text?.slice(0, 1500) ?? '';
     } catch {
       messages.replaceChildren(notice(t('attachFailed_failed'), 'error'));

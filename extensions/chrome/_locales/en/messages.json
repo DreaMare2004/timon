@@ -669,5 +669,12 @@
   "connectionLocal": {"message": "Connected to Timon on this computer ($ADDRESS$).", "placeholders": {"address": {"content": "$1"}}},
   "connectionRemote": {"message": "Connected to Timon on another computer: $ADDRESS$", "placeholders": {"address": {"content": "$1"}}},
   "connectionRemoteNote": {"message": "This Chrome is on another computer than that Timon: only its connected profiles can be driven, and Timon cannot open a closed one for you."},
-  "connectionDisconnect": {"message": "Disconnect from this Timon"}
+  "connectionDisconnect": {"message": "Disconnect from this Timon"},
+  "allSitesTitle": {"message": "Access to websites"},
+  "allSitesToggle": {"message": "Allow Timon to read the pages of all sites when I ask"},
+  "allSitesChanges": {"message": "Turned on, Chrome stops asking site by site when you attach a page, compare tabs, annotate, fill a form, keep a page, watch a page, use the selection bubble, show a journey or create a task."},
+  "allSitesUnchanged": {"message": "Nothing changes about when pages are read: never without your click. Autonomous agents keep their own safeguards, and blocked sites stay blocked. Turn it off any time to go back to one question per site."},
+  "allSitesRefused": {"message": "Chrome did not grant access to all sites, so Timon keeps asking site by site."},
+  "allSitesLink": {"message": "Allow on all sites"},
+  "welcomeAllSites": {"message": "Chrome asks before Timon reads a page, site by site. You can switch that to one global permission later, in Settings."}
 }

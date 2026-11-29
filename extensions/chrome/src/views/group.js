@@ -13,7 +13,7 @@ import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { state, endLend, forget, onLeave } from './state.js';
-import { liveAvatar, header, island, notice, renderFailure } from './frame.js';
+import { liveAvatar, header, island, notice, renderFailure, accessMessage } from './frame.js';
 import { renderHome } from './home.js';
 import { createLendSection } from './lend.js';
 import { listenButton } from './voice.js';
@@ -248,7 +248,7 @@ export async function renderGroup({ targets, text, page, agents }) {
     attach.disabled = true;
     try {
       const out = await captureActiveTab();
-      if (out.ok) { attachedPage = out.context; paintChip(); } else note(t(`attachFailed_${out.reason}`));
+      if (out.ok) { attachedPage = out.context; paintChip(); } else note(accessMessage(out.reason));
     } catch { note(t('attachFailed_failed')); } finally { attach.disabled = false; }
   } }, icon('paperclip'), t('attachPage'));
   const sendBtn = el('button', { class: 'icon-btn send', type: 'submit', title: t('send'), 'aria-label': t('send') }, icon('send'));

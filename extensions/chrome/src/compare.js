@@ -3,6 +3,7 @@
 import { classifyTabUrl, PAGES_MAX, PAGES_TOTAL_MAX_BYTES } from './page.js';
 import { captureTab } from './capture.js';
 import { parseMarkdown, parseInline, inlineText } from './markdown.js';
+import { ensureOrigins } from './all-sites.js';
 
 /**
  * The tabs of the window the person is in that can be shared (http(s) pages), in tab order. `selected` is the
@@ -32,7 +33,7 @@ export async function captureTabs(tabs, c = chrome) {
   const refused = picked.map((tab, i) => (outcomes[i].reason === 'denied' ? i : -1)).filter((i) => i >= 0);
   if (refused.length) {
     const origins = [...new Set(refused.map((i) => `${classifyTabUrl(picked[i].url).origin}/*`))];
-    const granted = await c.permissions.request({ origins }).catch(() => false);
+    const granted = await ensureOrigins(origins, c);
     if (granted) for (const i of refused) outcomes[i] = await captureTab(picked[i], c, { maxBytes, asked: true });
   }
 

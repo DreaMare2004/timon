@@ -11,7 +11,8 @@ import { addEvent, addWait, removeStep, renameStep, renameVariable, setVariable,
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget, onLeave } from './state.js';
-import { header, island, notice, renderFailure } from './frame.js';
+import { header, island, notice, renderFailure, withAllSitesLink } from './frame.js';
+import { ensureOrigins } from '../all-sites.js';
 
 const backButton = (to) => el('button', { class: 'icon-btn', type: 'button', title: t('back'), 'aria-label': t('back'), onclick: to }, icon('back'));
 const title = (text, to) => el('div', { class: 'who' }, backButton(to), el('div', { class: 'who-text' }, el('h1', { class: 'name' }, text)));
@@ -45,8 +46,8 @@ export async function renderTeach() {
 
   // Chrome asks for a site's permission only inside the click that wants it: nothing awaited before this.
   async function begin() {
-    const granted = await chrome.permissions.request({ origins: [`${site}/*`] }).catch(() => false);
-    if (!granted) return body.prepend(notice(t('teachNoPermission'), 'error'));
+    const granted = await ensureOrigins([`${site}/*`]);
+    if (!granted) return body.prepend(notice(withAllSitesLink(t('teachNoPermission')), 'error'));
     try {
       recorder = await startRecording({
         tabId: tab.id,

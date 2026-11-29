@@ -7,6 +7,7 @@
 //    panel, so for another page we ask, on that click, for that ONE origin through
 //    optional_host_permissions: a prompt the person can refuse.
 import { classifyTabUrl, buildPageContext, buildTaskPage, base64OfDataUrl, readPage } from './page.js';
+import { ensureOrigins } from './all-sites.js';
 
 async function run(c, tabId) {
   const results = await c.scripting.executeScript({ target: { tabId }, func: readPage });
@@ -34,7 +35,7 @@ async function readTab(tab, c, { asked = false } = {}) {
     raw = await run(c, tab.id);
   } catch {
     // `asked`: the caller already put the question for this tab's origin, so it is not asked twice.
-    const granted = asked ? false : await c.permissions.request({ origins: [`${kind.origin}/*`] }).catch(() => false);
+    const granted = asked ? false : await ensureOrigins([`${kind.origin}/*`], c);
     if (!granted) return { ok: false, reason: 'denied' };
     try {
       raw = await run(c, tab.id);

@@ -15,6 +15,7 @@ import { MODES, loadAppearance, saveAppearance } from '../appearance.js';
 import { header, island, notice, renderFailure, signOut } from './frame.js';
 import { isRemoteBase } from '../pairing.js';
 import { agentsSection } from './agents-settings.js';
+import { hasAllSites, requestAllSites, removeAllSites, watchAllSites } from '../all-sites.js';
 
 // What the agent select offers: nobody in particular, a role, or one agent by name.
 const target = (rule) => (rule.agent ? `agent:${rule.agent}` : rule.role ? `role:${rule.role}` : '');
@@ -200,6 +201,28 @@ function connectionSection() {
     el('button', { class: 'btn small', type: 'button', id: 'connection-disconnect', onclick: signOut }, t('connectionDisconnect')));
 }
 
+// "Allow on all sites": one switch that ends Chrome's question site by site. The state is Chrome's own (permissions.contains),
+// kept in step when it changes elsewhere (permissions.onAdded / onRemoved, Chrome's extension settings).
+let stopWatching = null;
+async function allSitesSection() {
+  stopWatching?.();
+  const box = el('input', { type: 'checkbox', role: 'switch', id: 'all-sites' });
+  box.checked = await hasAllSites();
+  const status = el('div', { class: 'sg-status', role: 'status' });
+  // The request runs straight from the click: Chrome only prompts inside a user gesture.
+  box.addEventListener('change', async () => {
+    status.replaceChildren();
+    if (box.checked) {
+      if (!(await requestAllSites())) { box.checked = false; status.replaceChildren(notice(t('allSitesRefused'), 'error')); }
+    } else await removeAllSites();
+    box.checked = await hasAllSites();
+  });
+  stopWatching = watchAllSites((allowed) => { if (box.isConnected) box.checked = allowed; else stopWatching?.(); });
+  return el('div', { class: 'section', id: 'all-sites-section' }, el('h2', { class: 'eyebrow' }, t('allSitesTitle')),
+    el('label', { class: 'setting' }, box, el('span', { class: 'setting-text' }, el('span', { class: 'setting-label' }, t('allSitesToggle')), el('span', { class: 'setting-hint' }, t('allSitesChanges')))),
+    el('p', { class: 'sg-intro' }, t('allSitesUnchanged')), status);
+}
+
 export async function renderSettings() {
   let groups = [];
   try {
@@ -216,6 +239,7 @@ export async function renderSettings() {
     header(el('div', { class: 'who' }, back, el('h1', { class: 'name' }, t('settingsTitle')))),
     island(el('div', { class: 'scroll' },
       connectionSection(),
+      await allSitesSection(),
       await appearanceSection(),
       ...(await askSections(renderSettings)),
       await agentsSection(),

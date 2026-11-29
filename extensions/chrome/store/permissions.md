@@ -20,7 +20,7 @@ Single purpose: let the person talk to their own Timon agents, which run on thei
 | `downloads` | Stops a download an agent triggers in a lent tab until the person approves it. |
 | `contextMenus` | The "Ask Timon" items of the right-click menu (ask about a selection, capture an area, keep a page, make a task). |
 | Host access `http://127.0.0.1/*`, `http://localhost/*` | The local Timon daemon, the only server the extension talks to. |
-| Optional host access `http://*/*`, `https://*/*` | Never granted at install. Chrome asks for one site at a time, on the person's click (a page the panel cannot reach, the bubble on a site, a page watch). The person can refuse or take it back. |
+| Optional host access `http://*/*`, `https://*/*` | Never granted at install. Chrome asks for one site at a time, on the person's click (a page the panel cannot reach, the bubble on a site, a page watch). The person can refuse or take it back. A Settings switch, **Allow on all sites** (off by default), lets them grant every site in one go to end those questions; pages are still read only on their click, and it can be switched off at any time. |
 
 Remote code: none. The extension loads no script from the network; everything it runs is in the package.
 

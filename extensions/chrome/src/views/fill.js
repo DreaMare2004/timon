@@ -5,6 +5,7 @@ import { buildFillRequest, extractJson, validateProposal, validateValue } from '
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el } from './dom.js';
+import { accessMessage } from './frame.js';
 
 // The control that shows (and edits) the proposed value of one field. `onValue(value)` gets what the person chose.
 function control(field, value, onValue) {
@@ -58,7 +59,7 @@ export function createFillSection({ agent, thread, note, ask }) {
     button.disabled = true;
     try {
       const read = await extractForm();
-      if (!read.ok) return note(t(read.reason === 'noForm' ? 'fillNoForm' : `attachFailed_${read.reason}`));
+      if (!read.ok) return note(read.reason === 'noForm' ? t('fillNoForm') : accessMessage(read.reason));
       const text = buildFillRequest(read.form);
       if (!text) return note(t('fillTooBig'));
       const answer = await ask(text, t('fillAsked', String(read.form.fields.length)));

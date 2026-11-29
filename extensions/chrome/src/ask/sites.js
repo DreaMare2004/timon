@@ -3,6 +3,7 @@
 // unregisters the script and gives the permission back.
 import { classifyTabUrl } from '../page.js';
 import { loadBubbleSites, saveBubbleSites } from './store.js';
+import { ensureOrigins } from '../all-sites.js';
 
 export const BUBBLE_SCRIPTS = ['src/selection/logic.js', 'src/selection/content.js'];
 const scriptId = (origin) => `timon-bubble:${origin}`;
@@ -21,7 +22,7 @@ export function bubbleOrigin(url) {
 /** Resolves to { ok: true } or { ok: false, reason: 'forbidden' | 'denied' | 'failed' }. Must run on a click (the permission prompt). */
 export async function enableSite(origin, c = chrome) {
   if (!bubbleOrigin(origin)) return { ok: false, reason: 'forbidden' };
-  const granted = await c.permissions.request({ origins: [pattern(origin)] }).catch(() => false);
+  const granted = await ensureOrigins([pattern(origin)], c);
   if (!granted) return { ok: false, reason: 'denied' };
   const script = { id: scriptId(origin), matches: [pattern(origin)], js: BUBBLE_SCRIPTS, runAt: 'document_idle', allFrames: false, persistAcrossSessions: true };
   try {
