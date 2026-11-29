@@ -156,7 +156,9 @@ try {
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 1"));
   const shop = await openTab(pageUrl); // the newest tab is the active one the panel reads
   await until("the page", async () => (await targets()).some((t) => t.id === shop.id && t.title.startsWith("Shop")));
-  await v.panel.eval(`[...document.querySelectorAll('.home-nav button')].find((b) => b.textContent.includes(${JSON.stringify(T.teachEntry)})).click()`);
+  // "Show Timon once" lives in the page actions menu of the home (the "+" button), not in the library.
+  await v.panel.eval("document.querySelector('#page-actions').click()");
+  await v.panel.eval("document.querySelector('#teach-page').click()");
   await until("the intro", () => v.panel.eval("!!document.querySelector('.teach .btn.primary')"));
   check("the intro says secrets are never read", (await v.panel.eval("document.querySelector('.teach').textContent")).includes(await msg(v.panel, "teachPrivacy")));
   await both(v.panel, "01-teach-intro");

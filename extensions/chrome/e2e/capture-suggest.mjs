@@ -113,10 +113,10 @@ try {
     // The page tab is opened after the panel: the newest tab is the active one the panel reads.
     const v = await open(scheme);
     const pr = await openTab(`http://github.com:${sitePort}/ai-timon/timon/pull/201`);
-    await until("the suggestions", () => v.panel.eval("document.querySelectorAll('.sg-item').length >= 2"));
+    await until("the suggestions", () => v.panel.eval("document.querySelectorAll('.sg-item').length >= 1"));
     const items = await names(v.panel, ".sg-item");
     // The browser may run in any language: the checks rely on structure and agent names, not on the wording.
-    check(items.length === 2 && items[0].endsWith("Reviewer"), `PR: first suggestion goes to the reviewer of the project matching the repository (${items.join(" | ")})`);
+    check(items.length === 1 && items[0].endsWith("Reviewer"), `PR: the home line suggests the reviewer of the project matching the repository (${items.join(" | ")})`);
     await shot(v.panel, `suggest-home-pr-${scheme}`);
     // The click opens the agent's thread with the instruction typed and the page chip ready.
     await v.panel.eval("document.querySelector('.sg-item').click()");
@@ -142,8 +142,8 @@ try {
   // 3. Settings: a rule of one's own, then it shows up for a matching page.
   const s = await open("dark");
   const page = await openTab(`http://github.com:${sitePort}/ai-timon/blog/issues/7`);
-  await until("the gear", () => s.panel.eval("!!document.querySelector('.sg-head .icon-btn')"));
-  await s.panel.eval("document.querySelector('.sg-head .icon-btn').click()");
+  await until("the gear", () => s.panel.eval("!!document.querySelector('.topbar-tools .icon-btn:not(.control-btn)')"));
+  await s.panel.eval("[...document.querySelectorAll('.topbar-tools .icon-btn')].find((b) => b.getAttribute('aria-label') === chrome.i18n.getMessage('settingsOpen')).click()");
   await until("settings", () => s.panel.eval("!!document.querySelector('.sg-rule')"));
   await shot(s.panel, "suggest-settings-dark");
   await s.panel.eval("document.querySelector('#add-rule').click()");
