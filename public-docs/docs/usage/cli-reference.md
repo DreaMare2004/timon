@@ -103,6 +103,20 @@ Agents & missions:
   timon agent export-skill [--out FILE] [--force]
                                          prints the timon-export skill: give it to Hermes, Grok Bot
                                          or another agent, which then writes a zip to import
+  timon agent export --pack --id ID --label TEXT (--agents A,B | --team ID | --all)
+             [--description TEXT] [--author TEXT] [--version X.Y.Z]
+             [--memories] [--identity-docs] [--secret-names] [--out FILE] [--force] [--dry-run]
+                                         a team pack others install: no working folder, no path,
+                                         no secret value; --dry-run shows what leaves this machine
+  timon team install <plugin-id> --project SLUG | --new-project SLUG [--name TEXT] [--cwd PATH]
+             | --workspace NAME [--installation N | --new] [--memories | --no-memories] [--yes]
+                                         shows the agents, roles, what arrives off and the secrets
+                                         to enter, asks, then installs; a person's credential only
+                                         (a paired device's --daemon profile), never an agent mission
+  timon team list [<plugin-id>]           installations and the agents each one made
+  timon team remove <plugin-id> --installation N [--remove-agents]
+                                         forgets an installation; its agents stay unless
+                                         --remove-agents moves them to the agent trash
 
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]

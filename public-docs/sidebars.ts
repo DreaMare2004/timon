@@ -92,6 +92,7 @@ const sidebars: SidebarsConfig = {
         "plugins/theme",
         "plugins/composer",
         "plugins/bundle",
+        "plugins/team",
         "plugins/settings",
         "plugins/realtime",
         "plugins/secrets",

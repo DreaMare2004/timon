@@ -115,7 +115,7 @@ Right-click an agent's avatar in a chat card, or its node in the Agents graph, a
 
 ### Copy agents to another Timon
 
-To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md).
+To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md). To share agents with other people, as a plugin they install, export them as a [team pack](import-agents.md#export-agents-as-a-team-pack).
 
 - **From the app**: on the **Agents** page, **Export** opens the list of the agents your account can read. Pick some, or **All agents**, then **Export**: a `.zip` lands in your downloads. On the other Timon, **Import agents** on the same page, choose **Timon agent archive (.zip)**, check the preview, then import.
 - **From a terminal**:

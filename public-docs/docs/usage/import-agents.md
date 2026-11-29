@@ -96,6 +96,59 @@ Importing the same export again **updates** the agents it created, even if you r
 
 What your account may not write (skills, MCP servers, routines) is left out as well, and the preview says which.
 
+## Add a team
+
+A team pack is a plugin that brings a whole team of agents. On the **Agents** page, **Add a team** has two entries: **Install a team pack (.zip)** opens **Plugins** with the **Team** filter, where **Install** takes the file; **Teams already installed** lists the team packs turned on, and opens the assistant for the one you pick. Before you install a pack, its sheet names each agent's skills, MCP servers and routines.
+
+When you turn a team pack on for the first time, its assistant opens on the **Agents** page, in three steps:
+
+1. **Where**: an existing project, a new project (its name, and a folder that already exists on this machine if you want one), or a workspace you name. The agents' names get the pack's prefix, so two installations of the same pack never collide.
+2. **Agents**: rename each agent, change its role (the pack proposes one), leave an agent or one of its parts out. One box brings or leaves every agent's memories; it starts as **Settings › Agent import › Import memories by default** says. MCP servers and routines are created **switched off**.
+3. **Done**: how many agents were installed, and what is left to do: the secrets to add to the vault, the MCP servers and routines to turn on in each agent once you have read them. **Show the team** opens the Agents page on the team's project.
+
+Turning the pack on again installs nothing and opens nothing. An unsigned pack loads only in [developer mode](plugins-gallery.md#developer-mode-load-unsigned-plugins): until then its assistant cannot open. To write a pack of your own, see [Team pack](../plugins/team.md).
+
+### Install it in another project
+
+Pick the pack in **Teams already installed** (the assistant says the team is already there and offers **Install in another project**), or use **Install in another project** in the pack's details on the **Plugins** page. Each installation gets its own number and its own name prefix (`team-writing`, `team-writing-2`…), so its agents never meet another installation's. The pack's details list every project it is installed in, with **Show** to open the team there. An agent made by a pack says, on its card, **From** the pack and its version.
+
+### Update a team
+
+Updating the pack in **Plugins** changes no agent: what is installed stays as it is until you apply the new version yourself. From a terminal, `timon team install` with the installation's number shows the preview again, each agent marked **create**, **update** or **skip**, and asks before writing anything:
+
+```bash
+timon team list team-writing
+timon team install team-writing --project blog --installation 1
+```
+
+An agent you changed by hand since the installation is skipped, as for any import, and the preview says so.
+
+### Remove a team
+
+In the pack's details on the **Plugins** page, **Remove…** next to an installation removes it. Its agents stay, with their memories and conversations, unless you tick **Also remove the agents created by this pack**: they then go to the agent trash, where you can restore them. Removing the plugin itself leaves the agents too. From a terminal: `timon team remove team-writing --installation 1`, with `--remove-agents` to move them to the trash.
+
+### From a terminal
+
+```bash
+timon team install team-writing --new-project blog --name "Blog"
+timon team install team-writing --workspace Writing --new
+```
+
+`--project`, `--new-project` or `--workspace` says where the team goes; `--new` makes another installation; `--memories` or `--no-memories` overrides the memory setting; `--yes` installs without asking. It needs a person's credential: an agent's mission cannot install a team. See the [CLI reference](cli-reference.md).
+
+### Export agents as a team pack
+
+In the **Export** dialog of the Agents page, switch **Agent archive** to **Team pack**. Give the pack a name and a version, pick the agents, and check **What leaves this machine**: working folders, absolute paths and the conversation history never leave; memories (default from **Settings › Agent import**), identity documents other than `SOUL.md` and secret names are switches, off unless you turn them on. Secret values never leave. **Export N agents as a pack** downloads a `.zip` that installs like a plugin; it is unsigned, sign it with `timon plugin sign` before you share it widely. From a terminal: `timon agent export --pack`, with `--dry-run` to list what would leave without writing anything ([Team pack](../plugins/team.md#export-agents-as-a-pack)).
+
+### Memory settings
+
+Two switches under **Settings › Agent import** decide where the memory boxes start:
+
+- **Import memories by default** (on): the memories box of an import or of a team's assistant starts ticked.
+- **Include memories in a team pack export by default** (off): the memories switch of a team pack export starts off.
+
+Each box can still be changed for one import or one export.
+
 ## From a terminal
 
 The same import runs from the command line. It accepts an archive from another Timon or one made by the export skill:
