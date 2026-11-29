@@ -114,7 +114,28 @@ export type PluginAccountProvider = {
   auditLog(limit?: number): PluginAuditEntry[];
   /** Called when an account's status changes (disabled, enabled again). Returns the unsubscribe. */
   onAccountChanged(fn: (change: PluginAccountChange) => void): () => void;
+  /**
+   * API 20 — serves the people directory (`GET /api/users/directory`): who a
+   * superadmin can name as the owner of a shared subscription account, or share
+   * it with. Absent on an older host: test `typeof` or declare 20.
+   *
+   * The core keeps the route and its access check (a superadmin, or the daemon
+   * token), calls `fn` synchronously on each request, then keeps only the entries
+   * whose `id` is an existing account, once each, as `{ id, name }`: a name that
+   * is not a non-empty string of at most 200 characters is replaced by the
+   * account's own. The core answers from its accounts table when `fn` throws,
+   * returns something other than an array, or when no directory is served.
+   * A new call replaces the previous one; the returned function stops serving it.
+   * Released with the provider when the plugin unloads.
+   */
+  serveDirectory(fn: (viewer: PluginDirectoryViewer) => readonly PluginDirectoryEntry[]): () => void;
 };
+
+/** Who reads the directory: the account behind the request, `null` when the request carries none. */
+export type PluginDirectoryViewer = { userId: string | null };
+
+/** One person of the directory: an id and a display name, nothing else. */
+export type PluginDirectoryEntry = { id: string; name: string };
 
 /** One line of the install's audit log. `actor` names a non-human caller (`plugin:<id>`, `daemon`). */
 export type PluginAuditEntry = {

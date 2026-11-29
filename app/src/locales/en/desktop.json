@@ -163,6 +163,7 @@
       "wait": "Wait",
       "approveAnyway": "Update anyway",
       "adminPrompt": "Timon needs your password to install version {version}.",
+      "installingDetail": "Timon is installing version {version}. This takes a few minutes: Timon is closed meanwhile and reopens by itself.",
       "notes": "Release notes",
       "changelog": "View changelog",
       "downgrade": "Return to the previous version",

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GhRunner } from './gh.js';
 import {
-  githubPullPageReader, githubUrl, THREAD_PAGE_CALLS, THREADS_READ_DEADLINE_MS, parsePullEventsPage, parsePullRequestPage, parseReviewThreadsPage, PULL_PAGE_FIELDS, reactionsOf, VIEW_BODY_LIMIT,
+  githubAvatarUrl, githubPullPageReader, githubUrl, THREAD_PAGE_CALLS, THREADS_READ_DEADLINE_MS, parsePullEventsPage, parsePullRequestPage, parseReviewThreadsPage, PULL_PAGE_FIELDS, reactionsOf, VIEW_BODY_LIMIT,
   VIEW_EVENT_LIMIT,
   VIEW_COMMENT_LIMIT, VIEW_FILE_LIMIT, VIEW_THREAD_COMMENT_BUDGET, VIEW_THREAD_COMMENTS, VIEW_THREAD_LIMIT, VIEW_TIMELINE_LIMIT, viewText,
 } from './forge-pull-view.js';
@@ -424,11 +424,70 @@ test('the timeline events are one more read of gh, never a write', async () => {
   const gh: GhRunner = async (args) => { calls.push(args); return { code: 0, stdout: EVENTS([]), stderr: '' }; };
   const out = await githubPullPageReader(null, { gh }).pullRequestEvents('acme/widgets', 42);
   assert.ok(out.ok);
-  assert.deepEqual(out.value, { events: [], eventsMore: 0 });
+  assert.deepEqual(out.value, { events: [], eventsMore: 0, avatars: {} });
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0]!.slice(0, 2), ['api', 'graphql']);
   assert.match(calls[0]!.find((a) => a.startsWith('--raw-field=query='))!, /timelineItems/);
   assert.ok(!calls[0]!.some((a) => /mutation/i.test(a)));
   assert.equal((await githubPullPageReader(null, { gh }).pullRequestEvents('../x', 1)).ok, false);
   assert.equal(calls.length, 1);
+});
+
+test('a picture address: only avatars.githubusercontent.com, its two path forms and its known query keys, rebuilt', () => {
+  assert.equal(githubAvatarUrl('https://avatars.githubusercontent.com/u/583231?u=abc123&v=4&s=40'),
+    'https://avatars.githubusercontent.com/u/583231?u=abc123&v=4&s=40');
+  assert.equal(githubAvatarUrl('https://AVATARS.githubusercontent.com/in/15368?v=4'), 'https://avatars.githubusercontent.com/in/15368?v=4');
+  assert.equal(githubAvatarUrl('https://avatars.githubusercontent.com/u/1'), 'https://avatars.githubusercontent.com/u/1');
+  for (const refused of [
+    'http://avatars.githubusercontent.com/u/1',
+    'https://avatars.githubusercontent.com:8443/u/1',
+    'https://user:pw@avatars.githubusercontent.com/u/1',
+    'https://avatars.githubusercontent.com.evil.example/u/1',
+    'https://evil.example/u/1?host=avatars.githubusercontent.com',
+    'https://raw.githubusercontent.com/u/1',
+    'https://github.com/octocat.png',
+    'https://169.254.169.254/u/1',
+    'https://avatars.githubusercontent.com/u/1/../../x',
+    'https://avatars.githubusercontent.com/octocat',
+    'https://avatars.githubusercontent.com/u/abc',
+    'https://avatars.githubusercontent.com/u/1?redirect=https://evil.example',
+    'https://avatars.githubusercontent.com/u/1?s=40&s=41',
+    'https://avatars.githubusercontent.com/u/1?u=<script>',
+    `https://avatars.githubusercontent.com/u/1?u=${'a'.repeat(600)}`,
+    'javascript:alert(1)',
+    '',
+    42,
+    null,
+  ]) {
+    assert.equal(githubAvatarUrl(refused), null, String(refused));
+  }
+});
+
+test('the timeline read brings the pictures of the people the page names, an address it refuses dropped', () => {
+  const avatar = (id: number) => `https://avatars.githubusercontent.com/u/${id}?v=4&s=40`;
+  const read = parsePullEventsPage(JSON.stringify({ data: { repository: { pullRequest: {
+    timelineItems: { totalCount: 1, nodes: [
+      { __typename: 'LabeledEvent', createdAt: '2026-11-17T10:30:00Z', actor: { login: 'maintainer', avatarUrl: avatar(3) }, label: { name: 'ui' } },
+    ] },
+    author: { login: 'stranger', avatarUrl: avatar(1) },
+    participants: { nodes: [{ login: 'stranger', avatarUrl: avatar(99) }, { login: 'helper', avatarUrl: 'https://evil.example/u/2' }, 'junk'] },
+    assignees: { nodes: [{ login: 'owner', avatarUrl: avatar(4) }] },
+    reviewRequests: { nodes: [{ requestedReviewer: { login: 'reviewer', avatarUrl: avatar(5) } }, { requestedReviewer: {} }, {}] },
+  } } } }), 'acme/widgets');
+  assert.ok(read);
+  assert.deepEqual(read.avatars, {
+    stranger: avatar(1), owner: avatar(4), reviewer: avatar(5), maintainer: avatar(3),
+  });
+  // An older answer, without the people: no picture, the events still read.
+  assert.deepEqual(parsePullEventsPage(EVENTS([]), 'acme/widgets')!.avatars, {});
+});
+
+test('the timeline query asks the pictures of the author, participants, assignees and requested reviewers', async () => {
+  const calls: string[][] = [];
+  const gh: GhRunner = async (args) => { calls.push(args); return { code: 0, stdout: EVENTS([]), stderr: '' }; };
+  await githubPullPageReader(null, { gh }).pullRequestEvents('acme/widgets', 42);
+  const query = calls[0]!.find((a) => a.startsWith('--raw-field=query='))!;
+  for (const field of ['author { login avatarUrl', 'participants(first: 100)', 'assignees(first:', 'requestedReviewer']) {
+    assert.ok(query.includes(field), field);
+  }
 });

@@ -157,6 +157,7 @@
       "wait": "待つ",
       "approveAnyway": "それでも更新",
       "adminPrompt": "バージョン {version} をインストールするには、Timon にパスワードが必要です。",
+      "installingDetail": "Timon はバージョン {version} をインストールしています。数分かかります。その間 Timon は閉じられ、完了すると自動的に再び開きます。",
       "notes": "リリースノート",
       "changelog": "変更履歴を見る",
       "downgrade": "以前のバージョンに戻す",

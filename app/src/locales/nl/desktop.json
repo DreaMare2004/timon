@@ -157,6 +157,7 @@
       "wait": "Wachten",
       "approveAnyway": "Toch bijwerken",
       "adminPrompt": "Timon heeft uw wachtwoord nodig om versie {version} te installeren.",
+      "installingDetail": "Timon installeert versie {version}. Dit duurt enkele minuten: Timon is in de tussentijd gesloten en opent daarna vanzelf weer.",
       "notes": "Releasenotes",
       "changelog": "Wijzigingslogboek bekijken",
       "downgrade": "Terug naar de vorige versie",

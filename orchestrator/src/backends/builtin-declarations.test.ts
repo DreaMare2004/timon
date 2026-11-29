@@ -149,6 +149,15 @@ test('credentialDirEnv names the variables that move a sign-in folder, and nothi
   assert.equal(declarationProblems({ credentialDirEnv: ['A_DIR', 'B_DIR', 'C_DIR', 'D_DIR', 'E_DIR'] }).length, 1, 'at most four');
 });
 
+test('modelCache: two readers, plus an optional models() that must be a function when present', () => {
+  const slugs = () => null;
+  const levels = () => null;
+  assert.deepEqual(declarationProblems({ modelCache: { slugs, levels } }), []);
+  assert.deepEqual(declarationProblems({ modelCache: { slugs, levels, models: () => null } }), []);
+  assert.equal(declarationProblems({ modelCache: { slugs, levels, models: [] } }).length, 1);
+  assert.equal(declarationProblems({ modelCache: { slugs } }).length, 1);
+});
+
 test('timon.provider.backends: an entry is held to the plugin vocabulary plus the product\'s own fields', async () => {
   const { productBackendProblems } = await import('./builtin-declarations.js');
   const good = {

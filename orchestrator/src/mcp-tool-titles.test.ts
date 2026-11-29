@@ -38,7 +38,7 @@ const TITLED = [
   'project_list', 'project_roles', 'project_set_role', 'project_integration_get', 'project_integration_set', 'memory_rule_rm', 'memory_search', 'memory_overview',
   'memory_show', 'notify', 'agent_reply',
   // mcp-tools-system.mjs
-  'browser_status', 'browser_start', 'browser_stop', 'browser_list', 'browser_recording_get',
+  'browser_recording_get',
   'browser_annotations_get', 'browser_annotations_resolve', 'plugin_list', 'plugin_set_enabled', 'doctor',
   'health', 'backup_status', 'backup_enable',
   // mcp-tools-widgets.mjs

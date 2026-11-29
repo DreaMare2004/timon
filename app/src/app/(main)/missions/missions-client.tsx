@@ -5,7 +5,7 @@ import { missionDisplayTitle } from '@/lib/mission-title';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChatLink } from '@/components/chat/chat-link';
-import { Search, X } from 'lucide-react';
+import { FolderInput, Search, X } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -27,6 +27,7 @@ import { MissionTrace } from '@/plugins-client/workflows/mission-trace';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ProjectBadge } from '@/components/project-badge';
+import { projectWritesOf, type ProjectWriteSummary } from '@/lib/cross-project-writes';
 import { MissionBadgeSlot } from '@/plugins-client/missions/mission-badge-slot';
 import { toMissionItem, type MissionItem } from '@/lib/mission-liveness';
 import { MissionOriginIcon } from '@/components/mission-origin-icon';
@@ -56,6 +57,7 @@ type RawMission = {
   interrupted_reason?: string | null;
   pending_messages?: number;
   open_deliveries?: number;
+  project_writes?: unknown;
 };
 
 type Row = {
@@ -73,6 +75,8 @@ type Row = {
   running: boolean;
   origin: MissionOrigin | null;
   item: MissionItem;
+  /** The other projects this mission wrote into: it is listed under them too. */
+  wroteInto: ProjectWriteSummary[];
 };
 
 type Agent = { name: string; color?: string; project?: string | null };
@@ -179,7 +183,29 @@ function shape(m: RawMission): Row {
     running: !!m.running,
     origin: isMissionOrigin(m.origin) ? m.origin : null,
     item: toMissionItem(m),
+    wroteInto: projectWritesOf(m.project_writes),
   };
+}
+
+/** The projects other than its own a mission wrote into, each named by its badge. */
+function WroteInto({ writes }: { writes: readonly ProjectWriteSummary[] }) {
+  if (writes.length === 0) return null;
+  return (
+    <>
+      {writes.map((w) => (
+        <span
+          key={w.project}
+          className="inline-flex items-center gap-1 rounded bg-[hsl(var(--warning)/0.12)] px-1 py-0.5 text-[hsl(var(--warning))]"
+          title={t('missionsPage.wroteInto.hint', { project: w.project, count: w.writes, path: w.lastPath })}
+          aria-label={t('missionsPage.wroteInto.label', { project: w.project })}
+          data-wrote-into={w.project}
+        >
+          <FolderInput className="size-3" aria-hidden />
+          <ProjectBadge project={w.project} size="xs" withIcon={false} />
+        </span>
+      ))}
+    </>
+  );
 }
 
 type SortKey = 'started' | 'duration' | 'cost';
@@ -338,8 +364,10 @@ export function MissionsClient() {
   const projects = useMemo(() => {
     const set = new Set<string>();
     for (const a of agents) if (a.project) set.add(a.project);
+    // A project no agent belongs to is still one a mission may have written into.
+    for (const m of missions) for (const w of m.wroteInto) set.add(w.project);
     return [...set].sort();
-  }, [agents]);
+  }, [agents, missions]);
 
   const rows = useMemo(() => {
     const f = filters;
@@ -350,7 +378,8 @@ export function MissionsClient() {
       if (f.project !== 'all') {
         const p = agentProject.get(m.agent) ?? null;
         const wanted = f.project === '__none__' ? null : f.project;
-        if (p !== wanted) return false;
+        // A mission of another project that wrote into this one is listed here too.
+        if (p !== wanted && !(wanted && m.wroteInto.some((w) => w.project === wanted))) return false;
       }
       if (q) {
         if (
@@ -598,6 +627,7 @@ export function MissionsClient() {
                       size="xs"
                       withIcon={false}
                     />
+                    <WroteInto writes={m.wroteInto} />
                   </span>
                 </Td>
                 <Td className="tabular-nums text-[11.5px] text-muted-foreground">
@@ -653,6 +683,7 @@ export function MissionsClient() {
                     project={agentProject.get(selected.agent) ?? null}
                     size="xs"
                   />
+                  <WroteInto writes={selected.wroteInto} />
                   <span className="text-muted-foreground/40">·</span>
                   <span>
                     {fmtTime(selected.startedAt, formats.time, formats.dateTime)}

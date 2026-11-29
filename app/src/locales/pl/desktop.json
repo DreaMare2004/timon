@@ -157,6 +157,7 @@
       "wait": "Czekaj",
       "approveAnyway": "Aktualizuj mimo to",
       "adminPrompt": "Timon potrzebuje hasła, aby zainstalować wersję {version}.",
+      "installingDetail": "Timon instaluje wersję {version}. To potrwa kilka minut: w tym czasie Timon jest zamknięty i sam uruchomi się ponownie.",
       "notes": "Informacje o wydaniu",
       "changelog": "Zobacz dziennik zmian",
       "downgrade": "Wróć do poprzedniej wersji",

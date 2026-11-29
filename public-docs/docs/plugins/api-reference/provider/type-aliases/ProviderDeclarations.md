@@ -63,7 +63,7 @@
 
 ### modelCache?
 
-> `readonly` `optional` **modelCache?**: `ProviderModelCache`
+> `readonly` `optional` **modelCache?**: [`ProviderModelCache`](ProviderModelCache.md)
 
 ***
 

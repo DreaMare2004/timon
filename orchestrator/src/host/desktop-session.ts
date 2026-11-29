@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 
 /**
  * Whether the process runs in a session that has a desktop a window can appear
@@ -73,6 +73,23 @@ export function linuxGraphicalSession(env: NodeJS.ProcessEnv, exec: SessionExec)
   };
   if (EXPORTED_DISPLAY.test(ask(SHOW_ENVIRONMENT))) return true;
   return ask(DISPLAY_MANAGER).trim() === 'active';
+}
+
+/** `SessionExec` on `spawnSync`, bounded: a `systemd --user` that hangs costs two seconds, once. */
+const syncSessionExec: SessionExec = (name, args) => {
+  const result = spawnSync(name, args, { encoding: 'utf8', timeout: 2_000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  return { code: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
+};
+
+let linuxDesktopCache: boolean | undefined;
+
+/**
+ * `linuxGraphicalSession` for this process, asked once: the configuration default reads
+ * it on every parse, and whether the machine has a desktop does not change under it.
+ */
+export function linuxHasDesktop(): boolean {
+  linuxDesktopCache ??= linuxGraphicalSession(process.env, syncSessionExec);
+  return linuxDesktopCache;
 }
 
 const EXPORTED_DISPLAY = /^(?:DISPLAY|WAYLAND_DISPLAY)=\S/m;

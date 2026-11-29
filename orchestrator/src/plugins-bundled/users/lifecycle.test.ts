@@ -23,6 +23,7 @@ const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes } = await import('./routes.js');
 const { dbApi } = await import('../../db.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');
+const { accountProviderHolder, setAccountDirectory, clearAccountDirectory } = await import('../../users/account-provider-state.js');
 
 const TOKEN = 'witness-daemon-token';
 
@@ -109,6 +110,44 @@ test('the directory names the accounts to a superadmin only, without an e-mail',
     const users = (list.json as { users: Record<string, unknown>[] }).users;
     assert.deepEqual(users.map((u) => u.name).sort(), ['Ada', 'Robin']);
     assert.ok(users.every((u) => Object.keys(u).sort().join() === 'id,name'), 'id and name only');
+  }
+});
+
+test('the account provider serves the directory behind the same check, filtered by the core', async () => {
+  const holder = accountProviderHolder();
+  assert.ok(holder, 'the paid test helper holds the account provider');
+  const robinId = dbApi.getUserByEmail('robin@example.com')!.id;
+  const viewers: Array<string | null> = [];
+  setAccountDirectory(holder, (viewer) => {
+    viewers.push(viewer.userId);
+    return [{ id: adaId, name: 'Ada (team)', email: 'ada@example.com' }, { id: 'ghost', name: 'Ghost' }];
+  });
+  try {
+    assert.equal((await call('GET', '/api/users/directory')).status, 401, 'anonymous');
+    const login = await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'employee-secret' } });
+    const member = sessionCookie(login.res);
+    assert.ok(member);
+    assert.equal((await call('GET', '/api/users/directory', { cookie: member })).status, 403, 'member');
+    assert.deepEqual(viewers, [], 'a refused request never reaches the plugin');
+
+    const served = await call('GET', '/api/users/directory', { cookie: adminCookie });
+    assert.equal(served.status, 200);
+    assert.deepEqual((served.json as { users: unknown[] }).users, [{ id: adaId, name: 'Ada (team)' }]);
+    assert.deepEqual(viewers, [robinId], 'the plugin learns who reads it');
+    assert.equal((await call('GET', '/api/users/directory', { bearer: TOKEN })).status, 200);
+    assert.equal(viewers.length, 2, 'the daemon token is served by the plugin too');
+
+    setAccountDirectory(holder, () => { throw new Error('boom'); });
+    const fallback = await call('GET', '/api/users/directory', { cookie: adminCookie });
+    assert.equal(fallback.status, 200);
+    assert.deepEqual((fallback.json as { users: { name: string }[] }).users.map((u) => u.name).sort(), ['Ada', 'Robin']);
+
+    setAccountDirectory('not-the-holder', () => []);
+    const notHeld = await call('GET', '/api/users/directory', { cookie: adminCookie });
+    assert.equal((notHeld.json as { users: unknown[] }).users.length, 2, 'only the holder\'s directory counts');
+  } finally {
+    clearAccountDirectory(holder);
+    clearAccountDirectory('not-the-holder');
   }
 });
 

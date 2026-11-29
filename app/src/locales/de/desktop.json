@@ -157,6 +157,7 @@
       "wait": "Warten",
       "approveAnyway": "Trotzdem aktualisieren",
       "adminPrompt": "Timon benötigt Ihr Passwort, um Version {version} zu installieren.",
+      "installingDetail": "Timon installiert Version {version}. Das dauert einige Minuten: Timon ist währenddessen geschlossen und öffnet sich danach von selbst.",
       "notes": "Versionshinweise",
       "changelog": "Änderungsprotokoll ansehen",
       "downgrade": "Zur vorherigen Version zurückkehren",

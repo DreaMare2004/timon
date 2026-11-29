@@ -25,7 +25,7 @@
  */
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, CircleCheck, GitBranch, GitMerge, Lock, ShieldCheck, Sparkles, Zap } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleCheck, GitBranch, GitMerge, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ModelPickerPopover, type ModelPick } from '@/components/model-picker';
@@ -92,11 +92,12 @@ export type SeriesPlanLanding = {
   /** The name the job would get today, already numbered (`-2`). */
   branch: string;
   base_ref: string;
-  /** The series already started from this branch: it no longer changes. */
-  locked: boolean;
+  /** `branch` is the job of the series still under way: the form offers it
+   *  first, picked among the existing branches; any other name starts a new job. */
+  continues?: boolean;
   /** Why the agent's proposal cannot be used. */
   refusal?: string;
-  /** `new` unless the locked job started from a branch it did not cut. */
+  /** `new` unless the job under way started from a branch it did not cut. */
   kind?: SeriesPlanBranch['kind'];
   /** Where the branch ends up: merged into `target`, or kept. */
   finish?: SeriesPlanFinish;
@@ -811,7 +812,19 @@ export function landsThroughPr(landing: SeriesPlanLanding): boolean {
  *  the daemon refuses. */
 export function startableBranches(landing: SeriesPlanLanding): string[] {
   const target = landingTarget(landing);
-  return (landing.branches ?? []).map((b) => b.name).filter((name) => name !== target);
+  const names = (landing.branches ?? []).map((b) => b.name).filter((name) => name !== target);
+  // The job under way is offered first, even when the list was cut short.
+  return landing.continues ? [landing.branch, ...names.filter((name) => name !== landing.branch)] : names;
+}
+
+/** The branch kind the form opens on: the job under way is an existing branch. */
+export function initialBranchKind(landing: SeriesPlanLanding, drafted?: SeriesPlanBranch['kind']): SeriesPlanBranch['kind'] {
+  return drafted ?? (landing.continues ? 'existing' : 'new');
+}
+
+/** The picked branch is the job under way: nothing to ask the daemon. */
+function carriesOn(landing: SeriesPlanLanding, kind: SeriesPlanBranch['kind'], picked: string): boolean {
+  return landing.continues === true && kind === 'existing' && picked === landing.branch;
 }
 
 /** Beyond this many branches, the list gets a search field. */
@@ -825,7 +838,7 @@ export type BranchCheck =
   | { state: 'pending' };
 
 function initialBranchCheck(landing: SeriesPlanLanding, kind: SeriesPlanBranch['kind'], topic: string, picked: string): BranchCheck {
-  if (landing.locked) return { state: 'ok', branch: landing.branch };
+  if (carriesOn(landing, kind, picked)) return { state: 'ok', branch: landing.branch };
   if (kind === 'existing') {
     return picked === '' ? { state: 'refused', message: t('taskForm.seriesPlan.branch.pickExisting') } : { state: 'pending' };
   }
@@ -853,15 +866,13 @@ async function checkBranch(project: string, branch: string, kind: SeriesPlanBran
 }
 
 /**
- * The branch the answer names. A locked one is sent as it is, named
- * `existing` so the daemon takes it without a prefix: it keeps the kind it
- * recorded, and a project that merges locally needs the branch named to keep
- * its job on it.
+ * The branch the answer names. The job under way is picked as `existing`, so
+ * the daemon takes it without a prefix: it keeps the kind it recorded, and a
+ * project that merges locally needs the branch named to keep its job on it.
  */
 export function answerBranch(
   landing: SeriesPlanLanding, kind: SeriesPlanBranch['kind'], topic: string, picked: string,
 ): SeriesPlanBranch {
-  if (landing.locked) return { kind: 'existing', name: landing.branch };
   return kind === 'existing' ? { kind, name: picked } : { kind, name: branchFullName(topic, landing.prefix) };
 }
 
@@ -1024,8 +1035,9 @@ function BranchField({
   const target = landingTarget(landing);
   const typed = branchFullName(topic, landing.prefix);
   const named = kind === 'existing' ? picked : typed;
-  const shown = landing.locked ? landing.branch : check.state === 'ok' ? check.branch : named;
-  const refused = check.state === 'refused' && !landing.locked;
+  const shown = check.state === 'ok' ? check.branch : named;
+  const refused = check.state === 'refused';
+  const continuing = carriesOn(landing, kind, picked);
   // The box only means something with a pull request that closes issues.
   const offersResolves = pr && finish === 'merge';
   const labelClass = 'w-[76px] shrink-0 text-[12px] font-medium sm:w-[92px]';
@@ -1044,7 +1056,6 @@ function BranchField({
         <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
           <GitBranch aria-hidden className="size-3 shrink-0" />
           <span className="truncate" data-testid="plan-branch-summary">{shown || t('taskForm.seriesPlan.branch.unpicked')}</span>
-          {landing.locked && <Lock aria-hidden className="size-3 shrink-0" />}
           <span className="shrink-0" data-testid="plan-finish-summary">· {finishSummary(landing, finish)}</span>
           {/* Folded, the ticked box would go unseen: the summary says it. */}
           {offersResolves && resolvesIssues && (
@@ -1060,18 +1071,18 @@ function BranchField({
             <span className={labelClass}>{t('taskForm.seriesPlan.branch.label')}</span>
             <Segmented
               label={t('taskForm.seriesPlan.branch.kindLabel')}
-              value={landing.locked ? landing.kind ?? 'new' : kind}
+              value={kind}
               options={[
                 { value: 'new', label: t('taskForm.seriesPlan.branch.kindNew') },
                 { value: 'existing', label: t('taskForm.seriesPlan.branch.kindExisting') },
               ]}
               onChange={onKind}
-              disabled={disabled || landing.locked}
+              disabled={disabled}
               testId="plan-branch-kind"
             />
           </div>
           <div className="flex items-start gap-2 sm:pl-[100px]">
-            {!landing.locked && kind === 'existing' ? (
+            {kind === 'existing' ? (
               <ExistingBranchList
                 branches={startableBranches(landing)}
                 picked={picked}
@@ -1087,31 +1098,29 @@ function BranchField({
                   refused && 'ring-1 ring-inset ring-destructive/60',
                 )}
               >
-                <span className="shrink-0 text-muted-foreground" data-testid="plan-branch-prefix">{landing.locked ? '' : landing.prefix}</span>
+                <span className="shrink-0 text-muted-foreground" data-testid="plan-branch-prefix">{landing.prefix}</span>
                 <input
                   aria-label={t('taskForm.seriesPlan.branch.label')}
-                  value={landing.locked ? landing.branch : topic}
-                  readOnly={landing.locked}
+                  value={topic}
                   disabled={disabled}
                   spellCheck={false}
                   autoComplete="off"
                   aria-invalid={refused}
-                  title={landing.locked ? t('taskForm.seriesPlan.branch.locked') : undefined}
                   onChange={(e) => onTopic(e.target.value)}
-                  className="min-w-0 flex-1 bg-transparent outline-none read-only:text-muted-foreground disabled:opacity-70"
+                  className="min-w-0 flex-1 bg-transparent outline-none disabled:opacity-70"
                   data-testid="plan-branch-input"
                 />
               </div>
             )}
           </div>
-          {landing.locked ? (
-            <span className={cn(hintClass, 'text-muted-foreground')}>{t('taskForm.seriesPlan.branch.locked')}</span>
-          ) : refused ? (
+          {refused ? (
             <span role="alert" className={cn(hintClass, 'text-destructive')} data-testid="plan-branch-error">{check.message}</span>
           ) : kind === 'new' && check.state === 'ok' && check.branch !== typed ? (
             <span className={cn(hintClass, 'text-muted-foreground')}>
               {t('taskForm.seriesPlan.branch.createdAs', { branch: check.branch })}
             </span>
+          ) : continuing ? (
+            <span className={cn(hintClass, 'text-muted-foreground')} data-testid="plan-branch-continues">{t('taskForm.seriesPlan.branch.continues')}</span>
           ) : null}
           <div className="flex items-center gap-2 pt-1">
             <span className={labelClass}>{t('taskForm.seriesPlan.branch.finishLabel')}</span>
@@ -1188,20 +1197,22 @@ export function SeriesPlanForm({
   const [groupCustom, setGroupCustom] = useState<Record<string, boolean>>(() => draft?.groupCustom ?? {});
   const [note, setNote] = useState(() => draft?.note ?? '');
   const landing = form.landing;
-  // A branch the series already started from is fixed, kind included.
+  // The job under way opens picked among the existing branches; the person
+  // may pick another one or name a new branch, which starts a new job.
   const [branchKind, setBranchKind] = useState<SeriesPlanBranch['kind']>(() =>
-    (landing && !landing.locked && draft?.branchKind === 'existing' ? 'existing' : 'new'));
+    (landing ? initialBranchKind(landing, draft?.branchKind) : 'new'));
   /** The new branch's topic, without the project's prefix. */
-  const [topic, setTopic] = useState(() => (landing && !landing.locked && draft?.branch !== undefined ? draft.branch : landing ? branchTopic(landing) : ''));
+  const [topic, setTopic] = useState(() => (draft?.branch !== undefined ? draft.branch : landing && !landing.continues ? branchTopic(landing) : ''));
   /** The existing branch picked in the repository's list. */
-  const [picked, setPicked] = useState(() => (landing && !landing.locked ? draft?.existing ?? '' : ''));
+  const [picked, setPicked] = useState(() => draft?.existing ?? (landing?.continues ? landing.branch : ''));
   const [finish, setFinish] = useState<SeriesPlanFinish>(() => (landing ? draft?.finish ?? landing.finish ?? 'merge' : 'merge'));
   const [branchCheck, setBranchCheck] = useState<BranchCheck>(() =>
     (landing ? initialBranchCheck(landing, branchKind, topic, picked) : { state: 'pending' }));
   const [resolvesIssues, setResolvesIssues] = useState(() => draft?.resolvesIssues === true);
   useEffect(() => {
-    if (!landing || landing.locked || !pending) return;
+    if (!landing || !pending) return;
     let name: string;
+    if (carriesOn(landing, branchKind, picked)) { setBranchCheck({ state: 'ok', branch: landing.branch }); return; }
     if (branchKind === 'existing') {
       if (picked === '') { setBranchCheck({ state: 'refused', message: t('taskForm.seriesPlan.branch.pickExisting') }); return; }
       name = picked;
@@ -1227,10 +1238,10 @@ export function SeriesPlanForm({
   }, [branchKind, topic, picked, pending]);
   useEffect(() => {
     if (!pending) return;
-    const open = landing && !landing.locked;
-    const branch = open && topic !== branchTopic(landing) ? { branch: topic } : {};
-    const kind = open && branchKind === 'existing' ? { branchKind: 'existing' as const } : {};
-    const existing = open && picked !== '' ? { existing: picked } : {};
+    const proposedTopic = landing && !landing.continues ? branchTopic(landing) : '';
+    const branch = landing && topic !== proposedTopic ? { branch: topic } : {};
+    const kind = landing && branchKind !== initialBranchKind(landing) ? { branchKind } : {};
+    const existing = landing && picked !== '' && picked !== (landing.continues ? landing.branch : '') ? { existing: picked } : {};
     const changedFinish = landing && finish !== (landing.finish ?? 'merge') ? { finish } : {};
     const resolves = resolvesIssues ? { resolvesIssues: true as const } : {};
     saveSeriesPlanDraft(sessionDraftStorage(), missionId, form, {
@@ -1247,7 +1258,7 @@ export function SeriesPlanForm({
   const disabled = !pending || busy;
   // Every mode and every project: a sequential job lands the same way.
   const showsBranch = landing !== undefined;
-  const branchRefused = showsBranch && !landing.locked && branchCheck.state === 'refused';
+  const branchRefused = showsBranch && branchCheck.state === 'refused';
 
   const groupNames = useMemo(() => planGroupNames(form.volets), [form.volets]);
   const indexed = form.volets.map((volet, index) => ({ volet, index }));

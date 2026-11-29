@@ -16,6 +16,7 @@
 
 import { dbApi } from './db.js';
 import { loadConfig, listAgents } from './agent.js';
+import { missionModel as missionModelOf } from './agent-config.js';
 import { readRoles, type TaskRole } from './projects.js';
 import { fallbackFor } from './backend-fallback.js';
 import { agentHoldingRole } from './agent-seed.js';
@@ -91,7 +92,7 @@ export function seriesPlanDefaults(missionId: string, agentName: string): Series
   })();
   const mission = dbApi.getMission(missionId);
   const missionBackend = mission?.backend_override ?? cfg.backend ?? implicitBackendName();
-  const missionModel = mission?.model_override ?? cfg.model ?? null;
+  const missionModel = mission ? missionModelOf(cfg, mission) : cfg.model ?? null;
   const project = cfg.project ?? null;
   const roles = project ? readRoles(project) : {};
 

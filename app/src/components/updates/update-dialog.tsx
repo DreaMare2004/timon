@@ -64,7 +64,8 @@ export function updateDialogValue(value: UpdateStatusValue, view: UpdateFlowView
     if (action.marker === 'install') return { label: t('updates.dialog.install'), marker: 'install', run: action.run, href: null };
     return { label: action.label, marker: action.marker, run: action.run, href: null };
   });
-  const line = view.step === 'ready' && !view.alert ? t('updates.dialog.verified') : view.line;
+  const windows = download.state.phase === 'ready' && download.state.format === 'nsis';
+  const line = view.step === 'ready' && !view.alert ? t(windows ? 'updates.dialog.verifiedWindows' : 'updates.dialog.verified') : view.line;
   return { ...base, step: view.step, line, command: view.command, alert: view.alert, actions };
 }
 

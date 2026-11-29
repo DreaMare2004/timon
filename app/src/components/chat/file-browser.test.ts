@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { waitUntil } from '../../lib/test-wait';
 
-async function mount(calls: string[]) {
+async function mount(calls: string[], opts: { folderless?: boolean } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const install = (key: string, value: unknown) => {
@@ -26,6 +26,9 @@ async function mount(calls: string[]) {
   install('fetch', async (url: string, init?: { method?: string }) => {
     // Writes are logged with their verb; the listings and reads keep the bare URL the tests match.
     calls.push(init?.method && init.method !== 'GET' ? `${init.method} ${url}` : url);
+    if (opts.folderless) {
+      return { ok: false, status: 400, json: async () => ({ error: 'agent "demo" has no cwd configured', code: 'agent_no_cwd' }) };
+    }
     if (init?.method === 'POST') return json({ kind: 'renamed' });
     const q = new URL(url, 'http://localhost').searchParams.get('path');
     if (q === 'notes.txt') {
@@ -41,7 +44,8 @@ async function mount(calls: string[]) {
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => { root.render(React.createElement(FileBrowser, { agentId: 'demo' })); });
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
-  await until(() => !!rowOf('notes.txt'), 'the root listing to render notes.txt');
+  if (opts.folderless) await until(() => !!document.querySelector('[data-files-no-folder]'), 'the no-folder state');
+  else await until(() => !!rowOf('notes.txt'), 'the root listing to render notes.txt');
   const click = async (target: HTMLElement, done: () => boolean, what: string) => {
     await React.act(async () => { target.click(); });
     await until(done, what);
@@ -69,6 +73,21 @@ test('Refresh reloads the root listing', async () => {
     calls.length = 0;
     await ui.click(button, () => calls.some((u) => u.endsWith('/files')), 'the root listing to reload');
     assert.ok(calls.some((u) => u.endsWith('/files')), 'root listing reloaded');
+  } finally {
+    await ui.unmount();
+  }
+});
+
+test('an agent with no folder gets an explanation, not an error, and no action that needs a folder', async () => {
+  const calls: string[] = [];
+  const ui = await mount(calls, { folderless: true });
+  try {
+    const note = document.querySelector('[data-files-no-folder]');
+    assert.match(note?.textContent ?? '', /no folder yet/);
+    assert.ok(!document.querySelector('.text-destructive'), 'no error banner');
+    assert.ok(!document.querySelector('button[aria-label="New file"]'));
+    assert.ok(!document.querySelector('button[aria-label="New folder"]'));
+    assert.ok(document.querySelector('button[aria-label="Refresh files"]'), 'Refresh stays, for once the folder is set');
   } finally {
     await ui.unmount();
   }

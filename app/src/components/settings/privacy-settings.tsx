@@ -6,8 +6,13 @@
  * duration at the left, "Change" at the right (a dialog), "Keep everything"
  * and "Back to the default" in the "…" menu. The rows come from the dialog's
  * settings load, and save through its door, like every other row.
+ *
+ * Also the stand-in for the usage statistics row when `@timon/telemetry` is
+ * not running: the plugin's own half is not mounted then, so the row would
+ * vanish and leave the user hunting for a switch that is already off.
  */
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -16,6 +21,11 @@ import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/
 import { settingRangeError, type Setting } from '@/components/settings/settings-row';
 import { useMe } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
+import { toggleFailureMessage } from '@/lib/plugin-gallery';
+import { syncClientPlugins } from '@/lib/plugin-host/loader';
+import {
+  PRIVACY_DOCS_URL, TELEMETRY_MODULE, canReenableTelemetry, telemetryOffStatusKeys,
+} from '@/lib/telemetry-preference';
 import { RETENTION_ROWS, retentionRowView, retentionStatus, type RetentionCopy } from '@/lib/privacy-retention';
 
 export function PrivacySettings({ rows, saving, onSave }: {
@@ -90,6 +100,85 @@ export function PrivacySettings({ rows, saving, onSave }: {
         onClose={() => { setEditing(null); }}
         onSave={(key, value) => { setEditing(null); onSave(key, value); }}
       />
+    </div>
+  );
+}
+
+/**
+ * "Share anonymous usage statistics", painted by the page itself while the
+ * telemetry plugin is off: off, nothing is sent, and why. The superadmin gets
+ * "Turn the plugin back on"; anyone else reads the state with no button.
+ */
+export function TelemetryOffSettings({ state, superadmin, onChanged }: {
+  /** The plugin's state in the catalogue: `disabled`, `skipped` or `failed`. */
+  state: string;
+  superadmin: boolean;
+  /** Re-reads the plugin catalogue once the daemon has turned it back on. */
+  onChanged: () => Promise<void> | void;
+}): ReactElement {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const reenable = canReenableTelemetry(state, superadmin);
+
+  const turnOn = async (): Promise<void> => {
+    setBusy(true); setError('');
+    try {
+      let res: Response;
+      try {
+        // The id in the body, as the gallery sends it: `@timon/...` in a path
+        // segment is refused by the ingress before the daemon sees it.
+        res = await fetch('/api/ui/plugins/enabled', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id: TELEMETRY_MODULE, enabled: true }),
+        });
+      } catch {
+        setError(t('pluginsPage.toggleUnreachable'));
+        return;
+      }
+      if (!res.ok) {
+        setError(toggleFailureMessage(res.status, await res.json().catch(() => null)));
+        return;
+      }
+      // The plugin's own half replaces this row once it is registered and the
+      // catalogue says `active`; the SSE echo would get there too, later.
+      await Promise.all([syncClientPlugins(), onChanged()]).catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="max-w-2xl space-y-2" data-telemetry-off={state}>
+      <ProviderSection title={t('telemetrySettings.title')}>
+        <ProviderSettingRow
+          data-telemetry-row=""
+          title={t('telemetrySettings.share')}
+          status={<span>{telemetryOffStatusKeys(state).map((key) => t(key)).join(' · ')}</span>}
+          action={reenable ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8"
+              disabled={busy}
+              onClick={() => { void turnOn(); }}
+              data-telemetry-reenable=""
+            >
+              {t('telemetrySettings.reenablePlugin')}
+            </Button>
+          ) : undefined}
+          menu={(
+            <DropdownMenuItem asChild>
+              <a href={PRIVACY_DOCS_URL} target="_blank" rel="noopener noreferrer" data-telemetry-notice="">
+                {t('telemetrySettings.learnMore')}<ExternalLink className="ml-auto size-3" aria-hidden />
+              </a>
+            </DropdownMenuItem>
+          )}
+          menuLabel={t('telemetrySettings.more')}
+        />
+      </ProviderSection>
+      {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
     </div>
   );
 }

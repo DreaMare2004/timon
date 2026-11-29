@@ -76,6 +76,8 @@ export type SilentInput = {
   sha256: string;
   /** The line the macOS administrator prompt shows, in the person's language. */
   prompt: string;
+  /** Windows: the words of the progress window shown while the silent installer runs. */
+  progress?: WindowsProgressText;
 };
 
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -127,11 +129,11 @@ export const WINDOWS_NOT_STARTED = 'not-started';
 
 /**
  * Windows watcher, run ELEVATED by PowerShell (`windowsWatcherScript` puts the
- * installer, its sha256, Timon's executable and the verdict file in front of
- * it, as base64 literals: Windows rebuilds the environment of an elevated
- * process, so nothing travels there). The file is held with read-only sharing
- * from its hash until the installer has exited, so nothing can rewrite or
- * rename it in between. Running elevated, the installer's own service pause
+ * installer, its sha256, Timon's executable, the verdict file and the progress
+ * window's words in front of it, as base64 literals: Windows rebuilds the
+ * environment of an elevated process, so nothing travels there). The file is
+ * held with read-only sharing from its hash until the installer has exited,
+ * so nothing can rewrite or rename it in between. Running elevated, the installer's own service pause
  * asks for nothing more.
  *
  * Once the installer is done, if no Timon runs in this session (a failed
@@ -140,8 +142,15 @@ export const WINDOWS_NOT_STARTED = 'not-started';
  * without the app.
  *
  * A silent installer says nothing on screen, and the shell has quit by then:
- * the watcher writes how the installer ended to `$result` unless it ended with
- * 0, and the Timon that starts next reports it (`takeWindowsInstallFailure`).
+ * from its start to the new Timon's first window (about three minutes on a
+ * Windows 11 machine with Defender, most of it the installer's file
+ * extraction) the watcher shows a small window of its own, "Updating Timon to
+ * x.y.z", with a moving bar. Without it the person saw nothing for minutes and
+ * took the update for a failure. A machine where Windows Forms cannot load
+ * waits as before, without it.
+ *
+ * The watcher also writes how the installer ended to `$result` unless it
+ * ended with 0, and the Timon that starts next reports it (`takeWindowsInstallFailure`).
  * Without that, an update the installer refused (the previous service could
  * not be stopped) only looked like an app that closed and opened again on the
  * same version.
@@ -151,6 +160,46 @@ export const WINDOWS_WATCHER = [
   `$outcome = '${WINDOWS_NOT_STARTED}'`,
   // An earlier attempt's verdict must not be read as this one's.
   'if ($result) { try { [IO.File]::Delete($result) } catch { } }',
+  // The progress window, shown before the hash so it follows the UAC prompt at once. Any failure leaves `$ui` empty.
+  '$ui = $null',
+  '$label = $null',
+  'try {',
+  '  Add-Type -AssemblyName System.Windows.Forms, System.Drawing',
+  '  [Windows.Forms.Application]::EnableVisualStyles()',
+  '  $form = New-Object Windows.Forms.Form',
+  '  $form.Text = $title',
+  "  $form.FormBorderStyle = 'FixedDialog'",
+  // Nothing to cancel: closing it would only hide the one sign that the update goes on.
+  '  $form.ControlBox = $false',
+  '  $form.TopMost = $true',
+  '  $form.ShowInTaskbar = $true',
+  "  $form.StartPosition = 'CenterScreen'",
+  // The system's dialog font: Windows picks the face that has the glyphs of the person's language.
+  '  $form.Font = [Drawing.SystemFonts]::MessageBoxFont',
+  '  $form.ClientSize = New-Object Drawing.Size(460, 136)',
+  '  $label = New-Object Windows.Forms.Label',
+  '  $label.Text = $detail',
+  '  $label.SetBounds(20, 16, 420, 72)',
+  '  $bar = New-Object Windows.Forms.ProgressBar',
+  "  $bar.Style = 'Marquee'",
+  '  $bar.MarqueeAnimationSpeed = 30',
+  '  $bar.SetBounds(20, 98, 420, 18)',
+  '  $form.Controls.Add($label)',
+  '  $form.Controls.Add($bar)',
+  '  try { $form.Icon = [Drawing.Icon]::ExtractAssociatedIcon($app) } catch { }',
+  // This process was started hidden (SW_HIDE): Windows may apply that to the first window it shows, never to the second.
+  '  $form.Show(); $form.Hide(); $form.Show()',
+  '  [Windows.Forms.Application]::DoEvents()',
+  '  $ui = $form',
+  '} catch { $ui = $null }',
+  // Waits while the progress window keeps answering (its bar moves, Windows does not call it frozen).
+  'function Wait-Pumping([int]$ms) {',
+  '  $until = [DateTime]::UtcNow.AddMilliseconds($ms)',
+  '  while ([DateTime]::UtcNow -lt $until) {',
+  '    if ($ui) { try { [Windows.Forms.Application]::DoEvents() } catch { } }',
+  '    Start-Sleep -Milliseconds 100',
+  '  }',
+  '}',
   '$hold = $null',
   'try {',
   '  $hold = [IO.File]::Open($installer, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)',
@@ -163,6 +212,7 @@ export const WINDOWS_WATCHER = [
   '  $info.UseShellExecute = $true',
   '  $info.WorkingDirectory = [IO.Path]::GetDirectoryName($installer)',
   '  $process = [Diagnostics.Process]::Start($info)',
+  '  while (-not $process.WaitForExit(100)) { if ($ui) { try { [Windows.Forms.Application]::DoEvents() } catch { } } }',
   '  $process.WaitForExit()',
   '  $outcome = [string]$process.ExitCode',
   '} catch {',
@@ -170,8 +220,9 @@ export const WINDOWS_WATCHER = [
   '  if ($hold) { $hold.Dispose() }',
   '}',
   "if ($result -and $outcome -ne '0') { try { [IO.File]::WriteAllText($result, $outcome) } catch { } }",
+  "if ($label) { try { $label.Text = $starting } catch { } }",
   // The installer's `--force-run` starts Timon as it exits: give it a moment to appear.
-  'Start-Sleep -Seconds 5',
+  'Wait-Pumping 5000',
   '$name = [IO.Path]::GetFileNameWithoutExtension($app)',
   '$session = (Get-Process -Id $PID).SessionId',
   '$running = @(Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session })',
@@ -183,6 +234,16 @@ export const WINDOWS_WATCHER = [
   '  $again.UseShellExecute = $false',
   '  [Diagnostics.Process]::Start($again) | Out-Null',
   '}',
+  // Kept until a Timon window of this session is up, a minute at most (23 s after the installer on the test machine).
+  'if ($ui) {',
+  '  $until = [DateTime]::UtcNow.AddSeconds(60)',
+  '  while ([DateTime]::UtcNow -lt $until) {',
+  '    $shown = @(Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session -and $_.MainWindowHandle -ne [IntPtr]::Zero })',
+  '    if ($shown.Count -gt 0) { break }',
+  '    Wait-Pumping 500',
+  '  }',
+  '  try { $ui.Close(); $ui.Dispose() } catch { }',
+  '}',
 ].join('\n');
 
 /** A string as a PowerShell expression that no character of it can break out of. */
@@ -190,14 +251,30 @@ function powershellLiteral(value: string): string {
   return `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(value, 'utf8').toString('base64')}'))`;
 }
 
-/** The elevated watcher with its four values in front. */
-export function windowsWatcherScript(input: { installer: string; sha256: string; app: string; result: string }): string {
+/** What the Windows progress window says, in the person's language: its title, its line, and its line once the installer is done. */
+export type WindowsProgressText = { title: string; detail: string; starting: string };
+
+/** Only when the shell gives no translation (an older caller, a test). */
+export const WINDOWS_PROGRESS_FALLBACK: WindowsProgressText = {
+  title: 'Updating Timon',
+  detail: 'Timon is installing its update. This takes a few minutes: Timon is closed meanwhile and reopens by itself.',
+  starting: 'Starting Timon…',
+};
+
+/** The elevated watcher with its values in front. */
+export function windowsWatcherScript(input: {
+  installer: string; sha256: string; app: string; result: string; progress?: WindowsProgressText;
+}): string {
   if (!SHA256.test(input.sha256)) throw new Error('Unexpected checksum.');
+  const progress = input.progress ?? WINDOWS_PROGRESS_FALLBACK;
   return [
     `$installer = ${powershellLiteral(input.installer)}`,
     `$sha = '${input.sha256}'`,
     `$app = ${powershellLiteral(input.app)}`,
     `$result = ${powershellLiteral(input.result)}`,
+    `$title = ${powershellLiteral(progress.title)}`,
+    `$detail = ${powershellLiteral(progress.detail)}`,
+    `$starting = ${powershellLiteral(progress.starting)}`,
     WINDOWS_WATCHER,
   ].join('\n');
 }
@@ -361,9 +438,13 @@ export function windowHandle(buffer: Buffer | null | undefined): string | null {
  * Windows: the launcher the shell runs and waits for, which asks for the
  * administrator permission and starts the elevated watcher once granted.
  */
-export function windowsCommand(input: { path: string; sha256: string; appExe: string; env: NodeJS.ProcessEnv; owner?: string | null }): Command {
+export function windowsCommand(input: {
+  path: string; sha256: string; appExe: string; env: NodeJS.ProcessEnv; owner?: string | null; progress?: WindowsProgressText;
+}): Command {
   const powershell = windowsPowershell(input.env);
-  const watcher = windowsWatcherScript({ installer: input.path, sha256: input.sha256, app: input.appExe, result: windowsResultFile(input.path) });
+  const watcher = windowsWatcherScript({
+    installer: input.path, sha256: input.sha256, app: input.appExe, result: windowsResultFile(input.path), progress: input.progress,
+  });
   const env: NodeJS.ProcessEnv = {
     ...input.env,
     TIMON_UPDATE_POWERSHELL: powershell,
@@ -451,7 +532,9 @@ export async function silentInstall(input: SilentInput, system: InstallerSystem)
   }
   try {
     if (format === 'nsis' && system.platform === 'win32') {
-      const command = windowsCommand({ path, sha256, appExe: system.appExe, env: system.env, owner: system.ownerWindow?.() ?? null });
+      const command = windowsCommand({
+        path, sha256, appExe: system.appExe, env: system.env, owner: system.ownerWindow?.() ?? null, progress: input.progress,
+      });
       if (!system.executable(command.file)) return { status: 'unavailable', reason: 'PowerShell is not available.' };
       return windowsOutcome(await system.run(command));
     }

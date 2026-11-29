@@ -353,6 +353,8 @@ export type {
   PluginAccountUser,
   PluginAuditEntry,
   PluginBackendAccount,
+  PluginDirectoryEntry,
+  PluginDirectoryViewer,
   PluginLegacyAccountTable,
   PluginPermissionAction,
   PluginPermissionCatalog,

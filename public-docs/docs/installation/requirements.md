@@ -28,6 +28,6 @@ Then open your chosen backend CLI and confirm that an ordinary conversation work
 
 ## Optional tools
 
-Docker Engine and Compose v2 are needed only for container features. The supplied Compose configuration expects an existing `traefik_network`. Native Node dependencies (`node-pty`, `better-sqlite3`) can require a compiler, Python and platform build tools when no matching prebuilt binary is available.
+Docker Engine and Compose v2 are needed only for container features: the project Docker panel and serving the web app with the supplied Compose file, which expects an existing `traefik_network`. The built-in browser needs neither Docker nor Traefik: the Timon app runs it, or a background service on a Linux server (see [The built-in browser on a server](headless-server.md#6-the-built-in-browser-on-a-server)). Native Node dependencies (`node-pty`, `better-sqlite3`) can require a compiler, Python and platform build tools when no matching prebuilt binary is available.
 
 Use `timon doctor` to inspect the installation and host capabilities. Missing optional tools do not mean every Timon feature is unavailable.
