@@ -33,10 +33,10 @@ const OPERATOR = 'operator-test-token';
 const home = process.env.TIMON_HOME;
 for (const [name, config] of Object.entries({
   _main: { role: 'orchestrator' },
-  'telos.main': { project: 'telos', role: 'orchestrator' },
+  'acme.main': { project: 'acme', role: 'orchestrator' },
   'timon.main': { project: 'timon', role: 'orchestrator' },
   'timon.coder': { project: 'timon' },
-  'telos.coder': { project: 'telos' },
+  'acme.coder': { project: 'acme' },
   helper: {},
 })) {
   mkdirSync(agentDir(name), { recursive: true });
@@ -92,14 +92,14 @@ async function assertCrossProject(r: Response, agent: string, taskProject: strin
 }
 
 test('an agent of another project is refused: update, status, close, delete, nothing written', async () => {
-  const telos = caller('telos.main');
+  const acme = caller('acme.main');
   const id = seed();
   dbApi.updateTaskStatus(id, 'BLOCKED', { blockedReason: 'waiting' });
-  await assertCrossProject(await call('PUT', `/api/tasks/${id}`, { status: 'PENDING' }, telos.bearer), 'telos.main', 'timon');
-  await assertCrossProject(await call('PUT', `/api/tasks/${id}`, { priority: 5 }, telos.bearer), 'telos.main', 'timon');
-  await assertCrossProject(await call('POST', '/api/tasks/close', { id, outcome: 'done', comment: 'not mine' }, telos.bearer), 'telos.main', 'timon');
-  await assertCrossProject(await call('POST', '/api/tasks/close', { id, outcome: 'failed', reason: 'not mine' }, telos.bearer), 'telos.main', 'timon');
-  await assertCrossProject(await call('DELETE', `/api/tasks/${id}`, undefined, telos.bearer), 'telos.main', 'timon');
+  await assertCrossProject(await call('PUT', `/api/tasks/${id}`, { status: 'PENDING' }, acme.bearer), 'acme.main', 'timon');
+  await assertCrossProject(await call('PUT', `/api/tasks/${id}`, { priority: 5 }, acme.bearer), 'acme.main', 'timon');
+  await assertCrossProject(await call('POST', '/api/tasks/close', { id, outcome: 'done', comment: 'not mine' }, acme.bearer), 'acme.main', 'timon');
+  await assertCrossProject(await call('POST', '/api/tasks/close', { id, outcome: 'failed', reason: 'not mine' }, acme.bearer), 'acme.main', 'timon');
+  await assertCrossProject(await call('DELETE', `/api/tasks/${id}`, undefined, acme.bearer), 'acme.main', 'timon');
   const task = dbApi.getTask(id);
   assert.equal(task?.status, 'BLOCKED');
   assert.equal(task?.priority, 3);
@@ -107,7 +107,7 @@ test('an agent of another project is refused: update, status, close, delete, not
 });
 
 test('the other writes of a task are refused across projects too', async () => {
-  const telos = caller('telos.coder');
+  const acme = caller('acme.coder');
   const id = seed();
   const refused = [
     ['POST', `/api/tasks/${id}/mark-merged`, { sha: 'abcdef1234567' }],
@@ -119,14 +119,14 @@ test('the other writes of a task are refused across projects too', async () => {
     ['POST', `/api/tasks/${id}/attachments`, { name: 'note.txt', data: Buffer.from('x').toString('base64') }],
   ] as const;
   for (const [method, path, body] of refused) {
-    await assertCrossProject(await call(method, path, body, telos.bearer), 'telos.coder', 'timon');
+    await assertCrossProject(await call(method, path, body, acme.bearer), 'acme.coder', 'timon');
   }
   assert.equal(dbApi.getTask(id)?.merged_commit_sha ?? null, null);
 });
 
 test('the explicit project of a task wins over its agent', async () => {
   const id = seed('helper', { project: 'timon' });
-  await assertCrossProject(await call('PUT', `/api/tasks/${id}`, { priority: 4 }, caller('telos.main').bearer), 'telos.main', 'timon');
+  await assertCrossProject(await call('PUT', `/api/tasks/${id}`, { priority: 4 }, caller('acme.main').bearer), 'acme.main', 'timon');
   assert.equal((await call('PUT', `/api/tasks/${id}`, { priority: 4 }, caller('timon.main').bearer)).status, 200);
 });
 
@@ -150,7 +150,7 @@ test('an agent of the same project goes through: update, status, close, delete',
 });
 
 test('the main agent, the operator and a browser session go through across projects', async () => {
-  const id = seed('telos.coder');
+  const id = seed('acme.coder');
   assert.equal((await call('PUT', `/api/tasks/${id}`, { priority: 2 }, caller('_main').bearer)).status, 200);
   assert.equal((await call('PUT', `/api/tasks/${id}`, { priority: 1 }, OPERATOR)).status, 200);
   assert.equal((await call('PUT', `/api/tasks/${id}`, { priority: 5 }, { session: true })).status, 200);
@@ -160,26 +160,26 @@ test('the main agent, the operator and a browser session go through across proje
 
 test('an operator token claiming a mission is held to that mission\'s project', async () => {
   const id = seed();
-  const telos = caller('telos.main');
+  const acme = caller('acme.main');
   const r = await fetch(`${base}/api/tasks/${id}`, {
     method: 'PUT',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${OPERATOR}`, 'X-TIMON-Mission': telos.id },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${OPERATOR}`, 'X-TIMON-Mission': acme.id },
     body: JSON.stringify({ priority: 1 }),
   });
-  await assertCrossProject(r, 'telos.main', 'timon');
+  await assertCrossProject(r, 'acme.main', 'timon');
 });
 
 test('the series pilot keeps its tasks in another project', async () => {
-  const pilot = caller('telos.main');
+  const pilot = caller('acme.main');
   const id = seed('timon.coder', { creatorMissionId: pilot.id });
   assert.equal((await call('PUT', `/api/tasks/${id}`, { priority: 2 }, pilot.bearer)).status, 200);
   // Its wake mission, a new one, still pilots through its agent.
-  assert.equal((await call('PUT', `/api/tasks/${id}`, { priority: 1 }, caller('telos.main').bearer)).status, 200);
-  await assertCrossProject(await call('PUT', `/api/tasks/${id}`, { priority: 4 }, caller('telos.coder').bearer), 'telos.coder', 'timon');
+  assert.equal((await call('PUT', `/api/tasks/${id}`, { priority: 1 }, caller('acme.main').bearer)).status, 200);
+  await assertCrossProject(await call('PUT', `/api/tasks/${id}`, { priority: 4 }, caller('acme.coder').bearer), 'acme.coder', 'timon');
 });
 
 test('a mission closes its own task whatever its project', async () => {
-  const runner = caller('telos.coder');
+  const runner = caller('acme.coder');
   const id = seed('timon.coder');
   dbApi.assignTaskMission(id, runner.id);
   const r = await call('POST', '/api/tasks/close', { outcome: 'done', comment: 'mine' }, runner.bearer);
@@ -190,7 +190,7 @@ test('a mission closes its own task whatever its project', async () => {
 test('a chain delete stops at a task of another project', async () => {
   const lead = caller('timon.main');
   const root = seed();
-  const foreign = seed('telos.coder');
+  const foreign = seed('acme.coder');
   db.prepare('UPDATE tasks SET verification_root_id = ? WHERE id = ?').run(root, foreign);
   const r = await call('DELETE', `/api/tasks/${root}?chain=1`, undefined, lead.bearer);
   assert.equal(r.status, 403);
@@ -208,7 +208,7 @@ test('anonymous is refused before anything', async () => {
 
 test('reads stay open across projects', async () => {
   const id = seed();
-  assert.equal((await call('GET', `/api/tasks/${id}`, undefined, caller('telos.main').bearer)).status, 200);
-  const list = await call('GET', '/api/tasks?project=timon', undefined, caller('telos.main').bearer);
+  assert.equal((await call('GET', `/api/tasks/${id}`, undefined, caller('acme.main').bearer)).status, 200);
+  const list = await call('GET', '/api/tasks?project=timon', undefined, caller('acme.main').bearer);
   assert.equal(list.status, 200);
 });
