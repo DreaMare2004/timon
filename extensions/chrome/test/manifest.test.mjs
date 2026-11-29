@@ -15,6 +15,9 @@ test('manifest keeps permissions minimal and loopback-only', () => {
   assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
   // No declared content script: the selection bubble is registered per site, on the person's request (PERMISSIONS.md).
   assert.equal(manifest.content_scripts, undefined);
+  // The broad origins ("Allow on all sites") are optional only: never granted at install, never among host_permissions.
+  assert.ok(!manifest.host_permissions.some((h) => h.includes('*://') || h.startsWith('http://*') || h.startsWith('https://*')));
+  for (const origin of ['https://*/*', 'http://*/*']) assert.ok(manifest.optional_host_permissions.includes(origin));
   assert.deepEqual(manifest.externally_connectable.matches, manifest.host_permissions);
   assert.equal(manifest.minimum_chrome_version, '116');
 });

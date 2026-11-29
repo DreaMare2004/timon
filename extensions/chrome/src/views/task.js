@@ -9,7 +9,7 @@ import { TASK_KINDS, LAST_PROJECT_KEY, PENDING_KEY, defaultTitle, suggestProject
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget } from './state.js';
-import { header, island, notice, renderFailure } from './frame.js';
+import { header, island, notice, renderFailure, accessMessage } from './frame.js';
 
 const FOLLOW_EVERY_MS = 4000;
 const FOLLOW_FOR_MS = 120_000;
@@ -80,7 +80,7 @@ function paintForm(projects, lastUsed, read) {
 
   const source = page
     ? el('div', { class: 'chip' }, icon('tab'), el('span', { class: 'chip-label' }, el('strong', {}, page.title || domainOf(page.url)), el('span', {}, ` · ${domainOf(page.url)}${page.selection ? ` · ${t('selectionOnly')}` : ''}`)))
-    : notice(t(`attachFailed_${read.reason ?? 'failed'}`));
+    : notice(accessMessage(read.reason ?? 'failed'));
 
   const form = el('form', { class: 'setup task-form', onsubmit: async (e) => {
     e.preventDefault();

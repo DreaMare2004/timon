@@ -2,6 +2,7 @@
 // and, for another page, one optional origin asked on that click. Nothing runs in the background, nothing is submitted.
 import { classifyTabUrl } from '../page.js';
 import { formTool } from './tool.js';
+import { ensureOrigins } from '../all-sites.js';
 
 const run = (c, tabId, op, arg) => c.scripting.executeScript({ target: { tabId }, func: formTool, args: [op, arg ?? null] }).then((r) => r?.[0]?.result ?? null);
 
@@ -37,7 +38,7 @@ export async function extractForm(c = chrome) {
   try {
     form = await run(c, tab.id, 'extract');
   } catch {
-    const granted = await c.permissions.request({ origins: [`${kind.origin}/*`] }).catch(() => false);
+    const granted = await ensureOrigins([`${kind.origin}/*`], c);
     if (!granted) return { ok: false, reason: 'denied' };
     try { form = await run(c, tab.id, 'extract'); } catch { return { ok: false, reason: 'failed' }; }
   }

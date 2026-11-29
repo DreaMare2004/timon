@@ -13,7 +13,7 @@ import { startAnnotating, readMarks, setTool, setComment, removeMark, clearMarks
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget, onLeave } from './state.js';
-import { header, island, notice, renderFailure } from './frame.js';
+import { header, island, notice, renderFailure, accessMessage } from './frame.js';
 
 /** What the service worker reads when the panel closes, to remove the layer of a panel that cannot do it itself. */
 export const SESSION_KEY = 'timon.annotateSession';
@@ -47,7 +47,7 @@ export async function renderAnnotate() {
   }
   if (!projects.length) return show(bar(), island(notice(t('taskNoProjects'))));
   const started = await startAnnotating(chrome, { tool: 'pin', labels: { placeholder: t('annotateCommentPlaceholder'), save: t('annotateSave') } });
-  if (!started.ok) return show(bar(), island(notice(t(`attachFailed_${started.reason}`)), el('button', { class: 'btn', type: 'button', onclick: renderAnnotate }, t('retry'))));
+  if (!started.ok) return show(bar(), island(notice(accessMessage(started.reason)), el('button', { class: 'btn', type: 'button', onclick: renderAnnotate }, t('retry'))));
   paint({ session: started.session, projects, groups, mappings, lastUsed });
 }
 

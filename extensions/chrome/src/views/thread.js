@@ -11,7 +11,7 @@ import { t } from '../i18n.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, remember, forget, onLeave, rememberProjects } from './state.js';
-import { avatar, liveAvatar, header, island, notice, renderFailure } from './frame.js';
+import { avatar, liveAvatar, header, island, notice, renderFailure, accessMessage } from './frame.js';
 import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
@@ -50,7 +50,7 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
     attach.disabled = true;
     try {
       const out = await captureActiveTab();
-      if (out.ok) { page = out.context; showChip(); } else note(t(`attachFailed_${out.reason}`));
+      if (out.ok) { page = out.context; showChip(); } else note(accessMessage(out.reason));
     } catch {
       note(t('attachFailed_failed'));
     } finally {

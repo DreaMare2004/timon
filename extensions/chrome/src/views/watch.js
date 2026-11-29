@@ -10,7 +10,8 @@ import { watchPageScript } from '../watch/page-script.js';
 import { el, show } from './dom.js';
 import { go } from './router.js';
 import { state, endLend, forget } from './state.js';
-import { header, island, mascotEmpty, notice, renderFailure } from './frame.js';
+import { header, island, mascotEmpty, notice, renderFailure, withAllSitesLink } from './frame.js';
+import { ensureOrigins } from '../all-sites.js';
 
 const INTERVALS = [15, 30, 60, 180, 360, 720, 1440];
 const KNOWN_ERRORS = new Set(['blocked_destination', 'login_required', 'http_error', 'not_html', 'too_large', 'fetch_failed', 'element_not_found', 'selector_unsupported']);
@@ -175,8 +176,8 @@ export async function renderWatchForm() {
     try {
       if (body.mode === 'browser') {
         // Chrome asks for a site's permission only inside the click that wants it: nothing awaited before this.
-        const granted = await chrome.permissions.request({ origins: [`${site}/*`] }).catch(() => false);
-        if (!granted) return fail(t('watchNoPermission'));
+        const granted = await ensureOrigins([`${site}/*`]);
+        if (!granted) return fail(withAllSitesLink(t('watchNoPermission')));
         const reading = await readTab(tab.id, ['read', { target, selector: selector ?? null }]);
         if (!reading?.found) return fail(reasonLabel('element_not_found'));
         body.reading = { text: reading.text };

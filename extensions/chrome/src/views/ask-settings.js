@@ -7,7 +7,7 @@ import { NEWTAB_PAGE } from '../newtab/takeover.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
 import { el, show } from './dom.js';
-import { notice } from './frame.js';
+import { notice, withAllSitesLink } from './frame.js';
 
 const toggle = (label, checked, onchange, hint) => {
   const box = el('input', { type: 'checkbox', role: 'switch' });
@@ -28,7 +28,7 @@ export async function askSections(redraw) {
     ? toggle(t('settingsBubbleSite', new URL(origin).hostname), sites.includes(origin), async (box) => {
       if (!box.checked) { await disableSite(origin); return redraw(); }
       const out = await enableSite(origin);
-      if (!out.ok) { box.checked = false; status.replaceChildren(notice(t('settingsPermissionDenied'), 'error')); return; }
+      if (!out.ok) { box.checked = false; status.replaceChildren(notice(withAllSitesLink(t('settingsPermissionDenied')), 'error')); return; }
       redraw();
     }, t('settingsBubbleHelp'))
     : notice(t('settingsNoSiteHere'));
