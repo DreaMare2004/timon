@@ -9,6 +9,11 @@ The extension holds no standing access to websites:
 - `optional_host_permissions` (`http://*/*`, `https://*/*`) is never granted at install: Chrome asks for **one origin**
   at a time, on a click (a page the panel cannot reach, the selection bubble, a page watch read by your own Chrome, a
   journey being shown), and the person can refuse or take it back;
+- the one address of a **Timon on another computer** is such an optional host permission too: when the person connects to a
+  Timon on a server (the welcome screen's "Timon on another computer"), Chrome asks for that HTTPS origin only, on the
+  click that connects, and the extension gives it back when the person signs out or the pairing fails. Nothing else
+  changes: it is the same `optional_host_permissions` entry, never granted at install, and it only lets the extension
+  talk to the Timon the person typed (see "Timon on a server" in the user documentation);
 - it declares **no content script**: the selection bubble is registered afterwards, for one site at a time (see
   `scripting`);
 - `externally_connectable` is the loopback origins, so the Timon web app can hand over the pairing token and the pairing page the daemon opens in a profile can hand over a one-time code. The extension takes the code only while it is not paired, and redeems it at the origin that served the page; a page can never repoint an existing pairing.

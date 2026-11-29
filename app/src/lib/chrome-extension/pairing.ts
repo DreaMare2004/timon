@@ -9,7 +9,7 @@
 
 export const CHROME_EXTENSION_MODULE = '@timon/chrome-extension';
 
-/** The app's own relays: the app forwards only `/api/ui/**` to the daemon, anything else under `/api` is a 404. */
+/** The app's own relays: the app forwards `/api/ui/**` to the daemon (a person's gestures), and the extension's own routes on their bearer token (`relay.ts`); anything else under `/api` is a 404. */
 const BASE = '/api/ui/chrome-extension';
 
 /** A Chrome extension id: 32 letters from a to p. */

@@ -13,9 +13,9 @@
  *  - The daemon stays the gate: it checks the token, that the `Origin` is the extension the token was granted to, the
  *    rate limits, and answers CORS only for paired `chrome-extension://` origins. The relay forwards `Origin` untouched
  *    and passes those headers back, so there is no second policy to keep in step.
- *  - Always the LOCAL daemon (`ORCHESTRATOR_URL`), never the machine a browser tab switched to.
+ *  - Always the LOCAL daemon (`localTarget()`), never the machine a browser tab switched to.
  */
-import { ORCHESTRATOR_URL } from '../paths';
+import { localTarget } from '../machines/target';
 
 const PREFIX = '/api/chrome-extension/';
 const UUID = '[0-9a-f-]{36}';
@@ -76,7 +76,7 @@ export async function relayChromeExtension(request: Request): Promise<Response> 
   let upstream: Response;
   try {
     // `no-store`: Next memoises fetches by default, which would hold an event stream until it ends.
-    upstream = await fetch(`${ORCHESTRATOR_URL.replace(/\/+$/, '')}${url.pathname}${url.search}`, {
+    upstream = await fetch(`${localTarget().url}${url.pathname}${url.search}`, {
       method, headers, cache: 'no-store', redirect: 'manual', signal: upstreamAbort.signal,
       ...(hasBody ? { body: request.body, duplex: 'half' } : {}),
     } as RequestInit);

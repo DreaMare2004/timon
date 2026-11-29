@@ -79,3 +79,13 @@ machine (loopback address). There is no analytics, no telemetry, no remote code 
 
 The extension declares no content script and has no standing access to websites (a site you allow for a watch is read by your own Chrome, on that request only). The selection bubble is a
 script registered for one site at a time, at your request; turning it off removes it and gives the access back.
+
+## A Timon on another computer
+
+If you connect the extension to a Timon that runs on another computer (a server), everything above that goes to "your
+daemon" goes to **that Timon**, over HTTPS, at the one address you typed, and to nobody else: the attached pages, the
+agents' commands and the content they read from this Chrome. Timon has no cloud and the extension sends nothing to the
+project. That Timon learns the address you paired through and, for the audit log, the address your connection comes
+from. The random profile key is **not** sent to it (it could not look it up anyway), and it never reads this computer's
+browser folders. You can see the connection in the extension (Settings, Connection) and in the Timon app, and cut it
+from either: **Disconnect** or **Revoke**.

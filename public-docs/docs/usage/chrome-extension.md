@@ -295,6 +295,52 @@ Limits, stated plainly:
 - Chrome shows the notice at its next start or within a few minutes, and only in profiles that exist. A profile you create later gets the offer too, as long as the entry is there.
 - On Linux, Chrome may install the extension without a notice.
 
+## Timon on a server
+
+Timon can run on a server (a VPS, a home server) while the Chrome it drives is on **another computer**: your laptop, your desktop. Nothing goes through a Timon cloud. The extension reaches your own Timon over HTTPS, and there is nothing to open on the server beyond what you already do to reach Timon from your phone.
+
+### Step by step with Tailscale
+
+1. **On the server**, put Timon behind Tailscale, the way [Reaching Timon from your phone](https://github.com/ai-timon/timon/blob/main/GETTING-STARTED.md) shows:
+
+   ```bash
+   tailscale up
+   tailscale serve --bg --https=443 http://127.0.0.1:3100
+   # → https://<machine>.tail<XXXX>.ts.net
+   ```
+
+   Only the app is exposed, inside your tailnet. The daemon keeps listening on the loopback of the server: the app relays the extension's own routes to it, and only those.
+2. **On the server**, tell Timon which proxy it sits behind, so that the rate limits and the audit log see the real address of the Chrome that connects and not the proxy's. Tailscale's `serve` puts the client's address in `X-Forwarded-For`, so in `~/.timon/timon.config.json`: `"daemon": { "trustedProxies": ["127.0.0.1", "::1"] }`. Skip this if the app is reached directly with no proxy in front.
+3. **On the laptop**, join the same tailnet (install Tailscale, sign in with the same account) and install the Timon extension in Chrome.
+4. In the extension's welcome screen, choose **Timon on another computer**. Read the warning, type the `https://<machine>.tail<XXXX>.ts.net` address.
+5. **In the Timon app, on the server**, open Settings › Chrome extension › **Advanced** and select **Generate a code**. The app also shows the HTTPS address next to the code. Type the code in the extension and select **Connect**. Chrome asks you to allow Timon to reach **that one address**: allow it.
+6. The extension now says which Timon it is connected to (Settings › Connection). In the app, Settings › Chrome extension lists the Chrome with its address, **Chrome on another computer**.
+
+To use a domain of your own instead of Tailscale, put the app behind any reverse proxy that serves it over HTTPS and type that address. Plain `http://` is never accepted for another computer.
+
+### What changes when Chrome is not on the same computer
+
+Everything that reads the disk of the computer Timon runs on is off for a remote Chrome, and the screens say so:
+
+- the list of Chrome profiles of Timon's computer, **Add to this profile**, **Add to all my profiles**, opening a closed profile and the automatic pairing page work only for a Chrome on the same computer as Timon;
+- the agents' `list_profiles` shows the **connected** profiles of the remote Chrome, marked as being on another computer; `switch_profile` to one that is closed answers that the person has to open that profile on the other computer, and Timon does not open anything;
+- everything else works the same: the panel, the Timon tab, attaching a page, lending a tab, page watches and autonomous agents (when you switch them on).
+
+The app says it too: *This Chrome is on another computer: only its connected profiles can be driven.*
+
+### Threat model of the remote mode
+
+A Timon on another machine can read and act in your Chrome as far as you allow it. What this changes, and what stays the same:
+
+- **It is your Timon.** Connect only a Timon you run yourself: after pairing, its agents see the pages you attach and, if you switch **Let my agents browse on their own** on, browse with your signed-in sessions, exactly as they would on the same computer. The extension says so before the first request is sent.
+- **HTTPS only.** The extension refuses a plain `http://` address for another computer, and so does the daemon at pairing, so the token and the pages never cross a network in the clear.
+- **One address.** Chrome's permission is asked for that one origin, on your click, and given back when you sign out of the extension or when the pairing fails. An existing pairing is never repointed to another address: sign out first.
+- **One identifier.** The extension's token is the only credential. It is bound to the extension's id and your account, stored hashed, refused as soon as you revoke it, and a request from another extension is refused. A cookie, a signed-in browser or a script on the web cannot use the relay: it takes the extension's token and nothing else, and it carries none of the routes of the signed-in person (authorising, codes, listing or revoking tokens).
+- **Autonomy keeps its single switch.** The switch, the consent you give once, the blocked sites, the approvals, the pause and the JavaScript setting are decided in the app and in the extension, never by an agent, as for a Chrome on the same computer.
+- **See and cut.** Settings › Chrome extension lists every connection with its address and **Revoke**; the extension lists its own in Settings › Connection with **Disconnect**. Pairing and revocation are written to the audit log with the address, and so is every change of the autonomy switch.
+- **Rate limits stay.** Wrong codes and wrong tokens are throttled per client address (see step 2 above to give Timon the real address behind a proxy).
+- **What it does not defend against:** someone who can already read your tailnet traffic is not stopped by Timon; someone who stole the token can use it until you revoke it, so revoke a connection you no longer use.
+
 ## Move from "Timon in Chrome"
 
 This extension replaces the separate **Timon in Chrome** extension: same tools, same names, no native host to install. To switch:
@@ -364,7 +410,7 @@ Select **Stop recording** to review the steps. You can rename a step, delete one
 ## Security and privacy
 
 - The extension holds a token of its own, tied to its ID and your account, stored hashed on the daemon, never the daemon token. It opens nothing outside the extension routes, and revoking it cuts access on the next request.
-- The daemon listens on your machine only. The extension talks to it on the loopback address and nothing else; it has no analytics and sends nothing to any other server. The one exception is not the extension's: if you turn on dictation, Chrome's speech recognition may send your voice to Google (see above). It is off until you accept, and you can turn it off.
+- The daemon listens on your machine only. The extension talks to it on the loopback address, or, if you connect a Timon on another computer yourself, to that one HTTPS address (see [Timon on a server](#timon-on-a-server)) and nothing else; it has no analytics and sends nothing to any other server. The one exception is not the extension's: if you turn on dictation, Chrome's speech recognition may send your voice to Google (see above). It is off until you accept, and you can turn it off.
 - It has no standing access to websites and declares no content script: it reads a page only when you attach it, a tab only while you lend it, a page you keep (only the selection you chose to add), a site you allowed for a watch read by your own Chrome, and the text you select only on a site where you turned the bubble on (Chrome asks you for that site, and the extension registers its script there alone).
 - A card is listed and answered only by the person whose mission it is: another account's question is refused as if it did not exist. Each answer is written to the audit log.
 - Page content is always handed to the agent as data. You approve each site before an agent acts in a lent tab. Autonomous agents are off until you switch them on, and you decide the blocked sites, the approvals, the pause and JavaScript.
