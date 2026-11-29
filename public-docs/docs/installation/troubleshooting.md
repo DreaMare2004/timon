@@ -276,6 +276,31 @@ sessionStorage.removeItem('timon:diagnostic:agent-editor')
 The flag belongs to the current window session. No diagnostic is collected
 unless explicitly enabled.
 
+## macOS: the Claude sign-in of the terminal is revoked
+
+On macOS, with [mission isolation](../usage/mission-isolation.md) on, Claude
+Code in your terminal says *OAuth token revoked*, or a Claude mission stops
+with *can't save to the Keychain*, some hours after missions ran on the sign-in
+you made in a terminal. Claude Code keeps that sign-in in your login keychain.
+A fenced mission can read the keychain but not update it: when it renews the
+expired sign-in, it cannot save the new one, and the one left in the keychain
+no longer works. Timon does not move that sign-in out of your keychain, since
+it belongs to your terminal.
+
+Sign in again in a terminal if you keep using Claude Code there (`claude`, then
+`/login`), then give missions a sign-in they never have to save in the keychain:
+
+- **A long-lived token**: **Settings › AI models › Providers › Claude**, row
+  **Long-lived token** under **Settings**, then **Create**. Valid for a year,
+  missions use it and never renew a sign-in.
+- **A sign-in made in the app**: on the same page, the **…** menu of the
+  **This computer** row, **Sign in with the browser instead**. Timon keeps that
+  sign-in in its own folder, where missions renew it.
+
+A Claude subscription account added in Timon is not concerned: Timon moves its
+sign-in into the account's folder before each fenced mission
+([Subscription accounts](../usage/subscription-accounts.md#sign-in)).
+
 ## Codex is not connected
 
 Run `codex login` under the same OS account that runs Timon, then retry your
