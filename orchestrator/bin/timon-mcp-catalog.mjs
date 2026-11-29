@@ -289,7 +289,8 @@ const TOOLS = [
   {
     name: 'kanban_update',
     title: 'Edit a Kanban task',
-    description: 'Edits an existing TIMON Kanban task (title, description, agent, priority, status, deps, scheduling).',
+    description: 'Edits an existing TIMON Kanban task (title, description, agent, priority, status, deps, scheduling). ' +
+      'An agent attached to a project edits only that project\'s tasks (403 task_other_project otherwise).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -455,7 +456,8 @@ const TOOLS = [
     description:
       'Deletes a task from the TIMON Kanban. A refusal names the blocking task ids. ' +
       'The root of a verification chain (its reviews and repair iterations point at it) ' +
-      'is refused alone: pass chain: true to delete the whole chain at once.',
+      'is refused alone: pass chain: true to delete the whole chain at once. ' +
+      'An agent attached to a project deletes only that project\'s tasks.',
     inputSchema: {
       type: 'object',
       properties: {
