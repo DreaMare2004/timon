@@ -88,6 +88,11 @@ function desktopRefusal(body: { error?: unknown; code?: unknown }, status: numbe
     const found = message ?? 'The foreground application is excluded for this agent.';
     return new NativeComputerError(apiError('computer_app_excluded', `${found} Do not work around it: bring another application to the front, or ask the user to do this step themselves.`, { detail: found }), 403);
   }
+  if (code === 'computer_timon_page') {
+    // Approving a card or a permission is the user's alone, and an injected click would carry their session.
+    return new NativeComputerError(apiError('computer_timon_page', 'The window in front shows a Timon page: an agent may never click, type or act in Timon, where only the user approves a card or a permission. '
+      + 'Do not work around it: bring another window to the front, or ask the user to do this step themselves.'), 403);
+  }
   if (code === 'computer_background_only') {
     return new NativeComputerError(apiError('computer_background_only', 'This agent works in the background: use a11y_tree and a11y_action. Screenshots, the mouse, the keyboard and focusing a window are refused, so the user keeps their screen.'), 403);
   }

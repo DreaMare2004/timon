@@ -274,6 +274,17 @@ export type ProviderAccount = {
    * `configDir`, then remove it, so the folder is the only place the CLI keeps that sign-in.
    */
   osCredential(profile: ProfileRuntime, service: string, missionId: string): ProviderAccountOsCredential | undefined;
+  /**
+   * API 20 — reads the same entry as `osCredential`, outside any launch: what a usage gauge
+   * needs before the first mission on the account, or once the token a launch saw has expired.
+   * Read-only: no hold to ask, nothing to remove, and the entry stays where it is. Same name
+   * rule (a declared service followed by this account's suffix, computed by the daemon). Null
+   * when the profile runs on no account, off macOS, when the entry is absent, or when the store
+   * would not answer (locked, a prompt refused, a background service with no keychain); such a
+   * miss is remembered for a minute so a polling gauge does not stack prompts. `fresh: true`
+   * asks the store now, past that minute: for a person's explicit refresh only.
+   */
+  readOsCredential(profile: ProfileRuntime, service: string, options?: { readonly fresh?: boolean }): Promise<string | null>;
 };
 
 /**

@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  avatarOf, forgeAvatarSrc,
   checkSeconds, forgeHref, forgeMarkdownHtml, placeThreads, splitDiffByFile, type PageThread,
 } from './pull-request-page-api';
 
@@ -108,4 +109,22 @@ test('an `<a ` quoted in a text is not mistaken for a link, and a link with a ti
   assert.equal(links[0]!.getAttribute('rel'), 'noopener noreferrer');
   assert.equal(html.match(/target=/g)?.length, 1, 'one target in the whole text');
   assert.match(doc.querySelector('code')?.textContent ?? '', /<a href="x">/);
+});
+
+test('a picture loads from the daemon\'s copy, only for an address of the avatar host', () => {
+  const url = 'https://avatars.githubusercontent.com/u/1?v=4&s=40';
+  assert.equal(forgeAvatarSrc(url), `/api/ui/forge-avatar?url=${encodeURIComponent(url)}`);
+  for (const refused of [
+    'https://evil.example/u/1', 'https://avatars.githubusercontent.com.evil.example/u/1', 'http://avatars.githubusercontent.com/u/1',
+    'javascript:alert(1)', '', null, undefined, `https://avatars.githubusercontent.com/u/1?u=${'a'.repeat(600)}`,
+  ]) {
+    assert.equal(forgeAvatarSrc(refused), null, String(refused));
+  }
+  const avatars = { stranger: url };
+  assert.equal(avatarOf(avatars, 'stranger'), forgeAvatarSrc(url));
+  assert.equal(avatarOf(avatars, 'someone'), null);
+  assert.equal(avatarOf(avatars, 'constructor'), null);
+  assert.equal(avatarOf(avatars, '__proto__'), null);
+  assert.equal(avatarOf(avatars, null), null);
+  assert.equal(avatarOf(undefined, 'stranger'), null);
 });

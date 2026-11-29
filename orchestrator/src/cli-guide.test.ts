@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from '../bin/cli-guide.mjs';
+import { finishSetupLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from '../bin/cli-guide.mjs';
 
 const TIMON = fileURLToPath(new URL('../bin/timon', import.meta.url));
 
@@ -65,6 +65,41 @@ test('the overview walks a new installation to its next step', () => {
 
   const ready = overviewLines({ api: 'http://127.0.0.1:3010', reachable: true, needsSetup: false }).join('\n');
   assert.doesNotMatch(ready, /\n\n\n/, 'no empty step');
+});
+
+test('an account without a finished onboarding is sent to the web interface, not left for done', () => {
+  const unfinished = overviewLines({
+    api: 'http://127.0.0.1:3010', reachable: true, needsSetup: false, firstRun: true,
+    appUrl: 'http://127.0.0.1:3110', appLocalOnly: true, ssh: { user: 'robin', host: 'my-server' },
+  }).join('\n');
+  assert.match(unfinished, /Setup +to finish in the web interface/);
+  assert.match(unfinished, /Next: finish the setup in the web interface \(choose your AI, then meet your main agent\)/);
+  assert.match(unfinished, /ssh -N -L 3110:127\.0\.0\.1:3110 robin@my-server/);
+
+  const finished = overviewLines({
+    api: 'http://127.0.0.1:3010', reachable: true, needsSetup: false, firstRun: false, appUrl: 'http://127.0.0.1:3110', appLocalOnly: false,
+  }).join('\n');
+  assert.doesNotMatch(finished, /Setup|finish the setup/, 'a configured machine is not told to set up again');
+  assert.match(finished, /Open http:\/\/127\.0\.0\.1:3110 in a browser/);
+
+  const unknown = overviewLines({ api: 'http://127.0.0.1:3010', reachable: true, needsSetup: false }).join('\n');
+  assert.doesNotMatch(unknown, /Setup/, 'an older daemon that does not say is not guessed about');
+});
+
+test('the end of timon init: the web interface finishes the setup, an AI tool comes first when none is ready', () => {
+  const tunnel = finishSetupLines({
+    appUrl: 'http://127.0.0.1:3110', appLocalOnly: true, ssh: { user: 'robin', host: 'my-server' }, email: 'robin@example.com', aiReady: true,
+  }).join('\n');
+  assert.match(tunnel, /^Next: finish the setup in the web interface \(choose your AI, then meet your main agent\)\. From your computer, open a tunnel:/);
+  assert.match(tunnel, /then open http:\/\/127\.0\.0\.1:3110 and sign in as robin@example\.com\./);
+  assert.doesNotMatch(tunnel, /connect one of these AI tools/);
+
+  const noAi = finishSetupLines({ appUrl: 'http://10.0.0.5:3110', appLocalOnly: false, aiReady: false, email: 'robin@example.com' }).join('\n');
+  assert.match(noAi, /^First connect one of these AI tools, in this terminal: the web interface sees it as soon as it is signed in\./);
+  assert.match(noAi, /open http:\/\/10\.0\.0\.5:3110 and sign in as robin@example\.com\./);
+
+  const app = finishSetupLines({ email: 'robin@example.com' }).join('\n');
+  assert.match(app, /finish the setup in the Timon app \(choose your AI, then meet your main agent\), signed in as robin@example\.com/);
 });
 
 test('listener addresses', () => {

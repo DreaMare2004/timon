@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import { createServer as createTcpServer, type AddressInfo } from 'node:net';
-import { isTimon, probeFailureReason, probeHealth, waitForHealth, SERVICE_ID } from './health.js';
+import { confirmForeign, isTimon, probeFailureReason, probeHealth, waitForHealth, SERVICE_ID, type HealthClock, type HealthResult } from './health.js';
 
 /** What the daemon actually answers — see `plugins-bundled/http/routes.ts`. */
 const TIMON_BODY = JSON.stringify({ ok: true, service: SERVICE_ID });
@@ -159,5 +159,68 @@ test('TODO #477: the probe reports whether the daemon is packaged, and only when
       const result = await probeHealth(origin);
       assert.equal(result.ok && result.packaged, result.ok ? packaged : false);
     } finally { server.close(); }
+  }
+});
+
+/** A scripted daemon on a fake clock: each probe takes the next answer, the last one repeats. */
+function scripted(answers: HealthResult[]): { probe: () => Promise<HealthResult>; clock: HealthClock & { slept: number }; probes: () => number } {
+  let t = 0;
+  let calls = 0;
+  const clock = { slept: 0, now: () => t, sleep: async (ms: number) => { t += ms; clock.slept += ms; } };
+  return { clock, probes: () => calls, probe: async () => answers[Math.min(calls++, answers.length - 1)] };
+}
+const notFound: HealthResult = { ok: true, status: 404, identity: 'foreign' };
+const refused: HealthResult = { ok: false, status: null, error: 'connection refused: nothing listens on the port' };
+const timon: HealthResult = { ok: true, status: 200, identity: 'timon', instance: 'abc' };
+
+/**
+ * TODO #1254, 28/11/2026: the desktop opened in the same second as a
+ * `systemctl restart`, read the daemon's 404 as another service and told the
+ * user to change the port. One second later the daemon named itself.
+ */
+test('a daemon restarting (404, refused, then Timon) is not another service', async () => {
+  const { probe, clock } = scripted([refused, refused, timon]);
+  const verdict = await confirmForeign(notFound, probe, { clock });
+  assert.equal(verdict, timon);
+  assert.ok(clock.slept < 3000, `found within seconds, slept ${clock.slept} ms`);
+});
+
+test('a refusal breaks the streak of unidentified answers', async () => {
+  // 404, 404, refused, 404, 404: never three in a row, the schedule ends on the last answer.
+  const { probe, clock, probes } = scripted([notFound, refused, notFound, notFound, notFound]);
+  const verdict = await confirmForeign(notFound, probe, { clock });
+  assert.equal(verdict, notFound);
+  assert.equal(probes(), 5, 'the whole schedule was spent');
+});
+
+test('the port is called taken only after several unidentified answers over seconds', async () => {
+  const { probe, clock, probes } = scripted([notFound]);
+  const verdict = await confirmForeign(notFound, probe, { clock });
+  assert.equal(verdict, notFound);
+  assert.ok(probes() >= 2, 'several answers, not the first one alone');
+  assert.ok(clock.slept >= 3000 && clock.slept < 10_000, `slept ${clock.slept} ms`);
+});
+
+test('a daemon gone for good ends the check on its refusal: the caller starts one', async () => {
+  const { probe } = scripted([refused]);
+  const clock = scripted([]).clock;
+  assert.equal(await confirmForeign(notFound, probe, { clock }), refused);
+});
+
+test('only an unidentified answer is checked again', async () => {
+  const { probe, probes, clock } = scripted([timon]);
+  const otherHome: HealthResult = { ok: true, status: 200, identity: 'timon', instance: 'other' };
+  for (const first of [timon, otherHome, refused]) assert.equal(await confirmForeign(first, probe, { clock }), first);
+  assert.equal(probes(), 0);
+  assert.equal(clock.slept, 0);
+});
+
+test('waitForHealth does not stop on the 404 of a daemon mounting its routes', async () => {
+  const { origin, server } = await listen((call) => (call === 1 ? 404 : 200));
+  try {
+    const res = await waitForHealth(origin, 5000, 100);
+    assert.equal(isTimon(res), true);
+  } finally {
+    server.close();
   }
 });

@@ -13,10 +13,14 @@ import { checkCwd, cwdProblem } from './cwd-check.js';
 import { join, normalize, resolve, sep } from 'node:path';
 import { agentDir } from './paths.js';
 import { execFileHost } from './host/index.js';
+import { apiError } from './plugins/contract/api-error.js';
 
 const exec = execFileHost;
 
 export type GitInfo = {
+  /** False when the agent has no folder or its folder is no repository: a
+   *  null branch then means "nothing to show", not a detached HEAD. */
+  repo: boolean;
   /** Current branch name, or null when detached / unavailable. */
   branch: string | null;
   /** True when working tree has any modifications. */
@@ -93,7 +97,7 @@ async function git(cwd: string, args: string[]): Promise<string | null> {
  * their cost grows with the repository: one too big for them still has a branch.
  */
 export async function gitInfo(agentName: string, projectCwd?: string | null): Promise<GitInfo> {
-  const empty: GitInfo = { branch: null, dirty: false, worktree: null, added: 0, removed: 0 };
+  const empty: GitInfo = { repo: false, branch: null, dirty: false, worktree: null, added: 0, removed: 0 };
   const cwd = await loadAgentCwd(agentName);
   if (!cwd) return empty;
   // `--show-current` is empty in detached HEAD; that's fine.
@@ -126,6 +130,7 @@ export async function gitInfo(agentName: string, projectCwd?: string | null): Pr
   }
 
   const info: GitInfo = {
+    repo: true,
     branch: branch || null,
     dirty: !!status,
     worktree,
@@ -195,6 +200,9 @@ export type GitDashboard = {
   /** Untracked files. */
   untracked: string[];
   error?: string;
+  /** Stable name of `error` the client translates: `not_a_repository` for a
+   *  folder git does not manage, which the widget shows as a state, not a failure. */
+  code?: string;
 };
 
 /** Guard against option injection: a branch name must not
@@ -234,10 +242,12 @@ async function worktreeBranches(cwd: string): Promise<Set<string>> {
   return new Set(parseWorktreePorcelain(raw, cwd).flatMap((w) => (w.branch ? [w.branch] : [])));
 }
 
+const NOT_A_REPOSITORY = 'not a git repository';
+
 /** The error of a read that needs a repository, null when `cwd` is one. */
 async function notARepository(cwd: string): Promise<string | null> {
   try {
-    return (await gitFact(cwd, ['rev-parse', '--is-inside-work-tree'])) === 'true' ? null : 'not a git repository';
+    return (await gitFact(cwd, ['rev-parse', '--is-inside-work-tree'])) === 'true' ? null : NOT_A_REPOSITORY;
   } catch (error) {
     return (error as Error).message;
   }
@@ -252,6 +262,7 @@ export async function gitDashboard(cwd: string): Promise<GitDashboard> {
   if (problem) return { ...empty, error: problem };
 
   const notRepo = await notARepository(cwd);
+  if (notRepo === NOT_A_REPOSITORY) return { ...empty, ...apiError('not_a_repository', notRepo) };
   if (notRepo) return { ...empty, error: notRepo };
 
   const current = (await git(cwd, ['branch', '--show-current'])) || null;

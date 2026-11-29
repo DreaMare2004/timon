@@ -1,7 +1,7 @@
 /**
- * Codex catalogue: slugs from the account's models_cache.json (visibility:
- * list) are merged into the catalogue; the frozen profile list is the fallback
- * when the cache is absent, unreadable or empty.
+ * Codex catalogue: the account's models_cache.json (visibility: list) decides
+ * the models, their order, labels, windows and default; the frozen profile list
+ * is the fallback when the cache is absent, unreadable or empty.
  */
 import '../test-home.js';
 import { test } from 'node:test';
@@ -88,4 +88,23 @@ test('a cache-only slug carries reasoning levels from the account cache', () => 
   const model = backend!.models.find((m) => m.slug === 'gpt-6.1-sol');
   assert.ok(model, 'cache-only model in catalogue');
   assert.deepEqual(model!.supportedReasoningLevels, ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
+});
+
+test('the account cache decides the list: priority order, its default, its names, retired models gone', () => {
+  process.env.CODEX_HOME = CODEX_HOME;
+  writeCache([
+    { slug: 'gpt-5.6-sol', display_name: 'GPT-5.6-Sol', visibility: 'list', priority: 9, context_window: 272000 },
+    { slug: 'gpt-reserve', display_name: 'GPT-Reserve', visibility: 'hide', priority: 4 },
+    { slug: 'gpt-6-astra', display_name: 'GPT-6-Astra', visibility: 'list', priority: 6, context_window: 272000 },
+    { slug: 'gpt-6.2-sol', display_name: 'GPT-6.2-Sol', visibility: 'list', priority: 1, context_window: 500000 },
+  ]);
+  const backend = catalogBackend('codex')!;
+  assert.deepEqual(backend.models.map((m) => m.slug), ['gpt-6.2-sol', 'gpt-6-astra', 'gpt-5.6-sol']);
+  assert.equal(backend.defaultModel, 'gpt-6.2-sol', 'the default is the account\'s recommended model');
+  const sol = backend.models.find((m) => m.slug === 'gpt-5.6-sol')!;
+  assert.equal(sol.label, 'GPT-5.6-Sol');
+  assert.equal(sol.contextWindow, 272000, 'the account\'s window wins over the profile\'s');
+  assert.equal(sol.tier, 'flagship', 'the profile still lends its own metadata by slug');
+  assert.ok(!backend.models.some((m) => m.slug === 'gpt-5.5'), 'a model the account no longer lists is gone');
+  assert.ok(!backend.models.some((m) => /\(default\)/.test(m.label)), 'no label carries the default');
 });

@@ -8,7 +8,9 @@
  * - **Candidates**: the open issues of the project's repository that carry the
  *   project's label (`accepted` unless set otherwise), read with the project's
  *   account by the daemon. Listing them creates nothing.
- * - **Import**: one issue, picked by a person, becomes one idea. The idea's link
+ * - **Import**: one issue, picked by a person, becomes one idea. A mission's
+ *   or a service's token is refused (`person_required`), even with the
+ *   account's rights. The idea's link
  *   (`github`, `owner/repo#n`) is what makes the import idempotent: the same
  *   issue imported twice answers the idea it already is.
  * - **Outside text**: an issue's title, body and author were written by someone
@@ -243,8 +245,13 @@ export function apply(ctx) {
 
   // One issue becomes one idea. Any open issue of the repository may be
   // imported (a number typed by hand need not carry the label); a second
-  // import answers the idea already made.
+  // import answers the idea already made. A person picks it: an agent's
+  // mission acts with its launcher's account, but must not turn outside text
+  // into ideas on its own. `ctx.caller` is API 20; on an older daemon (0.1.11)
+  // it is missing and the import keeps its earlier rule, so the plugin still
+  // loads there.
   router.post('/import', answer(async (request) => {
+    if (typeof ctx.caller === 'function' && ctx.caller()?.kind !== 'person') throw new RequestError(403, 'person_required')
     const project = slugOf(request.body?.project)
     const number = numberOf(request.body?.issue)
     const { repo } = await repositoryOf(project)

@@ -156,15 +156,25 @@ export type KeptState = {
   last_merge: { sha: string; at: number } | null;
 };
 
-function finishOf(seriesId: string | null): KeptState['finish'] {
-  const finish = seriesId ? dbApi.getSeriesPlanLanding(seriesId)?.finish : null;
-  return finish === 'merge' || finish === 'keep' ? finish : null;
+/**
+ * The planner records one choice per series, its latest job's. An earlier job
+ * of the same series (a pilot plans job after job) reads its own end from its
+ * tasks: a last task that lands it (`--landing`) means `merge`, none means the
+ * work was kept on the branch.
+ */
+function finishOf(view: JobRef): KeptState['finish'] {
+  const planned = view.series_id ? dbApi.getSeriesPlanLanding(view.series_id) : undefined;
+  if (!planned) return null;
+  if (planned.branch && planned.branch !== view.branch) {
+    return jobTasks(view).some((t) => t.landing) ? 'merge' : 'keep';
+  }
+  return planned.finish === 'merge' || planned.finish === 'keep' ? planned.finish : null;
 }
 
 /** Adds `KeptState` to each job; the tasks are read only for a kept one. */
 export function withKeptState<T extends JobRef & Pick<IntegrationRow, 'state' | 'remote'>>(views: readonly T[]): Array<T & KeptState> {
   return views.map((view) => {
-    const finish = finishOf(view.series_id);
+    const finish = finishOf(view);
     const waiting = view.state === 'branch' || (view.state === 'closed' && view.remote !== '');
     const kept = waiting && finish === 'keep';
     if (!kept) return { ...view, finish, kept, under_way: 0, last_merge: null };

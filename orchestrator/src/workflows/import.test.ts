@@ -104,7 +104,8 @@ test('convertRoutine disables the routine without deleting it', () => {
 });
 
 test('seedWorkflowArchitect inherits the main agent and hard-codes no model', () => {
-  upsertAgent({ name: '_main', system_prompt: 'main', config: { cwd, project: 'timon' } });
+  // The main agent's own model is not copied either: the architect follows its backend's default.
+  upsertAgent({ name: '_main', system_prompt: 'main', config: { cwd, project: 'timon', model: 'opus' } });
   seedWorkflowArchitect();
   const architect = getAgent('timon.workflow-architect');
   assert.ok(architect);

@@ -7,7 +7,7 @@
  */
 import express, { type Router } from 'express';
 import { z } from 'zod';
-import { AgentConfig, killAgent, listAgents } from '../../agent.js';
+import { AgentConfig, isRunning, killAgent, listAgents } from '../../agent.js';
 import { backendIdForModel, catalogClaimsModel } from '../../backends/catalog.js';
 import { asBackendName } from '../../backends/index.js';
 import { codeCloseRefusal, effectiveMergeSha, evaluateCodeDone, inspectGitBranch, mergeCloseRefusal, pullRequestCloseRefusal, shaInBase, taskRepo } from '../../code-gate.js';
@@ -1635,6 +1635,15 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
         res.status(409).json(apiError('crash_loop', refusal, { detail: refusal }));
         return;
       }
+    }
+    // A running task put back in the queue while its mission still runs: the
+    // next tick would launch a second agent in the same worktree (TODO #1263,
+    // night of 29/11/2026). Stopping the mission is what frees the task.
+    if (normalizeTaskStatusInput(body.status) === 'PENDING' && task.status === 'IN_PROGRESS'
+      && task.mission_id && isRunning(task.mission_id)) {
+      res.status(409).json(apiError('task_mission_running',
+        `task refused: mission ${task.mission_id} is still running this task; stop that mission first, then put the task back in the queue`));
+      return;
     }
     // Before any write, like the delegation check: a refused link changes nothing.
     const todo = parseTodoLink(req, body.todo_id);

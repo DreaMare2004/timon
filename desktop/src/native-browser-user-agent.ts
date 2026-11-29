@@ -1,8 +1,10 @@
 /** What the embedded browser presents to sites, derived from the Chromium Electron ships. */
 
+type Brand = { brand: string; version: string };
+
 export interface BrowserUserAgentMetadata {
-  brands: Array<{ brand: string; version: string }>;
-  fullVersionList: Array<{ brand: string; version: string }>;
+  brands: Brand[];
+  fullVersionList: Brand[];
   fullVersion: string;
   platform: string;
   platformVersion: string;
@@ -29,6 +31,43 @@ export function mobileUserAgent(chrome: string): string {
   return `Mozilla/5.0 (Linux; Android 14; Timon) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Mobile Safari/537.36`;
 }
 
+// Chromium's updated GREASE algorithm (components/embedder_support/user_agent_utils.cc), seeded by
+// the major version: a fixed brand would set the embedded browser apart from the Chrome it announces.
+const GREASE_CHARS = [' ', '(', ':', '-', '.', '/', ')', ';', '=', '?', '_'];
+const GREASE_VERSIONS = ['8', '99', '24'];
+const BRAND_ORDERS: ReadonlyArray<readonly [number, number, number]> = [
+  [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0],
+];
+
+/** The grease entry Chrome `major` announces, e.g. `Not:A-Brand` v8 for 156. */
+export function greasedBrand(major: number): Brand {
+  return {
+    brand: `Not${GREASE_CHARS[major % GREASE_CHARS.length]}A${GREASE_CHARS[(major + 1) % GREASE_CHARS.length]}Brand`,
+    version: GREASE_VERSIONS[major % GREASE_VERSIONS.length]!,
+  };
+}
+
+/**
+ * The brand list in Chromium's order for that major: grease, Chromium and the product brand
+ * permuted by the version, or grease and Chromium alone for an unbranded build (Electron).
+ * `full` gives every version as `x.0.0.0` for the grease and `version` for the others.
+ */
+export function brandList(version: string, product: string | null, full: boolean): Brand[] {
+  const major = Number.parseInt(version, 10) || Number.parseInt(FALLBACK_CHROME, 10);
+  const own = full ? version : String(major);
+  const grease = greasedBrand(major);
+  const brands: Brand[] = [
+    { brand: grease.brand, version: full ? `${grease.version}.0.0.0` : grease.version },
+    { brand: 'Chromium', version: own },
+  ];
+  if (product === null) return major % 2 === 0 ? brands : [brands[1]!, brands[0]!];
+  brands.push({ brand: product, version: own });
+  const order = BRAND_ORDERS[major % BRAND_ORDERS.length]!;
+  const shuffled: Brand[] = [];
+  order.forEach((slot, index) => { shuffled[slot] = brands[index]!; });
+  return shuffled;
+}
+
 /**
  * Client hints (`Sec-CH-UA`, `navigator.userAgentData`) are sent separately from the UA string and
  * would otherwise still name Electron, so a login page that checks them keeps rejecting the browser.
@@ -36,19 +75,10 @@ export function mobileUserAgent(chrome: string): string {
 export function userAgentMetadata(
   chrome: string, mobile: boolean, platform: NodeJS.Platform, systemVersion: string,
 ): BrowserUserAgentMetadata {
-  const major = chrome.split('.')[0] || FALLBACK_CHROME.split('.')[0]!;
   const desktopPlatform = platform === 'darwin' ? 'macOS' : platform === 'win32' ? 'Windows' : 'Linux';
   return {
-    brands: [
-      { brand: 'Chromium', version: major },
-      { brand: 'Google Chrome', version: major },
-      { brand: 'Not_A Brand', version: '24' },
-    ],
-    fullVersionList: [
-      { brand: 'Chromium', version: chrome },
-      { brand: 'Google Chrome', version: chrome },
-      { brand: 'Not_A Brand', version: '24.0.0.0' },
-    ],
+    brands: brandList(chrome, 'Google Chrome', false),
+    fullVersionList: brandList(chrome, 'Google Chrome', true),
     fullVersion: chrome,
     platform: mobile ? 'Android' : desktopPlatform,
     platformVersion: mobile ? '14.0.0' : systemVersion,
@@ -58,7 +88,7 @@ export function userAgentMetadata(
 }
 
 /** `Sec-CH-UA` header value for a brand list, e.g. `"Chromium";v="156", "Google Chrome";v="156"`. */
-export function clientHintBrands(list: Array<{ brand: string; version: string }>): string {
+export function clientHintBrands(list: Brand[]): string {
   return list.map((entry) => `"${entry.brand}";v="${entry.version}"`).join(', ');
 }
 
@@ -96,8 +126,11 @@ export function signinUserAgent(header: string, signin: boolean): string {
 
 /** The brand list Electron announces itself: Chromium and the grease entry, never "Google Chrome". */
 export function withoutChromeBrand(metadata: BrowserUserAgentMetadata): BrowserUserAgentMetadata {
-  const keep = (entry: { brand: string }) => entry.brand !== 'Google Chrome';
-  return { ...metadata, brands: metadata.brands.filter(keep), fullVersionList: metadata.fullVersionList.filter(keep) };
+  return {
+    ...metadata,
+    brands: brandList(metadata.fullVersion, null, false),
+    fullVersionList: brandList(metadata.fullVersion, null, true),
+  };
 }
 
 /** What a tab applies for an identity: the UA string and the client hints it announces. */

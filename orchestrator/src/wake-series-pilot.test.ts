@@ -29,7 +29,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const { getHost } = await import('./host/index.js');
 await import('../tests/helpers/claude-provider.js');
 
-const { spawnAgent, upsertAgent } = await import('./agent.js');
+const { isRunning, spawnAgent, upsertAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { startWake } = await import('./wake.js');
 
@@ -214,11 +214,19 @@ test('a pilot that cannot be resumed still hands the series to the wake mission'
   try {
     // No session: the pilot cannot be resurrected in place.
     const setup = await seriesWithStaleLineage(h, 'doc', 'TIMON.librarian', false);
-    const wakesBefore = dbApi.listMissions(50, ['_main']).length;
+    // Its process is gone too: a live pilot takes the recap in place.
+    h.children.get(setup.pilot)!.kill();
+    await until(() => !isRunning(setup.pilot), 'the pilot process to end');
+    // The pilot's agent is woken, not the stale `_main` of the lineage: a
+    // blocked task belongs to whoever pilots its series.
+    const wakesBefore = dbApi.listMissions(50, ['timon.main']).length;
+    const staleBefore = dbApi.listMissions(50, ['_main']).length;
     dbApi.updateTaskStatus(setup.taskId, 'BLOCKED', { blockedReason: 'vault offline' });
-    await until(() => dbApi.listMissions(50, ['_main']).length > wakesBefore, 'a wake mission');
+    await until(() => dbApi.listMissions(50, ['timon.main']).length > wakesBefore, 'a wake mission');
     await until(() => remaps.length > 0, 'the series to be adopted');
-    const wake = dbApi.listMissions(50, ['_main'])[0]!.id;
+    const wake = dbApi.listMissions(50, ['timon.main'])[0]!.id;
+    assert.notEqual(wake, setup.pilot);
+    assert.equal(dbApi.listMissions(50, ['_main']).length, staleBefore, 'the stale lineage agent is not woken');
     assert.deepEqual(remaps, [wake]);
     assert.equal(dbApi.getTask(setup.sibling)?.creator_mission_id, wake);
     assert.ok(!deliveredInto(setup.pilot, 'vault offline'));

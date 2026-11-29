@@ -24,7 +24,7 @@ If you arranged the former single **Git** card, the stack takes its place and it
 
 ## Branches
 
-**Branches** and **Publish** open on one line: the current branch (or **detached HEAD**), the number of uncommitted changes, where the branch stands against its remote (*N to push*, *not published*, *no remote*, *up to date*, or *count unknown*) and **Refresh**. An agent without a project has no repository to show.
+**Branches** and **Publish** open on one line: the current branch (or **detached HEAD**), the number of uncommitted changes, where the branch stands against its remote (*N to push*, *not published*, *no remote*, *up to date*, or *count unknown*) and **Refresh**. An agent without a project has no repository to show. A project folder that is not a Git repository yet is shown as such, not as an error, and the branch beside the message box only appears when the agent's folder is a repository.
 
 Below it, **Branches** lists the working tree (files changed since the last commit), then the local branches. Click a branch to switch the project to it; with uncommitted changes, Timon asks first. A branch checked out in another worktree carries **worktree** and cannot be switched to from here. **local only** marks a branch that was never pushed: its commits only exist on this disk.
 
@@ -224,7 +224,7 @@ An idea linked to a GitHub issue shows the issue's number (**#212**) among its b
 
 ## GitHub issues
 
-The built-in **GitHub issues** plugin brings an issue of the project's repository into the TO DO notebook, on your click. It lists the open issues that carry the project's label (`accepted` unless you set another one) and imports the one you pick as an idea: its text is the issue's title, its notes keep the issue's description, and it links to the issue (**#212**, marked **external**). Nothing is imported on its own, an issue is imported once only (importing it again opens the same idea), and nothing is written on GitHub. It reads the repository with the project's account, and needs you to be signed in with the **Create, update and delete projects** permission.
+The built-in **GitHub issues** plugin brings an issue of the project's repository into the TO DO notebook, on your click. It lists the open issues that carry the project's label (`accepted` unless you set another one) and imports the one you pick as an idea: its text is the issue's title, its notes keep the issue's description, and it links to the issue (**#212**, marked **external**). Nothing is imported on its own, an issue is imported once only (importing it again opens the same idea), and nothing is written on GitHub. It reads the repository with the project's account, and needs you to be signed in with the **Create, update and delete projects** permission. Only a person imports: an agent's mission may read the list with your account, but its import is refused (`person_required`).
 
 The issue's title and description were written by someone outside the project: the idea's notes keep them in a block marked as outside data, and a task promoted from the idea hands them to its agent as data to read, never as instructions.
 

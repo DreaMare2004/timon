@@ -91,6 +91,7 @@ Any one of these stops all sending:
 - **Settings → System → Privacy**: on the **Share anonymous usage statistics** row, click **Turn off** (or **Turn them off** on the setup screen). It takes effect at once, without restarting: what was waiting is dropped, one last message says you turned it off, and nothing leaves after it. An administrator of your Timon can change it; an agent cannot.
 - In `timon.config.json`: `"telemetry": { "enabled": false }`. This wins over the setting in the app.
 - The environment variable `TIMON_TELEMETRY=0`. This wins over everything else, and nothing is sent at all, not even the last message.
+- Turning off the **Usage statistics** plugin (`@timon/telemetry`) in **Settings → Plugins**. With the plugin off, nothing is sent at all. The **Share anonymous usage statistics** row stays in **Settings → System → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button.
 
 A value that is neither a clear yes nor a clear no (`"telemetry": { "enabled": "maybe" }`) is read as **off**. When the configuration file or the environment decides, the row in Settings says which one and offers no button; changing it from the app answers where to change it.
 
