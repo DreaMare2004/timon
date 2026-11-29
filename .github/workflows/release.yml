@@ -15,6 +15,10 @@
 #            with it, and the packaged app checks that signature at every
 #            start. Channel stable, no expiry. One failed system stops the
 #            release: a channel names one version for every system.
+#   smoke    installs each package on a runner of its system, starts it with
+#            no screen, and checks that the daemon answers /api/health and the
+#            window loads the interface (smoke-packages.yml, shared with the
+#            nightly build). One failure and nothing is drafted nor published.
 #   attest   build provenance of the installers, apart from the build.
 #   draft    gathers the three builds and creates (or completes) the draft
 #            release with the workflow token. No key: a draft writes no
@@ -188,6 +192,21 @@ jobs:
       TIMON_RELEASE_PRIVATE_KEY: ${{ secrets.TIMON_RELEASE_PRIVATE_KEY }}
       TIMON_RELEASE_PUBLIC_KEY: ${{ secrets.TIMON_RELEASE_PUBLIC_KEY }}
 
+  # The packages as a user gets them: installed, started, checked. Hosted
+  # runners only, no secret, no token. The draft waits for it, so a package
+  # that does not start is never drafted, signed nor published.
+  smoke:
+    name: smoke
+    needs: [check, build]
+    if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-packages.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      sha: ${{ needs.check.outputs.sha }}
+      node: ${{ needs.check.outputs.node }}
+
   # Apart from the build: the OIDC token that signs the attestation never
   # shares a job with npm or the built code.
   attest:
@@ -235,7 +254,7 @@ jobs:
 
   draft:
     name: draft release
-    needs: [check, build, attest]
+    needs: [check, build, smoke, attest]
     if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60

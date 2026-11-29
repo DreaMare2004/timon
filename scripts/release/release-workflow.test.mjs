@@ -21,14 +21,14 @@ const code = lines.map(uncomment).join('\n');
 /** The reusable workflow the build job calls: the release's build steps live there. */
 const packages = readWorkflow('build-packages.yml');
 
-const JOBS = ['check', 'build', 'attest', 'draft', 'publish', 'site'];
+const JOBS = ['check', 'build', 'smoke', 'attest', 'draft', 'publish', 'site'];
 /** The secrets each job may name, and nothing else anywhere (the build passes them to build-packages.yml). */
 const SECRETS = {
   build: ['TIMON_RELEASE_PRIVATE_KEY', 'TIMON_RELEASE_PUBLIC_KEY'],
   publish: ['TIMON_RELEASE_ED25519_KEY', 'TIMON_RELEASE_P256_KEY'],
 };
 /** The write permissions each job may hold. */
-const WRITES = { check: [], build: [], attest: ['attestations', 'id-token'], draft: ['contents'], publish: ['contents'], site: [] };
+const WRITES = { check: [], build: [], smoke: [], attest: ['attestations', 'id-token'], draft: ['contents'], publish: ['contents'], site: [] };
 
 /** The jobs, by name, each with its own lines, comments removed (two-space indented keys under `jobs:`). */
 function jobs() {
@@ -112,7 +112,9 @@ test('only main of this repository goes past the first job, and every later job 
   const needsOf = (name) => found.get(name).map((line) => /^ {4}needs:\s*(.+)$/.exec(line)?.[1]).find(Boolean);
   assert.equal(needsOf('build'), 'check');
   assert.equal(needsOf('attest'), '[check, build]');
-  assert.equal(needsOf('draft'), '[check, build, attest]');
+  assert.equal(needsOf('smoke'), '[check, build]');
+  // A package that does not start is never drafted, so never published.
+  assert.equal(needsOf('draft'), '[check, build, smoke, attest]');
   assert.equal(needsOf('publish'), '[check, draft]');
   assert.equal(needsOf('site'), '[check, publish]');
 });
@@ -262,6 +264,18 @@ test('the build: three systems, stable without expiry, stopped as a whole when o
   assert.match(packages.stepNamed('build', 'Check the signing key'), /if: matrix\.os == 'linux' && inputs\.purpose == 'release'/);
 });
 
+test('the packages are installed and started before the draft, by the smoke test the nightly runs too', () => {
+  assert.equal(keyOf('smoke', 'uses'), './.github/workflows/smoke-packages.yml');
+  const given = Object.fromEntries(blockOf('smoke', 'with').map((line) => /^ {6}([a-z-]+):\s*(.*?)\s*$/.exec(line)).filter(Boolean).map((m) => [m[1], m[2]]));
+  assert.deepEqual(given, {
+    version: '${{ needs.check.outputs.version }}',
+    sha: '${{ needs.check.outputs.sha }}',
+    node: '${{ needs.check.outputs.node }}',
+  });
+  assert.equal(blockOf('smoke', 'secrets'), null, 'no secret reaches the smoke test');
+  assert.equal(readWorkflow('nightly.yml').keyOf('smoke', 'uses'), './.github/workflows/smoke-packages.yml');
+});
+
 test('the draft goes without keys; the approved job attaches the lists to the release and opens no pull request', () => {
   const draft = stepNamed('draft', 'Create or complete the draft release');
   assert.match(draft, /node src\/scripts\/release\/publish\.mjs --version "\$VERSION" --input input --draft$/m);
@@ -351,7 +365,7 @@ test('every job has a time limit', () => {
   // A job that calls a reusable workflow takes none: the called job has its own.
   assert.equal(packages.keyOf('build', 'timeout-minutes'), '150');
   for (const [name, body] of jobs()) {
-    if (body.some((line) => /^ {4}uses:/.test(line))) { assert.equal(name, 'build'); continue; }
+    if (body.some((line) => /^ {4}uses:/.test(line))) { assert.ok(['build', 'smoke'].includes(name), name); continue; }
     const limit = body.map((line) => /^ {4}timeout-minutes:\s*(\d+)\s*$/.exec(line)?.[1]).find(Boolean);
     assert.ok(limit, `job ${name} has no timeout-minutes`);
     assert.ok(Number(limit) > 0 && Number(limit) <= 180, `job ${name}: timeout ${limit}`);
