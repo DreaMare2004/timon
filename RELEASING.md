@@ -5,6 +5,12 @@ package is built by GitHub Actions in this repository, on a GitHub-hosted
 runner for each system, from a commit of `main`. Nobody builds a published
 package on their own machine.
 
+A release takes one gesture from a maintainer: merging the version pull
+request, which its auto-merge does once the checks are green. From there it
+runs by itself: build, smoke test, attestation, publication on the `beta`
+channel with the signed release lists, a check of the website, and `stable` a
+day later. No other pull request, no approval, no second build.
+
 These workflows do the work:
 
 | Workflow | Starts | Publishes | Signed with |
@@ -49,6 +55,11 @@ as the required checks are green.
 The version must be final (`x.y.z`). A release candidate never goes through
 this path: it is built by `rc.yml` and never bumps `main`.
 
+Nothing has to run before this pull request: the release builds and
+smoke-tests the very packages it publishes, with the steps the nightly build
+runs every night. A red night (an open *Nightly build failed* issue) is worth
+reading first, since the release would most likely fail the same way.
+
 ### 2. The workflow starts by itself
 
 The merge changes `orchestrator/package.json` on `main`, which starts
@@ -61,27 +72,27 @@ The merge changes `orchestrator/package.json` on `main`, which starts
 | `smoke / smoke · linux`, `mac`, `windows` | none | Runs `smoke-packages.yml`, the smoke test the nightly runs too, on runners hosted by GitHub. Installs the package as a user would ([`scripts/release/smoke-package.mjs`](scripts/release/smoke-package.mjs): `apt-get install` of the `.deb` and the AppImage run as it is on Linux, `installer -pkg` on macOS, the setup program with `/S` on Windows), starts it on a fresh home with no screen, and waits for the daemon's `/api/health` (Timon, this home, a packaged daemon) and for the window to load the interface. One failure and nothing is drafted: no package that does not start is ever signed nor published. The logs of a failed start are kept a week as the run's `smoke-logs-<version>-<os>` artifact. |
 | `attest · <os>` | none | Checks the installers against the `SHA256SUMS` their build wrote, then attests their provenance. Runs no npm and none of the built code. |
 | `draft release` | none | Waits for the smoke test. Gathers the three builds and creates the **draft** release `v<version>` with its installers and its notes (the changelog section). Holds no signing key. |
-| `publish the release` | `release` | Waits for a maintainer's approval while the environment has a reviewer. Then reads the release lists in force from the latest published release, signs the next two in memory with the version on the **`beta` channel only** (`stable` keeps the version in force), checks them against the keys the clients pin, attaches them to the draft beside the installers, and publishes the release (which creates the tag `v<version>` on the built commit and makes it the latest release). Last, it checks that the latest release serves the new lists. |
+| `publish the release` | `release` | Starts once the draft exists. Reads the release lists in force from the latest published release, signs the next two in memory with the version on the **`beta` channel only** (`stable` keeps the version in force), checks them against the keys the clients pin, attaches them to the draft beside the installers, and publishes the release (which creates the tag `v<version>` on the built commit and makes it the latest release). Last, it checks that the latest release serves the new lists. |
 | `check the site's install scripts` | none | Compares the one-line installers the website serves (`https://timon-ai.com/install.sh` and `install.ps1`) byte for byte with `scripts/` of the published commit, with [`scripts/release/check-site-install-scripts.mjs`](scripts/release/check-site-install-scripts.mjs). Holds no key and no token. |
 
-### 3. Review, then approve
+### 3. Nothing to approve
 
-While `publish the release` waits:
+The `release` environment has no reviewer: `publish the release` follows the
+draft without waiting. Three guards stand in for a look at the draft: no
+package is drafted unless it installs and starts on its system (the smoke
+test), a new version reaches `beta` first and `stable` only a day later with
+no alert (step 5), and a version is withdrawn in one command (step 6).
 
-- open the draft on the [Releases](https://github.com/ai-timon/timon/releases)
-  page: three systems, the installers the one-line installers need (`.deb` and
-  `.AppImage`, `.pkg`, the Windows setup program), the notes you expect;
-- if the version needs a test on real machines, download the installers from
-  the draft, or from the run's artifacts, and install them;
-- then, in the run, **Review deployments** › `release` › **Approve and
-  deploy**. To stop the release, reject it: nothing is public yet, and the
-  draft can be deleted.
+A failed run opens an issue titled *Release failed*, or comments on the one
+already open, with the run and its failed jobs; the publication closes it with
+the address of the release ([`release-report.yml`](.github/workflows/release-report.yml)).
+A run that publishes nothing, because the version did not change, says nothing.
 
-The approval can wait up to 30 days, the time the build artifacts are kept.
-
-Once the `release` environment has no reviewer, this step goes by itself:
-the smoke test, the `beta` channel first and the withdrawal in one command
-(below) stand in for the look at the draft.
+To look at a draft before it goes public, give the `release` environment a
+reviewer (Settings › Environments): `publish the release`, the promotion and
+the withdrawal then wait for an approval in the run (**Review deployments** ›
+`release`), up to 30 days, the time the build artifacts are kept. Rejecting it
+stops the release with nothing public.
 
 ### 4. The release lists go public with the release
 
@@ -100,6 +111,11 @@ done
 ```
 
 The website keeps a short cache: it may take a few minutes to catch up.
+
+Right after the publication, the maintainers deploy the documentation site
+from `main` (`public-docs/`, served at <https://docs.timon-ai.com>), so that
+every page the changelog of the new version links to exists when the
+installed apps offer it.
 
 The one-line installers are not assets of the release: the website serves them
 from its own repository, deployed by hand. `check the site's install scripts`
@@ -181,15 +197,15 @@ an installed app reads as "no update known" and checks again later.
 - **The run stopped after the draft.** Start it by hand: the draft is
   completed, not duplicated.
 - **`publish the release` failed after the release went public.** Re-run that
-  job (it asks for the approval again): it finds the published release as it
+  job: it finds the published release as it
   is, keeps the lists it already serves (or attaches the ones it lacks) and
   checks again what the latest release serves. A manual run would not help:
   the tag exists, so `check` stops there.
 - **`check the site's install scripts` failed.** The release is published
   and its installers and lists are right; only the website is behind. Copy
   `scripts/install.sh` and `scripts/install.ps1` of the tag into the website's
-  repository, deploy it, then re-run the failed job: it runs alone, with no
-  approval, and publishes nothing. If the website only did not answer, re-run
+  repository, deploy it, then re-run the failed job: it runs alone and
+  publishes nothing. If the website only did not answer, re-run
   it as it is.
 - **The latest release carries no `releases.json`.** `publish the release`
   stops before anything is published: it carries the channels over from the
@@ -318,7 +334,7 @@ one.
 |---|---|---|---|
 | `release-build` | none | `main` only | `TIMON_RELEASE_PRIVATE_KEY`, `TIMON_RELEASE_PUBLIC_KEY`: the Ed25519 release pair, PEM |
 | `nightly-build` | none | `main` only, set once GitHub has created it at the first nightly build | none |
-| `release` | none once the smoke test, the beta channel and the withdrawal guard the publication (until then, the maintainers) | `main` only | `TIMON_RELEASE_ED25519_KEY`, `TIMON_RELEASE_P256_KEY`: the private keys that sign the two release lists, used by the publication, the promotion and the withdrawal |
+| `release` | none: the smoke test, the beta channel and the withdrawal guard the publication; a reviewer added here makes the publication, the promotion and the withdrawal wait for an approval | `main` only | `TIMON_RELEASE_ED25519_KEY`, `TIMON_RELEASE_P256_KEY`: the private keys that sign the two release lists, used by the publication, the promotion and the withdrawal |
 
 No workflow runs on a tag: allowing a tag pattern on these environments would
 only open the keys to whoever can push a tag. The lists are attached to the
