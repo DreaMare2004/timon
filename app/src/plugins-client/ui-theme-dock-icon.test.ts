@@ -39,9 +39,9 @@ async function mount(ctx: TestContext, bridge: Bridge | undefined) {
   await act(() => { root.render(React.createElement(DockIconSetting)); });
   await flush();
   const doc = dom.window.document;
-  const checked = () => doc.querySelector<HTMLInputElement>('[data-dock-icon]:checked')?.value ?? null;
+  const checked = () => doc.querySelector<HTMLButtonElement>('[data-choice="dock-icon"] [aria-pressed="true"]')?.dataset.option ?? null;
   const pick = async (icon: string) => {
-    await act(() => { doc.querySelector<HTMLInputElement>(`[data-dock-icon="${icon}"]`)?.click(); });
+    await act(() => { doc.querySelector<HTMLButtonElement>(`[data-choice="dock-icon"] [data-option="${icon}"]`)?.click(); });
     await flush();
   };
   return { doc, checked, pick };
