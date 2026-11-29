@@ -17,6 +17,7 @@
  */
 import type { NextFunction, Request, Response } from 'express';
 import { apiError } from '../api-error.js';
+import { isAppRelayRequest } from '../http-peer.js';
 import type { UserRow } from '../db.js';
 import { extensionIdOfOrigin, extensionIsPaired, extensionOrigin, isExtensionToken, lookupExtensionToken, type ExtensionTokenRow } from './store.js';
 
@@ -65,6 +66,13 @@ export function gateChromeExtension(req: Request, res: Response, next: NextFunct
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
   const originId = extensionIdOfOrigin(origin);
   const isPair = PAIR_PATH_RE.test(req.path) || AUTOPAIR_PATH_RE.test(req.path);
+  // A request the app's relay forwarded comes from a Chrome on another computer, whatever it declares: the flows that
+  // read this machine's browser folders (the automatic pairing and its pages) are not for it, even if a client reached them.
+  const relayed = isAppRelayRequest(req);
+  if (relayed && (AUTOPAIR_PATH_RE.test(req.path) || PAGE_PATH_RE.test(req.path) || ABSENT_PATH_RE.test(req.path))) {
+    res.status(403).json(apiError('local_only_route', 'this route is for the Chrome of this computer'));
+    return;
+  }
 
   if (PAGE_PATH_RE.test(req.path)) {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -146,6 +154,12 @@ export function gateChromeExtension(req: Request, res: Response, next: NextFunct
   const found = given && isExtensionToken(given) ? lookupExtensionToken(given) : null;
   if (!found || found.kind !== 'live') {
     res.status(401).json(apiError('extension_token_invalid', 'unauthorized'));
+    return;
+  }
+  // A request through the relay is a remote Chrome: only a token paired as remote may ride it. A token paired on this
+  // computer carries no `remote_origin` and would otherwise unlock the features tied to this machine's disk.
+  if (relayed && !found.row.remote_origin) {
+    res.status(403).json(apiError('relay_requires_remote_pairing', 'this token was paired on this computer: pair again through this address'));
     return;
   }
   // A browser always names its origin: it must be the extension this token was granted to.

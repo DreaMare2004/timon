@@ -710,6 +710,9 @@
     "card_app_only": "Ce formulaire se remplit dans l'application Timon.",
     "answers_invalid": "Les réponses ne correspondent pas à ce formulaire.",
     "choice_not_offered": "Ce choix n'est pas proposé pour cette carte.",
-    "remote_requires_https": "Un Chrome sur un autre ordinateur ne peut s’appairer qu’en HTTPS."
+    "remote_requires_https": "Un Chrome sur un autre ordinateur ne peut s’appairer qu’en HTTPS.",
+    "remote_origin_required": "Un Chrome qui s'appaire par l'adresse de l'application doit indiquer l'adresse HTTPS qu'il utilise.",
+    "local_only_route": "Cette route est réservée au Chrome de l'ordinateur où tourne Timon.",
+    "relay_requires_remote_pairing": "Cette extension a été appairée sur l'ordinateur où tourne Timon : appairez-la de nouveau par cette adresse."
   }
 }

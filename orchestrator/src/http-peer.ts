@@ -54,3 +54,19 @@ export function directLoopbackVerdict(req: Request, behindTlsProxy: boolean): Di
 export function isDirectLoopbackRequest(req: Request, behindTlsProxy: boolean): boolean {
   return directLoopbackVerdict(req, behindTlsProxy).direct;
 }
+
+/**
+ * The mark the app's relay for the Chrome extension (`app/src/lib/chrome-extension/relay.ts`) puts on every request it
+ * forwards: this request comes from a Chrome that is not on this computer, whatever that Chrome says about itself.
+ * The relay overwrites it, so a client cannot remove or forge it on that path.
+ */
+export const APP_RELAY_HEADER = 'x-timon-app-relay';
+
+/**
+ * Whether the request went through the app's relay. Deliberately NOT tied to a loopback peer: the app may reach the daemon
+ * from another address (a container, `ORCHESTRATOR_URL` on a private network), and the mark only ever RESTRICTS, so
+ * honouring it from any peer costs nothing, while ignoring it from a non-loopback one would let a relayed Chrome pass as local.
+ */
+export function isAppRelayRequest(req: Pick<Request, 'headers'>): boolean {
+  return req.headers[APP_RELAY_HEADER] !== undefined;
+}

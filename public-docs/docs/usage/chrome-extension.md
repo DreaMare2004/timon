@@ -310,11 +310,10 @@ Timon can run on a server (a VPS, a home server) while the Chrome it drives is o
    ```
 
    Only the app is exposed, inside your tailnet. The daemon keeps listening on the loopback of the server: the app relays the extension's own routes to it, and only those.
-2. **On the server**, tell Timon which proxy it sits behind, so that the rate limits and the audit log see the real address of the Chrome that connects and not the proxy's. Tailscale's `serve` puts the client's address in `X-Forwarded-For`, so in `~/.timon/timon.config.json`: `"daemon": { "trustedProxies": ["127.0.0.1", "::1"] }`. Skip this if the app is reached directly with no proxy in front.
-3. **On the laptop**, join the same tailnet (install Tailscale, sign in with the same account) and install the Timon extension in Chrome.
-4. In the extension's welcome screen, choose **Timon on another computer**. Read the warning, type the `https://<machine>.tail<XXXX>.ts.net` address.
-5. **In the Timon app, on the server**, open Settings › Chrome extension › **Advanced** and select **Generate a code**. The app also shows the HTTPS address next to the code. Type the code in the extension and select **Connect**. Chrome asks you to allow Timon to reach **that one address**: allow it.
-6. The extension now says which Timon it is connected to (Settings › Connection). In the app, Settings › Chrome extension lists the Chrome with its address, **Chrome on another computer**.
+2. **On the laptop**, join the same tailnet (install Tailscale, sign in with the same account) and install the Timon extension in Chrome.
+3. In the extension's welcome screen, choose **Timon on another computer**. Read the warning, type the `https://<machine>.tail<XXXX>.ts.net` address.
+4. **In the Timon app, on the server**, open Settings › Chrome extension › **Advanced** and select **Generate a code**. The app also shows the HTTPS address next to the code. Type the code in the extension and select **Connect**. Chrome asks you to allow Timon to reach **that one address**: allow it.
+5. The extension now says which Timon it is connected to (Settings › Connection). In the app, Settings › Chrome extension lists the Chrome with its address, **Chrome on another computer**.
 
 To use a domain of your own instead of Tailscale, put the app behind any reverse proxy that serves it over HTTPS and type that address. Plain `http://` is never accepted for another computer.
 
@@ -338,7 +337,8 @@ A Timon on another machine can read and act in your Chrome as far as you allow i
 - **One identifier.** The extension's token is the only credential. It is bound to the extension's id and your account, stored hashed, refused as soon as you revoke it, and a request from another extension is refused. A cookie, a signed-in browser or a script on the web cannot use the relay: it takes the extension's token and nothing else, and it carries none of the routes of the signed-in person (authorising, codes, listing or revoking tokens).
 - **Autonomy keeps its single switch.** The switch, the consent you give once, the blocked sites, the approvals, the pause and the JavaScript setting are decided in the app and in the extension, never by an agent, as for a Chrome on the same computer.
 - **See and cut.** Settings › Chrome extension lists every connection with its address and **Revoke**; the extension lists its own in Settings › Connection with **Disconnect**. Pairing and revocation are written to the audit log with the address, and so is every change of the autonomy switch.
-- **Rate limits stay.** Wrong codes and wrong tokens are throttled per client address (see step 2 above to give Timon the real address behind a proxy).
+- **Always treated as remote.** What comes through the app's address is marked as such on the way in, and Timon does not take the extension's word for where it runs: a pairing through that address that does not name its HTTPS address is refused, a token paired on the computer Timon runs on is refused there (pair again through the address), and a Chrome paired as remote stays remote, even if a request later reaches the daemon directly. Nothing that reads the server's own browser folders is reachable that way.
+- **Rate limits stay.** Wrong codes and wrong tokens are throttled, and pairing and revocation are audited, on the address Timon itself sees: for a remote Chrome, the app's, never an `X-Forwarded-For` the client wrote. The limit is therefore shared by the Chromes of that server, which fails closed: someone guessing codes slows the others down, never the other way round.
 - **What it does not defend against:** someone who can already read your tailnet traffic is not stopped by Timon; someone who stole the token can use it until you revoke it, so revoke a connection you no longer use.
 
 ## Move from "Timon in Chrome"
