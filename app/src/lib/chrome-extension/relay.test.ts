@@ -89,6 +89,20 @@ test('a token request is forwarded with its Authorization and Origin, and never 
   assert.equal(res.headers.get('set-cookie'), null);
 });
 
+test('the daemon is told the request came through the relay, and never hears the client\'s own forwarding headers', async () => {
+  await ask('/api/chrome-extension/me', { headers: { ...bearer, 'x-forwarded-for': '203.0.113.9', 'x-real-ip': '203.0.113.9', forwarded: 'for=203.0.113.9' } });
+  assert.equal(seen[0]!.headers['x-timon-app-relay'], 'chrome-extension');
+  assert.equal(seen[0]!.headers['x-forwarded-for'], undefined);
+  assert.equal(seen[0]!.headers['x-real-ip'], undefined);
+  assert.equal(seen[0]!.headers.forwarded, undefined);
+  // A client that sends the mark itself (to dress a request up, or to hide it) cannot change what the daemon receives.
+  await ask('/api/chrome-extension/me', { headers: { ...bearer, 'x-timon-app-relay': 'forged' } });
+  assert.equal(seen[1]!.headers['x-timon-app-relay'], 'chrome-extension');
+  // Public routes are marked too: the pairing is where the mark matters most.
+  await ask('/api/chrome-extension/pair', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', 'x-timon-app-relay': '' }, body: '{}' });
+  assert.equal(seen[2]!.headers['x-timon-app-relay'], 'chrome-extension');
+});
+
 test('pair and hello need no token (the code is pair\'s credential) and a preflight is the daemon\'s answer', async () => {
   const paired = await ask('/api/chrome-extension/pair', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: '{"code":"AAAAA-AAAAA","remote_origin":"https://timon.example.net"}' });
   assert.equal(paired.status, 201);

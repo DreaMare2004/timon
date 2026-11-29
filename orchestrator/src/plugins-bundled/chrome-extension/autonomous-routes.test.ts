@@ -51,8 +51,8 @@ assert.notEqual(port, 3000, 'the witness must not take the production port');
 const base = `http://127.0.0.1:${port}`;
 test.after(() => { server.close(); });
 
-async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; bearer?: string; origin?: string } = {}) {
-  const headers: Record<string, string> = {};
+async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; bearer?: string; origin?: string; headers?: Record<string, string> } = {}) {
+  const headers: Record<string, string> = { ...opts.headers };
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
   if (opts.cookie) headers.cookie = `${SESSION_COOKIE}=${encodeURIComponent(opts.cookie)}`;
   if (opts.bearer) headers.authorization = `Bearer ${opts.bearer}`;
@@ -590,5 +590,67 @@ test('remote: the daemon never looks for the remote Chrome on its own disk, list
   assert.match(String(closed.json.error), /Ask the user to open this profile on that computer/);
   assert.deepEqual(opened, []);
   assert.deepEqual(finds, []);
+  auto.setProfileHost(null);
+});
+
+// ── Through the app's relay: always a remote Chrome, whatever it declares ──
+
+/** What the app's relay adds to everything it forwards (`app/src/lib/chrome-extension/relay.ts`). */
+const RELAYED = { 'x-timon-app-relay': 'chrome-extension' };
+
+test('relayed: a pairing that does not say where it comes from is refused, and the code stays usable', async () => {
+  const code = await call('POST', '/api/chrome-extension/codes', { cookie: robin, body: {} });
+  const refused = await call('POST', '/api/chrome-extension/pair', { origin: EXT_ORIGIN, headers: RELAYED, body: { code: code.json.code } });
+  assert.equal(refused.status, 400);
+  assert.equal(refused.json.code, 'remote_origin_required');
+  // The refusal came before the code was read: the same code pairs once it names its HTTPS address.
+  const ok = await call('POST', '/api/chrome-extension/pair', { origin: EXT_ORIGIN, headers: RELAYED, body: { code: code.json.code, remote_origin: REMOTE } });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.json.remote_origin, REMOTE);
+});
+
+test('relayed: a token paired on this computer cannot ride the relay; a remote one can', async () => {
+  const local = await authorize('e'.repeat(32));
+  const localOrigin = `chrome-extension://${'e'.repeat(32)}`;
+  assert.equal((await call('GET', '/api/chrome-extension/me', { bearer: local.token, origin: localOrigin })).status, 200, 'direct, it works');
+  const viaRelay = await call('GET', '/api/chrome-extension/me', { bearer: local.token, origin: localOrigin, headers: RELAYED });
+  assert.equal(viaRelay.status, 403);
+  assert.equal(viaRelay.json.code, 'relay_requires_remote_pairing');
+  const remote = await pairRemote('f'.repeat(32));
+  assert.equal((await call('GET', '/api/chrome-extension/me', { bearer: remote.token, origin: `chrome-extension://${'f'.repeat(32)}`, headers: RELAYED })).status, 200);
+});
+
+test('relayed: the flows that read this machine\'s browser folders are refused', async () => {
+  for (const path of ['/api/chrome-extension/autopair', '/api/chrome-extension/autopair/requests', '/api/chrome-extension/autopair/absent']) {
+    const res = await call('POST', path, { origin: EXT_ORIGIN, headers: RELAYED, body: {} });
+    assert.equal(res.status, 403, path);
+    assert.equal(res.json.code, 'local_only_route', path);
+  }
+  const page = await call('GET', '/api/chrome-extension/pages/autopair', { headers: RELAYED });
+  assert.equal(page.status, 403);
+  assert.equal(page.json.code, 'local_only_route');
+});
+
+test('remote: a token paired as remote never reaches the disk-bound features, even on a direct request', async () => {
+  auto.resetAutonomous();
+  db.prepare('DELETE FROM chrome_autonomous_profiles').run();
+  db.prepare('DELETE FROM chrome_autonomous_choice').run();
+  const finds: string[] = [];
+  const opened: string[] = [];
+  auto.setProfileHost({ list: () => DISK, find: (key) => { finds.push(key); return DISK[1]!; }, open: async (p) => { opened.push(p.dir); } });
+  const remote = await pairRemote('p'.repeat(32));
+  const origin = `chrome-extension://${'p'.repeat(32)}`;
+  const stream = openStream(remote.id);
+  // Direct (no relay mark): the token still says it is remote, so its profile key is not looked up here.
+  assert.equal((await call('POST', '/api/chrome-extension/autonomous/presence', {
+    bearer: remote.token, origin,
+    body: { profile_key: KEY, label: 'Direct', account: 'sam@direct.test', enabled: true, paused: false, javascript: true, agents: [] },
+  })).status, 200);
+  stream.off();
+  auto.endTokenConnection(remote.id);
+  const closed = await agentCall('switch_profile', { profile: 'sam@direct.test' });
+  assert.equal(closed.json.code, 'profile_not_connected');
+  assert.deepEqual(finds, []);
+  assert.deepEqual(opened, []);
   auto.setProfileHost(null);
 });

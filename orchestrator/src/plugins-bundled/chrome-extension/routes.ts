@@ -42,6 +42,7 @@ import { listProjects, readMeta, autoColorFor } from '../../projects.js';
 import { bus } from '../../bus.js';
 import { sseHandler } from '../../sse.js';
 import { dbApi } from '../../db.js';
+import { isAppRelayRequest } from '../../http-peer.js';
 import { auditIp } from '../../users/audit-actor.js';
 import { rejectIfDenied, requestHasPermission, requireAuth, viewerFromRequest } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
@@ -233,6 +234,12 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
     const remoteOrigin = body.data.remote_origin === undefined ? null : remoteOriginOf(body.data.remote_origin);
     if (body.data.remote_origin !== undefined && !remoteOrigin) {
       res.status(400).json(apiError('remote_requires_https', 'A Chrome on another computer pairs over HTTPS only.'));
+      return;
+    }
+    // The app's relay marks what it forwards. The `remote_origin` is the extension's own word, so a Chrome behind the relay that
+    // leaves it out must not pair as one of this computer: it would be handed the features tied to this machine's disk.
+    if (isAppRelayRequest(req) && !remoteOrigin) {
+      res.status(400).json(apiError('remote_origin_required', 'A Chrome that pairs through the app\'s address must say which HTTPS address it uses.'));
       return;
     }
     const granted = redeemExtensionCode(body.data.code, extensionId, body.data.name ?? 'Chrome', Date.now(), remoteOrigin);

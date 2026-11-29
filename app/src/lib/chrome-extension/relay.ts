@@ -14,6 +14,9 @@
  *    rate limits, and answers CORS only for paired `chrome-extension://` origins. The relay forwards `Origin` untouched
  *    and passes those headers back, so there is no second policy to keep in step.
  *  - Always the LOCAL daemon (`localTarget()`), never the machine a browser tab switched to.
+ *  - Everything it forwards is marked (`x-timon-app-relay`): the daemon then treats the Chrome as being on another computer,
+ *    whatever it declares at pairing, and never lets it reach this machine's browser folders. The client's own
+ *    `x-forwarded-for` is dropped, so the daemon audits and throttles on the address it sees (this app), not a client's word.
  */
 import { localTarget } from '../machines/target';
 
@@ -37,8 +40,17 @@ export function isRelayedPath(path: string): boolean {
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 const TOKEN_PREFIX = 'tcx_';
 
-/** What goes to the daemon: the credential, the browser's `Origin`, the body's type, and the proxy's view of the client. */
-const FORWARDED_REQUEST = ['authorization', 'origin', 'content-type', 'accept', 'x-forwarded-for'] as const;
+/**
+ * What goes to the daemon: the credential, the browser's `Origin` and the body's type. Never `x-forwarded-for` (or any other
+ * header of the client's): it is the client's word, and the daemon would take it for the address to audit and to throttle.
+ */
+const FORWARDED_REQUEST = ['authorization', 'origin', 'content-type', 'accept'] as const;
+/**
+ * The mark that tells the daemon this request came through the relay, so it is a Chrome on another computer whatever the
+ * extension declares (`orchestrator/src/http-peer.ts`, `APP_RELAY_HEADER`). Set after the copy above, so it overwrites any
+ * value the client sent.
+ */
+const RELAY_MARK = 'x-timon-app-relay';
 /** What comes back: the daemon's CORS answer and the few headers a client acts on. Never `Set-Cookie`. */
 const RETURNED = [
   'content-type', 'retry-after', 'vary', 'access-control-allow-origin', 'access-control-allow-methods', 'access-control-allow-headers', 'access-control-max-age',
@@ -68,6 +80,7 @@ export async function relayChromeExtension(request: Request): Promise<Response> 
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  headers.set(RELAY_MARK, 'chrome-extension');
   const upstreamAbort = new AbortController();
   const release = (): void => upstreamAbort.abort();
   request.signal.addEventListener('abort', release, { once: true });
