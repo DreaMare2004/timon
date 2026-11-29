@@ -7,7 +7,8 @@
  *  - the EXTENSION on its token: `agents-settings` (the shared settings);
  *  - the unauthenticated `hello`: the product's name only, so the extension's welcome screen can find Timon;
  *  - a SIGNED-IN PERSON (session or paired device): `pair-requests` to list and decide the requests, `profiles` (states and
- *    the "add to this profile" action) and `autonomy` (the one switch for the agents).
+ *    the "add to this profile" action) and `autonomy` (the one switch for the agents); an ADMINISTRATOR for `everywhere`, which
+ *    writes or removes the browsers' external-extension entry.
  * Never the daemon token, a mission token or an anonymous request for anything that creates or reads a credential.
  */
 import type { Request, Response, Router } from 'express';
@@ -24,10 +25,10 @@ import { isKnownExtensionId } from '../../chrome-extension/extension-id.js';
 import {
   autonomyConsent, ConsentRequiredError, getSharedSettings, putSharedSettings, setAutonomyByPerson, SHARED_BLOCKED_MAX,
 } from '../../chrome-extension/shared-settings.js';
-import { addExtensionToProfile, installPageUrl, openPairingPages, profileSetupList, profileSummaries } from '../../chrome-extension/autonomous.js';
-import {
-  disableInstallEverywhere, enableInstallEverywhere, InstallEverywhereError, installEverywhereStatus, type InstallEnv,
-} from '../../chrome-extension/install-everywhere.js';
+import { addExtensionToProfile, installPageUrl, openPairingPages, profileSetupList } from '../../chrome-extension/autonomous.js';
+import { connectEverywhere, disconnectEverywhere, EverywhereError, everywhereStatus } from '../../chrome-extension/everywhere.js';
+import type { ExternalExtensionsIo } from '../../host/chrome-external-extensions.js';
+import type { ChromeEnv } from '../../host/chrome-profiles.js';
 import { EXTENSION_NAME_MAX, extensionIdOfOrigin } from '../../chrome-extension/store.js';
 import { auditIp } from '../../users/audit-actor.js';
 import { requireAuth } from '../../users/identity.js';
@@ -70,20 +71,18 @@ function personOf(req: Request, res: Response): { id: string } | null {
 const AddProfileBody = z.object({ id: z.string().regex(/^[\w-]{1,40}\|[\w .-]{1,64}$/) }).strict();
 const AutonomyBody = z.object({ enabled: z.boolean(), consent: z.boolean().optional() }).strict();
 
-const InstallBody = z.object({ confirm: z.literal(true) }).strict();
-
-/** Machine-wide changes: a superadmin's gesture, signed in. Never a mission, the extension, or another account. */
+/** Changes to the browsers of this computer: a superadmin's gesture, signed in. Never a mission, the extension, or another account. */
 function administratorOf(req: Request, res: Response): { id: string } | null {
   const who = personOf(req, res);
   if (!who) return null;
   if (!req.auth?.isSuperadmin) {
-    res.status(403).json(apiError('administrator_only', 'Changing this computer\'s browser policy is for an administrator.'));
+    res.status(403).json(apiError('administrator_only', 'Changing the browsers of this computer is for an administrator.'));
     return null;
   }
   return who;
 }
 
-export function registerPairingRoutes(app: Router, install: InstallEnv = {}): void {
+export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv; io?: ExternalExtensionsIo } = {}): void {
   // ── Pages ────────────────────────────────────────────────────────────────
 
   app.get('/api/chrome-extension/pages/autopair', (_req, res) => { res.type('html').send(autopairHtml()); });
@@ -177,47 +176,41 @@ export function registerPairingRoutes(app: Router, install: InstallEnv = {}): vo
     res.json({ ok: true });
   });
 
-  // ── "Install everywhere" and "Connect my profiles": the person's explicit choices, in the Timon app ──
+  // ── "Add to all my profiles": the browsers' own external-extension entry, written for every Chromium browser here ──
 
-  app.get('/api/chrome-extension/install-everywhere', (req, res) => {
-    const who = personOf(req, res);
-    if (!who) return;
-    res.json({ ...installEverywhereStatus(install), profiles: profileSummaries(who.id) });
+  app.get('/api/chrome-extension/everywhere', async (req, res) => {
+    if (!personOf(req, res)) return;
+    res.json(await everywhereStatus(everywhere));
   });
 
-  app.post('/api/chrome-extension/install-everywhere', async (req, res) => {
+  app.post('/api/chrome-extension/everywhere', async (req, res) => {
     const who = administratorOf(req, res);
     if (!who) return;
-    const body = InstallBody.safeParse(req.body ?? {});
-    if (!body.success) { res.status(400).json(apiError('not_confirmed', 'Confirm explicitly: this changes the browser policy of this computer.')); return; }
     try {
-      const status = await enableInstallEverywhere(true, install);
-      dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.install_everywhere', target: 'policy', ip: auditIp(req) });
+      const { watching: _watching, ...status } = await connectEverywhere(who.id, everywhere);
+      dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.add_everywhere', target: `browsers:${status.browsers.length}`, ip: auditIp(req) });
       res.json(status);
     } catch (err) {
-      if (err instanceof InstallEverywhereError) {
-        res.status(409).json(err.code === 'no_source' ? apiError('no_extension_source', err.message) : apiError('not_confirmed', err.message));
-        return;
-      }
+      if (err instanceof EverywhereError) { res.status(409).json(apiError(err.code === 'no_store_id' ? 'no_extension_source' : 'no_browser', err.message)); return; }
       throw err;
     }
   });
 
-  app.delete('/api/chrome-extension/install-everywhere', async (req, res) => {
+  app.delete('/api/chrome-extension/everywhere', async (req, res) => {
     const who = administratorOf(req, res);
     if (!who) return;
-    const status = await disableInstallEverywhere(install);
-    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.install_everywhere_off', target: 'policy', ip: auditIp(req) });
+    const status = await disconnectEverywhere(everywhere);
+    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.remove_everywhere', target: 'browsers', ip: auditIp(req) });
     res.json(status);
   });
 
   // ── The one screen of the app: every profile with its state, one action each, one switch for the agents ──
 
-  app.get('/api/chrome-extension/profiles', (req, res) => {
+  app.get('/api/chrome-extension/profiles', async (req, res) => {
     const who = personOf(req, res);
     if (!who) return;
     const page = installPageUrl();
-    res.json({ profiles: profileSetupList(who.id), install: { store: page.store, url: page.url } });
+    res.json({ profiles: profileSetupList(who.id), install: { store: page.store, url: page.url }, everywhere: await everywhereStatus(everywhere) });
   });
 
   app.post('/api/chrome-extension/profiles/add', (req, res) => {

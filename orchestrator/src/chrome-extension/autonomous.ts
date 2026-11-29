@@ -607,7 +607,11 @@ export function installPageUrl(): { url: string; store: boolean } {
   return store ? { url: store, store: true } : { url: `${daemonReachableUrl()}/api/chrome-extension/pages/install`, store: false };
 }
 
-export type AddOptions = { installWaitMs?: number; pollMs?: number; openWaitMs?: number };
+export type AddOptions = {
+  installWaitMs?: number; pollMs?: number; openWaitMs?: number;
+  /** `false`: the browser was already offered the extension (external extension entry), so no install page is opened; the profile is only watched. */
+  openInstallPage?: boolean;
+};
 
 /**
  * "Add to this profile". Opens the profile on the install page where the extension is missing, then waits (in the
@@ -633,7 +637,7 @@ export function addExtensionToProfile(userId: string, id: string, opts: AddOptio
   const done = (async () => {
     try {
       if (profileHost.installed?.(disk) === false) {
-        await profileHost.open(disk, installPageUrl().url);
+        if (opts.openInstallPage !== false) await profileHost.open(disk, installPageUrl().url);
         const end = Date.now() + (opts.installWaitMs ?? SETUP_INSTALL_WAIT_MS);
         while (profileHost.installed?.(disk) === false) {
           if (Date.now() >= end) { job.failed = 'timeout'; return; }
