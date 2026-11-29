@@ -162,6 +162,35 @@ test('a project that lands locally, with a branch the plan chose: cut from the l
   assert.equal(!other.ok && other.code, 'series_branch_not_pr');
 });
 
+test('a pilot plans a second job in its series: the plan\'s new branch is cut, never the earlier job\'s worktree reused', async () => {
+  dbApi.createMission('seq-two', 'seq-pr.main', 'job');
+  const first = await prepareSeriesBranch('seq-two', 'first-job');
+  assert.ok(first.ok, JSON.stringify(first));
+  writeFileSync(join(first.worktree, 'first.txt'), 'first\n');
+  git(first.worktree, 'add', '.');
+  git(first.worktree, 'commit', '-q', '-m', 'feat: first job');
+  git(first.worktree, 'push', '-q', '.', 'HEAD:refs/heads/feat/first-job');
+
+  // The person named another branch in the next plan: a new job, not a rename.
+  dbApi.setSeriesPlanLanding('seq-two', {
+    project: 'seq-pr', repo, branch: 'feat/second-job', branch_kind: 'new', mode: 'pr', base_ref: 'origin/main', finish: 'merge',
+  });
+  const busy = await prepareSeriesBranch('seq-two', 'second-job');
+  assert.equal(!busy.ok && busy.code, 'series_branch_refused');
+  assert.match(!busy.ok ? busy.reason : '', /still holds the earlier job on feat\/first-job/);
+
+  git(repo, 'worktree', 'remove', first.worktree);
+  const second = await prepareSeriesBranch('seq-two', 'second-job');
+  assert.ok(second.ok, JSON.stringify(second));
+  assert.equal(second.branch, 'feat/second-job');
+  assert.equal(existsSync(join(second.worktree, 'first.txt')), false, 'the first job stays on its own branch');
+  assert.deepEqual(dbApi.listIntegrationsBySeries('seq-two').map((r) => r.branch), ['feat/first-job', 'feat/second-job']);
+  // Resumed: the second job's worktree is given back.
+  const again = await prepareSeriesBranch('seq-two', 'feat/second-job');
+  assert.ok(again.ok, JSON.stringify(again));
+  assert.equal(again.worktree, second.worktree);
+});
+
 test('a branch the plan chose as existing is taken as it is, and refused when it is gone', async () => {
   git(repo, 'branch', 'feat/ongoing-seq', 'main');
   const tip = git(repo, 'rev-parse', 'feat/ongoing-seq');

@@ -45,8 +45,10 @@ export type PlanLanding = SeriesPlanLanding & {
   project: string;
   /** `feat/`: shown before the field, never asked again. */
   prefix: string;
-  /** The job already has its integration branch: the name no longer changes. */
-  locked: boolean;
+  /** `branch` is the branch of the series' job still under way, offered
+   *  first so that a plan opened again carries on with it; any other name
+   *  starts a new job. */
+  continues: boolean;
   /** Why the proposed name cannot be used; `branch` then holds it as typed. */
   refusal?: string;
   /** The project's own setting. */
@@ -183,23 +185,28 @@ export function landingSetting(slug: string, cwd?: string | null): {
 }
 
 /**
- * The branch the series already works on in this project: once a task was
- * dispatched on it, every task of the job starts from it, so a plan opened
- * again reuses it instead of numbering a new one. Either the integration row
- * the dispatcher recorded for the series, or the branch the planner chose for
- * it, once one of its tasks started there (an existing branch keeps the row of
- * the job that cut it).
+ * The branch of the series' job still under way in this project: a plan
+ * opened again for that job offers it first, instead of numbering a new one.
+ * Either the integration row the dispatcher recorded for the series, or the
+ * branch the planner chose for it, once one of its tasks started there (an
+ * existing branch keeps the row of the job that cut it). A pilot mission plans
+ * job after job in one series: a branch whose tasks are all done belongs to an
+ * earlier job, and the next plan names its own. The latest job comes first.
  */
 function seriesBranch(seriesId: string | null | undefined, slug: string, repo: string | null): string | null {
   if (!seriesId) return null;
-  const row = dbApi.listIntegrationsBySeries(seriesId)
-    .find((r) => r.project === slug || (repo !== null && r.repo === repo));
-  if (row) return row.branch;
+  const tasks = dbApi.listTasksBySeries(seriesId);
+  const underWay = (branch: string): boolean =>
+    tasks.some((t) => t.base_branch === branch && t.status !== 'DONE');
   const planned = dbApi.getSeriesPlanLanding(seriesId);
-  if (!planned || !(planned.project === slug || (repo !== null && planned.repo === repo))) return null;
-  const started = dbApi.listTasksBySeries(seriesId)
-    .some((t) => t.base_branch === planned.branch && t.integration_mode !== null && t.integration_mode !== undefined);
-  return started ? planned.branch : null;
+  if (planned && (planned.project === slug || (repo !== null && planned.repo === repo)) && underWay(planned.branch)) {
+    const started = tasks.some((t) => t.base_branch === planned.branch && t.integration_mode !== null && t.integration_mode !== undefined);
+    if (started) return planned.branch;
+  }
+  const rows = dbApi.listIntegrationsBySeries(seriesId)
+    .filter((r) => (r.project === slug || (repo !== null && r.repo === repo)) && underWay(r.branch))
+    .sort((a, b) => b.created_at - a.created_at);
+  return rows[0]?.branch ?? null;
 }
 
 export type PlanLandingOptions = {
@@ -293,11 +300,16 @@ export function planLanding(agentName: string, chantier: string, opts: PlanLandi
   let kind: PlanBranchKind = chosen?.kind ?? 'new';
   let branch: string;
   let refusal: string | undefined;
-  if (held) {
+  const chosenName = chosen && chosen.name.trim()
+    ? (chosen.kind === 'existing' ? chosen.name.trim() : planBranchName(chosen.name, prefix))
+    : null;
+  // The job under way goes on unless another branch was named: a new name is
+  // a new job of the same series, judged like any other.
+  if (held && (chosenName === null || chosenName === held)) {
     branch = held;
     // Fixed with the branch: what the planner recorded, not what is proposed now.
     kind = planned?.branch === held && planned.branch_kind === 'existing' ? 'existing' : 'new';
-  } else if (chosen && chosen.name.trim()) {
+  } else if (chosen && chosenName) {
     const strict = !chosen.legacy || (opts.form === true && local);
     const checked = checkPlanBranch(chosen.name, setting, repo, { kind, strict, local });
     branch = checked.branch;
@@ -322,7 +334,7 @@ export function planLanding(agentName: string, chantier: string, opts: PlanLandi
     baseRef,
     project: slug,
     prefix,
-    locked: held !== null,
+    continues: held !== null && branch === held,
     ...(taskProject ? { taskProject } : {}),
     ...(refusal ? { refusal } : {}),
     // The bare name of a project that lands through pull requests: the last
@@ -393,7 +405,7 @@ export type PlanLandingForm = {
   /** The project's own setting: `pr` lands through a pull request. */
   mode: 'pr' | 'local';
   prefix: string;
-  /** The name proposed for a new branch, or the job's branch once locked. */
+  /** The name proposed for a new branch, or the branch of the job under way. */
   branch: string;
   kind: PlanBranchKind;
   /** `merge` unless the job already chose otherwise. */
@@ -402,7 +414,8 @@ export type PlanLandingForm = {
   target: string;
   /** What a new branch is cut from, as a person reads it: `origin/main`, `main`. */
   base_ref: string;
-  locked: boolean;
+  /** `branch` is the job under way: the form offers it as an existing branch. */
+  continues: boolean;
   refusal?: string;
   /** The repository's branches a job may start from, newest first. */
   branches: RepoBranch[];
@@ -419,7 +432,7 @@ export function planLandingForm(
   const landing = planLanding(agentName, chantier, { branch: proposed, seriesId, form: true });
   if (!landing) return null;
   const planned = seriesId ? dbApi.getSeriesPlanLanding(seriesId) : undefined;
-  const finish: PlanFinish = landing.locked && planned?.branch === landing.branch && planned.finish === 'keep' ? 'keep' : 'merge';
+  const finish: PlanFinish = landing.continues && planned?.branch === landing.branch && planned.finish === 'keep' ? 'keep' : 'merge';
   return {
     project: landing.project,
     mode: landing.projectMode,
@@ -429,7 +442,7 @@ export function planLandingForm(
     finish,
     target: landing.target,
     base_ref: landing.projectMode === 'local' ? landing.target : landing.baseRef,
-    locked: landing.locked,
+    continues: landing.continues,
     ...(landing.refusal ? { refusal: landing.refusal } : {}),
     branches: (landing.repo ? listRepoBranches(landing.repo) : null) ?? [],
   };

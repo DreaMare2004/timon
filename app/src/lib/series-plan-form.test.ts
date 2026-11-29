@@ -497,7 +497,7 @@ test('TODO #515: a plan the daemon did not receive keeps its draft; another miss
 const landed = (landing: NonNullable<SeriesPlanFormPayload['landing']>): SeriesPlanFormPayload => ({
   kind: 'series_plan', chantier: 'Branch job', volets: [{ title: 'A' }], landing,
 });
-const LANDING = { project: 'acme', prefix: 'feat/', branch: 'feat/branch-job', base_ref: 'origin/main', locked: false };
+const LANDING = { project: 'acme', prefix: 'feat/', branch: 'feat/branch-job', base_ref: 'origin/main', continues: false };
 const BRANCHES = [
   { name: 'feat/kanban-pr-landing', committed_at: 3 },
   { name: 'main', committed_at: 2 },
@@ -698,24 +698,53 @@ test('"Keep on the branch" is sent, said in the summary, and drops the issues bo
   }
 });
 
-test('a branch the job already started from is read-only, its kind fixed, and sent back as it is', async () => {
+test('the branch of the job under way is offered picked, and the person may name another one', async () => {
   for (const landing of [PR_LANDING, LOCAL_LANDING]) {
-    const r = await mount(landed({ ...landing, branch: 'feat/started', locked: true, finish: 'keep' }));
+    branchChecks.length = 0;
+    branchRoute = (branch, kind) => (branch.includes('0123abcd')
+      ? Response.json({ error: 'id', code: 'plan_branch_refused', params: { detail: 'it carries an id' } }, { status: 400 })
+      : Response.json({ ok: true, branch, kind }));
+    const r = await mount(landed({ ...landing, branch: 'feat/started', continues: true, finish: 'keep' }));
+    const React = await import('react');
+    const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
     try {
       await r.click(branchHeader());
-      assert.equal(branchInput().readOnly, true);
-      assert.equal(branchInput().value, 'feat/started');
-      assert.equal(segment('plan-branch-kind', 'new').disabled, true);
-      assert.equal(segment('plan-branch-kind', 'existing').disabled, true);
-      assert.match(branchSection()!.textContent!, /already started from this branch/);
+      // Offered as the existing branch it is, first in the list, never fixed.
+      assert.equal(segment('plan-branch-kind', 'existing').getAttribute('aria-pressed'), 'true');
+      assert.equal(segment('plan-branch-kind', 'new').disabled, false);
+      assert.equal(listed()[0]!.textContent, 'feat/started');
+      assert.equal(listed()[0]!.getAttribute('aria-selected'), 'true');
+      assert.match(branchSection()!.querySelector('[data-testid="plan-branch-continues"]')!.textContent!, /carries on/);
       assert.equal(summary(), 'feat/started · kept on the branch', 'the destination the series chose');
+      assert.equal(launchButton().disabled, false);
+      assert.deepEqual(branchChecks, [], 'the job under way needs no check');
+
+      // A new branch: typed after the prefix, judged by the daemon.
+      await r.click(segment('plan-branch-kind', 'new'));
+      assert.equal(branchInput().readOnly, false);
+      assert.equal(branchInput().value, '');
+      assert.equal(launchButton().disabled, true, 'a new branch needs a name');
+      await typeTopic(r, 'fix-0123abcd');
+      await until(() => branchSection()!.querySelector('[data-testid="plan-branch-error"]')?.textContent?.includes('carries an id') === true, 'the refusal to show');
+      assert.equal(launchButton().disabled, true);
+      await typeTopic(r, 'release-automation');
+      await until(() => !launchButton().disabled, 'the new name to be accepted');
+      assert.ok(!branchSection()!.querySelector('[data-testid="plan-branch-continues"]'));
       await r.click(segment('plan-finish', 'merge'));
       await r.launch();
-      // The daemon keeps the kind it recorded; a local project needs the name to keep the job on its branch.
-      assert.deepEqual(r.answers[0]!.branch, { kind: 'existing', name: 'feat/started' });
+      assert.deepEqual(r.answers[0]!.branch, { kind: 'new', name: 'feat/release-automation' });
       assert.equal(r.answers[0]!.finish, 'merge');
     } finally { await r.unmount(); }
   }
+});
+
+test('carrying on with the job under way sends its branch back as it is', async () => {
+  const r = await mount(landed({ ...LOCAL_LANDING, branch: 'feat/started', continues: true }));
+  try {
+    await r.launch();
+    // The daemon keeps the kind it recorded; a local project needs the name to keep the job on its branch.
+    assert.deepEqual(r.answers[0]!.branch, { kind: 'existing', name: 'feat/started' });
+  } finally { await r.unmount(); }
 });
 
 test('"Resolves its issues entirely" sits under Advanced, only for a pull request, off by default, and is sent only when ticked', async () => {
@@ -740,6 +769,27 @@ test('"Resolves its issues entirely" sits under Advanced, only for a pull reques
     await ticked.launch();
     assert.equal(ticked.answers[0]!.resolves_issues, true);
   } finally { await ticked.unmount(); }
+});
+
+test('the session draft keeps a new branch chosen over the job under way', async () => {
+  const storage = tabStorage();
+  branchRoute = (branch) => Response.json({ ok: true, branch });
+  const continuing = landed({ ...PR_LANDING, branch: 'feat/started', continues: true });
+  let r = await mount(continuing, { missionId: 'm-continues', storage });
+  const React = await import('react');
+  const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
+  try {
+    await r.click(branchHeader());
+    await r.click(segment('plan-branch-kind', 'new'));
+    await typeTopic(r, 'next-job');
+  } finally { await r.unmount(); }
+
+  r = await mount(continuing, { missionId: 'm-continues', storage });
+  try {
+    await until(() => !launchButton().disabled, 'the restored name to be checked again');
+    await r.launch();
+    assert.deepEqual(r.answers[0]!.branch, { kind: 'new', name: 'feat/next-job' });
+  } finally { await r.unmount(); }
 });
 
 test('the session draft keeps the kind of branch, the pick and the destination', async () => {
