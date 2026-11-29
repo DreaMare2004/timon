@@ -18,7 +18,8 @@ Getting started:
   timon                                   where this installation stands, and the next command
   timon init [--email A] [--name N]       start the setup from the terminal: background service,
              [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden;
-             [--verbose]                  --verbose prints the full installer commands); the
+             [--verbose]                  --verbose prints the full installer commands, and lists
+                                          the AI tools again once the account exists); the
                                           web interface finishes it (your AI, your main agent)
 
 Updates (run on the daemon host):
