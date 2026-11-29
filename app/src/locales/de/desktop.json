@@ -30,6 +30,7 @@
     },
     "waiting": {
       "title": "Timon wird gestartet…",
+      "updateTitle": "Update wird abgeschlossen…",
       "hint": "Der erste Start kann einen Moment dauern.",
       "restartTitle": "Timon wird neu gestartet…",
       "restartHint": "Timon übergibt an seinen Hintergrunddienst. Die Einrichtung geht gleich weiter.",
@@ -163,6 +164,17 @@
       "downgrade": "Zur vorherigen Version zurückkehren",
       "working": "Freigabe erteilt. Dienst wird vorbereitet…",
       "progressTitle": "Timon wird auf {to} aktualisiert",
+      "steps": {
+        "verify": "Heruntergeladene Datei wird geprüft",
+        "pause": "Timon-Dienst wird angehalten",
+        "close": "Timon wird geschlossen",
+        "aside": "Vorherige Version wird beiseitegelegt",
+        "extract": "Dateien werden entpackt",
+        "place": "Dateien werden eingesetzt",
+        "service": "Timon-Dienst wird neu gestartet",
+        "launch": "Timon wird gestartet",
+        "percent": "{percent} %"
+      },
       "preparing": "Aktualisierung wird vorbereitet…",
       "waiting": "Deine Daten werden gesichert und migriert. Das kann einige Minuten dauern…",
       "ready": "Timon wird gestartet…",
