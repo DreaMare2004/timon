@@ -19,7 +19,7 @@ import { GlobalInstructionsSettings } from '@/plugins-client/settings/global-ins
 import { TimonPreambleSettings } from '@/plugins-client/settings/timon-preamble-settings';
 import { PluginSettingsPane } from '@/components/plugin-settings-sections';
 import { PluginWebhooksPane } from '@/components/plugin-webhooks-pane';
-import { PrivacySettings } from '@/components/settings/privacy-settings';
+import { PrivacySettings, TelemetryOffSettings } from '@/components/settings/privacy-settings';
 import { PluginConnectionsSettings } from '@/components/settings/plugin-connections';
 import { DevicesSettings } from '@/components/settings/devices-settings';
 import { DeveloperModeSettings } from '@/components/settings/developer-mode-settings';
@@ -473,6 +473,8 @@ function SettingsPanel({ onClose, unsavedRef }: { onClose: () => void; unsavedRe
                   saving={saving}
                   onDraft={onDraft}
                   onSave={save}
+                  superadmin={actingUser(me)?.is_superadmin === true}
+                  onPluginsChanged={loadPlugins}
                 />
               </NativeSettingsContext.Provider>
             )}
@@ -527,6 +529,8 @@ function TabContent({
   saving,
   onDraft,
   onSave,
+  superadmin,
+  onPluginsChanged,
 }: {
   tab: SettingsTab;
   rows: Setting[];
@@ -534,6 +538,8 @@ function TabContent({
   saving: string | null;
   onDraft: (key: string, value: string) => void;
   onSave: (key: string, value: string | null) => void;
+  superadmin: boolean;
+  onPluginsChanged: () => Promise<void>;
 }): ReactElement | null {
   if (tab.kind === 'plugin') {
     // The webhooks belong to the host: a plugin's own section cannot hide them.
@@ -596,6 +602,9 @@ function TabContent({
             {tab.hosted && (tab.hosted.origin === 'occupant'
               ? <><SlotKeyed name="settings.section" entryKey={tab.hosted.pluginId} /><PluginWebhooksPane pluginId={tab.hosted.pluginId} /></>
               : <PluginSettingsPane pluginId={tab.hosted.pluginId} />)}
+            {tab.hostedOff && (
+              <TelemetryOffSettings state={tab.hostedOff.state} superadmin={superadmin} onChanged={onPluginsChanged} />
+            )}
           </div>
         );
     }

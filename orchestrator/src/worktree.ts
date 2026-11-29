@@ -708,10 +708,19 @@ export async function removeWorktreeGuarded(r: GuardedRemoval): Promise<GuardedR
     : { ok: true, folder, branch: branch.branch };
 }
 
+/** Is `branch` checked out in a working directory of `repo` (the user's own included)? Null when git cannot say. */
+async function branchCheckedOut(repo: string, branch: string): Promise<boolean | null> {
+  const r = await gitProbe(repo, ['worktree', 'list', '--porcelain']);
+  if (r.code !== 0 || r.timedOut) return null;
+  return r.stdout.split('\n').some((line) => line.trim() === `branch refs/heads/${branch}`);
+}
+
 /**
  * Deletes a local branch only while its tip is in one of `holders` and
- * `stillClaimed` (asked last) agrees. `git branch -D` refuses a branch checked
- * out in any working directory, the user's own included.
+ * `stillClaimed` (asked last) agrees. The deletion names the tip that was
+ * proven (`update-ref -d <ref> <tip>`): git refuses it if a commit moved the
+ * branch since. `update-ref` does not refuse a branch checked out somewhere,
+ * so that is read before and after; one checked out in between is put back.
  */
 export async function deleteBranchGuarded(
   repo: string,
@@ -719,17 +728,26 @@ export async function deleteBranchGuarded(
   holders: readonly string[],
   stillClaimed?: () => boolean,
 ): Promise<{ branch: 'deleted' | 'absent' } | { branch: 'kept'; reason: string }> {
-  const tip = await commitOf(repo, `refs/heads/${branch}`);
+  const ref = `refs/heads/${branch}`;
+  const tip = await commitOf(repo, ref);
   if (!tip) return { branch: 'absent' };
   const contained = await containedIn(repo, tip, holders);
   if (contained !== 'yes') {
     return { branch: 'kept', reason: contained === 'no' ? `its tip ${tip.slice(0, 12)} is not merged` : 'git cannot tell whether its tip is merged' };
   }
+  const used = await branchCheckedOut(repo, branch);
+  if (used !== false) return { branch: 'kept', reason: used ? 'it is checked out in a working directory' : 'git cannot list the working directories' };
   if (stillClaimed && !stillClaimed()) return { branch: 'kept', reason: 'a task was reopened' };
   try {
-    await exec('git', ['-C', repo, 'branch', '-D', branch], { timeout: 5_000 });
+    await exec('git', ['-C', repo, 'update-ref', '-d', ref, tip], { timeout: 5_000 });
   } catch (err) {
     return { branch: 'kept', reason: (err as Error).message.split('\n')[0] ?? 'git refused' };
+  }
+  if ((await branchCheckedOut(repo, branch)) !== false) {
+    // Checked out between the read and the deletion: its HEAD names it, so it comes back on the same commit.
+    const back = await gitProbe(repo, ['update-ref', ref, tip, '']);
+    console.warn(`[worktree] ${branch} put back on ${tip.slice(0, 12)}: it was checked out while it was deleted${back.code === 0 ? '' : ` (restoring it failed: run \`git branch ${branch} ${tip}\`)`}`);
+    return { branch: 'kept', reason: 'it was checked out while it was deleted' };
   }
   return { branch: 'deleted' };
 }

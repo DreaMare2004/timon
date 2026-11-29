@@ -157,6 +157,7 @@
       "wait": "Aguardar",
       "approveAnyway": "Atualizar mesmo assim",
       "adminPrompt": "O Timon precisa da sua senha para instalar a versão {version}.",
+      "installingDetail": "O Timon está instalando a versão {version}. Isso leva alguns minutos: o Timon fica fechado enquanto isso e reabre sozinho.",
       "notes": "Notas da versão",
       "changelog": "Ver o changelog",
       "downgrade": "Voltar à versão anterior",

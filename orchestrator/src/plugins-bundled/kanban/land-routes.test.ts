@@ -391,6 +391,28 @@ test('a job that merges at its end is not kept', async () => {
   assert.equal(view.finish, 'merge');
 });
 
+test('an earlier job of the series reads its own end once the pilot planned the next one', async () => {
+  const j = job({ detached: true });
+  const headers = { 'x-test-who': 'owner' };
+  const read = async (): Promise<{ kept: boolean; finish: string | null }> =>
+    (await (await fetch(`${base}/api/kanban/landings/${j.row.id}`, { headers })).json() as { landing: { kept: boolean; finish: string | null } }).landing;
+  // The plan of the next job names another branch and merges at its end: the
+  // earlier job, with no last task landing it, stays kept on its branch.
+  dbApi.setSeriesPlanLanding(j.seriesId, {
+    project: j.project, repo: j.repo, branch: 'feat/next-job', branch_kind: 'new', mode: 'branch', base_ref: 'refs/heads/main', finish: 'merge',
+  });
+  const kept = await read();
+  assert.deepEqual([kept.kept, kept.finish], [true, 'keep']);
+  // A last task lands it: it merges at its end.
+  const last = randomUUID();
+  dbApi.createTask(last, 'Land', 'acme.coder', {
+    type: 'merge', project: j.project, seriesId: j.seriesId, ownerUserId: 'owner-a', baseBranch: j.branch, landing: 'local',
+  });
+  dbApi.updateTaskStatus(last, 'DONE');
+  const merged = await read();
+  assert.deepEqual([merged.kept, merged.finish], [false, 'merge']);
+});
+
 test('a kept job whose pull request was closed without a merge: the gesture opens a new one', async () => {
   const j = job({ pr: true, detached: true });
   dbApi.setSeriesPlanLanding(j.seriesId, {

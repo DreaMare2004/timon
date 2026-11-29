@@ -284,10 +284,12 @@ const accountRefreshSlots = new Map();
  * (`account-keychain.js`), and where a fenced CLI writes a renewed pair: it is read there, never
  * renewed, and the keychain entry itself is left alone (only a launch may touch it). An entry a
  * launch had to leave in the keychain (no fence on the Mac) is measured on the access token that
- * launch read in it (`rememberAccountKeychain`).
+ * launch read in it (`rememberAccountKeychain`). Before any launch, or once that token expired,
+ * `readKeychain` reads the entry where it is (`ctx.provider.account.readOsCredential`, API 20):
+ * read-only, the access token alone is kept, never the refresh token.
  * `fallbackToken`: the long-lived token Timon keeps for the host, for the host's kept sign-in only.
  */
-async function readAccountToken(configDir, fetchImpl, platform = process.platform, fallbackToken) {
+async function readAccountToken(configDir, fetchImpl, platform = process.platform, fallbackToken, readKeychain) {
     const file = join(configDir, '.credentials.json');
     const credentials = readCredentialsAt(file);
     const oauth = credentials?.claudeAiOauth;
@@ -299,6 +301,13 @@ async function readAccountToken(configDir, fetchImpl, platform = process.platfor
         .sort((a, b) => b.expiresAt - a.expiresAt);
     if (live.length)
         return live[0].accessToken;
+    // Only for a signed-in account: a sign-out clears `.claude.json`, and an entry it left behind measures nothing.
+    const inKeychain = platform === 'darwin' && readKeychain && signedInAt(configDir) ? keychainOauth(await readKeychainSafely(readKeychain)) : null;
+    const fromKeychain = liveAccess(inKeychain);
+    if (fromKeychain) {
+        keychainAccess.set(configDir, fromKeychain);
+        return fromKeychain.accessToken;
+    }
     // Renewed like the host's file, which the CLI of the account reads the same way: a gauge left
     // "stale" until a mission happened to run on the account told nothing. Never on macOS, where
     // the CLI keeps its session in the keychain and a rotated token would sign it out.
@@ -315,13 +324,25 @@ async function readAccountToken(configDir, fetchImpl, platform = process.platfor
     const longLived = fallbackToken ? await fallbackToken() : null;
     if (longLived)
         return longLived;
-    if (accessToken)
+    // Expired where the CLI keeps it: the CLI renews it on its next run, the gauge never does.
+    if (accessToken || holdsSession(inKeychain))
         throw new Error('The session of this subscription account expired; the next mission on it renews it');
     // Signed in, but the CLI still keeps the session in the login keychain, under an entry only a
     // launch moves: a gap until then, not a sign-out the person would be sent to redo.
     if (platform === 'darwin' && signedInAt(configDir))
         throw new Error('This sign-in is still in the macOS keychain; its usage shows once a mission has run on it');
     throw new UsageNotSignedInError('This subscription account is not signed in; sign it in from the settings');
+}
+
+/** The entry, or null: a store that refuses, or a daemon older than API 20, leaves the gauge on its gap message. */
+async function readKeychainSafely(readKeychain) {
+    try {
+        const raw = await readKeychain();
+        return typeof raw === 'string' ? raw : null;
+    }
+    catch {
+        return null;
+    }
 }
 
 /**
@@ -355,7 +376,7 @@ async function getClaudeAccountUsage(configDir, opts = {}) {
         accountProbes.set(key, slot);
     }
     const fetchImpl = opts.fetchImpl ?? fetch;
-    const raw = await cachedProbe(slot, opts.force, async () => requestUsage(await readAccountToken(key, fetchImpl, opts.platform, opts.fallbackToken), fetchImpl));
+    const raw = await cachedProbe(slot, opts.force, async () => requestUsage(await readAccountToken(key, fetchImpl, opts.platform, opts.fallbackToken, opts.readKeychain), fetchImpl));
     return {
         windows: { five_hour: raw.five_hour, seven_day: raw.seven_day },
         extra: raw.extra_usage,

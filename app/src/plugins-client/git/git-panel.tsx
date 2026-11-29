@@ -131,8 +131,8 @@ function NoProject() {
 /** A project with no folder, or a folder that is no repository, is a state to
  *  explain, not a failure: it gets a quiet note, and only real errors keep
  *  the red. */
-function ReadError({ error, remote }: { error: string; remote: GitRemote | null | undefined }) {
-  const quiet = remote?.state === 'no-cwd' || remote?.state === 'not-a-repo';
+function ReadError({ error, remote, code }: { error: string; remote: GitRemote | null | undefined; code?: string }) {
+  const quiet = remote?.state === 'no-cwd' || remote?.state === 'not-a-repo' || code === 'not_a_repository';
   return (
     <div className={cn('m-2 rounded-md px-2 py-1.5 text-[11.5px]', quiet ? 'bg-foreground/[0.04] text-muted-foreground' : 'bg-destructive/10 text-destructive')}>{error}</div>
   );
@@ -196,7 +196,7 @@ export function GitBranchesPanel({ agentId, slug }: GitWidgetProps) {
       <RepoPicker slug={slug} repos={repos} repo={repo} marks={publishOn} />
       <HeadLine repoId={repoId} remote={remote} publishOn={publishOn} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {error && <ReadError error={error} remote={remote} />}
+        {error && <ReadError error={error} remote={remote} code={data?.code} />}
         {data?.ok && <GitBranches slug={slug} repo={repo || null} agentId={agentId} data={data} remote={remote ?? null} />}
       </div>
     </div>
@@ -214,7 +214,7 @@ export function GitGraphPanel({ slug }: GitWidgetProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <RepoPicker slug={slug} repos={repos} repo={repo} marks={publishOn} />
-      {error ? <ReadError error={error} remote={null} /> : repoId && <GitGraphView repoId={repoId} />}
+      {error ? <ReadError error={error} remote={null} code={data?.code} /> : repoId && <GitGraphView repoId={repoId} />}
     </div>
   );
 }

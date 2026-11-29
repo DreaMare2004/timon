@@ -114,13 +114,29 @@ test('a DONE task whose branch is still named by a task that is not DONE: kept',
   assert.ok(branchExists(t.branch));
 });
 
-test('a task closed within the grace period: left alone for now', async () => {
+test('a task closed within the grace period: left alone while a mission of its chain still runs', async () => {
   const t = await detachedTask();
   git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', t.branch);
   setState(t.id, 'DONE', git(repo, 'rev-parse', 'HEAD'));
+  const mission = randomUUID();
+  dbApi.createMission(mission, agent, 'the merger, still at work');
+  db.prepare('UPDATE tasks SET updated_at = ?, mission_id = ? WHERE id = ?').run(Date.now(), mission, t.id);
+
+  await reconcileStaleWorktrees();
+  assert.ok(branchExists(t.branch), 'its mission still runs: kept');
+
+  // TODO #1225: once the chain ended, the grace protects nobody.
+  db.prepare(`UPDATE missions SET status = 'completed', ended_at = ? WHERE id = ?`).run(Date.now(), mission);
+  await reconcileStaleWorktrees();
+  assert.equal(branchExists(t.branch), false, 'the chain ended: released at once');
+});
+
+test('a task closed within the grace period without a merge sha is left alone', async () => {
+  const t = await detachedTask();
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', t.branch);
+  setState(t.id, 'DONE', null);
   db.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?').run(Date.now(), t.id);
 
   await reconcileStaleWorktrees();
-
   assert.ok(branchExists(t.branch));
 });

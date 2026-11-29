@@ -5,17 +5,27 @@ package is built by GitHub Actions in this repository, on a GitHub-hosted
 runner for each system, from a commit of `main`. Nobody builds a published
 package on their own machine.
 
-Three workflows do the work:
+A release takes one gesture from a maintainer: merging the version pull
+request, which its auto-merge does once the checks are green. From there it
+runs by itself: build, smoke test, attestation, publication on the `beta`
+channel with the signed release lists, a check of the website, and `stable` a
+day later. No other pull request, no approval, no second build.
+
+These workflows do the work:
 
 | Workflow | Starts | Publishes | Signed with |
 |---|---|---|---|
 | [`rc.yml`](.github/workflows/rc.yml), *Release candidate* | by hand, from the Actions tab | nothing | a throwaway key made on the runner |
-| [`release.yml`](.github/workflows/release.yml), *Release* | when a version bump lands on `main` | the GitHub release and the signed release lists | the release key, after a maintainer's approval |
+| [`release.yml`](.github/workflows/release.yml), *Release* | when a version bump lands on `main` | the GitHub release, and the signed release lists with the version on the `beta` channel | the release key |
+| [`release-promote.yml`](.github/workflows/release-promote.yml), *Release promotion* | every hour, or by hand | the release lists with the version on `stable` too, once it has been on `beta` long enough with no alert | the release key |
+| [`release-rollback.yml`](.github/workflows/release-rollback.yml), *Release rollback* | by hand, with the version to withdraw | the release lists back on the previous version | the release key |
 | [`nightly.yml`](.github/workflows/nightly.yml), *Nightly build* | every night at 02:00 UTC, or by hand | nothing | a throwaway key made on the runner |
 
 The release and the nightly build share their build steps:
 [`build-packages.yml`](.github/workflows/build-packages.yml), a reusable
-workflow, builds the three systems for both. The release candidate and the
+workflow, builds the three systems for both; and their smoke test:
+[`smoke-packages.yml`](.github/workflows/smoke-packages.yml) installs each
+package on a runner of its system and starts it. The release candidate and the
 release attest the build provenance of every installer they produce: see
 [Verify a package](#verify-a-package).
 
@@ -27,6 +37,7 @@ From an up-to-date `main`:
 
 ```bash
 node scripts/changelog-fragments.mjs --check
+node scripts/changelog-fragments.mjs --highlights   # a draft of the highlights, ahead of the bump
 node scripts/bump-version.mjs patch        # or minor, major, or an explicit x.y.z
 (cd public-docs && node scripts/gen-changelog.mjs)
 ```
@@ -34,11 +45,20 @@ node scripts/bump-version.mjs patch        # or minor, major, or an explicit x.y
 `bump-version.mjs` sets the same version in the three `package.json` files and
 writes the fragments of `changes/` into the new section of `CHANGELOG.md`; the
 last line regenerates the changelog page of the documentation, which the
-checks compare with `CHANGELOG.md`. Commit as `chore(release): x.y.z`, open the
-pull request and merge it once the required checks are green.
+checks compare with `CHANGELOG.md`. The highlights (`### Highlights`, 3 to 5
+bullets at the top of the section) are written by hand; both scripts print a
+draft drawn from the fragments to start from. Commit as
+`chore(release): x.y.z`, open the pull request and turn on its auto-merge
+(`gh pr merge --auto --merge`): it merges, and so starts the release, as soon
+as the required checks are green.
 
 The version must be final (`x.y.z`). A release candidate never goes through
 this path: it is built by `rc.yml` and never bumps `main`.
+
+Nothing has to run before this pull request: the release builds and
+smoke-tests the very packages it publishes, with the steps the nightly build
+runs every night. A red night (an open *Nightly build failed* issue) is worth
+reading first, since the release would most likely fail the same way.
 
 ### 2. The workflow starts by itself
 
@@ -49,44 +69,127 @@ The merge changes `orchestrator/package.json` on `main`, which starts
 |---|---|---|
 | `check` | none | Reads the version. Goes on only if it changed with this push, is final, and has no `v<version>` tag yet; otherwise it ends there, and so does the run. Pins the commit, then dry-runs the package build to refuse a bad request in a minute. |
 | `build / build · linux`, `mac`, `windows` | `release-build` | Runs `build-packages.yml`, the build the nightly runs too. Builds one system each with [`scripts/release/build-package.mjs`](scripts/release/build-package.mjs): channel `stable`, no expiry, the daemon signed with the release key. Checks first that the key is the one installed clients pin. One failed system stops the release: a channel names one version for every system. |
+| `smoke / smoke · linux`, `mac`, `windows` | none | Runs `smoke-packages.yml`, the smoke test the nightly runs too, on runners hosted by GitHub. Installs the package as a user would ([`scripts/release/smoke-package.mjs`](scripts/release/smoke-package.mjs): `apt-get install` of the `.deb` and the AppImage run as it is on Linux, `installer -pkg` on macOS, the setup program with `/S` on Windows), starts it on a fresh home with no screen, and waits for the daemon's `/api/health` (Timon, this home, a packaged daemon) and for the window to load the interface. One failure and nothing is drafted: no package that does not start is ever signed nor published. The logs of a failed start are kept a week as the run's `smoke-logs-<version>-<os>` artifact. |
 | `attest · <os>` | none | Checks the installers against the `SHA256SUMS` their build wrote, then attests their provenance. Runs no npm and none of the built code. |
-| `draft release` | none | Gathers the three builds and creates the **draft** release `v<version>` with its installers and its notes (the changelog section). Holds no signing key. |
-| `publish the release` | `release` | Waits for a maintainer's approval. Then signs the two release lists in memory, checks them against the keys the clients pin, publishes the release (which creates the tag `v<version>` on the built commit), and opens the pull request that brings the lists to `main`, with auto-merge on. |
+| `draft release` | none | Waits for the smoke test. Gathers the three builds and creates the **draft** release `v<version>` with its installers and its notes (the changelog section). Holds no signing key. |
+| `publish the release` | `release` | Starts once the draft exists. Reads the release lists in force from the latest published release, signs the next two in memory with the version on the **`beta` channel only** (`stable` keeps the version in force), checks them against the keys the clients pin, attaches them to the draft beside the installers, and publishes the release (which creates the tag `v<version>` on the built commit and makes it the latest release). Last, it checks that the latest release serves the new lists. |
+| `check the site's install scripts` | none | Compares the one-line installers the website serves (`https://timon-ai.com/install.sh` and `install.ps1`) byte for byte with `scripts/` of the published commit, with [`scripts/release/check-site-install-scripts.mjs`](scripts/release/check-site-install-scripts.mjs). Holds no key and no token. |
 
-### 3. Review, then approve
+### 3. Nothing to approve
 
-While `publish the release` waits:
+The `release` environment has no reviewer: `publish the release` follows the
+draft without waiting. Three guards stand in for a look at the draft: no
+package is drafted unless it installs and starts on its system (the smoke
+test), a new version reaches `beta` first and `stable` only a day later with
+no alert (step 5), and a version is withdrawn in one command (step 6).
 
-- open the draft on the [Releases](https://github.com/ai-timon/timon/releases)
-  page: three systems, the installers the one-line installers need (`.deb` and
-  `.AppImage`, `.pkg`, the Windows setup program), the notes you expect;
-- if the version needs a test on real machines, download the installers from
-  the draft, or from the run's artifacts, and install them;
-- then, in the run, **Review deployments** › `release` › **Approve and
-  deploy**. To stop the release, reject it: nothing is public yet, and the
-  draft can be deleted.
+A failed run opens an issue titled *Release failed*, or comments on the one
+already open, with the run and its failed jobs; the publication closes it with
+the address of the release ([`release-report.yml`](.github/workflows/release-report.yml)).
+A run that publishes nothing, because the version did not change, says nothing.
 
-The approval can wait up to 30 days, the time the build artifacts are kept.
+To look at a draft before it goes public, give the `release` environment a
+reviewer (Settings › Environments): `publish the release`, the promotion and
+the withdrawal then wait for an approval in the run (**Review deployments** ›
+`release`), up to 30 days, the time the build artifacts are kept. Rejecting it
+stops the release with nothing public.
 
-### 4. The release lists reach `main`
+### 4. The release lists go public with the release
 
-The last step opens the pull request `chore(release): publish the x.y.z
-release lists`, which changes `releases.json` and `releases-install.json` only,
-and turns its auto-merge on. Once its required checks pass it merges, and the
-website serves the two lists from `main`; installed apps then offer the
-update. Check that the website serves what was signed:
+`releases.json` and `releases-install.json` are assets of the release, like
+the installers they name: they go public in the same gesture, with no commit
+and no pull request. The website relays the lists of GitHub's latest release
+(`releases/latest/download/<list>`), which is the newest final version: a
+release candidate stays a prerelease and never becomes the latest. Installed
+apps then offer the update. Check that the website serves what was signed:
 
 ```bash
 for f in releases releases-install; do
+  curl -fsSL "https://github.com/ai-timon/timon/releases/latest/download/$f.json" -o "$f.json"
   curl -fsS "https://timon-ai.com/.well-known/timon-$f.json" | cmp - "$f.json" && echo "$f ok"
 done
 ```
 
-Run it at the root of an up-to-date `main`. The website may take a few minutes
-to catch up.
+The website keeps a short cache: it may take a few minutes to catch up.
+
+Right after the publication, the maintainers deploy the documentation site
+from `main` (`public-docs/`, served at <https://docs.timon-ai.com>), so that
+every page the changelog of the new version links to exists when the
+installed apps offer it.
+
+The one-line installers are not assets of the release: the website serves them
+from its own repository, deployed by hand. `check the site's install scripts`
+fails when they are not the published commit's, and lists on the run's summary
+page the size and SHA-256 the website should serve. The same check, by hand:
+
+```bash
+node scripts/release/check-site-install-scripts.mjs --ref v<version>
+```
+
+Exit `0`: both identical. `1`: at least one differs, is not served, or
+redirects off the site. `2`: the website did not answer, nothing is known.
+
+### 5. Beta first, then stable
+
+The release offers the new version on the `beta` channel only: installed apps
+that follow `beta` get it at once, those on `stable` keep the version in force,
+and the one-line installers (which install `stable` unless told otherwise)
+still install it. *Release promotion* runs every hour. Once the version has
+been on `beta` for `RELEASE_PROMOTION_HOURS` hours (a repository variable,
+Settings › Secrets and variables › Actions › Variables; 24 when unset, `0`
+promotes at the next run) and no open issue carries the label
+`release-alert`, it signs the lists afresh with `stable` on the very entry
+`beta` carries and puts them in place on the latest release
+([`scripts/release/channels.mjs`](scripts/release/channels.mjs) `promote`).
+
+- **Hold a version on beta**: open an issue with the label `release-alert`
+  (create the label once). The promotion waits until every such issue is
+  closed, and says so on each run's summary page.
+- **Promote now**: set `RELEASE_PROMOTION_HOURS` to `0`, start *Release
+  promotion* by hand (Actions › Release promotion › Run workflow, on `main`),
+  then set the variable back.
+
+Its first job decides without any key and ends there when nothing is due: an
+hourly run makes no deployment. Only the second job, when a promotion is due,
+runs in the `release` environment.
+
+### 6. Withdraw a version
+
+One command, from a terminal logged in to GitHub:
+
+```bash
+gh workflow run release-rollback.yml -R ai-timon/timon -f version=<x.y.z>
+```
+
+Every channel that offers `<x.y.z>` offers the previous final release instead
+(or the one given with `-f to=<x.y.z>`), in lists signed afresh and put in
+place on the latest release ([`scripts/release/channels.mjs`](scripts/release/channels.mjs)
+`rollback`). The entry of the previous version comes from the lists in force
+when a channel still carries it, else from the lists attached to its own
+release. Withdrawn during its time on `beta`, the version never reaches
+`stable`.
+
+What it does not do: the release stays published (a published asset never
+changes) and stays GitHub's latest release, so its installers remain
+downloadable from the Releases page; and an installed app never goes back to
+an older version, so those who already run the withdrawn version keep it
+until the next one. Fix forward with a new version: its release carries the
+withdrawn lists over and offers it on `beta` as usual.
+
+Both *Release promotion* and *Release rollback* re-read the lists in force
+just before they replace them and stop, changing nothing, when they moved in
+between; they share a concurrency group, `release-channels`, apart from the
+release's. Each list is uploaded under a staged name, the old one deleted and
+the staged one renamed: for the second in between, the list is missing, which
+an installed app reads as "no update known" and checks again later.
 
 ### When something fails
 
+- **A smoke test failed.** Nothing is public. Download the run's
+  `smoke-logs-<version>-<os>` artifact: the desktop and daemon logs of the
+  home the app ran on, and the job log shows the last lines of each and of the
+  app's console. Fix with a new version, or re-run the failed jobs if the
+  runner was at fault.
 - **A build failed.** Nothing is public. Re-run the failed jobs of the run, or
   start *Release* by hand (Actions › Release › Run workflow, on `main`): a
   manual run releases the version `main` carries, as long as it has no tag. It
@@ -94,12 +197,21 @@ to catch up.
 - **The run stopped after the draft.** Start it by hand: the draft is
   completed, not duplicated.
 - **`publish the release` failed after the release went public.** Re-run that
-  job (it asks for the approval again): it finds the published release as it
-  is, signs the lists again and replaces the branch of their pull request
-  rather than opening a second one. A manual run would not help: the tag
-  exists, so `check` stops there.
-- **The release-lists pull request did not merge.** Look at its checks; the
-  release itself is already public.
+  job: it finds the published release as it
+  is, keeps the lists it already serves (or attaches the ones it lacks) and
+  checks again what the latest release serves. A manual run would not help:
+  the tag exists, so `check` stops there.
+- **`check the site's install scripts` failed.** The release is published
+  and its installers and lists are right; only the website is behind. Copy
+  `scripts/install.sh` and `scripts/install.ps1` of the tag into the website's
+  repository, deploy it, then re-run the failed job: it runs alone and
+  publishes nothing. If the website only did not answer, re-run
+  it as it is.
+- **The latest release carries no `releases.json`.** `publish the release`
+  stops before anything is published: it carries the channels over from the
+  latest release's lists and will not start them afresh. Attach the lists in
+  force to that release (`gh release upload <tag> releases.json
+  releases-install.json`), then re-run the job.
 - A published asset never changes. A wrong package is fixed by a new version.
 
 ## Build a release candidate
@@ -139,8 +251,10 @@ only a release builds there.
 Its jobs: `pick the nightly version` (names the build
 `x.y.(z+1)-nightly.YYYYMMDD` after the version `main` carries, UTC date, and
 dry-runs the package build), `build / build · <os>` (`build-packages.yml`:
-channel `beta`, a 14-day expiry, every system built even when one fails), and
-`report the result`. The version is written into the runner's checkout only:
+channel `beta`, a 14-day expiry, every system built even when one fails),
+`smoke / smoke · <os>` (`smoke-packages.yml`, the smoke test a release runs
+before its draft: every package installed and started), and `report the
+result`. The version is written into the runner's checkout only:
 never committed, never tagged. The installers stay the run's artifacts for
 3 days; nothing is attested, drafted or published.
 
@@ -220,13 +334,11 @@ one.
 |---|---|---|---|
 | `release-build` | none | `main` only | `TIMON_RELEASE_PRIVATE_KEY`, `TIMON_RELEASE_PUBLIC_KEY`: the Ed25519 release pair, PEM |
 | `nightly-build` | none | `main` only, set once GitHub has created it at the first nightly build | none |
-| `release` | the maintainers | `main` only | `TIMON_RELEASE_ED25519_KEY`, `TIMON_RELEASE_P256_KEY`: the private keys that sign the two release lists; `RELEASE_PR_TOKEN`: a fine-grained token limited to this repository, with Contents and Pull requests in read and write |
+| `release` | none: the smoke test, the beta channel and the withdrawal guard the publication; a reviewer added here makes the publication, the promotion and the withdrawal wait for an approval | `main` only | `TIMON_RELEASE_ED25519_KEY`, `TIMON_RELEASE_P256_KEY`: the private keys that sign the two release lists, used by the publication, the promotion and the withdrawal |
 
 No workflow runs on a tag: allowing a tag pattern on these environments would
-only open the keys to whoever can push a tag. The pull request of the release
-lists is opened with `RELEASE_PR_TOKEN` because a pull request opened with the
-workflow token starts no workflow, so its required checks would never run. The
-repository must allow auto-merge.
+only open the keys to whoever can push a tag. The lists are attached to the
+release with the workflow token: no other token is needed.
 
 The release passes its two build secrets to `build-packages.yml` by name, and
 the called job, which declares `release-build`, reads them from that
@@ -286,5 +398,5 @@ GitHub replaces the spaces of an asset name with dots. The attestations of a
 run are listed in its summary and on the repository's **Attestations** page.
 
 Independently of GitHub, every installer's size and SHA-256 are in the signed
-release list (`releases.json` at the root of `main`), which the app and the
+release list (`releases.json`, an asset of the release), which the app and the
 one-line installers check before installing anything.

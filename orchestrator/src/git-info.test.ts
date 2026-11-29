@@ -67,7 +67,7 @@ test('staged and unstaged changes are both counted, untracked files are not', as
   agentOn('numstat-agent', repo);
 
   assert.deepEqual(await gitInfo('numstat-agent'), {
-    branch: 'main', dirty: false, worktree: null, added: 0, removed: 0,
+    repo: true, branch: 'main', dirty: false, worktree: null, added: 0, removed: 0,
   });
 
   writeFileSync(join(repo, 'a.txt'), 'one\nTWO\nthree\nfour\n');
@@ -90,6 +90,26 @@ test('a repository without a commit yet reads as nothing changed', async (t) => 
   const info = await gitInfo('fresh-agent');
   assert.equal(info.added, 0);
   assert.equal(info.removed, 0);
+});
+
+test('no folder, or a folder that is no repository, reads as no repository rather than a detached HEAD', async (t) => {
+  const plain = mkdtempSync(join(tmpdir(), 'timon-git-info-plain-'));
+  t.after(() => rmSync(plain, { recursive: true, force: true }));
+  agentOn('plain-agent', plain);
+  assert.equal((await gitInfo('plain-agent')).repo, false);
+  // The seed of a fresh install: an agent with no `cwd` at all.
+  mkdirSync(agentDir('folderless-agent'), { recursive: true });
+  writeFileSync(agentConfig('folderless-agent'), JSON.stringify({ name: 'folderless-agent' }));
+  const none = await gitInfo('folderless-agent');
+  assert.equal(none.repo, false);
+  assert.equal(none.branch, null);
+  // A real detached HEAD stays a repository with no branch.
+  const repo = repoWithCommit(plain, 'detached');
+  git(repo, 'checkout', '-q', '--detach');
+  agentOn('detached-agent', repo);
+  const detached = await gitInfo('detached-agent');
+  assert.equal(detached.repo, true);
+  assert.equal(detached.branch, null);
 });
 
 test('foreignRepo: another repository is foreign, a linked worktree or a subfolder of the project is not', async (t) => {
@@ -164,12 +184,15 @@ test('the other git reads do not call a silent repository "not a git repository"
   mkdirSync(join(shared, 'plain'));
   const reads = [gitDashboard, gitWorktrees, (cwd: string) => gitLog(cwd, { limit: 1, skip: 0 })];
   for (const read of reads) assert.equal((await read(join(shared, 'plain'))).error, 'not a git repository');
+  // The widget shows that one as a state: the dashboard names it.
+  assert.equal((await gitDashboard(join(shared, 'plain'))).code, 'not_a_repository');
   timeOut(t, (a) => a.includes('--is-inside-work-tree'));
   for (const read of reads) {
     const out = await read(project);
     assert.equal(out.ok, false);
     assert.match(out.error ?? '', /did not answer/);
   }
+  assert.equal((await gitDashboard(project)).code, undefined);
 });
 
 test('a read gets more than a blink: 1.5 s told a busy machine it had no repository', async (t) => {

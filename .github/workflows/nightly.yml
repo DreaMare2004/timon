@@ -128,12 +128,25 @@ jobs:
       fail-fast: false
       retention-days: 3
 
+  # The packages installed and started, as a release checks them before it
+  # drafts anything: a package that no longer starts shows up tonight.
+  smoke:
+    name: smoke
+    needs: [prepare, build]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-packages.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      sha: ${{ needs.prepare.outputs.sha }}
+      node: ${{ needs.prepare.outputs.node }}
+
   # Writes issues and nothing else: no checkout, no npm, none of the built
   # code. The text names the run, the commit, the version and the failed jobs,
   # never a secret (this workflow holds none).
   report:
     name: report the result
-    needs: [prepare, build]
+    needs: [prepare, build, smoke]
     if: ${{ !cancelled() && github.repository == 'ai-timon/timon' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -149,12 +162,13 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           PREPARE: ${{ needs.prepare.result }}
           BUILD: ${{ needs.build.result }}
+          SMOKE: ${{ needs.smoke.result }}
           VERSION: ${{ needs.prepare.outputs.version }}
           SHA: ${{ needs.prepare.outputs.sha || github.sha }}
         run: |
           title="Nightly build failed"
           number=$(gh issue list -R "$REPO" --state open --limit 200 --json number,title --jq 'map(select(.title == "Nightly build failed")) | first | .number // empty')
-          if [ "$PREPARE" = failure ] || [ "$BUILD" = failure ]; then
+          if [ "$PREPARE" = failure ] || [ "$BUILD" = failure ] || [ "$SMOKE" = failure ]; then
             failed=$(gh run view -R "$REPO" "$RUN_ID" --json jobs --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")' || true)
             body=$(printf 'The nightly build of `main` failed. Nothing was published.\n\n- Run: %s\n- Commit: %s\n- Version: %s\n- Failed jobs: %s\n' \
               "$RUN_URL" "$SHA" "${VERSION:-not picked}" "${failed:-see the run}")
@@ -164,12 +178,12 @@ jobs:
             else
               gh issue create -R "$REPO" --title "$title" --body "$body"
             fi
-          elif [ "$PREPARE" = success ] && [ "$BUILD" = success ]; then
+          elif [ "$PREPARE" = success ] && [ "$BUILD" = success ] && [ "$SMOKE" = success ]; then
             if [ -n "$number" ]; then
               gh issue close -R "$REPO" "$number" --comment "The nightly build passed again: $RUN_URL"
             fi
-            echo "Nightly $VERSION built on every system"
+            echo "Nightly $VERSION built, installed and started on every system"
           else
             # Cancelled (by a newer nightly) or skipped.
-            echo "prepare $PREPARE, build $BUILD: nothing to report"
+            echo "prepare $PREPARE, build $BUILD, smoke $SMOKE: nothing to report"
           fi

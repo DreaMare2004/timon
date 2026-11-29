@@ -86,7 +86,7 @@ export type {
 export type {
   ProviderAuthStatus, ProviderBinaryDeclaration, ProviderBinaryIdentity, ProviderBrand, ProviderUnverified, UnverifiedSubject, ProviderDeclarations, ProviderDesktopBuild,
   ProviderAccountsDeclaration, ProviderHostSignInDeclaration, ProviderInstallPlan, ProviderLoginDriver, ProviderLoginIdentity, ProviderLoginPrompt,
-  ProviderTokenDriver, ProviderNpmNative, NpmNativeTarget,
+  ProviderTokenDriver, ProviderNpmNative, NpmNativeTarget, ProviderModelCache, ProviderCachedModel,
   ProviderLoginRun, ProviderServiceNeed, InstallPlatform, PackageManagerName, TemplateContext,
 } from '../../../orchestrator/src/backends/provider-declarations.js';
 export {

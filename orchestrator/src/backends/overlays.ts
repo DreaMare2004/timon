@@ -3,6 +3,7 @@ import { iconSchema } from './local-profiles.js';
 import { z } from 'zod';
 import { dbApi } from '../db.js';
 import { activeProfiles, installedProfiles } from './registry.js';
+import { accountCacheSlugs } from './catalog.js';
 
 export const overlayPatchSchema = z.strictObject({
   models: z.array(preferredModelSchema).max(500).optional(),
@@ -29,10 +30,13 @@ export function saveBackendOverlay(id: string, raw: unknown): void {
   const old = modelPreferences(id);
   const { models: inputModels, removedModels, defaultModel: inputDefault, ...fields } = patch;
   const known = new Map((old?.models ?? []).map((model) => [model.slug, model]));
+  // A model the account's own cache lists is the account's, not an addition by hand: stamped as
+  // one, it would outlive the account dropping it (`currentBackends` keeps what `addedAt` marks).
+  const account = inputModels ? accountCacheSlugs(id) : null;
   const models = inputModels?.map((model) => {
     if (model.icon) iconSchema.parse(model.icon);
     const addedAt = known.get(model.slug)?.addedAt
-      ?? (profile.models.some((entry) => entry.slug === model.slug) ? undefined : Date.now());
+      ?? (profile.models.some((entry) => entry.slug === model.slug) || account?.has(model.slug) ? undefined : Date.now());
     return { ...model, addedAt };
   }) ?? old?.models ?? [];
   if (new Set(models.map((model) => model.slug)).size !== models.length) throw new Error('Duplicate model slug');

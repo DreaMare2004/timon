@@ -3,13 +3,14 @@
  * and the agent's ghost pointer.
  * What can be decided without Electron lives in `computer-use-service.ts`; this file only wires it.
  */
-import { BrowserWindow, desktopCapturer, globalShortcut, screen, shell, systemPreferences } from 'electron';
+import { BrowserWindow, app, desktopCapturer, globalShortcut, screen, shell, systemPreferences } from 'electron';
 import { ComputerUseService } from './computer-use-service.js';
 import { startComputerServer } from './computer-use-server.js';
 import { createSystemExecutor } from './computer-use-exec.js';
 import type { DisplayInfo, ImageSize, Region } from './computer-use-geometry.js';
 import { readPointerSettings } from './computer-use-pointer.js';
 import { GhostPointer } from './computer-use-overlay.js';
+import { loadDesktopConfig, originOf } from './config.js';
 
 export type ShellText = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -147,6 +148,11 @@ export async function startComputerUse(home: string, t: ShellText, restart?: () 
     display: () => { try { return primaryDisplay(); } catch { return null; } },
     cursor: () => screen.getCursorScreenPoint(),
     pointerMotionMs: () => readPointerSettings(home).motionMs,
+    // Read at each action: a port changed in the configuration is guarded from the next one.
+    timonOrigins: () => {
+      const cfg = loadDesktopConfig(home, { packaged: app.isPackaged });
+      return [originOf(cfg.app.listen), originOf(cfg.daemon.listen)];
+    },
     capture: (size, region) => ghost.withoutGhost(() => capturePrimary(size, region)),
     screenPermission: () => {
       if (process.platform !== 'darwin') return 'granted';

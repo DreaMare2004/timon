@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  DAEMON_ENV_KEYS, defaultRssMb, splitArgs, withHeapCeiling, withoutDaemonEnv, withRssPreload, withTmpDir,
+  DAEMON_ENV_KEYS, defaultRssMb, splitArgs, testTimeoutOf, withHeapCeiling, withoutDaemonEnv, withRssPreload, withTmpDir,
 } from './run-tests.mjs';
 
 const WRAPPER = join(dirname(fileURLToPath(import.meta.url)), 'run-tests.mjs');
@@ -105,6 +105,26 @@ test('the per-test timeout covers the whole file, not each test', async () => {
   const { code, out } = await runWrapper(dir, 'many.test.mjs', { TIMON_TEST_TIMEOUT_MS: '1000' });
   assert.notEqual(code, 0, out);
   assert.match(out, /many\.test\.mjs[\s\S]*timed out after 1000ms/);
+});
+
+// The deadline belongs to the file's process: a child the test spawns, or a
+// nested `node --test`, must not arm one of its own from the inherited env.
+test('the file deadline stays with the test file, out of the env its children inherit', async () => {
+  const dir = fixture('probe.test.mjs', `
+    import { test } from 'node:test';
+    import { writeFileSync } from 'node:fs';
+    test('probe', () => { writeFileSync('SEEN', String(process.env.TIMON_TEST_FILE_TIMEOUT_MS)); });
+  `);
+  const { code, out } = await runWrapper(dir, 'probe.test.mjs', {});
+  assert.equal(code, 0, out);
+  assert.equal(readFileSync(join(dir, 'SEEN'), 'utf8'), 'undefined');
+});
+
+test('an explicit --test-timeout flag sets the file deadline too', () => {
+  assert.equal(testTimeoutOf([], 120_000), 120_000);
+  assert.equal(testTimeoutOf(['--test-name-pattern=x', '--test-timeout=5000'], 120_000), 5000);
+  assert.equal(testTimeoutOf(['--test-timeout=5000', '--test-timeout=7000'], 120_000), 7000);
+  assert.equal(testTimeoutOf(['--test-timeout=0', '--test-timeout=abc'], 120_000), 120_000);
 });
 
 test('the total limit kills a synchronous infinite loop with its whole process tree', async () => {

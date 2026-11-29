@@ -89,6 +89,7 @@ test('Agent Team creates independent agents without tasks or missions; retries p
       // directly, so nobody reports to anybody.
       assert.equal(agent.reports_to, null);
       assert.equal(agent.backend, 'codex');
+      assert.equal(agent.model, null, 'no model: the backend default applies at every spawn');
       assert.equal(agent.cwd, join(TIMON_HOME, 'workspace'));
       assert.match(agent.system_prompt, /independent agent/);
     }

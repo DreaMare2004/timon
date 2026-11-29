@@ -648,6 +648,20 @@ CREATE TABLE IF NOT EXISTS skill_reads (
 CREATE INDEX IF NOT EXISTS idx_skill_reads_agent ON skill_reads(agent, at);
 CREATE INDEX IF NOT EXISTS idx_skill_reads_at ON skill_reads(at);
 
+-- mission_project_writes: the projects other than its own a mission wrote into
+-- (cross-project-writes.ts, TODO #1239), one row per (mission, project), so the
+-- touched project's mission list can show the mission.
+CREATE TABLE IF NOT EXISTS mission_project_writes (
+  mission_id TEXT NOT NULL,
+  project TEXT NOT NULL,
+  writes INTEGER NOT NULL DEFAULT 0,
+  last_path TEXT NOT NULL,
+  first_at INTEGER NOT NULL,
+  last_at INTEGER NOT NULL,
+  PRIMARY KEY (mission_id, project)
+);
+CREATE INDEX IF NOT EXISTS idx_mission_project_writes_project ON mission_project_writes(project, last_at);
+
 -- dream_proposals: review queue of the night "Dreaming". kind=improve
 -- (improvement axis of an existing project) | opportunity (new passive-revenue
 -- vein). project = targeted slug (improve) or suggestion/null (opportunity).
@@ -2761,6 +2775,8 @@ export type ActiveMissionRow = Pick<
 export type MissionListPage = {
   taskId?: string;
   before?: { startedAt: number; id: string };
+  /** With an agent list: also the missions that wrote into this project's folder (TODO #1239). */
+  wroteInto?: string;
 };
 export type MissionListRow = MissionRow & {
   /** Who started it — `mission-origin.ts`. */
@@ -3156,6 +3172,17 @@ const assignTaskMissionStmt = db.prepare(
                     interrupted_reason = NULL
    WHERE id = ?`,
 );
+// The dispatcher's reservation, taken before the mission exists: only one pass
+// moves a task out of PENDING, whatever snapshot of the queue it read (TODO #1263).
+const claimTaskForDispatchStmt = db.prepare(
+  `UPDATE tasks SET status = 'IN_PROGRESS', updated_at = ? WHERE id = ? AND status = 'PENDING'`,
+);
+// Undoes a reservation whose launch failed, and nothing else: a task someone
+// moved, or that got its mission meanwhile, keeps what they wrote.
+const releaseTaskClaimStmt = db.prepare(
+  `UPDATE tasks SET status = 'PENDING', updated_at = ?
+   WHERE id = ? AND status = 'IN_PROGRESS' AND mission_id IS ?`,
+);
 // death: we set BLOCKED, the qualified cause and a readable sentence in one go.
 // `done_comment` is NOT touched (no clobber of
 // what the agent wrote before dying), and
@@ -3402,6 +3429,11 @@ const listLocalIntegrationsToLandStmt = db.prepare(
 );
 const listOpenIntegrationsStmt = db.prepare(
   `SELECT * FROM integrations WHERE state = 'open' ORDER BY repo ASC, created_at ASC`,
+);
+// A job's branch whose pull request Timon never recorded (opened by hand on
+// the forge) or that lands by hand: the poller learns its merge from git alone.
+const listRemoteBranchIntegrationsStmt = db.prepare(
+  `SELECT * FROM integrations WHERE state = 'branch' AND remote != '' ORDER BY repo ASC, created_at ASC`,
 );
 // Only from 'open': a pull request merged is never taken back by a stale poll,
 // and a branch never opened has no pull request to close.
@@ -3993,9 +4025,9 @@ export function missionListQuery(
 ): { sql: string; params: unknown[] } | 'all' | 'none' {
   const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
   const scoped = owner.sql !== '1=1';
-  const { taskId, before } = page;
+  const { taskId, before, wroteInto } = page;
   if (!agentNames && !status && !scoped && !origin && taskId === undefined && !before) return 'all';
-  if (agentNames && agentNames.length === 0) return 'none';
+  if (agentNames && agentNames.length === 0 && !wroteInto) return 'none';
   // missing: `/api/missions?status=running` returned the N latest missions of ALL
   // statuses, in silence. An agent diagnosing
   // cap saturation read 100 "running" missions
@@ -4004,8 +4036,13 @@ export function missionListQuery(
   const where: string[] = [];
   const params: unknown[] = [];
   if (agentNames) {
-    where.push(`m.agent_name IN (${agentNames.map(() => '?').join(', ')})`);
+    // A mission of another project that wrote into this one is listed with it.
+    const own = agentNames.length ? `m.agent_name IN (${agentNames.map(() => '?').join(', ')})` : '0';
+    where.push(wroteInto
+      ? `(${own} OR m.id IN (SELECT mission_id FROM mission_project_writes WHERE project = ?))`
+      : own);
     params.push(...agentNames);
+    if (wroteInto) params.push(wroteInto);
   }
   if (status) {
     where.push('m.status = ?');
@@ -5665,8 +5702,23 @@ export const dbApi = {
   publishTaskChange(prev: TaskRow | undefined): void {
     publishTaskDiff(prev);
   },
-  assignTaskMission(id: string, missionId: string): void {
+  /** Reserves a PENDING task for one launch. Returns the row as it was before
+   *  the reservation, or null when another pass (or a person) already moved it:
+   *  the caller then launches nothing. No event here: `assignTaskMission`
+   *  publishes the PENDING → IN_PROGRESS change once the mission exists. */
+  claimTaskForDispatch(id: string): TaskRow | null {
     const prev = getTaskStmt.get(id) as TaskRow | undefined;
+    if (!prev) return null;
+    return claimTaskForDispatchStmt.run(Date.now(), id).changes === 1 ? prev : null;
+  },
+  /** Gives back a reservation whose mission never started. */
+  releaseTaskClaim(claimed: TaskRow): boolean {
+    return releaseTaskClaimStmt.run(Date.now(), claimed.id, claimed.mission_id ?? null).changes === 1;
+  },
+  /** `claimed`: the row `claimTaskForDispatch` returned, so the change readers
+   *  see is the PENDING → IN_PROGRESS the reservation made silently. */
+  assignTaskMission(id: string, missionId: string, claimed?: TaskRow): void {
+    const prev = claimed ?? getTaskStmt.get(id) as TaskRow | undefined;
     assignTaskMissionStmt.run(missionId, Date.now(), id);
     // execution = new reporting cycle: the
     // previous attempt's return must not silence this
@@ -6329,6 +6381,10 @@ export const dbApi = {
   /** Integrations whose pull request is open: what the landing poller reads. */
   listOpenIntegrations(): IntegrationRow[] {
     return listOpenIntegrationsStmt.all() as IntegrationRow[];
+  },
+  /** Integration branches with a remote and no pull request recorded. */
+  listRemoteBranchIntegrations(): IntegrationRow[] {
+    return listRemoteBranchIntegrationsStmt.all() as IntegrationRow[];
   },
   /** Local integration branches (no remote) that have not landed yet. */
   listLocalIntegrationsToLand(): IntegrationRow[] {

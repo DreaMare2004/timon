@@ -23,7 +23,7 @@ const ROWS: SettingsRowLike[] = [
   { key: 'TIMON_BRAIN_VAULT', group: 'Misc', advanced: false },
   { key: 'TIMON_LOG_SYSTEM_PROMPT', group: 'Misc', advanced: true },
   { key: 'TIMON_DIGEST_HOT_DAYS', group: 'Global digest', advanced: false },
-  { key: 'TIMON_BROWSER_IDLE_MINUTES', group: 'Infra', advanced: false, owner: '@timon/browser-embedded' },
+  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', group: 'Infra', advanced: false, owner: '@timon/browser-recording' },
   { key: 'VF_DB_PATH', group: 'Infra', advanced: false, owner: '@timon/video-factory' },
   { key: 'TIMON_TTS_URL', group: 'Infra', advanced: false, owner: '@timon/tts' },
 ];
@@ -213,6 +213,31 @@ test('the retention settings live in System › Privacy, above the telemetry pan
   const kept = alone.find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'privacy');
   assert.ok(kept && kept.kind === 'native' && kept.hosted === undefined);
   assert.equal(tabIds(buildSettingsLayout(input({ rows: [] })), 'system').includes('privacy'), false);
+});
+
+test('telemetry turned off: Privacy keeps a stand-in for it, even without retention rows', () => {
+  const rows: SettingsRowLike[] = [{ key: 'TIMON_EVENTS_RETENTION_DAYS', group: 'Infra', advanced: false }];
+  const privacyOf = (over: Partial<SettingsLayoutInput>) => buildSettingsLayout(input(over))
+    .find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'privacy');
+
+  for (const state of ['disabled', 'skipped', 'failed']) {
+    const off = privacyOf({ rows, pluginStates: new Map([['@timon/telemetry', state]]) });
+    assert.ok(off && off.kind === 'native', state);
+    assert.equal(off.hosted, undefined, state);
+    assert.deepEqual(off.hostedOff, { pluginId: '@timon/telemetry', state }, state);
+  }
+
+  // The stand-in alone keeps the tab: the user must find where telemetry went.
+  const alone = privacyOf({ rows: [], pluginStates: new Map([['@timon/telemetry', 'disabled']]) });
+  assert.ok(alone && alone.kind === 'native');
+  assert.deepEqual(alone.hostedOff, { pluginId: '@timon/telemetry', state: 'disabled' });
+
+  // Running (its half mounted), or not in the catalogue yet: no stand-in.
+  const telemetry = { id: '@timon/telemetry', origin: 'occupant' as const, label: 'Privacy' };
+  const on = privacyOf({ rows, plugins: [telemetry], pluginStates: new Map([['@timon/telemetry', 'active']]) });
+  assert.ok(on && on.kind === 'native' && on.hostedOff === undefined);
+  const unknown = privacyOf({ rows });
+  assert.ok(unknown && unknown.kind === 'native' && unknown.hostedOff === undefined);
 });
 
 test('desktop tab only in the desktop client', () => {

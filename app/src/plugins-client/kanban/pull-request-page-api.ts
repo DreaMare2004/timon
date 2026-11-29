@@ -143,6 +143,9 @@ export type PullRequestPage = {
   threads: PageThread[];
   threadsMore: number;
   threadsError: string | null;
+  /** Login → address of their GitHub picture; absent from an older daemon,
+   *  empty when GitHub's timeline could not be read. */
+  avatars?: Record<string, string>;
 };
 
 export type Read<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -200,6 +203,25 @@ export function forgeHref(url: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+const AVATAR_PREFIX = 'https://avatars.githubusercontent.com/';
+
+/**
+ * Where the window loads a person's picture from: the daemon's copy
+ * (`/api/forge/avatar`), never GitHub itself, which the app's content policy
+ * refuses anyway. Null for an address of another host: the daemon would
+ * refuse it, the initial stays.
+ */
+export function forgeAvatarSrc(url: string | null | undefined): string | null {
+  if (typeof url !== 'string' || !url.startsWith(AVATAR_PREFIX) || url.length > 500) return null;
+  return `/api/ui/forge-avatar?${new URLSearchParams({ url })}`;
+}
+
+/** The picture address of `login` on the page, if it carries one. */
+export function avatarOf(avatars: Readonly<Record<string, string>> | undefined, login: string | null): string | null {
+  if (!avatars || !login || !Object.hasOwn(avatars, login)) return null;
+  return forgeAvatarSrc(avatars[login]);
 }
 
 /** The patch of each file of a unified diff, keyed by its path (the new one

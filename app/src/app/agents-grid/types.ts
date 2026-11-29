@@ -112,22 +112,6 @@ export type Docker = CwdReport & {
   url: string | null;
 };
 
-export type BrowserStatus = 'running' | 'stopped';
-
-/** Browser session of a project (Chromium container with a persistent profile).
- *  The row SURVIVES the stop (it carries the CDP port given to the project), so
- *  `status` is the only "up or not" signal. */
-export type Browser = {
-  project: string;
-  container_name: string;
-  cdp_port: number;
-  status: BrowserStatus;
-  started_at: number | null;
-  stopped_at: number | null;
-  cdp_url: string;
-  url: string | null;
-};
-
 /** Beyond this, the index is deemed doubtful even if a watcher runs. */
 export const GREPAI_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 

@@ -17,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 import { canonicalizeIds } from '../kernel/legacy-ids.js';
 import { TIMON_HOME } from '../paths.js';
 import { isLoopbackHost } from '../users/setup-token.js';
-import { CONFIG_VERSION, TimonConfigSchema, type TimonConfig } from './schema.js';
+import { linuxHasDesktop } from '../host/desktop-session.js';
+import { CONFIG_VERSION, TimonConfigSchema, profileForPlatform, type TimonConfig } from './schema.js';
 
 export const CONFIG_FILE = join(TIMON_HOME, 'timon.config.json');
 
@@ -214,7 +215,10 @@ const envLayer = new Set<string>();
  * Throws `ConfigError` (never a silent default) if the JSON is invalid, if
  * a key does not pass the schema, or if listening is exposed without auth.
  */
-export function loadConfig(file: string = CONFIG_FILE, opts: { readonly?: boolean } = {}): TimonConfig {
+export function loadConfig(
+  file: string = CONFIG_FILE,
+  opts: { readonly?: boolean; hasDesktop?: () => boolean } = {},
+): TimonConfig {
   let user: Json = existsSync(file) ? readJsonFile(file) : {};
 
   // Migration BEFORE any validation: the schema only knows the current
@@ -251,6 +255,10 @@ export function loadConfig(file: string = CONFIG_FILE, opts: { readonly?: boolea
       .join('; ');
     throw new ConfigError(`invalid timon.config.json — ${details}`);
   }
+
+  // The schema default assumes a desktop; only here may a Linux machine be asked
+  // whether it has one, so that a headless server reports `linux-server`.
+  if (!('profile' in merged)) parsed.data.profile = profileForPlatform(process.platform, opts.hasDesktop ?? linuxHasDesktop);
 
   envLayer.clear();
   const cfg = expandPaths(applyEnvOverrides(canonicalizeModules(parsed.data)));

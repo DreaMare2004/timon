@@ -117,11 +117,9 @@ export const agentLog = (name: string) => join(agentMemoryDir(name), 'log.jsonl'
 export const skillDir = (id: string) => join(SKILLS_DIR, id);
 export const skillFile = (id: string) => join(skillDir(id), 'SKILL.md');
 
-/** Chromium profiles of the embedded browsers, one folder per project, mounted on
- *  the container's `/config`. Holds the session, the cookies and the tabs: it
- *  SURVIVES the container's stop and is never deleted by the lifecycle
- *  (see browser-sessions.ts) — that is the whole point of a browser per project,
- *  staying logged in to a client's sites without going through authentication again. */
+/** Folders of the built-in browser profiles, one per profile id (`browser-profiles.ts`
+ *  deletes one with its profile). The removed container engine kept one folder per
+ *  project slug here too: those are left in place, they hold the user's own sessions. */
 export const BROWSER_PROFILES_DIR = join(TIMON_HOME, 'browser-profiles');
 export const browserProfileDir = (slug: string) => join(BROWSER_PROFILES_DIR, slug);
 

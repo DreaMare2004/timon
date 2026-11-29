@@ -39,7 +39,7 @@ function fixture() {
   const engine = new exports.NativeBrowserEngine('/unused');
   const contents: Record<string, unknown> = { getURL: () => 'https://example.com/', getTitle: () => 'Fixture',
     isDestroyed: () => false, navigationHistory: { canGoBack: () => false, canGoForward: () => false } };
-  const tab = { id: 'tab', view: { webContents: contents } };
+  const tab = { id: 'tab', view: { webContents: contents }, crashWaiters: new Set(), crash: null, crashes: [] };
   const profile = { id: 'profile-a', dialogs: new Map(), tabs: new Map([['tab', tab]]), activeTabId: 'tab',
     viewport: { width: 640, height: 480, mobile: false }, fileChooser: null, permissions: new Map(),
     downloads: new Map(), contextMenu: null, audioMuted: true, annotation: null, annotationPicks: [], annotationCapturing: 0 };

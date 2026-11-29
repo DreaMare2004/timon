@@ -55,6 +55,9 @@ export const PROVIDER_PROFILE_SCRATCH_API_VERSION = 18;
 /** The contract version `ctx.provider.account.osCredential` appeared in. */
 export const PROVIDER_ACCOUNT_OS_CREDENTIAL_API_VERSION = 18;
 
+/** The contract version `ctx.provider.account.readOsCredential` appeared in. */
+export const PROVIDER_ACCOUNT_OS_CREDENTIAL_READ_API_VERSION = 20;
+
 /**
  * The suffix a CLI that keys its keychain entry on its config folder puts after the service name
  * (Claude Code: the first 8 hex of sha256 of the folder, NFC). Computed here from the account's own
@@ -117,6 +120,24 @@ export function providerServicesFor(scope: ProviderFacadeScope): ProviderService
       throw new PluginPolicyError(scope.pluginId, 'provider-mission', `mission ${missionId.slice(0, 8)} is not running on a backend this plugin registered`);
     }
     return seal;
+  };
+  /** Only for a profile this plugin registered: another provider's accounts are not its business. */
+  const assertOwnsAccountProfile = (profile: { readonly id: string }): void => {
+    if (!ownsBackend(scope.pluginId, profile.id)) {
+      throw new PluginPolicyError(scope.pluginId, 'provider-account', `\`${profile.id}\` is not a backend this plugin registered`);
+    }
+  };
+  /** A declared name plus THIS account's suffix: never the host's sign-in, another account's or another provider's. */
+  const accountEntry = (configDir: string, service: unknown): { readonly service: string } => {
+    const suffix = accountEntrySuffix(configDir);
+    const declared = typeof service === 'string'
+      ? scope.osCredentials.find((entry) => !entry.account && service === `${entry.service}${suffix}`)
+      : undefined;
+    if (!declared || typeof service !== 'string') {
+      throw new PluginPolicyError(scope.pluginId, 'provider-os-credentials',
+        'An account entry is a service this manifest declares (`provider.osCredentials`), followed by the suffix of this account\'s folder');
+    }
+    return { service };
   };
   /**
    * The binary a plugin CHOOSES goes through the operator's allowlist, exactly like
@@ -219,33 +240,19 @@ export function providerServicesFor(scope: ProviderFacadeScope): ProviderService
     account: {
       of(profile) {
         gate('account.of');
-        // Only for a profile this plugin registered: another provider's accounts are not its business.
-        if (!ownsBackend(scope.pluginId, profile.id)) {
-          throw new PluginPolicyError(scope.pluginId, 'provider-account', `\`${profile.id}\` is not a backend this plugin registered`);
-        }
+        assertOwnsAccountProfile(profile);
         const account = runtimeAccount(profile);
         return account ? { id: account.id, name: account.name, configDir: ensurePrivateDir(account.configDir) } : undefined;
       },
       osCredential(profile, service, missionId) {
         gate('account.osCredential', PROVIDER_ACCOUNT_OS_CREDENTIAL_API_VERSION);
-        if (!ownsBackend(scope.pluginId, profile.id)) {
-          throw new PluginPolicyError(scope.pluginId, 'provider-account', `\`${profile.id}\` is not a backend this plugin registered`);
-        }
+        assertOwnsAccountProfile(profile);
         if (typeof missionId !== 'string' || !missionId) {
           throw new PluginPolicyError(scope.pluginId, 'provider-os-credentials', '`osCredential(profile, service, missionId)` takes the id of the launch being built');
         }
         const account = runtimeAccount(profile);
         if (!account) return undefined;
-        // A declared name plus THIS account's suffix: never the host's sign-in, another account's or another provider's.
-        const suffix = accountEntrySuffix(account.configDir);
-        const declared = typeof service === 'string'
-          ? scope.osCredentials.find((entry) => !entry.account && service === `${entry.service}${suffix}`)
-          : undefined;
-        if (!declared) {
-          throw new PluginPolicyError(scope.pluginId, 'provider-os-credentials',
-            'An account entry is a service this manifest declares (`provider.osCredentials`), followed by the suffix of this account\'s folder');
-        }
-        const entry = { service };
+        const entry = accountEntry(account.configDir, service);
         const accountId = account.id;
         const held = (): ProviderAccountOsCredentialHold | null =>
           accountSigningIn(accountId) ? 'signing-in' : accountCredentialHold(accountId, missionId);
@@ -266,6 +273,17 @@ export function providerServicesFor(scope: ProviderFacadeScope): ProviderService
             return removeOsCredentialIf(getHost(), entry, expected);
           },
         };
+      },
+      async readOsCredential(profile, service, options) {
+        gate('account.readOsCredential', PROVIDER_ACCOUNT_OS_CREDENTIAL_READ_API_VERSION);
+        assertOwnsAccountProfile(profile);
+        const account = runtimeAccount(profile);
+        if (!account) return null;
+        const entry = accountEntry(account.configDir, service);
+        // Read-only, so no hold applies: a launch moving the entry meanwhile only makes this answer null.
+        // `fresh` forgets the remembered miss first, so a success also clears it for the polls that follow.
+        if (options?.fresh === true) resetOsCredentialMisses(entry);
+        return readOsCredential(getHost(), entry);
       },
     },
     media: {
