@@ -824,6 +824,113 @@ test('fence: a release that a link leads elsewhere in the Timon home is not open
   assert.equal(access(linked, join(releases, '9.9.9', 'resources', 'node', 'node')), 'none');
 });
 
+/* ── The program the daemon installed for an ACP registry agent (`FenceTarget.installedProgram`) ── */
+
+const { acpAgentInstallOf } = await import('./isolation.js');
+
+const ACP_AGENTS = `${TH}/providers/acp-registry/agents`;
+const VIBE = `${ACP_AGENTS}/mistral-vibe/3.1.4`;
+
+test('fence: the version folder of the ACP agent the mission runs on is readable and executable, never writable', { skip: POSIX_FIXTURES }, () => {
+  const policy = resolveFence(cfg(), fullTarget({ installedProgram: `${VIBE}/vibe-acp` }));
+  assert.ok(policy.ro.includes(VIBE));
+  assert.ok(policy.exec.includes(VIBE));
+  assert.ok(!policy.rw.some((path) => path === VIBE || path.startsWith(`${VIBE}/`)));
+  for (const path of [`${VIBE}/vibe-acp`, `${VIBE}/_internal/libpython3.12.so`, `${VIBE}/lib/node_modules/x/index.js`]) {
+    assert.equal(access(policy, path), 'rx', path);
+  }
+  assert.equal(policy.ignored.length, 0, JSON.stringify(policy.ignored));
+});
+
+test('fence: another agent, another version, the registry\'s own files and the rest of providers stay refused', () => {
+  const policy = resolveFence(cfg(), fullTarget({ installedProgram: `${VIBE}/vibe-acp` }));
+  for (const path of [
+    `${ACP_AGENTS}/mistral-vibe/3.1.3/vibe-acp`,
+    `${ACP_AGENTS}/mistral-vibe/3.1.44/vibe-acp`,
+    `${ACP_AGENTS}/mistral-vibe`,
+    `${ACP_AGENTS}/goose/1.0.0/goose`,
+    ACP_AGENTS,
+    `${TH}/providers/acp-registry`,
+    `${TH}/providers/acp-registry/state.json`,
+    `${TH}/providers/acp-registry/tmp/download-1.tar.gz`,
+    `${TH}/providers/acp-registry/icons/mistral-vibe.svg`,
+    `${TH}/providers`,
+    `${TH}/providers/other-provider/bin/x`,
+  ]) {
+    assert.equal(access(policy, path), 'none', path);
+  }
+  for (const name of FRAMING_REFUSED) {
+    assert.equal(access(policy, `${TH}/${name}`), 'none', `${name} must stay out of the projection`);
+  }
+  assert.equal(access(policy, TH), 'none');
+  // Without a provenance, nothing of the registry is opened.
+  assert.equal(access(resolveFence(cfg(), fullTarget()), `${VIBE}/vibe-acp`), 'none');
+});
+
+test('fence: an installed program outside one agent version folder opens nothing in the Timon home', () => {
+  const bare = resolveFence(cfg(), fullTarget());
+  for (const installedProgram of [
+    `${ACP_AGENTS}/mistral-vibe`,
+    ACP_AGENTS,
+    `${TH}/providers/acp-registry/state.json`,
+    `${TH}/providers/acp-registry/tmp/mistral-vibe/3.1.4/vibe-acp`,
+    `${TH}/providers/other/agents/mistral-vibe/3.1.4/vibe-acp`,
+    `${ACP_AGENTS}/.hidden/3.1.4/vibe-acp`,
+    `${ACP_AGENTS}/mistral-vibe/.3.1.4/vibe-acp`,
+    `${ACP_AGENTS}/Mistral_Vibe/3.1.4/vibe-acp`,
+    `${TH}/plugins/node_modules/acme/bin/x`,
+    `${TH}/backend-accounts/acc-other/agents/mistral-vibe/3.1.4/x`,
+  ]) {
+    const policy = resolveFence(cfg(), fullTarget({ installedProgram }));
+    assert.deepEqual(policy.ro, bare.ro, installedProgram);
+    assert.deepEqual(policy.exec, bare.exec, installedProgram);
+    assert.equal(access(policy, `${VIBE}/vibe-acp`), 'none', installedProgram);
+  }
+  // A program on the system needs nothing and is not reported.
+  const system = resolveFence(cfg(), fullTarget({ installedProgram: '/usr/local/bin/vibe-acp' }));
+  assert.deepEqual(system.ro, bare.ro);
+  assert.deepEqual(system.ignored, bare.ignored);
+});
+
+test('fence: a path a mission hands over never opens an ACP agent folder', { skip: POSIX_FIXTURES }, () => {
+  const handed = resolveFence(cfg(), fullTarget({ cwd: VIBE, gitDirs: [VIBE], timonRead: [VIBE], pluginDirs: [VIBE], runtime: [`${VIBE}/vibe-acp`] }));
+  assert.equal(handed.ignored.filter((i) => i.path === VIBE).length, 4);
+  assert.equal(access(handed, `${VIBE}/vibe-acp`), 'none');
+  const viaConfig = resolveFence(cfg({ writable: [VIBE], allow: [VIBE], readOnly: [VIBE] }), fullTarget());
+  assert.equal(access(viaConfig, `${VIBE}/vibe-acp`), 'none');
+});
+
+test('acpAgentInstallOf: the version folder below providers/acp-registry/agents/<id>, nothing else', () => {
+  const th = resolve(TH);
+  const agents = join(th, 'providers', 'acp-registry', 'agents');
+  const version = join(agents, 'mistral-vibe', '3.1.4');
+  assert.equal(acpAgentInstallOf(th, join(version, 'vibe-acp')), version);
+  assert.equal(acpAgentInstallOf(th, join(version, 'deep', 'er', 'x')), version);
+  assert.equal(acpAgentInstallOf(th, version), version);
+  assert.equal(acpAgentInstallOf(th, join(agents, 'mistral-vibe', '1.0.0+build.7', 'x')), join(agents, 'mistral-vibe', '1.0.0+build.7'));
+  assert.equal(acpAgentInstallOf(th, join(agents, 'mistral-vibe')), null);
+  assert.equal(acpAgentInstallOf(th, agents), null);
+  assert.equal(acpAgentInstallOf(th, join(agents, '-x', '1.0.0', 'y')), null);
+  assert.equal(acpAgentInstallOf(th, join(th, 'providers', 'acp-registry', 'state.json')), null);
+  assert.equal(acpAgentInstallOf(th, th), null);
+  assert.equal(acpAgentInstallOf(th, resolve('/usr/bin/vibe-acp')), null);
+});
+
+test('fence: an ACP agent version that a link leads elsewhere in the Timon home is not opened', { skip: linkSkip }, () => {
+  const agents = join(LTH, 'providers', 'acp-registry', 'agents');
+  mkdirSync(join(agents, 'mistral-vibe', '3.1.4'), { recursive: true });
+  writeFileSync(join(agents, 'mistral-vibe', '3.1.4', 'vibe-acp'), '');
+  const real = resolveFence(cfg(), linkTarget({ installedProgram: join(agents, 'mistral-vibe', '3.1.4', 'vibe-acp') }));
+  assert.equal(access(real, join(agents, 'mistral-vibe', '3.1.4', 'vibe-acp')), 'rx');
+  assert.equal(access(real, join(LTH, 'daemon-token')), 'none');
+  // The version folder is a link into another account's folder: nothing granted there.
+  writeFileSync(join(LTH, 'backend-accounts', 'acc-other', 'vibe-acp'), '');
+  symlinkSync(join(LTH, 'backend-accounts', 'acc-other'), join(agents, 'mistral-vibe', '3.1.3'), 'dir');
+  const linked = resolveFence(cfg(), linkTarget({ installedProgram: join(agents, 'mistral-vibe', '3.1.3', 'vibe-acp') }));
+  assert.equal(access(linked, join(LTH, 'backend-accounts', 'acc-other', 'vibe-acp')), 'none');
+  assert.ok(linked.ignored.length > 0);
+});
+
 /* ── The `workspace` folder itself, as setup made it an agent's folder ──────── */
 
 const WS = `${TH}/workspace`;

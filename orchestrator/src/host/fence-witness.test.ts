@@ -5,13 +5,13 @@
 import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config/load.js';
-import { findFenceBinary, probeFence } from './fence.js';
+import { findFenceBinary, probeFence, runFenceWitness } from './fence.js';
 import { witnessFenceAccess } from './fence-witness.js';
 import { resolveFence, type FencePolicy } from './isolation.js';
 import { createLandlockFence } from './landlock.js';
@@ -141,4 +141,70 @@ test('under the real Seatbelt fence, a granted folder opens and a private file o
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+/**
+ * An agent of the ACP registry, run under the real fence from the version folder
+ * the daemon extracted it to (TODO #1274): it starts, and nothing beside it opens.
+ */
+async function acpAgentUnderRealFence(platform: 'linux' | 'darwin', fence: HostFence, base: string): Promise<void> {
+  const root = realpathSync(mkdtempSync(join(base, 'fence-witness-acp-')));
+  try {
+    const home = join(root, 'home');
+    const th = join(home, '.timon');
+    const mission = 'dddddddd-0000-4000-8000-000000000006';
+    mkdirSync(join(th, 'tmp', 'missions', mission), { recursive: true });
+    const agents = join(th, 'providers', 'acp-registry', 'agents');
+    const program = (id: string, version: string): string => {
+      const dir = join(agents, id, version);
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, 'agent');
+      writeFileSync(file, '#!/bin/sh\nexit 7\n');
+      chmodSync(file, 0o755);
+      return file;
+    };
+    const mine = program('mistral-vibe', '3.1.4');
+    const otherVersion = program('mistral-vibe', '3.1.3');
+    const otherAgent = program('goose', '1.0.0');
+    const state = join(th, 'providers', 'acp-registry', 'state.json');
+    writeFileSync(state, '{}');
+    const token = join(th, 'daemon-token');
+    const vaultKey = join(th, 'secret-key');
+    writeFileSync(token, 'secret');
+    writeFileSync(vaultKey, 'secret');
+    const cfg = config();
+    const policy = resolveFence({ ...cfg, host: { ...cfg.host, isolation: { ...cfg.host.isolation, filesystem: 'auto' } } }, {
+      timonHome: th, home, missionId: mission, platform, installedProgram: mine,
+    });
+    mkdirSync(join(th, 'run', 'fence'), { recursive: true });
+    const policyFile = join(th, 'run', 'fence', platform === 'darwin' ? 'witness.sb' : 'witness.policy');
+    const answers = await witnessFenceAccess(fence, policy, [
+      { path: mine, access: 'read' }, { path: mine, access: 'write' },
+      { path: otherVersion, access: 'read' }, { path: otherAgent, access: 'read' }, { path: state, access: 'read' },
+      { path: token, access: 'read' }, { path: vaultKey, access: 'read' },
+    ], policyFile);
+    assert.deepEqual(answers.map((a) => a.state), ['allowed', 'refused', 'refused', 'refused', 'refused', 'refused', 'refused']);
+    const ran = async (file: string): Promise<number | null> => {
+      const launch = fence.wrap(policy, file, [], policyFile);
+      const result = await runFenceWitness(launch.cmd, launch.args);
+      return result.ran ? result.status : null;
+    };
+    assert.equal(await ran(mine), 7, 'the agent the mission runs on starts');
+    assert.notEqual(await ran(otherAgent), 7, 'another agent of the registry does not');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('under the real Landlock fence, the mission\'s ACP registry agent runs and nothing beside it opens', { skip: realSkip }, async () => {
+  const runtime = process.env.XDG_RUNTIME_DIR;
+  const fence = createLandlockFence({ status: () => ({ state: 'ready', binary: REAL as string, abi: PROBE?.abi ?? 0, seccomp: true }) });
+  fence.probe();
+  await acpAgentUnderRealFence('linux', fence, runtime && existsSync(runtime) ? runtime : tmpdir());
+});
+
+test('under the real Seatbelt fence, the mission\'s ACP registry agent runs and nothing beside it opens', { skip: seatbeltSkip }, async () => {
+  const fence = createSeatbeltFence({ warn: () => {} });
+  assert.equal(fence.probe().available, true);
+  await acpAgentUnderRealFence('darwin', fence, homedir());
 });
