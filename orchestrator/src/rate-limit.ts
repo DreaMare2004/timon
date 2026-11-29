@@ -216,6 +216,9 @@ export function rateLimitFromEvent(type: string, payload: unknown, at: number = 
     const info = asRecord(p.rate_limit_info);
     if (!info) return null;
     if (info.status !== 'rejected' && info.status !== 'queued') return null;
+    // The window is full but the provider serves the request from the billed
+    // overage the account holder bought: the turn goes on, nothing is hit.
+    if (info.isUsingOverage === true) return null;
     return {
       // A dedicated rate-limit event only ever describes a window: an account
       // out of credit is reported as an error, never here.
