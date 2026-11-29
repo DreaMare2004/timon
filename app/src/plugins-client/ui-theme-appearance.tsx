@@ -20,7 +20,13 @@ import {
   ambientShades, appearancePreviewVars, applyGlassAttributes, customPrimaryShades, hslTripleToHex, readNativeAppearance,
   type NativeAppearance,
 } from './ui-theme-variants';
+import { RotateCcw } from 'lucide-react';
+import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
+import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { ColorAction, SegmentedChoice } from '@/components/settings/row-controls';
 import { useColorScheme } from '@/components/theme-provider';
 import { cn } from '@/lib/utils';
 import { GLASS_SCOPES, GLASS_TUNING_ENABLED } from '@/lib/glass-scope';
@@ -33,9 +39,9 @@ import { MASCOT_STYLES, mascotStylePref, useMascotStyle, useWebGL2, type MascotS
 
 type CatalogPayload = { plugins?: AppearanceCatalogRow[] };
 
-const MASCOT_STYLE_KEYS: Record<MascotStyle, { label: string; hint: string }> = {
-  '3d': { label: 'appearance.mascotsStyle3d', hint: 'appearance.mascotsStyle3dHint' },
-  '2d': { label: 'appearance.mascotsStyle2d', hint: 'appearance.mascotsStyle2dHint' },
+const MASCOT_STYLE_KEYS: Record<MascotStyle, string> = {
+  '3d': 'appearance.mascotsStyle3d',
+  '2d': 'appearance.mascotsStyle2d',
 };
 
 /**
@@ -50,110 +56,70 @@ export function MascotAnimationSetting(): ReactElement {
     void mascotStylePref().set(next).then((ok) => { if (!ok) toast.error(t('appearance.saveError')); });
   };
   return (
-    <fieldset className="py-4">
-      <legend className="text-[14px] font-semibold leading-snug">{t('appearance.mascotsTitle')}</legend>
-      <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('appearance.mascotsHint')}</p>
-      <label className="mt-3 flex cursor-pointer items-start gap-3">
-        <Switch
-          checked={animate}
-          onCheckedChange={(v) => { void mascotAnimationPref().set(v).then((ok) => { if (!ok) toast.error(t('appearance.saveError')); }); }}
-          className="mt-0.5"
-          data-mascot-animation-switch=""
-        />
-        <span className="text-[13px] leading-snug">{t('appearance.mascotsAnimate')}<span className="mt-0.5 block text-[11px] text-muted-foreground">{t('appearance.mascotsAnimateHint')}</span></span>
-      </label>
-      <div role="radiogroup" aria-label={t('appearance.mascotsStyle')} className="mt-4 flex flex-col gap-1" data-mascot-style-choice="">
-        <span className="text-[13px] leading-snug">{t('appearance.mascotsStyle')}{!webgl2 && <span className="mt-0.5 block text-[11px] text-muted-foreground" data-mascot-style-no-webgl="">{t('appearance.mascotsStyleNoWebgl')}</span>}</span>
-        {MASCOT_STYLES.map((option) => {
-          const checked = style === option;
-          return (
-            <label
-              key={option}
-              className={cn(
-                'flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-snug',
-                checked ? 'bg-foreground/[0.08] text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground',
-              )}
-            >
-              <input
-                type="radio"
-                name="appearance-mascot-style"
-                value={option}
-                checked={checked}
-                onChange={() => chooseStyle(option)}
-                className="mt-0.5 size-3.5 shrink-0 cursor-pointer appearance-none rounded-full border-[1.5px] border-muted-foreground/60 bg-transparent transition-colors checked:border-[4px] checked:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                data-mascot-style={option}
-              />
-              <span className={cn(checked && 'font-medium')}>{t(MASCOT_STYLE_KEYS[option].label)}<span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{t(MASCOT_STYLE_KEYS[option].hint)}</span></span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
+    <ProviderSection title={t('appearance.mascotsTitle')}>
+      <ProviderSettingRow
+        title={t('appearance.mascotsAnimate')}
+        action={(
+          <Switch
+            checked={animate}
+            aria-label={t('appearance.mascotsAnimate')}
+            onCheckedChange={(v) => { void mascotAnimationPref().set(v).then((ok) => { if (!ok) toast.error(t('appearance.saveError')); }); }}
+            data-mascot-animation-switch=""
+          />
+        )}
+      />
+      <ProviderSettingRow
+        data-mascot-style-choice=""
+        title={t('appearance.mascotsStyle')}
+        status={webgl2 ? undefined : <span data-mascot-style-no-webgl="">{t('appearance.mascotsStyleNoWebgl')}</span>}
+        action={(
+          <SegmentedChoice
+            name="mascot-style"
+            label={t('appearance.mascotsStyle')}
+            options={MASCOT_STYLES.map((id) => ({ id, label: t(MASCOT_STYLE_KEYS[id]) }))}
+            value={style}
+            onChoose={chooseStyle}
+          />
+        )}
+      />
+    </ProviderSection>
   );
 }
 
-/** The native canvas of each scheme (`--surface-0`), seeding a picker that holds no colour yet. */
 /** The fields `applyGlassAttributes` mirrors onto <html>. */
 const GLASS_ATTRIBUTE_FIELDS = new Set<string>(['glass', 'glassBubbles', 'glassScope', 'widgetsBorderless', 'widgetsTransparent']);
 
+/** The native canvas of each scheme (`--surface-0`), seeding a picker that holds no colour yet. */
 const NATIVE_CANVAS = { dark: hslTripleToHex('220 12% 11%'), light: hslTripleToHex('220 14% 97%') } as const;
 
-function RadioList({
-  name,
-  legend,
-  hint,
-  empty,
-  options,
-  value,
-  disabled,
-  onChoose,
-}: {
+/**
+ * Theme or layout: the chosen one at the left, the others in a select at the
+ * right. One option alone is a state, not a choice.
+ */
+function ChoiceRow({ name, title, empty, options, value, disabled, onChoose }: {
   name: string;
-  legend: string;
-  hint: string;
+  title: string;
   empty: string;
   options: readonly { id: string; label: string }[];
   value: string;
   disabled: boolean;
   onChoose: (id: string) => void;
 }): ReactElement {
+  const chosen = options.find((option) => option.id === value);
   return (
-    <fieldset className="py-4">
-      <legend className="text-[14px] font-semibold leading-snug">{legend}</legend>
-      <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{hint}</p>
-      {options.length === 0 ? (
-        <p className="mt-3 text-[12px] text-muted-foreground">{empty}</p>
-      ) : (
-        <div className="mt-3 flex flex-col gap-1">
-          {options.map((option) => {
-            const checked = option.id === value;
-            return (
-              <label
-                key={option.id}
-                className={cn(
-                  'flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-snug',
-                  checked
-                    ? 'bg-foreground/[0.08] font-medium text-foreground'
-                    : 'text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground',
-                  disabled && 'pointer-events-none opacity-60',
-                )}
-              >
-                <input
-                  type="radio"
-                  name={name}
-                  value={option.id}
-                  checked={checked}
-                  disabled={disabled}
-                  onChange={() => onChoose(option.id)}
-                  className="size-3.5 accent-primary"
-                />
-                <span>{option.label}</span>
-              </label>
-            );
-          })}
-        </div>
-      )}
-    </fieldset>
+    <ProviderSettingRow
+      data-appearance-choice={name}
+      title={title}
+      status={options.length === 0 ? empty : options.length === 1 ? chosen?.label ?? options[0]?.label : undefined}
+      action={options.length > 1 ? (
+        <Select value={chosen ? value : undefined} onValueChange={onChoose} disabled={disabled}>
+          <SelectTrigger className="h-8 w-48 text-xs" aria-label={title}><SelectValue /></SelectTrigger>
+          <SelectContent align="end">
+            {options.map((option) => <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      ) : undefined}
+    />
   );
 }
 
@@ -282,6 +248,7 @@ export function AppearanceSettings(): ReactElement {
   const [catalog, setCatalog] = useState<AppearanceCatalogRow[]>([]);
   const [prefs, setPrefs] = useState<UserPrefs | null>(null);
   const [saving, setSaving] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [me, pluginsRes] = await Promise.all([
@@ -319,149 +286,114 @@ export function AppearanceSettings(): ReactElement {
     finally { setSaving(false); }
   }, []);
 
+  const busy = saving || !variantReady;
+  const glassScopeKey = (scope: string) => (scope === 'island' ? 'Island' : scope === 'widgets' ? 'Widgets' : 'Both');
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex max-w-3xl flex-col gap-6">
       {/* First: the answer to a screen that reads too small, whatever the theme. */}
       <InterfaceSizeSetting />
-      {selectedTheme === '@timon/ui-theme' && <fieldset className="pb-6 pt-4">
-        <legend className="text-sm font-medium">{t('appearance.styleTitle')}</legend>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t('appearance.styleHint')}</p>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          {THEME_VARIANTS.map((v) => <label key={v.id} className={cn('cursor-pointer overflow-hidden border bg-card transition-colors', variant === v.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-muted-foreground', (saving || !variantReady) && 'pointer-events-none opacity-60')} style={{ borderRadius: v.radius }}>
-            <div aria-hidden="true" className="flex h-20 gap-2 bg-background p-3">
-              <div className="w-5 bg-muted" style={{ borderRadius: v.radius * 0.6 }} />
-              <div className="flex flex-1 flex-col justify-center gap-2"><span className="h-1.5 w-3/4 rounded-sm bg-muted-foreground/30" /><span className="h-1.5 w-1/2 rounded-sm bg-muted-foreground/20" /><span className="mt-1 h-4 w-12" style={{ background: `hsl(${scheme === 'light' ? v.light : v.dark})`, borderRadius: v.radius * 0.6 }} /></div>
-            </div>
-            <div className="px-3 py-3"><span className="flex items-center gap-2 text-[13px] font-medium"><input type="radio" name="native-variant" checked={variant === v.id} disabled={saving || !variantReady} onChange={() => void chooseVariant(v.id)} className="accent-primary" />{t(`appearance.variants.${v.id}.name`)}</span><span className="mt-1.5 block text-[11px] text-muted-foreground">{t(`appearance.variants.${v.id}.description`)}</span></div>
-          </label>)}
-        </div>
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2.5 text-[13px] font-medium">
-            <input
-              type="color"
-              value={pickerValue}
-              disabled={saving || !variantReady}
-              onChange={(e) => previewPrimary(e.target.value)}
-              aria-label={t('appearance.primaryColor')}
-              className="h-8 w-12 cursor-pointer rounded border border-border bg-transparent disabled:cursor-not-allowed disabled:opacity-60"
+      {selectedTheme === '@timon/ui-theme' && <ProviderSection title={t('appearance.styleTitle')}>
+        <ProviderSettingRow
+          data-appearance-row="style"
+          title={t('appearance.styleRow')}
+          status={t(`appearance.variants.${activeVariant.id}.name`)}
+          action={(
+            <Button type="button" size="sm" variant="ghost" className="h-8" disabled={busy} aria-expanded={styleOpen} onClick={() => setStyleOpen((open) => !open)} data-appearance-adjust="style">
+              {styleOpen ? t('appearance.done') : t('appearance.change')}
+            </Button>
+          )}
+        >
+          {styleOpen && <div role="radiogroup" aria-label={t('appearance.styleRow')} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {THEME_VARIANTS.map((v) => <label key={v.id} className={cn('cursor-pointer overflow-hidden border bg-card transition-colors', variant === v.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-muted-foreground', busy && 'pointer-events-none opacity-60')} style={{ borderRadius: v.radius }}>
+              <div aria-hidden="true" className="flex h-16 gap-2 bg-background p-3">
+                <div className="w-4 bg-muted" style={{ borderRadius: v.radius * 0.6 }} />
+                <div className="flex flex-1 flex-col justify-center gap-2"><span className="h-1.5 w-3/4 rounded-sm bg-muted-foreground/30" /><span className="h-1.5 w-1/2 rounded-sm bg-muted-foreground/20" /><span className="mt-1 h-3 w-10" style={{ background: `hsl(${scheme === 'light' ? v.light : v.dark})`, borderRadius: v.radius * 0.6 }} /></div>
+              </div>
+              <div className="px-3 py-2.5"><span className="flex items-center gap-2 text-[13px] font-medium"><input type="radio" name="native-variant" checked={variant === v.id} disabled={busy} onChange={() => void chooseVariant(v.id)} className="accent-primary" />{t(`appearance.variants.${v.id}.name`)}</span><span className="mt-1 block text-[11px] text-muted-foreground">{t(`appearance.variants.${v.id}.description`)}</span></div>
+            </label>)}
+          </div>}
+        </ProviderSettingRow>
+        <ProviderSettingRow
+          data-appearance-row="primary"
+          title={t('appearance.primaryTitle')}
+          status={shades ? (
+            <span className="flex items-center gap-1.5" title={t('appearance.primaryShades')}>
+              <span aria-hidden="true" className="size-3 rounded-sm ring-1 ring-inset ring-foreground/15" style={{ background: `hsl(${shades.dark})` }} />
+              <span aria-hidden="true" className="size-3 rounded-sm ring-1 ring-inset ring-foreground/15" style={{ background: `hsl(${shades.light})` }} />
+              {native.primary}
+            </span>
+          ) : t('appearance.primaryDefault')}
+          action={<ColorAction value={pickerValue} label={t('appearance.primaryColor')} disabled={busy} onChange={previewPrimary} data-appearance-color="primary" />}
+          menu={native.primary ? (
+            <DropdownMenuItem disabled={saving} onSelect={() => resetField({ primary: null })} data-appearance-reset="primary">
+              <RotateCcw aria-hidden />{t('appearance.primaryReset')}
+            </DropdownMenuItem>
+          ) : undefined}
+        />
+        {(['dark', 'light'] as const).map((mode) => {
+          const field = mode === 'dark' ? 'tintDark' : 'tintLight';
+          const value = native[field];
+          const levels = value ? ambientShades(value, mode, parseFloat((mode === 'dark' ? activeVariant.borderDark : activeVariant.borderLight).split(' ')[2] ?? '0')) : null;
+          const title = t(mode === 'dark' ? 'appearance.tintDarkTitle' : 'appearance.tintLightTitle');
+          return (
+            <ProviderSettingRow
+              key={mode}
+              data-appearance-row={field}
+              title={title}
+              status={levels ? (
+                <span className="flex items-center gap-1" title={t('appearance.tintLevels')}>
+                  {(['--chrome', '--surface-sunken', '--surface-0', '--surface-1', '--surface-2', '--surface-4', '--border'] as const).map((token) => (
+                    <span key={token} aria-hidden="true" className="size-3 rounded-sm ring-1 ring-inset ring-foreground/15" style={{ background: `hsl(${levels[token]})` }} />
+                  ))}
+                </span>
+              ) : t('appearance.tintNative')}
+              action={<ColorAction value={value ?? (mode === 'dark' ? NATIVE_CANVAS.dark : NATIVE_CANVAS.light)} label={title} disabled={busy} onChange={(hex) => previewPatch({ [field]: hex })} data-appearance-color={field} />}
+              menu={value ? (
+                <DropdownMenuItem disabled={saving} onSelect={() => resetField({ [field]: null })} data-appearance-reset={field}>
+                  <RotateCcw aria-hidden />{t('appearance.tintReset')}
+                </DropdownMenuItem>
+              ) : undefined}
             />
-            {t('appearance.primaryColor')}
-          </label>
-          {shades && <span aria-hidden="true" className="flex items-center gap-1" title={t('appearance.primaryShades')}>
-            <span className="size-4 rounded-sm border border-border" style={{ background: `hsl(${shades.dark})` }} />
-            <span className="size-4 rounded-sm border border-border" style={{ background: `hsl(${shades.light})` }} />
-          </span>}
-          {native.primary && <button
-            type="button"
-            disabled={saving}
-            onClick={() => resetField({ primary: null })}
-            className="rounded-md border border-border px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
-          >
-            {t('appearance.primaryReset')}
-          </button>}
-        </div>
-        <p className="mt-1.5 max-w-[65ch] text-[11px] leading-snug text-muted-foreground">{t('appearance.primaryHint')}</p>
-        <div className="mt-5">
-          <span className="text-[13px] font-medium leading-snug">{t('appearance.tintTitle')}</span>
-          <p className="mt-0.5 max-w-[65ch] text-[11px] leading-snug text-muted-foreground">{t('appearance.tintHint')}</p>
-          <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
-            {(['dark', 'light'] as const).map((mode) => {
-              const field = mode === 'dark' ? 'tintDark' : 'tintLight';
-              const value = native[field];
-              const levels = value ? ambientShades(value, mode, parseFloat((mode === 'dark' ? activeVariant.borderDark : activeVariant.borderLight).split(' ')[2] ?? '0')) : null;
-              return (
-                <div key={mode} className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-2.5 text-[13px]">
-                    <input
-                      type="color"
-                      value={value ?? (mode === 'dark' ? NATIVE_CANVAS.dark : NATIVE_CANVAS.light)}
-                      disabled={saving || !variantReady}
-                      onChange={(e) => previewPatch({ [field]: e.target.value })}
-                      aria-label={t(mode === 'dark' ? 'appearance.tintDark' : 'appearance.tintLight')}
-                      className="h-8 w-12 cursor-pointer rounded border border-border bg-transparent disabled:cursor-not-allowed disabled:opacity-60"
-                    />
-                    {t(mode === 'dark' ? 'appearance.tintDark' : 'appearance.tintLight')}
-                  </label>
-                  {levels && <span aria-hidden="true" className="flex items-center gap-1" title={t('appearance.tintLevels')}>
-                    {(['--chrome', '--surface-sunken', '--surface-0', '--surface-1', '--surface-2', '--surface-4', '--border'] as const).map((token) => (
-                      <span key={token} className="size-4 rounded-sm" style={{ background: `hsl(${levels[token]})` }} />
-                    ))}
-                  </span>}
-                  {value && <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => resetField({ [field]: null })}
-                    className="rounded-md border border-border px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
-                  >
-                    {t('appearance.tintReset')}
-                  </button>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </fieldset>}
-      {/* The two switch groups sit side by side from `md`: how widgets are drawn on the left, the frosted glass on the right. */}
-      <div className="grid gap-x-10 md:grid-cols-2">
-      <fieldset className="min-w-0 py-4">
-        <legend className="text-[14px] font-semibold leading-snug">{t('appearance.widgetsTitle')}</legend>
-        <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('appearance.widgetsHint')}</p>
-        <div className="mt-3 flex flex-col gap-3">
-          <label className="flex cursor-pointer items-start gap-3">
-            <Switch checked={native.widgetsBorderless} disabled={!variantReady} onCheckedChange={(v) => { void persistNative({ widgetsBorderless: v }); }} className="mt-0.5" />
-            <span className="text-[13px] leading-snug">{t('appearance.widgetsBorderless')}<span className="mt-0.5 block text-[11px] text-muted-foreground">{t('appearance.widgetsBorderlessHint')}</span></span>
-          </label>
-          <label className="flex cursor-pointer items-start gap-3">
-            <Switch checked={native.widgetsTransparent} disabled={!variantReady} onCheckedChange={(v) => { void persistNative({ widgetsTransparent: v }); }} className="mt-0.5" />
-            <span className="text-[13px] leading-snug">{t('appearance.widgetsTransparent')}<span className="mt-0.5 block text-[11px] text-muted-foreground">{t('appearance.widgetsTransparentHint')}</span></span>
-          </label>
-        </div>
-      </fieldset>
-      <fieldset className="min-w-0 py-4">
-        <legend className="text-[14px] font-semibold leading-snug">{t('appearance.glassTitle')}</legend>
-        <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('appearance.glassHint')}</p>
-        <div className="mt-3 flex flex-col gap-3">
-          <label className="flex cursor-pointer items-start gap-3">
-            <Switch checked={native.glass} disabled={!variantReady} onCheckedChange={(v) => { void persistNative({ glass: v }); }} className="mt-0.5" />
-            <span className="text-[13px] leading-snug">{t('appearance.glassChrome')}<span className="mt-0.5 block text-[11px] text-muted-foreground">{t('appearance.glassChromeHint')}</span></span>
-          </label>
-          <label className="flex cursor-pointer items-start gap-3">
-            <Switch checked={native.glassBubbles} disabled={!variantReady} onCheckedChange={(v) => { void persistNative({ glassBubbles: v }); }} className="mt-0.5" />
-            <span className="text-[13px] leading-snug">{t('appearance.glassBubbles')}<span className="mt-0.5 block text-[11px] text-muted-foreground">{t('appearance.glassBubblesHint')}</span></span>
-          </label>
-        </div>
-        {/* Where the glass sits: the default each island follows until its menu says otherwise. */}
-        <div role="radiogroup" aria-label={t('appearance.glassScope')} className={cn('mt-4 flex flex-col gap-1', (!native.glass || !variantReady) && 'pointer-events-none opacity-80')}>
-          <span className="text-[13px] leading-snug">{t('appearance.glassScope')}<span className="mt-0.5 block text-[11px] text-muted-foreground">{t('appearance.glassScopeHint')}</span></span>
-          {GLASS_SCOPES.map((scope) => {
-            const checked = native.glassScope === scope;
-            const key = scope === 'island' ? 'Island' : scope === 'widgets' ? 'Widgets' : 'Both';
-            const [label, hint] = [t(`appearance.glassScope${key}`), t(`appearance.glassScope${key}Hint`)];
-            return (
-              <label
-                key={scope}
-                className={cn(
-                  'flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-snug',
-                  checked ? 'bg-foreground/[0.08] text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="appearance-glass-scope"
-                  value={scope}
-                  checked={checked}
-                  disabled={!native.glass || !variantReady}
-                  onChange={() => { void persistNative({ glassScope: scope }); }}
-                  // Drawn rather than native: a disabled native radio greys its
-                  // dot to the row's own grey, and the choice vanished.
-                  className="mt-0.5 size-3.5 shrink-0 cursor-pointer appearance-none rounded-full border-[1.5px] border-muted-foreground/60 bg-transparent transition-colors checked:border-[4px] checked:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
-                />
-                <span className={cn(checked && 'font-medium')}>{label}<span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{hint}</span></span>
-              </label>
-            );
-          })}
-        </div>
-        {/* Hidden until finished (`GLASS_TUNING_ENABLED`): one section with the switches above. */}
+          );
+        })}
+      </ProviderSection>}
+      <ProviderSection title={t('appearance.widgetsTitle')}>
+        <ProviderSettingRow
+          title={t('appearance.widgetsBorderless')}
+          action={<Switch checked={native.widgetsBorderless} disabled={!variantReady} aria-label={t('appearance.widgetsBorderless')} onCheckedChange={(v) => { void persistNative({ widgetsBorderless: v }); }} data-appearance-switch="widgetsBorderless" />}
+        />
+        <ProviderSettingRow
+          title={t('appearance.widgetsTransparent')}
+          action={<Switch checked={native.widgetsTransparent} disabled={!variantReady} aria-label={t('appearance.widgetsTransparent')} onCheckedChange={(v) => { void persistNative({ widgetsTransparent: v }); }} data-appearance-switch="widgetsTransparent" />}
+        />
+      </ProviderSection>
+      <div>
+        <ProviderSection title={t('appearance.glassTitle')}>
+          <ProviderSettingRow
+            title={t('appearance.glassChrome')}
+            action={<Switch checked={native.glass} disabled={!variantReady} aria-label={t('appearance.glassChrome')} onCheckedChange={(v) => { void persistNative({ glass: v }); }} data-appearance-switch="glass" />}
+          />
+          <ProviderSettingRow
+            title={t('appearance.glassBubbles')}
+            action={<Switch checked={native.glassBubbles} disabled={!variantReady} aria-label={t('appearance.glassBubbles')} onCheckedChange={(v) => { void persistNative({ glassBubbles: v }); }} data-appearance-switch="glassBubbles" />}
+          />
+          {/* Where the glass sits: the default each island follows until its menu says otherwise. */}
+          <ProviderSettingRow
+            data-appearance-row="glassScope"
+            title={t('appearance.glassScope')}
+            action={(
+              <SegmentedChoice
+                name="glass-scope"
+                label={t('appearance.glassScope')}
+                options={GLASS_SCOPES.map((id) => ({ id, label: t(`appearance.glassScope${glassScopeKey(id)}`) }))}
+                value={native.glassScope}
+                disabled={!native.glass || !variantReady}
+                onChoose={(scope) => { void persistNative({ glassScope: scope }); }}
+              />
+            )}
+          />
+        </ProviderSection>
+        {/* Hidden until finished (`GLASS_TUNING_ENABLED`). */}
         {GLASS_TUNING_ENABLED && <>
           <GlassTuningSettings
             native={native}
@@ -472,31 +404,30 @@ export function AppearanceSettings(): ReactElement {
           />
           <GlassProfilesSection native={native} onApply={(settings) => resetField(settings)} />
         </>}
-      </fieldset>
       </div>
       <MascotAnimationSetting />
       <DockIconSetting />
       <BackgroundSettings />
-      <RadioList
-        name="appearance-theme"
-        legend={t('appearance.theme')}
-        hint={t('appearance.themeHint')}
-        empty={t('appearance.emptyThemes')}
-        options={themes}
-        value={selectedTheme}
-        disabled={saving}
-        onChoose={(id) => { void choose({ theme: id }); }}
-      />
-      <RadioList
-        name="appearance-layout"
-        legend={t('appearance.layout')}
-        hint={t('appearance.layoutHint')}
-        empty={t('appearance.emptyLayouts')}
-        options={layouts}
-        value={selectedLayout}
-        disabled={saving}
-        onChoose={(id) => { void choose({ layout: id }); }}
-      />
+      <ProviderSection title={t('appearance.themeLayoutTitle')}>
+        <ChoiceRow
+          name="theme"
+          title={t('appearance.theme')}
+          empty={t('appearance.emptyThemes')}
+          options={themes}
+          value={selectedTheme}
+          disabled={saving}
+          onChoose={(id) => { void choose({ theme: id }); }}
+        />
+        <ChoiceRow
+          name="layout"
+          title={t('appearance.layout')}
+          empty={t('appearance.emptyLayouts')}
+          options={layouts}
+          value={selectedLayout}
+          disabled={saving}
+          onChoose={(id) => { void choose({ layout: id }); }}
+        />
+      </ProviderSection>
     </div>
   );
 }

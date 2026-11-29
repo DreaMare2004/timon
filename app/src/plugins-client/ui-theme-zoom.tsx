@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { t } from '@/lib/i18n';
-import { DEFAULT_UI_ZOOM, formatUiZoom, readUiZoom, setUiZoom, stepUiZoom, subscribeUiZoom, type UiZoomDirection, type UiZoomState } from '@/lib/ui-zoom';
+import { DEFAULT_UI_ZOOM, formatUiZoom, readUiZoom, stepUiZoom, subscribeUiZoom, type UiZoomDirection, type UiZoomState } from '@/lib/ui-zoom';
 
 /**
  * "Interface size" (desktop app): how large Timon's text and controls are in
@@ -38,73 +38,36 @@ export function InterfaceSizeSetting(): ReactElement | null {
     setZoom((old) => (old ? { ...old, factor: next } : old));
   };
   const step = (direction: UiZoomDirection) => { void apply(() => stepUiZoom(direction)); };
-  const choose = (value: string) => {
-    const next = Number(value);
-    if (Number.isFinite(next) && next !== factor) void apply(() => setUiZoom(next));
-  };
   const smallest = steps[0] ?? factor;
   const largest = steps[steps.length - 1] ?? factor;
-  // A size the shell holds that is not offered (a newer shell) still shows as the current one.
-  const offered = steps.includes(factor) ? steps : [...steps, factor].sort((a, b) => a - b);
+  const control = (name: UiZoomDirection, label: string, glyph: ReactElement, disabled: boolean) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={label} disabled={saving || disabled} onClick={() => step(name)} data-interface-size={name}>
+          {glyph}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
 
   return (
-    <fieldset className="py-4" data-interface-size-setting="">
-      <legend className="text-sm font-medium">{t('appearance.zoomTitle')}</legend>
-      <p className="mt-1 max-w-[65ch] text-xs leading-relaxed text-muted-foreground">{t('appearance.zoomHint')}</p>
-      <TooltipProvider delayDuration={300}>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={t('appearance.zoomOut')}
-                disabled={saving || factor <= smallest}
-                onClick={() => step('out')}
-                data-interface-size="out"
-              >
-                <Minus aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t('appearance.zoomOut')}</TooltipContent>
-          </Tooltip>
-          <Select value={String(factor)} onValueChange={choose} disabled={saving}>
-            <SelectTrigger className="w-28" aria-label={t('appearance.zoomTitle')} data-interface-size="value">
-              <SelectValue>{formatUiZoom(factor)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {offered.map((option) => <SelectItem key={option} value={String(option)}>{formatUiZoom(option)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={t('appearance.zoomIn')}
-                disabled={saving || factor >= largest}
-                onClick={() => step('in')}
-                data-interface-size="in"
-              >
-                <Plus aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t('appearance.zoomIn')}</TooltipContent>
-          </Tooltip>
-          <Button
-            type="button"
-            variant="ghost"
-            size="default"
-            disabled={saving || factor === DEFAULT_UI_ZOOM}
-            onClick={() => step('reset')}
-            data-interface-size="reset"
-          >
-            {t('appearance.zoomReset')}
-          </Button>
-        </div>
-      </TooltipProvider>
-    </fieldset>
+    <div data-interface-size-setting="">
+      <ProviderSection title={t('appearance.zoomTitle')}>
+        <ProviderSettingRow
+          title={t('appearance.zoomRow')}
+          status={<span className="tabular-nums" data-interface-size="value">{formatUiZoom(factor)}</span>}
+          action={(
+            <TooltipProvider delayDuration={300}>
+              <div className="flex items-center gap-0.5">
+                {control('out', t('appearance.zoomOut'), <Minus aria-hidden="true" />, factor <= smallest)}
+                {control('in', t('appearance.zoomIn'), <Plus aria-hidden="true" />, factor >= largest)}
+                {control('reset', t('appearance.zoomReset'), <RotateCcw aria-hidden="true" />, factor === DEFAULT_UI_ZOOM)}
+              </div>
+            </TooltipProvider>
+          )}
+        />
+      </ProviderSection>
+    </div>
   );
 }

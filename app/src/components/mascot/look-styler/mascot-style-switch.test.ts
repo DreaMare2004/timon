@@ -89,7 +89,7 @@ test('the switch and Settings → Appearance share one preference, 3D by default
   await w.act(settle);
 
   const option = (style: string) => w.document.querySelector<HTMLButtonElement>(`[data-onboarding] [data-mascot-style="${style}"]`)!;
-  const appearance = (style: string) => w.document.querySelector<HTMLInputElement>(`[data-appearance] input[data-mascot-style="${style}"]`)!;
+  const appearance = (style: string) => w.document.querySelector<HTMLButtonElement>(`[data-appearance] [data-choice="mascot-style"] [data-option="${style}"]`)!;
   assert.equal(option('3d').getAttribute('aria-checked'), 'true', '3D by default');
   assert.equal(option('2d').getAttribute('aria-checked'), 'false');
   assert.equal(option('3d').disabled, false);
@@ -99,7 +99,7 @@ test('the switch and Settings → Appearance share one preference, 3D by default
   await w.act(async () => { option('2d').click(); await settle(); });
   assert.equal(mascotStylePref().get(), '2d', 'the shared preference changed');
   assert.equal(option('2d').getAttribute('aria-checked'), 'true');
-  assert.equal(appearance('2d').checked, true, 'Appearance shows the choice made in onboarding');
+  assert.equal(appearance('2d').getAttribute('aria-pressed'), 'true', 'Appearance shows the choice made in onboarding');
   assert.deepEqual(
     w.requests.filter((r) => r.method === 'PUT').map((r) => [r.url, r.body]),
     [['/api/ui/layout?scope=mascot.style', { layout: { style: '2d' } }]],
