@@ -47,26 +47,7 @@
       "requestText": "The Chrome profile “{label}” asks to connect to Timon on this computer.",
       "allow": "Allow",
       "deny": "Refuse",
-      "requestGone": "This request was already decided or has expired.",
-      "title": "All my Chrome profiles",
-      "hint": "Approve a profile that asks to connect, or write a browser rule that installs the extension in every profile of this computer.",
-      "connect": "Connect my profiles ({count})",
-      "connected": "{count} profile(s) opened.",
-      "connectError": "The profiles could not be opened.",
-      "connectedState": "connected",
-      "pairedState": "paired, closed",
-      "notPaired": "not paired",
-      "installTitle": "Install the extension in every profile",
-      "installWarning": "Off by default. This writes an administration rule for the browsers of this whole computer, not only for Timon: it applies to every profile and to every account that uses this browser, until you remove it here.",
-      "noSource": "The extension is not on the Chrome Web Store yet and no update address is configured, so there is nothing a rule could install. Use “Add to this profile” above.",
-      "installOn": "Install everywhere…",
-      "installConfirm": "I understand, write the rule",
-      "cancel": "Cancel",
-      "installOff": "Remove the rule",
-      "installedOn": "The rule is in place.",
-      "installedPending": "The rule is prepared: finish it as described below.",
-      "manual": "Install this configuration profile in System Settings: {path}",
-      "installError": "The rule could not be changed (administrator only)."
+      "requestGone": "This request was already decided or has expired."
     },
     "connect": {
       "title": "Connect Chrome",
@@ -86,7 +67,7 @@
         "waiting": "Waiting for the extension…",
         "retry": "Try again"
       },
-      "waitingHint": "A window opened in that profile. Add the extension there: this row turns to “Connected” by itself.",
+      "waitingHint": "Add the extension in that profile (Chrome asks you to enable it): this row turns to “Connected” by itself.",
       "failedHint": "The extension did not show up in time.",
       "browserProfile": "{name} ({browser})",
       "store": {
@@ -115,13 +96,24 @@
       },
       "advanced": {
         "title": "Advanced",
-        "hint": "Pairing by extension ID or one-time code, paired extensions, and the browser rule for every profile. Most people never need this."
+        "hint": "Pairing by extension ID or one-time code, and the paired extensions to revoke. Most people never need this."
       },
       "card": {
         "title": "Connect Chrome",
         "body": "Let your agents work in your browser. It takes a minute and nothing to type.",
         "action": "Connect Chrome",
         "pending": "A Chrome profile asks to connect. Allow it below."
+      },
+      "everywhere": {
+        "title": "All my profiles at once",
+        "intro": "One click offers the extension to every profile of the Chrome-based browsers on this computer. Chrome will ask you to enable the extension in each profile; each row below turns to “Connected” as you do.",
+        "unavailable": "Available as soon as the extension is published on the Chrome Web Store.",
+        "add": "Add to all my profiles",
+        "placed": "Done: your browsers now offer the extension in every profile.",
+        "waiting": "Waiting for you to enable it in {count} profile(s).",
+        "remove": "Remove from all my profiles",
+        "removeHint": "This stops offering the extension. An extension already installed stays until you remove it from Chrome (chrome://extensions).",
+        "error": "The browsers could not be updated."
       }
     }
   }

@@ -42,7 +42,20 @@ app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
 registerChromeExtensionRoutes(app, { synthesize: null });
 registerAutonomousRoutes(app);
-registerPairingRoutes(app);
+// The external-extension entry goes to an in-memory disk of a fake home, never to the real browsers; the store id is switched per test.
+const everywhereEnv: NodeJS.ProcessEnv = {};
+const everywhereFiles = new Map<string, string>();
+const fakeChrome = { key: 'chrome' as const, name: 'Google Chrome', userDataDir: '/fake/Library/Application Support/Google/Chrome', launcher: 'Google Chrome' };
+registerPairingRoutes(app, {
+  ctx: { platform: 'darwin', home: '/fake', env: everywhereEnv },
+  io: {
+    detected: (b) => b.key === fakeChrome.key,
+    readFile: (path) => everywhereFiles.get(path) ?? null,
+    writeFile: (path, content) => { everywhereFiles.set(path, content); },
+    removeFile: (path) => { everywhereFiles.delete(path); },
+    regGet: async () => null, regSet: async () => {}, regDelete: async () => {},
+  },
+});
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const { port } = server.address() as AddressInfo;
@@ -271,21 +284,43 @@ test('shared settings: only the extension on its token reads and writes them; a 
   assert.equal((await call('PUT', '/api/chrome-extension/agents-settings', { ...ext, body: { settings: { blocked: { '../x': {} } } } })).status, 400);
 });
 
-test('install everywhere and connect profiles: anonymous, agents and extension tokens are refused; nothing is written without confirm', async () => {
+test('add to all my profiles: anonymous, agents and extension tokens are refused; nothing is written without a store id', async () => {
   const { token } = await authorize();
-  for (const [method, path] of [['GET', '/api/chrome-extension/install-everywhere'], ['POST', '/api/chrome-extension/install-everywhere'], ['DELETE', '/api/chrome-extension/install-everywhere'], ['POST', '/api/chrome-extension/connect-profiles']] as const) {
-    assert.equal((await call(method, path, { body: { confirm: true } })).status, 401, `${method} ${path} anonymous`);
-    assert.equal((await call(method, path, { bearer: agentToken, body: { confirm: true } })).status, 403, `${path} agent`);
-    assert.equal((await call(method, path, { bearer: token, origin: EXT_ORIGIN, body: { confirm: true } })).status, 401, `${path} extension token`);
+  for (const [method, path] of [['GET', '/api/chrome-extension/everywhere'], ['POST', '/api/chrome-extension/everywhere'], ['DELETE', '/api/chrome-extension/everywhere'], ['POST', '/api/chrome-extension/connect-profiles']] as const) {
+    assert.equal((await call(method, path, { body: {} })).status, 401, `${method} ${path} anonymous`);
+    assert.equal((await call(method, path, { bearer: agentToken, body: {} })).status, 403, `${path} agent`);
+    assert.equal((await call(method, path, { bearer: token, origin: EXT_ORIGIN, body: {} })).status, 401, `${path} extension token`);
   }
-  const status = await call('GET', '/api/chrome-extension/install-everywhere', { cookie: robin });
+  const status = await call('GET', '/api/chrome-extension/everywhere', { cookie: robin });
   assert.equal(status.status, 200);
-  assert.equal(status.json.enabled, false);
-  assert.equal((await call('POST', '/api/chrome-extension/install-everywhere', { cookie: robin, body: {} })).status, 400, 'no confirm');
-  // Without a source (the extension is not on the Web Store) nothing is written, and the answer names the alternative.
-  const refused = await call('POST', '/api/chrome-extension/install-everywhere', { cookie: robin, body: { confirm: true } });
+  assert.deepEqual(status.json, { available: false, placed: false, browsers: [] });
+  // Without a store id (the extension is not published) nothing is written, and the answer names the alternative.
+  const refused = await call('POST', '/api/chrome-extension/everywhere', { cookie: robin, body: {} });
   assert.equal(refused.status, 409);
   assert.equal(refused.json.code, 'no_extension_source');
+  assert.equal(everywhereFiles.size, 0);
+});
+
+test('add to all my profiles: with a store id the entry is written, shown on the profiles list, and removed again', async () => {
+  auto.resetAutonomous();
+  forgetProfiles();
+  // No profile on this fake machine: nothing is watched in the background once the entry is written.
+  auto.setProfileHost({ list: () => [], find: () => null, open: async () => {} });
+  everywhereEnv.TIMON_CHROME_WEB_STORE_ID = 'abcdefghijklmnopabcdefghijklmnop';
+  try {
+    const on = await call('POST', '/api/chrome-extension/everywhere', { cookie: robin, body: {} });
+    assert.equal(on.status, 200, JSON.stringify(on.json));
+    assert.equal(on.json.placed, true);
+    assert.deepEqual([...everywhereFiles.keys()], ['/fake/Library/Application Support/Google/Chrome/External Extensions/abcdefghijklmnopabcdefghijklmnop.json']);
+    const list = await call('GET', '/api/chrome-extension/profiles', { cookie: robin });
+    assert.equal((list.json.everywhere as { placed: boolean }).placed, true);
+    const off = await call('DELETE', '/api/chrome-extension/everywhere', { cookie: robin });
+    assert.equal(off.json.placed, false);
+    assert.equal(everywhereFiles.size, 0);
+  } finally {
+    delete everywhereEnv.TIMON_CHROME_WEB_STORE_ID;
+    auto.resetAutonomous();
+  }
 });
 
 test('connect profiles opens each unpaired profile on the pairing page', async () => {

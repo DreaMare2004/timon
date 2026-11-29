@@ -47,26 +47,7 @@
       "requestText": "Le profil Chrome « {label} » demande à se connecter à Timon sur cet ordinateur.",
       "allow": "Autoriser",
       "deny": "Refuser",
-      "requestGone": "Cette demande a déjà été traitée ou a expiré.",
-      "title": "Tous mes profils Chrome",
-      "hint": "Timon peut ouvrir chaque profil non connecté sur une page qui appaire l’extension là où elle est installée, et montre comment l’installer sinon. Chaque profil ouvre une fenêtre.",
-      "connect": "Connecter mes profils ({count})",
-      "connected": "{count} profil(s) ouvert(s).",
-      "connectError": "Les profils n’ont pas pu être ouverts.",
-      "connectedState": "connecté",
-      "pairedState": "appairé, fermé",
-      "notPaired": "non appairé",
-      "installTitle": "Installer l’extension dans chaque profil",
-      "installWarning": "Coupé par défaut. Cela écrit une règle d’administration pour les navigateurs de tout cet ordinateur, pas seulement pour Timon : elle s’applique à chaque profil et à chaque compte qui utilise ce navigateur, jusqu’à ce que vous la retiriez ici.",
-      "noSource": "L’extension n’est pas encore sur le Chrome Web Store et aucune adresse de mise à jour n’est configurée : aucune règle ne pourrait l’installer. Utilisez « Connecter mes profils » ci-dessus.",
-      "installOn": "Installer partout…",
-      "installConfirm": "Je comprends, écrire la règle",
-      "cancel": "Annuler",
-      "installOff": "Retirer la règle",
-      "installedOn": "La règle est en place.",
-      "installedPending": "La règle est préparée : terminez-la comme décrit ci-dessous.",
-      "manual": "Installez ce profil de configuration dans Réglages Système : {path}",
-      "installError": "La règle n’a pas pu être modifiée (administrateur uniquement)."
+      "requestGone": "Cette demande a déjà été traitée ou a expiré."
     },
     "connect": {
       "title": "Connecter Chrome",
@@ -86,7 +67,7 @@
         "waiting": "En attente de l’extension…",
         "retry": "Réessayer"
       },
-      "waitingHint": "Une fenêtre s’est ouverte dans ce profil. Ajoutez-y l’extension : cette ligne passe toute seule à « Connecté ».",
+      "waitingHint": "Ajoutez l’extension dans ce profil (Chrome vous demande de l’activer) : cette ligne passe à « Connecté » toute seule.",
       "failedHint": "L’extension n’est pas apparue à temps.",
       "browserProfile": "{name} ({browser})",
       "store": {
@@ -115,13 +96,24 @@
       },
       "advanced": {
         "title": "Avancé",
-        "hint": "Appairage par identifiant d’extension ou code à usage unique, extensions appairées, et règle du navigateur pour tous les profils. La plupart des gens n’en ont jamais besoin."
+        "hint": "Appairage par identifiant d’extension ou code à usage unique, et extensions appairées à révoquer. La plupart des gens n’en ont jamais besoin."
       },
       "card": {
         "title": "Connecter Chrome",
         "body": "Laissez vos agents travailler dans votre navigateur. Une minute, rien à saisir.",
         "action": "Connecter Chrome",
         "pending": "Un profil Chrome demande à se connecter. Autorisez-le ci-dessous."
+      },
+      "everywhere": {
+        "title": "Tous mes profils d’un coup",
+        "intro": "Un clic propose l’extension à chaque profil des navigateurs basés sur Chrome de cet ordinateur. Chrome vous demandera d’activer l’extension dans chaque profil ; chaque ligne ci-dessous passe à « Connecté » au fur et à mesure.",
+        "unavailable": "Disponible dès la publication sur le Chrome Web Store.",
+        "add": "Ajouter à tous mes profils",
+        "placed": "C’est fait : vos navigateurs proposent maintenant l’extension dans chaque profil.",
+        "waiting": "En attente de votre activation dans {count} profil(s).",
+        "remove": "Retirer de tous mes profils",
+        "removeHint": "Cela arrête de proposer l’extension. Une extension déjà installée reste en place tant que vous ne la retirez pas depuis Chrome (chrome://extensions).",
+        "error": "Les navigateurs n’ont pas pu être mis à jour."
       }
     }
   }

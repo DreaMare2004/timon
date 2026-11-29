@@ -3,7 +3,7 @@
 /**
  * Settings › Chrome extension. The first thing is the connect screen: every profile, one action each, one switch for the agents
  * (`connect-chrome.tsx`). Everything older sits under "Advanced", folded: authorize an extension by its id, a one-time code, the
- * paired extensions to revoke, the browser rule. The token is never displayed.
+ * paired extensions to revoke. The token is never displayed.
  */
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { toast } from 'sonner';
@@ -13,7 +13,6 @@ import {
   listExtensionTokens, revokeExtensionToken, type ExtensionToken, type PairingCode,
 } from '@/lib/chrome-extension/pairing';
 import { t } from '@/lib/i18n';
-import { AllProfilesSettings } from './all-profiles';
 import { ConnectChromePanel } from './connect-chrome';
 import { formatDateTime } from '@/lib/intl';
 
@@ -154,7 +153,6 @@ export function ChromeExtensionSettings(): ReactElement {
 
       <TokenList tokens={tokens} failed={listFailed} onRevoke={(id) => void revoke(id)} />
 
-      <AllProfilesSettings />
         </div>
       </details>
     </div>

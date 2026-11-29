@@ -11,14 +11,17 @@ The Timon side panel for Chrome lets you talk to your agents from any page, and 
 
 Open **Settings → Chrome extension** in Timon. A card **Connect Chrome** on the home screen leads there while no profile is connected.
 
-1. **See your profiles.** Timon lists the Chrome profiles it finds on this computer (and Brave, Edge, Chromium, Vivaldi, Arc), each with where it stands: **Connected**, **Extension installed, not connected**, or **Extension not added**.
-2. **Add to this profile.** Each profile has one button. It opens that profile on the page of the Timon extension in the Chrome Web Store; select **Add to Chrome** there. Do the same for each profile you use, one click each.
-3. **Done, with no second click.** As soon as the extension shows up in the profile, Timon connects it by itself and the row turns to **Connected**. You close nothing and paste nothing.
+1. **Add to all my profiles.** Select **Add to all my profiles**. Timon tells your browsers (Chrome, Brave, Chromium, Vivaldi, Arc) that the extension exists; nothing is installed yet and nothing is loaded by hand.
+2. **Enable it in each profile.** Chrome shows a notice in each profile, "New extension added": select **Enable extension**. As soon as you do, Timon connects that profile by itself and its row turns to **Connected**. You close nothing and paste nothing.
+
+Timon lists the profiles it finds on this computer, each with where it stands: **Connected**, **Extension installed, not connected**, or **Extension not added**. To do a single profile instead, use the button on its row, **Add to this profile**: it opens that profile on the page of the Timon extension in the Chrome Web Store, where you select **Add to Chrome**.
+
+**Remove from all my profiles** takes the offer away again (new profiles and later starts no longer get it). An extension already installed stays until you remove it from Chrome (`chrome://extensions`): Timon cannot remove it for you. If you removed the extension from a profile yourself, Chrome does not offer it again there: use **Add to this profile** on that row.
 
 Then, if you want your agents to browse for you, switch on **Let my agents browse on their own**: one switch for every connected profile, after you read and accept once what it means (see [Autonomous agents](#autonomous-agents)). It is off until you do, and an agent can never switch it on itself.
 
 :::note Not on the Chrome Web Store yet
-Until the extension is published, **Add to this profile** opens a help page marked as provisional instead of the store, which is meant for contributors (see below). Once the store listing exists, Timon opens it directly and the notice disappears.
+Until the extension is published, **Add to all my profiles** is greyed out with the mention "Available as soon as the extension is published on the Chrome Web Store", and **Add to this profile** opens a help page marked as provisional, meant for contributors (see below). Once the store listing exists, both work and the notice disappears.
 :::
 
 **If you installed the extension first**, without going through Timon: its panel opens on a welcome screen. It looks for Timon on this computer by itself (the usual local addresses), then **Connect to Timon** asks Timon to connect this profile. A card appears in Timon (the Settings screen above, the home card, or the panel of a profile that is already connected) and nothing happens until you select **Allow**. You never copy a code unless Timon cannot be found, and then only from the folded **Advanced** part.
@@ -31,7 +34,7 @@ This is only needed until the extension is on the Chrome Web Store, or to try yo
 2. Open `chrome://extensions` in the profile, turn on **Developer mode**, select **Load unpacked** and choose that folder.
 3. In **Settings → Chrome extension** the profile turns to **Connected** by itself (the extension has the same ID on every machine, so Timon recognises it). If you loaded it before starting Timon, use the welcome screen of its panel.
 
-Maintainers publish the extension with `extensions/chrome/store/package.mjs` and the guide `extensions/chrome/store/PUBLISHING.md`; the store id is recorded once in `WEB_STORE_EXTENSION_ID`.
+Maintainers publish the extension with `extensions/chrome/store/package.mjs` and the guide `extensions/chrome/store/PUBLISHING.md`; the store id is recorded once in `WEB_STORE_EXTENSION_ID`, and that turns on **Add to all my profiles**.
 
 ### Advanced: an extension ID or a one-time code
 
@@ -39,7 +42,7 @@ Folded under **Advanced** in the same Settings screen, for a browser that Timon 
 
 - **Authorize an extension by its ID.** Enter the ID (32 letters, `a` to `p`; Chrome shows it on `chrome://extensions`), optionally name the pairing, then select **Authorize**. The app sends the token straight to the extension and never displays it. A browser other than Chrome cannot be reached this way.
 - **One-time code**: see [One-time code](#one-time-code).
-- **Paired extensions** and **Install everywhere** are there too (see [Revoke an extension](#revoke-an-extension) and [Install everywhere](#install-everywhere-off-by-default)).
+- **Paired extensions** are there too (see [Revoke an extension](#revoke-an-extension)).
 
 Select the toolbar icon of a connected profile and the side panel opens, with your projects, agents and conversations. Each connected extension has a token of its own, which you can revoke at any time.
 
@@ -274,17 +277,23 @@ The risk is another program on your computer. What it can and cannot do:
 - Another extension of the same browser cannot pair: only Timon's extension ids are served.
 - The page carries no secret in its markup, has no cookie or session, forbids inline scripts, and erases the code from the address bar as soon as it is read.
 
-### Install everywhere (off by default)
+### Add to all my profiles: what Timon writes
 
-In Settings › Chrome extension, "Install everywhere" writes the browsers' own administration rule (`ExtensionInstallForcelist`) so the extension is installed in every profile of this computer. It affects the whole computer, every profile and account that uses the browser, until you remove it in the same place; it needs a confirmation after a warning.
+**Add to all my profiles** uses the browsers' own, official mechanism for an application on your computer to offer a store extension ("external extensions"). It needs no administrator rights and no rule for the whole computer: Timon writes one small entry per browser, in your own user folder, and the browser does the rest, asking you in each profile before anything is installed. It only works for an extension hosted on a store, which is why the button waits for the Chrome Web Store listing.
 
-Why it is limited: Chrome force-installs an extension that is **not on the Chrome Web Store** only on a managed computer (Windows: domain-joined, Windows Pro or Chrome Browser Cloud Management; macOS: managed by an MDM or joined to a domain, which a configuration profile you install yourself does not make; Linux: always, but writing `/etc/opt/chrome/policies/managed` needs root). On a personal Mac or a Windows Home PC Chrome ignores the rule. Timon therefore writes it only when it can name a source: the Chrome Web Store item once it is published, or an update address an administrator sets in `TIMON_CHROME_EXTENSION_UPDATE_URL`. Until then the button says so and **Add to this profile** is the way to go.
-
-| System | What Timon does | You do |
+| System | What Timon writes, for each browser found | Removing it |
 |---|---|---|
-| Windows | Writes the value under `HKCU\Software\Policies\<browser>\ExtensionInstallForcelist`, in the first free slot, for Chrome, Edge, Brave and Chromium. Removing deletes only that value. | Nothing (no administrator needed). |
-| macOS | Writes a configuration profile (`timon-chrome-extension.mobileconfig`) in the Timon folder and opens it. | Install it in System Settings. Remove it there (Privacy & Security › Profiles). |
-| Linux | Cannot write root-owned files: it shows the exact `sudo` commands. | Run them. Removing shows the matching `sudo rm`. |
+| macOS | A file named after the extension id, `<id>.json`, in the browser's `External Extensions` folder, for example `~/Library/Application Support/Google/Chrome/External Extensions/`. | Deletes that file. |
+| Linux | The same file in `~/.config/google-chrome/External Extensions/` (and the equivalent folder of Chromium, Brave, Vivaldi). | Deletes that file. |
+| Windows | The value `update_url` under `HKCU\Software\Google\Chrome\Extensions\<id>` (and the equivalent key of Chromium and Brave). | Deletes that key. |
+
+Limits, stated plainly:
+
+- **Microsoft Edge** has its own store, with its own extension id. Timon offers the extension to Edge only once it is also listed there; until then **Add to this profile** is the way for Edge profiles.
+- **Vivaldi and Arc** are Chromium-based and are given the same entry, but the browser vendors do not document that they honour it. If a profile does not show the notice, use **Add to this profile** on its row.
+- **On Windows**, Chromium, Chrome and Brave are covered; the other browsers are not.
+- Chrome shows the notice at its next start or within a few minutes, and only in profiles that exist. A profile you create later gets the offer too, as long as the entry is there.
+- On Linux, Chrome may install the extension without a notice.
 
 ## Move from "Timon in Chrome"
 
