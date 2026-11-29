@@ -80,7 +80,9 @@ The install sheet of an unsigned package, or of a bundle that brings one, follow
 - **Developer mode off**: the sheet says the plugin can be installed but will not load, and offers **Turn on developer mode** right there (unless your licence includes a fixed plugin composition) or **Open developer mode settings**.
 - **Developer mode on**: the sheet shows **Unsigned — loads in developer mode**.
 
-Either way, clicking **Install** first asks you to confirm: the package is not signed, its publisher is not verified, and its code will run inside the Timon daemon, at once or as soon as developer mode is on. **Install anyway** goes on; **Cancel** installs nothing.
+A pure team pack, which brings only a team of agents and no code, is the exception: unsigned, it installs and loads with developer mode off, and its sheet shows **Unsigned** with a warning to read its texts first ([Team pack](../plugins/team.md#what-an-unsigned-pack-does)).
+
+For any other unsigned package, clicking **Install** first asks you to confirm: the package is not signed, its publisher is not verified, and its code will run inside the Timon daemon, at once or as soon as developer mode is on. **Install anyway** goes on; **Cancel** installs nothing.
 
 ## Plugins found in the plugins folder
 

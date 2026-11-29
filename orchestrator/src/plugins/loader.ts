@@ -625,11 +625,12 @@ export class PluginLoader {
 
       // Admission check BEFORE importing the host half. Developer mode bypasses
       // only a missing SIGNATURE: a present but invalid signature is tampering
-      // and remains rejected.
+      // and remains rejected. A pure team pack needs no developer mode: it is
+      // data only, and every text it holds is shown before anything is written.
       const unsignedAllowed = admission.ok === false
         && admission.code === 'unsigned'
         && admission.message === 'SIGNATURE absent'
-        && (this.opts.allowUnsigned?.() ?? false);
+        && (isPureTeamPack(d.manifest) || (this.opts.allowUnsigned?.() ?? false));
       if (!trusted && !admission.ok && !unsignedAllowed) {
         await this.unmount(id);
         records.push({ ...base, state: 'skipped', reason: `skipped:${admission.code}`, error: untrusted + admission.message });

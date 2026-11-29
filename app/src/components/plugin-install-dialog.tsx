@@ -138,8 +138,8 @@ export function PluginInstallDialog({
   const team = preview.team ?? null;
   const pureTeam = isPureTeam(preview.kind);
   const summary = signatureSummary(preview.signature, unsignedLoads);
-  // A pure team pack that will load is simply unsigned: "loads in developer mode" speaks of code it has none of.
-  const signature = pureTeam && summary.tone === 'warn' && (unsignedLoads ?? rootLoads)
+  // A pure team pack that will load is simply unsigned: it needs no developer mode, having no code.
+  const signature = pureTeam && rootLoads
     ? { tone: summary.tone, text: t('pluginsPage.team.unsigned') }
     : summary;
   const unsignedWillLoad = unsignedCode && (unsignedLoads ?? rootLoads);

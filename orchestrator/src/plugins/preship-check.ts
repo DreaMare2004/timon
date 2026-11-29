@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { getHost } from '../host/index.js';
 import type { ExecResult } from '../host/types.js';
-import { dictationModelsProblem, hasHostHalf, teamDocumentProblem } from './loader.js';
+import { dictationModelsProblem, hasHostHalf, isPureTeamPack, teamDocumentProblem } from './loader.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, nodeRangeSatisfied, type NodeRuntimeFacts } from './node-engine.js';
 import { dictationEgressLines, manifestField, readManifest, SENSITIVE_PLUGIN_PERMISSIONS, type PluginManifest } from './manifest.js';
 import { PLUGIN_PUBLIC_KEYS, type PluginPublicKey } from './pubkey.js';
@@ -266,7 +266,9 @@ export async function checkPluginFolder(dirArg: string, opts: CheckOptions = {})
   if (!verdict.ok) {
     if (!hasSignature) {
       signature = 'unsigned';
-      add('warn', 'unsigned', 'package.json', 0, 'the package is not signed: it only loads where developer mode is open (signing goes through the distributor)');
+      add('warn', 'unsigned', 'package.json', 0, manifest && isPureTeamPack(manifest)
+        ? 'the team pack is not signed: it loads with an Unsigned badge and warning (signing goes through the distributor)'
+        : 'the package is not signed: it only loads where developer mode is open (signing goes through the distributor)');
     } else {
       signature = 'invalid';
       add('error', 'signature', 'SIGNATURE', 0, `the signature does not match this package (${verdict.message}); the recipient's Timon refuses it`);

@@ -4828,9 +4828,14 @@ async function cmdPlugin(argv) {
       // saying "loads within the second" when admission will reject it sends
       // the user looking for the bug everywhere except where it is.
       const { config } = await loadDist('config/load');
-      const { unsignedPluginsAllowed } = await loadDist('plugins/pubkey');
+      const { unsignedPluginsAllowed, unsignedTeamPackLoads } = await loadDist('plugins/pubkey');
       const devMode = config().developer.unsignedPlugins;
-      const admitted = result.signature.ok || unsignedPluginsAllowed(devMode);
+      // A pure team pack (data only) with no SIGNATURE needs no developer mode;
+      // the guard covers a `dist/` built before that rule.
+      const kinds = result.manifest.kind;
+      const pureTeam = kinds.length === 1 && kinds[0] === 'team'
+        && result.signature.message === 'SIGNATURE absent' && typeof unsignedTeamPackLoads === 'function';
+      const admitted = result.signature.ok || (pureTeam ? unsignedTeamPackLoads() : unsignedPluginsAllowed(devMode));
       // The two reasons an unsigned package stays unloaded need two different
       // gestures. Ask the gate itself whether `true` would admit it: if not,
       // the licence or the lock refuses it, and switching developer mode on

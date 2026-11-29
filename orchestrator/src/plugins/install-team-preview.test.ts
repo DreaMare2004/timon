@@ -47,7 +47,7 @@ function pack(document: unknown, opts: { page?: boolean } = {}): string {
   return dir;
 }
 
-function sheet(): InstanceType<typeof PluginInstallSources> {
+function sheet(unsignedLoads = true): InstanceType<typeof PluginInstallSources> {
   const n = ++serial;
   const config = join(WORK, `config-${n}.json`);
   writeFileSync(config, '{}');
@@ -55,7 +55,7 @@ function sheet(): InstanceType<typeof PluginInstallSources> {
     pluginsRoot: join(WORK, `plugins-${n}`),
     stagingRoot: join(WORK, `staging-${n}`),
     forbiddenRoots: [join(WORK, 'forbidden')],
-    unsignedLoads: () => true,
+    unsignedLoads: () => unsignedLoads,
     configFile: config,
     install: { config, builtins: [] },
   });
@@ -89,6 +89,11 @@ test('a team pack combined with a page: the team and the permissions of the page
   assert.deepEqual(preview.kind, ['team', 'page']);
   assert.deepEqual(preview.permissions, ['agents:read']);
   assert.deepEqual(preview.team, EXPECTED_TEAM);
+});
+
+test('developer mode off: an unsigned pure team pack loads, a team pack with a page does not', () => {
+  assert.deepEqual(sheet(false).stagePath(pack(DOCUMENT)).signature, { state: 'unsigned', loads: true });
+  assert.deepEqual(sheet(false).stagePath(pack(DOCUMENT, { page: true })).signature, { state: 'unsigned', loads: false });
 });
 
 test('a team pack whose document is refused: no install button, the path of the problem, no team', () => {

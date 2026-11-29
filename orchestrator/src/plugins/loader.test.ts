@@ -561,6 +561,43 @@ test('a pure team pack is mounted as data, with no host entry to import', () => 
   }
 });
 
+test('outside developer mode an unsigned pure team pack loads; team with code does not; an altered signature never does', async () => {
+  const d = await daemon();
+  const root = mkdtempSync(join(tmpdir(), 'timon-plugins-team-unsigned-'));
+  const dir = join(root, 'node_modules', '@acme', 'team-writing');
+  const write = (timon: Record<string, unknown>) => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({
+      name: '@acme/team-writing',
+      version: '1.0.0',
+      timon: { id: 'team-writing', apiVersion: 21, kind: 'team', team: { manifest: 'team.json' }, permissions: [], ...timon },
+    }));
+  };
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'timon-plugins', private: true, dependencies: { '@acme/team-writing': 'file:x' } }));
+  writeFileSync(join(dir, 'team.json'), JSON.stringify(TEAM_DOCUMENT));
+  writeFileSync(join(dir, 'client.js'), 'export default {};\n');
+  const key = ephemeralKey();
+  const loader = new PluginLoader(d.ctx, { dir: root, host: daemonHost(d.ctx), publicKeys: key.accepted, allowUnsigned: () => false });
+  try {
+    write({});
+    let [record] = await loader.update();
+    assert.equal(record?.state, 'active', record?.error ?? '');
+    assert.equal(record?.signed, false, 'still reported unsigned');
+
+    write({ kind: ['team', 'page'], route: '/writing', client: { entry: 'client.js', slots: ['page'] }, permissions: ['agents:read'] });
+    [record] = await loader.update();
+    assert.equal(record?.reason, 'skipped:unsigned');
+
+    write({});
+    signFixture(dir, key.privateKey);
+    writeFileSync(join(dir, 'team.json'), JSON.stringify({ ...TEAM_DOCUMENT, agents: [{ ...TEAM_DOCUMENT.agents[0], displayName: 'Altered' }] }));
+    [record] = await loader.update();
+    assert.equal(record?.reason, 'skipped:tampered');
+  } finally {
+    await loader.dispose(); await d.close(); rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a team pack whose document is refused is not admitted, the problem named by its path', () => {
   const root = mkdtempSync(join(tmpdir(), 'timon-plugins-team-doc-'));
   try {

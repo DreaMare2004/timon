@@ -857,7 +857,8 @@ time: migrations run when the plugin starts, in your code. Make them safe:
   loads only where the user switched developer mode on
   (\`developer.unsignedPlugins: true\`, on Free as on a paid licence, see
   \`testing\`); a licence with a fixed plugin composition refuses it even then.
-  Report that to the user as it is; do not try to get around it.
+  A pure team pack (kind \`team\` alone, data only) is the exception: unsigned,
+  it loads without developer mode, under an Unsigned badge. Report that to the user as it is; do not try to get around it.
 - Never put a secret in the plugin's files; use the \`secrets\` page.
 
 ## Pre-ship check — run it before sharing, report the output

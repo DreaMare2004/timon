@@ -48,11 +48,11 @@ import { resolveBuiltins } from './builtin.js';
 import { resolveCoverFile } from './covers.js';
 import { checkProviderBinaries, ExecGrantError, grantProviderBinaries, providerBinaryRequests, removeAllowEntries, type ProviderBinaryRequest } from './exec-grants.js';
 import { addPlugin, PluginEngineError, type AddResult, type InstallOptions } from './install.js';
-import { dictationModelsProblem, discoverPlugins, hasHostHalf, installedPackages, readTeamDocument, teamDocumentProblem } from './loader.js';
+import { dictationModelsProblem, discoverPlugins, hasHostHalf, installedPackages, isPureTeamPack, readTeamDocument, teamDocumentProblem } from './loader.js';
 import type { TeamDocument } from './team-document.js';
 import { currentNodeRuntime, nodeEngineProblem } from './node-engine.js';
 import { dictationEgressLines, readManifest, type PluginDictationEngineDecl, type PluginManifest } from './manifest.js';
-import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, type PluginPublicKey } from './pubkey.js';
+import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, unsignedTeamPackLoads, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory } from './signature.js';
 import {
   applyVaultGrants, planChildVaultGrants, planVaultGrants, pluginVaultRequests, rollbackVaultGrants, vaultRequestsKey, VaultGrantError,
@@ -100,6 +100,8 @@ export type BundleChildPreview = {
   version: string | null;
   label: string | null;
   state: 'install' | 'kept' | 'unreadable' | 'unresolved';
+  /** The child's kinds, empty unless `install`: the sheet needs them to tell a pure team pack (data) from code. */
+  kind: string[];
   permissions: string[];
   /** `null` unless `install`. */
   signature: SignatureVerdict | null;
@@ -600,14 +602,14 @@ export class PluginInstallSources {
       provided.set(res.manifest.id, { pkg: name, dir, json, version: typeof json?.version === 'string' ? json.version : '0.0.0', manifest: res.manifest });
     }
     const installed = this.installedIndex().ids;
-    const empty = { pkg: null, version: null, label: null, permissions: [], signature: null, vault: null, provider: null, dictation: null, replaces: null, engineError: null };
+    const empty = { pkg: null, version: null, label: null, kind: [], permissions: [], signature: null, vault: null, provider: null, dictation: null, replaces: null, engineError: null };
     const runtime = this.opts.install?.runtime ?? currentNodeRuntime();
     return [...new Set(bundle.contains)].map((id): ChildRead => {
       if (id === bundle.id) return { preview: { ...empty, id, state: 'unresolved' }, manifest: null, takenOver: false };
       if (installed.has(id)) return { preview: { ...empty, id, state: 'kept' }, manifest: null, takenOver: false };
       const child = provided.get(id);
       if (!child) return { preview: { ...empty, id, state: unread ? 'unreadable' : 'unresolved' }, manifest: null, takenOver: false };
-      const signature = this.signatureOf(child.dir);
+      const signature = this.signatureOf(child.dir, child.manifest);
       // The loader's rule, as for the package itself: only a host half runs on the daemon's Node.
       const engineError = hasHostHalf(child.dir, child.json, child.manifest)
         ? nodeEngineProblem(child.json, id, runtime)
@@ -624,6 +626,7 @@ export class PluginInstallSources {
           version: child.version,
           label: child.manifest.label ?? null,
           state: 'install',
+          kind: [...child.manifest.kind],
           permissions: [...child.manifest.permissions],
           signature,
           vault: loads ? pluginVaultRequests(child.manifest, { takenOver }) : null,
@@ -655,10 +658,13 @@ export class PluginInstallSources {
     return realFolderWithin(join(source.dir, 'node_modules', name), source.dir);
   }
 
-  private signatureOf(dir: string): SignatureVerdict {
+  private signatureOf(dir: string, manifest: PluginManifest | null = null): SignatureVerdict {
     const verdict = verifyPluginDirectory(dir, this.keys);
     if (verdict.ok) return { state: 'signed', keyId: verdict.signature.keyId };
-    return verdict.code === 'tampered' ? { state: 'tampered' } : { state: 'unsigned', loads: this.unsignedLoads() };
+    if (verdict.code === 'tampered') return { state: 'tampered' };
+    // The loader's rule: a pure team pack with no SIGNATURE at all does not wait for developer mode.
+    const pureTeam = manifest !== null && isPureTeamPack(manifest) && verdict.message === 'SIGNATURE absent';
+    return { state: 'unsigned', loads: pureTeam ? unsignedTeamPackLoads() : this.unsignedLoads() };
   }
 
   /** Checks a child's consent against what the staged package says now; writes nothing. */
@@ -933,7 +939,7 @@ export class PluginInstallSources {
     const team = res.ok && !modelsProblem ? readTeamDocument(dir, res.manifest) : null;
     const packageProblem = modelsProblem ?? team?.problem ?? null;
     const manifest: PluginManifest | null = res.ok && !packageProblem ? res.manifest : null;
-    const signature = this.signatureOf(dir);
+    const signature = this.signatureOf(dir, manifest);
     const installed = this.installedVersion(pkg, manifest?.id ?? null);
     // The daemon's own Node is this process's: it is the one that will import the host half.
     const engineError = manifest && hasHostHalf(dir, json, manifest)

@@ -112,12 +112,14 @@ timon plugin sign ./team-writing
 
 ### What an unsigned pack does
 
-An unsigned team pack is treated like any unsigned plugin:
+A **pure** pack (`kind` is `team` alone) is data only, so unsigned it does not wait for developer mode:
 
-- it installs, and its install sheet says it is **Unsigned**: its author is not verified, it holds no code, and its texts should be read before it is installed;
-- it **loads only in developer mode** (`developer.unsignedPlugins`, or **Settings › Plugins › Developer mode**, see [Testing](testing.md)). Not loaded, it is not active, and the assistant cannot read its team;
-- a licence with a fixed plugin composition refuses it even in developer mode;
+- it installs and loads with developer mode off. Its install sheet says it is **Unsigned**, with a warning: its author is not verified, it holds no code, and its texts should be read before it is installed. The sheet asks no extra confirmation and shows no developer-mode block;
+- what it creates stays under your control: the assistant shows every text before anything is written, MCP servers and routines are created switched off, and its agents start in the default permission mode;
+- a licence with a fixed plugin composition still refuses it;
 - a pack whose files no longer match its `SIGNATURE` is altered, and always refused.
+
+A pack that combines `team` with another kind (a page, for instance) ships code: unsigned, it is treated like any unsigned plugin and **loads only in developer mode** (`developer.unsignedPlugins`, or **Settings › Plugins › Developer mode**, see [Testing](testing.md)). Not loaded, it is not active, and the assistant cannot read its team.
 
 A pure pack ships no code, but its texts are what its agents will read: signing is what tells the person who wrote them.
 

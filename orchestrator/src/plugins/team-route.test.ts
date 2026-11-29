@@ -34,15 +34,19 @@ const DOCUMENT = `${JSON.stringify({
   agents: [{ key: 'editor', displayName: 'Editor', sourceRef: 'editor' }],
 }, null, 2)}\n`;
 
+/** Pure by default; a combined pack adds a page and its client half. */
+let packTimon: Record<string, unknown> = { kind: 'team' };
+
 function writePack(root: string): void {
   const dir = join(root, 'node_modules', '@acme', 'team-writing');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
     name: '@acme/team-writing',
     version: '1.0.0',
-    timon: { id: PACK_ID, apiVersion: 21, kind: 'team', label: 'Writing team', author: 'Acme', permissions: [], team: { manifest: 'team.json' } },
+    timon: { id: PACK_ID, apiVersion: 21, label: 'Writing team', author: 'Acme', permissions: [], team: { manifest: 'team.json' }, ...packTimon },
   }));
   writeFileSync(join(dir, 'team.json'), DOCUMENT);
+  writeFileSync(join(dir, 'client.js'), 'export default {};\n');
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'timon-plugins', private: true, dependencies: { '@acme/team-writing': 'file:pack' } }));
 }
 
@@ -140,9 +144,14 @@ test('-/team: a pack the account does not see, an unknown id, a disabled pack: 4
   });
 });
 
-test('-/team: an unsigned pack outside developer mode is not loaded, and its team cannot be read (docs: plugins/team.md)', async () => {
+test('-/team: outside developer mode an unsigned pure pack loads and its team is read; a pack with code is not loaded (docs: plugins/team.md)', async () => {
   unsignedLoads = false;
   try {
+    await withDaemon({}, async (get) => {
+      const ada = account(['agents:manage', `plugin:${PACK_ID}`]);
+      assert.equal((await get({ 'x-test-user': ada })).status, 200);
+    });
+    packTimon = { kind: ['team', 'page'], route: '/writing', client: { entry: 'client.js', slots: ['page'] }, permissions: ['agents:read'] };
     await withDaemon({}, async (get) => {
       const ada = account(['agents:manage', `plugin:${PACK_ID}`]);
       const res = await get({ 'x-test-user': ada });
@@ -151,5 +160,6 @@ test('-/team: an unsigned pack outside developer mode is not loaded, and its tea
     });
   } finally {
     unsignedLoads = true;
+    packTimon = { kind: 'team' };
   }
 });

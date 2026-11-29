@@ -194,6 +194,8 @@ export type BundleChildPreview = {
   version: string | null;
   label: string | null;
   state: 'install' | 'kept' | 'unreadable' | 'unresolved';
+  /** The child's kinds, to tell a pure team pack from code. Absent from older daemons. */
+  kind?: string[];
   permissions: string[];
   signature: InstallSignature | null;
   vault: PluginVault | null;

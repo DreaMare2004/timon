@@ -106,7 +106,7 @@ When you turn a team pack on for the first time, its assistant opens on the **Ag
 2. **Agents**: rename each agent, change its role (the pack proposes one), leave an agent or one of its parts out. One box brings or leaves every agent's memories; it starts as **Settings › Agent import › Import memories by default** says. MCP servers and routines are created **switched off**.
 3. **Done**: how many agents were installed, and what is left to do: the secrets to add to the vault, the MCP servers and routines to turn on in each agent once you have read them. **Show the team** opens the Agents page on the team's project.
 
-Turning the pack on again installs nothing and opens nothing. An unsigned pack loads only in [developer mode](plugins-gallery.md#developer-mode-load-unsigned-plugins): until then its assistant cannot open. To write a pack of your own, see [Team pack](../plugins/team.md).
+Turning the pack on again installs nothing and opens nothing. An unsigned pack that holds only its team loads without developer mode, under an **Unsigned** badge; one that also brings code (a page, for instance) loads only in [developer mode](plugins-gallery.md#developer-mode-load-unsigned-plugins), and until then its assistant cannot open. To write a pack of your own, see [Team pack](../plugins/team.md).
 
 ### Install it in another project
 
