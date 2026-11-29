@@ -469,32 +469,6 @@ function seriesPilotOf(
 }
 
 /**
- * May the series pilot receive `msg`, addressed to `agent`?
- *
- * Its own agent's messages, always. Case-insensitive comparison: the same agent
- * exists in the database under two spellings (`Nimbus.main` created by hand,
- * `nimbus.main` derived from the project slug). A strict equality then declared
- * the series "has no pilot of this agent" and the return went off to found a
- * fresh wake mission, which stole the helm from the chat in progress (incident
- * 2026-08-22).
- *
- * Another agent's messages, only when they are WORK RETURNS of the series. The
- * series is derived from the task of `from_mission`, so its pilot is by
- * construction the one legitimate reader of what that task produced; the
- * agent the return was addressed to is a guess frozen at dispatch, and it can
- * be wrong — a project-less agent (`TIMON.librarian`) used to resolve to
- * `_main` while the series was piloted by `timon.main`. Dropping the pilot on
- * that mismatch spawned a wake mission that adopted the series, and the next
- * return, addressed to the other agent, did the same in reverse: 14 wake
- * missions alternating between the two (2026-10-01).
- *
- * What stays out: a request or a free message an agent sends to another agent
- * from a task mission is meant for THAT agent, not for whoever pilots the
- * series — it is never redirected. Two orchestrators running side by side are
- * unaffected: each series names its own pilot. And the owner must match, as on
- * the `to_mission` path, so a return never crosses users.
- */
-/**
  * The series a work return belongs to: the one of its source task mission
  * (`seriesPilotOf`), else, for a recap the wake-loop wrote, the one of the task
  * its payload names.
@@ -529,6 +503,32 @@ function workSeriesOf(
   };
 }
 
+/**
+ * May the series pilot receive `msg`, addressed to `agent`?
+ *
+ * Its own agent's messages, always. Case-insensitive comparison: the same agent
+ * exists in the database under two spellings (`Nimbus.main` created by hand,
+ * `nimbus.main` derived from the project slug). A strict equality then declared
+ * the series "has no pilot of this agent" and the return went off to found a
+ * fresh wake mission, which stole the helm from the chat in progress (incident
+ * 2026-08-22).
+ *
+ * Another agent's messages, only when they are WORK RETURNS of the series. The
+ * series is derived from the task of `from_mission`, so its pilot is by
+ * construction the one legitimate reader of what that task produced; the
+ * agent the return was addressed to is a guess frozen at dispatch, and it can
+ * be wrong — a project-less agent (`TIMON.librarian`) used to resolve to
+ * `_main` while the series was piloted by `timon.main`. Dropping the pilot on
+ * that mismatch spawned a wake mission that adopted the series, and the next
+ * return, addressed to the other agent, did the same in reverse: 14 wake
+ * missions alternating between the two (2026-10-01).
+ *
+ * What stays out: a request or a free message an agent sends to another agent
+ * from a task mission is meant for THAT agent, not for whoever pilots the
+ * series — it is never redirected. Two orchestrators running side by side are
+ * unaffected: each series names its own pilot. And the owner must match, as on
+ * the `to_mission` path, so a return never crosses users.
+ */
 function pilotServes(msg: AgentMessageRow, agent: string, pilot: MissionRow): boolean {
   if (sameAgent(pilot.agent_name, agent)) return true;
   return isWorkReturn(msg) && pilot.owner_user_id === msg.owner_user_id;
