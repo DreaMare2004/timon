@@ -1,23 +1,21 @@
 /**
  * Verification of the signed notice feed, `timon-notices.json`
- * (docs/AUTO-UPDATE.md §10): announcements the website publishes without a
- * release, contract v1 shared with it.
+ * (docs/AUTO-UPDATE.md §10): announcements published without a release,
+ * contract v1 shared with the website, which relays the feed.
  *
- * The format is owned by `scripts/notices-feed.mjs`, the reference verifier
- * and composer. That file cannot be imported here (the daemon compiles `src/`
- * alone); this is its verifying half in TypeScript, the payload schema
- * mirrored in zod, and `notices-feed.test.ts` runs both on the same envelopes
- * so they cannot drift apart.
+ * The format is owned by `scripts/notices-feed.mjs`, which composes and signs
+ * it on the release machine. That file cannot be imported here (the daemon
+ * compiles `src/` alone); this is its verifying half in TypeScript, the payload
+ * schema mirrored in zod, and `notices-feed.test.ts` runs both on the same
+ * envelopes so they cannot drift apart.
  *
- * The envelope is the one of `releases.json` (manifest.ts) under a signature
- * domain of its own, checked against the announcement keyring
- * (`notices-keyring.ts`), never the release one: the feed's key is not the
- * release key, and neither can sign for the other. Depends on `node:crypto`
- * and zod only: no file, no network.
+ * Same key and envelope as `releases.json` (manifest.ts), under a signature
+ * domain of its own: a manifest signature is never accepted as a feed, nor
+ * the reverse. Depends on `node:crypto` and zod only: no file, no network.
  */
 import { verify } from 'node:crypto';
 import { z } from 'zod';
-import { CLOCK_SKEW_MS, compareVersions, isVersion, type ReleaseChannel } from './manifest.js';
+import { CLOCK_SKEW_MS, compareVersions, isVersion, type ReleaseChannel, type ReleasePublicKey } from './manifest.js';
 
 export const NOTICES_SCHEMA = 1;
 export const NOTICES_SIGNATURE_DOMAIN = 'timon-notices-v1\0';
@@ -34,11 +32,6 @@ export const NOTICES_VALID_DAYS_MAX = 365;
 export const NOTICE_ICONS = ['github', 'discord', 'timon', 'x', 'youtube'] as const;
 /** The languages a localized text may name: the locales of the app (`app/src/locales/<tag>/meta.json`). */
 export const NOTICE_LOCALES: readonly string[] = ['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'zh-CN'];
-/** `notices-` and 16 hex characters of the sha256 of the key's SPKI DER: never a release key's id. */
-export const NOTICES_KEY_ID = /^notices-[0-9a-f]{16}$/;
-
-/** An announcement key. The prefix in the type keeps a release keyring from being handed over by mistake. */
-export type NoticesPublicKey = { keyId: `notices-${string}`; publicKey: string; expiresAt?: string };
 
 const DAY_MS = 86_400_000;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
@@ -155,12 +148,11 @@ export type VerifyNoticesOptions = {
 };
 
 /**
- * The payload of a verified feed. A `keyId` that is not an announcement key's
- * is refused before the keyring is searched; the signature is checked BEFORE
- * the payload is parsed; every failure throws, and the caller shows no notice of it. No
+ * The payload of a verified feed. The signature is checked BEFORE the payload
+ * is parsed; every failure throws, and the caller shows no notice of it. No
  * `allowExpired`: the daemon never reads an expired feed.
  */
-export function verifyNoticesFeed(input: string | Buffer | unknown, keyring: readonly NoticesPublicKey[], options: VerifyNoticesOptions = {}): NoticesPayload {
+export function verifyNoticesFeed(input: string | Buffer | unknown, keyring: readonly ReleasePublicKey[], options: VerifyNoticesOptions = {}): NoticesPayload {
   const now = options.now ?? new Date();
   let envelope: unknown = input;
   if (typeof input === 'string' || Buffer.isBuffer(input)) {
@@ -170,7 +162,6 @@ export function verifyNoticesFeed(input: string | Buffer | unknown, keyring: rea
   const parsed = Envelope.safeParse(envelope);
   if (!parsed.success) return fail('envelope must be exactly { keyId, payload, sig }');
   const { keyId } = parsed.data;
-  if (!NOTICES_KEY_ID.test(keyId)) fail(`keyId ${JSON.stringify(keyId).slice(0, 80)} is not an announcement key`);
   const key = keyring.find((entry) => entry.keyId === keyId);
   if (!key) return fail(`unknown keyId ${JSON.stringify(keyId).slice(0, 80)}`);
   if (key.expiresAt && Date.parse(key.expiresAt) <= now.getTime()) fail(`key ${key.keyId} has expired`);

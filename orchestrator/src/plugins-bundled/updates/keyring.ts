@@ -14,7 +14,7 @@ import { pemFromJwkX } from '../../license/pubkey.js';
 import { assertTestRunner } from '../../license/test-runner.js';
 import type { ReleasePublicKey } from './manifest.js';
 
-export function frozenKeyring<K extends ReleasePublicKey>(keys: readonly K[]): readonly K[] {
+function frozenKeyring(keys: readonly ReleasePublicKey[]): readonly ReleasePublicKey[] {
   return Object.freeze(keys.map((key) => Object.freeze({ ...key })));
 }
 
