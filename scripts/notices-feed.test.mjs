@@ -3,17 +3,16 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import {
   NOTICES_ENVELOPE_MAX, NOTICES_MAX, NOTICE_ICONS, NOTICE_LOCALES, NOTICES_SIGNATURE_DOMAIN, NOTICE_BODY_MAX, activeNotices,
-  composeNoticesPayload, noticesKeyIdFor, noticesKeyPair, signNoticesPayload, validateNoticesPayload, verifyNoticesFeed,
+  composeNoticesPayload, signNoticesPayload, validateNoticesPayload, verifyNoticesFeed,
 } from './notices-feed.mjs';
-import { RELEASES_SIGNATURE_DOMAIN, composeReleasesPayload, releaseKeyPair, signReleasesPayload, verifyReleaseManifest } from './release-manifest.mjs';
+import { RELEASES_SIGNATURE_DOMAIN, composeReleasesPayload, keyIdFor, releaseKeyPair, signReleasesPayload, verifyReleaseManifest } from './release-manifest.mjs';
 
 // Throwaway pairs per run: no test ever touches a real key.
 function pems() {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   return [privateKey.export({ type: 'pkcs8', format: 'pem' }), publicKey.export({ type: 'spki', format: 'pem' })];
 }
-const pair = () => noticesKeyPair(...pems());
-const releasePair = () => releaseKeyPair(...pems());
+const pair = () => releaseKeyPair(...pems());
 const now = new Date('2026-11-16T09:00:00.000Z');
 const later = (ms) => new Date(now.getTime() + ms);
 const DAY = 86_400_000;
@@ -64,21 +63,20 @@ test('a tampered payload is refused before it is read', () => {
   assert.throws(() => verifyNoticesFeed({ ...envelope, payload: Buffer.from('{not json').toString('base64') }, keyringOf(key), { now }), /invalid signature/);
 });
 
-test('the keyId is notices- and 16 hex of the sha256 of the SPKI DER', () => {
+test('the feed is signed with the release key, under the keyId the apps pin', () => {
   const key = pair();
-  assert.match(key.keyId, /^notices-[0-9a-f]{16}$/);
-  assert.equal(noticesKeyIdFor(key.publicKey), key.keyId);
-  // The contract's own example: the key the website holds.
-  const site = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA+0hQXojwyMROMXM0vhwmPAwI40OwBdFu7dYlg2jv9Wc=\n-----END PUBLIC KEY-----\n';
-  assert.equal(noticesKeyIdFor(site), 'notices-ab810f280f7e027b');
+  assert.equal(keyIdFor(key.publicKey), key.keyId);
+  assert.match(key.keyId, /^release-[0-9a-f]{16}$/);
+  const payload = composeNoticesPayload({ notices: [notice()], now });
+  assert.deepEqual(verifyNoticesFeed(signNoticesPayload(payload, key), keyringOf(key), { now }), payload);
+  assert.throws(() => signNoticesPayload(payload, { ...key, keyId: '../x' }), /invalid keyId/);
 });
 
-test('the release key is no announcement key', () => {
-  const release = releasePair();
-  const payload = composeNoticesPayload({ notices: [notice()], now });
-  assert.throws(() => signNoticesPayload(payload, release), /invalid keyId/);
-  const signed = signRaw(payload, release);
-  assert.throws(() => verifyNoticesFeed(signed, keyringOf(release), { now }), /not an announcement key/);
+test('allowExpired reads back an expired feed, for the release machine only', () => {
+  const key = pair();
+  const feed = signNoticesPayload(composeNoticesPayload({ notices: [notice()], now, validDays: 1 }), key);
+  assert.throws(() => verifyNoticesFeed(feed, keyringOf(key), { now: later(2 * DAY) }), /expired on/);
+  assert.ok(verifyNoticesFeed(feed, keyringOf(key), { now: later(2 * DAY), allowExpired: true }));
 });
 
 test('domain separation: a release manifest signature is no notice feed, and the reverse', () => {
@@ -90,12 +88,11 @@ test('domain separation: a release manifest signature is no notice feed, and the
     },
     now,
   }).payload;
-  // One private key behind both ids, so only the domain tells them apart.
-  const asRelease = { ...key, keyId: releaseKeyPair(...pems()).keyId };
-  const manifest = signReleasesPayload(releases, asRelease);
-  assert.throws(() => verifyNoticesFeed({ ...manifest, keyId: key.keyId }, keyringOf(key), { now }), /invalid signature/);
+  // One key signs both, so only the domain tells them apart.
+  const manifest = signReleasesPayload(releases, key);
+  assert.throws(() => verifyNoticesFeed(manifest, keyringOf(key), { now }), /invalid signature/);
   const feed = signNoticesPayload(composeNoticesPayload({ notices: [notice()], now }), key);
-  assert.throws(() => verifyReleaseManifest({ ...feed, keyId: asRelease.keyId }, keyringOf(asRelease), { now }), /invalid signature/);
+  assert.throws(() => verifyReleaseManifest(feed, keyringOf(key), { now }), /invalid signature/);
   // Even a notice payload signed under the release domain is refused as a feed.
   const crossSigned = signRaw(composeNoticesPayload({ notices: [notice()], now }), key, RELEASES_SIGNATURE_DOMAIN);
   assert.throws(() => verifyNoticesFeed(crossSigned, keyringOf(key), { now }), /invalid signature/);

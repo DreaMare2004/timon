@@ -1,19 +1,18 @@
 /**
  * The signed notice feed, `timon-notices.json` (docs/AUTO-UPDATE.md §10): an
  * announcement reaches the installed apps without a release. Contract v1,
- * shared with the website, which writes and signs the feed in its Notices
- * dashboard and serves it at NOTICES_URL.
+ * shared with the website, which only relays the feed at NOTICES_URL.
  *
- * Envelope: `{ "keyId": "notices-…", "payload": "<base64 of the JSON>", "sig": "<base64 Ed25519>" }`.
- * The signed bytes are NOTICES_SIGNATURE_DOMAIN followed by the payload bytes.
- * The key is the feed's own (`keyId` = `notices-` + 16 hex of the sha256 of
- * its SPKI DER), never the release key: an announcement key that leaks cannot
- * sign a release, and the release key cannot sign an announcement.
+ * Same envelope and same key as `releases.json` (release-manifest.mjs):
+ * `{ "keyId": "...", "payload": "<base64 of the JSON>", "sig": "<base64 Ed25519>" }`.
+ * The signed bytes are NOTICES_SIGNATURE_DOMAIN followed by the payload bytes,
+ * a domain of its own: a release manifest signature can never be replayed as a
+ * notice feed, nor a feed as a manifest, though one key signs both.
  *
- * This file is the reference: the daemon mirrors its verifying half in zod
- * (plugins-bundled/updates/notices-feed.ts) and both are tested on the same
- * envelopes. It also composes and signs, for the tests. `node:crypto` only: no
- * file, no network.
+ * Composition and signing run on the release machine (scripts/release/sign-notices.mjs);
+ * verification is mirrored by the daemon (plugins-bundled/updates/notices-feed.ts),
+ * and both are tested on the same envelopes. `node:crypto` only: no file, no
+ * network.
  *
  * Payload, schema 1:
  *   { schema: 1, issuedAt, expiresAt, notices: [{ id, tone, title, body, icon?, link?,
@@ -26,7 +25,7 @@
  * Every object is strict: an unknown field is refused, so a field added later
  * needs a new schema, which builds that only know schema 1 refuse as a whole.
  */
-import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { sign, verify } from 'node:crypto';
 import { CHANNELS, compareVersions, isVersion } from './release-manifest.mjs';
 
 export const NOTICES_SCHEMA = 1;
@@ -52,7 +51,7 @@ export const NOTICE_LOCALES = Object.freeze(['de', 'en', 'es', 'fr', 'it', 'ja',
 const DAY_MS = 86_400_000;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
-export const NOTICES_KEY_ID = /^notices-[0-9a-f]{16}$/;
+const KEY_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 export const NOTICE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 // Plain text: no control character but a line break in the body, nothing a terminal or a renderer could act on.
 const LINE_TEXT = /^[^\u0000-\u001f\u007f]+$/;
@@ -70,24 +69,6 @@ function exactKeys(value, keys, where) {
 function isoDate(value, where) {
   if (typeof value !== 'string' || !ISO.test(value) || Number.isNaN(Date.parse(value))) fail(`${where} must be an ISO 8601 UTC date`);
   return Date.parse(value);
-}
-
-/** `notices-` and the first 16 hex characters of the sha256 of the key's SPKI DER. */
-export function noticesKeyIdFor(publicKey) {
-  const der = createPublicKey(publicKey).export({ type: 'spki', format: 'der' });
-  return `notices-${createHash('sha256').update(der).digest('hex').slice(0, 16)}`;
-}
-
-/** Both PEM texts of an announcement pair; refuses anything but a matching Ed25519 pair. */
-export function noticesKeyPair(privatePem, publicPem) {
-  const privateKey = createPrivateKey(privatePem);
-  const publicKey = createPublicKey(publicPem);
-  if (privateKey.asymmetricKeyType !== 'ed25519' || publicKey.asymmetricKeyType !== 'ed25519'
-    || !createPublicKey(privateKey).export({ type: 'spki', format: 'der' }).equals(publicKey.export({ type: 'spki', format: 'der' }))) {
-    throw new Error('Notice signing keys must be a matching Ed25519 pair');
-  }
-  const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
-  return { privateKey, publicKey: publicKeyPem, keyId: noticesKeyIdFor(publicKeyPem) };
 }
 
 /**
@@ -189,9 +170,9 @@ export function composeNoticesPayload({ notices, previous = null, now = new Date
 
 const signedBytes = (payloadBytes) => Buffer.concat([Buffer.from(NOTICES_SIGNATURE_DOMAIN, 'utf8'), payloadBytes]);
 
-/** The envelope, ready to be served as `timon-notices.json`. `key` comes from noticesKeyPair(). */
+/** The envelope, ready to be written as `timon-notices.json`. `key` comes from releaseKeyPair(). */
 export function signNoticesPayload(payload, { privateKey, keyId }) {
-  if (typeof keyId !== 'string' || !NOTICES_KEY_ID.test(keyId)) throw new Error('invalid keyId: an announcement key is notices-<16 hex>');
+  if (typeof keyId !== 'string' || !KEY_ID.test(keyId)) throw new Error('invalid keyId');
   const bytes = Buffer.from(JSON.stringify(validateNoticesPayload(payload)), 'utf8');
   return { keyId, payload: bytes.toString('base64'), sig: sign(null, signedBytes(bytes), privateKey).toString('base64') };
 }
@@ -203,29 +184,28 @@ function strictBase64(value, where) {
 
 /**
  * Verifies a feed (its text or the parsed envelope) against a keyring of
- * announcement keys `{ keyId: 'notices-…', publicKey (PEM), expiresAt? }` and
- * returns the payload. A `keyId` that is not an announcement key's is refused
- * before the keyring is even searched. The signature is checked BEFORE the
- * payload is parsed; any failure throws and the caller shows no notice of it.
+ * `{ keyId, publicKey (PEM), expiresAt? }` (the release keyring) and returns
+ * the payload. The signature is checked BEFORE the payload is parsed; any
+ * failure throws and the caller shows no notice of it.
  *
  * - `now`: an expired feed or key is refused, an `issuedAt` more than
  *   CLOCK_SKEW_MS ahead too;
  * - `minIssuedAt`: the highest `issuedAt` already accepted (anti-rollback); an
- *   older feed is refused, an equal one accepted (the same feed read again).
+ *   older feed is refused, an equal one accepted (the same feed read again);
+ * - `allowExpired`: only for the release machine, which reads back the last
+ *   feed it published, however old.
  */
-export function verifyNoticesFeed(input, keyring, { now = new Date(), minIssuedAt = null } = {}) {
+export function verifyNoticesFeed(input, keyring, { now = new Date(), minIssuedAt = null, allowExpired = false } = {}) {
   let envelope = input;
   if (typeof input === 'string' || Buffer.isBuffer(input)) {
     if (input.length > NOTICES_ENVELOPE_MAX) fail('envelope too large');
     try { envelope = JSON.parse(input.toString()); } catch { fail('envelope is not JSON'); }
   }
   exactKeys(envelope, ['keyId', 'payload', 'sig'], 'envelope');
-  if (typeof envelope.keyId !== 'string' || !NOTICES_KEY_ID.test(envelope.keyId)) {
-    fail(`keyId ${JSON.stringify(envelope.keyId).slice(0, 80)} is not an announcement key`);
-  }
+  if (typeof envelope.keyId !== 'string') fail('keyId must be a string');
   const key = (keyring ?? []).find((entry) => entry.keyId === envelope.keyId);
   if (!key) fail(`unknown keyId ${JSON.stringify(envelope.keyId).slice(0, 80)}`);
-  if (key.expiresAt && Date.parse(key.expiresAt) <= now.getTime()) fail(`key ${key.keyId} has expired`);
+  if (!allowExpired && key.expiresAt && Date.parse(key.expiresAt) <= now.getTime()) fail(`key ${key.keyId} has expired`);
   const bytes = strictBase64(envelope.payload, 'payload');
   const signature = strictBase64(envelope.sig, 'sig');
   if (signature.length !== 64 || !verify(null, signedBytes(bytes), key.publicKey, signature)) fail('invalid signature');
@@ -233,8 +213,8 @@ export function verifyNoticesFeed(input, keyring, { now = new Date(), minIssuedA
   try { payload = JSON.parse(bytes.toString('utf8')); } catch { fail('payload is not JSON'); }
   validateNoticesPayload(payload);
   const issued = Date.parse(payload.issuedAt);
-  if (Date.parse(payload.expiresAt) <= now.getTime()) fail(`expired on ${payload.expiresAt}`);
-  if (issued > now.getTime() + CLOCK_SKEW_MS) fail(`issued in the future (${payload.issuedAt})`);
+  if (!allowExpired && Date.parse(payload.expiresAt) <= now.getTime()) fail(`expired on ${payload.expiresAt}`);
+  if (!allowExpired && issued > now.getTime() + CLOCK_SKEW_MS) fail(`issued in the future (${payload.issuedAt})`);
   if (minIssuedAt && issued < Date.parse(minIssuedAt)) fail(`older than the last accepted feed (${payload.issuedAt} < ${minIssuedAt})`);
   return payload;
 }

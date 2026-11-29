@@ -16,14 +16,13 @@ import * as reference from '../../../../scripts/notices-feed.mjs';
 import * as releases from '../../../../scripts/release-manifest.mjs';
 import type { BuildChannel } from '../../build-info.js';
 import { USER_AGENT, type FetchLike } from './checker.js';
-import { overrideReleaseKeyringForTests } from './keyring.js';
-import { RELEASES_SIGNATURE_DOMAIN } from './manifest.js';
+import { activeReleaseKeyring, overrideReleaseKeyringForTests } from './keyring.js';
+import { RELEASES_SIGNATURE_DOMAIN, type ReleasePublicKey } from './manifest.js';
 import { NoticesFeed } from './notices-checker.js';
 import {
   NOTICE_ICONS, NOTICE_LOCALES, NOTICES_SIGNATURE_DOMAIN, NOTICES_URL, activeNotices, isNoticeLink, validateNoticesPayload,
-  verifyNoticesFeed, type NoticesPublicKey,
+  verifyNoticesFeed,
 } from './notices-feed.js';
-import { overrideNoticesKeyringForTests } from './notices-keyring.js';
 
 type Notice = reference.FeedNotice;
 
@@ -31,10 +30,9 @@ function pems(): [string, string] {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   return [privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), publicKey.export({ type: 'spki', format: 'pem' }).toString()];
 }
-const key = reference.noticesKeyPair(...pems());
-const keyring: NoticesPublicKey[] = [{ keyId: key.keyId as `notices-${string}`, publicKey: key.publicKey }];
-/** A release pair: it signs manifests, and must never be taken for the feed's key. */
-const releaseKey = releases.releaseKeyPair(...pems());
+/** A release pair: the feed is signed with the key that signs `releases.json`. */
+const key = releases.releaseKeyPair(...pems());
+const keyring: ReleasePublicKey[] = [{ keyId: key.keyId, publicKey: key.publicKey }];
 const at = new Date('2026-11-16T08:00:00.000Z');
 const DAY = 86_400_000;
 const notice = (extra: Partial<Notice> = {}): Notice => ({ id: 'live-1', tone: 'info', title: 'Live demo', body: 'Thursday, 6 pm.', ...extra });
@@ -131,38 +129,28 @@ test('the languages are the locales of the app', () => {
   assert.deepEqual([...NOTICE_LOCALES].sort(), tags);
 });
 
-test('a feed signed with the release key is refused, whatever keyId it names', () => {
-  const now = new Date(at.getTime() + 60_000);
-  const payload = reference.composeNoticesPayload({ notices: [notice()], now: at });
-  // Under its own keyId: not an announcement key, refused before any lookup.
-  assert.throws(() => verifyNoticesFeed(signRaw(payload, NOTICES_SIGNATURE_DOMAIN, releaseKey), keyring, { now }), /not an announcement key/);
-  assert.throws(() => reference.verifyNoticesFeed(signRaw(payload, NOTICES_SIGNATURE_DOMAIN, releaseKey), keyring, { now }), /not an announcement key/);
-  // Under the announcement keyId: the signature does not hold.
-  const disguised = signRaw(payload, NOTICES_SIGNATURE_DOMAIN, { keyId: key.keyId, privateKey: releaseKey.privateKey });
-  assert.throws(() => verifyNoticesFeed(disguised, keyring, { now }), /invalid signature/);
-  assert.throws(() => reference.signNoticesPayload(payload, releaseKey), /invalid keyId/);
-});
-
-test('the feed reads the announcement keyring by default, never the release one', async () => {
+test('the feed is checked against the release keyring; any other key signs nothing', async () => {
   const now = new Date(at.getTime() + 60_000);
   const payload = reference.composeNoticesPayload({ notices: [notice()], now: at });
   const run = async (body: string) => {
     const instance = new NoticesFeed({
-      enabled: () => true, channel: () => 'beta', installed: () => '0.1.8',
+      enabled: () => true, channel: () => 'beta', installed: () => '0.1.8', keyring: activeReleaseKeyring,
       stateFile: join(mkdtempSync(join(tmpdir(), 'timon-notices-')), 'notices-state.json'),
       fetch: async () => new Response(body), now: () => now, log: () => {},
     });
     await instance.refresh();
     return instance.notices().length;
   };
-  overrideReleaseKeyringForTests([{ keyId: releaseKey.keyId, publicKey: releaseKey.publicKey }]);
-  overrideNoticesKeyringForTests(keyring);
+  // A key of its own, as the website once held: not in the release keyring, refused.
+  const other = releases.releaseKeyPair(...pems());
+  const foreign = signRaw(payload, NOTICES_SIGNATURE_DOMAIN, { keyId: 'notices-ab810f280f7e027b', privateKey: other.privateKey });
+  overrideReleaseKeyringForTests(keyring);
   try {
-    assert.equal(await run(signRaw(payload, NOTICES_SIGNATURE_DOMAIN, releaseKey)), 0, 'the release key, trusted for releases, signs no feed');
     assert.equal(await run(feed([notice()])), 1);
+    assert.equal(await run(foreign), 0);
+    assert.equal(await run(signRaw(payload, NOTICES_SIGNATURE_DOMAIN, { keyId: key.keyId, privateKey: other.privateKey })), 0);
   } finally {
     overrideReleaseKeyringForTests(null);
-    overrideNoticesKeyringForTests(null);
   }
   assert.equal(await run(feed([notice()])), 0, 'the pinned keyring does not hold the test key');
 });
@@ -174,9 +162,9 @@ test('a release manifest is never read as a notice feed', () => {
       artifacts: { 'linux-x64-appimage': { name: 'Timon.AppImage', url: 'https://example.com/Timon.AppImage', size: 1, sha256: 'c'.repeat(64) } },
     },
     now: at,
-  }).payload, { ...key, keyId: releaseKey.keyId }));
-  const relabelled = JSON.stringify({ ...JSON.parse(manifest) as object, keyId: key.keyId });
-  assert.throws(() => verifyNoticesFeed(relabelled, keyring, { now: at }), /invalid signature/);
+  }).payload, key));
+  // Same key, same keyId: only the signature domain tells them apart.
+  assert.throws(() => verifyNoticesFeed(manifest, keyring, { now: at }), /invalid signature/);
 });
 
 test('activeNotices matches the reference', () => {

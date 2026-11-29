@@ -23,11 +23,11 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import type { BuildChannel } from '../../build-info.js';
 import { fetchManifest, readCapped, type FetchLike } from './checker.js';
+import type { ReleasePublicKey } from './manifest.js';
 import {
   NOTICES_ENVELOPE_MAX, NOTICES_URL, activeNotices, verifyNoticesFeed,
-  type NoticeIcon, type NoticeText, type NoticesPayload, type NoticesPublicKey,
+  type NoticeIcon, type NoticeText, type NoticesPayload,
 } from './notices-feed.js';
-import { activeNoticesKeyring } from './notices-keyring.js';
 
 /**
  * What the app receives: text to show as text, a link to open, never to run.
@@ -51,8 +51,7 @@ export type NoticesDeps = {
   enabled: () => boolean;
   channel: () => BuildChannel;
   installed: () => string;
-  /** The announcement keyring (`notices-keyring.ts`) unless a test hands another. */
-  keyring?: () => readonly NoticesPublicKey[];
+  keyring: () => readonly ReleasePublicKey[];
   stateFile: string;
   fetch?: FetchLike;
   now?: () => Date;
@@ -131,7 +130,7 @@ export class NoticesFeed {
       if (!res.ok) throw new Error(`notice feed HTTP ${res.status}`);
       const body = await readCapped(res, NOTICES_ENVELOPE_MAX);
       const persisted = this.readState();
-      const payload = verifyNoticesFeed(body, (this.deps.keyring ?? activeNoticesKeyring)(), { now: this.now(), minIssuedAt: persisted.lastIssuedAt });
+      const payload = verifyNoticesFeed(body, this.deps.keyring(), { now: this.now(), minIssuedAt: persisted.lastIssuedAt });
       if (!persisted.lastIssuedAt || Date.parse(payload.issuedAt) > Date.parse(persisted.lastIssuedAt)) {
         this.writeState({ lastIssuedAt: payload.issuedAt });
       }
