@@ -51,6 +51,14 @@ A Timon on a server drives the Chrome of another computer. Nothing changes in th
   and `chrome_extension.revoke`, with `via <origin>`). It only ever restricts: the one-time code comes from a signed-in
   person; the one-click app message (`externally_connectable`) stays loopback-only, so there is no one-click pairing for a
   remote Timon.
+- **A relayed request is always remote.** The relay adds `x-timon-app-relay` to everything it forwards (it overwrites a
+  client's own value, and drops the client's `x-forwarded-for`, `x-real-ip` and `forwarded`). The daemon does not trust what
+  the extension declares: on a marked request, `pair` without a valid HTTPS `remote_origin` is `400 remote_origin_required`
+  (the code is not consumed); the token routes answer `403 relay_requires_remote_pairing` for a token paired on this computer
+  (it has no `remote_origin`: pair again through the app's address); the automatic pairing and the pages
+  (`autopair*`, `pages/*`), which read this machine's browser folders, answer `403 local_only_route`. The mark is honoured
+  from any peer, not only the loopback: the app may reach the daemon from a container, and the mark only ever restricts.
+  Conversely a token paired as remote stays remote for good, even if a request later reaches the daemon directly.
 - **What is off for a remote token.** The daemon never looks the extension's `profile_key` up in the browsers' folders on
   its own disk, never opens a browser for it, never offers "add to this profile" for it. `autonomous/presence` is accepted as
   usual (the key is ignored). `list_profiles` marks the profile `[on another computer: <origin>]`; a closed one is
@@ -59,8 +67,10 @@ A Timon on a server drives the Chrome of another computer. Nothing changes in th
   `remote: "<origin>"` to such a profile, with only the states `connected` and `paired` and no action.
 - **Threat model.** See the user documentation, "Timon on a server": HTTPS only, one origin, the token as the only
   identifier (a changed origin is refused: an existing pairing is never repointed), autonomy behind its single switch and
-  consent, connections listed with their address and revocable, audit log, rate limits (per client address:
-  `daemon.trustedProxies` must name the proxy for the real address to be seen).
+  consent, connections listed with their address and revocable, audit log, rate limits (per client address: through the
+  relay the daemon sees the app's address, never a client-supplied `x-forwarded-for`, so the audit and the throttle count
+  the app's address, a coarser but unforgeable key; one client failing pairing codes slows the others of that server down,
+  which fails closed).
 
 ## Pairing
 
