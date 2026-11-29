@@ -1093,6 +1093,11 @@
       "arity": 3,
       "since": 18
     },
+    "provider.account.readOsCredential": {
+      "type": "function",
+      "arity": 3,
+      "since": 20
+    },
     "provider.binary": {
       "type": "object",
       "since": 12
@@ -3849,7 +3854,8 @@
       "signature": "ProviderAccount",
       "members": {
         "of": "(profile: ProfileRuntime) => ProviderAccountContext | undefined",
-        "osCredential": "(profile: ProfileRuntime, service: string, missionId: string) => ProviderAccountOsCredential | undefined"
+        "osCredential": "(profile: ProfileRuntime, service: string, missionId: string) => ProviderAccountOsCredential | undefined",
+        "readOsCredential": "(profile: ProfileRuntime, service: string, options?: { readonly fresh?: boolean; }) => Promise<string | null>"
       }
     },
     "ProviderAccountContext": {

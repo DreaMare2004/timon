@@ -196,7 +196,11 @@ const legacy = {
             // The base profile on an account is the host's sign-in kept by Timon: its long-lived
             // token, when one is kept, runs its missions (`buildSpawn`), so it measures it too.
             const hostKept = !profile.id.includes('@');
-            return getClaudeAccountUsage(account.configDir, { force, platform, ...(hostKept ? { fallbackToken: readClaudeToken } : {}) });
+            // macOS: the entry a launch has not moved yet (or could not), read where it is, never moved from here.
+            const readKeychain = platform === 'darwin'
+                ? () => services.account.readOsCredential(profile, claudeAccountKeychainService(account.configDir), { fresh: force })
+                : undefined;
+            return getClaudeAccountUsage(account.configDir, { force, platform, readKeychain, ...(hostKept ? { fallbackToken: readClaudeToken } : {}) });
         }
         if (Object.keys(profile.env).length > 0)
             return null;
@@ -220,8 +224,7 @@ const legacy = {
             if (outcome !== 'none' && outcome !== 'moved' && outcome !== 'unfenced') {
                 log?.warn(`[provider-claude] the sign-in of account ${account.id} stays in the macOS keychain (${outcome}): a fenced mission may fail to renew it`);
             }
-            // The gauge reads the account's folder and cannot ask the keychain outside a launch: an
-            // entry left there (no fence on this Mac) would keep it on "still in the keychain" for good.
+            // Handed to the gauge at once: its next probe measures with it rather than asking the keychain again.
             if (entry && outcome !== 'none' && outcome !== 'moved') rememberAccountKeychain(account.configDir, await entry.read());
         }
         let env = account ? claudeAccountEnv(account.configDir) : claudeSpawnEnv(profile.env);
