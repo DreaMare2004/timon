@@ -371,6 +371,28 @@ test('the lists go public on the release itself, with its installers, and carry 
   } finally { w.cleanup(); }
 });
 
+test('--channels beta puts a final on beta only: stable keeps the version in force until the promotion', async () => {
+  const s = secrets();
+  const keyring = [{ keyId: s.edKeyId, publicKey: s.edPublic }];
+  const github = fakeGithub();
+  const listOf = (tag) => github.releases.find((r) => r.tag_name === tag).assets.find((a) => a.name === RELEASES_FILE).bytes;
+  for (const version of ['0.1.9', '0.1.10']) {
+    const w = workspace(version);
+    try {
+      const { out } = await run(w, ['--previous-latest', '--channels', 'beta'], { env: s.env, github });
+      assert.match(out, new RegExp(`release v${version.replace(/\./g, '\\.')} at ${COMMIT}, channel\\(s\\) beta\\b`));
+    } finally { w.cleanup(); }
+  }
+  // The first release ever: beta only, so no stable channel yet.
+  assert.deepEqual(Object.keys(verifyReleaseManifest(listOf('v0.1.9'), keyring, { now }).channels), ['beta']);
+  const payload = verifyReleaseManifest(listOf('v0.1.10'), keyring, { now });
+  assert.deepEqual(Object.keys(payload.channels), ['beta']);
+  assert.equal(payload.channels.beta.version, '0.1.10');
+  assert.deepEqual(parseArgs(['--version', '0.1.9', '--channels', 'beta,stable,beta'], ROOT).channels, ['beta', 'stable']);
+  assert.throws(() => parseArgs(['--version', '0.1.9-rc.1', '--channels', 'stable'], ROOT), /0\.1\.9-rc\.1 can go to beta only, not stable/);
+  assert.throws(() => parseArgs(['--version', '0.1.9', '--channels', 'nightly'], ROOT), /not nightly/);
+});
+
 test('a list in force that is missing or not ours stops the run before anything is sent', async () => {
   const s = secrets();
   const w = workspace('0.1.10');

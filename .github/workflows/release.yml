@@ -15,18 +15,25 @@
 #            with it, and the packaged app checks that signature at every
 #            start. Channel stable, no expiry. One failed system stops the
 #            release: a channel names one version for every system.
+#   smoke    installs each package on a runner of its system, starts it with
+#            no screen, and checks that the daemon answers /api/health and the
+#            window loads the interface (smoke-packages.yml, shared with the
+#            nightly build). One failure and nothing is drafted nor published.
 #   attest   build provenance of the installers, apart from the build.
 #   draft    gathers the three builds and creates (or completes) the draft
 #            release with the workflow token. No key: a draft writes no
 #            manifest.
-#   publish  waits for a maintainer's approval (the `release` environment),
-#            signs the two release lists with the manifest keys, carrying over
-#            those of the latest published release, attaches them to the
-#            draft beside the installers, and publishes it, which puts the tag
-#            on the built commit and makes it GitHub's latest release. The site
-#            relays releases/latest/download/<list>: the lists go public with
-#            the installers they name, with no commit and no pull request.
-#            Last, it checks that the latest release serves them.
+#   publish  runs in the `release` environment (an approval, while it keeps a
+#            reviewer), signs the two release lists with the manifest keys,
+#            carrying over those of the latest published release, attaches
+#            them to the draft beside the installers, and publishes it, which
+#            puts the tag on the built commit and makes it GitHub's latest
+#            release. The site relays releases/latest/download/<list>: the
+#            lists go public with the installers they name, with no commit and
+#            no pull request. The version goes to the `beta` channel only;
+#            release-promote.yml moves it to `stable` after N hours with no
+#            alert, and release-rollback.yml withdraws it in one command.
+#            Last, it checks that the latest release serves the lists.
 #   site     compares the one-line installers the site serves
 #            (timon-ai.com/install.sh and install.ps1) byte for byte with
 #            scripts/ of the published commit. The site is another repository,
@@ -188,6 +195,21 @@ jobs:
       TIMON_RELEASE_PRIVATE_KEY: ${{ secrets.TIMON_RELEASE_PRIVATE_KEY }}
       TIMON_RELEASE_PUBLIC_KEY: ${{ secrets.TIMON_RELEASE_PUBLIC_KEY }}
 
+  # The packages as a user gets them: installed, started, checked. Hosted
+  # runners only, no secret, no token. The draft waits for it, so a package
+  # that does not start is never drafted, signed nor published.
+  smoke:
+    name: smoke
+    needs: [check, build]
+    if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-packages.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      sha: ${{ needs.check.outputs.sha }}
+      node: ${{ needs.check.outputs.node }}
+
   # Apart from the build: the OIDC token that signs the attestation never
   # shares a job with npm or the built code.
   attest:
@@ -235,7 +257,7 @@ jobs:
 
   draft:
     name: draft release
-    needs: [check, build, attest]
+    needs: [check, build, smoke, attest]
     if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -311,6 +333,7 @@ jobs:
       # memory and checks them against the keys the clients pin before
       # anything is published; attaches them to the draft, then publishes it,
       # which tags the built commit. A copy of the lists lands in lists/.
+      # Beta only: stable keeps the version in force until the promotion.
       - name: Publish the release and sign the release lists
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -319,7 +342,7 @@ jobs:
           TIMON_RELEASE_P256_KEY: ${{ secrets.TIMON_RELEASE_P256_KEY }}
         run: |
           mkdir -p lists
-          node src/scripts/release/publish.mjs --version "$VERSION" --input input --previous-latest --manifests-dir lists
+          node src/scripts/release/publish.mjs --version "$VERSION" --input input --previous-latest --channels beta --manifests-dir lists
 
       # What the site relays, read anonymously as it reads it: the latest
       # release must be this version, and serve the lists attached to it.

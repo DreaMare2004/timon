@@ -4,7 +4,8 @@
  * and the signed update manifests the clients read.
  *
  *   node scripts/release/publish.mjs --version <x.y.z[-rc.N]> [--input <dir>] [--manifests-dir <dir>]
- *                                    [--previous <file> | --previous-latest] [--valid-days N] [--draft] [--dry-run]
+ *                                    [--previous <file> | --previous-latest] [--channels <beta[,stable]>]
+ *                                    [--valid-days N] [--draft] [--dry-run]
  *
  *  1. reads `<input>/<version>/{linux,mac,windows}/`, the folders the per-OS
  *     build wrote (scripts/release/build-package.mjs): `build-summary.json`,
@@ -16,7 +17,9 @@
  *     the keys pinned by the clients when the checkout pins them. The channels
  *     carried over come from the lists in force: `--previous <file>`, or with
  *     `--previous-latest` the lists attached to the latest published release
- *     of the repository, which is what the site serves;
+ *     of the repository, which is what the site serves. `--channels beta`
+ *     puts a final version on `beta` only: the release workflow does, and
+ *     `scripts/release/channels.mjs promote` moves it to `stable` later;
  *  3. creates the release as a draft (or finds it, draft or published),
  *     uploads the installers it lacks, checks them back, attaches the two
  *     signed lists, then publishes it unless `--draft` is given. A draft is
@@ -82,7 +85,7 @@ export const UPLOADS_URL = 'https://uploads.github.com';
 const PREFIX = 'release: ';
 /** The app's update window shows at most this many highlights (`app/src/lib/update-highlights.ts`). */
 export const HIGHLIGHTS_SHOWN = 5;
-const USAGE = 'Usage: node scripts/release/publish.mjs --version <x.y.z[-rc.N]> [--input <dir>] [--manifests-dir <dir>] [--previous <file> | --previous-latest] [--valid-days N] [--draft] [--dry-run]';
+const USAGE = 'Usage: node scripts/release/publish.mjs --version <x.y.z[-rc.N]> [--input <dir>] [--manifests-dir <dir>] [--previous <file> | --previous-latest] [--channels <beta[,stable]>] [--valid-days N] [--draft] [--dry-run]';
 /** A signed list is a few kilobytes; anything far larger is not one. */
 const MAX_LIST_BYTES = 1024 * 1024;
 const OS_PREFIX = { linux: 'linux', mac: 'mac', windows: 'win' };
@@ -96,17 +99,18 @@ const PAGE = 100;
 const MAX_PAGES = 50;
 
 export function parseArgs(args, root = ROOT) {
-  const opts = { version: '', input: join(root, 'dist-release'), manifestsDir: root, previous: null, previousLatest: false, validDays: DEFAULT_VALID_DAYS, draft: false, dryRun: false };
+  const opts = { version: '', input: join(root, 'dist-release'), manifestsDir: root, previous: null, previousLatest: false, channels: null, validDays: DEFAULT_VALID_DAYS, draft: false, dryRun: false };
   const paths = { '--input': 'input', '--manifests-dir': 'manifestsDir', '--previous': 'previous' };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--draft') opts.draft = true;
     else if (arg === '--previous-latest') opts.previousLatest = true;
-    else if (arg === '--version' || arg === '--valid-days' || Object.hasOwn(paths, arg)) {
+    else if (arg === '--version' || arg === '--valid-days' || arg === '--channels' || Object.hasOwn(paths, arg)) {
       const value = args[++i];
       if (!value || value.startsWith('--')) throw new Error(`${arg} requires a value\n${USAGE}`);
       if (arg === '--version') opts.version = value;
+      else if (arg === '--channels') opts.channels = [...new Set(value.split(','))];
       else if (arg === '--valid-days') {
         if (!/^[1-9]\d{0,2}$/.test(value) || Number(value) > 365) throw new Error('--valid-days must be 1 to 365');
         opts.validDays = Number(value);
@@ -114,6 +118,11 @@ export function parseArgs(args, root = ROOT) {
     } else throw new Error(`Unexpected argument: ${arg}\n${USAGE}`);
   }
   if (!isVersion(opts.version)) throw new Error(`--version must be x.y.z or x.y.z-rc.N\n${USAGE}`);
+  if (opts.channels) {
+    const allowed = channelsFor(opts.version);
+    const refused = opts.channels.filter((name) => !allowed.includes(name));
+    if (refused.length) throw new Error(`--channels: ${opts.version} can go to ${allowed.join(', ')} only, not ${refused.join(', ')}`);
+  }
   if (opts.previousLatest && opts.previous) throw new Error(`--previous and --previous-latest name two different lists in force: give one\n${USAGE}`);
   opts.previous ??= join(opts.manifestsDir, RELEASES_FILE);
   return opts;
@@ -458,9 +467,17 @@ export function githubClient({ repo, token, fetch: fetchImpl = globalThis.fetch,
       if (bytes.length > MAX_LIST_BYTES) throw new Error(`${release.tag_name}/${name}: ${bytes.length} bytes, not a release list`);
       return bytes;
     },
+    /** Every release of the repository, drafts and prereleases included, newest first. */
+    releases() {
+      return pages(`${base}/releases`);
+    },
     /** The release of `tag`, drafts included (the by-tag endpoint hides drafts). */
     async findRelease(tag) {
       return (await pages(`${base}/releases`)).find((release) => release.tag_name === tag) ?? null;
+    },
+    /** The open issues carrying `label`; the endpoint lists pull requests too, left out. */
+    async openIssues(label) {
+      return (await pages(`${base}/issues?state=open&labels=${encodeURIComponent(label)}`)).filter((issue) => !issue.pull_request);
     },
     /** The commit a tag points to, or null when the tag does not exist yet. */
     async tagCommit(tag) {
@@ -478,6 +495,9 @@ export function githubClient({ repo, token, fetch: fetchImpl = globalThis.fetch,
     },
     deleteAsset(id) {
       return call('DELETE', `${base}/releases/assets/${id}`, { ok: [204] });
+    },
+    renameAsset(id, name) {
+      return call('PATCH', `${base}/releases/assets/${id}`, { body: { name } });
     },
     // The installer is read whole: fetch then sends its exact length, which the
     // upload endpoint requires, and the runner has the memory for it. A list
@@ -513,13 +533,13 @@ function writeAtomic(file, text) {
  * Signs and verifies both manifests in memory. `keys` may be null in a dry
  * run only; `p256` too.
  */
-export function signManifests({ entry, previousFile, previous: downloaded, keys, p256, pins, now, validDays }) {
+export function signManifests({ entry, previousFile, previous: downloaded, keys, p256, pins, now, validDays, targets = null }) {
   if (pins?.ed25519 && keys && keys.keyId !== pins.ed25519) throw new Error(`${ED25519_KEY_ENV} is the key ${keys.keyId}, but the clients pin ${pins.ed25519}: no installed Timon would accept this manifest`);
   if (pins?.p256 && p256 && p256.keyId !== pins.p256) throw new Error(`${P256_KEY_ENV} is the key ${p256.keyId}, but the installers pin ${pins.p256}`);
   if (!keys) return { payload: null, envelope: null, installEnvelope: null, changed: [] };
   const keyring = [{ keyId: keys.keyId, publicKey: keys.publicKey }];
   const previous = downloaded === undefined ? readPrevious(previousFile, keyring) : verifyPrevious(downloaded, keyring);
-  const { payload, changed } = composeReleasesPayload({ previous, entry, now, validDays });
+  const { payload, changed } = composeReleasesPayload({ previous, entry, now, validDays, targets });
   const envelope = signReleasesPayload(payload, keys);
   verifyReleaseManifest(envelope, keyring, { now });
   let installEnvelope = null;
@@ -548,7 +568,7 @@ export async function latestList(github) {
   return { where: `${RELEASES_FILE} of ${latest.tag_name}`, bytes };
 }
 
-export async function publish({ version, builds, config, keys, p256, pins = null, changelog, manifestsDir, previousFile, previousLatest = false, draft = false, dryRun = false, validDays = DEFAULT_VALID_DAYS, now = new Date() }, { fetch = globalThis.fetch, print = console.log, redact = (text) => text } = {}) {
+export async function publish({ version, builds, config, keys, p256, pins = null, changelog, manifestsDir, previousFile, previousLatest = false, channels = null, draft = false, dryRun = false, validDays = DEFAULT_VALID_DAYS, now = new Date() }, { fetch = globalThis.fetch, print = console.log, redact = (text) => text } = {}) {
   const say = (text) => print(PREFIX + text);
   const tag = releaseTag(version);
   const prerelease = isPrerelease(version);
@@ -565,11 +585,11 @@ export async function publish({ version, builds, config, keys, p256, pins = null
     previous = await latestList(github);
     say(previous ? `lists in force: ${previous.where}` : 'no release published yet: the channels start afresh');
   } else if (previousLatest && dryRun) say(`[dry-run] would carry over the lists of the latest release; ${previousFile} instead`);
-  const signed = signManifests({ entry, previousFile, previous, keys, p256, pins, now, validDays });
+  const signed = signManifests({ entry, previousFile, previous, keys, p256, pins, now, validDays, targets: channels });
   const target = join(manifestsDir, RELEASES_FILE);
   const installTarget = join(manifestsDir, INSTALL_RELEASES_FILE);
 
-  say(`${config.repo}, release ${tag}${prerelease ? ' (prerelease)' : ''} at ${commit}, channel(s) ${channelsFor(version).join(' + ')}${draft ? ', kept as a draft' : ''}`);
+  say(`${config.repo}, release ${tag}${prerelease ? ' (prerelease)' : ''} at ${commit}, channel(s) ${(channels ?? channelsFor(version)).join(' + ')}${draft ? ', kept as a draft' : ''}`);
   for (const asset of assets) say(`  ${asset.key}: ${asset.asset} (${asset.size} bytes, sha256 ${asset.sha256})`);
   say(`notes: ${entry.notes ? `${entry.notes.split('\n').length} line(s) from the changelog` : 'none found in the changelog'}`);
   say(`highlights: ${highlightsLine(highlightsOf(entry.notes).length)}`);
@@ -676,7 +696,7 @@ export async function main(args = process.argv.slice(2), { env = process.env, ro
     const changelog = readChangelog(root, builds[0].commit, env);
     return await publish({
       version: opts.version, builds, config, ...keyPairs, pins: pins === undefined ? readPinnedKeyIds(root) : pins, changelog,
-      manifestsDir: opts.manifestsDir, previousFile: opts.previous, previousLatest: opts.previousLatest, draft: opts.draft, dryRun: opts.dryRun, validDays: opts.validDays, now,
+      manifestsDir: opts.manifestsDir, previousFile: opts.previous, previousLatest: opts.previousLatest, channels: opts.channels, draft: opts.draft, dryRun: opts.dryRun, validDays: opts.validDays, now,
     }, { fetch, print: safePrint, redact });
   } catch (error) {
     throw new Error(redact(error?.message ?? error));

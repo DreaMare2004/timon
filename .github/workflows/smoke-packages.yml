@@ -1,0 +1,111 @@
+# Installs the packages build-packages.yml made, one system per runner, starts
+# each with no screen to look at, and checks that it runs: the daemon answers
+# /api/health for the home it was given, and the window loads the interface
+# (scripts/release/smoke-package.mjs). Two callers, as for the build:
+#
+#   release.yml  between the build and the draft: a package that fails here
+#                is never drafted, signed nor published.
+#   nightly.yml  after the nightly build: the same check every night, so a
+#                package that no longer starts shows up the morning after the
+#                change, not on the day of a release.
+#
+# Always on runners hosted by GitHub, new at every run, never on the project's
+# Mac: the check installs the package system-wide. It holds no secret and no
+# token, writes nothing but the logs of a failed start, and runs none of the
+# repository's dependencies: plain Node, the installers and the OS's own
+# package tools.
+#
+# Every value reaches a script through an environment variable, never pasted
+# into it: `${{ }}` inside `run:` would turn a value into shell code.
+name: Smoke test packages
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version of the packages, as build-packages.yml named their artifacts
+        required: true
+        type: string
+      sha:
+        description: The full commit sha the packages were built from (the smoke script is read there)
+        required: true
+        type: string
+      node:
+        description: The Node version that runs the smoke script
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  smoke:
+    name: smoke · ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      # Every system goes to the end: a failed release says what failed where.
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, runner: ubuntu-24.04 }
+          # Apple Silicon, as the packages.
+          - { os: mac, runner: macos-15 }
+          - { os: windows, runner: windows-latest }
+    steps:
+      - name: Check the request
+        env:
+          SHA: ${{ inputs.sha }}
+          RUNNER_KIND: ${{ runner.environment }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full commit id"; exit 1; }
+          [ "$RUNNER_KIND" = github-hosted ] || { echo "::error::the smoke test installs packages system-wide: hosted runners only"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          path: src
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node }}
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: timon-${{ inputs.version }}-${{ matrix.os }}
+          path: installers
+
+      # A virtual display: the app starts as on a desktop, tray and dialogs
+      # included, rather than on Chromium's headless backend.
+      - name: Install a virtual display
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+
+      - name: Install and start the packages
+        env:
+          OS: ${{ matrix.os }}
+        run: |
+          if [ "$OS" = linux ]; then
+            xvfb-run -a -s '-screen 0 1920x1080x24' node src/scripts/release/smoke-package.mjs --os "$OS" --installers installers --logs smoke-logs
+          else
+            node src/scripts/release/smoke-package.mjs --os "$OS" --installers installers --logs smoke-logs
+          fi
+
+      # The logs of the home the app ran on, kept a week when it failed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: smoke-logs-${{ inputs.version }}-${{ matrix.os }}
+          path: smoke-logs/
+          if-no-files-found: ignore
+          retention-days: 7
