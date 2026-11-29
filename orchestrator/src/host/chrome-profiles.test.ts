@@ -148,4 +148,9 @@ test('profileHasExtension: an extension folder, its storage, or a preferences en
   assert.equal(profileHasExtension(profile, [ID], mac, diskOf({ [`${root}/Local Extension Settings/${ID}/000003.log`]: 'x' })), true);
   assert.equal(profileHasExtension(profile, [ID], mac, diskOf({ [`${root}/Secure Preferences`]: JSON.stringify({ extensions: { settings: { [ID]: { path: '/x' } } } }) })), true, 'unpacked');
   assert.equal(profileHasExtension(profile, [ID], mac, diskOf({ [`${root}/Preferences`]: '{ half written' })), false);
+  const prefs = (entry: unknown) => diskOf({ [`${root}/Secure Preferences`]: JSON.stringify({ extensions: { settings: { [ID]: entry } } }) });
+  assert.equal(profileHasExtension(profile, [ID], mac, prefs({})), false, 'empty shell left after an uninstall');
+  assert.equal(profileHasExtension(profile, [ID], mac, prefs(null)), false);
+  assert.equal(profileHasExtension(profile, [ID], mac, prefs({ location: 4, manifest: { version: '1' }, state: 1 })), true, 'store install');
+  assert.equal(profileHasExtension(profile, [ID], mac, prefs({ path: '/x', location: 4, state: 0 })), true, 'unpacked, disabled');
 });
