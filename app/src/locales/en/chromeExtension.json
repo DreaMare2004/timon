@@ -59,7 +59,8 @@
         "connected": "Connected",
         "paired": "Connected (window closed)",
         "installed": "Extension installed, not connected",
-        "not_installed": "Extension not added"
+        "not_installed": "Extension not added",
+        "removed": "Extension removed from this profile"
       },
       "action": {
         "add": "Add to this profile",

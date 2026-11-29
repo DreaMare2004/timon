@@ -77,8 +77,22 @@ const ResultBody = z.object({
   data: z.unknown().optional(),
 }).strict();
 
-const invalid = (res: Response, issues?: z.ZodIssue[]): void => {
-  res.status(400).json({ ...apiError('invalid_request', 'invalid request'), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
+/** One validation issue as a sentence the model can act on: which field, and what is expected. */
+export function describeIssue(i: z.ZodIssue): string {
+  const field = i.path.join('.') || 'arguments';
+  if (i.code === 'too_big') return `${field} must be at most ${String(i.maximum)}${field === 'scroll_amount' ? ' (scroll ticks, not pixels)' : ''}`;
+  if (i.code === 'too_small') return `${field} must be at least ${String(i.minimum)}`;
+  if (i.code === 'invalid_value') return `${field} must be one of: ${i.values.map(String).join(', ')}`;
+  if (i.code === 'invalid_type') {
+    const received = /received (\w+)/.exec(i.message)?.[1];
+    return received === 'undefined' ? `${field} is required` : `${field} must be a ${i.expected}${received ? ` (got ${received})` : ''}`;
+  }
+  return `${field}: ${i.message}`;
+}
+
+const invalid = (res: Response, issues?: z.ZodIssue[], tool?: string): void => {
+  const detail = issues?.length ? `: ${issues.map(describeIssue).join('; ')}` : '';
+  res.status(400).json({ ...apiError('invalid_request', `Invalid arguments${tool ? ` for ${tool}` : ''}${detail}`), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
 };
 
 /** The agent and the person behind a mission token; anything else is refused. */
@@ -162,7 +176,7 @@ export function registerAutonomousRoutes(app: Router): void {
       return;
     }
     const args = ARGS[tool].safeParse(body.data.args ?? {});
-    if (!args.success) return invalid(res, args.error.issues);
+    if (!args.success) return invalid(res, args.error.issues, tool);
     try {
       if (tool === 'list_profiles') {
         res.json(asText(listProfilesText(who.userId, who.agent)));

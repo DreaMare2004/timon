@@ -151,7 +151,7 @@ export async function connectProfiles(): Promise<{ opened: string[]; failed: str
 export type SetupState = 'connected' | 'paired' | 'installed' | 'not_installed';
 export type SetupProfile = {
   id: string; browser: string; name: string; email: string; state: SetupState;
-  adding: boolean; failed: 'open' | 'timeout' | null; autonomy: boolean | null;
+  removed?: boolean; adding: boolean; failed: 'open' | 'timeout' | null; autonomy: boolean | null;
 };
 /**
  * `available`: a Chrome Web Store id is configured, so the browsers can be offered the extension. `placed`: that offer is in

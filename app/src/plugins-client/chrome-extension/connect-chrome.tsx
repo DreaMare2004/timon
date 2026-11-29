@@ -46,7 +46,7 @@ function ProfileRow({ profile, onAdd }: { profile: SetupProfile; onAdd: (id: str
       <div className="min-w-0 space-y-0.5">
         <p className="truncate text-[13px] font-medium">{t('chromeExtension.connect.browserProfile', { name: who, browser: profile.browser })}</p>
         <p className="text-[12px] text-muted-foreground" role="status">
-          {t(`chromeExtension.connect.state.${profile.state}`)}
+          {t(profile.removed ? 'chromeExtension.connect.state.removed' : `chromeExtension.connect.state.${profile.state}`)}
           {profile.state === 'connected' && profile.autonomy !== null && ` · ${t(profile.autonomy ? 'chromeExtension.connect.autonomy.on' : 'chromeExtension.connect.autonomy.off')}`}
         </p>
         {action === 'waiting' && <p className="text-[11px] text-muted-foreground">{t('chromeExtension.connect.waitingHint')}</p>}

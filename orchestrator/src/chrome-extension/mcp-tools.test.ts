@@ -39,7 +39,10 @@ test('chrome_tab_act sends the action and its arguments, and returns the extensi
 test('a turn that is not a Chrome turn is refused with advice', async () => {
   const refusal = new Error('GET /api/chrome-tabs → 403 forbidden [chrome_turn_required] — No tab is lent for this turn.');
   const { result } = await run('chrome_tabs', {}, () => refusal);
-  await assert.rejects(result, /side panel.*Do not retry/s);
+  await assert.rejects(result, /^Error: No tab is lent for this turn\.$/);
+  const adaptive = new Error('GET /api/chrome-tabs → 403 forbidden [chrome_turn_required] — No tab is lent. Chrome is available: use mcp__chrome__navigate.');
+  const second = await run('chrome_tabs', {}, () => adaptive);
+  await assert.rejects(second.result, (e: Error) => /use mcp__chrome__navigate/.test(e.message) && !/Do not retry/.test(e.message));
 });
 
 test('a revoked or closed tab, a refused approval and an expired deadline each say what to do next', async () => {
