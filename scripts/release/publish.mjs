@@ -467,9 +467,17 @@ export function githubClient({ repo, token, fetch: fetchImpl = globalThis.fetch,
       if (bytes.length > MAX_LIST_BYTES) throw new Error(`${release.tag_name}/${name}: ${bytes.length} bytes, not a release list`);
       return bytes;
     },
+    /** Every release of the repository, drafts and prereleases included, newest first. */
+    releases() {
+      return pages(`${base}/releases`);
+    },
     /** The release of `tag`, drafts included (the by-tag endpoint hides drafts). */
     async findRelease(tag) {
       return (await pages(`${base}/releases`)).find((release) => release.tag_name === tag) ?? null;
+    },
+    /** The open issues carrying `label`; the endpoint lists pull requests too, left out. */
+    async openIssues(label) {
+      return (await pages(`${base}/issues?state=open&labels=${encodeURIComponent(label)}`)).filter((issue) => !issue.pull_request);
     },
     /** The commit a tag points to, or null when the tag does not exist yet. */
     async tagCommit(tag) {
@@ -487,6 +495,9 @@ export function githubClient({ repo, token, fetch: fetchImpl = globalThis.fetch,
     },
     deleteAsset(id) {
       return call('DELETE', `${base}/releases/assets/${id}`, { ok: [204] });
+    },
+    renameAsset(id, name) {
+      return call('PATCH', `${base}/releases/assets/${id}`, { body: { name } });
     },
     // The installer is read whole: fetch then sends its exact length, which the
     // upload endpoint requires, and the runner has the memory for it. A list
