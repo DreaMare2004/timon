@@ -164,6 +164,21 @@ export function assertPackagedFence(resources, platform) {
 }
 
 /**
+ * A Windows package carries the job launcher (`orchestrator/native/
+ * timon-job-run.exe`, signed with the daemon): without it, what a program the
+ * daemon only questions starts can outlive it. Executed when the pack targets
+ * the build machine.
+ */
+export function assertPackagedJobRun(resources, platform) {
+  if (platform !== 'win32') return;
+  const launcher = join(resources, 'orchestrator', 'native', 'timon-job-run.exe');
+  if (!existsSync(launcher)) throw new Error(`${launcher} is missing: what Windows programs start could outlive them (prepare-daemon-release builds it)`);
+  if (platform !== process.platform) return;
+  const version = execFileSync(launcher, ['--version'], { encoding: 'utf8' }).trim();
+  if (!version.startsWith('timon-job-run ')) throw new Error(`${launcher} is not the job launcher (answered ${JSON.stringify(version)})`);
+}
+
+/**
  * A Linux package carries the natives it cannot run without, and nothing in
  * it needs a glibc above the floor the requirements promise (TIM-0162: the
  * 0.1.9 terminal needed glibc 2.42 and loaded on no system older than the
@@ -239,6 +254,7 @@ export async function afterPack(context) {
   assertPackagedReleaseCheck(resources);
   assertPackagedNode(resources, platform);
   assertPackagedFence(resources, platform);
+  assertPackagedJobRun(resources, platform);
   assertPackagedStagedTrees(resources);
   assertPackagedLinuxNatives(app, resources, platform);
   assertPackagedThirdPartyNotices(resources, readFileSync(new URL(`../${THIRD_PARTY_NOTICES}`, import.meta.url)));

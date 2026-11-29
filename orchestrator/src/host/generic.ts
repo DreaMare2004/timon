@@ -18,6 +18,7 @@ import { detectDesktopSession, type DesktopSession } from './desktop-session.js'
 import { opensAsFolder, revealInFileManager } from './reveal.js';
 import { windowsDirectLaunch, windowsShimLaunch } from './windows-shell.js';
 import { chooseLaunchNode } from './launch-path.js';
+import { jobRunSpawn } from './job-run.js';
 import {
   fixedGitConfig, gitmodulesScanArgs, gitScanArgs, gitToplevelArgs, neutralGitCall, neutralGitEnv, parseGitConfigList,
   parseSubmoduleNames, type GitConfigEntry,
@@ -220,8 +221,10 @@ export function createGenericHost(
   // finalise cleanly. Unresolved binary → a path that cannot exist is passed
   // and node reports the ENOENT through that channel.
   const spawn = (name: string, args: string[], spawnOpts: SpawnOpts = {}): ChildProcess => {
-    const { scope, ...opts } = spawnOpts;
-    const start = scope && process.platform === 'linux' ? scopedSpawn(scope, bin) : nodeSpawn;
+    const { scope, jobRun, ...opts } = spawnOpts;
+    const start = scope && process.platform === 'linux' ? scopedSpawn(scope, bin)
+      : jobRun && process.platform === 'win32' ? jobRunSpawn(jobRun)
+        : nodeSpawn;
     let resolved: string | null = null;
     try { resolved = bin(name); } catch { /* ENOENT through the `error` event */ }
     if (resolved === null) {
