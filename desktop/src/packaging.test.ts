@@ -248,8 +248,10 @@ test('an older installer can replace a newer version, to go back after a bad upd
 test('the NSIS installer pauses the service with one elevation as it opens, over an existing install', () => {
   const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
   for (const hook of ['customInit', 'customUnInit']) {
-    assert.match(nsh, new RegExp(`!macro ${hook}\\s+!insertmacro timonPauseService\\s+!macroend`));
+    assert.match(nsh, new RegExp(`!macro ${hook}\\s+(!insertmacro timonProgressInit\\s+)?!insertmacro timonPauseService\\s+!macroend`));
   }
+  // The progress file is known before the pause, its first step.
+  assert.match(nsh, /!macro customInit\s+!insertmacro timonProgressInit\s+!insertmacro timonPauseService/);
   // The close check (customCheckAppRunning, the sweep below) never stands in for the pause.
   assert.doesNotMatch(nsh.match(/!macro customCheckAppRunning\s+([\s\S]*?)!macroend/)?.[1] ?? '', /timonPauseService/);
   const pause = nsh.match(/!macro timonPauseService\s+([\s\S]*?)!macroend/)?.[1] ?? '';
@@ -463,7 +465,7 @@ test('29/11/2026: an update moves the previous version away whole and the new on
 
   // Unpacked under the installation (same volume, same permissions), then each entry it lacks moved in.
   const ours = nsisMacro(extract, 'extractUsing7za FILE');
-  assert.match(ours, /StrCpy \$R0 \$OUTDIR[\s\S]*StrCpy \$R2 "\$R0\\\.timon-unpack"\s+RMDir \/r "\$R2"\s+CreateDirectory "\$R2"\s+ClearErrors\s+SetOutPath "\$R2"\s+Nsis7z::Extract "\$\{FILE\}"\s+SetOutPath \$R0/);
+  assert.match(ours, /StrCpy \$R0 \$OUTDIR[\s\S]*StrCpy \$R2 "\$R0\\\.timon-unpack"\s+RMDir \/r "\$R2"\s+CreateDirectory "\$R2"\s+ClearErrors\s+SetOutPath "\$R2"\s+!insertmacro timonDetail "Unpacking the files\.\.\."\s+\$\{If\} \$timonProgressFile != ""[\s\S]*?Nsis7z::ExtractWithCallback "\$\{FILE\}" \$R3\s+\$\{ElseIfNot\} \$\{Silent\}\s+Nsis7z::ExtractWithDetails "\$\{FILE\}" "Unpacking the files: %s"\s+\$\{Else\}\s+Nsis7z::Extract "\$\{FILE\}"\s+\$\{EndIf\}\s+SetOutPath \$R0/);
   assert.match(ours, /\$\{AndIfNot\} \$\{FileExists\} "\$R0\\\$R4"\s+Rename "\$R2\\\$R4" "\$R0\\\$R4"/);
   assert.match(ours, /Push \$R2\s+Push \$R3\s+Push \$R4[\s\S]*Pop \$R4\s+Pop \$R3\s+Pop \$R2\s*$/, 'the registers it borrows are given back');
   // What could not move goes through electron-builder's own copy, tries and last resort, word for word.
@@ -1044,4 +1046,47 @@ test('the Linux packages depend on every library Electron links against, libasou
   for (const name of ['gtk3', 'nss', '(libXtst or libXtst6)', 'libasound.so.2()(64bit)', 'libgbm.so.1()(64bit)']) {
     assert.ok(rpm.includes(name), `rpm depends on ${name}`);
   }
+});
+
+// 29/11/2026: a silent update said nothing for a minute, and "Show details" opened on an empty box.
+test('the installer tells its steps to the app\'s watcher, and its details say what it installs', async () => {
+  const { INSTALL_PROGRESS_FILE, INSTALL_PROGRESS_LINE, INSTALLER_PROGRESS_TOKENS } = await import('./update-steps.js');
+  const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
+  const extract = readFileSync(join(root, 'build', 'timon-extract.nsh'), 'utf8');
+
+  // Only a silent update from the app writes, only to the file its watcher made beside the installer.
+  const init = nsisMacro(nsh, 'timonProgressInit');
+  assert.match(init, /\$\{If\} \$\{Silent\}\s+\$\{StdUtils\.TestParameter\} \$0 "timon-app-update"\s+\$\{If\} \$0 == "true"\s+\$\{AndIf\} \$\{FileExists\} "\$EXEDIR\\([^"]+)"\s+StrCpy \$timonProgressFile "\$EXEDIR\\\1"/);
+  assert.ok(init.includes(`$EXEDIR\\${INSTALL_PROGRESS_FILE}`));
+  const write = nsisMacro(nsh, 'timonProgress');
+  assert.match(write, /\$\{If\} \$timonProgressFile != ""[\s\S]*FileOpen \$0 "\$timonProgressFile" a/, 'appended, never created');
+  assert.match(write, /^\s*!ifndef BUILD_UNINSTALLER/, 'never from an uninstaller');
+
+  // Every line the installer writes is one the watcher and the next Timon accept, and every step is written.
+  const lines = [...`${nsh}\n${extract}`.matchAll(/!insertmacro timonProgress "([^"]+)"/g)].map((found) => found[1]!);
+  const steps = new Set(lines.map((line) => line.split(' ')[0]));
+  assert.deepEqual([...steps].sort(), [...INSTALLER_PROGRESS_TOKENS].sort());
+  for (const line of lines) assert.match(line.replace('$2', '42'), INSTALL_PROGRESS_LINE, line);
+  // In the order the installer runs them: pause (.onInit), close and aside (the check), extract and place, done.
+  assert.ok(nsisMacro(nsh, 'timonPauseService').includes('!insertmacro timonProgress "pause"'));
+  assert.ok(nsisMacro(nsh, 'timonSweep').includes('!insertmacro timonProgress "close"'));
+  assert.match(nsisMacro(nsh, 'timonSetAsidePrevious'), /^\s*!insertmacro timonProgress "aside"/);
+  const ours = nsisMacro(extract, 'extractUsing7za FILE');
+  assert.ok(ours.indexOf('timonProgress "extract 0"') < ours.indexOf('ExtractWithCallback') && ours.indexOf('ExtractWithCallback') < ours.indexOf('timonProgress "place"'));
+  assert.ok(ours.indexOf('timonProgress "place"') < ours.indexOf('FindFirst $R3 $R4'));
+  assert.match(nsisMacro(nsh, 'customInstall'), /!insertmacro timonProgress "done"\s+!insertmacro timonDetail "Timon \$\{VERSION\} is installed\."\s*$/);
+  // The percentage: 64-bit arithmetic, at most 100, written when it changes.
+  const callback = nsh.slice(nsh.indexOf('Function timonExtractProgress'), nsh.indexOf('FunctionEnd', nsh.indexOf('Function timonExtractProgress')));
+  assert.match(callback, /System::Int64Op \$0 \* 100\s+Pop \$2\s+System::Int64Op \$2 \/ \$1/);
+  assert.match(callback, /\$\{If\} \$2 > 100\s+StrCpy \$2 100/);
+  assert.match(callback, /\$\{If\} \$2 != \$timonProgressPercent[\s\S]*timonProgress "extract \$2"/);
+
+  // A visible installer: details behind the button, for the uninstaller too, each step, each file, each entry moved.
+  assert.match(nsisMacro(nsh, 'customHeader'), /ShowInstDetails hide\s+!ifdef BUILD_UNINSTALLER\s+ShowUninstDetails hide/);
+  assert.match(nsisMacro(nsh, 'timonDetail'), /\$\{IfNot\} \$\{Silent\}\s+SetDetailsPrint both\s+DetailPrint "\$\{TEXT\}"/);
+  assert.match(ours, /\$\{IfNot\} \$\{Silent\}\s+StrLen \$timonUnpackPrefix "\$R2\\"\s+\$\{Locate\} "\$R2" "\/L=F" "timonListUnpacked"/);
+  // FileFunc's Locate prints in `textonly`: each line goes to the list, then Locate gets its mode back.
+  assert.match(nsh, /Function timonListUnpacked[\s\S]*?SetDetailsPrint both\s+DetailPrint "Extracted: \$0"\s+SetDetailsPrint textonly/);
+  assert.match(ours, /Rename "\$R2\\\$R4" "\$R0\\\$R4"\s+\$\{IfNot\} \$\{Errors\}\s+!insertmacro timonDetail "Moved into place: \$R4"/);
+  assert.match(nsisMacro(nsh, 'customUnInstall'), /DetailPrint "Timon data has been kept\."\s+DetailPrint "Removing the application files\.\.\."/);
 });

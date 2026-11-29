@@ -28,14 +28,118 @@
 ;
 ; The payload unpacks to ~500 MB over tens of thousands of files, and an install
 ; that crawls between two percents for minutes reads as a freeze — it was
-; reported stuck at 60% on 12/09/2026. Showing the file list is NOT the answer,
-; tempting as it looks: `installSection.nsh` opens on `SetDetailsPrint none`,
-; and the payload travels through `Nsis7z::Extract` then `CopyFiles /SILENT`,
-; neither of which names a file. `ShowInstDetails show` would only open an empty
-; white box for the whole extraction — a worse signal than the bar on its own.
-; `hide` puts it behind a "show details" button instead.
+; reported stuck at 60% on 12/09/2026. `installSection.nsh` opens on
+; `SetDetailsPrint none`, and electron-builder's `Nsis7z::Extract` then
+; `CopyFiles /SILENT` name no file: "Show details" opened on an empty box for
+; the whole installation (29/11/2026). The details now say each step
+; (timonDetail), the extraction lists its files (`Nsis7z::ExtractWithDetails`,
+; timon-extract.nsh) and the move into place each entry it moves. They stay
+; behind the "Show details" button (`hide`), the uninstaller's too: common.nsh
+; sets `nevershow` for both. Every extracted file is listed, after the
+; extraction and only in a visible installer, a few seconds for ~11 000 lines.
+;
+; A silent update started from the app (--timon-app-update) has no window: it
+; writes its steps instead, one line each, to the progress file the app's
+; elevated watcher created beside the installer and shows in its own window
+; (update-installer.ts, update-steps.ts). Only an existing file is written to,
+; and only lines of the closed list the watcher and the app accept.
 !macro customHeader
   ShowInstDetails hide
+  !ifdef BUILD_UNINSTALLER
+    ShowUninstDetails hide
+  !else
+    Var timonProgressFile
+    Var timonProgressPercent
+    ; Set once the service pause answered: said in the details, which .onInit cannot reach.
+    Var timonServicePaused
+    ; Where the extraction's own folder ends in a path: the details name each file from the installation.
+    Var timonUnpackPrefix
+    ; ${Locate}'s callback (timon-extract.nsh): one line per file the extraction wrote, which
+    ; Nsis7z::ExtractWithDetails only counts in the status line. Locate runs in `textonly`
+    ; (FileFunc.nsh), which keeps every line out of the list: `both` for this one, then back.
+    Function timonListUnpacked
+      Push $0
+      StrCpy $0 $R9 "" $timonUnpackPrefix
+      SetDetailsPrint both
+      DetailPrint "Extracted: $0"
+      SetDetailsPrint textonly
+      Pop $0
+      Push "go on"
+    FunctionEnd
+    ; Nsis7z::ExtractWithCallback's callback: completed then total bytes on the
+    ; stack. The percentage is written when it changes, a hundred lines at most.
+    Function timonExtractProgress
+      Exch $0
+      Exch
+      Exch $1
+      Push $2
+      ${If} $1 != "0"
+      ${AndIf} $1 != ""
+        System::Int64Op $0 * 100
+        Pop $2
+        System::Int64Op $2 / $1
+        Pop $2
+        ${If} $2 > 100
+          StrCpy $2 100
+        ${EndIf}
+        ${If} $2 != $timonProgressPercent
+          StrCpy $timonProgressPercent $2
+          !insertmacro timonProgress "extract $2"
+        ${EndIf}
+      ${EndIf}
+      Pop $2
+      Pop $1
+      Pop $0
+    FunctionEnd
+  !endif
+!macroend
+
+; One step for the details of a visible installer, nothing under /S.
+!macro timonDetail TEXT
+  ${IfNot} ${Silent}
+    SetDetailsPrint both
+    DetailPrint "${TEXT}"
+  ${EndIf}
+!macroend
+
+; One line of the progress file, when the watcher made one (timonProgressInit).
+; Opened and closed each time: the watcher reads it while it grows.
+!macro timonProgress LINE
+  !ifndef BUILD_UNINSTALLER
+    ${If} $timonProgressFile != ""
+      Push $0
+      ClearErrors
+      FileOpen $0 "$timonProgressFile" a
+      ${IfNot} ${Errors}
+        FileSeek $0 0 END
+        FileWrite $0 "${LINE}$\r$\n"
+        FileClose $0
+      ${EndIf}
+      ClearErrors
+      Pop $0
+    ${EndIf}
+  !endif
+!macroend
+
+; The update from the app runs with /S --timon-app-update, from the update's
+; folder, where the watcher already created `install-progress.txt` and holds
+; it open. Nothing else writes a progress file: an installer run by hand, or
+; by an administrator's deployment, has no watcher.
+!macro timonProgressInit
+  !ifndef BUILD_UNINSTALLER
+    Push $0
+    StrCpy $timonProgressFile ""
+    StrCpy $timonProgressPercent ""
+    StrCpy $timonServicePaused ""
+    ${If} ${Silent}
+      ${StdUtils.TestParameter} $0 "timon-app-update"
+      ${If} $0 == "true"
+      ${AndIf} ${FileExists} "$EXEDIR\install-progress.txt"
+        StrCpy $timonProgressFile "$EXEDIR\install-progress.txt"
+      ${EndIf}
+    ${EndIf}
+    Pop $0
+  !endif
 !macroend
 
 !include "StdUtils.nsh"
@@ -145,6 +249,7 @@
     ${OrIf} ${FileExists} "$PROFILE\.timon\run\timon-service.json"
     ${OrIf} ${FileExists} "$PROFILE\.timon\run\timon-service.cmd"
     ${OrIf} ${FileExists} "$PROFILE\.timon\run\timon-service.vbs"
+      !insertmacro timonProgress "pause"
       InitPluginsDir
       File /oname=$PLUGINSDIR\timon-service-pause.ps1 "${PROJECT_DIR}\build\timon-service-pause.ps1"
       ; The data directory, read on this machine while the installer runs.
@@ -214,6 +319,10 @@
           ${EndIf}
         ${EndIf}
       ${Loop}
+      ; The loop's one way out is the script's 0: the service is paused.
+      !ifndef BUILD_UNINSTALLER
+        StrCpy $timonServicePaused "1"
+      !endif
     ${EndIf}
   ${EndIf}
   Pop $6
@@ -226,6 +335,7 @@
 !macroend
 
 !macro customInit
+  !insertmacro timonProgressInit
   !insertmacro timonPauseService
 !macroend
 
@@ -258,6 +368,13 @@
   !endif
   ${If} $2 == "sweep"
   ${AndIf} ${FileExists} "$INSTDIR\*.*"
+    !insertmacro timonProgress "close"
+    !ifndef BUILD_UNINSTALLER
+      ${If} $timonServicePaused == "1"
+        !insertmacro timonDetail "The Timon service is paused until the installation ends."
+      ${EndIf}
+    !endif
+    !insertmacro timonDetail "Closing Timon..."
     InitPluginsDir
     File /oname=$PLUGINSDIR\timon-service-pause.ps1 "${PROJECT_DIR}\build\timon-service-pause.ps1"
     ReadEnvStr $1 TIMON_HOME
@@ -310,7 +427,9 @@
 ; the uninstaller fail, they come back before the installer stops
 ; (customUnInstallCheck).
 !macro timonSetAsidePrevious
+  !insertmacro timonProgress "aside"
   ${If} ${FileExists} "$INSTDIR\${UNINSTALL_FILENAME}"
+    !insertmacro timonDetail "Setting the previous version aside..."
     CreateDirectory "$PLUGINSDIR\timon-previous"
     ClearErrors
     Rename "$INSTDIR\resources" "$PLUGINSDIR\timon-previous\resources"
@@ -498,6 +617,7 @@
 
 !macro customInstall
   !insertmacro timonDiscardPrevious
+  !insertmacro timonDetail "Finishing the installation..."
   Push $0
   Push $5
   !insertmacro timonCliPathListed
@@ -507,6 +627,8 @@
   Pop $5
   Pop $0
   !insertmacro timonPrerequisites
+  !insertmacro timonProgress "done"
+  !insertmacro timonDetail "Timon ${VERSION} is installed."
 !macroend
 
 !macro customUnInstall
@@ -586,6 +708,7 @@
     Delete "$PROFILE\.timon\run\service-repair-declined"
   ${EndIf}
   DetailPrint "Timon data has been kept."
+  DetailPrint "Removing the application files..."
   ; Cleanup is best effort, including cancellation of UAC and an absent task.
   ClearErrors
   timon_task_done:
