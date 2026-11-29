@@ -29,7 +29,9 @@
       "generate": "Générer un code",
       "error": "Le code n'a pas pu être généré. Au plus 5 peuvent attendre en même temps.",
       "address": "Adresse à saisir dans l'extension :",
-      "expires": "Expire le {date}"
+      "expires": "Expire le {date}",
+      "remoteAddress": "Un Chrome sur un autre ordinateur utilise plutôt cette adresse :",
+      "remoteHint": "Dans ce Chrome, ouvrez l’extension Timon, choisissez « Timon sur un autre ordinateur », saisissez cette adresse HTTPS et le code. Un Timon sur cette machine pourra alors lire et agir dans ce Chrome selon vos réglages : n’activez l’autonomie que pour un Chrome de confiance."
     },
     "list": {
       "title": "Extensions appairées",
@@ -40,7 +42,8 @@
       "neverSeen": "Aucune activité pour l'instant",
       "revoke": "Révoquer",
       "revoked": "Extension révoquée.",
-      "revokeError": "L'extension n'a pas pu être révoquée."
+      "revokeError": "L'extension n'a pas pu être révoquée.",
+      "remote": "Chrome sur un autre ordinateur · {origin}"
     },
     "all": {
       "requestsTitle": "Un profil Chrome demande à se connecter",
@@ -115,6 +118,10 @@
         "remove": "Retirer de tous mes profils",
         "removeHint": "Cela arrête de proposer l’extension. Une extension déjà installée reste en place tant que vous ne la retirez pas depuis Chrome (chrome://extensions).",
         "error": "Les navigateurs n’ont pas pu être mis à jour."
+      },
+      "remote": {
+        "label": "{name} · sur un autre ordinateur ({origin})",
+        "note": "Ce Chrome est sur un autre ordinateur : seuls ses profils connectés sont pilotables. Timon ne peut pas y ouvrir ni y ajouter de profil."
       }
     }
   }

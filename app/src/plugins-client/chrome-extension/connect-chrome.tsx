@@ -44,7 +44,9 @@ function ProfileRow({ profile, onAdd }: { profile: SetupProfile; onAdd: (id: str
   return (
     <li className="flex flex-col gap-2 rounded-md bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between" data-testid="chrome-profile" data-state={profile.state} data-profile={profile.id}>
       <div className="min-w-0 space-y-0.5">
-        <p className="truncate text-[13px] font-medium">{t('chromeExtension.connect.browserProfile', { name: who, browser: profile.browser })}</p>
+        <p className="truncate text-[13px] font-medium">
+          {profile.remote ? t('chromeExtension.connect.remote.label', { name: who, origin: profile.remote }) : t('chromeExtension.connect.browserProfile', { name: who, browser: profile.browser })}
+        </p>
         <p className="text-[12px] text-muted-foreground" role="status">
           {t(profile.removed ? 'chromeExtension.connect.state.removed' : `chromeExtension.connect.state.${profile.state}`)}
           {profile.state === 'connected' && profile.autonomy !== null && ` · ${t(profile.autonomy ? 'chromeExtension.connect.autonomy.on' : 'chromeExtension.connect.autonomy.off')}`}
@@ -174,6 +176,7 @@ export function ConnectChromePanel(): ReactElement {
       <PairRequests />
       {failed && <p role="alert" className="text-[12px] text-destructive">{t('chromeExtension.connect.loadError')}</p>}
       {view && view.profiles.length === 0 && <p className="text-[12px] text-muted-foreground">{t('chromeExtension.connect.none')}</p>}
+      {view?.profiles.some((p) => p.remote) && <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground" data-testid="chrome-remote-note">{t('chromeExtension.connect.remote.note')}</p>}
       {view && view.profiles.length > 0 && (
         <ul className="space-y-2">{view.profiles.map((p) => <ProfileRow key={p.id} profile={p} onAdd={(id) => void addOne(id)} />)}</ul>
       )}

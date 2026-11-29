@@ -29,7 +29,9 @@
       "generate": "Generate a code",
       "error": "The code could not be generated. At most 5 can wait at a time.",
       "address": "Address to enter in the extension:",
-      "expires": "Expires {date}"
+      "expires": "Expires {date}",
+      "remoteAddress": "A Chrome on another computer uses this address instead:",
+      "remoteHint": "In that Chrome, open the Timon extension, choose “Timon on another computer”, enter this HTTPS address and the code. A Timon on this machine will then be able to read and act in that Chrome, according to your settings: switch autonomy on only for a Chrome you trust."
     },
     "list": {
       "title": "Paired extensions",
@@ -40,7 +42,8 @@
       "neverSeen": "No activity yet",
       "revoke": "Revoke",
       "revoked": "Extension revoked.",
-      "revokeError": "The extension could not be revoked."
+      "revokeError": "The extension could not be revoked.",
+      "remote": "Chrome on another computer · {origin}"
     },
     "all": {
       "requestsTitle": "A Chrome profile asks to connect",
@@ -115,6 +118,10 @@
         "remove": "Remove from all my profiles",
         "removeHint": "This stops offering the extension. An extension already installed stays until you remove it from Chrome (chrome://extensions).",
         "error": "The browsers could not be updated."
+      },
+      "remote": {
+        "label": "{name} · on another computer ({origin})",
+        "note": "This Chrome is on another computer: only its connected profiles can be driven. Timon cannot open or add profiles there."
       }
     }
   }
