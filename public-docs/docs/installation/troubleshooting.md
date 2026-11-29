@@ -452,6 +452,10 @@ A black console window (Command Prompt, PowerShell or `node.exe`) opens on its o
 
 Do not change the task in Task Scheduler afterwards: switch with `timon service session-mode` or **Settings › System › Installation** instead.
 
+## Timon says its installation is incomplete
+
+Timon checks at launch that the files of its window engine are the ones of its version. When some are missing or come from another version, usually after an update that did not finish, it says "Timon's installation is incomplete" instead of opening, since every page would show as raw text such as `Timon :root{color-scheme:light}…`. Choose **Download Timon**, install it again over the current installation (on Windows, with the installer or `irm https://timon-ai.com/install.ps1 | iex`, see [Install with one command](overview.md#install-with-one-command)), then open Timon. Your data are kept. The line after the message says which file differs; send it with the diagnostic report if reinstalling does not help.
+
 ## Windows: updating while the background service runs
 
 The installer pauses the `TimonOrchestrator` task and stops its daemon before replacing the files, with the Windows permission prompt when it is granted and without it otherwise. It first asks the daemon to stop on its own, through a `stop-request` file it leaves in `%USERPROFILE%\.timon\run`, and ends it by force only if it is still running a few seconds later (or if the installer itself runs as an administrator). If an older installer left Timon failing at launch (for example "ffmpeg.dll was not found"), close every `Timon.exe` from Task Manager, run the installer again, then start the task from Task Scheduler or reopen Timon.
@@ -462,6 +466,8 @@ Before it replaces anything, the installer checks that nothing of Timon still ru
 - **From Timon's update window** (no installer window), Timon opens again on the current version and tells you the update was not installed. Install it again and allow the permission prompt.
 
 The installer stops the same way when it could not make that check at all: "The check that Timon is stopped in the background did not run: Windows PowerShell failed". It uses Windows PowerShell for it, and installs nothing over a Timon it could not look at. Choose **Retry**, or restart the computer and run the installer again. If the message comes back every time, Windows PowerShell (`powershell.exe`) or its scripts are blocked on this computer, usually by your organisation's policy: ask its administrator to allow the Timon installer, and send the diagnostic report. This also stops a new installation when an earlier Timon left its `timon-service.*` files in `%USERPROFILE%\.timon\run` on the computer: removing the `TimonOrchestrator` task with administrator rights, then those files, lets it through.
+
+Right before it replaces the files, the installer also closes every program that runs from the installation folder, Timon's window included, and checks that none of its files is still open. When one stays open, for example held by another program, it says "Some of Timon's files are still in use", or, from Timon's update window, Timon tells you the update was not installed: close that program or restart the computer, then install again. It never installs over a file still in use, which would mix two versions (see [Timon says its installation is incomplete](#timon-says-its-installation-is-incomplete)).
 
 What the installer found and ended is written to `%USERPROFILE%\.timon\tmp\timon-service-pause.log`, and the diagnostic report includes it.
 

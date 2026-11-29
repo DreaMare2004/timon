@@ -232,6 +232,14 @@
       "saveFailed": "L’annotation n’a pas pu être enregistrée.",
       "pinTitle": "Annotation {count} : cliquer pour la modifier",
       "full": "La file est pleine : envoyez-la avant d’en ajouter."
+    },
+    "install": {
+      "incomplete": {
+        "message": "L’installation de Timon est incomplète",
+        "detail": "Certains fichiers de Timon manquent ou appartiennent à une autre version, en général après une mise à jour qui ne s’est pas terminée. Timon s’ouvrirait avec des pages cassées. Téléchargez Timon et relancez son installeur : vos données sont conservées.",
+        "download": "Télécharger Timon",
+        "quit": "Quitter"
+      }
     }
   }
 }

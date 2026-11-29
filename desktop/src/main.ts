@@ -124,6 +124,7 @@ import { appMenuTemplate, newWindowCopy, newWindowShortcut } from './app-menu.js
 import { contextMenuTemplate } from './context-menu.js';
 import { launchedOtherBuild, shellBuild, staleShellCopy, type LaunchData } from './shell-build.js';
 import { shellLocalesDir, shellText, useShellLocales } from './shell-i18n.js';
+import { REINSTALL_URL, checkRuntime, describeRuntimeProblem, incompleteInstallDialog, runtimeDir, type RuntimeProblem } from './runtime-integrity.js';
 import { LOCALE_COOKIE, ShellLocale } from './shell-locale.js';
 import { devShellName } from './linux-desktop.js';
 import { WINDOWS_APP_USER_MODEL_ID, windowsUserTasks } from './jump-list.js';
@@ -1931,7 +1932,12 @@ const ownBuild = shellBuild({ packaged: app.isPackaged, version: app.getVersion(
 
 // A second launch opens a window in this shell (`second-instance`), never a second shell.
 const ownLaunch = { build: ownBuild } satisfies LaunchData;
-if (app.requestSingleInstanceLock(ownLaunch)) startShell();
+// Chromium's files of another version, or missing, open every page broken (`runtime-integrity.ts`).
+const runtimeProblem = app.isPackaged
+  ? checkRuntime({ resources: process.resourcesPath, dir: runtimeDir(process.platform, process.execPath), electron: process.versions.electron })
+  : null;
+if (runtimeProblem) refuseIncompleteInstall(runtimeProblem);
+else if (app.requestSingleInstanceLock(ownLaunch)) startShell();
 else {
   // A browser host holding this home steps aside for the app with a screen (`browser-host.ts`).
   void takeHomeFromBrowserHost({
@@ -1940,6 +1946,20 @@ else {
     console.error('[desktop] could not take the home from the browser host', error);
     app.quit();
   });
+}
+
+/**
+ * A mixed installation opens no window: the person is told, and offered the
+ * installer, before a page shows its own stylesheet as text. No lock is
+ * taken, so a whole Timon still running keeps this home.
+ */
+function refuseIncompleteInstall(problem: RuntimeProblem): void {
+  console.error(`[desktop] incomplete installation: ${describeRuntimeProblem(problem)}`);
+  void app.whenReady().then(async () => {
+    const { response } = await dialog.showMessageBox({ type: 'error', title: DISPLAY_NAME, noLink: true, ...incompleteInstallDialog(uiLocale(), problem) });
+    if (response === 0) await shell.openExternal(REINSTALL_URL).catch((error: unknown) => console.error('[desktop] could not open the download page', error));
+  }).catch((error: unknown) => console.error('[desktop] incomplete installation dialog failed', error))
+    .finally(() => app.exit(1));
 }
 
 function startShell(): void {

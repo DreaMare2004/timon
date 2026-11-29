@@ -77,6 +77,11 @@
 !ifndef TIMON_SERVICE_PAUSE_FAILED
   !define TIMON_SERVICE_PAUSE_FAILED 6
 !endif
+; Something still runs from the installation folder, or one of its files stays
+; open, right before the installer would move or replace it (timonSweep below).
+!ifndef TIMON_FILES_IN_USE
+  !define TIMON_FILES_IN_USE 7
+!endif
 
 ; The service's daemon stops cleanly on a request file (host/stop-request.ts):
 ; taskkill runs no handler, and the next start read the update as
@@ -222,6 +227,80 @@
 
 !macro customInit
   !insertmacro timonPauseService
+!macroend
+
+; Replaces electron-builder's check that the application is closed, which runs
+; right before the previous version's files are moved away and the new ones
+; copied (CHECK_APP_RUNNING, installSection.nsh), and in an interactive
+; uninstall. Its own version killed Timon.exe once by force and, under /S,
+; gave up WITHOUT an error code when a process stayed. The installer then went
+; on over files still open, and a copy that fails on one ends in its last
+; resort: the whole package extracted over the folder, errors ignored. That is
+; how a Timon.exe of Electron 45 ran beside the resources.pak of Electron 33,
+; and every page showed its own stylesheet as text (29/11/2026).
+;
+; timon-service-pause.ps1 -Sweep ends whatever runs from the installation
+; folder (the window, Electron's helpers, anything the service pause left),
+; after giving a quitting shell time to leave, then checks that the files
+; Chromium holds are free. Only its 0 goes on: a mixed installation is never
+; an outcome, a refused one is (TIMON_FILES_IN_USE, reported by the app after
+; a silent update, update-installer.ts).
+!macro timonSweep
+  Push $0
+  Push $1
+  Push $2
+  StrCpy $2 "sweep"
+  !ifdef BUILD_UNINSTALLER
+    ; The uninstaller an update runs: the installer that started it swept already.
+    ${If} ${isUpdated}
+      StrCpy $2 "skip"
+    ${EndIf}
+  !endif
+  ${If} $2 == "sweep"
+  ${AndIf} ${FileExists} "$INSTDIR\*.*"
+    InitPluginsDir
+    File /oname=$PLUGINSDIR\timon-service-pause.ps1 "${PROJECT_DIR}\build\timon-service-pause.ps1"
+    ReadEnvStr $1 TIMON_HOME
+    ${If} $1 == ""
+      StrCpy $1 "$PROFILE\.timon"
+    ${EndIf}
+    System::Call 'kernel32::GetCurrentProcessId() i .r0'
+    ; Asked first, as electron-builder did, unless the person is updating
+    ; from the app, which quit on its own to let the installer through.
+    ${IfNot} ${Silent}
+    ${AndIfNot} ${isUpdated}
+      nsExec::Exec /TIMEOUT=60000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\timon-service-pause.ps1" -Sweep list -InstallerPid $0 -Exe "${APP_EXECUTABLE_FILENAME}" -InstallDir "$INSTDIR" -TimonHome "$1"'
+      Pop $2
+      ${If} $2 == ${TIMON_FILES_IN_USE}
+        MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" IDOK +2
+        Quit
+      ${EndIf}
+    ${EndIf}
+    ${Do}
+      nsExec::Exec /TIMEOUT=120000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\timon-service-pause.ps1" -Sweep end -InstallerPid $0 -Exe "${APP_EXECUTABLE_FILENAME}" -InstallDir "$INSTDIR" -TimonHome "$1"'
+      Pop $2
+      ${If} $2 == 0
+        ${ExitDo}
+      ${EndIf}
+      ; Anything but the script's own 0 has checked nothing, or found files in
+      ; use: the same stop, nothing moved yet.
+      ${If} ${Silent}
+        SetErrorLevel ${TIMON_FILES_IN_USE}
+        Quit
+      ${EndIf}
+      ${If} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Some of Timon's files are still in use, so they cannot be replaced (result: $2).$\r$\n$\r$\nClose Timon, then choose Retry. If it keeps failing, restart the computer and run this again. No file has been changed.$\r$\n$\r$\nDetails: $1\tmp\timon-service-pause.log" IDCANCEL`
+        SetErrorLevel ${TIMON_FILES_IN_USE}
+        Quit
+      ${EndIf}
+    ${Loop}
+  ${EndIf}
+  Pop $2
+  Pop $1
+  Pop $0
+!macroend
+
+!macro customCheckAppRunning
+  !insertmacro timonSweep
 !macroend
 
 !macro customUnInit

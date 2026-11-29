@@ -237,6 +237,14 @@
       "saveFailed": "The annotation could not be saved.",
       "pinTitle": "Annotation {count}: click to edit",
       "full": "The queue is full: send it before adding more."
+    },
+    "install": {
+      "incomplete": {
+        "message": "Timon’s installation is incomplete",
+        "detail": "Some of Timon’s files are missing or belong to another version, usually after an update that did not finish. Timon would open with broken pages. Download Timon and run its installer again: your data are kept.",
+        "download": "Download Timon",
+        "quit": "Quit"
+      }
     }
   }
 }
