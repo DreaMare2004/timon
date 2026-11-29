@@ -16,6 +16,10 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 writeFileSync(join(home, 'timon.config.json'), JSON.stringify({ version: 1 }));
 mkdirSync(join(home, 'agents', 'e2e-agent'), { recursive: true });
 writeFileSync(join(home, 'agents', 'e2e-agent', 'config.json'), JSON.stringify({ cwd: home }));
+// A project with a coder, so the panel's "annotate" view has somewhere to send (it only starts a conversation when asked to).
+mkdirSync(join(home, 'projects', 'e2e-site'), { recursive: true });
+mkdirSync(join(home, 'agents', 'e2e-coder'), { recursive: true });
+writeFileSync(join(home, 'agents', 'e2e-coder', 'config.json'), JSON.stringify({ cwd: home, project: 'e2e-site', role: 'coder' }));
 
 await import('./paid-license.js');
 const { createDaemonAuthMiddleware } = await import('../../src/plugins-bundled/http/auth.js');
@@ -23,6 +27,10 @@ const { registerRoutes: registerUserRoutes } = await import('../../src/plugins-b
 const { registerChromeExtensionRoutes } = await import('../../src/plugins-bundled/chrome-extension/routes.js');
 const { registerAutonomousRoutes } = await import('../../src/plugins-bundled/chrome-extension/autonomous-routes.js');
 const { registerPairingRoutes } = await import('../../src/plugins-bundled/chrome-extension/pairing-routes.js');
+// The panel's other doors, so e2e/real-run.mjs can drive its views (watches, taught skills, messages to a group) against the witness too.
+const { registerWatchRoutes } = await import('../../src/plugins-bundled/chrome-extension/watch-routes.js');
+const { registerSkillsRoutes } = await import('../../src/plugins-bundled/chrome-extension/skills-routes.js');
+const { registerGroupRoutes } = await import('../../src/plugins-bundled/chrome-extension/group-routes.js');
 const { dbApi } = await import('../../src/db.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../../src/users/session.js');
 
@@ -33,6 +41,9 @@ registerUserRoutes(app, { setupPolicy: 'free' });
 registerChromeExtensionRoutes(app, { synthesize: null });
 registerAutonomousRoutes(app);
 registerPairingRoutes(app);
+registerWatchRoutes(app);
+registerSkillsRoutes(app);
+registerGroupRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const { port } = server.address() as AddressInfo;
