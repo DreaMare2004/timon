@@ -1,6 +1,6 @@
 // Not paired yet: the daemon address and the one-time code.
 import { saveConnection } from '../config.js';
-import { DEFAULT_BASE_URL, normalizeBaseUrl } from '../pairing.js';
+import { DEFAULT_BASE_URL, normalizeBaseUrl, checkRemoteUrl, originPermission } from '../pairing.js';
 import { candidateOrigins, findTimon } from '../discovery.js';
 import * as api from '../api.js';
 import { t } from '../i18n.js';
@@ -32,6 +32,68 @@ async function pairWithoutCode(baseUrl) {
     go('home');
   } catch (err) {
     if (!abort.signal.aborted) renderSetup(err.kind === 'unreachable' ? t('daemonUnreachable') : t('pairingFailed'));
+  }
+}
+
+// Where Timon runs: this computer (the default, found by itself) or another one (a server, reached over HTTPS).
+function modeSwitch(current) {
+  const choice = (mode, label) => el('button', {
+    class: `btn small ${current === mode ? '' : 'ghost'}`, type: 'button', id: `mode-${mode}`, 'aria-pressed': String(current === mode),
+    onclick: () => (mode === 'remote' ? renderRemoteSetup() : renderSetup()),
+  }, label);
+  return el('div', { class: 'mode-switch', role: 'group', 'aria-label': t('whereTimonRuns') }, choice('local', t('modeLocal')), choice('remote', t('modeRemote')));
+}
+
+// Timon on another computer. Chrome asks permission for that one address, on the click that connects (the only moment it may ask),
+// and the pairing only goes over HTTPS: the person is told, before anything is sent, what a Timon elsewhere can then do here.
+export function renderRemoteSetup(error, typed = {}) {
+  const address = el('input', { id: 'remote-addr', value: typed.address ?? '', placeholder: 'https://my-server.tailXXXX.ts.net', autocomplete: 'off', spellcheck: 'false', inputmode: 'url' });
+  const code = el('input', { id: 'remote-code', value: typed.code ?? '', autocomplete: 'off', inputmode: 'text' });
+  const message = notice(error ?? '', 'error');
+  message.hidden = !error;
+  const form = el(
+    'form',
+    { class: 'setup', id: 'remote-form', onsubmit: (e) => {
+      e.preventDefault();
+      const keep = { address: address.value, code: code.value };
+      const checked = checkRemoteUrl(address.value);
+      if (!checked.baseUrl) return renderRemoteSetup(t(checked.error === 'insecure' ? 'remoteInsecure' : 'remoteInvalid'), keep);
+      if (!code.value.trim()) return renderRemoteSetup(t('remoteNeedsCode'), keep);
+      connectRemote(checked.baseUrl, code.value.trim(), keep);
+    } },
+    el('div', { class: 'hero' }, el('img', { src: '../icons/icon128.png', alt: '' }), el('h1', {}, t('welcomeTitle')), el('p', {}, t('remoteIntro'))),
+    modeSwitch('remote'),
+    message,
+    notice(t('remoteWarning'), 'error'),
+    el('label', {}, t('remoteAddress'), address),
+    el('p', { class: 'sg-intro' }, t('remoteAddressHint')),
+    el('label', {}, t('pairingCode'), code),
+    el('p', { class: 'sg-intro' }, t('remoteCodeHint')),
+    el('button', { class: 'btn primary', type: 'submit', id: 'remote-connect' }, t('remoteConnect')),
+    el('button', { class: 'btn ghost', type: 'button', id: 'remote-open', onclick: () => {
+      const opened = checkRemoteUrl(address.value);
+      if (!opened.baseUrl) return renderRemoteSetup(t('remoteInvalid'), { address: address.value, code: code.value });
+      chrome.tabs.create({ url: opened.baseUrl }).catch(() => {});
+    } }, t('remoteOpenTimon')),
+  );
+  show(el('header', { class: 'topbar' }, brand()), island(form));
+}
+
+async function connectRemote(baseUrl, code, keep) {
+  let granted = false;
+  // First await of the click handler: Chrome only grants a permission to a request made inside the person's gesture.
+  try { granted = await chrome.permissions.request(originPermission(baseUrl)); } catch { granted = false; }
+  if (!granted) return renderRemoteSetup(t('remoteDenied'), keep);
+  try {
+    const token = await api.pair(baseUrl, code);
+    state.conn = { baseUrl, token };
+    await saveConnection(state.conn);
+    await chrome.runtime.sendMessage({ type: 'ensure-offscreen' }).catch(() => {});
+    go('home');
+  } catch (err) {
+    // Nothing was paired: the permission goes back too, the person granted it for a connection that did not happen.
+    await chrome.permissions.remove(originPermission(baseUrl)).catch(() => {});
+    renderRemoteSetup(err.kind === 'unreachable' ? t('remoteUnreachable') : t('pairingFailed'), keep);
   }
 }
 
@@ -76,6 +138,7 @@ export function renderSetup(error) {
       }
     } },
     el('div', { class: 'hero' }, el('img', { src: '../icons/icon128.png', alt: '' }), el('h1', {}, t('welcomeTitle')), el('p', {}, t('welcomeIntro'))),
+    modeSwitch('local'),
     message,
     finding,
     // Last resort, folded: the address and a one-time code from Timon › Settings › Chrome.

@@ -19,6 +19,44 @@ export function normalizeBaseUrl(input) {
 }
 
 /**
+ * The address of a Timon on ANOTHER computer, as the person typed it. Accepted: an HTTPS origin (a Tailscale name, a domain).
+ * Never plain http (the token and the pages Timon reads would cross the network in the clear), never a loopback name (that is
+ * "this computer"), never an address carrying a login. A scheme-less entry is taken as https; a path is dropped.
+ * Returns { baseUrl } or { error: 'insecure' | 'invalid' }.
+ */
+export function checkRemoteUrl(input) {
+  const raw = String(input ?? '').trim();
+  if (!raw) return { error: 'invalid' };
+  if (/^http:\/\//i.test(raw)) {
+    // `http://localhost…` is the other mode's business; any other http address is the thing this mode refuses.
+    return { error: 'insecure' };
+  }
+  let url;
+  try {
+    url = new URL(/^https:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return { error: 'invalid' };
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || !url.hostname || LOOPBACK_HOSTS.has(url.hostname) || url.hostname === '[::1]') return { error: 'invalid' };
+  // A name needs a dot or a colon-free IP form: `https://server` alone is not an address a Chrome elsewhere could reach.
+  if (!url.hostname.includes('.') && !url.hostname.startsWith('[')) return { error: 'invalid' };
+  return { baseUrl: url.origin };
+}
+
+/** The address Timon is paired at: this computer's loopback (http) or another computer's HTTPS origin. */
+export function normalizeServerUrl(input) {
+  return normalizeBaseUrl(input) ?? checkRemoteUrl(input).baseUrl ?? null;
+}
+
+/** Whether a stored daemon address is a Timon on another computer (anything but the loopback http one). */
+export function isRemoteBase(baseUrl) {
+  return normalizeBaseUrl(baseUrl) === null && checkRemoteUrl(baseUrl).baseUrl !== undefined;
+}
+
+/** The optional host permission to ask for one remote Timon: that origin and nothing else. */
+export const originPermission = (baseUrl) => ({ origins: [`${baseUrl}/*`] });
+
+/**
  * Validates a pairing message from the Timon web app (runtime.onMessageExternal).
  * The sender must be a loopback page. Its `base_url` is the DAEMON's address, which in a normal install is another
  * port than the page's (app 3100, daemon 3000), so the two origins may differ; both must be loopback. A page can

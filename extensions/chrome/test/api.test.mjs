@@ -59,6 +59,13 @@ test('pair sends the code and reads the token', async () => {
   assert.deepEqual(body, { code: 'AAAAA-BBBBB', name: 'Chrome' });
 });
 
+test('pair tells the daemon a Chrome on another computer pairs through its HTTPS address, and says nothing for the loopback', async () => {
+  let body;
+  const remote = 'https://server.tail1234.ts.net';
+  await withFetch(async (url, init) => { body = JSON.parse(init.body); assert.equal(url, `${remote}/api/chrome-extension/pair`); return new Response('{"token":"tcx_abc","id":"1"}', { status: 201 }); }, () => pair(remote, 'AAAAA-BBBBB'));
+  assert.deepEqual(body, { code: 'AAAAA-BBBBB', name: 'Chrome', remote_origin: remote });
+});
+
 test('conversations: the query carries the agent and the list is read as documented', async () => {
   let url;
   const out = await withFetch(async (u) => { url = u; return new Response('{"conversations":[{"id":"m1","agent":"ada","title":null,"preview":"hi"}]}'); }, () => listConversations(conn, 'ada lovelace'));

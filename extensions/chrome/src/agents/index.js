@@ -2,6 +2,7 @@
 // which owns the stream), is checked against what the person decided, run in the agent's own window, and answered.
 // Off by default; paused or off means the agent gets an error, never a silent success.
 import { AGENT_PATTERN } from './lib.js';
+import { isRemoteBase } from '../pairing.js';
 import { AccessError, createAccess } from './access.js';
 import { createAgentCdp } from './cdp.js';
 import { KEYS, loadSettings } from './settings.js';
@@ -78,7 +79,8 @@ export function createAutonomousAgents({ api, loadConnection, ask, chromeApi = c
     if (!conn) return;
     const [settings, rows] = await Promise.all([loadSettings(chromeApi.storage.local), sessions.describe()]);
     await api.presence(conn, {
-      profile_key: settings.profileKey, label: settings.label, account: settings.account, enabled: settings.enabled, paused: settings.paused, javascript: settings.javascript,
+      // A Timon on another computer has no folder of this one to look the key up in: the key stays here.
+      profile_key: isRemoteBase(conn.baseUrl) ? null : settings.profileKey, label: settings.label, account: settings.account, enabled: settings.enabled, paused: settings.paused, javascript: settings.javascript,
       agents: rows.map((r) => ({ agent: r.agent, window_id: r.windowId, site: r.site, tabs: r.tabs, since: r.since })),
     }).catch(() => {});
   }

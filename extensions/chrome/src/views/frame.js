@@ -1,5 +1,6 @@
 // The frame of every view: header, island, notices, and the agent's head.
 import { clearConnection } from '../config.js';
+import { isRemoteBase, originPermission } from '../pairing.js';
 import * as api from '../api.js';
 import { safeColor } from '../home.js';
 import { icon } from '../icons.js';
@@ -42,6 +43,8 @@ function plainAvatar(agent, cls) {
 }
 
 export async function signOut() {
+  // The permission was asked for this one connection: leaving it takes it back.
+  if (state.conn && isRemoteBase(state.conn.baseUrl)) await chrome.permissions.remove(originPermission(state.conn.baseUrl)).catch(() => {});
   state.abort?.abort();
   endLend();
   await chrome.runtime.sendMessage({ type: 'sign-out' }).catch(() => {});

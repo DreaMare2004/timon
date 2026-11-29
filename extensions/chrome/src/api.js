@@ -31,6 +31,7 @@
 // Authenticated calls send "Authorization: Bearer <token>".
 
 import { createSseParser, interpretStreamEvent, phaseOfFrame } from './sse.js';
+import { isRemoteBase } from './pairing.js';
 
 const BASE = '/api/chrome-extension';
 
@@ -116,7 +117,8 @@ export async function verifyToken(baseUrl, token) {
 }
 
 export async function pair(baseUrl, code, name = 'Chrome') {
-  const res = await call({ baseUrl }, '/pair', { method: 'POST', body: { code, name } });
+  // A Timon on another computer is told so: it then keeps this Chrome apart from the profiles on its own disk, and lists the address.
+  const res = await call({ baseUrl }, '/pair', { method: 'POST', body: { code, name, ...(isRemoteBase(baseUrl) ? { remote_origin: baseUrl } : {}) } });
   const { token } = await res.json();
   if (typeof token !== 'string' || !token) throw new ApiError('http', 200);
   return token;
