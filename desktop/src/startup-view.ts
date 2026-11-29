@@ -31,6 +31,8 @@ export type ViewDeps = {
   scheme: () => 'light' | 'dark';
   /** No configuration yet: the waiting page takes the onboarding's look (`waitingPage`). */
   firstRun?: boolean;
+  /** This launch follows the app's own Windows update: the waiting page lists its steps as done. Read at each paint. */
+  updated?: () => boolean;
   probe: (url: string) => Promise<boolean>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
@@ -70,7 +72,7 @@ export class StartupView {
   private show(step: WaitingStep): void {
     this.state = step;
     if (this.target.isDestroyed()) return;
-    void this.target.loadURL(waitingUrl(this.deps.locale(), this.deps.scheme(), step, this.restarting !== null, this.deps.firstRun === true)).catch(() => { /* superseded navigation */ });
+    void this.target.loadURL(waitingUrl(this.deps.locale(), this.deps.scheme(), step, this.restarting !== null, this.deps.firstRun === true, this.deps.updated?.() === true)).catch(() => { /* superseded navigation */ });
   }
 
   /** First paint: the service is being started. */

@@ -1,6 +1,7 @@
 import { themeFor } from './data-update.js';
 import { FIRST_RUN_THEME } from './first-run-theme.js';
 import { shellText } from './shell-i18n.js';
+import { UPDATE_STEPS, updateStepLabels } from './update-steps.js';
 
 /** Where startup stands: the service is coming up, then the interface, or neither made it. */
 export type WaitingStep = 'service' | 'interface' | 'failed';
@@ -14,6 +15,7 @@ export function waitingCopy(locale: string) {
   const steps = (own: 'service' | 'interface') => ({ active: t(`waiting.${own}.active`), done: t(`waiting.${own}.done`), pending: t(`waiting.${own}.pending`) });
   return {
     title: t('waiting.title'),
+    updateTitle: t('waiting.updateTitle'),
     hint: t('waiting.hint'),
     restartTitle: t('waiting.restartTitle'),
     restartHint: t('waiting.restartHint'),
@@ -36,8 +38,12 @@ export function waitingCopy(locale: string) {
  * bottom-right corner, as the onboarding's "Preparing Timon" card does: a
  * slow computer used to stare at a full-window list of spinners. The centre
  * stays empty, except for the restart's sentence and a failure's explanation.
+ *
+ * `updated`: this Timon was just put in place by the app's own Windows update.
+ * The card goes on with the list its progress window showed (`update-steps.ts`):
+ * the installer's steps done, then the service and the interface.
  */
-export function waitingPage(locale: string, scheme: 'light' | 'dark', step: PageStep, restart = false, firstRun = false): string {
+export function waitingPage(locale: string, scheme: 'light' | 'dark', step: PageStep, restart = false, firstRun = false, updated = false): string {
   const THEME = firstRun ? FIRST_RUN_THEME[scheme] : themeFor(scheme);
   const copy = waitingCopy(locale);
   const state = (own: 'service' | 'interface'): 'done' | 'active' | 'pending' =>
@@ -47,10 +53,16 @@ export function waitingPage(locale: string, scheme: 'light' | 'dark', step: Page
     const s = state(own);
     return `<li class="${s}"><span class="mark" aria-hidden="true"></span>${escape(copy[own][s])}</li>`;
   };
+  // The steps of the update up to its files in place; the service and the interface are this page's own rows.
+  const labels = updateStepLabels(locale);
+  const installed = updated
+    ? UPDATE_STEPS.slice(0, UPDATE_STEPS.indexOf('service')).map((_, i) => `<li class="done"><span class="mark" aria-hidden="true"></span>${escape(labels[i]!)}</li>`).join('')
+    : '';
   const verifying = step === 'verifying' ? `<li class="active"><span class="mark" aria-hidden="true"></span>${escape(copy.verifying)}</li>` : '';
-  const hint = step === 'verifying' ? copy.verifyingHint : restart ? null : copy.hint;
-  const card = `<aside class="card" role="status" aria-live="polite"><p class="card-title">${escape(restart ? copy.restartTitle : copy.title)}</p>`
-    + `<ul>${verifying}${row('service')}${row('interface')}</ul>${hint ? `<p class="muted">${escape(hint)}</p>` : ''}</aside>`;
+  const hint = step === 'verifying' ? copy.verifyingHint : restart || updated ? null : copy.hint;
+  const cardTitle = restart ? copy.restartTitle : updated ? copy.updateTitle : copy.title;
+  const card = `<aside class="card" role="status" aria-live="polite"><p class="card-title">${escape(cardTitle)}</p>`
+    + `<ul>${installed}${verifying}${row('service')}${row('interface')}</ul>${hint ? `<p class="muted">${escape(hint)}</p>` : ''}</aside>`;
   const body = step === 'failed'
     ? `<main><h1>${escape(copy.failedTitle)}</h1><p class="muted">${escape(copy.failedDetail)}</p></main>`
     : (restart ? `<main><h1>${escape(copy.restartTitle)}</h1><p class="muted">${escape(copy.restartHint)}</p></main>` : '') + card;
@@ -66,5 +78,5 @@ export function waitingPage(locale: string, scheme: 'light' | 'dark', step: Page
 </style>${body}</html>`;
 }
 
-export const waitingUrl = (locale: string, scheme: 'light' | 'dark', step: PageStep, restart = false, firstRun = false): string =>
-  `data:text/html;charset=utf-8,${encodeURIComponent(waitingPage(locale, scheme, step, restart, firstRun))}`;
+export const waitingUrl = (locale: string, scheme: 'light' | 'dark', step: PageStep, restart = false, firstRun = false, updated = false): string =>
+  `data:text/html;charset=utf-8,${encodeURIComponent(waitingPage(locale, scheme, step, restart, firstRun, updated))}`;
