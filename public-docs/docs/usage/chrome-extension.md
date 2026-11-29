@@ -74,7 +74,13 @@ On the home screen, the **+** next to the search field holds everything you can 
 
 **Appearance** chooses the look of the panel and of the Timon tab: **Like Timon** (the default) follows the light or dark look you chose in Timon, and **Light**, **Dark** and **System** override it. The panel reads Timon's choice when it opens and when you come back to it.
 
-The gear opens one screen, in sections: **Selection bubble** (turn it on for the site you are on, and list the sites where it is on, plus **Also in text fields**), **Timon tab** (show it on every new tab, or open it once), **Voice** (dictation, reading answers aloud) and **Suggested actions** (the default rules, your own, import and export). The sliders button next to the suggestions opens the same screen.
+The gear opens one screen, in sections: **Access to websites** (see below), **Selection bubble** (turn it on for the site you are on, and list the sites where it is on, plus **Also in text fields**), **Timon tab** (show it on every new tab, or open it once), **Voice** (dictation, reading answers aloud) and **Suggested actions** (the default rules, your own, import and export). The sliders button next to the suggestions opens the same screen.
+
+### Allow on all sites
+
+By default Chrome asks for each site separately, the first time you attach, compare, annotate, fill, keep or watch a page there, or use the selection bubble, show a journey or create a task from it. If you would rather not be asked, open **Settings** and switch on **Allow Timon to read the pages of all sites when I ask**; Chrome shows one permission prompt for every site. It is off by default, and the welcome screen only mentions it.
+
+What it changes: Chrome stops asking site by site. What it does not change: nothing is read without your click, autonomous agents keep their own safeguards (blocked sites, approvals, pause), and blocked sites stay blocked. Switch it off in the same place, or in Chrome's extension settings, to go back to one question per site. When a page is refused, the message links straight to this setting.
 
 ### Talk to your agents
 
