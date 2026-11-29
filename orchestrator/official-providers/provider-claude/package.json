@@ -6,7 +6,7 @@
   "main": "lib/index.js",
   "timon": {
     "id": "provider-claude",
-    "apiVersion": 18,
+    "apiVersion": 20,
     "kind": "provider",
     "label": "Claude (Anthropic)",
     "description": "Official subscription provider using the Claude CLI.",
