@@ -18,7 +18,7 @@ import { dbApi } from '../../db.js';
 import { timonVersion, packagedDaemon } from '../../data-version.js';
 import { daemonMode, stdoutIsJournal } from '../../system-info.js';
 import { licenseState } from '../../license/runtime.js';
-import { loadConfig } from '../../agent-config.js';
+import { agentModelOn, loadConfig } from '../../agent-config.js';
 import { implicitBackendName } from '../../backends/index.js';
 import { catalogBackend } from '../../backends/catalog.js';
 import { TIMON_HOME } from '../../paths.js';
@@ -120,8 +120,8 @@ function databaseDeps(): Pick<CollectorDeps, 'missionFacts' | 'taskFacts'> {
       let model: string | null = row.model_override;
       try {
         const cfg = loadConfig(row.agent_name);
+        model ??= agentModelOn(cfg, backend);
         backend ??= cfg.backend ?? null;
-        model ??= cfg.model ?? null;
       } catch { /* agent gone: what the row says is all there is */ }
       if (!backend) { try { backend = implicitBackendName(); } catch { backend = null; } }
       return missionFactsFrom(row, backend, model, isCatalogModel);

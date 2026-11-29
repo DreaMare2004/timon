@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FRAGMENTS_DIR, parseFragment, readFragments, readFragmentsAt, renderFragments, withUnreleased } from './changelog-fragments.mjs';
+import { FRAGMENTS_DIR, MAX_HIGHLIGHTS, parseFragment, proposeHighlights, readFragments, readFragmentsAt, renderFragments, renderHighlightsDraft, withUnreleased } from './changelog-fragments.mjs';
 import { createReleaseNotes, parseChangelog } from '../desktop/scripts/release-notes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -95,9 +95,13 @@ test('a release writes the fragments into the version, deletes them and keeps th
     assert.equal(run.status, 0, run.stderr);
     const changelog = readFileSync(join(copy, 'CHANGELOG.md'), 'utf8');
     assert.match(changelog, /## \[0\.1\.8\] — \d{4}-\d{2}-\d{2}\n\n### Added\n- New thing\.\n\n### Known issues\n- Still broken\.\n\n## \[0\.1\.7\]/);
-    // The highlights are asked for, never written: an empty heading would be published.
-    assert.match(run.stdout, /### Highlights/);
+    // The highlights are asked for and drafted, never written: a draft or an empty heading would be published.
+    assert.match(run.stdout, /### Highlights\n- New thing\.\n/);
+    assert.doesNotMatch(run.stdout, /Still broken/, 'a known issue is no highlight');
     assert.doesNotMatch(changelog, /### Highlights/);
+    // One gesture: the version pull request merges by itself once the required checks pass.
+    assert.match(run.stdout, /gh pr merge --auto --merge/);
+    assert.match(run.stdout, /git commit -m "chore\(release\): 0\.1\.8"/);
     assert.deepEqual(readdirSync(join(copy, FRAGMENTS_DIR)).sort(), ['README.md', 'still-broken.md']);
     assert.match(readFileSync(join(copy, 'desktop', 'package.json'), 'utf8'), /"version": "0\.1\.8"/);
 
@@ -108,4 +112,27 @@ test('a release writes the fragments into the version, deletes them and keeps th
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }
+});
+
+test('the highlights draft puts new features first, then reported fixes, changes and other fixes, one sentence each', () => {
+  const at = (name, type, text, tim) => ({ name, type, text, tim: tim ?? null });
+  const fragments = [
+    at('a.md', 'fixed', 'A plain fix. With a second sentence.'),
+    at('b.md', 'known-issue', 'Still broken.'),
+    at('c.md', 'changed', 'A change\nover two lines.'),
+    at('d.md', 'fixed', 'A reported fix.', 'TIM-0042'),
+    at('e.md', 'added', 'A feature, see `timon x`. Details.'),
+    at('f.md', 'added', 'Another feature'),
+  ];
+  assert.deepEqual(proposeHighlights(fragments), [
+    '- A feature, see `timon x`.',
+    '- Another feature',
+    '- A reported fix.',
+    '- A change over two lines.',
+    '- A plain fix.',
+  ]);
+  const many = Array.from({ length: 9 }, (_, i) => at(`${i}.md`, 'added', `Feature ${i}.`));
+  assert.equal(proposeHighlights(many).length, MAX_HIGHLIGHTS, 'the update window shows five at most');
+  assert.equal(renderHighlightsDraft([at('k.md', 'known-issue', 'Broken.')]), '', 'nothing to highlight');
+  assert.equal(renderHighlightsDraft([at('n.md', 'added', 'New.')]), '### Highlights\n- New.');
 });

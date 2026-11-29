@@ -2,7 +2,7 @@ import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProviderContext, dialectConformance, defineConformanceTests } from '../../../packages/sdk/src/testing/index.js';
-import { createClaudeProvider, extraDirArgs } from '../../official-providers/provider-claude/lib/claude.js';
+import { createClaudeProvider, extraDirArgs, writeGuardSettings, WRITE_GUARD_TIMEOUT_S } from '../../official-providers/provider-claude/lib/claude.js';
 import { createClaudeToken } from '../../official-providers/provider-claude/lib/token.js';
 import { createClaudeUsage } from '../../official-providers/provider-claude/lib/usage.js';
 // The contract the plugin's manifest declares, which `scratch.profile` needs.
@@ -98,4 +98,22 @@ test('an agent\'s extra folders: --add-dir for each, an Edit rule refused on a r
     args: ['--add-dir', 'C:\\work'], denied: [],
   });
   assert.deepEqual(extraDirArgs(undefined, 'linux'), { args: [], denied: [] });
+});
+
+test('the write guard runs the forms server\'s Node on the hook script beside it (TODO #1239)', () => {
+  const forms = { role: 'forms', type: 'stdio', command: '/opt/node/bin/node', args: ['/opt/timon/bin/permission-mcp.mjs'], env: { TIMON_ORCH_URL: 'http://127.0.0.1:3001' } };
+  const linux = writeGuardSettings([forms], 'linux');
+  const hook = linux?.hooks.PreToolUse[0];
+  assert.match(hook?.matcher ?? '', /^Edit\|MultiEdit\|Write\|NotebookEdit\|Bash/);
+  assert.equal(hook?.hooks[0]?.command, "'/opt/node/bin/node' '/opt/timon/bin/write-guard-hook.mjs'");
+  assert.equal(hook?.hooks[0]?.timeout, WRITE_GUARD_TIMEOUT_S);
+  // Electron's binary as Node needs its variable on the line; a Windows shell cannot set it there.
+  const electron = { ...forms, env: { ...forms.env, ELECTRON_RUN_AS_NODE: '1' } };
+  assert.match(writeGuardSettings([electron], 'darwin')?.hooks.PreToolUse[0]?.hooks[0]?.command ?? '', /^ELECTRON_RUN_AS_NODE='1' '/);
+  assert.equal(writeGuardSettings([electron], 'win32'), null);
+  const win = { ...forms, command: 'C:\\Program Files\\Timon\\node.exe', args: ['C:\\Program Files\\Timon\\bin\\permission-mcp.mjs'] };
+  assert.equal(writeGuardSettings([win], 'win32')?.hooks.PreToolUse[0]?.hooks[0]?.command,
+    '"C:/Program Files/Timon/node.exe" "C:/Program Files/Timon/bin/write-guard-hook.mjs"');
+  // No forms server (a launch without Timon's MCP): no guard.
+  assert.equal(writeGuardSettings([], 'linux'), null);
 });

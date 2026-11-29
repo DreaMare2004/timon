@@ -12,11 +12,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   CHECKSUM_EXIT, MAC_ADMIN_SCRIPT, NSIS_SERVICE_PAUSE_FAILED, NSIS_SERVICE_STILL_RUNNING, NSIS_SILENT_ARGS, ROOT_INSTALL_SCRIPT, WINDOWS_NOT_STARTED, WINDOWS_RESULT_FILE,
-  WINDOWS_LAUNCHER, WINDOWS_LAUNCH_CANCELLED, WINDOWS_LAUNCH_STANDARD_ACCOUNT, WINDOWS_WATCHER, debCommand, debOutcome, macCommand,
-  macOutcome, silentInstall, takeWindowsInstallFailure, windowHandle, windowsCommand, windowsInstallFailureReason, windowsOutcome,
-  windowsResultFile, windowsWatcherScript,
-  type Command, type CommandResult, type InstallerSystem,
+  WINDOWS_BOOTSTRAP, WINDOWS_LAUNCHER, WINDOWS_LAUNCH_CANCELLED, WINDOWS_LAUNCH_STANDARD_ACCOUNT, WINDOWS_PROGRESS_FALLBACK, WINDOWS_WATCHER, WINDOWS_WATCHER_FILE,
+  debCommand, debOutcome, macCommand, macOutcome, silentInstall, takeWindowsInstallFailure, windowHandle, windowsCommand, windowsInstallFailureReason,
+  windowsOutcome, windowsResultFile, windowsWatcherScript,
+  type Command, type CommandResult, type InstallerSystem, type WindowsProgressView,
 } from './update-installer.js';
+import { THEME } from './data-update.js';
+import { INSTALL_PROGRESS_FILE, INSTALL_PROGRESS_LINE, INSTALLER_PROGRESS_TOKENS, UPDATE_STEPS } from './update-steps.js';
 
 const SHA = 'a'.repeat(64);
 // Everything a hostile name could try on each shell: none of it may reach a program text.
@@ -24,33 +26,60 @@ const HOSTILE = `Timon Setup 'x' "y" $(id) \`id\` ; & | %PATH% !z`;
 
 function fakeSystem(platform: NodeJS.Platform, overrides: Partial<InstallerSystem> = {}) {
   const ran: Command[] = [];
+  const written: { path: string; bytes: Buffer }[] = [];
   const system: InstallerSystem = {
     platform,
     env: { SystemRoot: 'D:\\Win', ELECTRON_RUN_AS_NODE: '1', TIMON_HOME: 'C:\\Users\\Ana\\.timon' },
     appExe: platform === 'win32' ? 'C:\\Users\\Ana\\AppData\\Local\\Programs\\Timon\\Timon.exe' : '/opt/Timon/timon-desktop',
     executable: () => true,
     run: async (command) => { ran.push(command); return { code: 0, stderr: '' }; },
+    writeFile: (path, bytes) => { written.push({ path, bytes }); },
     ownerWindow: () => '197322',
     ...overrides,
   };
-  return { system, ran };
+  return { system, ran, written };
 }
 
-/** The values `windowsWatcherScript` put in front of the watcher, decoded as PowerShell would. */
+const LITERAL = /^\[Text\.Encoding\]::UTF8\.GetString\(\[Convert\]::FromBase64String\('([A-Za-z0-9+/=]*)'\)\)$/;
+const decode = (literal: string): string => {
+  const found = LITERAL.exec(literal);
+  assert.ok(found, `not a base64 literal: ${literal}`);
+  return Buffer.from(found[1]!, 'base64').toString('utf8');
+};
+
+/** The values put in front of the watcher or the bootstrap, decoded as PowerShell would. */
 function watcherValues(script: string): Record<string, string> {
   const values: Record<string, string> = {};
   for (const line of script.split('\n')) {
-    const literal = /^\$(installer|app|result) = \[Text\.Encoding\]::UTF8\.GetString\(\[Convert\]::FromBase64String\('([A-Za-z0-9+/=]*)'\)\)$/.exec(line);
-    if (literal) values[literal[1]!] = Buffer.from(literal[2]!, 'base64').toString('utf8');
-    const sha = /^\$sha = '([a-f0-9]{64})'$/.exec(line);
-    if (sha) values.sha = sha[1]!;
+    const literal = /^\$(installer|app|result|progress|logo|title|detail|percentText|watcher) = (.*)$/.exec(line);
+    if (literal) values[literal[1]!] = decode(literal[2]!);
+    const sha = /^\$(sha|watcherSha) = '([a-f0-9]{64})'$/.exec(line);
+    if (sha) values[sha[1]!] = sha[2]!;
   }
   return values;
 }
 
+/** The step labels and the colours put in front of the watcher. */
+function watcherView(script: string): { steps: string[]; palette: Record<string, string> } {
+  const labels = /^\$labels = @\((.*)\)$/m.exec(script)?.[1] ?? '';
+  const steps = labels.split(', ').map(decode);
+  const palette = Object.fromEntries([...(/^\$palette = @\{ (.*) \}$/m.exec(script)?.[1] ?? '').matchAll(/(\w+) = '([^']*)'/g)].map((m) => [m[1]!, m[2]!]));
+  return { steps, palette };
+}
+
+/** The watcher the bootstrap of `command` runs: the file the shell wrote, checked against the sha256 in the bootstrap. */
+function writtenWatcher(command: Command, written: { path: string; bytes: Buffer }[]): string {
+  const bootstrap = Buffer.from(command.env!.TIMON_UPDATE_ELEVATED!.split(' ')[7]!, 'base64').toString('utf16le');
+  const values = watcherValues(bootstrap);
+  const file = written.find((entry) => entry.path === values.watcher);
+  assert.ok(file, 'the bootstrap runs the file the shell wrote');
+  assert.equal(createHash('sha256').update(file.bytes).digest('hex'), values.watcherSha);
+  return file.bytes.toString('utf8');
+}
+
 test('Windows: the shell waits for a PowerShell launcher, by absolute path, which starts the elevated watcher', async () => {
   const path = `C:\\Users\\Ana\\.timon\\updates\\0.1.9\\${HOSTILE}.exe`;
-  const { system, ran } = fakeSystem('win32');
+  const { system, ran, written } = fakeSystem('win32');
   assert.deepEqual(await silentInstall({ format: 'nsis', path, sha256: SHA, prompt: '' }, system), { status: 'handed_over' });
   assert.equal(ran.length, 1, 'run to completion: the shell is still open while the permission is asked');
   const [command] = ran;
@@ -58,6 +87,7 @@ test('Windows: the shell waits for a PowerShell launcher, by absolute path, whic
   // I6 of audit-packaged-os: no profile, no prompt, no policy in the way.
   assert.deepEqual(command!.args.slice(0, 7), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand']);
   assert.equal(Buffer.from(command!.args[7]!, 'base64').toString('utf16le'), WINDOWS_LAUNCHER);
+  assert.equal('watcher' in command!, false, 'only the launcher is run');
   const env = command!.env!;
   assert.equal(env.TIMON_UPDATE_POWERSHELL, command!.file, 'the elevated watcher runs on the same system PowerShell');
   assert.equal(env.TIMON_UPDATE_OWNER, '197322', 'the prompt is owned by the window the person clicked in');
@@ -65,11 +95,23 @@ test('Windows: the shell waits for a PowerShell launcher, by absolute path, whic
   assert.equal(env.ELECTRON_RUN_AS_NODE, undefined, 'nothing started from here is Node');
   assert.equal(env.TIMON_HOME, 'C:\\Users\\Ana\\.timon');
   assert.equal(command!.cwd, 'C:\\Users\\Ana\\.timon\\updates\\0.1.9');
-  // The elevated command line: the same flags, then the watcher with its values as base64 literals.
+  // The elevated command line: the same flags, then the bootstrap with its values as base64 literals.
   const elevated = env.TIMON_UPDATE_ELEVATED!.split(' ');
   assert.deepEqual(elevated.slice(0, 7), [...command!.args.slice(0, 7)]);
   assert.equal(elevated.length, 8);
-  const script = Buffer.from(elevated[7]!, 'base64').toString('utf16le');
+  const bootstrap = Buffer.from(elevated[7]!, 'base64').toString('utf16le');
+  assert.ok(bootstrap.endsWith(WINDOWS_BOOTSTRAP));
+  assert.ok(!bootstrap.includes('Ana'), 'no character of a name reaches the program text');
+  // Far under the 32 767 characters of a Windows command line, whatever the watcher says.
+  assert.ok(env.TIMON_UPDATE_ELEVATED!.length < 8000, String(env.TIMON_UPDATE_ELEVATED!.length));
+  assert.deepEqual(watcherValues(bootstrap), {
+    watcher: `C:\\Users\\Ana\\.timon\\updates\\0.1.9\\${WINDOWS_WATCHER_FILE}`,
+    watcherSha: createHash('sha256').update(written[0]!.bytes).digest('hex'),
+    result: `C:\\Users\\Ana\\.timon\\updates\\0.1.9\\${WINDOWS_RESULT_FILE}`,
+  });
+  // The watcher the shell wrote beside the installer, with its values as base64 literals.
+  assert.equal(written.length, 1);
+  const script = writtenWatcher(command!, written);
   assert.ok(script.endsWith(WINDOWS_WATCHER));
   assert.ok(!script.includes(path) && !script.includes('Ana'), 'no character of a name reaches the program text');
   assert.deepEqual(watcherValues(script), {
@@ -77,7 +119,134 @@ test('Windows: the shell waits for a PowerShell launcher, by absolute path, whic
     sha: SHA,
     app: system.appExe,
     result: `C:\\Users\\Ana\\.timon\\updates\\0.1.9\\${WINDOWS_RESULT_FILE}`,
+    progress: `C:\\Users\\Ana\\.timon\\updates\\0.1.9\\${INSTALL_PROGRESS_FILE}`,
+    logo: 'C:\\Users\\Ana\\AppData\\Local\\Programs\\Timon\\resources\\app\\public\\icon-512.png',
+    title: WINDOWS_PROGRESS_FALLBACK.title,
+    detail: WINDOWS_PROGRESS_FALLBACK.detail,
+    percentText: WINDOWS_PROGRESS_FALLBACK.percent,
   });
+  assert.deepEqual(watcherView(script), { steps: WINDOWS_PROGRESS_FALLBACK.steps, palette: { ...THEME } });
+});
+
+test('Windows: a watcher the shell could not write installs nothing', async () => {
+  const { system, ran } = fakeSystem('win32', { writeFile: () => { throw new Error('EACCES: permission denied'); } });
+  const outcome = await silentInstall({ format: 'nsis', path: 'C:\\u\\Timon Setup 0.1.9.exe', sha256: SHA, prompt: '' }, system);
+  assert.equal(outcome.status, 'failed');
+  assert.deepEqual(ran, [], 'no permission is asked for a watcher that is not there');
+});
+
+// The watcher, its window and its words came to ~32 000 characters of command line (11 900 of script, 2.7
+// characters each once encoded): Windows stops at 32 767. The file is run only if its bytes are the ones hashed.
+test('Windows: the bootstrap runs the watcher\'s bytes it read and hashed, and nothing else', () => {
+  const at = (text: string): number => {
+    const index = WINDOWS_BOOTSTRAP.indexOf(text);
+    assert.ok(index >= 0, text);
+    return index;
+  };
+  const opened = at('[IO.File]::Open($watcher, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)');
+  const read = at('$file.Read($bytes, $read, $bytes.Length - $read)');
+  const hashed = at('ComputeHash($bytes)');
+  const refused = at("if ($actual -ne $watcherSha) { throw 'checksum' }");
+  const run = at('. ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString($bytes)))');
+  assert.ok(opened < read && read < hashed && hashed < refused && refused < run);
+  // Refused: the next launch says the installer never started.
+  assert.ok(at(`[IO.File]::WriteAllText($result, '${WINDOWS_NOT_STARTED}')`) < run);
+  assert.match(WINDOWS_BOOTSTRAP, /if \(\$file\.Length -gt \d+\) \{ throw 'size' \}/);
+  assert.doesNotMatch(WINDOWS_BOOTSTRAP, /Invoke-Expression|iex |Get-Content|\$env:/);
+});
+
+test('Windows: the progress window says what the shell gives it, as literals no character breaks out of', async () => {
+  // french-ok: accented, non-ASCII words the base64 literals must carry intact
+  const steps = ['Vérification', 'Pause $(calc)', 'Fermeture', "Mise de côté'", 'Décompression', 'Mise en place', 'Service', 'Démarrage'];
+  // french-ok: accented, non-ASCII words the base64 literals must carry intact
+  const progress: WindowsProgressView = { title: `Mise à jour vers 0.1.9 ${HOSTILE}`, detail: 'Timon s’installe… $(calc)', steps, percent: '# %', palette: { ...THEME, primary: '#B4683F' } };
+  const { system, ran, written } = fakeSystem('win32');
+  await silentInstall({ format: 'nsis', path: 'C:\\u\\Timon Setup 0.1.9.exe', sha256: SHA, prompt: '', progress }, system);
+  const script = writtenWatcher(ran[0]!, written);
+  const values = watcherValues(script);
+  assert.deepEqual({ title: values.title, detail: values.detail, percent: values.percentText }, { title: progress.title, detail: progress.detail, percent: '# %' });
+  assert.deepEqual(watcherView(script), { steps, palette: { ...THEME, primary: '#B4683F' } });
+  assert.ok(!script.includes('calc') && !script.includes('Mise'), 'no character of the text reaches the program text');
+
+  // A colour that is not one, or a list that is not the steps, never reaches the script: the shell's own view does.
+  const hostile = { ...progress, steps: steps.slice(1), palette: { ...THEME, primary: "#000'; calc; '" } };
+  const other = fakeSystem('win32');
+  await silentInstall({ format: 'nsis', path: 'C:\\u\\Timon Setup 0.1.9.exe', sha256: SHA, prompt: '', progress: hostile }, other.system);
+  const fallback = writtenWatcher(other.ran[0]!, other.written);
+  assert.deepEqual(watcherView(fallback), { steps: WINDOWS_PROGRESS_FALLBACK.steps, palette: { ...THEME } });
+  assert.ok(!fallback.includes('calc'));
+  assert.equal(WINDOWS_PROGRESS_FALLBACK.steps.length, UPDATE_STEPS.length);
+});
+
+// The maintainer's run on Windows 11 (0.1.12-rc.2 to 0.1.12): nearly three minutes
+// without anything on screen between the permission prompt and the new
+// window, taken for a failed update. Then (29/11/2026) a window, but one line and a
+// moving bar for every step: "nothing says what it does".
+test('Windows: a progress window stays up from the permission to the new Timon\'s window, and never stands in the way', () => {
+  const at = (text: string): number => {
+    const index = WINDOWS_WATCHER.indexOf(text);
+    assert.ok(index >= 0, text);
+    return index;
+  };
+  const shown = at('$w.Show(); $w.Hide(); $w.Show()');
+  assert.ok(shown < at('ComputeHash($hold)'), 'shown before the hash, right after the permission');
+  // Loaded inside a try: a Windows without WPF waits as before, without the window.
+  assert.ok(at('try {\n Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase') < shown);
+  assert.ok(at('} catch { $ui = $null }') > shown);
+  // No compiler: Add-Type with C# compiles in the person's temporary folder, which an elevated process must not load from.
+  assert.doesNotMatch(WINDOWS_WATCHER, /-TypeDefinition|-MemberDefinition|DllImport|DefineDynamicAssembly/);
+  assert.match(WINDOWS_WATCHER, /Topmost="True"/);
+  assert.ok(at('if (-not $closing) { $e.Cancel = $true }') < shown, 'nothing to close: it would hide the only sign of the update');
+  assert.ok(WINDOWS_WATCHER.includes('$w.DragMove()'), 'it can be moved out of the way');
+  // The logo is read whole before the installer moves the previous version away.
+  assert.ok(at('[IO.File]::ReadAllBytes($logo)') < at('[Diagnostics.Process]::Start($info)'));
+  assert.ok(WINDOWS_WATCHER.includes("$bmp.CacheOption = 'OnLoad'"));
+  // The window keeps answering while the installer runs, and paints each new step.
+  const pumped = at('while (-not $process.WaitForExit(0)) { Read-Feed; Show-Steps; Pump 100 }');
+  assert.ok(at('[Diagnostics.Process]::Start($info)') < pumped && pumped < at('$process.WaitForExit()'));
+  assert.ok(WINDOWS_WATCHER.includes('[Windows.Threading.Dispatcher]::PushFrame($df)'));
+  // Installed: the service's task, then Timon; a failed installer marks where it stopped.
+  const service = at("if ($outcome -eq '0') {\n  $step = 6; Show-Steps");
+  assert.ok(at('$outcome = [string]$process.ExitCode') < service);
+  assert.ok(service < at("[string](Get-ScheduledTask -TaskName 'TimonOrchestrator' -TaskPath '\\' -ErrorAction Stop).State"));
+  assert.ok(service < at('} else { $failed = $step }') && at('} else { $failed = $step }') < at('$step = 7; Show-Steps'));
+  // Closed once a Timon window of this session is up, a minute at most, after the restart check.
+  const closed = at('try { $ui.Close() } catch { }');
+  assert.ok(at('[Diagnostics.Process]::Start($again) | Out-Null') < at('$until = [DateTime]::UtcNow.AddSeconds(60)'));
+  assert.ok(at('$_.SessionId -eq $session -and $_.MainWindowHandle -ne [IntPtr]::Zero') < closed);
+  assert.ok(at('$closing = $true') < closed);
+  assert.doesNotMatch(WINDOWS_WATCHER, /ShowDialog|Application\]::Run\(/, 'never a modal loop: the installer must be waited for');
+  // One row per step, words set from the literals, never parsed as XAML.
+  assert.ok(WINDOWS_WATCHER.includes(' $marks = foreach ($label in $labels) {'));
+  assert.ok(WINDOWS_WATCHER.includes('$text.Text = $labels[$i]'));
+  const xaml = /XamlReader\]::Parse\('([^']*)'\)/.exec(WINDOWS_WATCHER)?.[1] ?? '';
+  assert.ok(xaml.startsWith('<Window '), 'the window is a constant');
+  assert.doesNotMatch(xaml, /\$|\{/);
+});
+
+// The installer tells its steps through a file beside it: that file must never let anyone else write where the
+// elevated installer writes, nor put anything but a step on screen.
+test('Windows: the progress file is the watcher\'s own, and only a step of the closed list is believed', () => {
+  const at = (text: string): number => {
+    const index = WINDOWS_WATCHER.indexOf(text);
+    assert.ok(index >= 0, text);
+    return index;
+  };
+  // Made after the installer is held (its folder cannot be swapped), never over an existing name, and
+  // always held without delete sharing, so the path the installer opens keeps naming it.
+  const made = at('[IO.FileStream]::new($progress, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::ReadWrite)');
+  const kept = at('$feed = [IO.FileStream]::new($progress, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)');
+  assert.ok(at("if ($actual -ne $sha) { throw 'checksum' }") < made && made < kept && kept < at('$made.Dispose()'));
+  assert.ok(kept < at('[Diagnostics.Process]::Start($info)'));
+  assert.doesNotMatch(WINDOWS_WATCHER, /FileShare\]::(Delete|ReadWrite, \[IO\.FileShare\]::Delete)|FileShare.Delete/);
+  // The same closed list as the app's reader and the installer's lines, matched whole and case-sensitive.
+  assert.ok(WINDOWS_WATCHER.includes(`-cmatch '${INSTALL_PROGRESS_LINE.source}'`));
+  assert.ok(WINDOWS_WATCHER.includes(`@(${INSTALLER_PROGRESS_TOKENS.map((token) => `'${token}'`).join(', ')})`));
+  // Read from the tail only, a partial line kept short: a large file is not the installer's.
+  assert.ok(WINDOWS_WATCHER.includes('$from = [Math]::Max($script:seen, $len - 4096)'));
+  assert.ok(WINDOWS_WATCHER.includes('$script:tail = $last.Substring(0, [Math]::Min(64, $last.Length))'));
+  // Released last: the next Timon reads it once the watcher let go.
+  assert.ok(at('if ($feed) { $feed.Dispose() }') > at('try { $ui.Close() } catch { }'));
 });
 
 test('Windows: only a granted permission lets the shell quit', async () => {
@@ -224,7 +393,7 @@ test('Windows: the watcher writes how the installer ended, unless it ended well'
   const read = WINDOWS_WATCHER.indexOf('$outcome = [string]$process.ExitCode');
   const written = WINDOWS_WATCHER.indexOf("if ($result -and $outcome -ne '0') { try { [IO.File]::WriteAllText($result, $outcome) } catch { } }");
   assert.ok(started > 0 && started < waited && waited < read && read < written, WINDOWS_WATCHER);
-  assert.ok(written < WINDOWS_WATCHER.indexOf('Start-Sleep -Seconds 5'), 'written before Timon is started again, which reads it');
+  assert.ok(written < WINDOWS_WATCHER.indexOf('if ($wait -gt 0) { Pump $wait }'), 'written before Timon is started again, which reads it');
   // An installer that never ran (changed bytes, a start Windows refused) is said too, and a stale verdict is not kept.
   assert.ok(WINDOWS_WATCHER.includes(`$outcome = '${WINDOWS_NOT_STARTED}'`));
   const cleared = WINDOWS_WATCHER.indexOf('if ($result) { try { [IO.File]::Delete($result) } catch { } }');

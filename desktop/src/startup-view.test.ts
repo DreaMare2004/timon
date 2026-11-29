@@ -169,3 +169,49 @@ test('the handover page speaks the language and wears the mode chosen during the
   assert.match(html, /Timon redémarre…/); // french-ok: the French locale under test
   assert.match(html, /color-scheme:dark/);
 });
+
+test('the loaded interface is reported once its page finished loading, never for a waiting page', async () => {
+  const reported: string[] = [];
+  const target: ViewTarget = { isDestroyed: () => false, loadURL: async () => undefined };
+  const view = new StartupView(target, UI, {
+    locale: () => 'en', scheme: () => 'dark', probe: async () => true,
+    sleep: async () => undefined, now: () => 0, onGiveUp: () => undefined,
+    onLoaded: (url) => { reported.push(url); },
+  });
+  view.start();
+  await view.begin();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(reported, [UI]);
+});
+
+test('an interface load that fails is not reported as loaded', async () => {
+  const reported: string[] = [];
+  const target: ViewTarget = { isDestroyed: () => false, loadURL: async (u) => { if (u === UI) throw new Error('ERR_CONNECTION_REFUSED'); } };
+  const view = new StartupView(target, UI, {
+    locale: () => 'en', scheme: () => 'dark', probe: async () => true,
+    sleep: async () => undefined, now: () => 0, onGiveUp: () => undefined,
+    onLoaded: (url) => { reported.push(url); },
+  });
+  await view.begin();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(reported, []);
+});
+
+test('after the app\'s own Windows update, the waiting page lists its steps until the interface first loads', async () => {
+  const loaded: string[] = [];
+  let updated = true;
+  const view = new StartupView({ isDestroyed: () => false, loadURL: async (u) => { loaded.push(u); } }, UI, {
+    locale: () => 'en', scheme: () => 'dark', updated: () => updated,
+    probe: async () => true, sleep: async () => {}, now: () => 0, onGiveUp: () => {},
+    onLoaded: () => { updated = false; },
+  });
+  const page = (u: string) => decodeURIComponent(u.slice('data:text/html;charset=utf-8,'.length));
+  view.start();
+  assert.match(page(loaded[0]!), /Finishing the update…[\s\S]*Moving the files into place[\s\S]*Starting the service…/);
+  await view.begin();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(loaded.at(-1), UI);
+  // A later restart of the daemon (end of a setup) is not an update any more.
+  view.restart();
+  assert.doesNotMatch(page(loaded.at(-1)!), /Moving the files into place/);
+});

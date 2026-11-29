@@ -9,6 +9,7 @@ process.env.TIMON_HOME = HOME;
 
 const { loadConfig, migrateConfig, applyEnvOverrides, ConfigError } = await import('./load.js');
 const { TimonConfigSchema, profileForPlatform } = await import('./schema.js');
+const { linuxHasDesktop } = await import('../host/desktop-session.js');
 
 function writeConfig(obj: unknown): string {
   const file = join(HOME, `cfg-${Math.random().toString(36).slice(2)}.json`);
@@ -20,10 +21,9 @@ test('missing file → defaults', () => {
   const cfg = loadConfig(join(HOME, 'absent.json'));
   assert.equal(cfg.version, 1);
   // Derived from the running OS, so a config-less home never reports Linux on macOS or Windows.
-  assert.equal(cfg.profile, profileForPlatform(process.platform));
+  assert.equal(cfg.profile, profileForPlatform(process.platform, linuxHasDesktop));
   assert.equal(cfg.edition, 'expert');
   assert.equal(cfg.daemon.listen.port, 3000);
-  assert.equal(cfg.host.traefik, process.platform === 'linux');
   assert.deepEqual(cfg.modules, {});
   // Unset, not `false`: the parsed config carries the operator's wish, and
   // `unsignedPluginsAllowed()` turns its absence into a decision against the
@@ -86,6 +86,12 @@ test('~ is expanded in workspacesRoot and the binaries', () => {
   assert.equal(cfg.workspacesRoot, join(homedir(), 'ailleurs'));
   assert.equal(cfg.host.binaries['claude'], join(homedir(), '.local/bin/claude'));
   assert.equal(cfg.host.binaries['git'], null);
+});
+
+test('an older file that still writes host.traefik keeps loading', () => {
+  const cfg = loadConfig(writeConfig({ host: { docker: 'disabled', traefik: true } }));
+  assert.equal(cfg.host.docker, 'disabled');
+  assert.equal('traefik' in cfg.host, false);
 });
 
 test('a missing workspacesRoot stays missing: no more ~/webdev default', () => {
@@ -195,7 +201,19 @@ test('the packaged shell can turn the app on and move it', () => {
 test('profile default follows the operating system', () => {
   assert.equal(profileForPlatform('darwin'), 'macos');
   assert.equal(profileForPlatform('win32'), 'windows');
-  assert.equal(profileForPlatform('linux'), 'linux-desktop');
+  assert.equal(profileForPlatform('linux', () => true), 'linux-desktop');
+  assert.equal(profileForPlatform('linux', () => false), 'linux-server', 'no desktop session: a server');
+  let asked = 0;
+  profileForPlatform('win32', () => { asked += 1; return true; });
+  assert.equal(asked, 0, 'macOS and Windows never run the Linux desktop probe');
+  // The file never names a profile → the loader asks the Linux machine whether it has a desktop.
+  const absent = join(HOME, 'absent-profile.json');
+  const expected = (desktop: boolean): string => process.platform === 'darwin' ? 'macos'
+    : process.platform === 'win32' ? 'windows' : desktop ? 'linux-desktop' : 'linux-server';
+  assert.equal(loadConfig(absent, { hasDesktop: () => false }).profile, expected(false));
+  assert.equal(loadConfig(absent, { hasDesktop: () => true }).profile, expected(true));
+  // A profile the file names is never second-guessed by the probe.
+  assert.equal(loadConfig(writeConfig({ profile: 'linux-desktop' }), { hasDesktop: () => false }).profile, 'linux-desktop');
   // An explicit profile still wins over the platform.
   assert.equal(TimonConfigSchema.parse({ profile: 'linux-server' }).profile, 'linux-server');
 });

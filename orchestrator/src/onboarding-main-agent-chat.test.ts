@@ -16,7 +16,7 @@ import express from 'express';
 
 await import('../tests/helpers/paid-license.js');
 const { registerSetupChatRoutes } = await import('./onboarding-main-agent-routes.js');
-const { openSetupMission, setupBrief, setupDefaultModel, SETUP_CHANNEL, watchFirstTurn } = await import('./onboarding-main-agent-chat.js');
+const { openSetupMission, setupBrief, SETUP_CHANNEL, watchFirstTurn } = await import('./onboarding-main-agent-chat.js');
 const { SETUP_TEAM_KEY, setupTeam } = await import('./onboarding-setup-team.js');
 const { SETUP_TIM_LIMIT, setupTims } = await import('./onboarding-setup-tim.js');
 const { bus } = await import('./bus.js');
@@ -73,13 +73,6 @@ async function call(method: string, path: string, who: Fake | null, body?: unkno
   });
   return { status: res.status, json: await res.json() as Record<string, unknown> };
 }
-
-test('the default model follows the backend, and a backend we do not know keeps its seed', () => {
-  assert.equal(setupDefaultModel('claude'), 'sonnet');
-  assert.equal(setupDefaultModel('codex'), 'gpt-5.6-sol');
-  assert.equal(setupDefaultModel('some-custom'), null);
-  assert.equal(setupDefaultModel(null), null);
-});
 
 test('every route refuses an anonymous caller', async () => {
   for (const path of ['/api/setup/main-agent/name', '/api/setup/main-agent/chat', '/api/setup/main-agent/avatar',
@@ -160,6 +153,7 @@ test('the team is recruited for the setup conversation only, once, under free na
   assert.equal(coder.reports_to, '_main');
   assert.equal(coder.cwd, '/tmp', 'the main agent\'s folder, not a default');
   assert.equal(coder.backend, 'claude');
+  assert.equal('model' in coder, false, 'no model: the backend default applies at every spawn');
   assert.deepEqual(coder.look, { shape: 'tri', color: '#7ed957', eyes: 'code', acc: 'coffee' });
   const reviewer = JSON.parse(readFileSync(join(agentDir('Linus'), 'config.json'), 'utf8')) as Record<string, unknown>;
   assert.equal(reviewer.role, 'reviewer');
@@ -200,6 +194,7 @@ test('another TIM is created for the setup conversation only, in the main agent\
   const config = JSON.parse(readFileSync(join(agentDir('Iris-Mail'), 'config.json'), 'utf8')) as Record<string, unknown>;
   assert.equal(config.cwd, '/tmp', 'the main agent\'s folder, not a registered project');
   assert.equal(config.backend, 'claude');
+  assert.equal('model' in config, false, 'no model: the backend default applies at every spawn');
   assert.equal(config.role, 'research');
   assert.equal(config.reports_to, '_main');
   assert.equal(config.permission_mode, 'default');

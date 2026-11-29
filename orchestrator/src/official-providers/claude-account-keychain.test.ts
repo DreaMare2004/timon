@@ -83,6 +83,13 @@ async function accountHarness(setup: Setup) {
       },
     };
   };
+  // The gauge's own reads, outside any launch (API 20): what it asked, `fresh` included.
+  const gaugeReads: Array<{ fresh: boolean }> = [];
+  const ownRead = ctx.provider.account.readOsCredential.bind(ctx.provider.account);
+  ctx.provider.account.readOsCredential = async (profile, name, options) => {
+    gaugeReads.push({ fresh: options?.fresh === true });
+    return ownRead(profile, name, options);
+  };
   const warnings: string[] = [];
   const log = { info: () => {}, warn: (...args: unknown[]) => { warnings.push(args.join(' ')); }, error: () => {} };
   const token = createClaudeToken(ctx.provider);
@@ -92,8 +99,10 @@ async function accountHarness(setup: Setup) {
   const profile = { id: 'claude@acc-1', cmd: 'claude', env: {}, account: { id: 'acc-1', name: 'Work', configDir } };
   const file = join(configDir, '.credentials.json');
   return {
-    configDir, warnings, logs: ctx.logs, removals, usage,
+    configDir, warnings, logs: ctx.logs, removals, usage, gaugeReads,
     reads: () => reads,
+    /** The gauge as the daemon asks it: `Backend.accountUsage` → the dialect's probe, on the account's profile. */
+    gauge: (force = false) => dialect.accountUsage!(profile as never, { force }),
     writeKeychain: (value: string) => ctx.setOsCredential(service, value),
     launch: (missionId: string) => dialect.buildSpawn({
       agentName: 'claude.account', systemPrompt: 'contract', message: 'ping', resumeSession: null, missionId,
@@ -306,7 +315,7 @@ test('darwin, no fence: the gauge measures the account on the token a launch rea
   signedIn(harness.configDir);
   const { seen, fetchImpl } = usageEndpoint();
   await assert.rejects(harness.usage.getClaudeAccountUsage(harness.configDir, { force: true, platform: 'darwin', fetchImpl }),
-    /still in the macOS keychain/, 'before any launch the gauge has nothing to ask with');
+    /still in the macOS keychain/, 'with no reader of the entry (a daemon older than API 20), nothing to ask with before a launch');
   assert.deepEqual(seen, []);
   await harness.launch('mission-outside');
   // A probe that failed on the gap a moment ago asks again, with no force.
@@ -355,5 +364,76 @@ test('Linux and Windows: a launch never reads the keychain for the gauge either'
     const harness = await accountHarness({ platform, keychain: JSON.stringify(pair(ACCESS, REFRESH, Date.now() + HOUR)), unfencedMissions: ['m-1'] });
     await harness.launch('m-1');
     assert.equal(harness.reads(), 0, platform);
+  }
+});
+
+/** The real `fetch` swapped for `usageEndpoint()` while `run` lasts: the dialect's probe takes no fetch of its own. */
+async function withUsageEndpoint<T>(run: (seen: string[]) => Promise<T>): Promise<T> {
+  const { seen, fetchImpl } = usageEndpoint();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = fetchImpl;
+  try {
+    return await run(seen);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+test('darwin: before the first mission the gauge reads the account\'s entry where it is, and leaves it there (TODO #1237)', async () => {
+  const keychain = JSON.stringify(pair(ACCESS, REFRESH, Date.now() + HOUR));
+  const harness = await accountHarness({ keychain });
+  signedIn(harness.configDir);
+  await withUsageEndpoint(async (seen) => {
+    const usage = await harness.gauge();
+    assert.equal(usage?.windows.five_hour?.utilization, 42, 'measured with no mission run on the account');
+    assert.deepEqual(seen, [`https://api.anthropic.com/api/oauth/usage Bearer ${ACCESS}`], 'the usage call only, never a refresh');
+    assert.deepEqual(harness.gaugeReads, [{ fresh: false }]);
+    // The access token read is kept until it expires: the next probe asks the keychain no more.
+    await harness.gauge(true);
+    assert.equal(harness.gaugeReads.length, 1);
+  });
+  assert.equal(await harness.keychainLeft(), keychain, 'read-only: the entry stays as it was');
+  assert.equal(harness.file(), null, 'nothing written in the folder: only a launch moves the entry');
+  assert.equal(harness.reads(), 0, 'no launch entry was opened');
+  assert.deepEqual(harness.removals, []);
+  for (const secret of SECRETS) assert.ok(!JSON.stringify([harness.logs, harness.warnings]).includes(secret), 'a token leaked into a log');
+});
+
+test('darwin: an expired entry says the next mission renews it, and a renewed one is measured on a person\'s refresh (TODO #1237)', async () => {
+  const harness = await accountHarness({ keychain: JSON.stringify(pair(ACCESS, REFRESH, Date.now() - HOUR)) });
+  signedIn(harness.configDir);
+  await withUsageEndpoint(async (seen) => {
+    await assert.rejects(harness.gauge(true), (error: Error) =>
+      /expired; the next mission on it renews it/.test(error.message) && !/keychain/.test(error.message));
+    assert.deepEqual(seen, [], 'an expired token is never sent, and never renewed from here');
+    // The CLI, run by hand, renewed it in the keychain: the ↻ asks the store again, past its remembered miss.
+    harness.writeKeychain(JSON.stringify(pair(FRESH_ACCESS, FRESH_REFRESH, Date.now() + 8 * HOUR)));
+    await harness.gauge(true);
+    assert.deepEqual(seen, [`https://api.anthropic.com/api/oauth/usage Bearer ${FRESH_ACCESS}`]);
+    assert.deepEqual(harness.gaugeReads, [{ fresh: true }, { fresh: true }]);
+  });
+  assert.equal(harness.file(), null);
+});
+
+test('darwin: a store that gives nothing keeps the gap message; a signed-out account never asks the keychain', async () => {
+  const harness = await accountHarness({});
+  await withUsageEndpoint(async (seen) => {
+    await assert.rejects(harness.gauge(true), /not signed in/);
+    assert.deepEqual(harness.gaugeReads, [], 'no `.claude.json` sign-in: an entry left behind measures nothing');
+    signedIn(harness.configDir);
+    await assert.rejects(harness.gauge(true), /still in the macOS keychain/, 'locked, refused or a background service: the gap, not a sign-out');
+    assert.equal(harness.gaugeReads.length, 1);
+    assert.deepEqual(seen, []);
+  });
+});
+
+test('Linux and Windows: the gauge never asks the keychain', async () => {
+  for (const platform of ['linux', 'win32'] as const) {
+    const harness = await accountHarness({ platform, keychain: JSON.stringify(pair(ACCESS, REFRESH, Date.now() + HOUR)) });
+    signedIn(harness.configDir);
+    await withUsageEndpoint(async () => {
+      await assert.rejects(harness.gauge(true), /not signed in|expired/, platform);
+    });
+    assert.deepEqual(harness.gaugeReads, [], platform);
   }
 });

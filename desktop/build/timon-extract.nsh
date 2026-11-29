@@ -17,6 +17,12 @@
 ; Whatever could not be moved (an entry the folder still has, a rename
 ; refused) goes through electron-builder's own copy, its tries and its last
 ; resort unchanged, from the folder it was unpacked to.
+;
+; The extraction says how far it is: to the app's watcher during an update
+; from the app (its percentage in the progress file, timonExtractProgress in
+; installer.nsh), to the person in a visible installer (the percentage
+; above the bar, then each extracted file and each entry moved in the details). Any other silent run extracts as
+; electron-builder does.
 !macroundef extractUsing7za
 !macro extractUsing7za FILE
   StrCpy $R0 $OUTDIR
@@ -28,9 +34,25 @@
   CreateDirectory "$R2"
   ClearErrors
   SetOutPath "$R2"
-  Nsis7z::Extract "${FILE}"
+  !insertmacro timonDetail "Unpacking the files..."
+  ${If} $timonProgressFile != ""
+    StrCpy $timonProgressPercent 0
+    !insertmacro timonProgress "extract 0"
+    GetFunctionAddress $R3 timonExtractProgress
+    Nsis7z::ExtractWithCallback "${FILE}" $R3
+  ${ElseIfNot} ${Silent}
+    Nsis7z::ExtractWithDetails "${FILE}" "Unpacking the files: %s"
+  ${Else}
+    Nsis7z::Extract "${FILE}"
+  ${EndIf}
   SetOutPath $R0
+  ${IfNot} ${Silent}
+    StrLen $timonUnpackPrefix "$R2\"
+    ${Locate} "$R2" "/L=F" "timonListUnpacked"
+  ${EndIf}
 
+  !insertmacro timonProgress "place"
+  !insertmacro timonDetail "Moving the files into place..."
   ClearErrors
   FindFirst $R3 $R4 "$R2\*.*"
   ${DoUntil} ${Errors}
@@ -38,6 +60,9 @@
     ${AndIf} $R4 != ".."
     ${AndIfNot} ${FileExists} "$R0\$R4"
       Rename "$R2\$R4" "$R0\$R4"
+      ${IfNot} ${Errors}
+        !insertmacro timonDetail "Moved into place: $R4"
+      ${EndIf}
     ${EndIf}
     ClearErrors
     FindNext $R3 $R4
@@ -53,6 +78,7 @@
   ${IfNot} ${FileExists} "$R2\*.*"
     Goto DoneExtract7za
   ${EndIf}
+  !insertmacro timonDetail "Copying what could not be moved..."
 
   LoopExtract7za:
     IntOp $R1 $R1 + 1

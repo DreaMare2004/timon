@@ -273,6 +273,7 @@ function silentSetup(machine: { platform: NodeJS.Platform; arch: string; appImag
     readMissions: async () => null,
     silentInstall: async (input) => { inputs.push(input); s.events.push(`silent ${input.format}`); return typeof outcome === 'function' ? outcome() : outcome; },
     adminPrompt: (version) => `password for ${version}`,
+    installProgress: (version) => ({ title: `Updating to ${version}`, detail: `installing ${version}`, starting: 'starting' }),
     relaunch: () => { s.events.push('relaunch'); },
     ...extra,
   });
@@ -286,6 +287,8 @@ test('install, Windows: the silent installer is handed the verified file, then t
   assert.deepEqual(s.events, ['silent nsis', 'quit'], 'no relaunch from here: the installer does it');
   assert.match(s.inputs[0]!.path, /Timon\.Setup\.0\.1\.8\.exe$/);
   assert.equal(s.inputs[0]!.sha256, SHA);
+  // The window shown while the installer runs names the version, in the person's language.
+  assert.deepEqual(s.inputs[0]!.progress, { title: 'Updating to 0.1.8', detail: 'installing 0.1.8', starting: 'starting' });
   assert.deepEqual(s.opened, []);
 });
 
@@ -303,6 +306,7 @@ test('install, macOS: installed behind the administrator prompt, then the shell 
   assert.deepEqual(await s.call(UPDATE_CHANNELS.install, { confirmed: true }), { status: 'restarting' });
   assert.deepEqual(s.events, ['silent pkg', 'relaunch', 'quit']);
   assert.equal(s.inputs[0]!.prompt, 'password for 0.1.8');
+  assert.equal(s.inputs[0]!.progress, undefined, 'only Windows shows a window of its own');
   assert.deepEqual(s.opened, []);
 });
 

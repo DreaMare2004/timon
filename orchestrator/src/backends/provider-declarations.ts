@@ -205,16 +205,36 @@ export type ProviderAuthStatus = {
 
 /* ── C11 — the models the CLI lists for the signed-in account ────────────── */
 
+/** One model as the CLI's own cache describes it for the signed-in account (`ProviderModelCache.models`). */
+export type ProviderCachedModel = {
+  readonly slug: string;
+  /** The name the CLI shows; the slug serves when absent. */
+  readonly label?: string;
+  /** Position in the CLI's own list, lowest first. Models without one follow the ranked ones, in list order. */
+  readonly rank?: number;
+  /** Context window in tokens, when the cache gives one. */
+  readonly contextWindow?: number;
+  /** The model the CLI picks when none is named. The lowest rank serves when no model says so. */
+  readonly isDefault?: boolean;
+};
+
 /**
  * The models a CLI itself lists for the account that is signed in, read from a local file it keeps (no
  * network: the catalogue is read synchronously, on the dispatch path). Slugs the profile does not name
  * yet, and the thinking levels each model accepts for THIS account. Null = the CLI has left nothing usable,
  * and the profile's own list serves. Only read for a profile that runs the CLI's own account, never for a
  * custom endpoint behind the same CLI.
+ *
+ * `models()` is optional. When it returns a list, that list is the account's truth: it decides which models
+ * exist (a model of the profile it does not name is dropped), their order, the default, their label and
+ * context window; the profile only lends what Timon adds by slug (tier, preset label, thinking control). The
+ * models the user added by hand, and the user's order, default and removals, still win. Without it, or when
+ * it returns null, `slugs()` only appends what the profile does not name.
  */
 export type ProviderModelCache = {
   slugs(): readonly string[] | null;
   levels(): ReadonlyMap<string, readonly string[]> | null;
+  models?(): readonly ProviderCachedModel[] | null;
 };
 
 /* ── C12 — the wire protocol a provider speaks ───────────────────────────── */
@@ -693,8 +713,9 @@ export function declarationProblems(declares: unknown, ownId?: string): string[]
   if (declares.accounts !== undefined) problems.push(...accountsProblems(declares.accounts));
   if (declares.authStatus !== undefined && typeof declares.authStatus !== 'function') problems.push('`declares.authStatus` must be a function');
   if (declares.modelCache !== undefined
-    && !(isRecord(declares.modelCache) && typeof declares.modelCache.slugs === 'function' && typeof declares.modelCache.levels === 'function')) {
-    problems.push('`declares.modelCache` must be `{ slugs(), levels() }`, two synchronous readers of the CLI\'s own cache');
+    && !(isRecord(declares.modelCache) && typeof declares.modelCache.slugs === 'function' && typeof declares.modelCache.levels === 'function'
+      && (declares.modelCache.models === undefined || typeof declares.modelCache.models === 'function'))) {
+    problems.push('`declares.modelCache` must be `{ slugs(), levels(), models?() }`, synchronous readers of the CLI\'s own cache');
   }
   if (declares.protocols !== undefined
     && (!Array.isArray(declares.protocols) || declares.protocols.some((protocol) => !(PROVIDER_PROTOCOLS as readonly unknown[]).includes(protocol)))) {

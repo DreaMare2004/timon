@@ -8,7 +8,7 @@ import type { FencePolicy, IsolationTarget, LauncherKind } from './isolation.js'
 import type { ListenPortState } from './listen-port.js';
 import type { DesktopSession } from './desktop-session.js';
 
-export type Capability = 'systemd' | 'containers' | 'traefik' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring';
+export type Capability = 'systemd' | 'containers' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring';
 
 /** The lane a reveal actually took — what the UI can tell a user when nothing opened. */
 export type RevealVia = 'filemanager1' | 'xdg-open' | 'explorer' | 'finder';

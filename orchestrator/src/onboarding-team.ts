@@ -44,7 +44,7 @@ function planTeam(preset: TeamPreset): PlannedAgent[] {
   // Setup may have pinned a CLI that the running daemon cannot see until restart.
   for (const [backend, path] of Object.entries(saved.host?.binaries ?? {})) {
     const entry = catalogBackend(backend);
-    if (entry && existsSync(path)) { llm = { backend: entry.id, model: entry.defaultModel ?? null }; break; }
+    if (entry && existsSync(path)) { llm = { backend: entry.id }; break; }
   }
   if (!llm) throw new TeamSetupError('backend_unavailable');
   const rawRoot = (typeof saved.workspacesRoot === 'string' ? saved.workspacesRoot : '') || config().workspacesRoot;
@@ -57,7 +57,8 @@ function planTeam(preset: TeamPreset): PlannedAgent[] {
   } catch { throw new TeamSetupError('workspace_unavailable'); }
   return ROLES[preset].map(([name, role, title, responsibility]) => ({
     name,
-    config: { cwd, backend: llm.backend, ...(llm.model ? { model: llm.model } : {}), role,
+    // No model: each agent follows its backend's catalogue default at every spawn.
+    config: { cwd, backend: llm.backend, role,
       permission_mode: 'default', memory_scope: 'AGENT', reports_to: null },
     prompt: [
       `You are ${title} (${name}).`, responsibility,

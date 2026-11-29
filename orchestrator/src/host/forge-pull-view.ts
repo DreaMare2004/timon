@@ -200,8 +200,9 @@ export type PullRequestPage = {
 
 export type ReviewThreadsPage = { threads: ViewThread[]; threadsMore: number };
 
-/** The latest timeline events, oldest first, and how many earlier ones were left out. */
-export type PullEventsPage = { events: ViewEvent[]; eventsMore: number };
+/** The latest timeline events, oldest first, and how many earlier ones were left out;
+ *  with them, the picture of each person the page names, by login. */
+export type PullEventsPage = { events: ViewEvent[]; eventsMore: number; avatars: Record<string, string> };
 
 export type PullRequestPageOutcome = { ok: true; page: PullRequestPage } | ForgeReadFailure;
 export type ReviewThreadsPageOutcome = { ok: true; value: ReviewThreadsPage } | ForgeReadFailure;
@@ -234,6 +235,35 @@ export function githubUrl(value: unknown): string | null {
   try { url = new URL(https); } catch { return null; }
   if (url.username || url.password || url.port || !GITHUB_HOST.test(url.hostname)) return null;
   return https;
+}
+
+/** The one host whose pictures the daemon fetches for the app (`forge-avatar.ts`). */
+export const AVATAR_HOST = 'avatars.githubusercontent.com';
+/** A user's or an app's picture: `/u/<id>` or `/in/<id>`, nothing else. */
+const AVATAR_PATH = /^\/(?:u|in)\/\d{1,20}$/;
+/** The query keys GitHub puts on a picture's address, and the values they take. */
+const AVATAR_QUERY: Readonly<Record<string, RegExp>> = { u: /^[0-9a-f]{1,64}$/i, v: /^\d{1,3}$/, s: /^\d{1,4}$/ };
+
+/**
+ * `value` rebuilt as the address of a GitHub picture, or null. Only the
+ * picture host, over https, with its two path forms and its known query keys:
+ * everything the daemon will fetch for a browser goes through here, so a
+ * page that names another host, a port or a path of its own gets initials.
+ */
+export function githubAvatarUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 500) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (url.protocol !== 'https:' || url.hostname !== AVATAR_HOST || url.port || url.username || url.password) return null;
+  if (!AVATAR_PATH.test(url.pathname)) return null;
+  const query = new URLSearchParams();
+  for (const [key, val] of url.searchParams) {
+    const shape = AVATAR_QUERY[key];
+    if (!shape || !shape.test(val) || query.has(key)) return null;
+    query.set(key, val);
+  }
+  const search = query.toString();
+  return `https://${AVATAR_HOST}${url.pathname}${search ? `?${search}` : ''}`;
 }
 
 /** A forge text, its control characters dropped, cut at `max` and said so. */
@@ -592,10 +622,47 @@ const EventsAnswerSchema = z.object({
     repository: z.object({
       pullRequest: z.object({
         timelineItems: z.object({ totalCount: z.int().nonnegative(), nodes: z.array(z.unknown()) }),
+        author: z.unknown().optional(),
+        participants: z.object({ nodes: z.array(z.unknown()) }).optional(),
+        assignees: z.object({ nodes: z.array(z.unknown()) }).optional(),
+        reviewRequests: z.object({ nodes: z.array(z.unknown()) }).optional(),
       }),
     }),
   }),
 });
+
+/** Most pictures one page carries: the people GitHub lists and the actors of its events. */
+export const VIEW_AVATAR_LIMIT = 200;
+
+const AvatarActorSchema = z.object({ login: z.string().min(1).max(100), avatarUrl: z.string() });
+
+/**
+ * Login → picture address of the people the answer names: the author, the
+ * participants, the assignees, the requested reviewers (a team has no login
+ * and is left out) and the events' actors. An address `githubAvatarUrl`
+ * refuses is dropped, the person keeping their initial.
+ */
+function avatarsOf(pull: z.infer<typeof EventsAnswerSchema>['data']['repository']['pullRequest']): Record<string, string> {
+  const out: Record<string, string> = {};
+  const add = (value: unknown): void => {
+    if (Object.keys(out).length >= VIEW_AVATAR_LIMIT) return;
+    const parsed = AvatarActorSchema.safeParse(value);
+    if (!parsed.success) return;
+    const login = boundedText(parsed.data.login, 100);
+    const url = githubAvatarUrl(parsed.data.avatarUrl);
+    if (login && url && !Object.hasOwn(out, login)) out[login] = url;
+  };
+  add(pull.author);
+  for (const node of pull.participants?.nodes ?? []) add(node);
+  for (const node of pull.assignees?.nodes ?? []) add(node);
+  for (const node of pull.reviewRequests?.nodes ?? []) {
+    add(typeof node === 'object' && node !== null ? (node as { requestedReviewer?: unknown }).requestedReviewer : null);
+  }
+  for (const node of pull.timelineItems.nodes) {
+    add(typeof node === 'object' && node !== null ? (node as { actor?: unknown }).actor : null);
+  }
+  return out;
+}
 
 const LabelEventSchema = z.object({ __typename: z.enum(['LabeledEvent', 'UnlabeledEvent']), label: LabelSchema });
 
@@ -630,13 +697,19 @@ function eventOf(repo: string) {
 export function parsePullEventsPage(stdout: string, repo: string): PullEventsPage | null {
   const parsed = EventsAnswerSchema.safeParse(jsonOf(stdout));
   if (!parsed.success) return null;
-  const connection = parsed.data.data.repository.pullRequest.timelineItems;
+  const pull = parsed.data.data.repository.pullRequest;
+  const connection = pull.timelineItems;
   const events = connection.nodes.map(eventOf(repo)).filter((e): e is ViewEvent => e !== null)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .slice(-VIEW_EVENT_LIMIT);
-  return { events, eventsMore: Math.max(0, connection.totalCount - events.length) };
+  return { events, eventsMore: Math.max(0, connection.totalCount - events.length), avatars: avatarsOf(pull) };
 }
 
+/** Pixels of the pictures asked: twice the 20 px they are painted at. */
+const AVATAR_SIZE = 40;
+
+// The pictures ride on this read: `gh pr view --json` gives no `avatarUrl`,
+// and a call of their own would cost one more request per page.
 const PULL_EVENTS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
@@ -644,9 +717,21 @@ const PULL_EVENTS_QUERY = `query($owner: String!, $name: String!, $number: Int!)
         totalCount
         nodes {
           __typename
-          ... on LabeledEvent { createdAt actor { login } label { name color } }
-          ... on UnlabeledEvent { createdAt actor { login } label { name color } }
-          ... on HeadRefForcePushedEvent { createdAt actor { login } beforeCommit { oid } afterCommit { oid } }
+          ... on LabeledEvent { createdAt actor { login avatarUrl(size: ${AVATAR_SIZE}) } label { name color } }
+          ... on UnlabeledEvent { createdAt actor { login avatarUrl(size: ${AVATAR_SIZE}) } label { name color } }
+          ... on HeadRefForcePushedEvent { createdAt actor { login avatarUrl(size: ${AVATAR_SIZE}) } beforeCommit { oid } afterCommit { oid } }
+        }
+      }
+      author { login avatarUrl(size: ${AVATAR_SIZE}) }
+      participants(first: 100) { nodes { login avatarUrl(size: ${AVATAR_SIZE}) } }
+      assignees(first: ${VIEW_PEOPLE_LIMIT}) { nodes { login avatarUrl(size: ${AVATAR_SIZE}) } }
+      reviewRequests(first: ${VIEW_PEOPLE_LIMIT}) {
+        nodes {
+          requestedReviewer {
+            ... on User { login avatarUrl(size: ${AVATAR_SIZE}) }
+            ... on Bot { login avatarUrl(size: ${AVATAR_SIZE}) }
+            ... on Mannequin { login avatarUrl(size: ${AVATAR_SIZE}) }
+          }
         }
       }
     }

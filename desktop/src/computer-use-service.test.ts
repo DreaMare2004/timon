@@ -10,6 +10,8 @@ const display = { width: 1440, height: 900, scaleFactor: 2 };
 /** The application the simulated machine has in front, and the list an agent is given by default. */
 const FRONT = { bundle: 'com.apple.TextEdit', name: 'TextEdit', exe: 'TextEdit' };
 const isForegroundRead = (command: SystemCommand): boolean => command.file === 'osascript' && command.args.some((arg) => arg.includes('frontmostApplication') && !arg.includes('CGWindowList'));
+/** The read of the window under the point an action aims at: judged in computer-use-timon-page.test.ts, answered "nothing there" here. */
+const isWindowAtRead = (command: SystemCommand): boolean => command.file === 'osascript' && command.args.some((arg) => arg.includes('kCGWindowAlpha'));
 
 function setup(overrides: Partial<ComputerUseDeps> = {}, allowedApps: readonly (string | AllowedApp)[] = ['TextEdit']) {
   const calls: SystemCommand[] = [];
@@ -30,6 +32,7 @@ function setup(overrides: Partial<ComputerUseDeps> = {}, allowedApps: readonly (
     ...overrides,
     exec: async (command) => {
       if (isForegroundRead(command)) return { stdout: JSON.stringify(FRONT) };
+      if (isWindowAtRead(command)) return { stdout: JSON.stringify({ title: '' }) };
       calls.push(command);
       return inner(command);
     },

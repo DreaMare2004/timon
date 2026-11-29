@@ -1,6 +1,9 @@
 import { spawn } from 'node:child_process';
-import { accessSync, constants, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { accessSync, constants, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, win32 } from 'node:path';
+import { THEME } from './data-update.js';
+import { INSTALL_PROGRESS_FILE, INSTALL_PROGRESS_LINE, UPDATE_STEPS } from './update-steps.js';
 
 /**
  * The silent installation of a verified update, from inside the app
@@ -61,6 +64,8 @@ export type InstallerSystem = {
   executable: (path: string) => boolean;
   /** Runs to completion; never rejects for a non-zero exit, only when the program cannot start. */
   run: (command: Command) => Promise<CommandResult>;
+  /** Writes a file the shell's own account owns (the Windows watcher's script, beside the installer). */
+  writeFile: (path: string, bytes: Buffer) => void;
   /**
    * Windows: the handle of the window the person clicked "Update" in, as a
    * decimal string, or null. The UAC prompt is owned by it, so Windows shows
@@ -76,6 +81,8 @@ export type SilentInput = {
   sha256: string;
   /** The line the macOS administrator prompt shows, in the person's language. */
   prompt: string;
+  /** Windows: the words and colours of the progress window shown while the silent installer runs. */
+  progress?: WindowsProgressView;
 };
 
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -127,8 +134,9 @@ export const WINDOWS_NOT_STARTED = 'not-started';
 
 /**
  * Windows watcher, run ELEVATED by PowerShell (`windowsWatcherScript` puts the
- * installer, its sha256, Timon's executable and the verdict file in front of
- * it, as base64 literals: Windows rebuilds the environment of an elevated
+ * installer, its sha256, Timon's executable, the verdict and progress files and
+ * the progress window's words and colours in front of it, as base64 literals
+ * or checked hex colours: Windows rebuilds the environment of an elevated
  * process, so nothing travels there). The file is held with read-only sharing
  * from its hash until the installer has exited, so nothing can rewrite or
  * rename it in between. Running elevated, the installer's own service pause
@@ -140,38 +148,174 @@ export const WINDOWS_NOT_STARTED = 'not-started';
  * without the app.
  *
  * A silent installer says nothing on screen, and the shell has quit by then:
- * the watcher writes how the installer ended to `$result` unless it ended with
- * 0, and the Timon that starts next reports it (`takeWindowsInstallFailure`).
+ * from its start to the new Timon's first window (about a minute on a Windows
+ * 11 machine with Defender) the watcher shows a window of its own, with the
+ * Timon logo and every step of the update (`UPDATE_STEPS`), done, running or
+ * to come, and the extraction's real percentage. Without it the person saw
+ * nothing for minutes and took the update for a failure. The installer tells
+ * its steps through `install-progress.txt` (`update-steps.ts`): the watcher
+ * creates that file beside the installer while it holds the installer open
+ * (so the folder cannot be swapped for another), never over an existing name,
+ * holds it open without delete sharing so that the path keeps naming it, and
+ * only believes the lines of the closed list. The window is WPF built from
+ * constants: no compiler runs (Add-Type with C# compiles in the person's own
+ * temporary folder, which an elevated process must not load from). A machine
+ * where WPF cannot load waits as before, without it.
+ *
+ * The watcher also writes how the installer ended to `$result` unless it
+ * ended with 0, and the Timon that starts next reports it (`takeWindowsInstallFailure`).
  * Without that, an update the installer refused (the previous service could
  * not be stopped) only looked like an app that closed and opened again on the
  * same version.
  */
+const WATCHER_XAML = '<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" SizeToContent="Height" Width="480" Topmost="True" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">'
+  + '<Border Name="frame" Margin="20" CornerRadius="16" Padding="24"><Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="3" Opacity="0.3"/></Border.Effect><StackPanel>'
+  + '<DockPanel><Image Name="logo" Width="44" Height="44" Margin="0,0,14,0" VerticalAlignment="Top"/><StackPanel VerticalAlignment="Center">'
+  + '<TextBlock Name="title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Name="detail" FontSize="12.5" Margin="0,3,0,0" TextWrapping="Wrap"/></StackPanel></DockPanel>'
+  + '<Border Name="card" CornerRadius="12" Padding="16,10" Margin="0,20,0,0"><StackPanel Name="rows"/></Border>'
+  + '<Canvas Name="lane" Height="6" Margin="0,20,0,0" ClipToBounds="True"><Border Name="fill" Height="6" CornerRadius="3"/></Canvas>'
+  + '</StackPanel></Border></Window>';
+
+/** The width of the bar, in WPF units: the window's 480 less its margins and padding. */
+const WATCHER_LANE = 392;
+
 export const WINDOWS_WATCHER = [
   "$ErrorActionPreference = 'Stop'",
   `$outcome = '${WINDOWS_NOT_STARTED}'`,
   // An earlier attempt's verdict must not be read as this one's.
   'if ($result) { try { [IO.File]::Delete($result) } catch { } }',
+  // The step on screen (index in $labels), the extraction's percentage, the step a failed installer stopped at.
+  '$step = 0; $percent = -1; $failed = -1; $ui = $null; $feed = $null; $seen = 0; $tail = \'\'; $painted = \'\'; $sliding = $false; $closing = $false',
+  // The window, shown before the hash so it follows the UAC prompt at once. Any failure leaves `$ui` empty.
+  'try {',
+  ' Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase',
+  ' $c = @{}; foreach ($k in @($palette.Keys)) { $c[$k] = [Windows.Media.BrushConverter]::new().ConvertFromString($palette[$k]) }',
+  ` $w = [Windows.Markup.XamlReader]::Parse('${WATCHER_XAML}')`,
+  " $frame = $w.FindName('frame'); $rows = $w.FindName('rows'); $lane = $w.FindName('lane'); $fill = $w.FindName('fill'); $img = $w.FindName('logo')",
+  " $w.Title = $title; $w.FontFamily = [Windows.SystemFonts]::MessageFontFamily; $w.FontSize = 13; $w.Foreground = $c.foreground",
+  " $w.FindName('title').Text = $title; $w.FindName('detail').Text = $detail; $w.FindName('detail').Foreground = $c.muted",
+  " $frame.Background = $c.background; $w.FindName('card').Background = $c.chip; $lane.Background = $c.border; $fill.Background = $c.primary",
+  ` $lane.Clip = [Windows.Media.RectangleGeometry]::new([Windows.Rect]::new(0, 0, ${WATCHER_LANE}, 6), 3, 3)`,
+  // Read whole into memory: a file kept open would hold the folder the installer moves away.
+  " try { $bmp = [Windows.Media.Imaging.BitmapImage]::new(); $bmp.BeginInit(); $bmp.CacheOption = 'OnLoad'; $bmp.DecodePixelWidth = 128; $bmp.StreamSource = [IO.MemoryStream]::new([IO.File]::ReadAllBytes($logo)); $bmp.EndInit(); $bmp.Freeze(); $img.Source = $bmp; $w.Icon = $bmp } catch { }",
+  ' $spin = [Windows.Media.Animation.DoubleAnimation]::new(0, 360, [Windows.Duration]::new([TimeSpan]::FromSeconds(1)))',
+  ' $spin.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever',
+  ` $slide = [Windows.Media.Animation.DoubleAnimation]::new(-96, ${WATCHER_LANE}, [Windows.Duration]::new([TimeSpan]::FromSeconds(1.6)))`,
+  ' $slide.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever',
+  // One row per step: a mark (ring, turning arc, tick) and its words.
+  ' $marks = foreach ($label in $labels) {',
+  "  $row = [Windows.Controls.DockPanel]::new(); $row.Margin = '0,5'",
+  "  $box = [Windows.Controls.Grid]::new(); $box.Width = 16; $box.Height = 16; $box.Margin = '0,0,12,0'",
+  '  $ring = [Windows.Shapes.Ellipse]::new(); $ring.StrokeThickness = 1.5',
+  "  $arc = [Windows.Shapes.Ellipse]::new(); $arc.Stroke = $c.primary; $arc.StrokeThickness = 2; $arc.StrokeDashArray = '5 20'; $arc.RenderTransformOrigin = '0.5,0.5'",
+  '  $arc.RenderTransform = [Windows.Media.RotateTransform]::new(); $arc.RenderTransform.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty, $spin)',
+  "  $tick = [Windows.Shapes.Path]::new(); $tick.Data = [Windows.Media.Geometry]::Parse('M4.6,8.3 L7,10.6 L11.4,5.6'); $tick.Stroke = $c.primaryForeground; $tick.StrokeThickness = 1.8; $tick.StrokeStartLineCap = 'Round'; $tick.StrokeEndLineCap = 'Round'",
+  "  $text = [Windows.Controls.TextBlock]::new(); $text.TextTrimming = 'CharacterEllipsis'; $text.VerticalAlignment = 'Center'",
+  '  foreach ($x in $ring, $arc, $tick) { [void]$box.Children.Add($x) }',
+  '  [void]$row.Children.Add($box); [void]$row.Children.Add($text); [void]$rows.Children.Add($row)',
+  '  ,@($ring, $arc, $tick, $text)',
+  ' }',
+  // Nothing to close: closing it would only hide the one sign that the update goes on. It can be moved.
+  ' $w.Add_Closing({ param($s, $e) if (-not $closing) { $e.Cancel = $true } })',
+  ' $w.Add_MouseLeftButtonDown({ try { $w.DragMove() } catch { } })',
+  ' $ui = $w',
+  // This process was started hidden (SW_HIDE): Windows may apply that to the first window it shows, never to the second.
+  ' $w.Show(); $w.Hide(); $w.Show()',
+  '} catch { $ui = $null }',
+  // Paints the steps: 0 done, 1 running, 2 to come, 3 where a failed installer stopped. The bar fills during the extraction, slides otherwise.
+  'function Show-Steps {',
+  ' if (-not $ui) { return }',
+  ' $key = "$step $percent $failed"; if ($key -eq $script:painted) { return }; $script:painted = $key',
+  ' try {',
+  '  for ($i = 0; $i -lt $marks.Count; $i++) {',
+  '   $ring, $arc, $tick, $text = $marks[$i]',
+  '   $state = if ($i -eq $failed) { 3 } elseif ($i -eq $step) { 1 } elseif ($i -lt $step -and ($failed -lt 0 -or $i -lt $failed)) { 0 } else { 2 }',
+  '   $ring.Stroke = if ($state -eq 0) { $c.primary } elseif ($state -eq 3) { $c.muted } else { $c.border }',
+  '   $ring.Fill = if ($state -eq 0) { $c.primary } elseif ($state -eq 3) { $c.muted } else { $null }',
+  "   $arc.Visibility = if ($state -eq 1) { 'Visible' } else { 'Hidden' }",
+  "   $tick.Visibility = if ($state -eq 0) { 'Visible' } else { 'Hidden' }",
+  '   $text.Foreground = if ($state -le 1) { $c.foreground } else { $c.muted }',
+  "   $text.FontWeight = if ($state -eq 1) { 'SemiBold' } else { 'Normal' }",
+  '   $text.Text = $labels[$i]',
+  "   if ($i -eq 4 -and $state -eq 1 -and $percent -ge 0) { $text.Text += '  ' + $percentText.Replace('#', [string]$percent) }",
+  '  }',
+  '  if ($step -eq 4 -and $percent -ge 0) {',
+  '   if ($sliding) { $fill.BeginAnimation([Windows.Controls.Canvas]::LeftProperty, $null); $script:sliding = $false }',
+  `   [Windows.Controls.Canvas]::SetLeft($fill, 0); $fill.Width = [Math]::Max(6, ${WATCHER_LANE} * $percent / 100)`,
+  '  } elseif (-not $sliding) {',
+  '   $fill.Width = 96; $fill.BeginAnimation([Windows.Controls.Canvas]::LeftProperty, $slide); $script:sliding = $true',
+  '  }',
+  ' } catch { }',
+  '}',
+  // Waits while the window keeps answering: its marks turn, Windows does not call it frozen.
+  'function Pump([int]$ms) {',
+  ' if (-not $ui) { Start-Sleep -Milliseconds $ms; return }',
+  ' try {',
+  '  $df = [Windows.Threading.DispatcherFrame]::new(); $dt = [Windows.Threading.DispatcherTimer]::new()',
+  '  $dt.Interval = [TimeSpan]::FromMilliseconds($ms); $dt.Add_Tick({ $dt.Stop(); $df.Continue = $false }.GetNewClosure()); $dt.Start()',
+  '  [Windows.Threading.Dispatcher]::PushFrame($df)',
+  ' } catch { Start-Sleep -Milliseconds $ms }',
+  '}',
+  // The installer's new lines: only a step of the closed list, steps only move forward, `done` stays on `place`.
+  'function Read-Feed {',
+  ' if (-not $feed) { return }',
+  ' try {',
+  '  $len = $feed.Length; if ($len -le $script:seen) { return }',
+  '  $from = [Math]::Max($script:seen, $len - 4096); $buf = [byte[]]::new($len - $from)',
+  '  $feed.Position = $from; $n = $feed.Read($buf, 0, $buf.Length); $script:seen = $from + $n',
+  "  $lines = ($script:tail + [Text.Encoding]::ASCII.GetString($buf, 0, $n)) -split \"`n\"",
+  '  $last = $lines[$lines.Count - 1]; $script:tail = $last.Substring(0, [Math]::Min(64, $last.Length))',
+  '  for ($j = 0; $j -lt $lines.Count - 1; $j++) {',
+  `   if ($lines[$j].Trim() -cmatch '${INSTALL_PROGRESS_LINE.source}') {`,
+  "    $i = [Math]::Min(5, 1 + [array]::IndexOf(@('pause', 'close', 'aside', 'extract', 'place', 'done'), $Matches[1]))",
+  '    if ($i -gt $script:step) { $script:step = $i; $script:percent = -1 }',
+  '    if ($i -eq $script:step -and $Matches[2]) { $script:percent = [int]$Matches[2] }',
+  '   }',
+  '  }',
+  ' } catch { }',
+  '}',
+  'Show-Steps',
   '$hold = $null',
+  '$exited = $null',
   'try {',
   '  $hold = [IO.File]::Open($installer, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)',
   '  $digest = [Security.Cryptography.SHA256]::Create().ComputeHash($hold)',
   "  $actual = -join ($digest | ForEach-Object { $_.ToString('x2') })",
   "  if ($actual -ne $sha) { throw 'checksum' }",
+  // Never over an existing name (a link left there), and always held without delete sharing: the path keeps naming this file.
+  // Kept open for reading only: NSIS shares the files it writes with readers, never with another writer.
+  "  try { [IO.File]::Delete($progress); $made = [IO.FileStream]::new($progress, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::ReadWrite); try { $feed = [IO.FileStream]::new($progress, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite) } finally { $made.Dispose() } } catch { $feed = $null }",
+  '  $step = 1; Show-Steps',
   '  $info = New-Object System.Diagnostics.ProcessStartInfo',
   '  $info.FileName = $installer',
   `  $info.Arguments = '${NSIS_SILENT_ARGS.join(' ')}'`,
   '  $info.UseShellExecute = $true',
   '  $info.WorkingDirectory = [IO.Path]::GetDirectoryName($installer)',
   '  $process = [Diagnostics.Process]::Start($info)',
+  '  while (-not $process.WaitForExit(0)) { Read-Feed; Show-Steps; Pump 100 }',
   '  $process.WaitForExit()',
   '  $outcome = [string]$process.ExitCode',
   '} catch {',
   '} finally {',
   '  if ($hold) { $hold.Dispose() }',
   '}',
+  '$exited = [DateTime]::UtcNow',
   "if ($result -and $outcome -ne '0') { try { [IO.File]::WriteAllText($result, $outcome) } catch { } }",
+  'Read-Feed',
+  // Installed: the service's task comes back (the pause's resume starts it once the installer has exited), half a minute at most.
+  "if ($outcome -eq '0') {",
+  '  $step = 6; Show-Steps',
+  '  $until = [DateTime]::UtcNow.AddSeconds(30)',
+  '  while ([DateTime]::UtcNow -lt $until) {',
+  "    $state = try { [string](Get-ScheduledTask -TaskName 'TimonOrchestrator' -TaskPath '\\' -ErrorAction Stop).State } catch { 'none' }",
+  "    if ($state -eq 'Running' -or $state -eq 'none') { break }",
+  '    Pump 500',
+  '  }',
+  '} else { $failed = $step }',
+  '$step = 7; Show-Steps',
   // The installer's `--force-run` starts Timon as it exits: give it a moment to appear.
-  'Start-Sleep -Seconds 5',
+  '$wait = 5000 - [int]([DateTime]::UtcNow - $exited).TotalMilliseconds',
+  'if ($wait -gt 0) { Pump $wait }',
   '$name = [IO.Path]::GetFileNameWithoutExtension($app)',
   '$session = (Get-Process -Id $PID).SessionId',
   '$running = @(Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session })',
@@ -183,6 +327,19 @@ export const WINDOWS_WATCHER = [
   '  $again.UseShellExecute = $false',
   '  [Diagnostics.Process]::Start($again) | Out-Null',
   '}',
+  // Kept until a Timon window of this session is up, a minute at most (23 s after the installer on the test machine).
+  'if ($ui) {',
+  '  $until = [DateTime]::UtcNow.AddSeconds(60)',
+  '  while ([DateTime]::UtcNow -lt $until) {',
+  '    $shown = @(Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session -and $_.MainWindowHandle -ne [IntPtr]::Zero })',
+  '    if ($shown.Count -gt 0) { break }',
+  '    Pump 500',
+  '  }',
+  '  $closing = $true',
+  '  try { $ui.Close() } catch { }',
+  '}',
+  // Released last: the new Timon reads which steps were done from it (`takeInstalledUpdate`), and removes it.
+  'if ($feed) { $feed.Dispose() }',
 ].join('\n');
 
 /** A string as a PowerShell expression that no character of it can break out of. */
@@ -190,17 +347,126 @@ function powershellLiteral(value: string): string {
   return `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(value, 'utf8').toString('base64')}'))`;
 }
 
-/** The elevated watcher with its four values in front. */
-export function windowsWatcherScript(input: { installer: string; sha256: string; app: string; result: string }): string {
+export type WindowsProgressPalette = { [K in keyof typeof THEME]: string };
+
+/**
+ * What the Windows progress window shows, in the person's language and the
+ * shell's colours: its title, its line, one label per step of `UPDATE_STEPS`,
+ * and the extraction's percentage with `#` where the number goes.
+ */
+export type WindowsProgressView = { title: string; detail: string; steps: string[]; percent: string; palette: WindowsProgressPalette };
+
+/** Only when the shell gives no translation (an older caller, a test). */
+export const WINDOWS_PROGRESS_FALLBACK: WindowsProgressView = {
+  title: 'Updating Timon',
+  detail: 'Timon is installing its update. This takes a few minutes: Timon is closed meanwhile and reopens by itself.',
+  steps: [
+    'Checking the downloaded file', 'Pausing the Timon service', 'Closing Timon', 'Setting the previous version aside',
+    'Unpacking the files', 'Moving the files into place', 'Restarting the Timon service', 'Starting Timon',
+  ],
+  percent: '#%',
+  palette: { ...THEME },
+};
+
+const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
+
+/** The view as given when every part of it holds, the English one in the shell's dark colours otherwise. */
+function checkedView(view: WindowsProgressView | undefined): WindowsProgressView {
+  if (!view) return WINDOWS_PROGRESS_FALLBACK;
+  const steps = view.steps.length === UPDATE_STEPS.length && view.steps.every((step) => typeof step === 'string' && step.length > 0)
+    ? view.steps : WINDOWS_PROGRESS_FALLBACK.steps;
+  const keys = Object.keys(THEME) as (keyof typeof THEME)[];
+  const palette = keys.every((key) => HEX_COLOUR.test(view.palette?.[key] ?? '')) ? view.palette : WINDOWS_PROGRESS_FALLBACK.palette;
+  return { title: view.title, detail: view.detail, steps, percent: view.percent.includes('#') ? view.percent : '#%', palette };
+}
+
+/** Where the installed Timon's logo is: read once, before the installer moves the previous version away. */
+export function windowsLogoFile(appExe: string): string {
+  return win32.join(win32.dirname(appExe), 'resources', 'app', 'public', 'icon-512.png');
+}
+
+/** Where the installer tells its steps: beside it, in its update folder. */
+export function windowsProgressFile(installer: string): string {
+  return win32.join(win32.dirname(installer), INSTALL_PROGRESS_FILE);
+}
+
+/** The elevated watcher with its values in front. */
+export function windowsWatcherScript(input: {
+  installer: string; sha256: string; app: string; result: string; progress?: WindowsProgressView;
+}): string {
   if (!SHA256.test(input.sha256)) throw new Error('Unexpected checksum.');
+  const view = checkedView(input.progress);
+  const keys = Object.keys(THEME) as (keyof typeof THEME)[];
   return [
     `$installer = ${powershellLiteral(input.installer)}`,
     `$sha = '${input.sha256}'`,
     `$app = ${powershellLiteral(input.app)}`,
     `$result = ${powershellLiteral(input.result)}`,
+    `$progress = ${powershellLiteral(windowsProgressFile(input.installer))}`,
+    `$logo = ${powershellLiteral(windowsLogoFile(input.app))}`,
+    `$title = ${powershellLiteral(view.title)}`,
+    `$detail = ${powershellLiteral(view.detail)}`,
+    `$percentText = ${powershellLiteral(view.percent)}`,
+    `$labels = @(${view.steps.map(powershellLiteral).join(', ')})`,
+    // Checked against HEX_COLOUR above: nothing but `#` and hex digits.
+    `$palette = @{ ${keys.map((key) => `${key} = '${view.palette[key]}'`).join('; ')} }`,
     WINDOWS_WATCHER,
   ].join('\n');
 }
+
+/** The watcher's script, written by the shell beside the installer and run by the elevated bootstrap. */
+export const WINDOWS_WATCHER_FILE = 'update-watcher.ps1';
+
+/** Above this, the file is not the watcher the shell wrote. */
+const WATCHER_MAX_BYTES = 1024 * 1024;
+
+/**
+ * What the elevated PowerShell is given on its command line: the watcher, its
+ * window and its words no longer fit there (a Windows command line stops at
+ * 32 767 characters, and an encoded script takes 2.7 per character). The shell
+ * writes the watcher beside the installer; this reads its bytes once, through
+ * a handle that shares nothing but reading, checks their sha256 against the one
+ * the shell put here before asking for the permission, and runs those very
+ * bytes. A file changed after the shell wrote it is never run: nothing is
+ * installed, and the next launch says the installer never started.
+ */
+export const WINDOWS_BOOTSTRAP = [
+  "$ErrorActionPreference = 'Stop'",
+  'try {',
+  '  $file = [IO.File]::Open($watcher, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)',
+  '  try {',
+  `    if ($file.Length -gt ${WATCHER_MAX_BYTES}) { throw 'size' }`,
+  '    $bytes = [byte[]]::new($file.Length); $read = 0',
+  "    while ($read -lt $bytes.Length) { $n = $file.Read($bytes, $read, $bytes.Length - $read); if ($n -le 0) { throw 'short' }; $read += $n }",
+  '  } finally { $file.Dispose() }',
+  "  $actual = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') })",
+  "  if ($actual -ne $watcherSha) { throw 'checksum' }",
+  '} catch {',
+  `  try { [IO.File]::WriteAllText($result, '${WINDOWS_NOT_STARTED}') } catch { }`,
+  '  exit 1',
+  '}',
+  // Dot-sourced: the watcher's functions and handlers share its variables, as when it was the command itself.
+  '. ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString($bytes)))',
+].join('\n');
+
+/** The bootstrap with its values in front. */
+export function windowsBootstrapScript(input: { watcher: string; sha256: string; result: string }): string {
+  if (!SHA256.test(input.sha256)) throw new Error('Unexpected checksum.');
+  return [
+    `$watcher = ${powershellLiteral(input.watcher)}`,
+    `$watcherSha = '${input.sha256}'`,
+    `$result = ${powershellLiteral(input.result)}`,
+    WINDOWS_BOOTSTRAP,
+  ].join('\n');
+}
+
+/** Where the shell writes the watcher: in the update's folder, which the next download prunes. */
+export function windowsWatcherFile(installer: string): string {
+  return win32.join(win32.dirname(installer), WINDOWS_WATCHER_FILE);
+}
+
+/** The launcher, and the watcher the shell writes before running it. */
+export type WindowsCommand = Command & { watcher: { file: string; bytes: Buffer } };
 
 /** Exit status of `WINDOWS_LAUNCHER` when the account cannot approve a UAC prompt (not an administrator). */
 export const WINDOWS_LAUNCH_STANDARD_ACCOUNT = 3;
@@ -361,13 +627,19 @@ export function windowHandle(buffer: Buffer | null | undefined): string | null {
  * Windows: the launcher the shell runs and waits for, which asks for the
  * administrator permission and starts the elevated watcher once granted.
  */
-export function windowsCommand(input: { path: string; sha256: string; appExe: string; env: NodeJS.ProcessEnv; owner?: string | null }): Command {
+export function windowsCommand(input: {
+  path: string; sha256: string; appExe: string; env: NodeJS.ProcessEnv; owner?: string | null; progress?: WindowsProgressView;
+}): WindowsCommand {
   const powershell = windowsPowershell(input.env);
-  const watcher = windowsWatcherScript({ installer: input.path, sha256: input.sha256, app: input.appExe, result: windowsResultFile(input.path) });
+  const bytes = Buffer.from(windowsWatcherScript({
+    installer: input.path, sha256: input.sha256, app: input.appExe, result: windowsResultFile(input.path), progress: input.progress,
+  }), 'utf8');
+  const watcher = { file: windowsWatcherFile(input.path), bytes };
+  const bootstrap = windowsBootstrapScript({ watcher: watcher.file, sha256: createHash('sha256').update(bytes).digest('hex'), result: windowsResultFile(input.path) });
   const env: NodeJS.ProcessEnv = {
     ...input.env,
     TIMON_UPDATE_POWERSHELL: powershell,
-    TIMON_UPDATE_ELEVATED: [...POWERSHELL_FLAGS, '-EncodedCommand', encodedScript(watcher)].join(' '),
+    TIMON_UPDATE_ELEVATED: [...POWERSHELL_FLAGS, '-EncodedCommand', encodedScript(bootstrap)].join(' '),
     // Never the install folder: a process whose current folder is in it keeps the installer from replacing it.
     TIMON_UPDATE_DIR: win32.dirname(input.path),
   };
@@ -380,6 +652,7 @@ export function windowsCommand(input: { path: string; sha256: string; appExe: st
     args: [...POWERSHELL_FLAGS, '-EncodedCommand', encodedScript(WINDOWS_LAUNCHER)],
     env,
     cwd: win32.dirname(input.path),
+    watcher,
   };
 }
 
@@ -451,9 +724,17 @@ export async function silentInstall(input: SilentInput, system: InstallerSystem)
   }
   try {
     if (format === 'nsis' && system.platform === 'win32') {
-      const command = windowsCommand({ path, sha256, appExe: system.appExe, env: system.env, owner: system.ownerWindow?.() ?? null });
+      const command = windowsCommand({
+        path, sha256, appExe: system.appExe, env: system.env, owner: system.ownerWindow?.() ?? null, progress: input.progress,
+      });
       if (!system.executable(command.file)) return { status: 'unavailable', reason: 'PowerShell is not available.' };
-      return windowsOutcome(await system.run(command));
+      const { watcher, ...launcher } = command;
+      try {
+        system.writeFile(watcher.file, watcher.bytes);
+      } catch (error) {
+        return { status: 'failed', reason: `The update watcher could not be written: ${(error as Error).message}` };
+      }
+      return windowsOutcome(await system.run(launcher));
     }
     if (format === 'pkg' && system.platform === 'darwin') {
       if (!system.executable(OSASCRIPT)) return { status: 'unavailable', reason: 'osascript is not available.' };
@@ -495,6 +776,7 @@ export function nodeInstallerSystem(
         return false;
       }
     },
+    writeFile: (path, bytes) => { writeFileSync(path, bytes); },
     run: (command) => new Promise((resolveRun, rejectRun) => {
       const child = spawn(command.file, command.args, {
         cwd: command.cwd, env: command.env ?? env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,

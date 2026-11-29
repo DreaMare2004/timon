@@ -44,7 +44,7 @@ import {
 import { queueAppImageRelaunch } from './appimage-restart.js';
 import { LEAVE as UNLOAD_LEAVE, unloadPrompt } from './unload-prompt.js';
 import { daemonEnvOverrides, loadDesktopConfig, originOf, packagedFirstRun, resolveTimonHome, type DesktopConfig } from './config.js';
-import { isTimon, probeHealth, waitForHealth, type HealthResult } from './health.js';
+import { confirmForeign, isTimon, probeHealth, unidentified, waitForHealth, type HealthResult } from './health.js';
 import {
   daemonEntryOf,
   daemonInstallDirOf,
@@ -110,7 +110,7 @@ import { runBrowserHost } from './browser-host-shell.js';
 import { electronBrowserHostSeams } from './browser-host-electron.js';
 import { BROWSER_ATTACH_CHANNEL, BROWSER_DETACH_CHANNEL, trustedBrowserSender } from './native-browser-protocol.js';
 
-import { DaemonStartTimeoutError, updateOffer, finishUpdate, finishUpdateDeps, updateCopy, updateFailureDialog, unmanagedDaemon, type UpdateOffer, type UpdateStage } from './data-update.js';
+import { DaemonStartTimeoutError, themeFor, updateOffer, finishUpdate, finishUpdateDeps, updateCopy, updateFailureDialog, unmanagedDaemon, type UpdateOffer, type UpdateStage } from './data-update.js';
 import { UpdateWindow } from './update-window.js';
 import { consentApproves, grantUpdateConsent, revokeUpdateConsent, takeUpdateConsent } from './update-consent.js';
 import { UpdateDownloader } from './update-download.js';
@@ -118,6 +118,7 @@ import { UPDATE_CHANNELS, UpdateController, localDaemonGet, registerUpdateIpc } 
 import { checkLocalUpdatesIfStale } from './update-freshness.js';
 import { missionsAtStake, previousAppImage, readMissionCount, removeAppImageBackup, rollBackAppImage } from './update-install.js';
 import { nodeInstallerSystem, silentInstall, takeWindowsInstallFailure, windowHandle } from './update-installer.js';
+import { forgetInstalledUpdate, takeInstalledUpdate, updatePercentText, updateStepLabels } from './update-steps.js';
 import { aboutCopy, readThirdPartyNotices, registerAboutIpc, thirdPartyNoticesPath } from './about.js';
 import { showAboutWindow } from './about-window.js';
 import { appMenuTemplate, newWindowCopy, newWindowShortcut } from './app-menu.js';
@@ -166,6 +167,11 @@ let updateApproved = false;
 /** What the failure dialog of an approved update may claim happened. */
 let updateStage: UpdateStage = 'none';
 let desktopHome = '';
+/**
+ * This launch follows the app's own silent Windows update (`update-steps.ts`):
+ * the waiting pages list its steps as done until the interface first loads.
+ */
+let justUpdated: { root: string; version: string } | null = null;
 /** The size of the interface on this screen, every page of every window alike; read from `ui-zoom.json` at launch. */
 let currentUiZoom: UiZoomFactor = DEFAULT_UI_ZOOM;
 /**
@@ -608,11 +614,19 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
   const startup = new StartupView(contents, url, {
     // The machine's mode as recorded now: the account made during onboarding writes it.
     locale: uiLocale, scheme: () => windowScheme(desktopHome, machineId), firstRun,
+    updated: () => justUpdated !== null,
     probe: probeUi,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     now: Date.now,
     onGiveUp: () => {
       void settleGiveUp(startup, url).catch((error: unknown) => console.error('[desktop] startup give-up failed', error));
+    },
+    // Read by scripts/release/smoke-package.mjs: keep the wording.
+    onLoaded: (loaded) => {
+      console.log(`[desktop] interface loaded: ${new URL(loaded).origin}`);
+      // The watcher let go of the file once this window showed.
+      if (justUpdated) forgetInstalledUpdate(justUpdated.root, justUpdated.version);
+      justUpdated = null;
     },
   });
   const page: Page = { contentsId: id, machineId, view: { view, startup, closed: null, settle: null, route: routeOfUrl(url, record.origin) } };
@@ -1162,7 +1176,7 @@ async function startEmbeddedDaemon(cfg: DesktopConfig, uiUrl: string): Promise<v
 
   // Last-moment lock: between the first probe and here, a service could have
   // come up. Two daemons on one TIMON_HOME write the same database.
-  const raced = await probeHealth(originOf(cfg.daemon.listen));
+  const raced = await settledHealth(originOf(cfg.daemon.listen));
   if (isTimon(raced, cfg.home)) {
     await completeApprovedUpdate(cfg);
     daemonUp = true;
@@ -1174,6 +1188,7 @@ async function startEmbeddedDaemon(cfg: DesktopConfig, uiUrl: string): Promise<v
   // Not ours, but the port is taken: spawning here would give a daemon that
   // cannot bind, then five restarts and a crash dialog blaming the daemon.
   if (raced.ok) {
+    console.log(`[desktop] last-moment probe: ${describeHealth(raced, cfg.home)}`);
     reportForeignDaemon(cfg);
     return;
   }
@@ -1467,6 +1482,19 @@ async function verifyInstalledRelease(): Promise<void> {
   }
 }
 
+/**
+ * One probe, and an unidentified answer checked again before the startup
+ * reads it as another service holding the port: a daemon restarting answers
+ * 404 for a moment, and the advice to change the port broke a working setup.
+ */
+async function settledHealth(origin: string): Promise<HealthResult> {
+  const first = await probeHealth(origin);
+  if (!unidentified(first)) return first;
+  // The verdict is logged by the caller, with the home it is compared to.
+  console.log(`[desktop] ${origin} answered without naming itself (HTTP ${first.ok ? first.status : '-'}): checking again before calling the port taken`);
+  return confirmForeign(first, () => probeHealth(origin));
+}
+
 /** One line for the desktop log: what answered, and whether it is this home's Timon. */
 function describeHealth(health: HealthResult, home: string): string {
   if (!health.ok) return `no answer (${health.error ?? 'unknown'})`;
@@ -1607,6 +1635,11 @@ async function main(): Promise<void> {
   if (process.platform === 'darwin') applyDockIcon(readDockIcon(desktopHome));
   const cfg = loadDesktopConfig(desktopHome, { packaged: app.isPackaged });
   firstRun = cfg.packagedDefaults;
+  // Before the first window of the interface: its waiting page goes on with the update's steps.
+  if (process.platform === 'win32' && app.isPackaged) {
+    const root = join(cfg.home, 'updates');
+    if (takeInstalledUpdate(root, app.getVersion(), Date.now())) justUpdated = { root, version: app.getVersion() };
+  }
   let offer = app.isPackaged ? updateOffer(cfg.home, app.getVersion()) : null;
   if (offer) {
     // A daemon this app does not run (sources, a service installed by hand)
@@ -1784,12 +1817,12 @@ async function main(): Promise<void> {
   reportSilentInstallFailure(cfg.home);
   if (restoreId) await waitForRestoreBoot(cfg, restoreId);
   let daemonOrigin = originOf(cfg.daemon.listen);
-  let health = await probeHealth(daemonOrigin);
+  let health = await settledHealth(daemonOrigin);
   if (cfg.packagedDefaults && !hasDesktopService(cfg.home)
     && (!health.ok || (health.identity === 'timon' && health.instance && !isTimon(health, cfg.home)))) {
     await assignBootstrapPorts(cfg);
     daemonOrigin = originOf(cfg.daemon.listen);
-    health = await probeHealth(daemonOrigin);
+    health = await settledHealth(daemonOrigin);
   }
   const uiUrl = originOf(cfg.app.listen);
   interfaceUrl = uiUrl;
@@ -2201,6 +2234,14 @@ function startShell(): void {
       // The window the person clicked "Update" in owns the Windows permission prompt, which then shows in front.
       silentInstall: (input) => silentInstall(input, nodeInstallerSystem(process.execPath, process.env, process.platform, () => windowHandle(BrowserWindow.getFocusedWindow()?.getNativeWindowHandle()))),
       adminPrompt: (version) => shellText(uiLocale())('update.adminPrompt', { version }),
+      // The colours of the waiting page that follows it: the watcher's window and the window it hands over to look alike.
+      installProgress: (version) => {
+        const t = shellText(uiLocale());
+        return {
+          title: t('update.progressTitle', { to: version }), detail: t('update.installingDetail', { version }),
+          steps: updateStepLabels(uiLocale()), percent: updatePercentText(uiLocale()), palette: themeFor(windowScheme(desktopHome)),
+        };
+      },
       relaunch: () => { app.relaunch({ args: relaunchOptions(process.platform, process.env, process.argv).args }); },
       consent: {
         grant: (transition) => { grantUpdateConsent(loadDesktopConfig(desktopHome, { packaged: app.isPackaged }).home, transition); },

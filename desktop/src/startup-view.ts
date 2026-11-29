@@ -31,11 +31,20 @@ export type ViewDeps = {
   scheme: () => 'light' | 'dark';
   /** No configuration yet: the waiting page takes the onboarding's look (`waitingPage`). */
   firstRun?: boolean;
+  /** This launch follows the app's own Windows update: the waiting page lists its steps as done. Read at each paint. */
+  updated?: () => boolean;
   probe: (url: string) => Promise<boolean>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
   /** The interface never answered within the budget. */
   onGiveUp: () => void;
+  /**
+   * The interface page finished loading (its load promise resolved). The
+   * package smoke test of the release workflow waits for the line the shell
+   * logs here: it is the proof that the window opened the app, not only that
+   * a port answered.
+   */
+  onLoaded?: (url: string) => void;
 };
 
 /**
@@ -63,7 +72,7 @@ export class StartupView {
   private show(step: WaitingStep): void {
     this.state = step;
     if (this.target.isDestroyed()) return;
-    void this.target.loadURL(waitingUrl(this.deps.locale(), this.deps.scheme(), step, this.restarting !== null, this.deps.firstRun === true)).catch(() => { /* superseded navigation */ });
+    void this.target.loadURL(waitingUrl(this.deps.locale(), this.deps.scheme(), step, this.restarting !== null, this.deps.firstRun === true, this.deps.updated?.() === true)).catch(() => { /* superseded navigation */ });
   }
 
   /** First paint: the service is being started. */
@@ -113,7 +122,8 @@ export class StartupView {
         this.state = 'ready';
         const route = this.restarting?.route;
         this.restarting = null;
-        void this.target.loadURL(route ? new URL(route, this.url).href : this.url).catch(() => { /* did-fail-load reports it */ });
+        const target = route ? new URL(route, this.url).href : this.url;
+        void this.target.loadURL(target).then(() => { this.deps.onLoaded?.(target); }, () => { /* did-fail-load reports it */ });
         return;
       }
       await this.deps.sleep(RELOAD_DELAY_MS / 2);

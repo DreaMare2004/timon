@@ -88,12 +88,23 @@ function pickWindow(app, pid, number) {
 
 // ── macOS ──────────────────────────────────────────────────────────────────
 
+// The title of the focused window comes from the Accessibility API the input already needs: the window
+// server only gives titles under Screen Recording, and a browser's AXTitle is its page's title.
 const MAC_FOREGROUND_SCRIPT = `
 ObjC.import('AppKit');
+ObjC.import('ApplicationServices');
 function run() {
   const app = $.NSWorkspace.sharedWorkspace.frontmostApplication;
   const text = (value) => { const v = value ? ObjC.unwrap(value) : ''; return typeof v === 'string' ? v : ''; };
-  return JSON.stringify({ bundle: text(app.bundleIdentifier), name: text(app.localizedName), exe: text(app.executableURL ? app.executableURL.lastPathComponent : null) });
+  let title = '';
+  try {
+    const win = Ref();
+    if ($.AXUIElementCopyAttributeValue($.AXUIElementCreateApplication(Number(app.processIdentifier)), $('AXFocusedWindow'), win) === 0 && win[0]) {
+      const name = Ref();
+      if ($.AXUIElementCopyAttributeValue(ObjC.castRefToObject(win[0]), $('AXTitle'), name) === 0 && name[0]) title = text(ObjC.castRefToObject(name[0]));
+    }
+  } catch (e) { title = ''; }
+  return JSON.stringify({ bundle: text(app.bundleIdentifier), name: text(app.localizedName), exe: text(app.executableURL ? app.executableURL.lastPathComponent : null), title });
 }
 `.trim();
 
@@ -143,6 +154,50 @@ function run(argv) {
   if (window === null) return 'activated';
   $.AXUIElementPerformAction(window, $('AXRaise'));
   return 'raised';
+}
+`.trim();
+
+/**
+ * The window a click at a point of the screen reaches. The window server lists the on-screen windows
+ * front to back; those above the normal level (a layer above 0) are skipped: the menu bar, the Dock,
+ * and Timon's own click-through sheet for the ghost pointer, which covers the whole display at the
+ * screen-saver level and would hide every window under it. AXUIElementCopyElementAtPosition was the
+ * other way, but the Accessibility hit test may stop on that sheet, and it waits on a busy application.
+ * The title is the window's AXTitle (a browser's page title), the window server's name otherwise.
+ */
+const MAC_WINDOW_AT_SCRIPT = `
+ObjC.import('CoreGraphics');
+ObjC.import('ApplicationServices');
+${MAC_PICK_WINDOW_JS}
+function run(argv) {
+  const [x, y] = JSON.parse(argv[0]);
+  const infos = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
+  for (const info of infos) {
+    if (info.kCGWindowLayer !== 0 || info.kCGWindowAlpha === 0) continue;
+    const b = info.kCGWindowBounds;
+    if (!b || x < b.X || y < b.Y || x >= b.X + b.Width || y >= b.Y + b.Height) continue;
+    let title = '';
+    try {
+      const list = axGet($.AXUIElementCreateApplication(info.kCGWindowOwnerPID), 'AXWindows');
+      const wanted = { x: b.X, y: b.Y, w: b.Width, h: b.Height };
+      const count = list === null ? 0 : Number(list.count);
+      for (let i = 0; i < count && !title; i++) { const w = list.objectAtIndex(i); if (sameBox(axBox(w), wanted)) title = axText(w, 'AXTitle'); }
+    } catch (e) { title = ''; }
+    return JSON.stringify({ title: title || info.kCGWindowName || '' });
+  }
+  return JSON.stringify({ title: '' });
+}
+`.trim();
+
+/** The AXTitle of window `<pid>:<CGWindowID>`, picked as the accessibility actions pick it. */
+const MAC_WINDOW_TITLE_SCRIPT = `
+ObjC.import('CoreGraphics');
+ObjC.import('ApplicationServices');
+${MAC_PICK_WINDOW_JS}
+function run(argv) {
+  const [pid, number] = JSON.parse(argv[0]);
+  const window = pickWindow($.AXUIElementCreateApplication(pid), pid, number);
+  return JSON.stringify({ title: window === null ? '' : axText(window, 'AXTitle') });
 }
 `.trim();
 
@@ -328,22 +383,113 @@ async function linuxBounds(exec: Exec, id: string): Promise<WindowBounds | null>
   return boundsOf(rect) ?? null;
 }
 
+/** The managed windows from the bottom of the stack to its top (_NET_CLIENT_LIST_STACKING), as decimal ids; null when unreadable. */
+export function parseClientStacking(out: string | null): string[] | null {
+  const listed = out?.match(/^_NET_CLIENT_LIST_STACKING\(WINDOW\): window id #(.*)$/m)?.[1];
+  if (listed === undefined) return null;
+  const ids = (listed.match(/0x[0-9a-fA-F]{1,8}/g) ?? []).map((hex) => String(Number.parseInt(hex, 16)));
+  return ids.length ? ids : null;
+}
+
+/**
+ * The title of the window under X11 pixel (`x`, `y`): the topmost managed, visible and titled window
+ * whose frame holds it. X11 has no "window at a point" short of moving the pointer there
+ * (`xdotool getmouselocation`), which would hover, or focus under focus-follows-mouse, before the
+ * verdict. Untitled windows are skipped as the window list skips them: Timon's ghost pointer sheet
+ * is one, click-through and covering the display. Null when the stacking order cannot be read (no
+ * xprop, no window manager publishing it); '' when no window holds the point.
+ */
+async function linuxTitleAt(exec: Exec, x: number, y: number): Promise<string | null> {
+  const stack = parseClientStacking(await tryTool(exec, { file: 'xprop', args: ['-root', '_NET_CLIENT_LIST_STACKING'] }));
+  if (!stack) return null;
+  const found = await tryTool(exec, xdotool('search', '--onlyvisible', '--name', '.'));
+  if (found === null) return null;
+  const visible = new Set(found.split('\n').map((line) => line.trim()).filter((line) => /^\d{1,20}$/.test(line)));
+  for (const id of stack.reverse().filter((candidate) => visible.has(candidate)).slice(0, MAX_WINDOWS)) {
+    const rect = await linuxBounds(exec, id);
+    if (!rect || x < rect.x || y < rect.y || x >= rect.x + rect.width || y >= rect.y + rect.height) continue;
+    const title = await tryTool(exec, xdotool('getwindowname', id));
+    return title === null ? null : title.trim();
+  }
+  return '';
+}
+
 // ── Per-OS entry points ────────────────────────────────────────────────────
 
-/** The application in front, or null when the system cannot tell. */
-export async function readForegroundApp(platform: InputPlatform, exec: Exec): Promise<AppIdentity | null> {
+/** A point of the virtual desktop, in points: the coordinates Electron gives the displays in. */
+export interface ScreenPoint { x: number; y: number }
+
+/** A script's answer `{ title }`: the title, or null when the script printed nothing readable. */
+function titleOf(stdout: string): string | null {
+  const value = parseJson(stdout);
+  if (!value || typeof value !== 'object') return null;
+  const title = (value as Record<string, unknown>).title;
+  return typeof title === 'string' ? title : null;
+}
+
+/**
+ * The title of the top-level window a click at `point` reaches, '' when no window is there, null when
+ * the system cannot tell. `scaleFactor` turns points into the physical pixels Windows (once DPI-aware)
+ * and X11 work in; macOS answers in points.
+ */
+export async function readWindowTitleAt(platform: InputPlatform, exec: Exec, point: ScreenPoint, scaleFactor: number): Promise<string | null> {
+  const scale = scaleFactor > 0 ? scaleFactor : 1;
+  const px = { x: Math.round(point.x * scale), y: Math.round(point.y * scale) };
   try {
-    if (platform === 'darwin') return identityOf(parseJson((await exec(macCommand(MAC_FOREGROUND_SCRIPT))).stdout));
-    if (platform === 'win32') return identityOf(parseJson((await exec(windowsQueryCommand({ q: 'foreground' }))).stdout));
+    if (platform === 'darwin') return titleOf((await exec(macCommand(MAC_WINDOW_AT_SCRIPT, [point.x, point.y]))).stdout);
+    if (platform === 'win32') return titleOf((await exec(windowsQueryCommand({ q: 'at', x: px.x, y: px.y }))).stdout);
+    return await linuxTitleAt(exec, px.x, px.y);
+  } catch (error) {
+    if (process.env.TIMON_COMPUTER_USE_DEBUG === '1') console.error(`[computer-use] reading the window under a point failed: ${error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300)}`);
+    return null;
+  }
+}
+
+/**
+ * macOS: the AXTitle of window `id` (`<pid>:<CGWindowID>`), the window an accessibility action
+ * touches. The window list names it from the window server, which only gives titles under Screen
+ * Recording; null elsewhere, or when it cannot be read.
+ */
+export async function readAccessibilityTitle(platform: InputPlatform, exec: Exec, id: string): Promise<string | null> {
+  if (platform !== 'darwin') return null;
+  const [pid, number] = id.split(':').map(Number);
+  if (!Number.isInteger(pid) || !Number.isInteger(number)) return null;
+  try { return titleOf((await exec(macCommand(MAC_WINDOW_TITLE_SCRIPT, [pid, number]))).stdout); } catch { return null; }
+}
+
+/** The window in front: its application (null when the system cannot tell) and its title ('' when unreadable). */
+export interface ForegroundWindow { app: AppIdentity | null; title: string }
+
+/** A script's answer: the application, and the title it printed beside it. */
+function foregroundOf(stdout: string): ForegroundWindow {
+  const value = parseJson(stdout);
+  const title = value && typeof value === 'object' ? str((value as Record<string, unknown>).title) : '';
+  return { app: identityOf(value), title };
+}
+
+/** The window in front, read in one go: the allowed applications are judged on its application, the Timon page guard on its title. */
+export async function readForegroundWindow(platform: InputPlatform, exec: Exec): Promise<ForegroundWindow> {
+  try {
+    if (platform === 'darwin') return foregroundOf((await exec(macCommand(MAC_FOREGROUND_SCRIPT))).stdout);
+    if (platform === 'win32') return foregroundOf((await exec(windowsQueryCommand({ q: 'foreground' }))).stdout);
     // Without a window manager there is no active window: the window holding the input focus is the next best.
     let active = (await exec(xdotool('getactivewindow')).catch(() => ({ stdout: '' }))).stdout.trim();
     if (!/^\d+$/.test(active)) active = (await exec(xdotool('getwindowfocus'))).stdout.trim();
-    return /^\d+$/.test(active) ? await linuxIdentity(exec, active) : null;
+    if (!/^\d+$/.test(active)) return { app: null, title: '' };
+    const app = await linuxIdentity(exec, active);
+    let title = '';
+    try { title = (await exec(xdotool('getwindowname', active))).stdout.trim(); } catch { /* untitled */ }
+    return { app, title };
   } catch (error) {
     // Diagnostic mode only: a null here becomes a refusal ("could not be read"), which said nothing about why.
     if (process.env.TIMON_COMPUTER_USE_DEBUG === '1') console.error(`[computer-use] reading the foreground application failed: ${error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300)}`);
-    return null;
+    return { app: null, title: '' };
   }
+}
+
+/** The application in front, or null when the system cannot tell. */
+export async function readForegroundApp(platform: InputPlatform, exec: Exec): Promise<AppIdentity | null> {
+  return (await readForegroundWindow(platform, exec)).app;
 }
 
 async function entries(platform: InputPlatform, exec: Exec): Promise<WindowEntry[]> {

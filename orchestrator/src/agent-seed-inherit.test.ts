@@ -11,11 +11,11 @@ import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const { upsertAgent, getAgent } = await import('./agent.js');
-const { resolveRoleAgent, inheritedLlm } = await import('./agent-seed.js');
+const { upsertAgent, getAgent, loadConfig } = await import('./agent.js');
+const { ensureProjectOrchestrator, resolveRoleAgent, inheritedLlm } = await import('./agent-seed.js');
 const { resolveEffectiveAgentName } = await import('./dispatcher.js');
 const { dbApi } = await import('./db.js');
 const { AGENTS_DIR, agentDir } = await import('./paths.js');
@@ -64,25 +64,67 @@ test('a codex pilot with nobody on the role gets a codex coder, not claude/opus'
   assert.equal(resolved, 'acme.coder');
   const seeded = getAgent('acme.coder');
   assert.equal(seeded?.backend, 'codex');
-  assert.equal(seeded?.model, 'gpt-5.5');
+  assert.equal(seeded?.model, null, 'the pilot\'s backend, not its model: the backend default applies');
   assert.equal(seeded?.role, 'coder');
 });
 
-test('a Claude pilot keeps the template models: opus coder, cheaper reviewer', () => {
+// Testers' agents kept the slug they were seeded with (`gpt-5.6-sol`,
+// `claude-sonnet-4-6`) long after the catalogue had moved on (24/11/2026).
+test('a seeded agent carries no model, whatever the role or the pilot', () => {
   emptyAgents();
-  agent('cl.main', { project: 'acme', role: 'orchestrator', backend: 'claude', model: 'opus' });
+  // Outside the project, so the project's own orchestrator is seeded too.
+  agent('cl.main', { role: 'orchestrator', backend: 'claude', model: 'opus' });
   const pilot = mission('cl.main');
 
-  assert.equal(resolveRoleAgent('acme', 'coder', { cwd: CWD, inherit: inheritedLlm(pilot) }), 'acme.coder');
-  assert.equal(getAgent('acme.coder')?.model, 'opus');
-  resolveRoleAgent('acme', 'reviewer', { cwd: CWD, inherit: inheritedLlm(pilot) });
-  assert.match(getAgent('acme.reviewer')?.model ?? '', /sonnet/, 'the reviewer is not promoted to the pilot model');
+  for (const role of ['coder', 'reviewer', 'merger', 'researcher', 'ops']) {
+    assert.equal(resolveRoleAgent('acme', role, { cwd: CWD, inherit: inheritedLlm(pilot) }), `acme.${role}`);
+    const config = JSON.parse(readFileSync(join(agentDir(`acme.${role}`), 'config.json'), 'utf8')) as Record<string, unknown>;
+    assert.equal('model' in config, false, `${role}: no model key written`);
+    assert.equal(config.backend, 'claude', `${role}: the pilot's backend is kept`);
+  }
+  assert.equal(ensureProjectOrchestrator('acme', { cwd: CWD, inherit: inheritedLlm(pilot) }), 'acme.main');
+  assert.equal(getAgent('acme.main')?.model, null);
 });
 
-test('nothing known about the pilot: the seed is the historical Claude agent', () => {
+test('nothing known about the pilot: the seed runs on the default backend and its default model', () => {
   emptyAgents();
   assert.equal(resolveRoleAgent('acme', 'coder', { cwd: CWD, inherit: inheritedLlm(null) }), 'acme.coder');
-  assert.equal(getAgent('acme.coder')?.model, 'opus');
+  assert.equal(loadConfig('acme.coder').backend, undefined);
+  assert.equal(loadConfig('acme.coder').model, undefined);
+});
+
+test('a seeded agent spawns on its backend\'s catalogue default model', async () => {
+  emptyAgents();
+  const { registerDialect, registerProfile } = await import('./backends/registry.js');
+  const { getBackend } = await import('./backends/index.js');
+  const { echoDialect } = await import('../tests/helpers/example-dialects.js') as {
+    echoDialect: import('./backends/types.js').Dialect;
+  };
+  const owner = 'agent-seed-default-model-test';
+  const disposers = [
+    registerDialect(owner, 'model-echo', {
+      ...echoDialect,
+      id: 'model-echo',
+      // The model the CLI would receive, as its only argument.
+      buildSpawn: async (opts, profile) => ({ cmd: profile.cmd, args: [opts.cfg.model ?? ''], env: {}, cwd: opts.cfg.cwd ?? CWD, initialStdin: null }),
+    }),
+    registerProfile(owner, {
+      id: 'model-echo', dialect: 'model-echo', label: 'Model echo',
+      defaultModel: 'echo-current', models: [{ slug: 'echo-old', label: 'old' }, { slug: 'echo-current', label: 'current' }],
+    }),
+  ];
+  try {
+    resolveRoleAgent('acme', 'coder', { cwd: CWD, spec: { backend: 'model-echo' } });
+    const cfg = loadConfig('acme.coder');
+    assert.equal(cfg.backend, 'model-echo');
+    assert.equal(cfg.model, undefined);
+    const spawned = await getBackend('model-echo').buildSpawn({
+      agentName: 'acme.coder', systemPrompt: 's', message: 'hi', resumeSession: null, cfg, missionId: randomUUID(),
+    });
+    assert.deepEqual(spawned.args, ['echo-current']);
+  } finally {
+    for (const dispose of disposers.reverse()) dispose();
+  }
 });
 
 test('the mission backend override beats the pilot agent config', () => {

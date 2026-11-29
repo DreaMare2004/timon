@@ -52,6 +52,7 @@ import { usableProviders } from './backends/usable.js';
 import { isRemoteDialect } from './backends/types.js';
 import { builtInBrowserLatest } from './built-in-browser.js';
 // `timon doctor` waits for it before `diagnose()`, as for the pinned programs.
+import { legacyBrowserNotes } from './legacy-browser-cleanup.js';
 export { refreshBuiltInBrowser } from './built-in-browser.js';
 import { formatBuiltInBrowser } from './host/built-in-browser-status.js';
 import type { DoctorReport, BinaryReport, BinaryProvider, ProviderAuthReport } from './plugins/contract/system.js';
@@ -270,7 +271,8 @@ export function diagnose(options: { refreshBrowser?: boolean } = {}): DoctorRepo
   const display = process.env.DISPLAY || process.env.WAYLAND_DISPLAY || null;
 
   const capabilities: string[] = getHost().capabilities();
-  const modules = moduleNotes(capabilities);
+  // What the removed container browser engine left behind is named with its fix (GH #127).
+  const modules = [...moduleNotes(capabilities), ...(docker.usable ? legacyBrowserNotes() : [])];
 
   const { report: missionIsolation, blocker: isolationBlocker } = missionIsolationNow(cfg);
 

@@ -58,7 +58,7 @@ function mkProject(opts: { pr?: boolean } = {}): { slug: string; agent: string; 
 
 type FormLanding = {
   project: string; mode: string; prefix: string; branch: string; kind: string; finish: string;
-  target: string; base_ref: string; locked: boolean; refusal?: string; branches: Array<{ name: string }>;
+  target: string; base_ref: string; continues: boolean; refusal?: string; branches: Array<{ name: string }>;
 };
 type Answered = {
   behavior: string;
@@ -96,7 +96,7 @@ test('the form shows the branch field for a project that merges locally, with th
   assert.equal(landing.finish, 'merge');
   assert.equal(landing.target, 'main');
   assert.equal(landing.base_ref, 'main');
-  assert.equal(landing.locked, false);
+  assert.equal(landing.continues, false);
   // Local branches, Timon's own task branches left out.
   assert.deepEqual(landing.branches.map((b) => b.name).sort(), ['feat/existing', 'main']);
 });
@@ -205,26 +205,28 @@ test('refusals: a missing branch, the target, a task branch, a name with an id',
   await refused('landed', p.agent, { kind: 'existing', name: 'feat/existing' }, /already landed in main/);
 });
 
-test('a plan opened again once a task started on the branch keeps it', async () => {
+test('a plan opened again while a task of the job runs on the branch offers it, and lets the person change it', async () => {
   const p = mkProject();
   const first = await open('reopen', p.agent).answer({ branch: { kind: 'existing', name: 'feat/existing' }, finish: 'keep' });
   assert.equal(first.behavior, 'allow');
-  // Before any task started, the plan may still change.
+  // Before any task started, the plan proposes a name again.
   const before = open('reopen', p.agent);
-  assert.equal(before.landing?.locked, false);
+  assert.equal(before.landing?.continues, false);
   await before.answer({ branch: { kind: 'existing', name: 'feat/existing' }, finish: 'keep' });
-  // A task of the series started there: the branch, its kind and its finish are fixed.
+  // A task of the series started there: the branch, its kind and its finish come first.
   dbApi.createTask('reopen-task', 'Front', p.agent, { type: 'code', project: p.slug, seriesId: 'reopen', creatorMissionId: 'reopen', baseBranch: 'feat/existing' });
   dbApi.setTaskIntegration('reopen-task', 'branch', 'refs/heads/main');
-  const again = open('reopen', p.agent, 'something-else');
-  assert.equal(again.landing?.locked, true);
+  const again = open('reopen', p.agent);
+  assert.equal(again.landing?.continues, true);
   assert.equal(again.landing?.branch, 'feat/existing');
   assert.equal(again.landing?.kind, 'existing');
   assert.equal(again.landing?.finish, 'keep');
+  // Another name is another job of the same series, judged like any other.
   const renamed = await again.answer({ branch: { kind: 'new', name: 'other' } });
-  assert.equal(renamed.behavior, 'deny');
-  assert.match(renamed.message ?? '', /already starts from feat\/existing/);
+  assert.equal(renamed.behavior, 'allow');
+  assert.equal(renamed.integration?.branch, 'feat/other');
   const same = await open('reopen', p.agent).answer({ branch: { kind: 'existing', name: 'feat/existing' }, finish: 'keep' });
   assert.equal(same.behavior, 'allow');
   assert.equal(same.integration?.branch, 'feat/existing');
+  assert.equal(same.integration?.kind, 'existing');
 });

@@ -44,3 +44,29 @@
 #### Returns
 
 [`ProviderAccountOsCredential`](ProviderAccountOsCredential.md) \| `undefined`
+
+***
+
+### readOsCredential()
+
+> **readOsCredential**(`profile`, `service`, `options?`): `Promise`\<`string` \| `null`\>
+
+#### Parameters
+
+##### profile
+
+[`ProfileRuntime`](ProfileRuntime.md)
+
+##### service
+
+`string`
+
+##### options?
+
+###### fresh?
+
+`boolean`
+
+#### Returns
+
+`Promise`\<`string` \| `null`\>

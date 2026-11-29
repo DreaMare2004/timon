@@ -22,7 +22,7 @@ import { startIslandDrag } from '@/lib/island-drag';
 import { fileIslandContent } from './file-island';
 import type { DirListing, FileBody, FileEntry } from './chat-types';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, parseApiError } from '@/lib/api-error';
 
 /* ─────────────────────────────────────────────────────────────────
    File browser — inline tree of the agent's working dir.
@@ -49,6 +49,9 @@ export function FileBrowser({ agentId }: { agentId: string }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set(['']));
   const [loading, setLoading] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  // The agent has no folder (a fresh install's main agent): an empty state, not
+  // an error, and no action that needs a folder.
+  const [noFolder, setNoFolder] = useState(false);
   // Absolute path of the agent's folder, from the root listing ('' has no entry to carry it).
   const [rootAbs, setRootAbs] = useState<string | null>(null);
   // Every file opens as an island of the workspace (lib/file-viewer).
@@ -80,6 +83,7 @@ export function FileBrowser({ agentId }: { agentId: string }) {
     setActiveDir('');
     setEdit(null);
     setError(null);
+    setNoFolder(false);
     void fetchDir('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId]);
@@ -91,9 +95,12 @@ export function FileBrowser({ agentId }: { agentId: string }) {
       const r = await fetch('/api/ui/agents/' + encodeURIComponent(agentId) + '/files' + qs);
       const j = await r.json();
       if (!r.ok || j.kind !== 'dir') {
-        setError(apiErrorMessage(j, i18n('fileSurface.listFailed', { path: rel || '/' })));
+        const folderless = rel === '' && parseApiError(j)?.code === 'agent_no_cwd';
+        setNoFolder(folderless);
+        setError(folderless ? null : apiErrorMessage(j, i18n('fileSurface.listFailed', { path: rel || '/' })));
         return;
       }
+      if (rel === '') setNoFolder(false);
       const d = j as DirListing;
       setChildren((m) => new Map(m).set(rel, d.entries));
       if (rel === '' && d.abs) setRootAbs(d.abs);
@@ -313,10 +320,10 @@ export function FileBrowser({ agentId }: { agentId: string }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={WIDGET_TOOLBAR}>
         <span className={WIDGET_TOOLBAR_LABEL}>{agentId}/</span>
-        <WidgetButton onClick={() => void revealEntry('')} title={i18n('chatPage.openRootInExplorer')} aria-label={i18n('chatPage.openRootInExplorer')} icon={<FolderSymlink className="size-3.5" />} />
+        {!noFolder && <WidgetButton onClick={() => void revealEntry('')} title={i18n('chatPage.openRootInExplorer')} aria-label={i18n('chatPage.openRootInExplorer')} icon={<FolderSymlink className="size-3.5" />} />}
         <WidgetButton onClick={() => void refreshAll()} title={i18n('chatPage.refreshFiles')} aria-label={i18n('chatPage.refreshFiles')} icon={<RefreshCw className="size-3.5" />} />
-        <WidgetButton onClick={() => startCreate('file')} title={i18n('fileSurface.newFile')} aria-label={i18n('fileSurface.newFile')} icon={<FilePlus className="size-3.5" />} />
-        <WidgetButton onClick={() => startCreate('dir')} title={i18n('fileSurface.newFolder')} aria-label={i18n('fileSurface.newFolder')} icon={<FolderPlus className="size-3.5" />} />
+        {!noFolder && <WidgetButton onClick={() => startCreate('file')} title={i18n('fileSurface.newFile')} aria-label={i18n('fileSurface.newFile')} icon={<FilePlus className="size-3.5" />} />}
+        {!noFolder && <WidgetButton onClick={() => startCreate('dir')} title={i18n('fileSurface.newFolder')} aria-label={i18n('fileSurface.newFolder')} icon={<FolderPlus className="size-3.5" />} />}
       </div>
       <div
         ref={treeBox}
@@ -332,6 +339,11 @@ export function FileBrowser({ agentId }: { agentId: string }) {
           <div className="mx-1.5 my-1 rounded border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">
             {error}
           </div>
+        )}
+        {noFolder && (
+          <p data-files-no-folder="" className="px-4 py-6 text-center text-[11px] leading-snug text-muted-foreground">
+            {i18n('fileSurface.noFolder')}
+          </p>
         )}
         <FileTreeLevel
           path=""

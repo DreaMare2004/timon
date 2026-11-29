@@ -114,14 +114,20 @@ test('the agent editor picks its pair on the ModelPicker and never swaps a gone 
 
     await openLlmTab('Hera');
     assert.equal(row('Opus')?.getAttribute('aria-pressed'), 'true', 'an empty model reads as the backend default');
+    await click(button('Save'));
+    assert.equal(posts[1]?.name, 'Hera');
+    assert.equal(posts[1]?.config.model, undefined, 'a save does not pin the default: the agent keeps following it');
+    await React.act(async () => { closeAgentEditor(); });
+
+    await openLlmTab('Hera');
     await click(rail('Anthropic · KRZDIGITAL'));
     assert.ok(rows().length > 0 && rows().every((r) => r.disabled), 'an account to sign in again is shown, not pickable');
     await click(rail('OpenAI'));
     await click(row('GPT-5.5'));
     assert.equal(row('GPT-5.5')?.getAttribute('aria-pressed'), 'true');
     await click(button('Save'));
-    assert.equal(posts[1]?.config.backend, 'codex');
-    assert.equal(posts[1]?.config.model, 'gpt-5.5');
+    assert.equal(posts[2]?.config.backend, 'codex');
+    assert.equal(posts[2]?.config.model, 'gpt-5.5');
   } finally {
     await React.act(async () => { closeAgentEditor(); root.unmount(); });
     // Radix restores focus on a timer; keep DOM globals alive until it finishes.

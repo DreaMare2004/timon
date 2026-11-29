@@ -192,26 +192,19 @@ test('backup: read-only permission cannot enable', async () => {
   await dispose();
 });
 
-test('browser: another account\'s session answers like a missing one and carries no debugging endpoint', async () => {
+test('browser: the removed container engine leaves nothing to list, start or stop', async () => {
   const { plugin, dispose } = await pluginWith(['browser:read', 'browser:manage']);
+  // A row an old install kept from the container engine is not a browser any more.
   dbApi.upsertBrowserSession({
     project: 'alpha', containerName: 'timon-browser-alpha', cdpPort: 9301, novncPort: 3000,
     status: 'running', startedAt: Date.now(), stoppedAt: null, ownerUserId: 'ada',
   });
-  const mine = await as(plain, () => plugin.browser.list());
-  assert.deepEqual(mine.map((s) => s.project), ['alpha']);
-  assert.equal(mine[0]?.mine, true);
-  // Values, not the JSON text: a timestamp (`1793010…`) holds the port's digits.
-  assert.ok(!Object.values(mine[0]!).includes(9301) && !JSON.stringify(mine).includes('cdp') && !JSON.stringify(mine).includes('container'));
-  const eve = caller('eve', []);
-  assert.deepEqual(await as(eve, () => plugin.browser.list()), []);
-  assert.equal(await as(eve, () => plugin.browser.status('alpha')), undefined);
-  await assert.rejects(as(eve, () => plugin.browser.start('alpha')), code('not_found'));
-  await assert.rejects(as(eve, () => plugin.browser.stop('alpha')), code('not_found'));
-  await assert.rejects(as(eve, () => plugin.browser.status('')), code('invalid'));
-  assert.deepEqual(await plugin.browser.list(), [], 'a job sees only what it started');
-  await assert.rejects(as(plain, () => plugin.browser.start('no-such-project')), code('not_found'));
-  await assert.rejects(plugin.browser.start('no-such-project'), code('not_found'));
+  assert.deepEqual(await as(plain, () => plugin.browser.list()), []);
+  assert.equal(await as(plain, () => plugin.browser.status('alpha')), undefined);
+  await assert.rejects(as(plain, () => plugin.browser.start('alpha')), code('unavailable'));
+  assert.equal(await as(plain, () => plugin.browser.stop('alpha')), undefined);
+  await assert.rejects(as(plain, () => plugin.browser.status('')), code('invalid'));
+  await assert.rejects(plugin.browser.start(''), code('invalid'));
   await dispose();
 });
 

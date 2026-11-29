@@ -5,7 +5,7 @@ import { offerFromStatus, sha256Of, type DownloadState, type UpdateDownloader } 
 import {
   DaemonAnswerError, debInstallCommand, missionsAtStake, replaceAppImage, type AppImageReplacement, type DaemonGet, type MissionCount,
 } from './update-install.js';
-import type { SilentInput, SilentOutcome } from './update-installer.js';
+import type { SilentInput, SilentOutcome, WindowsProgressView } from './update-installer.js';
 
 /**
  * "Download" on the new-version banner, in the desktop app (docs/AUTO-UPDATE.md
@@ -127,6 +127,8 @@ export type UpdateControllerDeps = {
   silentInstall?: (input: SilentInput) => Promise<SilentOutcome>;
   /** The administrator prompt's line on macOS, for this version. */
   adminPrompt?: (version: string) => string;
+  /** Windows: the words and colours of the window shown while the silent installer runs, for this version. */
+  installProgress?: (version: string) => WindowsProgressView;
   /** Starts this shell again once it has quit (`app.relaunch`): the installed package's new version. */
   relaunch?: () => void;
   /**
@@ -281,9 +283,10 @@ export class UpdateController {
     const relaunch = format === 'nsis' ? null : this.deps.relaunch;
     if (format !== 'nsis' && !relaunch) return 'assisted';
     const prompt = this.deps.adminPrompt?.(version) ?? `Timon needs your password to install version ${version}.`;
+    const progress = format === 'nsis' ? this.deps.installProgress?.(version) : undefined;
     let outcome: SilentOutcome;
     try {
-      outcome = await silentInstall({ format, path, sha256, prompt });
+      outcome = await silentInstall({ format, path, sha256, prompt, ...(progress ? { progress } : {}) });
     } catch (error) {
       outcome = { status: 'failed', reason: (error as Error).message };
     }
