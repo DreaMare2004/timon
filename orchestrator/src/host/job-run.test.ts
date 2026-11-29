@@ -44,7 +44,7 @@ test('an argument is quoted only when it must be, the way the C runtime reads it
     ['two\\\\"q', '"two\\\\\\\\\\"q"'],
     ['%PATH%', '%PATH%'],
     ['^&|<>', '^&|<>'],
-    ['é ü 中', '"é ü 中"'],
+    ['\u00e9 \u4e2d', '"\u00e9 \u4e2d"'],
   ];
   for (const [arg, quoted] of cases) assert.equal(quoteWindowsArg(arg), quoted, JSON.stringify(arg));
 });
