@@ -12,7 +12,8 @@ import { state } from './state.js';
 import { askSections } from './ask-settings.js';
 import { voiceSettings } from './voice.js';
 import { MODES, loadAppearance, saveAppearance } from '../appearance.js';
-import { header, island, notice, renderFailure } from './frame.js';
+import { header, island, notice, renderFailure, signOut } from './frame.js';
+import { isRemoteBase } from '../pairing.js';
 import { agentsSection } from './agents-settings.js';
 
 // What the agent select offers: nobody in particular, a role, or one agent by name.
@@ -187,6 +188,18 @@ async function appearanceSection() {
     el('p', { class: 'sg-intro' }, t('appearanceHelp')));
 }
 
+// Which Timon this Chrome answers to, with its address in full, and the way out. A Timon on another computer is said to be one.
+function connectionSection() {
+  const conn = state.conn;
+  if (!conn) return el('div', { hidden: '' });
+  const remote = isRemoteBase(conn.baseUrl);
+  return el('div', { class: 'section', id: 'connection-section' },
+    el('h2', { class: 'eyebrow' }, t('connectionTitle')),
+    el('p', { class: 'sg-intro', id: 'connection-origin' }, t(remote ? 'connectionRemote' : 'connectionLocal', conn.baseUrl)),
+    ...(remote ? [notice(t('connectionRemoteNote'), '')] : []),
+    el('button', { class: 'btn small', type: 'button', id: 'connection-disconnect', onclick: signOut }, t('connectionDisconnect')));
+}
+
 export async function renderSettings() {
   let groups = [];
   try {
@@ -202,6 +215,7 @@ export async function renderSettings() {
   show(
     header(el('div', { class: 'who' }, back, el('h1', { class: 'name' }, t('settingsTitle')))),
     island(el('div', { class: 'scroll' },
+      connectionSection(),
       await appearanceSection(),
       ...(await askSections(renderSettings)),
       await agentsSection(),

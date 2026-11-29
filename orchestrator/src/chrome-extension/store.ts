@@ -39,6 +39,12 @@ export type ExtensionTokenRow = {
   created_at: number;
   last_seen_at: number;
   revoked_at: number | null;
+  /**
+   * The HTTPS origin the extension was paired through when its Chrome is on another computer than this daemon, else null.
+   * The extension declares it when it redeems the code; it is shown to the person (and audited) and, above all, it only ever
+   * RESTRICTS: a remote connection never reads this machine's browser profiles, so a wrong claim can cost features, not access.
+   */
+  remote_origin: string | null;
 };
 
 /** What a listing shows: never the hash. */
@@ -70,7 +76,23 @@ CREATE TABLE IF NOT EXISTS chrome_extension_codes (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 `);
+  // Added later: where a Chrome on another computer paired from (null for this computer's own Chrome).
+  const columns = (db.prepare(`PRAGMA table_info(chrome_extension_tokens)`).all() as Array<{ name: string }>).map((c) => c.name);
+  if (!columns.includes('remote_origin')) db.exec(`ALTER TABLE chrome_extension_tokens ADD COLUMN remote_origin TEXT`);
   schemaReady = true;
+}
+
+/**
+ * The origin an extension says it pairs through, as stored: an HTTPS origin and nothing else (no path, no credentials).
+ * `null` for anything else, which the route turns into a refusal: a remote Chrome must come in over TLS.
+ */
+export function remoteOriginOf(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 200) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
+    return url.origin;
+  } catch { return null; }
 }
 
 export function sha256(value: string): string {
@@ -135,15 +157,15 @@ export function issueExtensionCode(userId: string, now: number = Date.now()): { 
   })();
 }
 
-export function createToken(userId: string, extensionId: string, name: string, now: number): { row: ExtensionTokenRow; token: string } {
+export function createToken(userId: string, extensionId: string, name: string, now: number, remoteOrigin: string | null = null): { row: ExtensionTokenRow; token: string } {
   const token = `${EXTENSION_TOKEN_PREFIX}${randomBytes(32).toString('hex')}`;
   const row: ExtensionTokenRow = {
     id: randomUUID(), token_hash: sha256(token), user_id: userId, extension_id: extensionId,
-    name: name.trim().slice(0, EXTENSION_NAME_MAX) || 'Chrome', created_at: now, last_seen_at: now, revoked_at: null,
+    name: name.trim().slice(0, EXTENSION_NAME_MAX) || 'Chrome', created_at: now, last_seen_at: now, revoked_at: null, remote_origin: remoteOrigin,
   };
   db.prepare(
-    `INSERT INTO chrome_extension_tokens (id, token_hash, user_id, extension_id, name, created_at, last_seen_at, revoked_at)
-     VALUES (@id, @token_hash, @user_id, @extension_id, @name, @created_at, @last_seen_at, NULL)`,
+    `INSERT INTO chrome_extension_tokens (id, token_hash, user_id, extension_id, name, created_at, last_seen_at, revoked_at, remote_origin)
+     VALUES (@id, @token_hash, @user_id, @extension_id, @name, @created_at, @last_seen_at, NULL, @remote_origin)`,
   ).run(row);
   return { row, token };
 }
@@ -155,7 +177,7 @@ export function grantExtensionToken(userId: string, extensionId: string, name: s
 }
 
 /** The code is consumed whatever follows. `null`: unknown, used or expired — one answer for all three. */
-export function redeemExtensionCode(code: string, extensionId: string, name: string, now: number = Date.now()): { row: ExtensionTokenRow; token: string } | null {
+export function redeemExtensionCode(code: string, extensionId: string, name: string, now: number = Date.now(), remoteOrigin: string | null = null): { row: ExtensionTokenRow; token: string } | null {
   ensureExtensionSchema();
   const normalized = normalizeExtensionCode(code);
   if (!normalized) return null;
@@ -166,7 +188,7 @@ export function redeemExtensionCode(code: string, extensionId: string, name: str
     db.prepare(`DELETE FROM chrome_extension_codes WHERE code_hash = ?`).run(sha256(normalized));
     if (found.expires_at <= now) return null;
     if (!dbApi.getUserById(found.user_id)) return null;
-    return createToken(found.user_id, extensionId, name, now);
+    return createToken(found.user_id, extensionId, name, now, remoteOrigin);
   })();
 }
 

@@ -762,6 +762,7 @@
     "card_gone": "This card was already answered or has expired.",
     "card_app_only": "This form is answered in the Timon app.",
     "answers_invalid": "The answers do not fit this form.",
-    "choice_not_offered": "This choice is not offered for this card."
+    "choice_not_offered": "This choice is not offered for this card.",
+    "remote_requires_https": "A Chrome on another computer can only pair over HTTPS."
   }
 }

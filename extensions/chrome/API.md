@@ -5,7 +5,8 @@ Contract between the daemon (`orchestrator/src/plugins-bundled/chrome-extension/
 more client of the daemon's API: it holds a token of its own (`tcx_…`), never
 the daemon token, a session cookie or a device token.
 
-Base URL: the local daemon or app origin, e.g. `http://127.0.0.1:<port>`. All
+Base URL: the local daemon or app origin, e.g. `http://127.0.0.1:<port>`, or the HTTPS
+origin of a Timon on another computer (see "Remote mode"). All
 bodies are JSON. Errors are `{ "error": "<code>", … }`.
 
 ## Credentials
@@ -25,6 +26,41 @@ bodies are JSON. Errors are `{ "error": "<code>", … }`.
 - The extension manifest declares `externally_connectable` on
   `http://127.0.0.1/*` and `http://localhost/*` and `host_permissions` for the
   daemon's origin.
+
+## Remote mode: a Timon on another computer
+
+A Timon on a server drives the Chrome of another computer. Nothing changes in the routes; what is added:
+
+- **Address.** The extension accepts, besides the loopback `http://`, an **`https://` origin** the person types
+  (a Tailscale name, a domain). Plain `http://` for a non-loopback host is refused by the extension, and so are
+  addresses with credentials or a loopback name. The extension asks Chrome for the host permission of **that origin
+  only** (`optional_host_permissions`, on the person's click) and takes it back on sign-out.
+- **Path.** The server's daemon keeps listening on the loopback. The app (Next) relays the extension's routes on its public
+  address: `/api/chrome-extension/<route>` on the app's origin is forwarded to the daemon (`app/src/lib/chrome-extension/relay.ts`).
+  Relayed: the routes of "The extension" below, `pair`, `hello`, and their event streams (`stream`, `control/stream`,
+  `autonomous/stream`), passed through chunk by chunk. **Not relayed**: the person's routes (`authorize`, `codes`, `tokens`,
+  `profiles`, `autonomy`, `pair-requests`, `connect-profiles`, `everywhere`), the pages the daemon opens in a local profile
+  (`pages/*`), `autopair/*`. The relay forwards `Authorization`, `Origin`, `Content-Type`, `Accept` and `X-Forwarded-For`,
+  **never a cookie**, and answers 401 itself to a request with no `Bearer tcx_…` (except `pair` and `hello`). The daemon stays
+  the gate: token, `Origin` equal to the extension the token was granted to, rate limits, and CORS only for paired
+  `chrome-extension://` origins; the relay passes its headers back. It always targets the local daemon, never another machine.
+- **Pairing.** `POST /pair { code, name?, remote_origin? }`: for a Chrome on another computer the extension sends its
+  `remote_origin`, the **HTTPS origin** it pairs through (no path, no credentials). Anything else (plain http, a path…) is
+  `400 remote_requires_https`, and the code is not consumed. The origin is stored with the token, listed by `GET /tokens`
+  (`remote_origin`, null for a local Chrome), shown in the app and written to the audit log (`chrome_extension.pair_remote`,
+  and `chrome_extension.revoke`, with `via <origin>`). It only ever restricts: the one-time code comes from a signed-in
+  person; the one-click app message (`externally_connectable`) stays loopback-only, so there is no one-click pairing for a
+  remote Timon.
+- **What is off for a remote token.** The daemon never looks the extension's `profile_key` up in the browsers' folders on
+  its own disk, never opens a browser for it, never offers "add to this profile" for it. `autonomous/presence` is accepted as
+  usual (the key is ignored). `list_profiles` marks the profile `[on another computer: <origin>]`; a closed one is
+  `not connected: … the user has to open this profile there`, and `switch_profile`/any command to it answers
+  `502 profile_not_connected` with "Ask the user to open this profile on that computer". `GET /profiles` (the app) adds
+  `remote: "<origin>"` to such a profile, with only the states `connected` and `paired` and no action.
+- **Threat model.** See the user documentation, "Timon on a server": HTTPS only, one origin, the token as the only
+  identifier (a changed origin is refused: an existing pairing is never repointed), autonomy behind its single switch and
+  consent, connections listed with their address and revocable, audit log, rate limits (per client address:
+  `daemon.trustedProxies` must name the proxy for the real address to be seen).
 
 ## Pairing
 

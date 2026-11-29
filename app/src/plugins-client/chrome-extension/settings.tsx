@@ -32,6 +32,7 @@ function TokenList({ tokens, failed, onRevoke }: { tokens: ExtensionToken[] | nu
             <li key={row.id} className="flex flex-col gap-2 rounded-md bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-0.5">
                 <p className="truncate text-[13px] font-medium">{row.name}</p>
+                {row.remote_origin && <p className="break-all text-[11px] text-muted-foreground" data-testid="token-remote-origin">{t('chromeExtension.list.remote', { origin: row.remote_origin })}</p>}
                 <p className="break-all text-[11px] text-muted-foreground">{t('chromeExtension.list.extensionId', { id: row.extension_id })}</p>
                 <p className="text-[11px] text-muted-foreground">
                   {row.last_seen_at === null ? t('chromeExtension.list.neverSeen') : t('chromeExtension.list.lastSeen', { date: formatDate(row.last_seen_at) })}
@@ -147,6 +148,12 @@ export function ChromeExtensionSettings(): ReactElement {
             <p className="text-[18px] font-medium tracking-[0.15em] tabular-nums select-all">{code.code}</p>
             <p className="text-[12px]">{t('chromeExtension.code.address')} <span className="font-medium select-all">{code.baseUrl}</span></p>
             <p className="text-[11px] text-muted-foreground">{t('chromeExtension.code.expires', { date: formatDate(code.expires_at) })}</p>
+            {window.location.protocol === 'https:' && (
+              <div className="space-y-1 pt-1" data-testid="code-remote-address">
+                <p className="text-[12px]">{t('chromeExtension.code.remoteAddress')} <span className="font-medium select-all">{window.location.origin}</span></p>
+                <p className="max-w-[65ch] text-[11px] leading-snug text-muted-foreground">{t('chromeExtension.code.remoteHint')}</p>
+              </div>
+            )}
           </div>
         )}
       </section>

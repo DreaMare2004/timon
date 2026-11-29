@@ -9,7 +9,7 @@
 
 export const CHROME_EXTENSION_MODULE = '@timon/chrome-extension';
 
-/** The app's own relays: the app forwards only `/api/ui/**` to the daemon, anything else under `/api` is a 404. */
+/** The app's own relays: the app forwards `/api/ui/**` to the daemon (a person's gestures), and the extension's own routes on their bearer token (`relay.ts`); anything else under `/api` is a 404. */
 const BASE = '/api/ui/chrome-extension';
 
 /** A Chrome extension id: 32 letters from a to p. */
@@ -23,6 +23,8 @@ export type ExtensionToken = {
   created_at: number;
   last_seen_at: number | null;
   revoked_at: number | null;
+  /** The HTTPS address a Chrome on ANOTHER computer paired through; null for this computer's own Chrome. */
+  remote_origin?: string | null;
 };
 
 /** `baseUrl`: the daemon's address, which the extension (not the app) talks to. */
@@ -152,6 +154,8 @@ export type SetupState = 'connected' | 'paired' | 'installed' | 'not_installed';
 export type SetupProfile = {
   id: string; browser: string; name: string; email: string; state: SetupState;
   removed?: boolean; adding: boolean; failed: 'open' | 'timeout' | null; autonomy: boolean | null;
+  /** The HTTPS address of a Chrome on another computer: such a profile can only be driven while connected, never opened or added from here. */
+  remote?: string | null;
 };
 /**
  * `available`: a Chrome Web Store id is configured, so the browsers can be offered the extension. `placed`: that offer is in

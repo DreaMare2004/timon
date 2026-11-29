@@ -22,6 +22,7 @@ const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
 const { registerChromeExtensionRoutes } = await import('./routes.js');
 const { registerAutonomousRoutes } = await import('./autonomous-routes.js');
+const { registerPairingRoutes } = await import('./pairing-routes.js');
 const auto = await import('../../chrome-extension/autonomous.js');
 const { dbApi, db } = await import('../../db.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
@@ -38,6 +39,11 @@ app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
 registerChromeExtensionRoutes(app, { synthesize: null });
 registerAutonomousRoutes(app);
+// The inventory routes read the browsers of this machine: a fake home, never the real one.
+registerPairingRoutes(app, {
+  ctx: { platform: 'darwin', home: '/fake', env: {} },
+  io: { detected: () => false, readFile: () => null, writeFile: () => {}, removeFile: () => {}, regGet: async () => null, regSet: async () => {}, regDelete: async () => {} },
+});
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const { port } = server.address() as AddressInfo;
@@ -510,5 +516,79 @@ test('autonomous: when autonomous agents are switched off, list_profiles and swi
   assert.match(String(switched.json.error), /Autonomous agents are switched off/);
   assert.deepEqual(opened, []);
   putSharedSettings(user.id, { enabled: true });
+  auto.setProfileHost(null);
+});
+
+// ── A Chrome on another computer (D2: a Timon on a server drives the Chrome of another machine) ──
+
+const REMOTE = 'https://server.tail1234.ts.net';
+
+/** A one-time code from the person's own session, redeemed the way the extension does it, with the address it pairs through. */
+async function pairRemote(extensionId: string, remoteOrigin: unknown = REMOTE): Promise<{ id: string; token: string }> {
+  const code = await call('POST', '/api/chrome-extension/codes', { cookie: robin, body: {} });
+  assert.equal(code.status, 201);
+  const paired = await call('POST', '/api/chrome-extension/pair', { origin: `chrome-extension://${extensionId}`, body: { code: code.json.code, remote_origin: remoteOrigin } });
+  assert.equal(paired.status, 201, JSON.stringify(paired.json));
+  return { id: String(paired.json.id), token: String(paired.json.token) };
+}
+
+test('remote: plain http, a path or credentials in the address are refused and the code stays usable', async () => {
+  const code = await call('POST', '/api/chrome-extension/codes', { cookie: robin, body: {} });
+  for (const bad of ['http://server.test', 'https://server.test/app', 'https://u:p@server.test', 'ftp://server.test', 'nonsense']) {
+    const res = await call('POST', '/api/chrome-extension/pair', { origin: EXT_ORIGIN, body: { code: code.json.code, remote_origin: bad } });
+    assert.equal(res.status, 400, bad);
+    assert.equal(res.json.code, 'remote_requires_https', bad);
+  }
+  // The refusals happened before the code was read: it still pairs, here as a Chrome of this computer.
+  const ok = await call('POST', '/api/chrome-extension/pair', { origin: EXT_ORIGIN, body: { code: code.json.code } });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.json.remote_origin, null);
+});
+
+test('remote: the origin is listed with the token, audited, and survives a revocation as a trace', async () => {
+  const { id } = await pairRemote('c'.repeat(32));
+  const listed = await call('GET', '/api/chrome-extension/tokens', { cookie: robin });
+  const row = (listed.json.tokens as Array<{ id: string; remote_origin: string | null }>).find((t) => t.id === id);
+  assert.equal(row?.remote_origin, REMOTE);
+  assert.ok(dbApi.listAuditLog().some((e) => e.action === 'chrome_extension.pair_remote' && String(e.target).includes(REMOTE)), 'the pairing is audited with its origin');
+  assert.equal((await call('DELETE', `/api/chrome-extension/tokens/${id}`, { cookie: robin })).status, 200);
+  assert.ok(dbApi.listAuditLog().some((e) => e.action === 'chrome_extension.revoke' && String(e.target).includes(REMOTE)));
+});
+
+test('remote: the daemon never looks for the remote Chrome on its own disk, lists it as remote and cannot open it', async () => {
+  auto.resetAutonomous();
+  db.prepare('DELETE FROM chrome_autonomous_profiles').run();
+  db.prepare('DELETE FROM chrome_autonomous_choice').run();
+  const finds: string[] = [];
+  const opened: string[] = [];
+  auto.setProfileHost({ list: () => DISK, find: (key) => { finds.push(key); return DISK[1]!; }, open: async (p) => { opened.push(p.dir); } });
+  const remote = await pairRemote('d'.repeat(32));
+  const stream = openStream(remote.id);
+  // The extension reports a profile key like any other: the daemon ignores it for a remote Chrome.
+  assert.equal((await call('POST', '/api/chrome-extension/autonomous/presence', {
+    bearer: remote.token, origin: `chrome-extension://${'d'.repeat(32)}`,
+    body: { profile_key: KEY, label: 'Laptop', account: 'sam@laptop.test', enabled: true, paused: false, javascript: true, agents: [] },
+  })).status, 200);
+  assert.deepEqual(finds, []);
+
+  const listing = JSON.stringify((await agentCall('list_profiles')).json);
+  assert.match(listing, /Laptop <sam@laptop\.test> \[on another computer: https:\/\/server\.tail1234\.ts\.net\] — connected/);
+  assert.match(listing, /on another computer/);
+
+  // The inventory the app shows: this machine's profiles with their state, then the remote Chrome, with no install or add action.
+  const setup = await call('GET', '/api/chrome-extension/profiles', { cookie: robin });
+  const remotes = (setup.json.profiles as Array<{ remote: string | null; state: string; id: string }>).filter((p) => p.remote);
+  assert.deepEqual(remotes.map((p) => [p.remote, p.state]), [[REMOTE, 'connected']]);
+  assert.equal((await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: remotes[0]!.id } })).status, 404);
+
+  // Gone offline: "closed" over there. Nothing is opened here, and the message says whose move it is.
+  stream.off();
+  auto.endTokenConnection(remote.id);
+  const closed = await agentCall('switch_profile', { profile: 'sam@laptop.test' });
+  assert.equal(closed.status, 502);
+  assert.equal(closed.json.code, 'profile_not_connected');
+  assert.match(String(closed.json.error), /Ask the user to open this profile on that computer/);
+  assert.deepEqual(opened, []);
+  assert.deepEqual(finds, []);
   auto.setProfileHost(null);
 });

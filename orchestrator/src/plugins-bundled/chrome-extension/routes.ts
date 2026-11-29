@@ -21,7 +21,7 @@ import { pageContextsSchema } from '../../chrome-extension/page-context.js';
 import { planTurn } from '../../chrome-extension/turn.js';
 import {
   ExtensionCodeLimitError, EXTENSION_NAME_MAX, extensionIdOfOrigin, formatExtensionCode, getExtensionToken, grantExtensionToken,
-  isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, revokeExtensionToken, type ExtensionTokenRow,
+  isValidExtensionId, issueExtensionCode, listExtensionTokens, redeemExtensionCode, remoteOriginOf, revokeExtensionToken, type ExtensionTokenRow,
 } from '../../chrome-extension/store.js';
 import { answerCard, controlSnapshot, pendingCards, touchesControl } from '../../chrome-extension/control.js';
 import { addClip, ClipLimitError, deleteClip, listClips, CLIP_EXCERPT_MAX, CLIP_NOTE_MAX, CLIP_TITLE_MAX, CLIP_URL_MAX, type ClipRow } from '../../chrome-extension/clips.js';
@@ -60,7 +60,12 @@ const MESSAGE_MAX = 20_000;
 const CONVERSATIONS_MAX = 30;
 
 const extensionName = z.string().trim().min(1).max(EXTENSION_NAME_MAX).regex(/^[^\p{Cc}]+$/u);
-const PairBody = z.object({ code: z.string().min(1).max(64), name: extensionName.optional() }).strict();
+const PairBody = z.object({
+  code: z.string().min(1).max(64),
+  name: extensionName.optional(),
+  /** The HTTPS origin of a Timon on another computer this Chrome pairs through (the extension's own address for it). */
+  remote_origin: z.string().max(200).optional(),
+}).strict();
 const AuthorizeBody = z.object({ extension_id: z.string(), name: extensionName.optional() }).strict()
   .refine((b) => isValidExtensionId(b.extension_id), { message: 'extension_id is not a Chrome extension id', path: ['extension_id'] });
 const AgentName = z.string().min(1).max(128);
@@ -152,7 +157,7 @@ function clipView(row: ClipRow) {
 }
 
 function tokenView(row: ExtensionTokenRow) {
-  return { id: row.id, name: row.name, extension_id: row.extension_id, created_at: row.created_at, last_seen_at: row.last_seen_at };
+  return { id: row.id, name: row.name, extension_id: row.extension_id, created_at: row.created_at, last_seen_at: row.last_seen_at, remote_origin: row.remote_origin ?? null };
 }
 
 export type ChromeExtensionRouteOptions = {
@@ -209,7 +214,7 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
     const revoked = revokeExtensionToken(row.id);
     endTokenLeases(row.id);
     endTokenConnection(row.id);
-    if (revoked) dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.revoke', target: `extension:${row.extension_id}`, ip: auditIp(req) });
+    if (revoked) dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.revoke', target: row.remote_origin ? `extension:${row.extension_id} via ${row.remote_origin}` : `extension:${row.extension_id}`, ip: auditIp(req) });
     res.json({ ok: true, revoked });
   });
 
@@ -224,14 +229,23 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
     // The gate already required an extension origin; the id comes from it, never from the body.
     const extensionId = extensionIdOfOrigin(req.headers.origin);
     if (!extensionId) return invalid(res);
-    const granted = redeemExtensionCode(body.data.code, extensionId, body.data.name ?? 'Chrome');
+    // A Chrome on another computer says so: plain HTTP from there would put the token on the wire in the clear, so it is refused.
+    const remoteOrigin = body.data.remote_origin === undefined ? null : remoteOriginOf(body.data.remote_origin);
+    if (body.data.remote_origin !== undefined && !remoteOrigin) {
+      res.status(400).json(apiError('remote_requires_https', 'A Chrome on another computer pairs over HTTPS only.'));
+      return;
+    }
+    const granted = redeemExtensionCode(body.data.code, extensionId, body.data.name ?? 'Chrome', Date.now(), remoteOrigin);
     if (!granted) {
       noteAuthFailure(req, keys);
       // One answer for unknown, used and expired.
       res.status(401).json(apiError('invalid_code', 'invalid_code'));
       return;
     }
-    dbApi.insertAuditLog({ userId: granted.row.user_id, action: 'chrome_extension.pair', target: `extension:${extensionId}`, ip: auditIp(req) });
+    dbApi.insertAuditLog({
+      userId: granted.row.user_id, action: remoteOrigin ? 'chrome_extension.pair_remote' : 'chrome_extension.pair',
+      target: remoteOrigin ? `extension:${extensionId} via ${remoteOrigin}` : `extension:${extensionId}`, ip: auditIp(req),
+    });
     res.status(201).json({ ...tokenView(granted.row), token: granted.token });
   });
 

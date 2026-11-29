@@ -108,6 +108,7 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 
 /* ---- pairing ---- */
 .setup { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.mode-switch { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .setup-find { display: flex; flex-direction: column; gap: 10px; }
 .setup-advanced { display: flex; flex-direction: column; gap: 10px; }
 .setup-advanced > summary { cursor: pointer; color: var(--muted, inherit); font-size: 12px; }

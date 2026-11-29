@@ -87,3 +87,50 @@ test('acceptExternalPairing never repoints an existing pairing, and does not eve
   assert.equal(called, false);
   assert.deepEqual(await acceptExternalPairing({ token, baseUrl: 'http://127.0.0.1:3000' }, { existing: { token: 'x', baseUrl: 'http://127.0.0.1:3000' }, verify: async () => {} }), { ok: true });
 });
+
+import { checkRemoteUrl, normalizeServerUrl, isRemoteBase, originPermission } from '../src/pairing.js';
+
+test('checkRemoteUrl accepts an https address of another computer and refuses everything else', () => {
+  assert.deepEqual(checkRemoteUrl('https://machine.tail1234.ts.net'), { baseUrl: 'https://machine.tail1234.ts.net' });
+  assert.deepEqual(checkRemoteUrl('machine.tail1234.ts.net'), { baseUrl: 'https://machine.tail1234.ts.net' });
+  assert.deepEqual(checkRemoteUrl(' https://timon.example.org:8443/settings?x=1 '), { baseUrl: 'https://timon.example.org:8443' });
+  // Plain http from another computer would send the token in the clear.
+  assert.deepEqual(checkRemoteUrl('http://machine.tail1234.ts.net'), { error: 'insecure' });
+  assert.deepEqual(checkRemoteUrl('http://192.168.1.20:3100'), { error: 'insecure' });
+  assert.deepEqual(checkRemoteUrl('https://user:pass@timon.example.org'), { error: 'invalid' });
+  assert.deepEqual(checkRemoteUrl('https://localhost'), { error: 'invalid' });
+  assert.deepEqual(checkRemoteUrl('https://127.0.0.1:3100'), { error: 'invalid' });
+  assert.deepEqual(checkRemoteUrl('ftp://timon.example.org'), { error: 'invalid' });
+  assert.deepEqual(checkRemoteUrl('https://server'), { error: 'invalid' });
+  assert.deepEqual(checkRemoteUrl(''), { error: 'invalid' });
+  assert.deepEqual(checkRemoteUrl(null), { error: 'invalid' });
+});
+
+test('normalizeServerUrl: this computer over http loopback, another one over https, nothing else', () => {
+  assert.equal(normalizeServerUrl('127.0.0.1:3000'), 'http://127.0.0.1:3000');
+  assert.equal(normalizeServerUrl('https://timon.example.org'), 'https://timon.example.org');
+  assert.equal(normalizeServerUrl('http://timon.example.org'), null);
+  // The external messages of a web page still only accept loopback: a page cannot repoint the extension to a remote Timon.
+  assert.equal(normalizeBaseUrl('https://timon.example.org'), null);
+  assert.equal(parseExternalPairing({ type: 'timon-pair', token, base_url: 'https://timon.example.org' }, { origin: 'http://127.0.0.1:3000' }), null);
+  assert.equal(parseExternalPairing({ type: 'timon-pair', token }, { origin: 'https://timon.example.org' }), null);
+});
+
+test('isRemoteBase tells a stored address of another computer from this computer\'s', () => {
+  assert.equal(isRemoteBase('https://timon.example.org'), true);
+  assert.equal(isRemoteBase('http://127.0.0.1:3000'), false);
+  assert.equal(isRemoteBase('http://localhost:3100'), false);
+  assert.equal(isRemoteBase(undefined), false);
+});
+
+test('the optional host permission asked for a remote Timon is that origin only', () => {
+  assert.deepEqual(originPermission('https://timon.example.org'), { origins: ['https://timon.example.org/*'] });
+});
+
+test('a remote Timon cannot take over an existing pairing either: the origin must not change', async () => {
+  const { canReplaceConnection } = await import('../src/pairing.js');
+  const remote = { token, baseUrl: 'https://timon.example.org' };
+  assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'http://127.0.0.1:3000' }, remote), false);
+  assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'https://timon.example.org' }, remote), true);
+  assert.equal(canReplaceConnection({ token: 'x', baseUrl: 'https://other.example.org' }, remote), false);
+});
