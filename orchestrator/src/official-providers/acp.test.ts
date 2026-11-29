@@ -64,9 +64,13 @@ test('one provider per agent, registered under the product\'s own ids by the one
   assert.equal(owners.pi, 'provider-pi', 'Pi runs over its own RPC mode, without the pi-acp adapter');
 });
 
-test('no HTTP MCP server for an ACP agent: the daemon leaves its stdio servers to it (TODO #1071)', () => {
+test('HTTP MCP servers: opencode waits for its announcement, Hermes and Antigravity take them always (TODO #1071, #1223)', () => {
   // opencode's and Antigravity's definitions are spread to add a member: the mark rides on the codec.
-  for (const id of IDS) assert.equal(backendTakesHttpMcp(id), false, id);
+  assert.equal(backendTakesHttpMcp('opencode'), false, 'opencode: the daemon leaves its stdio servers to it');
+  assert.equal(backendTakesHttpMcp('hermes'), true, 'Hermes announces nothing, yet takes them');
+  assert.equal(backendTakesHttpMcp('antigravity'), true, 'agy announces nothing, yet takes them');
+  assert.deepEqual(Object.fromEntries(ACP_AGENTS.map((row) => [row.id, row.mcpHttp ?? 'announced'])),
+    { opencode: 'announced', hermes: 'always', antigravity: 'always' });
   assert.equal(backendTakesHttpMcp('pi'), true, 'Pi runs over its own RPC mode, not the ACP driver');
 });
 

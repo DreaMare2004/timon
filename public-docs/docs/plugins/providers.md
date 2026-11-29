@@ -931,6 +931,16 @@ mode Timon selected last time. Map every permission mode you can to keep it in
 step. Every permission request the agent sends still reaches the card and the
 classifier.
 
+Timon declares the HTTP MCP servers of a session (ACP's `McpServerHttp`) only to
+an agent that announces `mcpCapabilities.http` when it starts, because an entry
+an agent refuses fails the whole `session/new`. Some agents announce nothing yet
+take them: `mcpHttp: 'always'` (API 20) says so, and the agent then gets the
+session's HTTP servers whatever it announces. Timon may then also run a stdio
+server with environment variables itself and hand it to the agent over HTTP,
+the variables kept out of the agent's configuration. Leave it unset
+(`'announced'`) unless you checked that your agent takes them: an older Timon
+ignores it and declares stdio servers only.
+
 An agent that decides its tool uses alone (`permissionsByAgent: true`) never
 asks Timon, so Timon cannot refuse anything to it. When Timon runs one of its
 own short prompts on it (a compaction summary, a conversation title, a memory
