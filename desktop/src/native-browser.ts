@@ -675,17 +675,28 @@ export class NativeBrowserEngine {
     if (body.preview !== undefined && typeof body.preview !== 'boolean') throw new BrowserCommandError('Invalid preview flag.');
     const preview = body.preview === true;
     session.touch();
+    // A renderer that died, or is reloading after it, has no preload to answer.
+    if (tab.crash) throw tab.crash;
     const requestId = randomUUID();
-    const answer = await new Promise<unknown>((resolve) => {
-      const timer = setTimeout(() => { profile.annotationWaiters.delete(requestId); resolve(null); }, ANNOTATION_PICK_TIMEOUT_MS);
-      timer.unref?.();
-      profile.annotationWaiters.set(requestId, (payload) => {
+    const answer = await new Promise<unknown>((resolve, reject) => {
+      const settle = () => {
         clearTimeout(timer);
         profile.annotationWaiters.delete(requestId);
-        resolve(payload);
-      });
+        tab.crashWaiters.delete(crashed);
+      };
+      const timer = setTimeout(() => { settle(); resolve(null); }, ANNOTATION_PICK_TIMEOUT_MS);
+      timer.unref?.();
+      // Waiters are kept by profile, but only this tab's death fails this point at once.
+      const crashed = (error: BrowserCommandError) => { settle(); reject(error); };
+      tab.crashWaiters.add(crashed);
+      profile.annotationWaiters.set(requestId, (payload) => { settle(); resolve(payload); });
       tab.view.webContents.send(BROWSER_ANNOTATE_PICK_AT_CHANNEL, { requestId, x, y, preview });
     });
+    // Annotate mode ended while the page was asked (tab closed, stopped): no element to blame.
+    if (!session.active) {
+      throw new BrowserCommandError(session.stoppedReason === 'tab-closed'
+        ? 'The annotated tab was closed.' : 'Annotating ended before the page answered.', 409);
+    }
     if (answer === null) throw new BrowserCommandError('The page did not answer the annotation point.', 504);
     if (preview) {
       const hover = normalizeAnnotationHover(answer);

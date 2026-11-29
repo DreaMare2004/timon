@@ -103,8 +103,8 @@ function fixture(options: Record<string, unknown> = {}) {
   });
   const engine = new exports.NativeBrowserEngine('/unused', options);
   const tabs = {
-    a: { id: 'tab-a', view: { webContents: contentsAt('https://shop.test/cart?session=abc123&lang=fr') } },
-    b: { id: 'tab-b', view: { webContents: contentsAt('https://shop.test/b') } },
+    a: { id: 'tab-a', view: { webContents: contentsAt('https://shop.test/cart?session=abc123&lang=fr') }, crashWaiters: new Set(), crash: null, crashes: [] },
+    b: { id: 'tab-b', view: { webContents: contentsAt('https://shop.test/b') }, crashWaiters: new Set(), crash: null, crashes: [] },
   };
   const profile = { id: 'profile-a', dialogs: new Map(), tabs: new Map(Object.values(tabs).map((tab) => [tab.id, tab])),
     activeTabId: 'tab-a', viewport: { width: 640, height: 480, mobile: false }, fileChooser: null, permissions: new Map(),
@@ -521,6 +521,56 @@ test('a page that never answers the PWA point times out', { timeout: 6000 }, asy
     mock.timers.tick(3_000);
     await assert.rejects(pending, refused(504));
   } finally { await close(); mock.timers.reset(); }
+});
+
+/** Hands a fake tab's renderer to the engine's crash watch; returns what kills it. */
+function watched(engine: { watchRenderer(profile: unknown, tab: unknown): void }, profile: unknown, tab: { view: { webContents: FakeContents } }) {
+  const emitter = new EventEmitter();
+  Object.assign(tab.view.webContents, { on: emitter.on.bind(emitter), reload: () => {} });
+  engine.watchRenderer(profile, tab);
+  return () => emitter.emit('render-process-gone', {}, { reason: 'crashed', exitCode: 9 });
+}
+
+test('the annotated tab crashing fails the waiting PWA point at once, not after its timeout', { timeout: 2000 }, async () => {
+  const { engine, profile, tabs, command, close } = fixture();
+  const warn = mock.method(console, 'warn', () => {});
+  try {
+    const killA = watched(engine, profile, tabs.a);
+    const killB = watched(engine, profile, tabs.b);
+    await command('annotateStart', human);
+    const pending = command('annotatePick', { x: 5, y: 5, ...human });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(profile.annotationWaiters.size, 1);
+    // Another tab of the profile dying leaves the point waiting.
+    killB();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(profile.annotationWaiters.size, 1);
+    killA();
+    await assert.rejects(pending, (error: unknown) => error instanceof protocol.BrowserCommandError
+      && error.statusCode === 503 && /page crashed/.test(error.message));
+    assert.equal(profile.annotationWaiters.size, 0);
+    assert.equal(tabs.a.crashWaiters.size, 0);
+    // Until the reload brings a preload back, a new point is refused without asking the page.
+    const sent = tabs.a.view.webContents.sent.length;
+    await assert.rejects(command('annotatePick', { x: 5, y: 5, ...human }), refused(503));
+    assert.equal(tabs.a.view.webContents.sent.length, sent);
+  } finally { warn.mock.restore(); await close(); }
+});
+
+test('closing the annotated tab fails the waiting PWA point with the reason', { timeout: 2000 }, async () => {
+  const { engine, profile, command, close } = fixture();
+  try {
+    await command('annotateStart', human);
+    const pending = command('annotatePick', { x: 5, y: 5, ...human });
+    await new Promise((resolve) => setImmediate(resolve));
+    // As the tab's `destroyed` handler does when the page or the user closes it: a `closeTab`
+    // command would queue behind the point.
+    profile.tabs.delete('tab-a');
+    engine.stopAnnotation(profile, 'tab-closed');
+    await assert.rejects(pending, (error: unknown) => error instanceof protocol.BrowserCommandError
+      && error.statusCode === 409 && /annotated tab was closed/.test(error.message));
+    assert.equal(profile.annotationWaiters.size, 0);
+  } finally { await close(); }
 });
 
 test('picks waiting to be collected are bounded', { timeout: 4000 }, async () => {
