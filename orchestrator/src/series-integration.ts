@@ -89,27 +89,52 @@ async function contains(cwd: string, ancestor: string, descendant: string): Prom
   }
 }
 
+/** True when the worktree at `path` has no change git would carry or refuse to overwrite. */
+async function isClean(path: string): Promise<boolean> {
+  const status = (await exec('git', ['-C', path, 'status', '--porcelain'], { timeout: 15_000 })).stdout;
+  return status.trim() === '';
+}
+
 /**
- * The earlier job of the series the worktree at `path` still holds, if any: a
- * pilot plans job after job in one series, and one folder per series would
- * otherwise hand the next job a checkout full of the previous job's commits.
- * A resumed job's worktree sits on its branch's tip, behind it (its last task
- * moved it), or ahead of it (commits not moved yet), never inside another branch.
+ * Makes the worktree at `path` ready for `branch`, or names the earlier job
+ * of the series it still holds: a pilot plans job after job in one series,
+ * and one folder per series would otherwise hand the next job a checkout full
+ * of the previous job's commits. A resumed job's worktree sits on its branch's
+ * tip, behind it (its last task moved it), or ahead of it (commits not moved
+ * yet), never inside another branch.
+ *
+ * A HEAD behind the tip is moved onto it when the worktree is clean: nothing
+ * is lost, its commits are in the branch, and a pilot left behind could never
+ * move the branch by reference (`push . HEAD:<branch>` refuses a non
+ * fast-forward). That is the next job of a series that merges locally: the
+ * first job lands in main, the second branch is cut from that main, and the
+ * folder still sits on the first job's tip. Dirty and inside an earlier job's
+ * branch, its changes belong to that job: busy.
  */
-async function heldByEarlierJob(path: string, branch: string, others: readonly string[]): Promise<string | null> {
+async function readyForBranch(path: string, branch: string, others: readonly string[]): Promise<string | null> {
   const head = (await exec('git', ['-C', path, 'rev-parse', 'HEAD'], { timeout: 15_000 })).stdout.trim();
-  if (await contains(path, head, `refs/heads/${branch}`)) return null;
-  for (const other of others) {
-    if (other !== branch && (await contains(path, head, `refs/heads/${other}`))) return other;
+  const ref = `refs/heads/${branch}`;
+  const tip = (await exec('git', ['-C', path, 'rev-parse', ref], { timeout: 15_000 })).stdout.trim();
+  if (head === tip) return null;
+  const earlier = async (): Promise<string | null> => {
+    for (const other of others) {
+      if (other !== branch && (await contains(path, head, `refs/heads/${other}`))) return other;
+    }
+    return null;
+  };
+  if (!(await contains(path, head, ref))) return earlier();
+  if (await isClean(path)) {
+    await exec('git', ['-C', path, 'checkout', '-q', '--detach', ref], { timeout: 30_000 });
+    return null;
   }
-  return null;
+  return earlier();
 }
 
 /** The pilot's worktree, created detached on `branch` when missing. */
 async function pilotWorktree(repo: string, seriesId: string, branch: string, others: readonly string[]): Promise<string | { busy: string }> {
   const path = join(SERIES_WORKTREES_ROOT, seriesId);
   if (existsSync(path) && (await isGitRepo(path))) {
-    const earlier = await heldByEarlierJob(path, branch, others);
+    const earlier = await readyForBranch(path, branch, others);
     if (earlier) return { busy: earlier };
     await prepareWorktreeDependencies(repo, path);
     return path;
