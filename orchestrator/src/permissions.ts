@@ -40,14 +40,13 @@ import {
   validateSeriesPlanAnswer,
   seriesPlanCommands,
   planGroupNames,
-  planBranchChoice,
   PIPELINE_BY_MODE,
   type SeriesPlanAnswer,
   type SeriesPlanRoleConfig,
   type SeriesPlanVolet,
 } from './series-plan.js';
 import { seriesPlanDefaults } from './series-plan-defaults.js';
-import { planBranchName, planLanding, planLandingForm } from './plan-landing.js';
+import { planLanding, planLandingForm } from './plan-landing.js';
 import type { ApprovalScope } from './backends/types.js';
 import { approvalMotif, findApproval, motifLabel, rememberApproval, rememberableScopes, shellCommandOfTool } from './approval-rules.js';
 import { loadConfig } from './agent-config.js';
@@ -1359,14 +1358,9 @@ function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision):
   const landing = planLanding(p.agent, chantier, {
     branch: proposed, finish: plan.finish, seriesId: p.mission_id, sequential: !PIPELINE_BY_MODE[plan.mode],
   });
-  const chosen = planBranchChoice(plan.branch);
-  const chosenName = chosen && landing
-    ? (chosen.kind === 'existing' ? chosen.name.trim() : planBranchName(chosen.name, landing.prefix))
-    : null;
-  const branchDefect = landing?.refusal
-    ?? (landing?.locked && chosenName && chosen!.name.trim() !== '' && chosenName !== landing.branch
-      ? `the job already starts from ${landing.branch}; its name no longer changes`
-      : null);
+  // Another branch than the job under way is a new job of the series: judged
+  // like any other name, never refused for its difference.
+  const branchDefect = landing?.refusal ?? null;
   if (branchDefect) {
     console.log(`[permissions] series plan branch refused (mission ${p.mission_id.slice(0, 8)}) — ${branchDefect}`);
     return {
