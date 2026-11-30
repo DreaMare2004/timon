@@ -75,6 +75,9 @@ export type MissionSummary = {
   /** That conversation's name, null when the viewer cannot see it. */
   forked_from_title?: string | null;
   task_type?: string | null;
+  /** The signed-in person archived it. Only an ancestor (`?ancestors=1`) or the
+   *  Archives view carries `true`: the list itself hides archived missions. */
+  archived?: boolean;
   /** The signed-in person pinned it (ms of the pin): it heads their list. Absent from an older daemon. */
   pinned?: boolean;
   pinned_at?: number | null;

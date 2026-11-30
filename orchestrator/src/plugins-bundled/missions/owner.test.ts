@@ -173,6 +173,34 @@ test('?ancestors=1 stays within the viewer\'s missions', async () => {
   assert.ok(!JSON.stringify(body).includes('Admin'));
 });
 
+test('an ancestor carries its archive and pin, for the person who set them only', async () => {
+  // Read past the archive filter, an archived head must still say it is
+  // archived, or the widget offers "Archive" again after a reload.
+  const { root, wake, task } = chain({ root: beaId, wake: beaId, task: beaId }, 'kept');
+  dbApi.setMissionArchived(beaId, root, true);
+  const pinnedAt = dbApi.setMissionPinned(beaId, wake, true);
+  type StateBody = { ancestors?: Array<{ id: string; archived: boolean; pinned: boolean; pinned_at: number | null }> };
+  const stateOf = (body: StateBody, id: string) => {
+    const m = body.ancestors?.find((a) => a.id === id);
+    assert.ok(m, `ancestor ${id} missing`);
+    return { archived: m.archived, pinned: m.pinned, pinned_at: m.pinned_at };
+  };
+
+  const bea = await login('bea@example.com', 'bea-secret');
+  const own = await call('GET', '/api/missions?agent=kept.coder&ancestors=1', { cookie: bea });
+  assert.equal(own.status, 200);
+  assert.deepEqual((own.json as AncestorBody).missions.map((m) => m.id), [task]);
+  assert.deepEqual(stateOf(own.json as StateBody, root), { archived: true, pinned: false, pinned_at: null });
+  assert.deepEqual(stateOf(own.json as StateBody, wake), { archived: false, pinned: true, pinned_at: pinnedAt });
+
+  // The superadmin sees the same chain, untouched by Bea's choices.
+  const admin = await login('admin@example.com', 'admin-secret');
+  const other = await call('GET', '/api/missions?agent=kept.coder&ancestors=1', { cookie: admin });
+  assert.equal(other.status, 200);
+  assert.deepEqual(stateOf(other.json as StateBody, root), { archived: false, pinned: false, pinned_at: null });
+  assert.deepEqual(stateOf(other.json as StateBody, wake), { archived: false, pinned: false, pinned_at: null });
+});
+
 test('?ancestors= refuses an anonymous caller and an unknown value', async () => {
   assert.equal((await call('GET', '/api/missions?ancestors=1')).status, 401);
   const cookie = await login('admin@example.com', 'admin-secret');

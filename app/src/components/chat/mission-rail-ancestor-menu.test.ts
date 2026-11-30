@@ -1,8 +1,10 @@
 /**
  * A group head older than the page reaches the Missions widget through
  * `?ancestors=1`, not through `missions`. Its right-click menu must open like
- * any row's, and every gesture must act on it: archiving or deleting it takes
- * the head away and leaves its children on screen.
+ * any row's, and every gesture must act on it: deleting it takes the head away
+ * and leaves its children on screen. An archived head stays, dimmed and
+ * badged, to keep its children together, and its menu offers Restore: the same
+ * rendering whether it was archived here or read archived after a reload.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,7 +67,7 @@ const CHILDREN = [
   mission('c-2', 'Second child task', { origin: 'task', parent_mission_id: 'orch' }),
 ];
 
-async function mount() {
+async function mount(rows: { missions: MissionSummary[]; ancestors: MissionSummary[] } = { missions: CHILDREN, ancestors: [HEAD] }) {
   const dom = await (domReady ??= setupDom());
   const React = await import('react');
   install('React', React);
@@ -78,8 +80,8 @@ async function mount() {
   await React.act(async () => {
     root.render(React.createElement(MissionRail, {
       agentId: 'demo.main',
-      missions: CHILDREN,
-      ancestors: [HEAD],
+      missions: rows.missions,
+      ancestors: rows.ancestors,
       currentMissionId: null,
       onPick: () => {},
       onNew: () => {},
@@ -100,8 +102,16 @@ async function mount() {
   };
   const click = async (node: HTMLElement) => { await React.act(async () => { node.click(); }); };
   const dialog = () => document.querySelector<HTMLElement>('[data-mission-removal-dialog]');
+  /** The rows a group gathers, its head first. */
+  const groupOf = (id: string) => Array.from(host.querySelectorAll<HTMLElement>(`[data-mission-group="${id}"] [data-mission-row]`))
+    .map((r) => r.dataset.missionRow);
+  /** Drawn as an archived head: dimmed, with the badge. */
+  const shownArchived = (id: string) => {
+    const r = row(id);
+    return !!r && r.hasAttribute('data-mission-archived') && !!r.querySelector('.opacity-60') && r.textContent?.includes('Archived') === true;
+  };
   const unmount = async () => { await React.act(async () => { root.unmount(); }); host.remove(); };
-  return { until, row, items, item, rightClick, click, dialog, unmount };
+  return { until, row, items, item, rightClick, click, dialog, groupOf, shownArchived, unmount };
 }
 
 test('a head read from the ancestors opens its menu on a right click, with every gesture', async () => {
@@ -136,15 +146,69 @@ test('pinning a head read from the ancestors pins it, and its menu then offers U
   }
 });
 
-test('archiving a head read from the ancestors takes it away and keeps its children', async () => {
+/** What an archived head shows, however it got archived. */
+async function assertArchivedHead(ui: Awaited<ReturnType<typeof mount>>) {
+  await ui.until(() => ui.shownArchived('orch'), 'the head drawn archived');
+  assert.deepEqual(ui.groupOf('orch'), ['orch', 'c-1', 'c-2'], 'the children stay grouped under their head');
+  assert.equal(ui.shownArchived('c-1'), false, 'a child is not drawn archived');
+  await ui.rightClick('orch');
+  await ui.until(() => !!ui.item('Restore'), 'Restore in the archived head\'s menu');
+  assert.equal(ui.item('Archive'), undefined, 'no Archive on an archived head');
+}
+
+test('a head the daemon returns archived keeps its children, dimmed and badged, and offers Restore', async () => {
+  calls.length = 0;
+  const ui = await mount({ missions: CHILDREN, ancestors: [{ ...HEAD, archived: true }] });
+  try {
+    await assertArchivedHead(ui);
+    await ui.click(ui.item('Restore')!);
+    await ui.until(() => calls.some((c) => c.method === 'POST' && c.url === '/api/ui/missions/orch/unarchive'), 'the restore request');
+    await ui.until(() => !ui.shownArchived('orch'), 'the head drawn as any other');
+    assert.deepEqual(ui.groupOf('orch'), ['orch', 'c-1', 'c-2']);
+    await ui.rightClick('orch');
+    await ui.until(() => !!ui.item('Archive'), 'Archive back in the restored head\'s menu');
+  } finally {
+    await ui.unmount();
+  }
+});
+
+test('archiving a head read from the ancestors draws it as a reload will', async () => {
   calls.length = 0;
   const ui = await mount();
   try {
     await ui.rightClick('orch');
     await ui.click(ui.item('Archive')!);
-    await ui.until(() => !ui.row('orch'), 'the head to leave the list');
-    assert.ok(calls.some((c) => c.method === 'POST' && c.url === '/api/ui/missions/orch/archive'));
-    assert.ok(ui.row('c-1') && ui.row('c-2'), 'the children stay on screen');
+    await ui.until(() => calls.some((c) => c.method === 'POST' && c.url === '/api/ui/missions/orch/archive'), 'the archive request');
+    await assertArchivedHead(ui);
+  } finally {
+    await ui.unmount();
+  }
+});
+
+test('archiving a head of the page draws it as a reload will', async () => {
+  calls.length = 0;
+  // The page carries the head itself: the next read drops it and returns it
+  // as an archived ancestor.
+  const ui = await mount({ missions: [HEAD, ...CHILDREN], ancestors: [] });
+  try {
+    await ui.until(() => ui.groupOf('orch').length === 3, 'the group');
+    await ui.rightClick('orch');
+    await ui.click(ui.item('Archive')!);
+    await ui.until(() => calls.some((c) => c.method === 'POST' && c.url === '/api/ui/missions/orch/archive'), 'the archive request');
+    await assertArchivedHead(ui);
+  } finally {
+    await ui.unmount();
+  }
+});
+
+test('an archived mission with no child of the page leaves the list', async () => {
+  calls.length = 0;
+  const lone = mission('lone', 'A lone conversation', { origin: 'user' });
+  const ui = await mount({ missions: [lone, ...CHILDREN], ancestors: [HEAD] });
+  try {
+    await ui.rightClick('lone');
+    await ui.click(ui.item('Archive')!);
+    await ui.until(() => !ui.row('lone'), 'the mission to leave the list');
   } finally {
     await ui.unmount();
   }
