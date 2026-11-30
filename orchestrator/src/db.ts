@@ -1,4 +1,5 @@
 import { migrateTodoOutcomeColumns } from './todo-outcome-migration.js';
+import { backfillWakeParentsOnce } from './wake-parent-backfill.js';
 import { landingRankSql, TODO_LANDING_RANK, type TodoIntegrationRow, type TodoLandingState } from './todo-landing.js';
 import { permissionsFromSource } from './users/permission-source.js';
 import { emitAccountChange } from './users/account-changes.js';
@@ -1796,6 +1797,11 @@ if (!todoLaterCols.includes('progress')) db.exec(`ALTER TABLE project_todo ADD C
 // whether the plugin is enabled or not, and renames the table it had under
 // its former name: see `todo-outcome-migration.ts`.
 migrateTodoOutcomeColumns(db);
+
+// Wakes were born without a parent until they were nested under the series
+// pilot (or the requesting mission) they continue; the ones already stored get
+// the parent their first turn's receipt proves, once: see `wake-parent-backfill.ts`.
+backfillWakeParentsOnce(db);
 
 // natural identity of a subscription (the browser provides a new one on every
 // re-subscribe), hence the UNIQUE: a device
