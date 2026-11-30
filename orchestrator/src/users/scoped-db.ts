@@ -17,6 +17,7 @@ export function scopedDb(viewer: DbViewer | null) {
     listLatestMissionCandidates: (agent: string, window?: number, archivedFor?: string) =>
       dbApi.listLatestMissionCandidates(agent, viewer, window, archivedFor),
     getMission: (id: string) => dbApi.getMission(id, viewer),
+    listMissionRowsByIds: (ids: readonly string[]) => dbApi.listMissionRowsByIds(ids, viewer),
     readableMissionIds: (ids: readonly string[]) => dbApi.readableMissionIds(ids, viewer),
     searchMissions: (opts: Parameters<typeof dbApi.searchMissions>[0]) =>
       dbApi.searchMissions({ ...opts, viewer }),

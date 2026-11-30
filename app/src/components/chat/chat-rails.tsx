@@ -128,6 +128,8 @@ export type ChatRailValue = {
   projectColor?: string | null;
   projectIcon?: string | null;
   missions: MissionSummary[];
+  /** Parents the missions name without the list carrying them: they head groups in the rail. */
+  missionAncestors: MissionSummary[];
   /**
    * The child missions of the conversation whose return has not come back
    * yet. The page reads them ONCE (`useDelegations`) and passes them down
@@ -200,6 +202,7 @@ function MissionsWidget() {
     <MissionRail
       agentId={chat.agentId}
       missions={chat.missions}
+      ancestors={chat.missionAncestors}
       currentMissionId={chat.currentMissionId}
       thinking={chat.thinking}
       onPick={chat.onPick}

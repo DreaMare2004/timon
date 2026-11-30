@@ -1006,7 +1006,11 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     // missions on 2026-08-20 (each return woke a `.main` with no quota).
     // The series these returns come from may carry an orchestrator-specific
     // fallback plan; failing that we fall back to the global setting.
-    const wakeSeries = deliverable.map((m) => workSeriesOf(m, agent)?.seriesId).find(Boolean) ?? null;
+    const series = deliverable.map((m) => workSeriesOf(m, agent));
+    const wakeSeries = series.map((s) => s?.seriesId).find(Boolean) ?? null;
+    // The mission piloting the series these returns come from: the wake is
+    // its continuation, so the Missions widget nests it there.
+    const wakeParent = series.map((s) => s?.pilotMissionId).find(Boolean) ?? null;
     const redirect = await redirectIfStillDry(loadConfig(agent).backend ?? null, {
       seriesId: wakeSeries,
       scope: 'orchestrator',
@@ -1034,6 +1038,9 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
       },
     );
     if (resumesUserSession) dbApi.markMissionUserEngaged(missionId);
+    // Placement only: no `parentAgent`, so `enqueueMissionReturn` never sends
+    // the end of this wake back to its own agent as a delegation return.
+    if (wakeParent && wakeParent !== missionId) dbApi.setMissionLineage(missionId, { parentMissionId: wakeParent });
     // Delivery = injection into the prompt. `spawnAgent` did NOT throw → the first
     // turn was dispatched → the content is in the agent's transcript (durable).
     // So we mark picked RIGHT NOW: that is the correct "delivered" signal.
