@@ -68,9 +68,6 @@ const commandSchema = z.object({
   command: z.string().min(1).max(64),
   args: z.record(z.string(), z.unknown()).optional(),
   allowedApps: z.array(z.object({ app: z.string().max(200), mode: z.enum(['foreground', 'background']) })).max(200).optional(),
-  mode: z.enum(['foreground', 'background']).optional(),
-  allApps: z.boolean().optional(),
-  excludedApps: z.array(z.string().max(200)).max(200).optional(),
 }).passthrough();
 type HostCommand = z.infer<typeof commandSchema>;
 
@@ -142,8 +139,8 @@ export async function executeHostCommand(
     }
     const apps = intersectApps(cmd.allowedApps ?? [], entry.apps);
     const mode: Mode = apps.length > 0 && apps.every((a) => a.mode === 'background') ? 'background' : 'foreground';
-    // "All applications" is never relayed as a switch: the host's policy is a list of applications, so the
-    // agent works on the listed ones it holds here. The desktop still refuses Timon's own windows and judges the
+    // "All applications" is not relayed: the host's policy is a list of applications, so the agent works on
+    // the listed ones it holds here. The desktop still refuses Timon's own windows and judges the
     // window under a click against that list.
     return { ok: true, result: await call(cmd.command, args, 'agent', { allowedApps: apps, mode, agent: cmd.agent }) };
   } catch (error) {

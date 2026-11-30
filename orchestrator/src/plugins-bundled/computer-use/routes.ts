@@ -154,7 +154,7 @@ async function callHost(
     refuse(apiError('computer_host_offline', `The computer ${name} is not connected: open Timon on it and turn on sharing with this machine.`, { machine: name }), 503);
   }
   try {
-    return await dispatchToHost(machine, { agent: ctx.agent, missionId: ctx.missionId, command, args, allowedApps: scope.allowedApps, mode: scope.mode, ...(scope.allApps ? { allApps: true, excludedApps: scope.excludedApps ?? [] } : {}) });
+    return await dispatchToHost(machine, { agent: ctx.agent, missionId: ctx.missionId, command, args, allowedApps: scope.allowedApps });
   } catch (error) {
     if (!(error instanceof NativeComputerError)) throw error;
     let message = error.body.error;
