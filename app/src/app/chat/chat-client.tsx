@@ -2774,6 +2774,8 @@ export function ChatClient({
 
   const refreshMissionsRef = useRef(refreshMissions);
   refreshMissionsRef.current = refreshMissions;
+  /** The rail's "read the list again", stable across renders. */
+  const reloadMissions = useCallback(() => { void refreshMissionsRef.current(); }, []);
   /** True while `bindMission` replays a mission's history through `ingest`. */
   const replaying = useRef(false);
 
@@ -5855,8 +5857,9 @@ export function ChatClient({
       onNew: nouvelleConversation,
       newMission,
       onKill: killMission,
+      onMissionsChanged: reloadMissions,
     }),
-    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission],
+    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission, reloadMissions],
   );
 
   // What only the mission sheet reads: a separate memo so the cost and tokens,
