@@ -45,7 +45,8 @@ import { attachmentsRefusal } from '../../backends/capabilities.js';
 import { forkMission, summarizeMission } from '../../summary.js';
 import { CompactBodySchema, compactOperation, defaultCompactDeps, startCompaction, type CompactDeps } from '../../mission-compact.js';
 import { join } from 'node:path';
-import { openGeneratedMedia } from '../../chat-media.js';
+import { forgetMissionMedia, openGeneratedMedia } from '../../chat-media.js';
+import { purgeMissionFiles, purgeMissionRows } from '../../mission-purge.js';
 import { sendMedia } from '../../media-send.js';
 import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../chat-media-block.js';
 import { ChatPostRequestSchema, MAX_CHAT_POST_CHARS, postAgentMessage } from '../../chat-post.js';
@@ -253,6 +254,9 @@ export function missingMissionAncestors<R extends { id: string; parent_mission_i
 
 /** An archive gesture carries no field: the mission is in the path, the account is the caller. */
 const ArchiveBodySchema = z.object({}).strict();
+
+/** Deleting for good carries no field either: the dialog already asked. */
+const PurgeBodySchema = z.object({}).strict();
 
 /**
  * The account whose archive a request reads and writes: a person at a screen
@@ -1438,6 +1442,51 @@ export function registerRoutes(
   };
   app.post('/api/missions/:id/archive', archiveRoute(true));
   app.post('/api/missions/:id/unarchive', archiveRoute(false));
+
+  /**
+   * Deletes a mission for good (TODO #252): its rows, by the table of
+   * `mission-purge.ts`, in one transaction, then its folders. Not
+   * `DELETE /api/missions/:id`, which STOPS a mission and that two screens use
+   * as their stop button. Explicit authentication: anonymous is a 401; only a
+   * person at a screen purges (an agent or the daemon token is a 403), and only
+   * a mission they own unless they are a superadmin. A running mission is a
+   * 409: it would keep writing into a conversation that no longer exists.
+   */
+  app.post('/api/missions/:id/purge', (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const auth = req.auth;
+    if (!isPersonAuth(auth) || !auth.user) {
+      res.status(403).json(apiError('purge_person_only', 'only a signed-in person deletes a mission for good'));
+      return;
+    }
+    if (!PurgeBodySchema.safeParse(req.body ?? {}).success) {
+      res.status(400).json(apiError('purge_body_invalid', 'expected an empty body'));
+      return;
+    }
+    const mission = scopedDb(viewerFromRequest(req)).getMission(req.params.id as string);
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    if (mission.owner_user_id !== auth.user.id && !auth.isSuperadmin) {
+      res.status(403).json(apiError('purge_owner_only', 'only the mission\'s owner or a superadmin deletes it'));
+      return;
+    }
+    if (isRunning(mission.id) || turnPreparing(mission.id)) {
+      res.status(409).json(apiError('mission_running', 'stop the mission before deleting it'));
+      return;
+    }
+    const removed = purgeMissionRows(mission.id);
+    if (!removed) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    expirePendingForMission(mission.id);
+    forgetMissionMedia(mission.id);
+    const filesLeft = purgeMissionFiles(mission.id, mission.agent_name).length;
+    auditRequest(req, 'mission.purge', mission.id);
+    res.json({ ok: true, id: mission.id, removed, files_left: filesLeft });
+  });
 
   app.post('/api/missions/:id/summarize', async (req, res) => {
     const owned = ownedMissionOr404(req, res);
