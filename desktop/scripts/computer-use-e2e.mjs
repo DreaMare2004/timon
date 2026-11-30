@@ -131,9 +131,21 @@ async function main() {
   // Since macOS 14 an app may not take the front on its own (cooperative activation): whoever launched
   // the test hands it over. Wait for it, up to 10 s, rather than act while another app is in front.
   if (process.platform === 'darwin') {
-    const until = Date.now() + 10_000;
-    while (!win.isFocused() && Date.now() < until) await sleep(200);
-    log(`  window focused: ${win.isFocused()}`);
+    // Judged the way the product judges it: the front window of the system, read by list_windows.
+    // macOS 14+ may keep the launcher in front; then a person clicks the test window once.
+    const inFront = async () => {
+      const listed = await send('list_windows', {}, 'human', 'list_windows (front?)');
+      return (listed.body?.result ?? []).some((w) => w.focused && String(w.id).startsWith(`${process.pid}:`));
+    };
+    const until = Date.now() + 60_000;
+    let asked = false;
+    while (!(await inFront()) && Date.now() < until) {
+      if (!asked && !process.env.CI) { log('  >>> Click the "timon e2e" test window to give it the front, then do not touch anything. <<<'); asked = true; }
+      win.focus();
+      await sleep(500);
+    }
+    if (!(await inFront())) throw fail('The test window never came to the front: another application stayed in front.');
+    log('  ✓ the test window is in front');
   }
   const js = (code) => win.webContents.executeJavaScript(code);
   const value = () => js('document.getElementById("t").value');
