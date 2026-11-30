@@ -97,7 +97,7 @@ import { nestedSandboxOf } from './backends/capabilities.js';
 import { settingBool, settingNum } from './settings.js';
 import { appendCappedLine } from './agent-log.js';
 import {
-  MissionFenceBlockedError, missionFenceExpected, profileLimits, releaseFencePolicy, watchFencedLaunch, wrapMissionLaunch,
+  MissionFenceBlockedError, missionFenceExpected, missionScopeActive, profileLimits, releaseFencePolicy, watchFencedLaunch, wrapMissionLaunch,
   type MissionFenceOutcome,
 } from './resources.js';
 import {
@@ -123,6 +123,7 @@ import { BUILTIN_DECLARATIONS } from './backends/builtin-declarations.js';
 import { checkDaemonNode, chooseLaunchNode, launchInterpreter, NoTrustedNodeError, withLaunchPath, type DaemonNodeCheck } from './host/launch-path.js';
 import { withNpmNativeEnv } from './host/binary-path.js';
 import { missionProcessDir, trackMissionProcess } from './host/mission-processes.js';
+import { endMarkedProcesses, leftoverOpsFor, markPrefix, MISSION_MARK, missionMarkPrefix, newMissionMark } from './host/mission-leftovers.js';
 import { closeLaunchSeal, openLaunchSeal } from './backends/launch-seal.js';
 import { assertSpawnPinned, buildSealedSpawn } from './backends/sealed-spawn.js';
 import { parkProviderScratch } from './backends/provider-scratch.js';
@@ -326,6 +327,8 @@ export type RunningAgent = {
   handle: MissionHandle;
   backend: Backend;
   startedAt: number;
+  /** The mark this launch's descendants carry (`host/mission-leftovers.ts`); absent under a scope or on Windows. */
+  leftoverMark?: string;
   /** True while the agent is processing a turn (from user input, or from the
    *  first message of a turn its CLI opened by itself, to the next `result`
    *  event). Used by /api/agents/active so the UI can tell "thinking" (mid-turn)
@@ -2133,6 +2136,9 @@ async function spawnMissionProcess(
   });
   // A native build started in place of its npm launcher (C1 `npmNative`) gets what the launcher gave it.
   const procEnv = withNpmNativeEnv(launchEnv, backendBin) ?? launchEnv;
+  // What the CLI starts inherits this mark, so that it can be found and ended with the mission
+  // (`endMissionLeftovers`). A systemd scope already does that; Windows has `killProcessTree`.
+  if (host.platform !== 'win32' && !missionScopeActive()) procEnv[MISSION_MARK] = newMissionMark(missionId);
   if (launch.fence?.state === 'fenced') {
     // A `mktemp` lands in the mission's own folder, not in a /tmp every other
     // mission shares. And a CLI that updates itself writes where the fence
@@ -2465,6 +2471,7 @@ async function spawnTurn(args: {
 
   const agent: RunningAgent = {
     missionId, agentName, proc, handle, backend, startedAt: Date.now(),
+    ...(launched?.procEnv[MISSION_MARK] ? { leftoverMark: launched.procEnv[MISSION_MARK] } : {}),
     // A fresh spawn always begins a turn — there's a user message
     // primed into the args/stdin that claude is about to process. A
     // reattached session is mid-turn only if its `result` never came back;
@@ -2737,6 +2744,7 @@ async function spawnTurn(args: {
           try { rmSync(memoryDir, { recursive: true, force: true }); } catch {}
         }
         disposeEphemeralAgentIfDone(agentName);
+        endMissionLeftovers(missionId, agent);
         return;
       }
       // An exit ≠ 0 is NOT necessarily a failure. Three outcomes (cf.
@@ -2792,6 +2800,9 @@ async function spawnTurn(args: {
         exitCode: exitCode ?? 1, ts: Date.now(),
       });
       notifyParentOnComplete(missionId, status);
+      // The mission is over for good: what its CLI started and left running goes with it. A one-shot
+      // turn that only ended (the `else` below) keeps it, the next turn resumes the same mission.
+      endMissionLeftovers(missionId, agent);
       // SESSION memory is ephemeral: delete the dir now that the mission is done.
       if (scope === 'SESSION' && memoryDir) {
         try { rmSync(memoryDir, { recursive: true, force: true }); } catch {}
@@ -2831,6 +2842,33 @@ async function spawnTurn(args: {
     } finally {
       clearTimeout(timer);
     }
+  }
+}
+
+/**
+ * Ends what the CLIs of a finished mission started and left running (#232), by the mark they
+ * carry. The mark names a launch: the one of a CLI of this mission still alive (a turn that
+ * resumed it) is never touched. Fire and forget, the grace period is several seconds.
+ */
+function endMissionLeftovers(missionId: string, exited: RunningAgent): void {
+  if (!exited.leftoverMark) return;
+  const prefix = missionMarkPrefix(missionId);
+  const liveMark = () => running.get(missionId)?.leftoverMark;
+  void endMarkedProcesses(leftoverOpsFor(getHost()), (value) => value.startsWith(prefix) && value !== liveMark())
+    .then((ended) => logEndedLeftovers(ended, 'mission ended'));
+}
+
+/** Boot safety net: whatever a mission left marked, now that none of this daemon's CLIs is the owner. */
+export async function endOrphanMissionLeftovers(): Promise<void> {
+  const prefix = markPrefix();
+  const live = (value: string) => [...running.values()].some((a) => a.leftoverMark === value);
+  logEndedLeftovers(await endMarkedProcesses(leftoverOpsFor(getHost()), (value) => value.startsWith(prefix) && !live(value)), 'boot');
+}
+
+/** The count per mission only: never a command line or an environment. */
+function logEndedLeftovers(ended: Map<string, number>, when: string): void {
+  for (const [mission, n] of ended) {
+    console.log(`[missions] ${when}: ended ${n} process(es) mission ${mission.slice(0, 8)} left running`);
   }
 }
 
