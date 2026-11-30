@@ -73,6 +73,8 @@ Some work needs more than the fence allows: a mission that builds Docker images,
 
 Every exception widens what a mission can do: allowing Unix sockets lets that mission run commands outside the fence through Docker or the session bus. `timon doctor` lists each opening in force. Prefer an exception for one agent to a setting for every mission.
 
+Timon never runs a program from a folder missions may write, since a mission could replace it with its own: never give a writable exception to the folder an AI CLI or another program is installed in. A backend whose program sits in such a folder is not started, and the error names the folder and the exception to remove. With the **Mode** set to **Off**, no folder is kept from missions, so writable exceptions no longer stop a program from running.
+
 Every object of the `host.isolation` block is strict: a key Timon does not know, or a misspelt one (`writeable`, `unixSocket`), makes the configuration invalid, and the daemon refuses to start rather than run missions with a fence other than the one you wrote. `timon doctor` prints the error with the key at fault, as does the daemon log ([Configuration](../installation/configuration.md)).
 
 A write that the fence refuses shows up as an error in the mission ("permission denied"). If a tool you trust needs a folder of your home, add it as writable for its agent. An exception on a folder that does not exist yet opens nothing: create the folder first. The daemon log and `timon doctor` name such an exception.
