@@ -1009,8 +1009,9 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     const series = deliverable.map((m) => workSeriesOf(m, agent));
     const wakeSeries = series.map((s) => s?.seriesId).find(Boolean) ?? null;
     // The mission piloting the series these returns come from: the wake is
-    // its continuation, so the Missions widget nests it there.
-    const wakeParent = series.map((s) => s?.pilotMissionId).find(Boolean) ?? null;
+    // its continuation, so the Missions widget nests it there. Outside a
+    // series, a wake answering a request goes under the mission that asked.
+    const wakeParent = series.map((s) => s?.pilotMissionId).find(Boolean) ?? requestSenderMission(deliverable);
     const redirect = await redirectIfStillDry(loadConfig(agent).backend ?? null, {
       seriesId: wakeSeries,
       scope: 'orchestrator',
@@ -1065,6 +1066,18 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
   } catch (err) {
     recordSpawnFailure(agent, st, deliverable, err);
   }
+}
+
+/**
+ * The mission that sent the one request of a wake batch (`requestDeliveryBatch`
+ * never mixes a request with anything), when it is a conversation of the same
+ * account. The daemon's own `system` rows are not: they only hold what it sends.
+ */
+function requestSenderMission(batch: AgentMessageRow[]): string | null {
+  const [request] = batch;
+  if (batch.length !== 1 || !request || request.kind !== 'request' || request.from_agent === WAKE_SENDER) return null;
+  const sender = dbApi.getMission(request.from_mission);
+  return sender && sender.source_channel !== 'system' && sender.owner_user_id === request.owner_user_id ? sender.id : null;
 }
 
 function agentExists(agent: string): boolean {
