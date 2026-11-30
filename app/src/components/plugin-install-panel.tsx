@@ -17,6 +17,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, Blocks, ChevronDown, FolderOpen, PackagePlus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
+import { ErrorToAgentDialog } from '@/components/error-to-agent-dialog';
+import { installErrorReport, type ErrorOperation, type ErrorReport } from '@/lib/error-to-agent';
 import { PluginInstallDialog } from '@/components/plugin-install-dialog';
 import { PluginKindBadge } from '@/components/plugin-kind-badge';
 import { Button } from '@/components/ui/button';
@@ -48,6 +50,7 @@ import { nativePickerReachesDaemon } from '@/lib/directory-pick';
 import { activeMachineId } from '@/lib/machines/machine-storage';
 import { sseOn } from '@/lib/sse-stream';
 import { t } from '@/lib/i18n';
+import { openTeamAssistantOnFirstEnable } from '@/lib/team-packs';
 
 type NativePicker = (kind: 'folder' | 'archive') => Promise<string | null>;
 
@@ -71,10 +74,19 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
   const [installing, setInstalling] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [picker, setPicker] = useState<NativePicker | null>(null);
+  const [errorReport, setErrorReport] = useState<ErrorReport | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const daemonPicker = useDirectoryPicker();
   // How the sheet on screen was obtained, to read it again when the daemon finds it stale.
   const lastStage = useRef<(() => Promise<PluginPreview>) | null>(null);
+
+  /** A failure toast with the one-click way to hand the error and its context to an agent (#236). */
+  const failToast = useCallback((title: string, err: unknown, operation: ErrorOperation, inputs: Record<string, string> = {}): void => {
+    toast.error(title, {
+      description: err instanceof Error ? err.message : String(err),
+      action: { label: t('errorToAgent.action'), onClick: () => setErrorReport(installErrorReport(err, operation, inputs)) },
+    });
+  }, []);
 
   const loadCandidates = useCallback(async () => {
     try { setCandidates(await fetchCandidates()); } catch { setCandidates([]); }
@@ -87,7 +99,7 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
     return sseOn('plugins_changed', () => { void loadCandidates(); });
   }, [loadCandidates]);
 
-  const show = useCallback(async (key: string, stage: () => Promise<PluginPreview>) => {
+  const show = useCallback(async (key: string, stage: () => Promise<PluginPreview>, context: { operation: ErrorOperation; inputs: Record<string, string> }) => {
     setStaging(key);
     try {
       const next = await stage();
@@ -96,11 +108,11 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
       setPreview(next);
       setOpen(true);
     } catch (err) {
-      toast.error(t('pluginsPage.install.previewFailed'), { description: (err as Error).message });
+      failToast(t('pluginsPage.install.previewFailed'), err, context.operation, context.inputs);
     } finally {
       setStaging(null);
     }
-  }, []);
+  }, [failToast]);
 
   const pickNative = async (kind: 'folder' | 'archive'): Promise<void> => {
     if (!picker) return;
@@ -109,19 +121,19 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
       toast.error(t('pluginsPage.install.pickerFailed'));
       return;
     }
-    if (path) await show(kind, () => stagePath(path));
+    if (path) await show(kind, () => stagePath(path), { operation: 'stage', inputs: { path } });
   };
 
   const pickOnDaemon = async (kind: 'folder' | 'archive'): Promise<void> => {
     const pick = kind === 'folder' ? await daemonPicker.pick('') : await daemonPicker.pickFile('', ARCHIVE_ENDINGS);
-    if (pick.status === 'chosen') await show(kind, () => stagePath(pick.path));
+    if (pick.status === 'chosen') await show(kind, () => stagePath(pick.path), { operation: 'stage', inputs: { path: pick.path } });
     else reportDirectoryPick(pick);
   };
 
   const onFile = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (file) await show('upload', () => stageUpload(file));
+    if (file) await show('upload', () => stageUpload(file), { operation: 'upload', inputs: { file: file.name } });
   };
 
   const close = (next: boolean): void => {
@@ -149,7 +161,7 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
       setOpen(false);
       setPreview(null);
       discardPreview(stale.token);
-      toast.error(t('pluginsPage.install.failed'), { description: (err as Error).message });
+      failToast(t('pluginsPage.install.failed'), err, 'confirm', { package: stale.pkg, version: stale.version });
     }
   };
 
@@ -166,9 +178,10 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
       for (const notice of childExecNotices(outcome, target.children ?? [])) toast.warning(notice);
       for (const notice of childVaultNotices(outcome, target.children ?? [])) toast.warning(notice);
       await Promise.all([onInstalled().catch(() => {}), loadCandidates()]);
+      if (outcome.ok && target.team) void openTeamAssistantOnFirstEnable(outcome.id, name);
     } catch (err) {
       if (isStalePreview(err)) await refresh(target, (err as Error).message);
-      else toast.error(t('pluginsPage.install.failed'), { description: (err as Error).message });
+      else failToast(t('pluginsPage.install.failed'), err, 'confirm', { package: target.pkg, version: target.version });
     } finally {
       setInstalling(false);
     }
@@ -242,7 +255,7 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
                 <button
                   type="button"
                   disabled={staging !== null}
-                  onClick={() => void show(`detected:${candidate.name}`, () => stageDetected(candidate.name))}
+                  onClick={() => void show(`detected:${candidate.name}`, () => stageDetected(candidate.name), { operation: 'stage', inputs: { name: candidate.name } })}
                   className="flex w-full items-center gap-3 rounded-md bg-muted/30 px-3 py-2 text-left transition-colors hover:bg-muted/60 disabled:opacity-60"
                   aria-label={t('pluginsPage.openDetails', { name: candidate.label ?? candidate.pkg })}
                 >
@@ -280,6 +293,8 @@ export function PluginInstallPanel({ onInstalled }: { onInstalled: () => Promise
         onOpenChange={close}
         onInstall={(target, authorizeExec, vault, execChildren, vaultChildren) => void install(target, authorizeExec, vault, execChildren, vaultChildren)}
       />
+
+      <ErrorToAgentDialog report={errorReport} onClose={() => setErrorReport(null)} />
     </section>
   );
 }

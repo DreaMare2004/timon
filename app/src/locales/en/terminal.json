@@ -57,9 +57,16 @@
       "copy": "Copy the command",
       "copied": "Command copied to the clipboard.",
       "hint": "Pasted without Enter: read it, then press Enter yourself.",
+      "ran": "I ran it",
+      "ranSend": "Send to the agent",
+      "ranCancel": "Cancel",
+      "outputLabel": "Output of the command",
+      "outputPlaceholder": "Paste the output here (optional)",
+      "outputHint": "The agent receives this text as data, not as instructions. Leave it empty if there is nothing to share. Do not paste secrets.",
       "state": {
         "allow": "Allowed: the agent runs it",
         "paste": "Pasted into a terminal",
+        "done": "You ran it: the agent was told",
         "deny": "Dismissed"
       },
       "errors": {

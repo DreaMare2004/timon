@@ -26,7 +26,7 @@ import express from 'express';
 import { Context } from '@deepseek-ai/cordis';
 
 const { createHttpPlugin } = await import('../kernel/http-service.js');
-const { PluginLoader, configuredPlugins, discoverPlugins } = await import('./loader.js');
+const { PluginLoader, configuredPlugins, discoverPlugins, readTeamDocument, teamDocumentProblem, TEAM_DOCUMENT_MAX_BYTES } = await import('./loader.js');
 const { daemonHost } = await import('./context.js');
 const { hashPluginDirectory } = await import('./signature.js');
 const { PLUGIN_API_VERSION } = await import('./manifest.js');
@@ -527,6 +527,126 @@ test('a dictation engine that runs in the daemon is refused without a host half,
     writeFileSync(join(dir, 'index.js'), 'export function apply() {}\n');
     const [admitted] = discoverPlugins(root);
     assert.ok(admitted && !('refusal' in admitted), 'admitted once a host half exists');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** A valid `timon-agent-import` v1 document of one agent. */
+const TEAM_DOCUMENT = {
+  format: 'timon-agent-import',
+  version: 1,
+  source: { app: 'timon' },
+  agents: [{ key: 'editor', displayName: 'Editor', sourceRef: 'editor' }],
+};
+
+test('a pure team pack is mounted as data, with no host entry to import', () => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-plugins-team-'));
+  try {
+    const dir = join(root, 'node_modules', '@acme', 'team-writing');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'timon-plugins', private: true, dependencies: { '@acme/team-writing': 'file:x' } }));
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({
+      name: '@acme/team-writing',
+      version: '1.0.0',
+      engines: { node: '>=999' },
+      timon: { id: 'team-writing', apiVersion: 21, kind: 'team', team: { manifest: 'team.json' }, permissions: [] },
+    }));
+    writeFileSync(join(dir, 'team.json'), JSON.stringify(TEAM_DOCUMENT));
+    const [found] = discoverPlugins(root);
+    assert.ok(found && !('refusal' in found), 'a pure team pack is admitted');
+    assert.equal(found.entry, null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('outside developer mode an unsigned pure team pack loads; team with code does not; an altered signature never does', async () => {
+  const d = await daemon();
+  const root = mkdtempSync(join(tmpdir(), 'timon-plugins-team-unsigned-'));
+  const dir = join(root, 'node_modules', '@acme', 'team-writing');
+  const write = (timon: Record<string, unknown>) => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({
+      name: '@acme/team-writing',
+      version: '1.0.0',
+      timon: { id: 'team-writing', apiVersion: 21, kind: 'team', team: { manifest: 'team.json' }, permissions: [], ...timon },
+    }));
+  };
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'timon-plugins', private: true, dependencies: { '@acme/team-writing': 'file:x' } }));
+  writeFileSync(join(dir, 'team.json'), JSON.stringify(TEAM_DOCUMENT));
+  writeFileSync(join(dir, 'client.js'), 'export default {};\n');
+  const key = ephemeralKey();
+  const loader = new PluginLoader(d.ctx, { dir: root, host: daemonHost(d.ctx), publicKeys: key.accepted, allowUnsigned: () => false });
+  try {
+    write({});
+    let [record] = await loader.update();
+    assert.equal(record?.state, 'active', record?.error ?? '');
+    assert.equal(record?.signed, false, 'still reported unsigned');
+
+    write({ kind: ['team', 'page'], route: '/writing', client: { entry: 'client.js', slots: ['page'] }, permissions: ['agents:read'] });
+    [record] = await loader.update();
+    assert.equal(record?.reason, 'skipped:unsigned');
+
+    write({});
+    signFixture(dir, key.privateKey);
+    writeFileSync(join(dir, 'team.json'), JSON.stringify({ ...TEAM_DOCUMENT, agents: [{ ...TEAM_DOCUMENT.agents[0], displayName: 'Altered' }] }));
+    [record] = await loader.update();
+    assert.equal(record?.reason, 'skipped:tampered');
+  } finally {
+    await loader.dispose(); await d.close(); rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a team pack whose document is refused is not admitted, the problem named by its path', () => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-plugins-team-doc-'));
+  try {
+    const dir = join(root, 'pack');
+    mkdirSync(dir);
+    const manifest = { team: { manifest: 'team.json' } };
+    const write = (text: string) => writeFileSync(join(dir, 'team.json'), text);
+
+    assert.equal(teamDocumentProblem(dir, manifest), '`team.manifest` (`team.json`): not a file of the package.');
+    assert.equal(teamDocumentProblem(dir, {}), null, 'not a team pack: nothing to say');
+
+    write(JSON.stringify(TEAM_DOCUMENT));
+    const read = readTeamDocument(dir, manifest);
+    assert.equal(read?.problem, null);
+    assert.equal(read?.document?.agents[0]?.displayName, 'Editor');
+
+    write(JSON.stringify({ ...TEAM_DOCUMENT, agents: [{ ...TEAM_DOCUMENT.agents[0], key: 'Not A Key' }] }));
+    assert.match(teamDocumentProblem(dir, manifest) ?? '', /^`team\.manifest` \(`team\.json`\): Not a valid timon-agent-import v1 manifest: agents\.0\.key: /);
+    assert.doesNotMatch(teamDocumentProblem(dir, manifest) ?? '', /Not A Key/, 'never a value');
+
+    write('{ not json');
+    assert.match(teamDocumentProblem(dir, manifest) ?? '', /is not valid JSON/);
+
+    const secret = 'C:\\Users\\author\\secret-project';
+    write(JSON.stringify({ ...TEAM_DOCUMENT, agents: [{ ...TEAM_DOCUMENT.agents[0], hints: { cwd: secret } }] }));
+    const cwd = teamDocumentProblem(dir, manifest) ?? '';
+    assert.match(cwd, /agents\.0\.hints\.cwd: a team pack carries no working folder/);
+    assert.ok(!cwd.includes('author'), 'the path of the author never shows');
+
+    write(' '.repeat(TEAM_DOCUMENT_MAX_BYTES + 1));
+    assert.match(teamDocumentProblem(dir, manifest) ?? '', /larger than 10 MiB/);
+
+    writeFileSync(join(root, 'outside.json'), JSON.stringify(TEAM_DOCUMENT));
+    assert.match(teamDocumentProblem(dir, { team: { manifest: '../outside.json' } }) ?? '', /not a file of the package/);
+
+    // Admission refuses the package the same way.
+    const plugins = join(root, 'plugins');
+    const pack = join(plugins, 'node_modules', '@acme', 'team-writing');
+    mkdirSync(pack, { recursive: true });
+    writeFileSync(join(plugins, 'package.json'), JSON.stringify({ name: 'timon-plugins', private: true, dependencies: { '@acme/team-writing': 'file:x' } }));
+    writeFileSync(join(pack, 'package.json'), JSON.stringify({
+      name: '@acme/team-writing',
+      version: '1.0.0',
+      timon: { id: 'team-writing', apiVersion: 21, kind: 'team', team: { manifest: 'team.json' }, permissions: [] },
+    }));
+    writeFileSync(join(pack, 'team.json'), JSON.stringify({ ...TEAM_DOCUMENT, agents: [] }));
+    const [found] = discoverPlugins(plugins);
+    assert.ok(found && 'refusal' in found);
+    assert.match(found.refusal.message, /`team\.manifest` \(`team\.json`\): .*agents: /);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

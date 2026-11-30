@@ -57,9 +57,16 @@
       "copy": "Copier la commande",
       "copied": "Commande copiée dans le presse-papiers.",
       "hint": "Collée sans Entrée : relis-la, puis valide toi-même avec Entrée.",
+      "ran": "Je l'ai lancée",
+      "ranSend": "Envoyer à l'agent",
+      "ranCancel": "Annuler",
+      "outputLabel": "Sortie de la commande",
+      "outputPlaceholder": "Colle ici la sortie (facultatif)",
+      "outputHint": "L'agent reçoit ce texte comme une donnée, pas comme une consigne. Laisse vide s'il n'y a rien à partager. Ne colle aucun secret.",
       "state": {
         "allow": "Autorisée : l'agent la lance",
         "paste": "Collée dans un terminal",
+        "done": "Lancée par toi : l'agent est prévenu",
         "deny": "Ignorée"
       },
       "errors": {

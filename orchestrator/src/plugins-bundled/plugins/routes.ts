@@ -3,6 +3,7 @@
  * `GET /plugins/:id/client.js` — the browser half, if it is served.
  * `GET /plugins/:id/cover` — the gallery cover, served even when unplugged.
  * `GET /api/plugins/:id/-/dictation-models` — the speech models pack of a dictation plugin.
+ * `GET /api/plugins/:id/-/team` — the team document of a team pack, for the agent import.
  * `POST /api/plugins/:id/enabled` — the gallery toggle (writes the config).
  * `/api/plugins/:id/-/webhooks…` — the plugin's incoming webhooks: status,
  *   secret generation (shown once), end of a rotation.
@@ -14,6 +15,7 @@
  * decided, refusals included (`skipped:unlicensed`, `forbidden-inject`,
  * unknown `apiVersion`, throw in `apply`).
  */
+import { createHash } from 'node:crypto';
 import type { Request, Router } from 'express';
 import { z } from 'zod';
 import { bundleRouter } from '../../plugins/bundles.js';
@@ -23,6 +25,7 @@ import { registerProviderRoutes } from './provider-routes.js';
 import { registerAcpRegistryRoutes } from './acp-registry-routes.js';
 import { coverRouter } from '../../plugins/covers.js';
 import { readDictationPack } from '../../plugins/dictation-packs.js';
+import { readTeamDocument } from '../../plugins/loader.js';
 import { galleryPlugins, loaderFromApp } from '../../plugins/runtime.js';
 import { applyToggle, assertToggleMutable, resolveId, resolveToggleTarget } from '../../plugins/toggle.js';
 import { CoreModuleError } from '../../kernel/module-config.js';
@@ -164,6 +167,38 @@ export function registerRoutes(router: Router): void {
     res.set('Cache-Control', 'no-store');
     if (!pack.ok) return void res.status(pack.code === 'no-pack' ? 404 : 422).json({ error: pack.code, message: pack.message });
     res.json({ pluginId: id, version: status.version, models: pack.models });
+  });
+
+  /**
+   * `GET /api/plugins/:id/-/team` — the team document of an active team pack,
+   * for the agent import to stage: `{ pluginId, version, sha256, document }`,
+   * `document` being the JSON text as the package ships it and `sha256` its
+   * digest (UTF-8).
+   *
+   * Served the way `bundles.ts` serves a browser half: the id is looked up in
+   * the loader, the file is the one its manifest declared, resolved and
+   * confined to the package (`readTeamDocument`), never a path built from the
+   * URL. Only a signed-in person allowed to create agents reads it: 401
+   * without an account, 403 for any token (a mission or the CLI proposes a
+   * team, a person installs it) and for an account without `agents:manage`.
+   */
+  router.get('/api/plugins/:id/-/team', (req, res) => {
+    if (!req.auth) return void res.status(401).json({ error: 'unauthorized' });
+    if (!isPersonAuth(req.auth)) return void res.status(403).json(apiError('person_required', 'a team is installed by a signed-in person'));
+    if (!req.auth.user) return void res.status(401).json({ error: 'unauthorized' });
+    if (rejectIfDenied(req, res, 'agents:manage')) return;
+    const id = String(req.params.id ?? '');
+    const status = loaderFromApp(req.app)?.list().find((p) => p.id === id);
+    if (!status || status.state !== 'active' || !status.manifest?.kind.includes('team') || !thirdPartyPluginVisible(viewerFromRequest(req), id)) {
+      return void res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
+    }
+    // Admission read it once; the package may have changed since.
+    const read = readTeamDocument(status.dir, status.manifest);
+    res.set('Cache-Control', 'no-store');
+    if (!read) return void res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
+    if (read.document === null) return void res.status(422).json(apiError('team_document_invalid', read.problem));
+    const sha256 = createHash('sha256').update(read.text, 'utf8').digest('hex');
+    res.json({ pluginId: id, version: status.version, sha256, document: read.text });
   });
 
   /**

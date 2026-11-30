@@ -190,7 +190,7 @@ test('a plugin that takes agent.mascot still wins over the 3D head; the default 
   disposeFallback();
 });
 
-test('Settings → Appearance: the style radios store the choice, and say so when the browser cannot draw 3D', async (t) => {
+test('Settings → Appearance: the style choice stores the choice, and say so when the browser cannot draw 3D', async (t) => {
   const { resetSlotsForTests } = await import('@/lib/plugin-host/slots');
   const { AgentMascotHost } = await import('./agent-mascot');
   const { mascotStylePref } = await import('./mascot-style-pref');
@@ -201,14 +201,15 @@ test('Settings → Appearance: the style radios store the choice, and say so whe
   await w.render(React.createElement('div', null,
     React.createElement(MascotAnimationSetting),
     React.createElement(AgentMascotHost, { look: { shape: 'gem' }, size: 40 })));
-  const radio = (style: string) => w.document.querySelector<HTMLInputElement>(`[data-mascot-style="${style}"]`)!;
-  assert.equal(radio('3d').checked, true, '3D by default');
-  assert.equal(radio('2d').checked, false);
+  const radio = (style: string) => w.document.querySelector<HTMLButtonElement>(`[data-choice="mascot-style"] [data-option="${style}"]`)!;
+  const pressed = (style: string) => radio(style).getAttribute('aria-pressed') === 'true';
+  assert.equal(pressed('3d'), true, '3D by default');
+  assert.equal(pressed('2d'), false);
   assert.ok(!w.document.querySelector('[data-mascot-style-no-webgl]'), 'no warning where 3D draws');
 
   const before = w.requests.filter((r) => r.method === 'PUT').length;
   await w.act(async () => { radio('2d').click(); await settle(); });
-  assert.equal(radio('2d').checked, true);
+  assert.equal(pressed('2d'), true);
   assert.equal(mascotStylePref().get(), '2d');
   assert.deepEqual(w.requests.filter((r) => r.method === 'PUT').slice(before).map((r) => r.body), [{ layout: { style: '2d' } }]);
   assert.ok(w.document.querySelector('svg[data-mascot]') && !w.document.querySelector('canvas[data-mascot]'), 'the page\'s mascots turn 2D at once');

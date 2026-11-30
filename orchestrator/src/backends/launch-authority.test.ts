@@ -223,6 +223,63 @@ test('REFUSAL: a program that resolves to nothing is not launched by name', asyn
   assert.match(String(error), /no program on this host/);
 });
 
+/* ── A program in a folder missions write (TODO #1277) ───────────────────── */
+
+/** The isolation of the live configuration, with `fx.auth-third`'s write exception on `dir`. */
+function withWriteException(filesystem: 'auto' | 'off', dir: string): () => void {
+  const previous = config();
+  setConfig(TimonConfigSchema.parse({ ...previous, host: { ...previous.host, isolation: {
+    ...previous.host.isolation, filesystem, exceptions: { agents: { 'fx.auth-third': { writable: [dir] } }, projects: {} },
+  } } }));
+  return () => setConfig(previous);
+}
+
+const writableDir = join(root, 'agent-writable');
+const inWritable = program(join(writableDir, '2.0.0'), 'acme-in-writable');
+
+test('REFUSAL: a program under a write exception is refused for that cause, not as "no program", and raises no authorization card', async () => {
+  allowExec(inWritable);
+  resetLaunchCards();
+  forced.cmd = inWritable;
+  // `createHost` reads the write list from the live configuration, as the daemon does.
+  getHost();
+  const restore = withWriteException('auto', writableDir);
+  try {
+    const { started, error } = await launches('fx.auth-third');
+    assert.deepEqual(started, []);
+    const text = String(error);
+    assert.doesNotMatch(text, /no program on this host/);
+    assert.match(text, /which Timon never runs/);
+    assert.ok(text.includes(`\`${writableDir}\` as writable by missions`), text);
+    assert.ok(text.includes('`host.isolation.exceptions.agents.fx.auth-third.writable`'), text);
+    assert.match(text, /Remove the write exception that covers this folder/);
+    await launchCardsSettled();
+    const cards = dbApi.listNotifications({ limit: 500 })
+      .filter((n) => n.anchor === launchCardAnchor('fx-auth-third-plugin') && !n.resolved_at);
+    assert.deepEqual(cards, [], 'no card asks for an authorization that cannot help');
+  } finally {
+    restore();
+    forced.cmd = null;
+    allowExec('acme-auth');
+  }
+});
+
+test('with the isolation off, a write exception no longer keeps its program from launching', async () => {
+  allowExec(inWritable);
+  forced.cmd = inWritable;
+  getHost();
+  const restore = withWriteException('off', writableDir);
+  try {
+    const { started, error } = await launches('fx.auth-third');
+    assert.equal(error, null, String(error));
+    assert.deepEqual(started, [inWritable]);
+  } finally {
+    restore();
+    forced.cmd = null;
+    allowExec('acme-auth');
+  }
+});
+
 /* ── The card a refusal raises (TODO #598) ───────────────────────────────── */
 
 const CARD = launchCardAnchor('fx-auth-third-plugin');

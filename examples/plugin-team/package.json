@@ -1,0 +1,19 @@
+{
+  "name": "@timon-ai/plugin-team",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "files": ["team.json", "README.md", "SIGNATURE"],
+  "timon": {
+    "id": "example-team",
+    "apiVersion": 21,
+    "kind": "team",
+    "label": "Writing team",
+    "description": "An editor, a writer and a proofreader who turn a brief into a finished article.",
+    "author": "Timon",
+    "permissions": [],
+    "team": { "manifest": "team.json" },
+    "settings": [],
+    "license": { "required": false }
+  }
+}

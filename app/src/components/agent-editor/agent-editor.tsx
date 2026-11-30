@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { TriangleAlert, X } from 'lucide-react';
+import { Package, TriangleAlert, X } from 'lucide-react';
 import { ProjectBadge } from '@/components/project-badge';
 import { resolveRole } from '@/lib/roles';
 import { agentToOpen } from '@/lib/main-agent';
@@ -36,6 +36,8 @@ import { ComputerUseAllApps } from './computer-use-all-apps';
 import { ComputerUseMode } from './computer-use-mode';
 import { excludedAppsToSave, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp } from '@/lib/computer-use';
 import { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
+import { formatDate } from '@/lib/intl';
+import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
 import { renameFollowUps } from '@/lib/agent-rename';
 import { agentSaveWarnings } from '@/lib/agent-save-warnings';
 import { TRIGGERS_ROUTE } from '@/plugins-client/triggers/model';
@@ -996,6 +998,11 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     }
   }
 
+  // The team pack the saved agent came from, if any: said under its name.
+  const savedName = selected && selected !== BLANK_AGENT ? selected.name : null;
+  const packInstallations = usePackInstallations(savedName !== null);
+  const fromPack = savedName ? provenanceByAgent(packInstallations ?? []).get(savedName) ?? null : null;
+
   if (!draft || !selected) {
     return (
       <div className="grid h-full place-items-center text-[12.5px] text-muted-foreground">
@@ -1039,7 +1046,26 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           >
             <AgentAvatar identity={draftIdentity} size="lg" roleBadge={false} />
           </button>
-          <h1 className="m-0 min-w-0 truncate text-[18px] font-semibold">{draft.name || 'New agent'}</h1>
+          <div className="min-w-0">
+            <h1 className="m-0 truncate text-[18px] font-semibold">{draft.name || 'New agent'}</h1>
+            {fromPack && (
+              <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                <Link
+                  href={`/plugins?t=team&q=${encodeURIComponent(fromPack.id)}`}
+                  className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/15"
+                >
+                  <Package className="size-3" aria-hidden />
+                  {packOrigin(fromPack)}
+                </Link>
+                <span>
+                  {t('pluginsPage.team.fromDetail', {
+                    name: fromPack.author ?? t('pluginsPage.authorUnknown'),
+                    date: formatDate(fromPack.installedAt, { month: 'short', day: 'numeric' }),
+                  })}
+                </span>
+              </p>
+            )}
+          </div>
           <div className="ml-auto flex items-center gap-2">
             {onClose && (
               <button

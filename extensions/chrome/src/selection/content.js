@@ -92,8 +92,8 @@
   var asset = function (path) { return chrome.runtime.getURL(path); };
 
   // The mascot code is the panel's own (src/mascot/), loaded on demand: a content script cannot import a module
-  // statically, and the files are served to the page's own script under an address only this extension knows
-  // (web_accessible_resources, use_dynamic_url).
+  // statically, and the files are exposed to web pages through
+  // web_accessible_resources (those two paths only). use_dynamic_url is not set: Chrome then refuses this dynamic import.
   function loadMascots() {
     if (!mascots) {
       mascots = Promise.all([import(asset('src/mascot/draw.js')), import(asset('src/mascot/look.js'))])
