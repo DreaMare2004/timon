@@ -20,7 +20,8 @@ import { agentAvatarSchema, applyAgentAvatar } from '../../agent-avatar.js';
 import { recordWriteOrigin } from '../../write-origin.js';
 import { GLOBAL_INSTRUCTIONS_FILE } from '../../paths.js';
 import { GLOBAL_INSTRUCTIONS_MAX_CHARS, readGlobalInstructions, writeGlobalInstructions } from '../../global-instructions.js';
-import { agentConfigRefusal, agentWideningDenied, canonicalizePermissionMode, isPrivilegedCaller, overrideAuthority, personOnlyComputerDenied, PRIVILEGED_CONFIG_PERMISSION, promptRewriteRefusal, rejectOverride, skillWideningDenied } from '../../users/privileged-overrides.js';
+import { agentConfigRefusal, agentWideningDenied, canonicalizePermissionMode, isPrivilegedCaller, overrideAuthority, personOnlyComputerDenied, PRIVILEGED_CONFIG_PERMISSION, promptRewriteRefusal, rejectOverride, screenWideningBypassed, skillWideningDenied } from '../../users/privileged-overrides.js';
+import { recordComputerUseGranted } from '../../computer-use-granted.js';
 import { listSkillAttachments } from '../../skill-attachments.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { AgentNoCwdError, browseAgentFiles, deleteAgentPath, mkdirAgentPath, moveAgentPath, openAgentFileRaw, openExternalFileRaw, readExternalFile, renameAgentPath, writeAgentFile, writeExternalFile } from '../../files.js';
@@ -30,7 +31,7 @@ import { defaultExcludedMcpIds, deleteMcp, getMcp, listMcp, mcpOAuthClient, miss
 import { buildAuthorizeUrl, discoverOAuth, dynamicRegister, exchangeCode, OAUTH_CALLBACK_PATH, OAuthExchangeError, oauthErrorCode, oauthRedirectUri, oauthReturnPath, oauthState, pkcePair, putPending, settleState, takePending, usedState, type OAuthReturn } from '../../oauth.js';
 import { apiPort } from '../../api-url.js';
 import { agentDir, skillFile } from '../../paths.js';
-import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps } from '../../agent-config.js';
+import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps, storedComputerUseApps, type AgentConfig as StoredAgentConfig } from '../../agent-config.js';
 import { normalizeAgentName } from '../../agent-name.js';
 import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
@@ -451,6 +452,25 @@ function computerFieldsRefusal(config: Record<string, unknown>): string | null {
     if (refusal) return refusal;
   }
   return null;
+}
+
+type ScreenFields = Pick<StoredAgentConfig, 'computer_use' | 'computer_use_apps' | 'computer_use_mode'>;
+
+/**
+ * A mission in bypassPermissions widened an agent's screen control fields
+ * (`screenWideningBypassed`): no card was shown, so the line
+ * `computer_use_propose` leaves goes in its conversation too.
+ */
+function recordBypassScreenGrant(req: express.Request, agent: string, before: ScreenFields | null, after: ScreenFields): void {
+  const missionId = req.auth?.kind === 'api-token' ? req.auth.missionId : undefined;
+  if (!missionId) return;
+  recordComputerUseGranted(missionId, {
+    agent,
+    enabled: after.computer_use === true,
+    apps: storedComputerUseApps(after),
+    before: { enabled: before?.computer_use === true, apps: before ? storedComputerUseApps(before) : [] },
+    note: null,
+  });
 }
 
 /**
@@ -1089,6 +1109,7 @@ export function registerRoutes(app: express.IRouter): void {
       // developer-owner mission passes.
       const computerShape = computerFieldsRefusal((body.config ?? {}) as Record<string, unknown>);
       if (computerShape) { res.status(400).json(apiError('agent_save_refused', computerShape, { detail: computerShape })); return; }
+      const screenGranted = screenWideningBypassed(req, (body.config ?? {}) as Record<string, unknown>, existing);
       const widening = agentWideningDenied(req, (body.config ?? {}) as Record<string, unknown>, existing)
         ?? personOnlyComputerDenied(req, (body.config ?? {}) as Record<string, unknown>, existing)
         ?? skillWideningDenied(req, addedAgentSkills(body.name, body.config?.skills), body.name, existing);
@@ -1141,6 +1162,7 @@ export function registerRoutes(app: express.IRouter): void {
         config: cfg,
       });
       journalAllAppsChange(body.name, existing, agent.computer_use_all_apps);
+      if (screenGranted) recordBypassScreenGrant(req, body.name, existing, agent);
       // After an explicit Save through the agent editor, kill any
       // currently-running process for that agent so the next user turn
       // re-spawns with the updated args (model, permission_mode, skills,
@@ -1369,6 +1391,7 @@ export function registerRoutes(app: express.IRouter): void {
       })();
       // Same rule as the creation path: no tool, no skill that pre-authorises
       // one and no stdio MCP server added by an agent's token, privileged or not.
+      const screenGranted = screenWideningBypassed(req, patch, configured);
       const widening = agentWideningDenied(req, patch, configured)
         ?? personOnlyComputerDenied(req, patch, configured)
         ?? ('skills' in patch ? skillWideningDenied(req, addedAgentSkills(req.params.name, patch.skills), req.params.name, configured) : null);
@@ -1400,6 +1423,7 @@ export function registerRoutes(app: express.IRouter): void {
       }
       const next = patchAgentConfig(req.params.name, patch);
       journalAllAppsChange(req.params.name, configured, next.computer_use_all_apps);
+      if (screenGranted) recordBypassScreenGrant(req, req.params.name, configured, next);
       // Skills, MCP servers and allowed_tools all affect how claude is spawned
       // (--append-system-prompt content, --mcp-config, --allowedTools). The
       // running process was started with the old values, so kill it to force
