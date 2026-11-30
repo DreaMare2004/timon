@@ -128,6 +128,13 @@ async function main() {
   // the terminal stays in front and the allowed-applications guard rightly refuses every action.
   if (process.platform === 'darwin') app.focus({ steal: true });
   win.focus();
+  // Since macOS 14 an app may not take the front on its own (cooperative activation): whoever launched
+  // the test hands it over. Wait for it, up to 10 s, rather than act while another app is in front.
+  if (process.platform === 'darwin') {
+    const until = Date.now() + 10_000;
+    while (!win.isFocused() && Date.now() < until) await sleep(200);
+    log(`  window focused: ${win.isFocused()}`);
+  }
   const js = (code) => win.webContents.executeJavaScript(code);
   const value = () => js('document.getElementById("t").value');
   async function expectValue(expected, label) {
