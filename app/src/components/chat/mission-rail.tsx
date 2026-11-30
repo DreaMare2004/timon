@@ -128,8 +128,8 @@ export function MissionRail({
   const [view, setView] = useState<'current' | 'archives'>('current');
   /** The Archives view's own list, read when it opens; `null` while it loads. */
   const [archived, setArchived] = useState<MissionSummary[] | null>(null);
-  /** Missions archived here, kept out of the list until the chat's next read drops them. */
-  const [justArchived, setJustArchived] = useState<ReadonlySet<string>>(() => new Set());
+  /** Archives (`true`) and restores (`false`) made here, shown until the chat's next read brings them. */
+  const [justArchived, setJustArchived] = useState<Readonly<Record<string, boolean>>>({});
   /** The mission whose archive explanation is open. */
   const [archiveAsk, setArchiveAsk] = useState<{ id: string; title: string } | null>(null);
   /** Missions deleted here, kept out of the list until the chat's next read drops them. */
@@ -146,6 +146,15 @@ export function MissionRail({
     if (Object.keys(justPinned).length) {
       const stored = new Map([...(ancestors ?? []), ...missions, ...(pinned ?? [])].map((m) => [m.id, m.pinned_at != null]));
       setJustPinned((prev) => Object.fromEntries(Object.entries(prev).filter(([id, at]) => (stored.get(id) ?? false) !== (at != null))));
+    }
+    if (Object.keys(justArchived).length) {
+      // A read that no longer carries the mission agrees too: an archived one
+      // left the page, a restored one is back in it or out of reach.
+      const stored = new Map([...(ancestors ?? []), ...missions, ...(pinned ?? [])].map((m) => [m.id, m.archived === true]));
+      setJustArchived((prev) => Object.fromEntries(Object.entries(prev).filter(([id, on]) => {
+        const read = stored.get(id);
+        return read !== undefined && read !== on;
+      })));
     }
   }
   const archives = view === 'archives' && archiveScope !== undefined;
@@ -170,24 +179,34 @@ export function MissionRail({
     if (Object.keys(justPinned).length) {
       current = current.map((m) => (m.id in justPinned ? { ...m, pinned: justPinned[m.id] != null, pinned_at: justPinned[m.id] } : m));
     }
-    if (justArchived.size) current = current.filter((m) => !justArchived.has(m.id));
+    if (Object.keys(justArchived).length) {
+      current = current.map((m) => (m.id in justArchived ? { ...m, archived: justArchived[m.id] } : m));
+    }
     return justDeleted.size ? current.filter((m) => !justDeleted.has(m.id)) : current;
   }, [justPinned, justArchived, justDeleted]);
-  const listed = useMemo(() => {
-    if (archives) return justDeleted.size ? (archived ?? []).filter((m) => !justDeleted.has(m.id)) : archived ?? [];
-    let current = missions;
+  /** The current view's rows (page and pins) with the gestures made here; `null` in the Archives view. */
+  const current = useMemo(() => {
+    if (archives) return null;
+    let rows = missions;
     if (pinned?.length) {
       const ids = new Set(missions.map((m) => m.id));
-      current = [...missions, ...pinned.filter((m) => !ids.has(m.id))];
+      rows = [...missions, ...pinned.filter((m) => !ids.has(m.id))];
     }
-    return withLocalGestures(current);
-  }, [archives, archived, missions, pinned, justDeleted, withLocalGestures]);
-  // A head older than the page comes from here: the same gestures apply, so
-  // an archived or deleted head leaves and its children stay, flat.
-  const shownAncestors = useMemo(
-    () => (archives || !ancestors?.length ? undefined : withLocalGestures(ancestors)),
-    [archives, ancestors, withLocalGestures],
-  );
+    return withLocalGestures(rows);
+  }, [archives, missions, pinned, withLocalGestures]);
+  const listed = useMemo(() => {
+    if (!current) return justDeleted.size ? (archived ?? []).filter((m) => !justDeleted.has(m.id)) : archived ?? [];
+    return current.filter((m) => !m.archived);
+  }, [current, archived, justDeleted]);
+  // A head older than the page comes from here. A row archived here joins
+  // them: the next read drops it from the page and returns it as an archived
+  // ancestor, so it keeps heading its children, as it will after a reload.
+  const shownAncestors = useMemo(() => {
+    if (!current) return undefined;
+    const fromPage = current.filter((m) => m.archived);
+    const shown = ancestors?.length ? withLocalGestures(ancestors) : [];
+    return fromPage.length || shown.length ? [...shown, ...fromPage] : undefined;
+  }, [current, ancestors, withLocalGestures]);
   const [toggledFor, setToggledFor] = useState(expandSubagents);
   if (toggledFor !== expandSubagents) {
     setToggledFor(expandSubagents);
@@ -253,16 +272,15 @@ export function MissionRail({
   }
 
   async function doArchive(id: string, archive: boolean) {
-    if (archive) setJustArchived((prev) => new Set(prev).add(id));
-    else setArchived((prev) => prev?.filter((m) => m.id !== id) ?? prev);
+    setJustArchived((prev) => ({ ...prev, [id]: archive }));
+    if (!archive) setArchived((prev) => prev?.filter((m) => m.id !== id) ?? prev);
     const ok = await setMissionArchived(id, archive);
     if (!ok) {
-      if (archive) setJustArchived((prev) => { const next = new Set(prev); next.delete(id); return next; });
-      else void loadArchived();
+      setJustArchived((prev) => { const { [id]: _dropped, ...rest } = prev; return rest; });
+      if (!archive) void loadArchived();
       toast.error(i18n(archive ? 'missionRail.archiveFailed' : 'missionRail.restoreFailed'));
       return;
     }
-    if (!archive) setJustArchived((prev) => { const next = new Set(prev); next.delete(id); return next; });
     toast.success(i18n(archive ? 'missionRail.archived' : 'missionRail.restored'));
     onMissionsChanged?.();
   }
@@ -414,8 +432,10 @@ export function MissionRail({
             onSelect: () => { void doPin(menuMission.id, true); },
           }]
     : [];
+  // An archived group head stays in the current view to hold its children:
+  // it offers its restore, as in the Archives view.
   const archiveItems: FileMenuItem[] = menuMission && archiveScope
-    ? [archives
+    ? [archives || menuMission.archived
         ? {
             key: 'restore',
             label: i18n('missionRail.restore'),
@@ -470,6 +490,9 @@ export function MissionRail({
     const needsAction = Boolean(m.pending_action_at);
     const isChat = !m.task_id;
     const isPinned = m.pinned_at != null;
+    // Only a group head is drawn archived outside the Archives view: it stays
+    // to hold its children, as the search shows an archived result.
+    const shownArchived = !archives && m.archived === true;
     // Prefer the Kanban task title when this mission was spawned
     // by the dispatcher; fall back to the prompt with the
     // `TASK_ID: <uuid>` preamble peeled off so the rail never
@@ -497,6 +520,7 @@ export function MissionRail({
         key={m.id}
         data-mission-row={m.id}
         data-mission-context={group?.context ? '' : undefined}
+        data-mission-archived={shownArchived ? '' : undefined}
         // The open mission stays in view: it sticks to the top or the
         // bottom edge when its real place is scrolled out. The opaque
         // fill keeps the rows it overlaps from showing through. Each row
@@ -555,7 +579,7 @@ export function MissionRail({
           )}
         >
           <div
-            className={cn('flex items-start gap-2', group ? 'pr-10' : 'pr-6', group?.context && 'opacity-60')}
+            className={cn('flex items-start gap-2', group ? 'pr-10' : 'pr-6', (group?.context || shownArchived) && 'opacity-60')}
             title={group?.context ? i18n('missionRail.contextHead', { role: roleLabel(activeRole) }) : undefined}
           >
             {showAvatar && (
@@ -574,6 +598,11 @@ export function MissionRail({
                 <span className="line-clamp-2 min-w-0 break-words text-[12.5px] font-medium leading-snug" title={group?.context ? undefined : title}>
                   {title.slice(0, 120)}
                 </span>
+                {shownArchived && (
+                  <span className="mt-px shrink-0 rounded bg-muted px-1 py-px text-[9.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {i18n('missionSearch.archived')}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1.5 text-[10px] tabular-nums text-muted-foreground/75">
                 {isPinned && (
