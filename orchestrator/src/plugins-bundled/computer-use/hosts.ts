@@ -190,10 +190,12 @@ export function resetHostsForTests(): void {
  * to a computer they do not own. An unknown or revoked device is refused too: nothing could be driven there.
  */
 export function computerMachineOwnerRefusal(
-  auth: { isSuperadmin: boolean; user?: { id: string } | null } | undefined,
+  auth: { kind?: string; isSuperadmin: boolean; user?: { id: string } | null } | undefined,
   machineId: string,
 ): { code: string; message: string } | null {
   if (auth?.isSuperadmin) return null;
+  // An agent's token is refused on its own, with its own message, by the privileged-overrides rule.
+  if (auth?.kind === 'api-token') return null;
   const device = getDevice(machineId);
   if (!device || device.revoked_at !== null || !auth?.user || device.user_id !== auth.user.id) {
     return { code: 'computer_machine_not_yours', message: 'This computer is not one of your paired devices: pick a machine of your own account.' };
