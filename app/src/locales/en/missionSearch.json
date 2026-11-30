@@ -1,5 +1,6 @@
 {
   "missionSearch": {
+    "show": "Search missions",
     "placeholder": "Search missions",
     "label": "Search missions by id or by what was said",
     "clear": "Clear the search",

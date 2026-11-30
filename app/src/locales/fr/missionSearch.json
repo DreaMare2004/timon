@@ -1,5 +1,6 @@
 {
   "missionSearch": {
+    "show": "Rechercher une mission",
     "placeholder": "Rechercher une mission",
     "label": "Rechercher une mission par id ou par ce qui y a été dit",
     "clear": "Effacer la recherche",
