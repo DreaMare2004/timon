@@ -4411,6 +4411,14 @@ const setMissionDocumentedAtStmt = db.prepare(
 const countUserTurnsStmt = db.prepare(
   `SELECT COUNT(*) as n FROM events WHERE mission_id = ? AND type = 'user'`,
 );
+// A CLI echoes every tool result back as a `user` event: those are not
+// messages, and a JSON string never holds an unescaped `"type":"tool_result"`,
+// so the filter cannot drop a message that merely quotes the words.
+const listUserMessagePayloadsStmt = db.prepare(
+  `SELECT payload FROM events
+    WHERE mission_id = ? AND type = 'user' AND payload NOT LIKE '%"type":"tool_result"%'
+    ORDER BY id ASC LIMIT ?`,
+);
 
 // `events`: the table grows without bound and
 const getAllSettingsStmt = db.prepare(`SELECT key, value FROM settings`);
@@ -7858,6 +7866,10 @@ export const dbApi = {
   },
   countUserTurns(missionId: string): number {
     return (countUserTurnsStmt.get(missionId) as { n: number }).n;
+  },
+  /** Raw payloads of a mission's first `user` events that are not tool results, oldest first. */
+  listUserMessagePayloads(missionId: string, limit: number): string[] {
+    return (listUserMessagePayloadsStmt.all(missionId, limit) as Array<{ payload: string }>).map((r) => r.payload);
   },
   /** Highest events.id currently stored for a mission. Used to know
    *  whether an existing summary is up-to-date. Returns 0 if empty. */
