@@ -194,6 +194,7 @@ test('a request an agent sends from a task mission is never redirected to the se
       toAgent: '_main', kind: 'request', payload: 'Which branch is the base of this series?' });
     await until(() => dbApi.getMessage(request.id)?.status === 'picked', 'the request to be picked');
     assert.equal(dbApi.listMissions(50, ['_main']).length, wakesBefore + 1, 'the addressee answers it');
+    assert.equal(dbApi.listMissions(50, ['_main'])[0]?.parent_mission_id, null, 'nor is its wake nested under the pilot');
     assert.ok(!deliveredInto(setup.pilot, 'Which branch is the base'), 'the pilot never sees it');
     assert.equal(dbApi.getTask(setup.sibling)?.creator_mission_id, setup.pilot, 'answering it does not take the helm');
   } finally {
@@ -230,6 +231,11 @@ test('a pilot that cannot be resumed still hands the series to the wake mission'
     assert.deepEqual(remaps, [wake]);
     assert.equal(dbApi.getTask(setup.sibling)?.creator_mission_id, wake);
     assert.ok(!deliveredInto(setup.pilot, 'vault offline'));
+    // Nested under the pilot it continues, for the Missions widget only: no
+    // parent agent, so its end is never sent back as a delegation return.
+    const row = dbApi.getMission(wake)!;
+    assert.equal(row.parent_mission_id, setup.pilot);
+    assert.equal(row.parent_agent, null);
   } finally {
     stop();
     dbApi.remapSeriesOrchestratorMission = realRemap;
@@ -268,6 +274,7 @@ test('a task blocked before any mission ran it hands its series to the wake miss
     assert.notEqual(wake, pilot);
     assert.deepEqual(remaps, [wake]);
     assert.equal(dbApi.getTask(sibling)?.creator_mission_id, wake, 'the wake mission pilots the series');
+    assert.equal(dbApi.getMission(wake)?.parent_mission_id, pilot, 'nested under the pilot named by the recap');
   } finally {
     stop();
     dbApi.remapSeriesOrchestratorMission = realRemap;
