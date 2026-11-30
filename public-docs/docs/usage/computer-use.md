@@ -5,7 +5,7 @@ sidebar_position: 3.4
 
 With **Computer use**, an agent can look at your main screen and drive the mouse and the keyboard, like a person sitting at the machine. It is meant for what has no other way in: a desktop application without an API, a settings window, a legacy tool. For web pages, the [built-in browser](missions.md#the-built-in-browser) is safer and more precise.
 
-Computer use needs the **Timon desktop app** running on the machine to control. It is off for every agent until you turn it on.
+Computer use needs the **Timon desktop app** running on the machine to control. It is off for every agent until you turn it on. An agent that runs on another machine, a server for instance, can drive your computer too: see [Control another computer](computer-use-remote.md).
 
 ## Turn it on for one agent
 
