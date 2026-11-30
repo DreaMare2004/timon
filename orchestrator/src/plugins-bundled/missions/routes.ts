@@ -202,7 +202,39 @@ const MissionListQuerySchema = z.object({
       return { startedAt: Number(startedAt), id: id as string };
     })
     .optional(),
+  /** `1`: also return, under `ancestors`, the parents the page names without carrying them. */
+  ancestors: z.enum(['0', '1']).optional().transform((v) => v === '1'),
 });
+
+/**
+ * How far `?ancestors=1` climbs above a page. A task, its review, a mission the
+ * coder spawned and a wake chain stay well under it; a deeper or cyclic chain
+ * (corrupt data) stops here instead of walking the table.
+ */
+export const MISSION_ANCESTOR_DEPTH = 8;
+
+/**
+ * The missions `rows` name as parents without carrying them, and their own
+ * parents, up to `MISSION_ANCESTOR_DEPTH` levels. `read` returns what the
+ * caller may see, so an ancestor of another account stays out and the chain
+ * stops there, as it did before.
+ */
+export function missingMissionAncestors<R extends { id: string; parent_mission_id: string | null }>(
+  rows: readonly R[],
+  read: (ids: string[]) => R[],
+): R[] {
+  const known = new Set(rows.map((r) => r.id));
+  const found: R[] = [];
+  let frontier: readonly R[] = rows;
+  for (let depth = 0; depth < MISSION_ANCESTOR_DEPTH; depth++) {
+    const wanted = [...new Set(frontier.map((r) => r.parent_mission_id).filter((id): id is string => !!id && !known.has(id)))];
+    if (!wanted.length) break;
+    for (const id of wanted) known.add(id);
+    frontier = read(wanted);
+    found.push(...frontier);
+  }
+  return found;
+}
 
 /** The cursor of the page after the one ending on `row`. */
 export function missionListCursor(row: { started_at: number; id: string }): string {
@@ -622,12 +654,13 @@ export function registerRoutes(
       limit: req.query.limit,
       task_id: req.query.task_id,
       before: req.query.before,
+      ancestors: req.query.ancestors,
     });
     if (!query.success) {
       res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: query.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
       return;
     }
-    const { limit, task_id: taskFilter, before } = query.data;
+    const { limit, task_id: taskFilter, before, ancestors: withAncestors } = query.data;
     const projectFilter = typeof req.query.project === 'string' ? req.query.project : null;
     const agentFilter = typeof req.query.agent === 'string' ? req.query.agent : null;
     // A project's list also shows the missions of other projects that wrote into it (TODO #1239).
@@ -663,7 +696,11 @@ export function registerRoutes(
     const rows = hasMore ? fetched.slice(0, limit) : fetched;
     const last = rows[rows.length - 1];
     const nextCursor = hasMore && last ? missionListCursor(last) : null;
-    const projectWrites = projectWritesOf(rows.map((m) => m.id));
+    // Read past the page's filters (project, origin, status, limit) but within
+    // the viewer's scope: a child whose parent fell outside the page would
+    // otherwise be drawn flat by the Missions widget.
+    const ancestorRows = withAncestors ? missingMissionAncestors(rows, (ids) => scope.listMissionRowsByIds(ids)) : [];
+    const projectWrites = projectWritesOf([...rows, ...ancestorRows].map((m) => m.id));
     timing.mark('db');
     // Group pending permission requests by mission so each card can flag
     // "action required" and deep-link to the earliest unresolved request.
@@ -682,7 +719,7 @@ export function registerRoutes(
       if (!c) { try { c = loadConfig(name); } catch { c = {}; } cfgCache.set(name, c); }
       return c;
     };
-    const missions = rows.map((m) => {
+    const shape = (m: (typeof rows)[number]) => {
       const pa = pendingByMission.get(m.id) ?? null;
       const cfg = cfgFor(m.agent_name);
       // Read off the row (mission_stats): per-row lookups here were most of
@@ -754,11 +791,18 @@ export function registerRoutes(
         agent_role_emoji: null,
         model: resultModel ?? missionModel(cfg, m),
       };
-    });
+    };
+    const missions = rows.map(shape);
     // Per-row reads (liveness, pending work, event count, agent config).
     timing.mark('enrich');
-    // Fields next to `missions`: existing clients read only that key.
-    const body = { missions, has_more: hasMore, next_cursor: nextCursor };
+    // Fields next to `missions`: existing clients read only that key. The
+    // ancestors are context, outside the page: no cursor or count covers them.
+    const body = {
+      missions,
+      has_more: hasMore,
+      next_cursor: nextCursor,
+      ...(withAncestors ? { ancestors: ancestorRows.map(shape) } : {}),
+    };
     // A reader confined to its own missions gets no timing: the `db` phase of
     // a `?task_id=` page, even an empty one, would measure work done on rows
     // it cannot see (TIM-0161). One who sees every mission learns nothing new.
