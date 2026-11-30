@@ -8,19 +8,23 @@
  * Its buttons are the daemon's `choices`: Allow (only while an agent can still
  * run it), Paste into a terminal, Dismiss. Pasting records the decision, then
  * types the command without Enter in the terminal of the request's own
- * project. The final state comes back with `command_request_resolved`, a
+ * project. The user runs it themselves, so "I ran it" (offered while pending
+ * and after pasting) reports it done, with the output they may paste: the daemon
+ * hands it to the agent as a message. The final state comes back with `command_request_resolved`, a
  * persisted event: a reload shows the card as it was left.
  */
 
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { Check, ClipboardPaste, Copy, Play, X } from 'lucide-react';
+import { Check, CheckCheck, ClipboardPaste, Copy, Play, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import {
   commandScope,
   fetchCommandRequests,
   freshest,
   pasteIntoTerminal,
+  reportCommandRun,
   resolveCommandRequest,
   type CommandDecision,
   type CommandRequestView,
@@ -53,8 +57,13 @@ export function CommandRequestCard({
   // or buttons narrowed since (Allow is offered only while an agent can run it).
   const [fresh, setFresh] = useState<CommandRequestView | null>(null);
   const [busy, setBusy] = useState(false);
+  // "I ran it": the optional output form, and what was typed in it.
+  const [reporting, setReporting] = useState(false);
+  const [output, setOutput] = useState('');
   const shown = freshest(request, fresh);
   const pending = shown.status === 'pending';
+  // The user runs a pasted command themselves, so this is offered right after pasting too.
+  const canReport = (pending && shown.choices.includes('paste')) || shown.status === 'paste';
 
   const reload = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -107,6 +116,24 @@ export function CommandRequestCard({
       setBusy(false);
     }
   }, [busy, pending, shown, settle, openTerminal]);
+
+  const report = useCallback(async () => {
+    if (busy || !canReport) return;
+    setBusy(true);
+    try {
+      const outcome = await reportCommandRun(shown.id, output);
+      if (outcome.ok) {
+        setFresh(outcome.request ?? { ...shown, status: 'done', resolvedAt: shown.resolvedAt ?? Date.now() });
+        setReporting(false);
+        setOutput('');
+        return;
+      }
+      toast.error(t(`terminal.request.errors.${outcome.error}`));
+      if (outcome.error === 'already_decided' || outcome.error === 'not_offered') void reload();
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, canReport, shown, output, reload]);
 
   const copy = useCallback(async () => {
     if (await copyToClipboard(shown.command)) toast.success(t('terminal.request.copied'));
@@ -182,22 +209,61 @@ export function CommandRequestCard({
                   </Button>
                 );
               })}
-              {shown.choices.includes('paste') && (
+              {canReport && !reporting && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
+                  <CheckCheck className="size-3" />
+                  {t('terminal.request.ran')}
+                </Button>
+              )}
+              {shown.choices.includes('paste') && !reporting && (
                 <span className="text-[11px] text-muted-foreground">{t('terminal.request.hint')}</span>
               )}
             </div>
           ) : (
-            <span
-              className={cn(
-                'flex w-fit items-center gap-1 rounded px-2 py-0.5 text-[11px]',
-                shown.status === 'deny'
-                  ? 'bg-muted text-muted-foreground'
-                  : 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  'flex w-fit items-center gap-1 rounded px-2 py-0.5 text-[11px]',
+                  shown.status === 'deny'
+                    ? 'bg-muted text-muted-foreground'
+                    : 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
+                )}
+              >
+                {shown.status === 'deny' ? <X className="size-3" /> : <Check className="size-3" />}
+                {t(`terminal.request.state.${shown.status}`)}
+              </span>
+              {canReport && !reporting && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
+                  <CheckCheck className="size-3" />
+                  {t('terminal.request.ran')}
+                </Button>
               )}
-            >
-              {shown.status === 'deny' ? <X className="size-3" /> : <Check className="size-3" />}
-              {t(`terminal.request.state.${shown.status}`)}
-            </span>
+            </div>
+          )}
+          {canReport && reporting && (
+            <div className="flex flex-col gap-2" data-report-form>
+              <Textarea
+                value={output}
+                onChange={(e) => setOutput(e.target.value)}
+                disabled={busy}
+                rows={4}
+                maxLength={200_000}
+                placeholder={t('terminal.request.outputPlaceholder')}
+                aria-label={t('terminal.request.outputLabel')}
+                // code-font: pasted terminal output, shown as it will be read.
+                className="min-h-[88px] font-mono text-[12px]"
+              />
+              <span className="text-[11px] text-muted-foreground">{t('terminal.request.outputHint')}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" disabled={busy} onClick={() => void report()} data-action="send-ran" className="h-7 gap-1.5">
+                  <CheckCheck className="size-3" />
+                  {t('terminal.request.ranSend')}
+                </Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(false)} className="h-7 text-muted-foreground">
+                  {t('terminal.request.ranCancel')}
+                </Button>
+              </div>
+            </div>
           )}
         </div>
       </div>
