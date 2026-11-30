@@ -534,6 +534,18 @@ export function getTurnState(
   return a ? { turnActive: a.turnActive, turnSince: a.turnSince } : null;
 }
 
+/**
+ * A one-shot process that already printed its `result` but has not exited yet.
+ * `turn_complete` leaves on that `result`, while the entry stays in `running`
+ * until the close: a message sent meanwhile gets `turn_in_flight`, and a resume
+ * is refused because the process is "still alive". Whoever delivers to the
+ * mission must count it as busy until the close removes it.
+ */
+export function oneShotStillExiting(missionId: string): boolean {
+  const a = running.get(missionId);
+  return !!a && !a.backend.persistentProcess && !a.turnActive;
+}
+
 /** The turn as the clients read it (`turn_active`, `turn_complete`): the live
  *  process, the persisted end of turn (`turnEnded`), and a replay Timon still
  *  owes, which keeps the turn going in both (TODO #666). `mission_wait` and
