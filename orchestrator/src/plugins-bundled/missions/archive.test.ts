@@ -198,3 +198,16 @@ test('the chat\'s default pick skips the person\'s archived missions, not anyone
   assert.equal(await latest({ bearer: TOKEN }), newer, 'the CLI has no archive');
   assert.equal((await call('GET', '/api/missions/latest?agent=pick.agent')).status, 401);
 });
+
+test('the widget\'s search still finds an archived mission, flagged for its archiver only', async () => {
+  const found = randomUUID();
+  dbApi.createMission(found, 'admin.agent', 'searchable', undefined, adminId);
+  await call('POST', `/api/missions/${found}/archive`, { body: {}, cookie: admin });
+  const find = async (opts: { cookie?: string; bearer?: string }) => {
+    const r = await call('GET', `/api/missions/find?q=${found}`, opts);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return (r.json as { results: { mission_id: string; archived: boolean }[] }).results.find((x) => x.mission_id === found);
+  };
+  assert.equal((await find({ cookie: admin }))?.archived, true);
+  assert.equal((await find({ bearer: TOKEN }))?.archived, false, 'the CLI has no archive');
+});

@@ -985,7 +985,11 @@ export function registerRoutes(
       });
       const progress = dbApi.missionSearchProgress();
       // `indexing`: until the backfill is done, no result does not mean none exists.
-      res.json({ q, results: groupMissionResults(idMatches, hits, limit), indexing: !progress.done });
+      // An archived mission still answers a search: the widget badges it (TODO #1228).
+      const archivedFor = archiveOwner(req);
+      const results = groupMissionResults(idMatches, hits, limit)
+        .map((r) => ({ ...r, archived: dbApi.missionArchivedAt(archivedFor, r.mission_id) !== null }));
+      res.json({ q, results, indexing: !progress.done });
     } catch (err) {
       res.status(500).json(apiError('mission_search_failed', 'mission search failed', { detail: (err as Error).message }));
     }
