@@ -3992,7 +3992,11 @@
     "archiveFailed": "Could not archive the mission",
     "restoreFailed": "Could not restore the mission",
     "noArchives": "No archived missions.",
-    "archivesLoading": "Loading the archives…"
+    "archivesLoading": "Loading the archives…",
+    "delete": "Delete",
+    "deleted": "Mission deleted",
+    "deleteFailed": "Could not delete the mission",
+    "deleteRunning": "Stop the mission before deleting it"
   },
   "missionRemoval": {
     "dontShowAgain": "Don't show this message again",
@@ -4002,7 +4006,16 @@
     "keptMemory": "What the agents learned from it stays in their memory.",
     "keptSearch": "Agents still find it when they search past missions.",
     "keptRun": "If it is running, it keeps running.",
-    "archiveAction": "Archive"
+    "archiveAction": "Archive",
+    "deleteTitle": "Delete this mission for good?",
+    "deleteBody": "It will be lost forever: there is no way to bring it back. To only take it out of your list, archive it instead.",
+    "lostConversation": "Its whole conversation and its trace.",
+    "lostSearch": "Agents no longer find it when they search past missions.",
+    "lostFiles": "Its attachments and the files it produced in Timon.",
+    "keptTasks": "Its tasks stay on the board.",
+    "keptChildren": "The missions it launched stay.",
+    "keptLearnings": "What the agents learned from it stays in their memory.",
+    "deleteAction": "Delete"
   },
   "setupChat": {
     "escape": {

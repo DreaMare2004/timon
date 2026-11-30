@@ -93,6 +93,14 @@ Archiving is yours alone: another account that sees the mission keeps it in its 
 
 Through the API, `POST /api/missions/<id>/archive` and `POST /api/missions/<id>/unarchive` archive and restore a mission for the signed-in account. An anonymous request is refused, and so is an agent's or the command line's, which have no archive.
 
+### Deleting a mission for good
+
+To remove a mission for good, stop it first, then right-click it and choose **Delete**. A red warning says the mission will be lost forever, with no way to bring it back, and lists what goes: its whole conversation and trace, its place in the agents' search of past missions, and its attachments and the files it produced in Timon. It also lists what stays: its tasks remain on the board, the missions it launched remain (they simply no longer have a parent), and what the agents learned from it remains in their memory. **Archive**, next to **Delete**, takes it out of your list and keeps everything instead.
+
+**Delete** appears only for a mission that is not running, and only for its owner or a superadmin.
+
+Through the API, `POST /api/missions/<id>/purge`, with an empty JSON body, deletes the mission for the signed-in person. An anonymous request is refused (401); an agent's or the command line's is refused too (403), as is a mission someone else owns unless you are a superadmin; a running mission answers 409. `DELETE /api/missions/<id>` does not delete anything: it stops a running mission.
+
 ## The name of a mission
 
 The lists name a mission by its title, in this order of precedence:
