@@ -4107,11 +4107,13 @@ export function ChatClient({
       ]);
       return;
     }
-    // A mission nobody watches tried to write into another project's folder: refused with no
-    // card, so the thread says it, or the person would never learn it happened.
-    if (meta.type === 'cross_project_write_refused') {
+    // A write into another project's folder settled with no card: refused on a mission nobody
+    // watches, let through in bypassPermissions. The thread says it, or the person would never
+    // learn it happened.
+    if (meta.type === 'cross_project_write_refused' || meta.type === 'cross_project_write_unguarded') {
       const projects = projectsOf(crossProjectTargetsOf((payload as { writes?: unknown }).writes));
       if (projects.length === 0) return;
+      const refused = meta.type === 'cross_project_write_refused';
       setMessages((m) => [
         ...m,
         {
@@ -4119,8 +4121,10 @@ export function ChatClient({
           role: 'notice',
           t: fmtTimeAt(meta.timestamp),
           content: '',
-          notice: i18n('chatSurface.crossProject.refused', { count: projects.length, projects: projects.join(', ') }),
-          noticeTone: 'alert',
+          notice: refused
+            ? i18n('chatSurface.crossProject.refused', { count: projects.length, projects: projects.join(', ') })
+            : i18n('chatSurface.crossProject.unguarded', { count: projects.length, projects: projects.join(', ') }),
+          noticeTone: refused ? 'alert' : 'info',
         },
       ]);
       return;
