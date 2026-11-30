@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { AlertCircle, Check, ChevronDown, Columns2, Copy, ListFilter, Pencil, Search, Square, SquarePen, TerminalSquare, X } from 'lucide-react';
+import { AlertCircle, AppWindow, Check, ChevronDown, Copy, ListFilter, PanelLeft, PanelRight, Pencil, PictureInPicture2, Search, Square, SquarePen, TerminalSquare, X, type LucideIcon } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
 
@@ -23,7 +23,7 @@ import { MissionOriginIcon } from '@/components/mission-origin-icon';
 import { FileContextMenu, type FileMenuItem } from './file-context-menu';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { useIslandBus } from '@/lib/island-bus';
-import { canDragToIsland, chatSplitActions, startChatIslandDrag } from '@/lib/chat-island-drag';
+import { QUICK_OPEN_EDGES, canDragToIsland, chatSplitActions, startChatIslandDrag } from '@/lib/chat-island-drag';
 import { missionDisplayTitle } from '@/lib/mission-title';
 import { shortSessionId } from '@/lib/mission-session-id';
 import { useMe } from '@/hooks/use-me';
@@ -34,6 +34,14 @@ import { NativeViewCover } from '@/lib/native-view-cover';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { missionSearchQuery } from '@/lib/mission-rail-search';
 import { MissionSearchResults, useMissionSearch } from './mission-search-results';
+
+/** Picto of each button of the menu's "Open" row; `center` is the single choice below 768 px. */
+const OPEN_ICONS: Partial<Record<string, LucideIcon>> = {
+  float: PictureInPicture2,
+  right: PanelRight,
+  left: PanelLeft,
+  center: AppWindow,
+};
 
 /** Role of a mission whose agent declares none. */
 const OTHER_ROLE = 'other';
@@ -182,14 +190,32 @@ export function MissionRail({
   const menuMission = menu ? missions.find((m) => m.id === menu.id) : undefined;
   // Absent until the CLI has reported its session (or from an older daemon).
   const menuSessionId = menuMission?.session_id ?? null;
-  const menuItems: FileMenuItem[] = menuMission
+  // The menu reads in sections, with no line between them (AGENTS.md rule 7):
+  // open, edit (Fork joins Rename), copy, end of life (Archive and Delete
+  // join Stop, last, where a slip of the pointer reaches them least).
+  const openActions = menuMission ? chatSplitActions(bus, menuMission.agent_name ?? agentId, menuMission.id, undefined, QUICK_OPEN_EDGES) : [];
+  const openSection: FileMenuItem[] = openActions.length > 0
+    ? [{
+        key: 'open',
+        label: i18n('missionRail.open'),
+        icon: <span aria-hidden className="size-3.5 shrink-0" />,
+        onSelect: () => {},
+        actions: openActions.map((a) => {
+          const Icon = OPEN_ICONS[a.edge] ?? AppWindow;
+          return { key: a.key, label: a.label, icon: <Icon className="size-3.5" />, onSelect: a.onSelect };
+        }),
+      }]
+    : [];
+  const editSection: FileMenuItem[] = menuMission
+    ? [{
+        key: 'rename',
+        label: i18n('chatPage.renameMission'),
+        icon: <Pencil className="size-3.5" />,
+        onSelect: () => setRenaming({ id: menuMission.id, value: titleOf(menuMission) }),
+      }]
+    : [];
+  const copySection: FileMenuItem[] = menuMission
     ? [
-        {
-          key: 'rename',
-          label: i18n('chatPage.renameMission'),
-          icon: <Pencil className="size-3.5" />,
-          onSelect: () => setRenaming({ id: menuMission.id, value: titleOf(menuMission) }),
-        },
         {
           key: 'copy-id',
           label: i18n('chatPage.copyMissionId'),
@@ -206,19 +232,18 @@ export function MissionRail({
               onSelect: () => { void navigator.clipboard?.writeText(menuSessionId).then(() => toast.success(menuSessionId), () => {}); },
             }]
           : []),
-        ...chatSplitActions(bus, menuMission.agent_name ?? agentId, menuMission.id)
-          .map((a) => ({ ...a, icon: <Columns2 className="size-3.5" /> })),
-        ...(onKill && menuMission.running
-          ? [{
-              key: 'stop',
-              label: i18n('chatPage.stopMission'),
-              icon: <Square className="size-3.5 fill-current" />,
-              danger: true,
-              onSelect: () => confirmKill(menuMission.id),
-            }]
-          : []),
       ]
     : [];
+  const endSection: FileMenuItem[] = menuMission && onKill && menuMission.running
+    ? [{
+        key: 'stop',
+        label: i18n('chatPage.stopMission'),
+        icon: <Square className="size-3.5 fill-current" />,
+        danger: true,
+        onSelect: () => confirmKill(menuMission.id),
+      }]
+    : [];
+  const menuItems: FileMenuItem[] = menuMission ? [...openSection, ...editSection, ...copySection, ...endSection] : [];
 
   /** One row of the rail. A group head gets its fold toggle and pulses while
    *  one of its children works. Unfolded children sit on a tinted island
@@ -495,7 +520,7 @@ export function MissionRail({
         }}
       />
       {menu && menuItems.length > 0 && (
-        <FileContextMenu x={menu.x} y={menu.y} label={i18n('chatPage.renameMission')} items={menuItems} onClose={() => setMenu(null)} />
+        <FileContextMenu x={menu.x} y={menu.y} label={menuMission ? titleOf(menuMission) : ''} items={menuItems} onClose={() => setMenu(null)} />
       )}
       <div className="flex-1 overflow-auto px-1.5 py-1.5">
         {search.phase !== 'idle' ? (
