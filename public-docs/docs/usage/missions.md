@@ -51,6 +51,7 @@ Many missions are not conversations you started: Kanban tasks, routines and trig
 
 The top of the list says what it shows, such as **All · 300** or **coder · 12**. The funnel button next to it opens the filter menu, and wears a dot when a choice differs from the default:
 
+- **Show** switches between **Current missions** and **Archives**, the missions you archived (see [Archiving a mission](#archiving-a-mission)).
 - **Role** keeps the missions of one role, with the number of each. A mission whose agent has no role is under **other**.
 - **Automated missions** shows the missions you did not start yourself (on by default).
 - **Group by orchestrator** puts each mission under the highest mission of the list that launched it, directly or not: a task, its review, its merge and what they spawned all sit under the orchestrator, on a lightly tinted panel joined to it by a thin line. The orchestrator shows how many missions it holds; click that number to fold or unfold them. Groups start folded, except the one holding the mission you have open. A mission whose launcher is not in the list stays on its own. With **Automated missions** off, the missions inside a group stay visible. With a **Role** chosen, an orchestrator of another role stays above its missions of that role to show where they come from: it is dimmed and not counted in the total.
@@ -65,7 +66,17 @@ These choices are remembered for your account, except the role, which applies to
 
 `GET /api/missions` returns the newest missions first, 100 by default. `limit` takes 1 to 1000; a value outside that range, or not a whole number, is refused with a 400 instead of being cut down. Next to `missions`, the response carries `has_more` and `next_cursor`: while `has_more` is `true`, pass `next_cursor` back as `before` to read the next page, until `next_cursor` is `null`. The pages follow each other without a mission twice or a mission skipped.
 
+`archived` says what to do with the missions you archived: `hide` (the default) leaves them out, `only` returns them alone, `include` returns both, each mission carrying `archived: true` or `false`. It applies to a signed-in person only: an agent or the `timon` command line has no archive and always reads every mission.
+
 `task_id` keeps the missions of one Kanban task, for example `GET /api/missions?task_id=<task id>`, and combines with `agent`, `project`, `status`, `origin` and `before`. Like every filter, it only returns the missions your account can see.
+
+### Archiving a mission
+
+To take a mission out of your list without stopping or deleting it, right-click it and choose **Archive**. A dialog says what it does first: the mission leaves your list, but its conversation stays in the database, what the agents learned from it stays in their memory, agents still find it when they search past missions, and if it is running, it keeps running. Tick **Don't show this message again** to archive directly the next times; **Show closed cards again**, in the **…** menu of **Settings › System › Updates**, brings the message back.
+
+Archiving is yours alone: another account that sees the mission keeps it in its list. A chat opened on an agent no longer lands on a mission you archived. To find one again, choose **Archives** under **Show** in the filter menu: you can open it from there, and **Restore** in its right-click menu puts it back in your list.
+
+Through the API, `POST /api/missions/<id>/archive` and `POST /api/missions/<id>/unarchive` archive and restore a mission for the signed-in account. An anonymous request is refused, and so is an agent's or the command line's, which have no archive.
 
 ## The name of a mission
 
