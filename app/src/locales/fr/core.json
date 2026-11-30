@@ -3971,6 +3971,7 @@
     "groupByOrchestrator": "Grouper par orchestrateur",
     "expandSubagents": "Déplier les sous-agents",
     "avatar": "Avatar",
+    "open": "Ouvrir",
     "newMission": "Nouvelle mission",
     "working": "Au travail",
     "expandGroup": "Afficher {count, plural, one {sa mission} other {ses # missions}}",
