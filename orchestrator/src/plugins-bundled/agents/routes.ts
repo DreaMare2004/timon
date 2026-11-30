@@ -31,7 +31,8 @@ import { defaultExcludedMcpIds, deleteMcp, getMcp, listMcp, mcpOAuthClient, miss
 import { buildAuthorizeUrl, discoverOAuth, dynamicRegister, exchangeCode, OAUTH_CALLBACK_PATH, OAuthExchangeError, oauthErrorCode, oauthRedirectUri, oauthReturnPath, oauthState, pkcePair, putPending, settleState, takePending, usedState, type OAuthReturn } from '../../oauth.js';
 import { apiPort } from '../../api-url.js';
 import { agentDir, skillFile } from '../../paths.js';
-import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps, storedComputerUseApps, type AgentConfig as StoredAgentConfig } from '../../agent-config.js';
+import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseMachineRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps, storedComputerUseApps, storedComputerUseMachine, type AgentConfig as StoredAgentConfig } from '../../agent-config.js';
+import { computerMachineOwnerRefusal } from '../computer-use/hosts.js';
 import { normalizeAgentName } from '../../agent-name.js';
 import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
@@ -449,6 +450,10 @@ function computerFieldsRefusal(config: Record<string, unknown>): string | null {
   }
   if ('computer_use_excluded_apps' in config && config.computer_use_excluded_apps !== undefined) {
     const refusal = computerUseExcludedAppsRefusal(config.computer_use_excluded_apps);
+    if (refusal) return refusal;
+  }
+  if ('computer_use_machine' in config && config.computer_use_machine !== undefined) {
+    const refusal = computerUseMachineRefusal(config.computer_use_machine);
     if (refusal) return refusal;
   }
   return null;
@@ -1152,6 +1157,12 @@ export function registerRoutes(app: express.IRouter): void {
       //   - the caller didn't explicitly send excluded_mcp_servers
       //     (otherwise we override their explicit choice).
       const isFreshCreation = !existsSync(agentDir(body.name));
+      // An agent saved with a target computer: it must be the caller's own (unchanged targets are left alone).
+      const wantedMachine = storedComputerUseMachine({ computer_use_machine: (body.config as { computer_use_machine?: string | null } | undefined)?.computer_use_machine });
+      if (wantedMachine && wantedMachine !== (existing ? storedComputerUseMachine(existing) : null)) {
+        const owned = computerMachineOwnerRefusal(req.auth, wantedMachine);
+        if (owned) { res.status(403).json(apiError('computer_machine_not_yours', owned.message)); return; }
+      }
       const cfg = { ...(body.config ?? {}) } as import('../../agent.js').AgentConfig;
       if (isFreshCreation && !('excluded_mcp_servers' in (body.config ?? {}))) {
         cfg.excluded_mcp_servers = defaultExcludedMcpIds();
@@ -1350,7 +1361,7 @@ export function registerRoutes(app: express.IRouter): void {
         'allowed_tools', 'disallowed_tools',
         'skills', 'mcp_servers', 'excluded_mcp_servers', 'project',
         'emoji', 'color', 'icon_url', 'look', 'avatar',
-        'role', 'directives', 'global_context', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode',
+        'role', 'directives', 'global_context', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
         'computer_use_all_apps', 'computer_use_excluded_apps',
         'team', 'reports_to', 'memory_scope', 'reasoningEffort',
       ];
@@ -1362,6 +1373,12 @@ export function registerRoutes(app: express.IRouter): void {
       // dropped here, so the scope never changed.
       const computerShape = computerFieldsRefusal(patch);
       if (computerShape) { res.status(400).json(apiError('agent_update_refused', computerShape, { detail: computerShape })); return; }
+      if ('computer_use_machine' in patch) {
+        const target = storedComputerUseMachine({ computer_use_machine: patch.computer_use_machine as string | null });
+        const unchanged = target !== null && target === (() => { try { return storedComputerUseMachine(loadConfig(req.params.name)); } catch { return null; } })();
+        const owned = target && !unchanged ? computerMachineOwnerRefusal(req.auth, target) : null;
+        if (owned) { res.status(403).json(apiError('computer_machine_not_yours', owned.message)); return; }
+      }
       if ('memory_scope' in patch && !['NONE', 'SESSION', 'AGENT', 'GLOBAL'].includes(patch.memory_scope as string)) {
         res.status(400).json(apiError('memory_scope_invalid', 'memory_scope must be NONE, SESSION, AGENT or GLOBAL'));
         return;
@@ -1432,7 +1449,7 @@ export function registerRoutes(app: express.IRouter): void {
       const respawnTriggers = [
         'skills', 'mcp_servers', 'excluded_mcp_servers',
         'allowed_tools', 'disallowed_tools', 'model', 'permission_mode',
-        'role', 'directives', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode',
+        'role', 'directives', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
         'computer_use_all_apps', 'computer_use_excluded_apps', 'memory_scope', 'reasoningEffort',
       ] as const;
       const needsRespawn = respawnTriggers.some((k) => k in patch);
