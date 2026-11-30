@@ -6,6 +6,7 @@
 //   out-dir  where the screenshots (S-*.png) go, outside the repository (optional)
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only). Never point it at a personal profile.
 import { spawn } from "node:child_process";
+import { englishExtension, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -18,7 +19,7 @@ if (!bin) {
 }
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const extension = resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 const step = (msg) => console.log(`ok: ${msg}`);
@@ -107,7 +108,7 @@ const daemon = createServer((req, res) => {
     }
     if (path === "/me") return json({ user: { name: "E2E" }, appearance: { scheme: "light", theme: "timon" } });
     if (path === "/projects") return json({ projects: [] });
-    if (path === "/agents") return json({ agents: [{ name: "ada" }, { name: "bob" }] });
+    if (path === "/agents") return json({ agents: [{ name: "Ada" }, { name: "Bob" }] });
     if (path === "/control") return json({ missions: [], tasks: [], notifications: [] });
     if (path === "/pending") return json({ cards: [] });
     json({});
@@ -135,10 +136,7 @@ const textOf = (r) => (r.data?.content ?? []).map((c) => c.text ?? `[${c.type}]`
 // A page with a button that changes its own title, a text field and a password field.
 const page = createServer((req, res) => {
   res.setHeader("content-type", "text/html; charset=utf-8");
-  res.end(`<!doctype html><title>Fixture ${req.url}</title><h1>Hello agent</h1>
-<button id=b onclick="document.title='clicked'">Press me</button>
-<input id=u aria-label="Your name"><input id=p type=password aria-label="Secret">
-<script>document.getElementById('u').addEventListener('input',e=>document.body.dataset.typed=e.target.value)</script>`);
+  res.end(pages.waitlist().replace("<title>Join the waitlist · Stride</title>", `<title>Join the waitlist · Stride ${req.url}</title>`));
 });
 await new Promise((r) => page.listen(0, "127.0.0.1", r));
 cleanups.push(async () => page.close());
@@ -149,7 +147,7 @@ cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRet
 const port = 9222 + Math.floor(Math.random() * 500);
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
-  `--disable-extensions-except=${extension}`, "--no-first-run", "--no-default-browser-check", "--headless=new",
+  `--disable-extensions-except=${extension}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
   ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
@@ -161,6 +159,7 @@ try {
   const worker = await until("the service worker", async () => (await targets()).find((t) => t.type === "service_worker" && t.url.endsWith("/src/background.js")));
   const extId = new URL(worker.url).host;
   const sw = await attach(worker.webSocketDebuggerUrl);
+  await until("the worker's extension context", async () => (await sw.eval("typeof chrome")) === "object" && (await sw.eval("typeof chrome.storage")) === "object");
 
   // Pair by writing the connection (the pairing flow itself has its own e2e), settings left at their defaults.
   await sw.eval(`chrome.storage.local.set({ 'timon.connection': { baseUrl: ${JSON.stringify(base)}, token: ${JSON.stringify(TOKEN)} } })`);
@@ -175,7 +174,7 @@ try {
 
   // 1. off by default
   await until("a presence", () => presences.length > 0, 60_000);
-  let r = await command("ada", "tabs_create", { url: `${site}/a` });
+  let r = await command("Ada", "tabs_create", { url: `${site}/a` });
   check(!r.ok && /switched off/.test(r.error), `the mode must be off by default: ${JSON.stringify(r)}`);
   const windowsBefore = (await targets()).filter((t) => t.type === "page").length;
   check(windowsBefore === 1, "a window was opened while the mode was off");
@@ -187,73 +186,80 @@ try {
   step("presence tells the daemon the mode is on, with the profile name and account");
 
   // 3. one window and one tab group per agent
-  r = await command("ada", "tabs_create", { url: `${site}/a` });
+  r = await command("Ada", "tabs_create", { url: `${site}/a` });
   check(r.ok, `tabs_create: ${JSON.stringify(r)}`);
-  r = await command("bob", "tabs_create", { url: `${site}/b` });
-  check(r.ok, `tabs_create bob: ${JSON.stringify(r)}`);
+  r = await command("Bob", "tabs_create", { url: `${site}/b` });
+  check(r.ok, `tabs_create Bob: ${JSON.stringify(r)}`);
   const state = await sw.eval(`(async () => {
     const groups = await chrome.tabGroups.query({});
     const wins = await chrome.windows.getAll({ populate: true });
     return { groups: groups.map((g) => g.title).sort(), windows: wins.length };
   })()`);
-  check(JSON.stringify(state.groups) === JSON.stringify(["Timon · ada", "Timon · bob"]), `tab groups: ${JSON.stringify(state)}`);
+  check(JSON.stringify(state.groups) === JSON.stringify(["Timon · Ada", "Timon · Bob"]), `tab groups: ${JSON.stringify(state)}`);
   check(state.windows >= 3, `each agent has its own window: ${JSON.stringify(state)}`);
   step(`one window and one tab group per agent: ${state.groups.join(", ")}`);
 
   // 4. the agents never see each other's tabs
-  const adaTabs = textOf(await command("ada", "tabs_context"));
-  check(adaTabs.includes(`${site}/a`) && !adaTabs.includes(`${site}/b`), `ada sees: ${adaTabs}`);
-  const bobTabId = Number(textOf(await command("bob", "tabs_context")).match(/tabId=(\d+)/)[1]);
-  r = await command("ada", "get_page_text", { tabId: bobTabId });
-  check(!r.ok && /does not belong to ada/.test(r.error), `ada reached bob's tab: ${JSON.stringify(r)}`);
+  const adaTabs = textOf(await command("Ada", "tabs_context"));
+  check(adaTabs.includes(`${site}/a`) && !adaTabs.includes(`${site}/b`), `Ada sees: ${adaTabs}`);
+  const bobTabId = Number(textOf(await command("Bob", "tabs_context")).match(/tabId=(\d+)/)[1]);
+  r = await command("Ada", "get_page_text", { tabId: bobTabId });
+  check(!r.ok && /does not belong to Ada/.test(r.error), `Ada reached Bob's tab: ${JSON.stringify(r)}`);
   step("an agent cannot read or touch another agent's tab");
 
   // 5. read the page, find, real click through chrome.debugger
-  r = await command("ada", "get_page_text");
-  check(r.ok && /Hello agent/.test(textOf(r)), `get_page_text: ${textOf(r)}`);
-  r = await command("ada", "find", { query: "Press me" });
+  r = await command("Ada", "get_page_text");
+  check(r.ok && /waitlist/.test(textOf(r)), `get_page_text: ${textOf(r)}`);
+  r = await command("Ada", "find", { query: "Join the waitlist" });
   const ref = textOf(r).match(/\[(ref_\d+)\]/)?.[1];
   check(ref, `find gave no ref: ${textOf(r)}`);
-  r = await command("ada", "computer", { action: "left_click", ref });
+  r = await command("Ada", "computer", { action: "left_click", ref });
   check(r.ok, `click: ${JSON.stringify(r)}`);
-  r = await command("ada", "tabs_context");
+  r = await command("Ada", "tabs_context");
   check(/clicked/.test(textOf(r)), `the real click did not reach the page: ${textOf(r)}`);
   step("find returned a ref, and a real click (chrome.debugger) changed the page");
 
   // 6. typing: a text field takes it, a password field never does
-  r = await command("ada", "find", { query: "Your name" });
+  r = await command("Ada", "find", { query: "Your name" });
   const field = textOf(r).match(/\[(ref_\d+)\]/)[1];
-  await command("ada", "computer", { action: "left_click", ref: field });
-  r = await command("ada", "computer", { action: "type", text: "Ada" });
+  await command("Ada", "computer", { action: "left_click", ref: field });
+  r = await command("Ada", "computer", { action: "type", text: "Ada" });
   check(r.ok, `type in a text field: ${JSON.stringify(r)}`);
-  r = await command("ada", "find", { query: "Secret" });
+  r = await command("Ada", "find", { query: "Secret" });
   const secret = textOf(r).match(/\[(ref_\d+)\]/)[1];
-  r = await command("ada", "form_input", { ref: secret, value: "hunter2" });
+  r = await command("Ada", "form_input", { ref: secret, value: "hunter2" });
   check(!r.ok && /Password fields are off limits/.test(r.error), `form_input in a password field: ${JSON.stringify(r)}`);
-  await command("ada", "computer", { action: "left_click", ref: secret });
-  r = await command("ada", "computer", { action: "type", text: "hunter2" });
+  await command("Ada", "computer", { action: "left_click", ref: secret });
+  r = await command("Ada", "computer", { action: "type", text: "hunter2" });
   check(!r.ok && /Password fields are off limits/.test(r.error), `type in a password field: ${JSON.stringify(r)}`);
-  r = await command("ada", "computer", { action: "key", text: "h" });
+  r = await command("Ada", "computer", { action: "key", text: "h" });
   check(!r.ok && /Password fields are off limits/.test(r.error), `key in a password field: ${JSON.stringify(r)}`);
   step("typing works in a text field and is refused in a password field (text, key and form_input)");
 
+  if (PRESENT_DIR) {
+    const tab = (await targets()).find((t) => t.type === "page" && t.url === `${site}/a`);
+    const win = await attach(tab.webSocketDebuggerUrl);
+    const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab: async (u) => (await fetch(`${cdp}/json/new?${encodeURIComponent(u)}`, { method: "PUT" })).json() });
+    await snap({ name: "agent-window", panel: win, page: win, title: "Join the waitlist · Stride", url: "stride.example/waitlist", renderer, withoutPanel: true, group: "Timon · Ada" });
+    await renderer.close();
+  }
   // 7. screenshot
-  r = await command("ada", "computer", { action: "screenshot" });
+  r = await command("Ada", "computer", { action: "screenshot" });
   check(r.ok && r.data.content.some((c) => c.type === "image" && c.data.length > 1000), "no screenshot image");
   step("screenshot returned an image");
 
   // 8. javascript_exec: its own switch, isolated world
-  r = await command("ada", "javascript_exec", { code: "document.title" });
+  r = await command("Ada", "javascript_exec", { code: "document.title" });
   check(!r.ok && /switched off/.test(r.error), `javascript_exec must be off by default: ${JSON.stringify(r)}`);
   await sw.eval("chrome.storage.local.set({ 'timon.agents.javascript': true })");
   await until("the javascript switch in presence", () => presences.at(-1)?.javascript === true);
-  r = await command("ada", "javascript_exec", { code: "document.querySelectorAll('button').length + (typeof window.pageGlobal)" });
+  r = await command("Ada", "javascript_exec", { code: "document.querySelectorAll('button').length + (typeof window.pageGlobal)" });
   check(r.ok, `javascript_exec: ${JSON.stringify(r)}`);
   step(`javascript_exec refused by default, then works once switched on: ${textOf(r).replaceAll("\n", " ")}`);
 
   // 9. blocked sites, subdomains included
   await sw.eval("chrome.storage.local.set({ 'timon.agents.blocked': { 'localhost': { agent: 'user', at: 'x' } } })");
-  r = await command("ada", "tabs_create", { url: "http://sub.localhost:1/" });
+  r = await command("Ada", "tabs_create", { url: "http://sub.localhost:1/" });
   check(!r.ok && /blocked sub\.localhost/.test(r.error), `a subdomain of a blocked site: ${JSON.stringify(r)}`);
   await sw.eval("chrome.storage.local.set({ 'timon.agents.blocked': {} })");
   step("a blocked site refuses its subdomains");
@@ -261,7 +267,7 @@ try {
   // 10. ask before each new site: the window, and the 3 answers
   await sw.eval("chrome.storage.local.set({ 'timon.agents.ask': true })");
   await until("ask in presence", async () => true);
-  const asking = command("ada", "tabs_create", { url: "http://localhost:" + page.address().port + "/ask" });
+  const asking = command("Ada", "tabs_create", { url: "http://localhost:" + page.address().port + "/ask" });
   const approve = await until("the approval window", async () => (await targets()).find((t) => t.url.includes("/src/agents/approve.html")));
   const dlg = await attach(approve.webSocketDebuggerUrl);
   await until("approval buttons", () => dlg.eval("!!document.getElementById('always')?.textContent"));
@@ -279,23 +285,23 @@ try {
   const panel = await attach(panelTarget.webSocketDebuggerUrl);
   await until("the panel", () => panel.eval("!!document.querySelector('#app')?.children.length"));
   await panel.eval(`(async () => { const { go } = await import('./views/router.js'); go('control'); })()`).catch(() => {});
-  await until("the control room's running agents", () => panel.eval("document.body.innerText.includes('ada')"), 20_000).catch(() => {});
+  await until("the control room's running agents", () => panel.eval("document.body.innerText.includes('Ada')"), 20_000).catch(() => {});
   if (out) await panel.shot(join(out, "S-control.png"));
   const listed = await panel.eval("document.body.innerText");
-  check(/ada/.test(listed) && /bob/.test(listed), `the control room does not list the running agents: ${listed.slice(0, 300)}`);
+  check(/Ada/.test(listed) && /Bob/.test(listed), `the control room does not list the running agents: ${listed.slice(0, 300)}`);
   step("the control room lists the autonomous agents that are working");
   await panel.eval(`(async () => { const { go } = await import('./views/router.js'); go('settings'); })()`).catch(() => {});
   await until("the settings section", () => panel.eval("!!document.getElementById('agents-settings')"));
   if (out) { await panel.eval("document.getElementById('agents-settings').scrollIntoView()"); await panel.shot(join(out, "S-settings.png"), 380, 900); }
   step("the settings section shows");
-  r = await panel.eval("chrome.runtime.sendMessage({ type: 'agents-stop', agent: 'bob' })");
-  await until("bob's window to close", async () => !textOf(await command("bob", "tabs_context")).includes("tabId="));
-  check((await sw.eval("chrome.tabGroups.query({}).then((g) => g.map((x) => x.title).sort())")).join() === "Timon · ada", "stopping bob must leave ada alone");
+  r = await panel.eval("chrome.runtime.sendMessage({ type: 'agents-stop', agent: 'Bob' })");
+  await until("Bob's window to close", async () => !textOf(await command("Bob", "tabs_context")).includes("tabId="));
+  check((await sw.eval("chrome.tabGroups.query({}).then((g) => g.map((x) => x.title).sort())")).join() === "Timon · Ada", "stopping Bob must leave Ada alone");
   step("stop closes one agent's window and leaves the others");
 
   // 12. pause refuses, resume lets through
   await sw.eval("chrome.storage.local.set({ 'timon.agents.paused': true })");
-  r = await command("ada", "tabs_context");
+  r = await command("Ada", "tabs_context");
   check(!r.ok && /paused/.test(r.error), `pause: ${JSON.stringify(r)}`);
   await sw.eval("chrome.storage.local.set({ 'timon.agents.paused': false })");
   step("pause refuses with an error, resuming lets agents through");

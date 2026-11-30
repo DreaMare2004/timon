@@ -5,7 +5,8 @@
  *   node scripts/check-locales.mjs
  *
  * Errors, in every language — what would show a broken string on screen:
- * invalid JSON, a broken `meta.json` or a folder not named by its canonical
+ * invalid JSON, a key declared twice in the same object (`JSON.parse` keeps
+ * the last one silently, so the first is a dead copy that drifts), a broken `meta.json` or a folder not named by its canonical
  * tag, a message that is not a string, a message that does not parse as ICU
  * MessageFormat, a message whose arguments differ from the English one, a
  * plural option the language does not have (`few` in English).
@@ -56,6 +57,67 @@ export function parseMessage(message, tag) {
   return walk(new IntlMessageFormat(message, tag, undefined, { ignoreTag: true }).getAst());
 }
 
+/**
+ * The keys a JSON text declares twice in the same object, as dotted paths
+ * (`a.b`, an array index counts as a segment). `JSON.parse` keeps the last
+ * value without a word, so the text itself is scanned. Expects valid JSON:
+ * call it once `JSON.parse` has accepted the text.
+ */
+export function duplicateKeys(text) {
+  const duplicates = [];
+  // One frame per open object or array: its path, the keys seen so far, and
+  // the key (or index) the next value belongs to.
+  const stack = [];
+  let pending = null;
+  const childPath = () => {
+    const frame = stack[stack.length - 1];
+    if (!frame) return [];
+    const segment = frame.keys ? pending : String(frame.index);
+    return [...frame.path, segment];
+  };
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index];
+    if (char === '"') {
+      let end = index + 1;
+      while (text[end] !== '"') end += text[end] === '\\' ? 2 : 1;
+      const value = JSON.parse(text.slice(index, end + 1));
+      const frame = stack[stack.length - 1];
+      // A string is a key when it stands where a key is expected: in an
+      // object, with no key pending.
+      if (frame?.keys && pending === null) {
+        if (frame.keys.has(value)) duplicates.push([...frame.path, value].join('.'));
+        frame.keys.add(value);
+        pending = value;
+      } else {
+        pending = null;
+      }
+      index = end + 1;
+      continue;
+    }
+    if (char === '{' || char === '[') {
+      stack.push({ path: childPath(), keys: char === '{' ? new Set() : null, index: 0 });
+      pending = null;
+    } else if (char === '}' || char === ']') {
+      stack.pop();
+      pending = null;
+    } else if (char === ',') {
+      const frame = stack[stack.length - 1];
+      if (frame && !frame.keys) frame.index += 1;
+      pending = null;
+    }
+    index += 1;
+  }
+  return duplicates;
+}
+
+/** Parses a locale file; a key declared twice is reported, the parsed value is kept. */
+function parseLocaleFile(text, label, errors) {
+  const value = JSON.parse(text);
+  for (const key of duplicateKeys(text)) errors.push(`${label}: duplicate key "${key}", the first one is silently dropped`);
+  return value;
+}
+
 function show(names) {
   return names.size === 0 ? 'none' : [...names].sort().join(', ');
 }
@@ -68,7 +130,7 @@ function readNamespaces(dir, errors, tag) {
   const dictionaries = [];
   for (const name of namespaceFiles(dir)) {
     try {
-      dictionaries.push(JSON.parse(readFileSync(join(dir, name), 'utf8')));
+      dictionaries.push(parseLocaleFile(readFileSync(join(dir, name), 'utf8'), `${tag}/${name}`, errors));
     } catch (error) {
       errors.push(`${tag}/${name}: invalid JSON — ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -104,7 +166,7 @@ function readShellMessages(dir, errors, tag) {
   const file = join(dir, SHELL_FILE);
   if (!existsSync(file)) return null;
   try {
-    return JSON.parse(readFileSync(file, 'utf8'));
+    return parseLocaleFile(readFileSync(file, 'utf8'), `${tag}/${SHELL_FILE}`, errors);
   } catch (error) {
     errors.push(`${tag}/${SHELL_FILE}: invalid JSON — ${error instanceof Error ? error.message : String(error)}`);
     return null;

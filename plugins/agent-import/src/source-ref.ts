@@ -9,6 +9,7 @@
  * `timon:<instance>:<lower-case name>`; an agent name never holds a `:`, so the
  * two never meet. A re-import accepts both: the old form is an alias of the new.
  */
+import { createHash } from 'node:crypto';
 
 /** The application an export says it comes from: the key of a re-import on the other side. */
 export const EXPORT_SOURCE_APP = 'timon';
@@ -26,6 +27,17 @@ export function legacySourceRef(instance: string, name: string): string {
 export function exportSourceRef(instance: string, agent: { id?: unknown; name: string }): string {
   if (typeof agent.id === 'string' && STABLE_ID_RE.test(agent.id)) return `timon:${instance}:id:${agent.id}`;
   return legacySourceRef(instance, agent.name);
+}
+
+/**
+ * The `sourceRef` of an agent in a team pack: `pack:<pack id>:<hash>`. A pack
+ * is shared, so it carries neither this Timon's instance id nor the agent's
+ * id; the hash of both, with the pack id, keeps a new version of the pack
+ * updating the same agents (a rename included) and links no two packs.
+ */
+export function packSourceRef(packId: string, instance: string, agent: { id?: unknown; name: string }): string {
+  const hash = createHash('sha256').update(JSON.stringify([packId, exportSourceRef(instance, agent)])).digest('hex').slice(0, 32);
+  return `pack:${packId}:${hash}`;
 }
 
 /**

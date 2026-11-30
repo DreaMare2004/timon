@@ -6,6 +6,7 @@
 // Usage:  CHROMIUM_BIN=/path/to/chromium node extensions/chrome/e2e/fill-form.mjs [capture-dir]
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only).
 import { spawn } from "node:child_process";
+import { englishExtension, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -18,7 +19,7 @@ if (!bin) {
 }
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const extension = resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 async function until(what, fn, ms = 15_000) {
@@ -109,26 +110,14 @@ const FIXTURE = `(() => {
   };
 })();`;
 
-const FORM_PAGE = `<!doctype html><meta charset="utf-8"><title>Sign up</title>
-<form id="f" action="/submit" method="post" style="font:14px sans-serif;display:grid;gap:8px;max-width:420px;padding:16px">
-  <label>Company <input name="company" required></label>
-  <label>Email <input name="email" type="email"></label>
-  <label>Phone <input name="phone" type="tel" value="+33 1 23 45 67 89"></label>
-  <label>Country <select name="country"><option value="">Choose</option><option value="fr">France</option><option value="de">Germany</option></select></label>
-  <fieldset><legend>Plan</legend><label><input type="radio" name="plan" value="free"> Free</label><label><input type="radio" name="plan" value="pro"> Pro</label></fieldset>
-  <label><input type="checkbox" name="newsletter"> Newsletter</label>
-  <label>About <textarea name="about"></textarea></label>
-  <label>Password <input name="pw" type="password" value="hunter2"></label>
-  <label>Card number <input name="card" autocomplete="cc-number"></label>
-  <button type="submit">Send</button>
-</form>`;
+const FORM_PAGE = pages.form();
 
 const profile = mkdtempSync(join(tmpdir(), "timon-chrome-fill-"));
 cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 const port = 9722 + Math.floor(Math.random() * 400);
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
-  `--disable-extensions-except=${extension}`, "--no-first-run", "--no-default-browser-check", "--headless=new",
+  `--disable-extensions-except=${extension}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
   ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
@@ -165,7 +154,7 @@ try {
   const pageCdp = await attach(page.webSocketDebuggerUrl);
   await pageCdp.send("Page.enable");
   await pageCdp.send("Emulation.setDeviceMetricsOverride", { width: 560, height: 720, deviceScaleFactor: 2, mobile: false });
-  await until("the page", async () => (await targets()).some((t) => t.id === page.id && t.title === "Sign up"));
+  await until("the page", async () => (await targets()).some((t) => t.id === page.id && t.title === "Request a demo · Northwind Robotics"));
   await panel.send("Page.bringToFront");
   await pageCdp.send("Page.bringToFront");
   // The button appears once the panel sees a form in the active tab (the finished load of the tab re-checks it).
@@ -195,6 +184,11 @@ try {
   assert((await pageCdp.eval("getComputedStyle(document.querySelector('[name=company]')).outlineStyle")) === "solid", "the filled field is highlighted in the page");
   assert((await panel.eval("document.querySelectorAll('.fill-row:not(.rejected)').length")) >= 5, "the card lists the proposed values");
   assert(submissions === 0, "nothing was submitted");
+  if (PRESENT_DIR) {
+    const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab });
+    await snap({ name: "fill", panel, page: pageCdp, title: "Request a demo · Northwind Robotics", url: "northwind.example/demo", renderer });
+    await renderer.close();
+  }
   await shot(panel, "N-fill-review-panel.png");
   await shot(pageCdp, "N-fill-review-page.png");
 

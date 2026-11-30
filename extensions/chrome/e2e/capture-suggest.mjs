@@ -5,6 +5,7 @@
 // Usage:  CHROMIUM_BIN=/path/to/chromium node extensions/chrome/e2e/capture-suggest.mjs <out-dir> [width]
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only).
 import { spawn } from "node:child_process";
+import { englishExtension } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -16,7 +17,7 @@ const out = process.argv[2];
 if (!out) throw new Error("usage: capture-suggest.mjs <out-dir> [width]");
 const width = Number(process.argv[3] ?? 380);
 mkdirSync(out, { recursive: true });
-const extension = resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 async function until(what, fn, ms = 15_000) {

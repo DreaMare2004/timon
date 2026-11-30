@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { leafKeys, lookup, readLocaleDictionary, DEFAULT_PATHS } from '../../scripts/build-locales.mjs';
-import { checkLocales } from '../../scripts/check-locales.mjs';
+import { checkLocales, duplicateKeys } from '../../scripts/check-locales.mjs';
 import { translate } from './i18n-core';
 
 test('every message of every language parses as ICU and names the arguments of English', () => {
@@ -114,4 +114,25 @@ test('invalid JSON and a broken folder are errors whatever the language', () => 
   assert.match(checkLocales({ sourceDir: root }).errors.join('\n'), /de\/core\.json: invalid JSON/);
   write(root, 'DE-at/meta.json', { name: 'x' });
   assert.match(checkLocales({ sourceDir: root }).errors.join('\n'), /canonical BCP 47 tag \(de-AT\)/);
+});
+
+test('a key declared twice in the same object is found, whatever its depth', () => {
+  assert.deepEqual(duplicateKeys('{"a": 1, "b": {"c": "x", "c": "y"}, "a": {"d": [{"e": 1, "e": 2}]}}'), ['b.c', 'a', 'a.d.0.e']);
+  // The same name in two sibling objects, as an array item or inside a string value is not a duplicate.
+  assert.deepEqual(duplicateKeys('{"a": {"x": "a"}, "b": {"x": "\\"a\\""}, "c": ["x", "x"], "d\\u0061": 1, "e": "{\\"x\\": 1, \\"x\\": 2}"}'), []);
+  // Keys compare once decoded, as JSON.parse reads them.
+  assert.deepEqual(duplicateKeys('{"d\\u0061": 1, "da": 2}'), ['da']);
+});
+
+test('a duplicate key in a namespace or in desktop.json is an error: JSON.parse would drop the first one', () => {
+  const root = fixture({});
+  writeFileSync(join(root, 'en', 'core.json'), '{"greet": "Hello {name}", "files": {"selected": "{count, plural, other {# files}}", "selected": "x"}}');
+  write(root, 'fr/meta.json', { name: 'fr' });
+  writeFileSync(join(root, 'fr', 'desktop.json'), '{"desktop": {"quit": "Quitter", "quit": "Quitter"}}');
+  write(root, 'en/desktop.json', { desktop: { quit: 'Quit' } });
+  const { errors } = checkLocales({ sourceDir: root });
+  assert.deepEqual(errors.filter((line) => line.includes('duplicate key')), [
+    'en/core.json: duplicate key "files.selected", the first one is silently dropped',
+    'fr/desktop.json: duplicate key "desktop.quit", the first one is silently dropped',
+  ]);
 });

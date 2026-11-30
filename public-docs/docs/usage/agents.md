@@ -115,7 +115,7 @@ Right-click an agent's avatar in a chat card, or its node in the Agents graph, a
 
 ### Copy agents to another Timon
 
-To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md).
+To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md). To share agents with other people, as a plugin they install, export them as a [team pack](import-agents.md#export-agents-as-a-team-pack).
 
 - **From the app**: on the **Agents** page, **Export** opens the list of the agents your account can read. Pick some, or **All agents**, then **Export**: a `.zip` lands in your downloads. On the other Timon, **Import agents** on the same page, choose **Timon agent archive (.zip)**, check the preview, then import.
 - **From a terminal**:
@@ -180,6 +180,18 @@ An agent can start a mission for another agent, or assign it a Kanban task, only
 - Any other agent can hand work to the agents that report to it, directly or through other agents. An agent nobody reports to can hand work to nobody but itself.
 - Asking an agent it does not orchestrate is refused with a **403** naming both agents, the rule that decided (a list set by hand, or the reporting lines) and what would allow it.
 - An agent cannot change these rights, nor move an agent it does not orchestrate, nor change its own reporting line.
+
+### Kanban tasks stay inside their project
+
+An agent attached to a project can change, close or delete only the Kanban tasks of that project, whether it uses its tools (`kanban_update`, `kanban_delete`, `kanban_mark_as_done`, `kanban_mark_as_failed`) or the `timon task` commands. A task of another project, or of no project, is refused with a **403** naming the agent and its project, and nothing on the task changes. Reading is not affected: `kanban_list` with `project: "*"` still lists every project.
+
+These keep every right:
+
+- you, from the app, and the `timon` command run from your own terminal;
+- the main agent, which works across projects;
+- an agent attached to no project;
+- the agent piloting a series, on the tasks of that series, even in another project;
+- any agent, on the task its own mission runs.
 
 ## Working agents
 

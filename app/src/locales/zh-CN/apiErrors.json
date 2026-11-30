@@ -33,6 +33,7 @@
     "already_dismissed": "未找到，或已忽略。",
     "mcp_not_found": "未找到 MCP 服务器。",
     "plugin_unknown": "未知插件。",
+    "team_document_invalid": "无法读取此团队包的文档。",
     "backend_unknown": "未知后端。",
     "backend_file_write_failed": "无法写入后端文件。",
     "account_unknown": "未知账号。",
