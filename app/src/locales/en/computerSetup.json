@@ -35,6 +35,21 @@
     "journalEmpty": "No action yet.",
     "journalUnreadable": "The journal could not be read.",
     "journalResultOk": "OK",
-    "journalResultRefused": "Refused: {code}"
+    "journalResultRefused": "Refused: {code}",
+    "titleRemote": "Setup on {name}",
+    "remoteHint": "This is what {name} last reported. Grants are given on that computer, in the Timon desktop app.",
+    "desktopHintRemote": "Open the Timon desktop app on that computer and turn on sharing with this machine."
+  },
+  "computerTarget": {
+    "title": "Control",
+    "hint": "The computer this agent controls. Another computer appears here once it shares its screen with this machine.",
+    "thisComputer": "This computer",
+    "online": "online",
+    "offline": "offline",
+    "unknown": "A computer that is not connected",
+    "none": "No other computer shares its screen with this machine yet. On that computer, add this machine in Settings › Machines and turn on sharing.",
+    "offlineHint": "The computer {name} is not connected: open Timon on it and turn on sharing with this machine.",
+    "unknownHint": "This computer has not announced itself to this machine since it started. Open Timon on it and turn on sharing with this machine.",
+    "stopped": "Control of {name} is stopped on that computer: the agent is refused until the person there resumes it."
   }
 }

@@ -31,6 +31,7 @@ import { dbApi } from '../db.js';
 import { callNativeComputer, computerErrorBody, NativeComputerError } from '../native-computer-provider.js';
 import { isComputerCommand, journalArgs, SCHEMAS } from '../plugins-bundled/computer-use/routes.js';
 import { machineRequest, type MachineResolver } from './client.js';
+import { recordConsentRequest } from './computer-consent.js';
 import {
   getMachineById, listSharedMachines, machineComputerPolicy, machineToken, recordMachineStatus,
   type ComputerHostPolicy, type MachineRow,
@@ -102,7 +103,7 @@ const NEVER_REMOTE = new Set(['resume', 'request_permissions', 'restart_app', 'a
 
 /** One command against this computer's policy, run by the local desktop. */
 export async function executeHostCommand(
-  machine: Pick<MachineRow, 'name' | 'computer_share' | 'computer_policy'>,
+  machine: Pick<MachineRow, 'name' | 'computer_share' | 'computer_policy'> & Partial<Pick<MachineRow, 'id' | 'owner_user_id'>>,
   cmd: HostCommand,
   call: typeof callNativeComputer,
 ): Promise<HostOutcome> {
@@ -121,6 +122,11 @@ export async function executeHostCommand(
     // Stopping is always allowed: no policy entry is needed, and it acts as the person it comes from.
     if (REMOTE_PERSON_COMMANDS.has(cmd.command)) return { ok: true, result: await call(cmd.command, args, 'human') };
     const entry = policy.agents.find((candidate) => candidate.agent === cmd.agent);
+    // A refusal leaves a request for the person of this computer (their decision, in Settings › Machines).
+    const asked = (cmd.allowedApps ?? []).filter((wanted) => !entry?.apps.some((have) => have.app.trim().toLowerCase() === wanted.app.trim().toLowerCase()));
+    if ((!entry || asked.length > 0) && machine.id && machine.owner_user_id) {
+      recordConsentRequest({ id: machine.id, name: machine.name, owner_user_id: machine.owner_user_id }, cmd.agent, asked);
+    }
     if (!entry) {
       const denied = apiError('computer_remote_not_allowed',
         `This computer does not let the agent ${cmd.agent} from ${machine.name} control it. Allow it in Settings › Machines on this computer.`,

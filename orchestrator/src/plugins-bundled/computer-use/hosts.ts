@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { apiError } from '../../api-error.js';
 import { NativeComputerError } from '../../native-computer-provider.js';
 import type { ComputerUseApp } from '../../agent-config.js';
+import { getDevice } from '../../users/devices.js';
 
 /** A host is offline once it has not announced itself for this long (it does every 15 s). */
 export const HOST_OFFLINE_MS = 45_000;
@@ -181,4 +182,23 @@ export function resetHostsForTests(): void {
     if (host.waiter) clearTimeout(host.waiter.timer);
   }
   hosts.clear();
+}
+
+/**
+ * Why a person may not point an agent at this machine, or null. The target is a paired device: it must belong to
+ * the person's own account (a superadmin and the daemon token may use any), so nobody sends an agent's commands
+ * to a computer they do not own. An unknown or revoked device is refused too: nothing could be driven there.
+ */
+export function computerMachineOwnerRefusal(
+  auth: { kind?: string; isSuperadmin: boolean; user?: { id: string } | null } | undefined,
+  machineId: string,
+): { code: string; message: string } | null {
+  if (auth?.isSuperadmin) return null;
+  // An agent's token is refused on its own, with its own message, by the privileged-overrides rule.
+  if (auth?.kind === 'api-token') return null;
+  const device = getDevice(machineId);
+  if (!device || device.revoked_at !== null || !auth?.user || device.user_id !== auth.user.id) {
+    return { code: 'computer_machine_not_yours', message: 'This computer is not one of your paired devices: pick a machine of your own account.' };
+  }
+  return null;
 }

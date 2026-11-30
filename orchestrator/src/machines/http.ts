@@ -33,6 +33,7 @@ import { checkThrottle, clearThrottle } from '../users/login-throttle.js';
 import { noteAuthFailure, sendThrottled, throttleKeys } from '../users/throttle-http.js';
 import { MachineRequestError, machineRequest, type MachineResponse } from './client.js';
 import { computerHostChanged } from './computer-host.js';
+import { listConsentRequests, resolveConsentRequest } from './computer-consent.js';
 import { fleetChanged } from './push-relay.js';
 import { carriesBrowserMetadata, RELAY_PROOF_HEADER, verifyRelayProof } from './relay-proof.js';
 import {
@@ -369,6 +370,36 @@ export function registerMachineRoutes(app: Router, opts: MachineRoutesOptions = 
     // Sharing on opens the channel, off closes it: no waiting for the next tick.
     computerHostChanged();
     res.json({ policy: machineComputerPolicy(saved) });
+  });
+
+  // Requests of agents the policy refused: a person of this computer allows or refuses them.
+  app.get('/api/machines/:id/computer-requests', (req, res) => {
+    const owner = fleetOwner(req, res);
+    if (!owner) return;
+    const row = ownedOr404(req, res, owner);
+    if (!row) return;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ requests: listConsentRequests(owner, row.id) });
+  });
+
+  app.post('/api/machines/:id/computer-requests/:requestId', (req, res) => {
+    const owner = fleetOwner(req, res);
+    if (!owner) return;
+    const row = ownedOr404(req, res, owner);
+    if (!row) return;
+    const body = z.object({ decision: z.enum(['allow', 'refuse']) }).strict().safeParse(req.body ?? {});
+    if (!body.success) {
+      res.status(400).json(apiError('invalid_request', 'invalid_request'));
+      return;
+    }
+    const outcome = resolveConsentRequest(owner, row.id, String(req.params.requestId), body.data.decision);
+    if (!outcome) {
+      res.status(404).json(apiError('computer_request_unknown', 'This request is unknown, already answered or expired.'));
+      return;
+    }
+    auditRequest(req, body.data.decision === 'allow' ? 'machine.computer_request.allowed' : 'machine.computer_request.refused', `machine:${row.id}`);
+    computerHostChanged();
+    res.json({ policy: outcome.policy });
   });
 
   app.get('/api/machines/:id/status', async (req, res) => {
