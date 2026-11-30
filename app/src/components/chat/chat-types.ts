@@ -53,8 +53,7 @@ export type MissionSummary = {
   /** request_id of that earliest unresolved permission — used as deep-link
    *  target to scroll the conversation straight to the right card. */
   pending_action_id?: string | null;
-  /** Kanban task that spawned this mission (null = direct user→agent chat,
-   *  pinned at top of the rail). */
+  /** Kanban task that spawned this mission (null = a direct user→agent chat). */
   task_id?: string | null;
   /** `setup` = the main agent's first-run conversation: listed, never re-opened on its own. */
   source_channel?: string | null;
@@ -72,6 +71,9 @@ export type MissionSummary = {
    *  orchestrator); null for a mission started by hand, absent from an older daemon. */
   parent_mission_id?: string | null;
   task_type?: string | null;
+  /** The signed-in person pinned it (ms of the pin): it heads their list. Absent from an older daemon. */
+  pinned?: boolean;
+  pinned_at?: number | null;
   /** Timestamp (ms) of the last event in this mission. Drives the rail
    *  ordering so a freshly active conversation bubbles up. */
   last_event_at?: number | null;

@@ -3996,7 +3996,12 @@
     "delete": "Delete",
     "deleted": "Mission deleted",
     "deleteFailed": "Could not delete the mission",
-    "deleteRunning": "Stop the mission before deleting it"
+    "deleteRunning": "Stop the mission before deleting it",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "pinFailed": "Could not pin the mission",
+    "unpinFailed": "Could not unpin the mission"
   },
   "missionRemoval": {
     "dontShowAgain": "Don't show this message again",

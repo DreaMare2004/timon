@@ -3996,7 +3996,12 @@
     "delete": "Supprimer",
     "deleted": "Mission supprimée",
     "deleteFailed": "Impossible de supprimer la mission",
-    "deleteRunning": "Arrêtez la mission avant de la supprimer"
+    "deleteRunning": "Arrêtez la mission avant de la supprimer",
+    "pin": "Épingler",
+    "unpin": "Désépingler",
+    "pinned": "Épinglée",
+    "pinFailed": "Impossible d’épingler la mission",
+    "unpinFailed": "Impossible de désépingler la mission"
   },
   "missionRemoval": {
     "dontShowAgain": "Ne plus afficher ce message",

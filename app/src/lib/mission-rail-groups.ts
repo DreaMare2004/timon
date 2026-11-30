@@ -10,9 +10,24 @@ import { onlyUserMissions } from './mission-origin';
  * ancestors it names without carrying them (`ancestors`): a head older than the
  * page, or outside its project, still gathers its children. A chain whose
  * parent is in neither stops there, so that row is drawn flat.
+ *
+ * The person's pinned missions come first, the most recently pinned on top,
+ * then the rest by activity. Grouped, a group moves up when its head is
+ * pinned. The filters (automated, role) apply to pinned rows as to the others.
  */
 
-export type RailMission = { id: string; origin?: string | null; parent_mission_id?: string | null };
+export type RailMission = { id: string; origin?: string | null; parent_mission_id?: string | null; pinned_at?: number | null };
+
+/**
+ * The pinned rows first, the most recent pin on top; the others keep their
+ * order (activity). Stable: two rows with the same stamp stay as they came.
+ */
+export function pinnedFirst<M extends RailMission>(rows: readonly RailEntry<M>[]): RailEntry<M>[] {
+  const pinned = rows.filter((e) => e.mission.pinned_at != null);
+  if (pinned.length === 0) return [...rows];
+  pinned.sort((a, b) => (b.mission.pinned_at ?? 0) - (a.mission.pinned_at ?? 0));
+  return [...pinned, ...rows.filter((e) => e.mission.pinned_at == null)];
+}
 
 /**
  * A row of the rail; `children` is empty for a flat row. `context` marks a head
@@ -95,6 +110,7 @@ export function buildMissionRail<M extends RailMission>(
     rows = grouped.filter((e) => e.children.length > 0 || !opts.hideAutomated
       || onlyUserMissions([e.mission], opts.openMissionId).length > 0);
   }
+  rows = pinnedFirst(rows);
 
   const counts = new Map<string, number>();
   for (const e of rows) {

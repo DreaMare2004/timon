@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, AppWindow, Archive, ArchiveRestore, Check, ChevronDown, Copy, ListFilter, PanelLeft, PanelRight, Pencil, PictureInPicture2, Search, Square, SquarePen, TerminalSquare, Trash2, X, type LucideIcon } from 'lucide-react';
+import { AlertCircle, AppWindow, Archive, ArchiveRestore, Check, ChevronDown, Copy, ListFilter, PanelLeft, PanelRight, Pencil, PictureInPicture2, Pin, PinOff, Search, Square, SquarePen, TerminalSquare, Trash2, X, type LucideIcon } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
 
@@ -37,6 +37,7 @@ import { MissionSearchResults, useMissionSearch } from './mission-search-results
 import { MissionRemovalDialog } from './mission-removal-dialog';
 import { archiveExplainerSkipped, archivedMissionsQuery, setMissionArchived, skipArchiveExplainer } from '@/lib/mission-archive';
 import { mayPurgeMission, purgeMission } from '@/lib/mission-purge';
+import { setMissionPinned } from '@/lib/mission-pin';
 
 /** Picto of each button of the menu's "Open" row; `center` is the single choice below 768 px. */
 const OPEN_ICONS: Partial<Record<string, LucideIcon>> = {
@@ -67,6 +68,7 @@ export function MissionRail({
   agentId,
   missions,
   ancestors,
+  pinned,
   currentMissionId,
   thinking,
   onPick,
@@ -80,6 +82,8 @@ export function MissionRail({
   missions: MissionSummary[];
   /** Parents of `missions` outside the list (`?ancestors=1`): grouped, they head their children. */
   ancestors?: MissionSummary[];
+  /** The person's pins older than `missions` (`?pinned=1`): rows of the current view, at its head. */
+  pinned?: MissionSummary[];
   currentMissionId: string | null;
   thinking?: boolean;
   onPick: (id: string, permId?: string | null) => void;
@@ -130,6 +134,18 @@ export function MissionRail({
   const [justDeleted, setJustDeleted] = useState<ReadonlySet<string>>(() => new Set());
   /** The mission whose "delete for good" warning is open. */
   const [purgeAsk, setPurgeAsk] = useState<{ id: string; title: string } | null>(null);
+  /** Pins and unpins made here (stamp, or `null`), shown until the chat's next read brings them. */
+  const [justPinned, setJustPinned] = useState<Readonly<Record<string, number | null>>>({});
+  // A new read drops the gestures it already carries; one it does not carry
+  // yet (a poll that left before the click) stays shown.
+  const [pinsReadFrom, setPinsReadFrom] = useState({ missions, pinned });
+  if (pinsReadFrom.missions !== missions || pinsReadFrom.pinned !== pinned) {
+    setPinsReadFrom({ missions, pinned });
+    if (Object.keys(justPinned).length) {
+      const stored = new Map([...missions, ...(pinned ?? [])].map((m) => [m.id, m.pinned_at != null]));
+      setJustPinned((prev) => Object.fromEntries(Object.entries(prev).filter(([id, at]) => (stored.get(id) ?? false) !== (at != null))));
+    }
+  }
   const archives = view === 'archives' && archiveScope !== undefined;
   const archiveProject = archiveScope?.project ?? null;
   const loadArchived = useCallback(async () => {
@@ -147,9 +163,17 @@ export function MissionRail({
     void loadArchived();
   }, [archives, loadArchived]);
   const listed = useMemo(() => {
-    const shown = archives ? archived ?? [] : justArchived.size ? missions.filter((m) => !justArchived.has(m.id)) : missions;
+    let current = missions;
+    if (pinned?.length) {
+      const ids = new Set(missions.map((m) => m.id));
+      current = [...missions, ...pinned.filter((m) => !ids.has(m.id))];
+    }
+    if (Object.keys(justPinned).length) {
+      current = current.map((m) => (m.id in justPinned ? { ...m, pinned: justPinned[m.id] != null, pinned_at: justPinned[m.id] } : m));
+    }
+    const shown = archives ? archived ?? [] : justArchived.size ? current.filter((m) => !justArchived.has(m.id)) : current;
     return justDeleted.size ? shown.filter((m) => !justDeleted.has(m.id)) : shown;
-  }, [archives, archived, missions, justArchived, justDeleted]);
+  }, [archives, archived, missions, pinned, justPinned, justArchived, justDeleted]);
   const [toggledFor, setToggledFor] = useState(expandSubagents);
   if (toggledFor !== expandSubagents) {
     setToggledFor(expandSubagents);
@@ -221,6 +245,18 @@ export function MissionRail({
     }
     if (!archive) setJustArchived((prev) => { const next = new Set(prev); next.delete(id); return next; });
     toast.success(i18n(archive ? 'missionRail.archived' : 'missionRail.restored'));
+    onMissionsChanged?.();
+  }
+
+  /** Pins or unpins at once; the row moves back on a refusal. */
+  async function doPin(id: string, pin: boolean) {
+    setJustPinned((prev) => ({ ...prev, [id]: pin ? Date.now() : null }));
+    const ok = await setMissionPinned(id, pin);
+    if (!ok) {
+      setJustPinned((prev) => { const { [id]: _dropped, ...rest } = prev; return rest; });
+      toast.error(i18n(pin ? 'missionRail.pinFailed' : 'missionRail.unpinFailed'));
+      return;
+    }
     onMissionsChanged?.();
   }
 
@@ -317,6 +353,23 @@ export function MissionRail({
           : []),
       ]
     : [];
+  // Next to Archive: the two per-account gestures sit together. Not in the
+  // Archives view, whose missions are not in the list a pin would head.
+  const pinItems: FileMenuItem[] = menuMission && archiveScope && !archives
+    ? [menuMission.pinned_at != null
+        ? {
+            key: 'unpin',
+            label: i18n('missionRail.unpin'),
+            icon: <PinOff className="size-3.5" />,
+            onSelect: () => { void doPin(menuMission.id, false); },
+          }
+        : {
+            key: 'pin',
+            label: i18n('missionRail.pin'),
+            icon: <Pin className="size-3.5" />,
+            onSelect: () => { void doPin(menuMission.id, true); },
+          }]
+    : [];
   const archiveItems: FileMenuItem[] = menuMission && archiveScope
     ? [archives
         ? {
@@ -342,6 +395,7 @@ export function MissionRail({
       }]
     : [];
   const endSection: FileMenuItem[] = [
+    ...pinItems,
     ...archiveItems,
     ...deleteItems,
     ...(menuMission && onKill && menuMission.running
@@ -370,7 +424,8 @@ export function MissionRail({
   ) {
     const on = m.id === currentMissionId;
     const needsAction = Boolean(m.pending_action_at);
-    const isPinned = !m.task_id;
+    const isChat = !m.task_id;
+    const isPinned = m.pinned_at != null;
     // Prefer the Kanban task title when this mission was spawned
     // by the dispatcher; fall back to the prompt with the
     // `TASK_ID: <uuid>` preamble peeled off so the rail never
@@ -473,6 +528,12 @@ export function MissionRail({
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-[10px] tabular-nums text-muted-foreground/75">
+                {isPinned && (
+                  <span className="inline-flex shrink-0" title={i18n('missionRail.pinned')} data-mission-pinned="">
+                    <Pin aria-hidden className="size-3 -rotate-45" />
+                    <span className="sr-only">{i18n('missionRail.pinned')}</span>
+                  </span>
+                )}
                 {foreignOwner && (
                   <span className="inline-flex min-w-0 items-center gap-1" title={i18n('missionOrigin.ownedBy', { name: foreignOwner.name })} data-mission-owner={m.owner?.id}>
                     <HumanFace speaker={foreignOwner} className="size-3.5 shrink-0 rounded-full bg-primary/15 text-[7px] font-semibold text-primary" />
@@ -481,7 +542,7 @@ export function MissionRail({
                 )}
                 {isMissionOrigin(m.origin) && m.origin !== 'user' && <MissionOriginIcon origin={m.origin} />}
                 {/* Kanban task-type chip (code/review/…) — canonical visual. */}
-                {!showAvatar && !isPinned && <RoleBadge role={m.task_type} size="xs" />}
+                {!showAvatar && !isChat && <RoleBadge role={m.task_type} size="xs" />}
                 {(() => {
                   const role = agentRoleKey(m.agent_role);
                   const roleVisual = resolveRole(role);
@@ -489,7 +550,7 @@ export function MissionRail({
                   if (showAvatar || !roleVisual) return null;
                   // Dedup: if the task-type chip above already shows the
                   // same canonical role, don't repeat it.
-                  if (!isPinned && resolveRole(m.task_type)?.key === roleVisual.key) return null;
+                  if (!isChat && resolveRole(m.task_type)?.key === roleVisual.key) return null;
                   return <RoleBadge role={role} size="xs" />;
                 })()}
                 {shortTaskId && (
