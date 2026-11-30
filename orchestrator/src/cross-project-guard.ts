@@ -86,7 +86,7 @@ function refuseUnattended(input: WriteGuardInput, writes: readonly ProjectWrite[
  * it (the authority only shapes `choices`). A mode it cannot read is a guarded
  * one: the guard never loosens on an error.
  */
-function runsUnguarded(missionId: string): boolean {
+function missionRunsInBypass(missionId: string): boolean {
   try {
     return missionPermissionState(missionId, RESTRICTED)?.mode === 'bypassPermissions';
   } catch (err) {
@@ -104,7 +104,7 @@ export async function crossProjectWriteGuard(input: WriteGuardInput): Promise<Wr
   const writes = foreignWritesOf(scope, input.toolName, input.input);
   if (!writes.length) return { decision: 'none' };
   const mission = dbApi.getMission(input.missionId);
-  if (mission && runsUnguarded(input.missionId)) {
+  if (mission && missionRunsInBypass(input.missionId)) {
     journal(input, writes, 'cross_project_write_unguarded');
     return { decision: 'none' };
   }
