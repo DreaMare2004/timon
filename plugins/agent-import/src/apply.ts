@@ -17,6 +17,8 @@ import type { AgentPlan, EngineContext, ImportPlan } from './plan.js';
 import { FINGERPRINTED_DOCS, fingerprint, type ImportRecord, type OwnedRecord, type Records } from './records.js';
 
 const ERROR_MAX = 300;
+/** Refs of before a record remembers: a handful, an agent is not renamed between every export. */
+const ALIASES_MAX = 16;
 
 type Undo = { what: string; run: () => Promise<unknown> };
 
@@ -40,7 +42,7 @@ export async function applyPlan(ctx: EngineContext, records: Records, plan: Impo
     const warnings = [...agent.warnings];
     const undo: Undo[] = [];
     try {
-      await applyAgent(ctx, records, plan.sourceApp, agent, teams, undo, warnings);
+      await applyAgent(ctx, records, plan, agent, teams, undo, warnings);
     } catch (err) {
       const failures = await rollback(ctx, undo);
       if (failures.length > 0) warnings.push(`Could not undo everything: ${failures.join(', ')}.`);
@@ -60,7 +62,13 @@ export async function applyPlan(ctx: EngineContext, records: Records, plan: Impo
       // The agent is imported: a subscriber's trouble does not undo it.
       ctx.log.warn('agent-import:applied could not be published:', errorText(err));
     }
-    results.push({ ...base, agent: agent.finalName, status: agent.action === 'update' ? 'updated' : 'created', warnings });
+    results.push({
+      ...base,
+      agent: agent.finalName,
+      status: agent.action === 'update' ? 'updated' : 'created',
+      warnings,
+      ...(agent.secretsToProvide ? { secretsToProvide: agent.secretsToProvide } : {}),
+    });
   }
   return { agents: results, warnings: plan.warnings };
 }
@@ -79,7 +87,7 @@ async function rollback(ctx: EngineContext, undo: Undo[]): Promise<string[]> {
 async function applyAgent(
   ctx: EngineContext,
   records: Records,
-  sourceApp: string,
+  { sourceApp, provenance }: Pick<ImportPlan, 'sourceApp' | 'provenance'>,
   plan: AgentPlan,
   teams: Map<string, string>,
   undo: Undo[],
@@ -161,7 +169,7 @@ async function applyAgent(
         ...(plan.directives !== null ? { directives: plan.directives } : {}),
         ...settings(fallback),
         ...(plan.selected.skills ? { skills: skillIds } : {}),
-        ...(plan.selected.mcp ? { mcpServers: serverIds } : {}),
+        ...(plan.selected.mcp && plan.attachMcp ? { mcpServers: serverIds } : {}),
       });
     } else {
       await ctx.agents.update(name, {
@@ -169,7 +177,7 @@ async function applyAgent(
         ...(plan.directives !== null ? { directives: plan.directives } : {}),
         ...settings(fallback),
         ...(plan.selected.skills ? { skills: skillIds } : {}),
-        ...(plan.selected.mcp ? { mcpServers: serverIds } : {}),
+        ...(plan.selected.mcp && plan.attachMcp ? { mcpServers: serverIds } : {}),
       });
     }
   };
@@ -250,9 +258,21 @@ async function applyAgent(
 
   const docs: Record<string, string | null> = {};
   for (const file of FINGERPRINTED_DOCS) docs[file] = fingerprint(await ctx.agents.docs.get(name, file));
+  // An older archive reaching an agent a newer one already keyed by its
+  // stable id: the record keeps that id, the archive's ref stays an alias.
+  const incoming = plan.source.sourceRef;
+  const sourceRef = previous && previous.sourceRef !== incoming && (previous.aliases ?? []).includes(incoming)
+    ? previous.sourceRef
+    : incoming;
+  const aliases = [...new Set([
+    ...(previous?.aliases ?? []),
+    ...(previous ? [previous.sourceRef] : []),
+    ...plan.aliases,
+  ])].filter((ref) => ref !== sourceRef).slice(-ALIASES_MAX);
   const record: ImportRecord = {
     sourceApp,
-    sourceRef: plan.source.sourceRef,
+    sourceRef,
+    ...(aliases.length ? { aliases } : {}),
     // A superadmin's update leaves the record to the account that owns it.
     ownerUserId: previous && previous.ownerUserId !== undefined ? previous.ownerUserId : plan.ownerUserId,
     agent: name,
@@ -262,6 +282,7 @@ async function applyAgent(
     triggers: plan.selected.routines ? triggerIds : previous?.triggers ?? [],
     rules: [...new Set([...(previous?.rules ?? []), ...ruleIds])],
     team: plan.team ? teamId : previous?.team ?? null,
+    ...(provenance ? { pack: provenance, displayName: plan.source.displayName } : {}),
     touched: false,
     importedAt: Date.now(),
   };

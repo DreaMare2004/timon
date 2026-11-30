@@ -26,14 +26,16 @@ const FAKE = join(HERE, '..', 'backends', 'acp', '__fixtures__', 'fake-acp-agent
 const { mountOfficialProviders, stubCliBinaries, buildUnderSeal } = await import('../../tests/helpers/official-providers.js');
 await stubCliBinaries('opencode', 'hermes-acp', 'pi', 'agy');
 assert.ok((await mountOfficialProviders()).includes('provider-acp'));
-const { getDialect, installedProfiles, profileDeclarations, registeredBackendOwners } = await import('../backends/registry.js');
+// Antigravity ships off (Google's terms): these tests switch it on, as a person does from its provider page.
+(await import('../backends/overlays.js')).saveBackendOverlay('antigravity', { disabled: false });
+const { backendTakesHttpMcp, getDialect, installedProfiles, profileDeclarations, registeredBackendOwners } = await import('../backends/registry.js');
 const { getBackend } = await import('../backends/index.js');
 const { BUILTIN_DECLARATIONS } = await import('../backends/builtin-declarations.js');
 const { openLaunchSeal, closeLaunchSeal } = await import('../backends/launch-seal.js');
 
 const { spawnOverrideRefusal } = await import('../users/privileged-overrides.js');
 const { acpInitEvent } = await import('../backends/acp/events.js');
-const { antigravityKeychainEnv, antigravitySignIn, antigravitySignInCommand } = await import('../../official-providers/provider-acp/lib/agents.js');
+const { ACP_AGENTS, antigravityKeychainEnv, antigravitySignIn, antigravitySignInCommand } = await import('../../official-providers/provider-acp/lib/agents.js');
 /** The sign-in sentence of THIS platform, as a pattern: on Linux the command switches the keychain off. */
 const AGY_SIGN_IN = new RegExp(antigravitySignIn(process.platform).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 type BuildSpawnOpts = import('../backends/types.js').BuildSpawnOpts;
@@ -60,6 +62,16 @@ test('one provider per agent, registered under the product\'s own ids by the one
   for (const id of IDS) assert.equal(owners[id], 'provider-acp', id);
   assert.equal(getDialect('acp'), undefined, 'no shared `acp` dialect is left: a declaration is kept by dialect, and two agents share none');
   assert.equal(owners.pi, 'provider-pi', 'Pi runs over its own RPC mode, without the pi-acp adapter');
+});
+
+test('HTTP MCP servers: opencode waits for its announcement, Hermes and Antigravity take them always (TODO #1071, #1223)', () => {
+  // opencode's and Antigravity's definitions are spread to add a member: the mark rides on the codec.
+  assert.equal(backendTakesHttpMcp('opencode'), false, 'opencode: the daemon leaves its stdio servers to it');
+  assert.equal(backendTakesHttpMcp('hermes'), true, 'Hermes announces nothing, yet takes them');
+  assert.equal(backendTakesHttpMcp('antigravity'), true, 'agy announces nothing, yet takes them');
+  assert.deepEqual(Object.fromEntries(ACP_AGENTS.map((row) => [row.id, row.mcpHttp ?? 'announced'])),
+    { opencode: 'announced', hermes: 'always', antigravity: 'always' });
+  assert.equal(backendTakesHttpMcp('pi'), true, 'Pi runs over its own RPC mode, not the ACP driver');
 });
 
 test('each provider declares a session-driven, resumable, protocol-arbitrated agent', () => {
@@ -113,6 +125,32 @@ test('buildSpawn: opencode and Antigravity are launched as `acp`, Hermes as laun
     assert.equal(spawn.initialStdin, null, id);
     assert.equal(spawn.cwd, o.cfg.cwd, id);
     assert.ok(!spawn.args.some((a) => a.includes(o.systemPrompt) || a.includes(o.message)), `${id}: prompt in argv`);
+  }
+});
+
+test('opencode keeps its cache and state in the profile\'s folder, which the fence lets its missions write', async () => {
+  const { TIMON_HOME } = await import('../paths.js');
+  const { resolveFence, fenceAccess } = await import('../host/isolation.js');
+  const { config } = await import('../config/load.js');
+  const cfg = config();
+  const o = opts();
+  const spawn = await buildUnderSeal('opencode', o);
+  const folder = join(TIMON_HOME, 'provider-cache', 'provider-acp', 'profiles', 'opencode');
+  assert.equal(spawn.env?.XDG_CACHE_HOME, join(folder, 'cache'));
+  assert.equal(spawn.env?.XDG_STATE_HOME, join(folder, 'state'));
+  assert.equal(spawn.env?.XDG_CONFIG_HOME, undefined, 'its configuration stays the user\'s');
+  assert.equal(spawn.env?.XDG_DATA_HOME, undefined, 'its sign-in and sessions stay the user\'s');
+  const policy = resolveFence(
+    { ...cfg, host: { ...cfg.host, isolation: { ...cfg.host.isolation, filesystem: 'enforce' } } },
+    { timonHome: TIMON_HOME, cwd: o.cfg.cwd, backend: 'opencode', missionId: o.missionId, providerPlugin: 'provider-acp', providerProfile: 'opencode' },
+  );
+  for (const variable of ['XDG_CACHE_HOME', 'XDG_STATE_HOME'] as const) {
+    assert.equal(fenceAccess(policy, join(spawn.env?.[variable] ?? '/', 'opencode', 'x')).write, true, `${variable} is writable under the fence`);
+  }
+  for (const id of ['hermes', 'antigravity'] as const) {
+    const other = await buildUnderSeal(id, opts());
+    assert.equal(other.env?.XDG_CACHE_HOME, undefined, id);
+    assert.equal(other.env?.XDG_STATE_HOME, undefined, id);
   }
 });
 
@@ -174,6 +212,24 @@ test('Antigravity keeps its sign-in where a fenced mission reads it: on Linux ev
   for (const id of ['opencode', 'hermes'] as const) {
     assert.equal((await buildUnderSeal(id, opts())).env?.DBUS_SESSION_BUS_ADDRESS, undefined, `${id} keeps its own bus`);
   }
+});
+
+test('Antigravity ships off: no backend, no model listing, until a person switches it on', async () => {
+  const { activeProfiles, inactiveProfiles } = await import('../backends/registry.js');
+  const { saveBackendOverlay } = await import('../backends/overlays.js');
+  const { db } = await import('../db.js');
+  assert.equal(installedProfiles().find((candidate) => candidate.id === 'antigravity')?.disabled, true);
+  for (const id of ['opencode', 'hermes']) assert.notEqual(installedProfiles().find((candidate) => candidate.id === id)?.disabled, true, id);
+  db.prepare(`DELETE FROM backend_overlays WHERE id = 'antigravity'`).run();
+  try {
+    assert.equal(inactiveProfiles().find((entry) => entry.id === 'antigravity')?.reason, 'disabled in settings');
+    // The model discovery and the quota gauge read the active set only: nothing starts `agy`.
+    assert.ok(!activeProfiles().some((entry) => entry.profile.id === 'antigravity'));
+    assert.throws(() => getBackend('antigravity'), /disabled in settings/);
+  } finally {
+    saveBackendOverlay('antigravity', { disabled: false });
+  }
+  assert.ok(activeProfiles().some((entry) => entry.profile.id === 'antigravity'), 'the switch on the provider page wins');
 });
 
 test('the Antigravity profile names its binary, invents no model and passes no variable of its own', () => {
@@ -353,8 +409,18 @@ test('through the backend: Hermes asks, TIMON answers; opencode is declared as d
   }
 });
 
+test('Hermes names the commands that sign in: `hermes setup`, `hermes portal` for Nous, never `--setup` (TIM-0159)', () => {
+  // `hermes --setup` is refused by Hermes 0.22 (`unrecognized arguments`).
+  assert.equal(BUILTIN_DECLARATIONS.hermes?.signInCommand, 'hermes setup');
+  const signIn = ACP_AGENTS.find((agent) => agent.id === 'hermes')?.signIn;
+  assert.match(signIn?.byMethod?.nous ?? '', /`hermes portal`/);
+  assert.match(signIn?.byMethod?.['hermes-setup'] ?? '', /`hermes setup`/);
+  assert.match(signIn?.fallback ?? '', /`hermes setup`/);
+  assert.doesNotMatch(JSON.stringify(signIn), /--setup/);
+});
+
 test('a refused sign-in names the login step of the agent\'s own row', async () => {
-  const cases = [['opencode', /run `opencode auth login`/], ['hermes', /run `hermes --setup`/], ['antigravity', AGY_SIGN_IN]] as const;
+  const cases = [['opencode', /run `opencode auth login`/], ['hermes', /run `hermes setup`/], ['antigravity', AGY_SIGN_IN]] as const;
   for (const [id, expected] of cases) {
     const previous = process.env.FAKE_ACP_AUTH;
     process.env.FAKE_ACP_AUTH = '1';
@@ -446,7 +512,7 @@ function acpScript(id: string, sessionId: string, authMethod: string): import('.
 
 const SESSION_CASES = [
   { id: 'opencode', cmd: 'opencode', args: ['acp'], authMethod: 'opencode-login', signIn: /run `opencode auth login` in a terminal on this machine, then retry/ },
-  { id: 'hermes', cmd: 'hermes-acp', args: [], authMethod: 'hermes-setup', signIn: /run `hermes --setup` in a terminal on this machine, then retry/ },
+  { id: 'hermes', cmd: 'hermes-acp', args: [], authMethod: 'hermes-setup', signIn: /run `hermes setup` in a terminal on this machine, then retry/ },
   { id: 'antigravity', cmd: 'agy', args: ['acp'], authMethod: 'oauth-personal', signIn: AGY_SIGN_IN },
 ] as const;
 

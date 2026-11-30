@@ -6,16 +6,18 @@
 import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  pluginPackageDirs, purgeMissionTmpDirs, purgeOrphanAgentPackageCaches, removeAgentPackageCache, worktreeGitDirs,
+  daemonRuntimePaths, pluginPackageDirs, purgeMissionTmpDirs, purgeOrphanAgentPackageCaches, removeAgentPackageCache, worktreeGitDirs,
 } from './mission-fence-target.js';
 
 /** A home holding a main checkout, a linked worktree of it, and a folder a mission could aim at. */
 function layout() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'fence-git-')));
+  // Native: the module resolves the repository with it, and only it turns a
+  // Windows short name (`RUNNER~1`) into the long one.
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'fence-git-')));
   const home = join(root, 'home');
   const main = join(home, 'code', 'app');
   const common = join(main, '.git');
@@ -85,6 +87,29 @@ test('a repository that holds the home folder is never opened', () => {
   assert.match(notes.refused ?? '', /holds the home folder/);
 });
 
+test('a home reached through a link is recognised as the folder a repository holds', () => {
+  const { root, home, main, common, wt } = layout();
+  // A junction on Windows needs no privilege; elsewhere the type is ignored.
+  const linked = join(root, 'linked-home');
+  symlinkSync(home, linked, 'junction');
+  // The project checkout under the home still opens, the home given through its link.
+  assert.deepEqual(worktreeGitDirs(wt, linked), { dirs: [common, main], refused: null });
+  // A dotfiles repository at the home: refused, whether the worktree links to it…
+  const wtGit = join(home, '.git', 'worktrees', 'task-1');
+  mkdirSync(wtGit, { recursive: true });
+  writeFileSync(join(wtGit, 'gitdir'), `${join(wt, '.git')}\n`);
+  writeFileSync(join(wtGit, 'commondir'), '../..\n');
+  writeFileSync(join(wt, '.git'), `gitdir: ${wtGit}\n`);
+  assert.match(worktreeGitDirs(wt, linked).refused ?? '', /holds the home folder/);
+  // …or the mission works in a folder of the home, named through the link too.
+  mkdirSync(join(home, 'notes'));
+  const notes = worktreeGitDirs(join(linked, 'notes'), linked);
+  assert.deepEqual(notes.dirs, []);
+  assert.match(notes.refused ?? '', /holds the home folder/);
+  assert.match(worktreeGitDirs(join(home, 'notes'), linked).refused ?? '', /holds the home folder/);
+  assert.match(worktreeGitDirs(join(linked, 'notes'), home).refused ?? '', /holds the home folder/);
+});
+
 test('a checkout\'s own .git folder adds nothing; from a sub-folder it is opened', () => {
   const { home, main, common } = layout();
   assert.deepEqual(worktreeGitDirs(main, home), { dirs: [], refused: null });
@@ -151,4 +176,23 @@ test('the package caches of agents that no longer exist are swept, the others ke
   assert.deepEqual(removed, ['gone']);
   assert.ok(existsSync(join(caches, 'alive', 'npm')));
   assert.deepEqual(purgeOrphanAgentPackageCaches(join(th, 'absent'), () => false), []);
+});
+
+test('the daemon\'s runtime: its executable, its orchestrator folder and the Node of its MCP servers', () => {
+  const release = '/home/u/.timon/desktop-runtime/releases/9.9.9/resources';
+  // The shipped Node runs the daemon and its MCP servers: named once.
+  assert.deepEqual(
+    daemonRuntimePaths({ command: `${release}/node/node`, env: {} }, `${release}/node/node`, `${release}/orchestrator`),
+    [`${release}/node/node`, `${release}/orchestrator`],
+  );
+  // A Node the configuration names is where the MCP servers start: it is named too.
+  assert.deepEqual(
+    daemonRuntimePaths({ command: '/opt/node/bin/node', env: {} }, `${release}/node/node`, `${release}/orchestrator`),
+    [`${release}/node/node`, `${release}/orchestrator`, '/opt/node/bin/node'],
+  );
+  // A bare command is looked up on PATH: no folder to infer.
+  assert.deepEqual(daemonRuntimePaths({ command: 'node', env: {} }, '/usr/bin/node', '/src/timon/orchestrator'), ['/usr/bin/node', '/src/timon/orchestrator']);
+  // By default, the orchestrator folder is the one this code runs from, which holds the MCP scripts.
+  const [, root] = daemonRuntimePaths({ command: 'node', env: {} });
+  assert.ok(root && existsSync(join(root, 'bin', 'timon-mcp.mjs')) && existsSync(join(root, 'bin', 'permission-mcp.mjs')));
 });

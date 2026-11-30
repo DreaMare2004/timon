@@ -18,6 +18,7 @@
  * rights) but may not mint a code: a stolen device token must not be able to
  * plant a second one that survives its own revocation.
  */
+import { daemonMessage } from '../daemon-message.js';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
@@ -167,7 +168,7 @@ function deviceManager(req: Request, res: Response): { userId: string | null; is
 function visibleDevice(req: Request, res: Response, manager: { userId: string | null; isSuperadmin: boolean }): DeviceRow | null {
   const device = getDevice(String(req.params.id));
   if (!device || (!manager.isSuperadmin && device.user_id !== manager.userId)) {
-    res.status(404).json({ error: 'device not found' });
+    res.status(404).json(apiError('device_not_found', 'device not found'));
     return null;
   }
   return device;
@@ -398,6 +399,7 @@ export function registerDeviceRoutes(app: Router, opts: DeviceRoutesOptions = {}
       title: 'New device connected',
       body: `"${device.name}" was paired with your account. If this was not you, revoke it in Settings → Access & network → Devices.`,
       ownerUserId: user.id,
+      message: daemonMessage('device_paired', { name: device.name }),
     });
     const payload: DeviceRedeemResponse = {
       device: { id: device.id, name: device.name, created_at: device.created_at },

@@ -1,3 +1,4 @@
+// french-ok-file: the French locale of the install prompt under test
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -9,6 +10,7 @@ import {
   previewImage,
   signatureSummary,
   stageDetected,
+  stagePath,
   stageUpload,
 } from './plugin-install';
 
@@ -66,6 +68,13 @@ test('a refusal reaches the user as a sentence, with the daemon code kept', asyn
   assert.equal(installErrorMessage(500, { error: 'weird', message: 'daemon says' }), 'daemon says');
 });
 
+test('the same release installed again reads as a sentence of the locale, not the words of the daemon (#133)', () => {
+  const message = '@acme/foo@1.0.0 is already installed';
+  const shown = installErrorMessage(409, { error: 'already-installed', message });
+  assert.notEqual(shown, message);
+  assert.notEqual(shown, 'pluginsPage.install.errors.already-installed');
+});
+
 test('a binary identity refusal keeps the words of the daemon: only they quote what the program printed (TODO #588)', () => {
   const message = '`/usr/bin/agent` is not the program provider `acme` runs: `--version` printed "other 1.0".';
   assert.equal(installErrorMessage(409, { error: 'binary-identity', message }), message);
@@ -82,6 +91,22 @@ test('the zip refusals have sentences of their own, not the daemon message', () 
     assert.notEqual(text, 'daemon says', code);
     assert.notEqual(text, `pluginsPage.install.errors.${code}`, `${code} has a locale entry`);
   }
+});
+
+test('a folder refused inside the Timon home says why, how to get out, and which folder (#235)', async () => {
+  const mock = mockFetch(() => Response.json({ error: 'forbidden-path', message: 'this folder is not a place a plugin is installed from' }, { status: 400 }));
+  try {
+    await assert.rejects(stagePath('/home/me/.timon/agents/tim/my-plugin'), (err) => {
+      assert.ok(err instanceof PluginInstallError);
+      assert.equal(err.code, 'forbidden-path');
+      assert.match(err.message, /~\/\.timon/);
+      assert.match(err.message, /Documents/);
+      assert.match(err.message, /~\/\.timon\/plugins/);
+      assert.ok(err.message.includes('/home/me/.timon/agents/tim/my-plugin'));
+      return true;
+    });
+  } finally { mock.restore(); }
+  assert.ok(!installErrorMessage(400, { error: 'forbidden-path' }).includes('{path}'));
 });
 
 test('signature tones: signed is calm, unsigned warns, tampered alarms', () => {
@@ -108,6 +133,8 @@ test('the sheet says what the vault and network permissions open, and flags a br
   assert.deepEqual(keys(['secrets:broker']), ['broker', 'brokerNoHttp!']);
   assert.deepEqual(keys(['secrets:broker', 'http:outbound', 'secrets:read']), ['read', 'broker', 'network']);
   assert.deepEqual(keys(['http:outbound']), ['network']);
+  assert.deepEqual(keys(['http:public-images']), ['publicImages']);
+  assert.deepEqual(keys(['http:outbound', 'http:public-images']), ['network', 'publicImages']);
 });
 
 test('a permission keeps its line unless the manifest names what it uses (TODO #692)', async () => {

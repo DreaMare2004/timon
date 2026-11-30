@@ -20,6 +20,7 @@ import { PLATFORM_MODULES } from '@/lib/plugin-host/modules';
 import { PlatformGlobals } from '@/lib/plugin-host/platform-globals';
 import { ClientPluginHost } from '@/lib/plugin-host/client-plugin-host';
 import { SettingsDialogHost } from '@/components/settings/settings-dialog-host';
+import { ForgeProposalDialogHost } from '@/plugins-client/kanban/forge-proposal-host';
 import { FirstRunGate } from '@/components/first-run-gate';
 import { FIRST_RUN_ALLOWED, FIRST_RUN_SCHEME_KEY } from '@/lib/first-run-gate';
 import { BetaLockScreen } from '@/components/beta-lock-screen';
@@ -31,9 +32,13 @@ import { Toaster } from '@/components/ui/sonner';
 import { AgentEditorModal } from '@/components/agent-editor/agent-editor-modal';
 import { UnsavedDocumentDialog } from '@/components/chat/unsaved-document-dialog';
 import { ConfirmDialogHost } from '@/components/confirm-dialog/confirm-dialog';
+import { NoticesHost } from '@/components/notices/notices-host';
+import { ComputerUseIndicator } from '@/components/computer-use-indicator';
+import { UpdatePreviewHost } from '@/components/updates/update-preview-host';
 import { APPEARANCE_SCOPE, DEFAULT_APPEARANCE, effectiveGlass, readNativeAppearance } from '@/plugins-client/ui-theme-variants';
 import { BACKGROUND_SCOPE } from '@/components/background/background-model';
 import { DEFAULT_USER_PREFS, type ColorScheme } from '@/lib/auth';
+import { readPublicTheme } from '@/lib/public-theme';
 import { fetchForRender, resolveLayoutSeeds, resolveWorkspace } from '@/lib/ui/server-workspace';
 import { LayoutSeedsProvider } from '@/components/layout-seeds';
 import { navPinnedOf, sharedNavScope } from '@/lib/workspace-scope';
@@ -42,10 +47,13 @@ import { localTarget, resolveTarget } from '@/lib/machines/target';
 import { activeScheme, describeActiveMachine, workspaceOwner } from '@/lib/machines/active-machine';
 import { previousLayoutOwner } from '@/lib/machines/acting-account';
 import { MachineBlockedScreen } from '@/components/machines/machine-blocked-screen';
+import { WindowFrame } from '@/components/window-frame';
 import { LastRouteRecorder } from '@/components/machines/last-route-recorder';
 import { LocaleProvider } from '@/components/locale-provider';
 import { applyRequestLocale } from '@/lib/locale-server';
 import { localeDirection } from '@/lib/i18n';
+import { headers } from 'next/headers';
+import { CSP_HEADER, scriptNonceOf } from '@/lib/content-security-policy';
 import '@/styles/globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -114,11 +122,15 @@ async function loadInitialMe(): Promise<{ scheme: ColorScheme; owner: string | n
     const res = await fetchForRender('/api/auth/me', localTarget());
     if (!res.ok) return { scheme: DEFAULT_USER_PREFS.scheme, owner: null, theme: DEFAULT_USER_PREFS.theme };
     const body = (await res.json()) as { prefs?: { scheme?: unknown; theme?: unknown }; user?: { id?: unknown } | null };
+    const owner = typeof body.user?.id === 'string' ? body.user.id : null;
+    // The theme the page is painted with before the plugins mount (`ThemeFloor`).
+    const theme = typeof body.prefs?.theme === 'string' && body.prefs.theme ? body.prefs.theme : DEFAULT_USER_PREFS.theme;
     return {
       scheme: body.prefs?.scheme === 'light' ? 'light' : 'dark',
-      owner: typeof body.user?.id === 'string' ? body.user.id : null,
-      // The theme the page is painted with before the plugins mount (`ThemeFloor`).
-      theme: typeof body.prefs?.theme === 'string' && body.prefs.theme ? body.prefs.theme : DEFAULT_USER_PREFS.theme,
+      owner,
+      // No session, no plugin will ever paint the page: it wears the
+      // installation's theme, from the floor alone (`ThemeRoot`).
+      theme: owner ? theme : await readPublicTheme((path) => fetchForRender(path, localTarget()), theme),
     };
   } catch {
     return { scheme: DEFAULT_USER_PREFS.scheme, owner: null, theme: DEFAULT_USER_PREFS.theme };
@@ -148,6 +160,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const instance = instanceIdentity();
+  // The response's script nonce, put on the request by the server
+  // (`ui/window-csp.ts`): without it, the inline scripts below never run.
+  const nonce = scriptNonceOf((await headers()).get(CSP_HEADER));
   // The language first: the Server Components below read it from this module
   // graph, and `LocaleProvider` carries it to the client one and the browser.
   const locale = await applyRequestLocale();
@@ -171,7 +186,8 @@ export default async function RootLayout({
           <Suspense fallback={null}>
           <LocaleProvider locale={locale}>
           <InstanceProvider value={instance}>
-            <ThemeProvider initialScheme={scheme} initialAppearance={initialAppearance} initialTheme={me.theme}>
+            <WindowFrame />
+            <ThemeProvider initialScheme={scheme} initialAppearance={initialAppearance} initialTheme={me.theme} nonce={nonce}>
               <ThemeFloor appearance={initialAppearance} theme={me.theme} />
               <MachineBlockedScreen name={machine.name} reason={machine.reason} apiLevel={machine.apiLevel} />
             </ThemeProvider>
@@ -189,7 +205,8 @@ export default async function RootLayout({
           <Suspense fallback={null}>
           <LocaleProvider locale={locale}>
           <InstanceProvider value={instance}>
-            <ThemeProvider initialScheme={scheme} initialAppearance={initialAppearance} initialTheme={me.theme}>
+            <WindowFrame />
+            <ThemeProvider initialScheme={scheme} initialAppearance={initialAppearance} initialTheme={me.theme} nonce={nonce}>
               <ThemeFloor appearance={initialAppearance} theme={me.theme} />
               {/* The licence follows the active machine: a remote one's lock
                   offers the way back to this computer. */}
@@ -243,7 +260,9 @@ export default async function RootLayout({
       data-nav-pinned={navPinned ? '' : undefined}
     >
       <head>
-        <script type="importmap" dangerouslySetInnerHTML={{ __html: JSON.stringify({ imports: PLATFORM_MODULES }) }} />
+        {/* The browser hides a nonce once the element is in the page:
+            `suppressHydrationWarning` keeps React from calling that a mismatch. */}
+        <script type="importmap" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: JSON.stringify({ imports: PLATFORM_MODULES }) }} />
         {/* Onboarding opens dark for everyone, and it must do so BEFORE the
             first paint: the scheme is resolved on the server from the account
             preference, which does not exist yet during a first run. Same
@@ -253,6 +272,8 @@ export default async function RootLayout({
             `suppressHydrationWarning` on <html> is what lets the
             class differ from the server's. */}
         <script
+          nonce={nonce}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: `(function(){try{var a=${JSON.stringify(FIRST_RUN_ALLOWED)};var p=location.pathname.replace(/[/]+$/,'')||'/';if(!a.some(function(x){return p===x||p.indexOf(x+'/')===0;}))return;var s=null;try{s=sessionStorage.getItem(${JSON.stringify(FIRST_RUN_SCHEME_KEY)});}catch(e){}var l=s==='light';var c=document.documentElement.classList;c.toggle('light',l);c.toggle('dark',!l);}catch(e){}})()` }}
         />
       </head>
@@ -266,6 +287,10 @@ export default async function RootLayout({
             login and invite render the logotype outside `#timon-shell` and
             outside (main), and they must carry the same marker. */}
         <InstanceProvider value={instance}>
+        {/* The desktop window's title bar when it has none of the system's:
+            first in the page, before every control that must cut itself
+            out of its drag area (`components/window-frame.tsx`). */}
+        <WindowFrame />
         {/* One drag context for the whole app — not just (main)/AppFrame.
             Agents, Multichat and Chat render TopBar → VerticalNav →
             WidgetZone without going through AppFrame; without a host here
@@ -297,7 +322,7 @@ export default async function RootLayout({
             if it applied to <body>, the panel, which is also its child,
             would shift along with it. */}
         <div id="timon-shell">
-        <ThemeProvider initialScheme={scheme} initialAppearance={initialAppearance} initialTheme={me.theme}>
+        <ThemeProvider initialScheme={scheme} initialAppearance={initialAppearance} initialTheme={me.theme} nonce={nonce}>
         <BackgroundProvider>
           {/* Inside ThemeProvider so `.light` / `dark` exist on <html>
               when the two palettes apply. Tokens live on :root, so login
@@ -323,6 +348,15 @@ export default async function RootLayout({
               browser panel is pinned. Pages call `toast()` and nothing
               else. */}
           <Toaster />
+          {/* The bottom-left notice cards (a new version, a GitHub star):
+              one host for every page, beside the toaster, inside the shell
+              so they follow it when the browser panel is pinned. */}
+          <NoticesHost />
+          {/* Shown only while an agent controls the mouse and keyboard, with the stop button. */}
+          <ComputerUseIndicator />
+          {/* The update window's preview (`?update-preview=1`): paints
+              nothing unless the address asks for it. */}
+          <UpdatePreviewHost />
           {/* "Save changes?" before a document closes: asked by an island
               tab that may be unmounted, so it lives here, once. */}
           <UnsavedDocumentDialog />
@@ -339,6 +373,11 @@ export default async function RootLayout({
               first open, like the agent editor's form. */}
           <Suspense fallback={null}>
             <SettingsDialogHost />
+          </Suspense>
+          {/* "Publish on GitHub", same reason: the notification card of a
+              proposal opens it over any page, by `?forge-proposal=`. */}
+          <Suspense fallback={null}>
+            <ForgeProposalDialogHost />
           </Suspense>
         </BackgroundProvider>
         </ThemeProvider>

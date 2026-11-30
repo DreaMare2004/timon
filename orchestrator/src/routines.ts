@@ -11,20 +11,21 @@
  * running it so that we keep a trace".
  *
  * Exception: the built-in routine `timon-backup-nightly` (step 4.6).
- * It calls `exportTimon` in-process — spawning an LLM every night
- * to run `tar` would burn quota and miss the slot. The
- * trace is the archive under `$TIMON_HOME/backups/`.
- *
- * Tick interval: 30s by default. A due routine runs only
- * once per tick: next_run_at is computed before creating the task,
- * so two coinciding ticks do not recreate the same task.
+ * A dedicated child exports the backup without blocking the daemon or spawning an LLM.
  */
+import { daemonMessage, type DaemonMessage } from './daemon-message.js';
+import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CronExpressionParser } from 'cron-parser';
-import { db, dbApi, type RoutineRow, type TaskType } from './db.js';
-import { exportTimon, type ExportResult } from './export.js';
+import { db, dbApi, type RoutineExtras, type RoutineRow, type TaskType } from './db.js';
+import type { ExportResult } from './export.js';
+import type { BackupReply, BackupRequest } from './backup-worker.js';
+import { backupsDir, BackupSpaceError, listBackupArchives, pruneArchives, type BackupRetention } from './backup-archives.js';
+import { config } from './config/load.js';
+import { bus } from './bus.js';
+import { closePushForAnchor, createNotification } from './notifications.js';
 import { TIMON_HOME } from './paths.js';
 import { settingInt } from './settings.js';
 import { scheduleCadenceProblem } from './triggers/schema.js';
@@ -33,6 +34,8 @@ import { assertSpawnAllowed } from './plugins/policy.js';
 import { PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
 import type { BackupArchive } from './plugins/contract/backup.js';
 export type { BackupArchive } from './plugins/contract/backup.js';
+export { backupArchiveName, backupsDir, BackupSpaceError, listBackupArchives,
+  BACKUP_PARTIAL_SUFFIX, BACKUP_SPACE_FACTOR, type BackupRetention } from './backup-archives.js';
 
 const TICK_INTERVAL_MS = 30_000;
 
@@ -46,7 +49,33 @@ export type CreateRoutineInput = {
   project?: string | null;
   /** The account creating it; its tasks and missions run on its behalf. */
   ownerUserId?: string | null;
-};
+} & RoutineExtras;
+
+/** A stored extras list, read as none when it is missing or malformed. */
+function storedList(raw: string | null): string[] {
+  try {
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * What a routine copies onto each task it opens. A task starts with zero MCP
+ * server by default (only its role's and its own extras): the routine carries
+ * the extras its agent needs at every run, rather than a person adding them to
+ * each task by hand. The agent's own config is never inherited silently.
+ */
+export function routineTaskExtras(r: Pick<RoutineRow, keyof RoutineExtras>): {
+  extraSkills: string[]; extraMcpServers: string[]; extraAllowedTools: string[];
+} {
+  return {
+    extraSkills: storedList(r.extra_skills),
+    extraMcpServers: storedList(r.extra_mcp_servers),
+    extraAllowedTools: storedList(r.extra_allowed_tools),
+  };
+}
 
 /** Computes the next tick of a cron expression. Throws if invalid. */
 export function nextRunFromCron(expr: string, from: Date = new Date()): number {
@@ -77,6 +106,9 @@ export function createRoutine(input: CreateRoutineInput): RoutineRow {
     enabled: enabled ? 1 : 0,
     project: input.project ?? null,
     owner_user_id: input.ownerUserId ?? null,
+    extra_skills: input.extra_skills ?? null,
+    extra_mcp_servers: input.extra_mcp_servers ?? null,
+    extra_allowed_tools: input.extra_allowed_tools ?? null,
     last_run_at: null,
     next_run_at: nextAt,
   });
@@ -110,6 +142,9 @@ export function updateRoutine(
     cron_expr: fields.cron_expr,
     enabled: fields.enabled,
     project: fields.project,
+    extra_skills: fields.extra_skills,
+    extra_mcp_servers: fields.extra_mcp_servers,
+    extra_allowed_tools: fields.extra_allowed_tools,
     next_run_at: nextAt,
   });
   return dbApi.getRoutine(id)!;
@@ -120,38 +155,19 @@ export const BACKUP_ROUTINE_ID = 'timon-backup-nightly';
 export const BACKUP_CRON = '30 3 * * *';
 /** Default of `TIMON_BACKUP_KEEP`; the setting decides (`backupRetention`). */
 export const BACKUP_KEEP = 7;
-export const BACKUP_NAME = 'Backup nocturne';
+export const BACKUP_NAME = 'Nightly backup';
+/** The name the backup routine was seeded with before it was English. */
+const LEGACY_BACKUP_NAME = 'Backup nocturne'; // french-ok: the old seeded name, matched to rename it
 /** Schema sentinel — never dispatched, the tick runs the export itself. */
 export const BACKUP_AGENT = 'timon';
 const BACKUP_PROMPT =
   'timon export --out ~/.timon/backups/timon-<date>.tar.gz every night at 03:30, '
   + 'then prune by TIMON_BACKUP_KEEP and TIMON_BACKUP_MAX_AGE_DAYS.';
-const BACKUP_ARCHIVE_RE = /^timon-(\d{4})-(\d{2})-(\d{2})\.tar\.gz$/;
-const DAY_MS = 86_400_000;
-
-export function backupsDir(home: string = TIMON_HOME): string {
-  return join(home, 'backups');
-}
-
-/** `timon-YYYY-MM-DD.tar.gz` in local date — so is the 03:30 cron. */
-export function backupArchiveName(when: Date = new Date()): string {
-  const y = when.getFullYear();
-  const m = String(when.getMonth() + 1).padStart(2, '0');
-  const d = String(when.getDate()).padStart(2, '0');
-  return `timon-${y}-${m}-${d}.tar.gz`;
-}
-
-export function listBackupArchives(dir: string = backupsDir()): BackupArchive[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => BACKUP_ARCHIVE_RE.test(name))
-    .sort()
-    .reverse()
-    .map((name) => ({ name, bytes: statSync(join(dir, name)).size }));
-}
-
-/** How many archives to keep, and past what age (0 = none) to drop them. */
-export type BackupRetention = { keep: number; maxAgeDays: number };
+/** Consecutive failed nights before the user is alerted. */
+export const BACKUP_ALERT_AFTER_FAILURES = 3;
+export const BACKUP_FAILURES_KEY = 'backup.consecutive_failures';
+/** One card at a time for the backup, whatever the cause. */
+export const BACKUP_ALERT_ANCHOR = 'backup:nightly';
 
 /**
  * Read at each prune, not at boot: a value changed in Settings applies to the
@@ -168,37 +184,82 @@ export function backupRetention(): BackupRetention {
   };
 }
 
-/** Local midnight of the day an archive name carries (the cron is local too). */
-function archiveDay(name: string): number | null {
-  const m = BACKUP_ARCHIVE_RE.exec(name);
-  if (!m) return null;
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
-}
-
 /**
  * Keeps the `keep` newest archives (name order = date order) and drops those
  * older than `maxAgeDays`. The newest archive survives both rules: a clock set
  * wrong, or a max age shorter than the gap since the last backup, must never
- * leave the folder empty. Returns the names removed.
+ * leave the folder empty. Only complete archives count: an export in progress
+ * or cut short carries `.partial` and is never one of the `keep`.
+ *
+ * A `pre-rebuild-<date>.db` snapshot follows the archives: it goes once `keep`
+ * archives are newer than it, or once it is past `maxAgeDays` with at least
+ * one newer archive. Nightly failures therefore never remove it.
+ * Returns the names removed.
  */
 export function pruneBackupArchives(
   dir: string = backupsDir(),
   retention: number | BackupRetention = backupRetention(),
   now: Date = new Date(),
 ): string[] {
-  const { keep, maxAgeDays } = typeof retention === 'number' ? { keep: retention, maxAgeDays: 0 } : retention;
-  const cutoff = maxAgeDays > 0 ? now.getTime() - maxAgeDays * DAY_MS : null;
-  const dropped: string[] = [];
-  listBackupArchives(dir).forEach((file, index) => {
-    if (index === 0) return;
-    const day = archiveDay(file.name);
-    const tooMany = index >= Math.max(1, keep);
-    const tooOld = cutoff !== null && day !== null && day < cutoff;
-    if (!tooMany && !tooOld) return;
-    rmSync(join(dir, file.name));
-    dropped.push(file.name);
-  });
-  return dropped;
+  return pruneArchives(dir, typeof retention === 'number' ? { keep: retention, maxAgeDays: 0 } : retention, now);
+}
+
+function backupFailureCount(): number {
+  const raw = Number(dbApi.getAllSettings()[BACKUP_FAILURES_KEY] ?? 0);
+  return Number.isInteger(raw) && raw > 0 ? raw : 0;
+}
+
+function hasOpenBackupAlert(): boolean {
+  return dbApi.listActiveNotificationsByAnchorPrefix(BACKUP_ALERT_ANCHOR, 'alert')
+    .some((n) => n.anchor === BACKUP_ALERT_ANCHOR);
+}
+
+function raiseBackupAlert(title: string, body: string, message: DaemonMessage): void {
+  // A card the user has not dismissed yet is enough; a dismissed one comes back
+  // the next failed night.
+  if (hasOpenBackupAlert()) return;
+  createNotification({ type: 'alert', title, body, source: 'backup', anchor: BACKUP_ALERT_ANCHOR, message });
+}
+
+/**
+ * Every failed night counts, persisted so a restart does not reset it. A disk
+ * too full is alerted at once: it will not heal by itself. Any other cause is
+ * alerted from the third night in a row, so one bad night stays quiet.
+ * Never throws: the caller is already handling the backup's own error.
+ */
+function noteBackupFailure(err: unknown): void {
+  try {
+    const failures = backupFailureCount() + 1;
+    dbApi.setSetting(BACKUP_FAILURES_KEY, String(failures));
+    const message = err instanceof Error ? err.message : String(err);
+    if (err instanceof BackupSpaceError) {
+      raiseBackupAlert(
+        'Nightly backup skipped: disk almost full',
+        `${message}. Free some space on this disk; older backups can be deleted from the backups folder.`,
+        daemonMessage('backup_disk_full', { error: message }),
+      );
+    } else if (failures >= BACKUP_ALERT_AFTER_FAILURES) {
+      raiseBackupAlert(
+        `Nightly backup failed ${failures} nights in a row`,
+        `Last error: ${message}. No new backup has been written since the first of these failures.`,
+        daemonMessage('backup_failed_nights', { nights: failures, error: message }),
+      );
+    }
+  } catch (noteErr) {
+    console.error(`[routines] backup failure not recorded: ${(noteErr as Error).message}`);
+  }
+}
+
+function noteBackupSuccess(): void {
+  try {
+    if (backupFailureCount() > 0) dbApi.deleteSetting(BACKUP_FAILURES_KEY);
+    if (dbApi.dismissNotificationsByAnchor(BACKUP_ALERT_ANCHOR, 'alert') > 0) {
+      closePushForAnchor(BACKUP_ALERT_ANCHOR);
+      bus.publish({ kind: 'notifications_changed', ownerUserId: null });
+    }
+  } catch (err) {
+    console.error(`[routines] backup success not recorded: ${(err as Error).message}`);
+  }
 }
 
 export type BackupStatus = {
@@ -291,20 +352,88 @@ export function applyBackupDefault(): 'created' | 'kept' | 'already' {
  * Archive under `$TIMON_HOME/backups/` (never a test's real `~/.timon`:
  * `TIMON_HOME` is the process's). Secrets excluded, like `timon export`.
  */
-export function runNightlyBackup(when: Date = new Date()): ExportResult {
-  const dir = backupsDir();
-  mkdirSync(dir, { recursive: true });
-  const result = exportTimon({
-    out: join(dir, backupArchiveName(when)),
-    home: TIMON_HOME,
-    vacuumInto: (dest) => {
-      db.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`);
-    },
+function backupInChild(when: number, occurrence: number | null): Promise<BackupReply> {
+  const request: BackupRequest = { when, occurrence, retention: backupRetention(), tarPin: config().host.binaries.tar ?? null };
+  const sourceMode = import.meta.url.endsWith('.ts');
+  return new Promise((accept, reject) => {
+    const child = fork(new URL(sourceMode ? './backup-worker.ts' : './backup-worker.js', import.meta.url), [], {
+      execPath: process.execPath,
+      execArgv: sourceMode ? ['--import', 'tsx'] : [],
+      env: { ...process.env, TIMON_HOME: resolve(TIMON_HOME) },
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+    });
+    let reply: BackupReply | undefined;
+    child.once('message', (message: BackupReply) => { reply = message; });
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      if (code === 0 && reply) accept(reply);
+      else reject(new Error(`Backup worker exited without proof (${signal ?? code})`));
+    });
+    child.send(request, (err) => { if (err) reject(err); });
   });
-  // `when` is the clock of this backup: the age limit counts from it.
-  const pruned = pruneBackupArchives(dir, backupRetention(), when);
-  if (pruned.length) console.log(`[routines] backup prune: ${pruned.join(', ')}`);
-  return result;
+}
+
+function backupError(reply: { message: string; space?: { needed: number; free: number } }): Error {
+  return reply.space ? new BackupSpaceError(reply.space.needed, reply.space.free, backupsDir()) : new Error(reply.message);
+}
+
+export async function runNightlyBackup(when = new Date()): Promise<ExportResult> {
+  const reply = await backupInChild(when.getTime(), null);
+  if (reply.state === 'verified' && reply.result) {
+    noteBackupSuccess();
+    return reply.result;
+  }
+  if (reply.state === 'failed' || reply.state === 'blocked') {
+    const err = backupError(reply);
+    if (reply.state === 'failed') noteBackupFailure(err);
+    throw err;
+  }
+  throw new Error(reply.state === 'busy' ? 'Backup already running' : 'Backup worker did not return an export result');
+}
+
+let backupReserved = false;
+
+async function tickBackup(occurrence: number): Promise<void> {
+  if (backupReserved) return;
+  backupReserved = true;
+  try {
+    const reply = await backupInChild(Date.now(), occurrence);
+    if (reply.state === 'busy') return;
+    if (reply.state === 'blocked') throw backupError(reply);
+    const committed = db.transaction(() => {
+      const current = dbApi.getRoutine(BACKUP_ROUTINE_ID);
+      if (current?.enabled !== 1 || current.next_run_at !== occurrence) return false;
+      let nextAt: number;
+      try { nextAt = nextRunFromCron(current.cron_expr); }
+      catch { nextAt = Date.now() + 60_000; }
+      if (reply.state === 'failed') {
+        recordDelivery({ triggerId: BACKUP_ROUTINE_ID, status: 'error', reason: reply.message });
+        // A failed export isn't a new successful run.
+        dbApi.updateRoutine(BACKUP_ROUTINE_ID, { next_run_at: nextAt });
+      } else if (reply.state === 'verified' && reply.occurrence === occurrence) {
+        recordDelivery({ triggerId: BACKUP_ROUTINE_ID, status: 'received',
+          deliveryKey: `backup:${BACKUP_ROUTINE_ID}:${occurrence}`,
+          reason: `backup ${reply.recovered ? 'recovered ' : ''}${reply.bytes} bytes` });
+        dbApi.markRoutineRun(BACKUP_ROUTINE_ID, reply.startedAt, nextAt);
+      } else {
+        throw new Error('Backup worker returned no proof for this occurrence');
+      }
+      return true;
+    }).immediate();
+    if (!committed) return;
+    if (reply.state === 'failed') {
+      noteBackupFailure(backupError(reply));
+      console.error(`[routines] backup failed: ${reply.message}`);
+    } else if (reply.state === 'verified') {
+      noteBackupSuccess();
+      console.log(`[routines] backup ${reply.recovered ? 'recovered ' : ''}${reply.out} (${reply.bytes} octets)`);
+    }
+  } catch (err) {
+    // A lost worker, invalid proof, or failed SQL commit must leave the occurrence due.
+    console.error(`[routines] backup not confirmed: ${(err as Error).message}`);
+  } finally {
+    backupReserved = false;
+  }
 }
 
 /**
@@ -316,33 +445,32 @@ export function runNightlyBackup(when: Date = new Date()): ExportResult {
  */
 export async function tickRoutines(): Promise<void> {
   const due = dbApi.listDueRoutines();
-  for (const r of due) {
+  await Promise.all(due.map(async (r) => {
+    if (r.id === BACKUP_ROUTINE_ID) {
+      if (r.next_run_at !== null && Number.isSafeInteger(r.next_run_at)) await tickBackup(r.next_run_at);
+      return;
+    }
     const now = Date.now();
     try {
-      if (r.id === BACKUP_ROUTINE_ID) {
-        const result = runNightlyBackup();
-        console.log(`[routines] backup ${result.out} (${result.bytes} octets)`);
-        recordDelivery({ triggerId: r.id, status: 'received', reason: `backup ${result.bytes} bytes` });
-      } else {
-        // A plugin's routine ticks with nobody in front: each task it opens is
-        // a spawn of that plugin, held to its approval and quota (TODO #591).
-        // A refusal skips this tick (the catch below logs it and moves on).
-        if (r.owner_user_id?.startsWith(PLUGIN_OWNER_PREFIX)) {
-          assertSpawnAllowed(r.owner_user_id.slice(PLUGIN_OWNER_PREFIX.length), now, 'ctx.routines');
-        }
-        const taskId = randomUUID();
-        dbApi.createTask(taskId, r.name, r.agent_name, {
-          description: r.prompt,
-          type: r.task_type,
-          priority: 3,
-          // The routine's creator: the task, and the mission it starts, run on
-          // that account's behalf.
-          ownerUserId: r.owner_user_id,
-        });
-        dbApi.setTaskRoutine(taskId, r.id);
-        console.log(`[routines] ${r.id} (${r.name}) → task ${taskId}`);
-        recordDelivery({ triggerId: r.id, status: 'received', result: [{ type: 'task', ok: true, id: taskId }] });
+      // A plugin's routine ticks with nobody in front: each task it opens is
+      // a spawn of that plugin, held to its approval and quota (TODO #591).
+      // A refusal skips this tick (the catch below logs it and moves on).
+      if (r.owner_user_id?.startsWith(PLUGIN_OWNER_PREFIX)) {
+        assertSpawnAllowed(r.owner_user_id.slice(PLUGIN_OWNER_PREFIX.length), now, 'ctx.routines');
       }
+      const taskId = randomUUID();
+      dbApi.createTask(taskId, r.name, r.agent_name, {
+        description: r.prompt,
+        type: r.task_type,
+        priority: 3,
+        // The routine's creator: the task, and the mission it starts, run on
+        // that account's behalf.
+        ownerUserId: r.owner_user_id,
+        ...routineTaskExtras(r),
+      });
+      dbApi.setTaskRoutine(taskId, r.id);
+      console.log(`[routines] ${r.id} (${r.name}) → task ${taskId}`);
+      recordDelivery({ triggerId: r.id, status: 'received', result: [{ type: 'task', ok: true, id: taskId }] });
       // Moves next_run_at forward — based on "now" so that a routine
       // whose orchestrator was down does not catch up in bursts.
       let nextAt: number;
@@ -359,10 +487,27 @@ export async function tickRoutines(): Promise<void> {
         dbApi.markRoutineRun(r.id, now, nextAt);
       } catch { /* */ }
     }
-  }
+  }));
+}
+
+/**
+ * Installs seeded before the backup routine had an English name still show the
+ * old one. Renamed once, and only while it is the seeded name: a name the user
+ * chose stays.
+ */
+export function renameLegacyBackupRoutine(): boolean {
+  const row = dbApi.getRoutine(BACKUP_ROUTINE_ID);
+  if (row?.name !== LEGACY_BACKUP_NAME) return false;
+  dbApi.updateRoutine(BACKUP_ROUTINE_ID, { name: BACKUP_NAME });
+  return true;
 }
 
 export function startRoutines(): () => void {
+  try {
+    renameLegacyBackupRoutine();
+  } catch (err) {
+    console.warn(`[routines] backup routine not renamed: ${(err as Error).message}`);
+  }
   try {
     if (applyBackupDefault() === 'created') console.log('[routines] nightly backup enabled by default (03:30)');
   } catch (err) {

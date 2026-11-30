@@ -3,15 +3,20 @@ node_modules/
 # main checkout's dependencies): the form without `/` covers both.
 node_modules
 dist/
+# Build and report of desktop/scripts/computer-use-e2e.mjs.
+dist-e2e/
+computer-use-e2e-report.txt
+computer-use-e2e.log
 *.log
 *.tsbuildinfo
 .env
 .env.local
 .DS_Store
 # Every hidden folder is local tool state (.claude, .grepai, .codex, .idea,
-# .next…), at any depth. Files already tracked under one (the maintainers'
-# project skills, and the two links that expose them to the agents' CLIs) stay
-# tracked; a new one needs `git add -f`.
+# .next…), at any depth. The two links that expose the maintainers' project
+# skills to the agents' CLIs (.claude/skills, .agents/skills) are local too:
+# `.worktreelinks` shares them with every task worktree. A file that must be
+# tracked under a hidden folder needs `git add -f`.
 .*/
 !.github/
 
@@ -36,6 +41,8 @@ transcripts/
 # from it.
 desktop/build-resources/
 desktop/release/
+# Installers, checksums and build summaries of scripts/release/build-package.mjs.
+dist-release/
 
 # A build's channel and expiry: written into the build worktree by the release
 # scripts, never committed (a commit would carry it into the next build, with

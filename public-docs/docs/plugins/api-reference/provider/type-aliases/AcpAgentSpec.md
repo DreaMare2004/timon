@@ -43,6 +43,12 @@
 
 ***
 
+### mcpHttp?
+
+> `readonly` `optional` **mcpHttp?**: `"announced"` \| `"always"`
+
+***
+
 ### modelProbe?
 
 > `readonly` `optional` **modelProbe?**: `"session-new"`
@@ -64,6 +70,12 @@
 ### permissionsByAgent?
 
 > `readonly` `optional` **permissionsByAgent?**: `boolean`
+
+***
+
+### sessionModes?
+
+> `readonly` `optional` **sessionModes?**: `Readonly`\<`Partial`\<`Record`\<[`PermissionMode`](PermissionMode.md), `string`\>\>\>
 
 ***
 

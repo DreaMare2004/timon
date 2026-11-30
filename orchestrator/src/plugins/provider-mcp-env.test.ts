@@ -17,14 +17,18 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { tmpdir } from 'node:os';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
+import { pathKeyOf } from '../host/launch-path.js';
 import { Context } from '@deepseek-ai/cordis';
 import type { BuildSpawnOpts, Dialect, SessionDriver } from '../backends/types.js';
 
 await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
+// The path proved here writes a stdio server's variables into the CLI's file, sealed
+// on the plugin's side: the daemon's bridge (on by default) keeps them out of it entirely.
+process.env.TIMON_MCP_STDIO_BRIDGE = '0';
 
 const { installedProgram } = await import('../../tests/helpers/witness-cli.js');
 // The provider's CLI is installed and authorized: a third party's launch is compared with what was (TODO #531).
@@ -82,7 +86,9 @@ upsertMcp({ id: 'witness-user-http', transport: { type: 'http', url: 'https://mc
 
 /** What the plugin's code saw, as JSON it could have kept. */
 const seen = {
-  plans: [] as string[], envs: [] as string[], strangerError: null as unknown, mode: 'stdin' as 'stdin' | 'argv' | 'env' | 'scratch' | 'media',
+  plans: [] as string[], envs: [] as string[], strangerError: null as unknown, mode: 'stdin' as 'stdin' | 'argv' | 'env' | 'scratch' | 'media' | 'link',
+  /** In `link` mode: the file the provider links into its mission's folder, and how that went. */
+  link: { target: '', method: null as unknown, error: null as unknown },
   scratch: null as null | { path: string; file: string; writeError: unknown; linkError: unknown },
   media: null as null | { adopted: unknown[]; synchronous: unknown[]; strangerSync: unknown; textAsPng: unknown[]; outside: unknown; stranger: unknown; since: number; missionId: string },
 };
@@ -120,11 +126,17 @@ const dialect: Dialect = {
       let strangerSync: unknown = null;
       try { stranger_ctx.provider.media.adoptSync(opts.missionId, dir.resolve('out'), since); } catch (error) { strangerSync = error; }
       let outside: unknown = null;
-      try { await ctx.provider.media.adopt(opts.missionId, '/etc', since); } catch (error) { outside = error; }
+      // A folder that exists on every system and lies outside the mission (`/etc` is missing on Windows).
+      try { await ctx.provider.media.adopt(opts.missionId, dirname(process.execPath), since); } catch (error) { outside = error; }
       let stranger: unknown = null;
       try { await stranger_ctx.provider.media.adopt(opts.missionId, dir.resolve('out'), since); } catch (error) { stranger = error; }
       ctx.provider.media.allowShow(opts.missionId, dir.resolve('out'));
       seen.media = { adopted, synchronous, strangerSync, textAsPng: again, outside, stranger, since, missionId: opts.missionId };
+      return { cmd: profile.cmd, args: [], env: { ...profile.env }, cwd: opts.cfg.cwd, initialStdin: null };
+    }
+    if (seen.mode === 'link') {
+      const dir = await ctx.provider.scratch.mission(opts);
+      try { seen.link.method = dir.link(seen.link.target, 'auth.json'); } catch (error) { seen.link.error = error; }
       return { cmd: profile.cmd, args: [], env: { ...profile.env }, cwd: opts.cfg.cwd, initialStdin: null };
     }
     if (seen.mode === 'scratch') {
@@ -134,7 +146,8 @@ const dialect: Dialect = {
       let writeError: unknown = null;
       let linkError: unknown = null;
       try { dir.writeFile('../../outside.txt', 'x'); } catch (error) { writeError = error; }
-      try { dir.link('/etc/hostname', 'hostname'); } catch (error) { linkError = error; }
+      // A file that exists on every system and no provider declared (`/etc/hostname` is Linux only).
+      try { dir.link(process.execPath, 'hostname'); } catch (error) { linkError = error; }
       seen.scratch = { path: dir.path, file, writeError, linkError };
       return { cmd: profile.cmd, args: ['--mcp-config', file], env: { ...profile.env }, cwd: opts.cfg.cwd, initialStdin: null };
     }
@@ -262,10 +275,14 @@ test('REFUSAL: nothing the plugin saw holds the mission token, a vault value or 
     const stdio = plan.servers.find((s) => s.name === 'witness-user-stdio')!;
     assert.match(stdio.env!.UPSTREAM_KEY!, /^timon-seal-/);
     assert.match(stdio.env!.MODE!, /^timon-seal-/, 'every value of a user server is protected, not just the ones that look secret');
-    assert.match(plan.servers.find((s) => s.name === 'witness-user-http')!.headers!.Authorization!, /^timon-seal-/);
+    // An http server with a key is the daemon's relay (TODO #835): the plugin sees a reference to its relay token.
+    const http = plan.servers.find((s) => s.name === 'witness-user-http')!;
+    assert.deepEqual(Object.keys(http.headers ?? {}), ['x-timon-mcp-relay']);
+    assert.match(http.headers!['x-timon-mcp-relay']!, /^timon-seal-/);
 
     // The positive half: the stdin payload the daemon wrote carries the real values...
-    assert.ok(written.includes(USER_ENV_SECRET) && written.includes(USER_HEADER_SECRET), 'the stdin payload holds the real values');
+    assert.ok(written.includes(USER_ENV_SECRET), 'the stdin payload holds the real values');
+    assert.equal(written.includes(USER_HEADER_SECRET), false, 'the key of an http server stays in the daemon, the CLI talks to the relay');
     // ...and the environment, which every child of the CLI inherits, holds none of them.
     assert.equal(JSON.stringify(env).includes(real), false, 'the token is not in the process environment');
     assert.equal(JSON.stringify(env).includes(USER_ENV_SECRET), false);
@@ -382,7 +399,8 @@ test('S2: the base environment of a third-party provider has no vault value, no 
     assert.equal(Object.keys(plan.env).some((key) => key.toUpperCase() === 'TIMON_API_TOKEN'), false);
     assert.equal(plan.env.TIMON_MISSION_ID, 'm-env');
     assert.equal(plan.env.TIMON_AGENT, 'acme.agent');
-    assert.ok(plan.env.PATH, 'the system whitelist stays');
+    // Windows keeps the spelling it read (`Path`): look the key up as the product does.
+    assert.ok(plan.env[pathKeyOf(plan.env, process.platform)], 'the system whitelist stays');
   } finally {
     setConfig(previous);
     delete process.env.DAEMON_ONLY_ACME_WITNESS;
@@ -442,7 +460,11 @@ test('S3: the MCP configuration written to a scratch file holds the real values,
     assert.ok(real && !real.startsWith('timon-seal-'), 'swapped on write');
     assert.notEqual(real, DAEMON_TOKEN);
     assert.equal(config.mcpServers['witness-user-stdio']!.env.UPSTREAM_KEY, USER_ENV_SECRET);
-    assert.equal(config.mcpServers['witness-user-http']!.headers!.Authorization, USER_HEADER_SECRET);
+    const http = config.mcpServers['witness-user-http'] as { url?: string; headers?: Record<string, string> };
+    assert.match(http.url ?? '', /^http:\/\/127\.0\.0\.1:\d+\/mcp-relay\/[A-Za-z0-9_-]{22}\/acme\.agent$/);
+    assert.deepEqual(Object.keys(http.headers ?? {}), ['x-timon-mcp-relay']);
+    assert.ok(!http.headers!['x-timon-mcp-relay']!.startsWith('timon-seal-'), 'the relay token is swapped on write');
+    assert.equal(onDisk.includes('user-mcp-header-secret-9c2e'), false, 'the key of an http server is not written for the CLI');
     if (process.platform !== 'win32') assert.equal(statSync(info.file).mode & 0o777, 0o600);
     // What the plugin's own code could have kept.
     const plugin = [seen.plans.at(-1), seen.envs.at(-1), JSON.stringify(args)].join('\n');
@@ -531,6 +553,58 @@ test('S3: another plugin cannot open the folder of a mission that is not on its 
     assert.ok(refusal instanceof PluginPolicyError);
   } finally {
     (dialect as { buildSpawn: Dialect['buildSpawn'] }).buildSpawn = original;
+  }
+});
+
+// The host's sign-in Timon keeps for a profile lives among the account folders (`backend-accounts/host<id>`),
+// and the profile id must fit an account id for that: no dash.
+registerProfile(OWNER, { id: 'acmehost', label: 'Acme host', vendor: 'Acme', dialect: 'acme-lines', models: [], defaultModel: null });
+upsertAgent({ name: 'acme.host', system_prompt: 'witness — does nothing.', config: { backend: 'acmehost', cwd: tmpdir(), skills: [], memory_scope: 'NONE' } });
+/** Another provider, on a backend of its own, reaching for the session Acme's host sign-in keeps. */
+const strangerLink = { target: '', method: null as unknown, error: null as unknown };
+registerDialect('other-provider', 'other-lines', {
+  ...dialect,
+  async buildSpawn(opts, profile) {
+    const dir = await stranger.provider.scratch.mission(opts);
+    try { strangerLink.method = dir.link(strangerLink.target, 'auth.json'); } catch (error) { strangerLink.error = error; }
+    return { cmd: profile.cmd, args: [], env: { ...profile.env }, cwd: opts.cfg.cwd, initialStdin: null };
+  },
+});
+registerProfile('other-provider', { id: 'otherhost', label: 'Other', vendor: 'Other', dialect: 'other-lines', models: [], defaultModel: null });
+upsertAgent({ name: 'other.host', system_prompt: 'witness — does nothing.', config: { backend: 'otherhost', cwd: tmpdir(), skills: [], memory_scope: 'NONE' } });
+
+test('S3: the folder of the host sign-in Timon keeps opens to the owner\'s link, only while it is kept, never to another provider', async () => {
+  const { hostSignInDir, recordHostSignIn, forgetHostSignIn } = await import('../backends/host-sign-in.js');
+  const { ScratchPathError } = await import('../backends/scratch-dir.js');
+  const kept = hostSignInDir('acmehost');
+  mkdirSync(kept, { recursive: true });
+  const auth = join(kept, 'auth.json');
+  writeFileSync(auth, '{"witness":true}');
+  seen.mode = 'link';
+  seen.link = { target: auth, method: null, error: null };
+  try {
+    // A folder lying there is not a session Timon keeps: nothing is opened.
+    let run = await launch('acme.host');
+    run.dispose();
+    assert.ok(seen.link.error instanceof ScratchPathError && /not under a credential folder/.test((seen.link.error as Error).message),
+      `no kept session, no link: ${String(seen.link.error)}`);
+
+    recordHostSignIn('acmehost', { key: 'witness@example.test', label: 'witness@example.test' });
+    seen.link = { target: auth, method: null, error: null };
+    run = await launch('acme.host');
+    run.dispose();
+    assert.equal(seen.link.error, null, `the owner links the kept session: ${String(seen.link.error)}`);
+    assert.ok(['symlink', 'hardlink', 'copy'].includes(String(seen.link.method)));
+
+    strangerLink.target = auth;
+    run = await launch('other.host');
+    run.dispose();
+    assert.equal(strangerLink.method, null, 'another provider links nothing');
+    assert.ok(strangerLink.error instanceof ScratchPathError && /not under a credential folder/.test((strangerLink.error as Error).message),
+      `another provider is refused: ${String(strangerLink.error)}`);
+  } finally {
+    forgetHostSignIn('acmehost');
+    seen.mode = 'stdin';
   }
 });
 

@@ -19,7 +19,7 @@ test('shows a translated conflict reason instead of just the status', async (ctx
   try {
     const result = await deleteKanbanTask('task-id');
     assert.equal(result.ok, false);
-    assert.match(result.message, /dépendances/);
+    assert.match(result.message, /dépendances/); // french-ok: the French locale under test
   } finally { setLocale('en'); }
 });
 test('handles expired sessions, unreadable responses and network failures', async (ctx) => {
@@ -61,7 +61,7 @@ test('a refusal names the blocking tasks and the chain member that holds it back
   const dependents = await deleteKanbanTask('task-id');
   assert.equal(dependents.chainSize, undefined);
   assert.match(dependents.message, /#dependen Waits on it/);
-  assert.match(dependents.message, /1 more belong to another account/);
+  assert.match(dependents.message, /1 more belongs to another account/);
 
   ctx.mock.method(globalThis, 'fetch', async () => Response.json({ code: 'task_worktree', task_id: 'child-12345678' }, { status: 409 }));
   assert.match((await deleteKanbanTask('task-id', { chain: true })).message, /^Chain task child-12: .*worktree/);

@@ -11,7 +11,39 @@
  */
 import { lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { agentPackageCacheDir, isFenceSegment } from './host/isolation.js';
+import { agentPackageCacheDir, isFenceAgent } from './host/isolation.js';
+import type { NodeRuntime } from './host/node-runtime.js';
+import { baseBackendId } from './backends/instance-id.js';
+import { launchProvenance } from './backends/launch-provenance.js';
+
+/** The orchestrator folder this code runs from: `src/` or `dist/` sit right below it, `bin/` beside them. */
+const ORCHESTRATOR_ROOT = resolve(import.meta.dirname, '..');
+
+/**
+ * What the daemon runs from, for the fence (`FenceTarget.runtime`): its own
+ * executable, its orchestrator folder, whose `bin/` holds the Timon MCP
+ * servers, and the Node those servers start with (`nodeRuntime`, the one
+ * `backends/provider-mcp.ts` writes in the MCP configuration). A bare command
+ * name is looked up on PATH and says nothing about a folder: left out.
+ */
+export function daemonRuntimePaths(
+  mcpNode: NodeRuntime,
+  execPath: string = process.execPath,
+  orchestratorRoot: string = ORCHESTRATOR_ROOT,
+): string[] {
+  const paths = [execPath, orchestratorRoot, mcpNode.command].filter((path) => isAbsolute(path));
+  return [...new Set(paths)];
+}
+
+/**
+ * The program the daemon installed for `backend`, for the fence
+ * (`FenceTarget.installedProgram`): the launch provenance recorded when the
+ * daemon registered the agent it downloaded and verified (an account instance
+ * reads its base profile's). Undefined for every other backend.
+ */
+export function installedProgramOf(backend: string): string | undefined {
+  return launchProvenance(baseBackendId(backend))?.path;
+}
 
 export type GitDirsFs = {
   /** What sits at `path`, links not followed: a folder, a file, or nothing. */
@@ -83,8 +115,12 @@ function within(parent: string, child: string): boolean {
  * it is refused, and a commit inside a submodule fails under the fence.
  */
 export function worktreeGitDirs(cwd: string, home: string, fs: GitDirsFs = GIT_DIRS_FS): MissionGitDirs {
-  const start = resolve(cwd);
-  const homeDir = resolve(home);
+  // Real paths on both sides: the repository is resolved through links, so a
+  // home (or a working directory) reached through one would otherwise never
+  // compare equal to it, and a dotfiles repository would slip past the guard.
+  // git itself walks up from the real working directory.
+  const start = fs.realpath(cwd) ?? resolve(cwd);
+  const homeDir = fs.realpath(home) ?? resolve(home);
   for (let dir = start; ; dir = dirname(dir)) {
     const dotGit = join(dir, '.git');
     const kind = fs.kind(dotGit);
@@ -190,7 +226,7 @@ export function purgeMissionTmpDirs(
  * the same name packages the old one's missions wrote. Best effort.
  */
 export function removeAgentPackageCache(timonHome: string, agent: string): void {
-  if (!isFenceSegment(agent)) return;
+  if (!isFenceAgent(agent)) return;
   const dir = agentPackageCacheDir(timonHome, agent);
   try {
     rmSync(dir, { recursive: true, force: true });

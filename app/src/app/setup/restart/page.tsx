@@ -34,6 +34,8 @@ import { CommandToRun } from '@/components/command-to-run';
 import { RemoteAccess } from '@/components/remote-access-panel';
 import { desktopBridge } from '@/lib/desktop';
 import { t } from '@/lib/i18n';
+import { BRAND } from '@/lib/brand';
+import { apiErrorMessage } from '@/lib/api-error';
 
 type RestartStatus = {
   pending: boolean;
@@ -139,7 +141,7 @@ export default function RestartSetupPage() {
       if (!response.ok) {
         const body = await response.json().catch(() => ({})) as { command?: string | null };
         setStatus((previous) => (previous ? { ...previous, canSelfRestart: false, command: body.command ?? previous.command } : previous));
-        setError(t('restartStep.failed'));
+        setError(apiErrorMessage(body, t('restartStep.failed')));
         return;
       }
       watchForNewDaemon();
@@ -155,7 +157,7 @@ export default function RestartSetupPage() {
     setError(null);
     try {
       const response = await fetch('/api/ui/setup/restart/skip', { method: 'POST' });
-      if (!response.ok) { setError(t('restartStep.failed')); return; }
+      if (!response.ok) { setError(apiErrorMessage(await response.json().catch(() => ({})), t('restartStep.failed'))); return; }
       setStatus(await response.json() as RestartStatus);
     } catch { setError(t('restartStep.failed')); }
   }
@@ -209,6 +211,18 @@ export default function RestartSetupPage() {
                   <h2 className="text-sm font-medium">{t('restartStep.manualTitle')}</h2>
                   <p className="text-xs text-muted-foreground">{t('restartStep.manualHint')}</p>
                   <CommandToRun command={status.command} label={t('setupPage.remoteAccessCommandLabel')} />
+                  <Button variant="outline" type="button" disabled={waiting} onClick={() => watchForNewDaemon()}>
+                    {t(waiting ? 'restartStep.checking' : 'restartStep.check')}
+                  </Button>
+                </section>
+              )}
+
+              {/* The desktop's embedded daemon has no command: the app runs it,
+                  so reopening the app is the restart. */}
+              {(!canBridge && !status.canSelfRestart || timedOut) && !status.command && !unsupervised && (
+                <section data-restart-reopen className="space-y-2 rounded-xl border border-border bg-card p-4">
+                  <h2 className="text-sm font-medium">{t('restartStep.manualTitle')}</h2>
+                  <p className="text-xs text-muted-foreground">{t('restartStep.reopenHint', { brand: BRAND.displayName })}</p>
                   <Button variant="outline" type="button" disabled={waiting} onClick={() => watchForNewDaemon()}>
                     {t(waiting ? 'restartStep.checking' : 'restartStep.check')}
                   </Button>

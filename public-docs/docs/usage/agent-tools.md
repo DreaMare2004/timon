@@ -38,12 +38,16 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Create, change, rename or delete an agent, set its memory scope, list the available backends and models | `agent_create`, `agent_update`, `agent_rename`, `agent_set_scope`, `agent_set_avatar`, `agent_set_look`, `agent_delete`, `backends_list` |
 | Find a deleted agent in the trash and restore it | `agent_trash_list`, `agent_trash_restore` |
 | Read or edit an agent's identity docs (`SOUL.md`…): its own, or those of an agent it orchestrates | `agent_doc_list`, `agent_doc_get`, `agent_doc_put`, `agent_doc_rm` |
+| List an agent's extra folders, or add, change and remove one (changes need `agents:privileged-config`, never on its own agent) | `agent_extra_dirs` |
 | Manage the skills and MCP servers an agent can use | `skill_list`, `skill_get`, `skill_put`, `skill_rm`, `skill_attach`, `skill_detach`, `skill_attachment_list`, `skill_resolve`, `skill_reads`, `mcp_server_list`, `mcp_server_get`, `mcp_server_put`, `mcp_server_rm` |
 | Create or edit a project, list the workspaces and the project's roles | `project_create`, `project_update`, `workspace_list`, `project_list`, `project_roles`, `project_set_role` |
+| Read or change how a project's Kanban jobs land (local merge or pull request) and check which GitHub account gh signs in as | `project_integration_get`, `project_integration_set` |
+| Open the pull request of a job that lands through one, after Timon's checks ([Land a job through a pull request](pull-requests.md)) | `pr_open` |
+| Land a job whose work was kept on its branch: merged into the local target, or its pull request opened ([Land a branch you kept](pull-requests.md#land-a-branch-you-kept)) | `pr_land` |
+| Get the integration branch of a job run sequentially, and a working folder on it ([Land a job through a pull request](pull-requests.md#a-job-run-sequentially)) | `pr_branch` |
 | Create the demo project (a small sample repository to try the agents on) | `project_demo_create` |
 | Read or record the onboarding profile you chose (developer, automation, beginner) | `onboarding_profile_get`, `onboarding_profile_set` |
 | Follow a mission and write to it: `mission_send` never stops the running turn, `mission_steer` redirects it now ([Writing while the agent works](missions.md#writing-while-the-agent-works)) | `mission_wait`, `mission_status`, `mission_send`, `mission_steer`, `mission_kill`, `stop_scope`, `mission_summarize`, `mission_fork`, `mission_permission_mode_get`, `mission_permission_mode_set` |
-| Start and stop the project's built-in browser | `browser_status`, `browser_start`, `browser_stop`, `browser_list` |
 | Read the browser recording a **Learn** mission was started for ([Teach an agent by recording a browser flow](browser-recording.md)) | `browser_recording_get` |
 | Read the annotations you sent from the built-in browser, and mark each one resolved or dismissed ([Point at a page and tell the agent what to change](browser-annotations.md)) | `browser_annotations_get`, `browser_annotations_resolve` |
 | Run multi-agent pipeline templates | `pipeline_list`, `pipeline_get`, `pipeline_create`, `pipeline_run`, `pipeline_run_status`, `pipeline_delete` |
@@ -58,6 +62,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Read the outbound connections a mission made, and the hosts it was the first of its project to reach; the record is off by default ([What your agents connect to](network-activity.md)) | `mission_egress` |
 | Repair the mission search index and the traces of older events | `mission_reindex`, `trace_backfill` |
 | Set the models and fallbacks of a series | `series_role_set`, `series_role_list`, `series_role_clear`, `series_fallback_set`, `series_fallback_list`, `series_fallback_clear` |
+| Attach a task chain created outside a mission to a series, so its returns reach the pilot ([Task returns in the chat](kanban.md#task-returns-in-the-chat)) | `kanban_attach_series` |
 | Remember a rule for later missions, or look memory up | `memory_rule_add`, `memory_rule_list`, `memory_rule_rm`, `memory_search`, `memory_overview`, `memory_show` |
 | Read this documentation (from a terminal: `timon docs search` and `timon docs read`) | `docs_search`, `docs_read` |
 | Post a message in the chat: a report, a comparison table, a step report during a long job | `chat_post_message` |
@@ -65,13 +70,23 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Show you a table, a chart, a preview or a form as an HTML card in the chat, and read your answer ([HTML cards in the chat](html-cards.md)) | `ui_render`, `ui_document_get` |
 | Suggest a command for your terminal | `terminal_propose` |
 | Read and rearrange your widgets and chat columns | `widgets_get`, `widgets_propose`, `widgets_preset_save` |
+| Ask you to let an agent control your computer ([Allow from the conversation](computer-use.md#allow-from-the-conversation)) | `computer_use_propose` |
 | Split your screen into islands, and keep an arrangement under a name | `islands_get`, `islands_propose`, `islands_preset_save`, `islands_arrangements_list`, `islands_arrangement_save` |
 | Take you to a page of the app, or of a plugin you can open | `ui_routes`, `ui_navigate` |
 | Hide, reorder or separate the pages of the side menu | `nav_get`, `nav_propose` |
 | Store a new secret (a database password, an API key it generated) in the vault | `secret_create` |
 | Call an HTTP service under a secret's identity, without ever seeing the secret | `timon_http_call` |
 | Ask you for a password, a code or an API key it must never see | `secret_request` |
-| Set up itself during the setup conversation: write its character, recruit its two teammates, finish (and ask for a picture) | `setup_set_soul`, `setup_recruit_team`, `setup_finish`, `setup_request_avatar` |
+| Set up itself during the setup conversation: write its character, recruit its two teammates, create another TIM, finish (and ask for a picture) | `setup_set_soul`, `setup_recruit_team`, `setup_create_tim`, `setup_finish`, `setup_request_avatar` |
+
+`kanban_list` returns short rows (id, title, status, type, agent, project,
+priority, dependencies) of the agent's own project, unfinished tasks first, at
+most 100. It leaves out descriptions and closing comments: the agent reads one
+task in full with `kanban_get`. `project` picks another project (`*` for all of
+them), `status` narrows the list and `limit` raises it, up to 500. `full: true`
+returns the complete texts, 20 tasks by default and 50 at most. When more tasks
+match than were returned, the answer says so with `truncated`, `shown` and
+`total`, so the agent never takes a partial list for the whole board.
 
 `terminal_propose` is for a command the agent may not run itself: one that needs
 `sudo` or a password, or that would stop its own mission (restarting Timon's
@@ -85,8 +100,12 @@ the app. Choose:
   the mission starts (Codex, Grok, Copilot).
 - **Paste into a terminal**: the command is typed, without Enter, in the
   terminal of the mission's project, also from a multichat cell. Read it,
-  then press Enter yourself. The agent is told you run it, and gets no output
-  back.
+  then press Enter yourself. The agent is told you run it. Nothing comes back
+  by itself: once you have run it, press **I ran it** and, if you want, paste
+  the output. The agent receives it in a message, as data and not as
+  instructions, cut to its last 8,000 characters if it is longer. The output
+  is not kept by Timon, so do not paste a secret. **I ran it** is also offered
+  on a card you have not answered yet, which pastes it for you first.
 - **Refuse**: the agent is told not to run or propose it again.
 
 The card keeps its answer, also after a reload, and a project with a command
@@ -184,7 +203,7 @@ open Timon once after updating before asking an agent to arrange it. The CLI
 counterparts are `timon islands get`, `timon islands propose` and `timon
 islands preset-save`.
 
-An agent can write skills and declare MCP servers. `skill_put` and `skill_rm` work on the skills of the Timon skills folder, by id. `skill_put` with `create_only: true` (`timon skill put <id> --create-only`) creates a skill and never replaces one: if the id is taken, it is refused and the existing skill stays as it was. The mission that turns a browser recording into a skill can only create one new skill named `browser-…`: it cannot replace, rewrite or delete any skill, its own included. For every other mission: a product skill (`timon-task`, `timon-worktree`…) stays yours to change, so does a skill folder that is a link to somewhere else, and a skill that pre-authorises tools (`allowed-tools` or `allowed_tools`) needs the account to hold `agents:privileged-config`, the same permission as setting those tools on an agent. An account without `skills:manage` is refused. `mcp_server_put` and `mcp_server_rm` need the account to hold `mcp:manage`. An `http` server whose address resolves to the public internet is accepted, and checked again each time an agent starts with it and at each of its requests (the agent only ever connects to the address that was checked); servers agents declared before this rule are checked the same way until you save them again from the MCP servers page; an address that is, or resolves to, the machine itself, your local network, a Tailscale network or a link-local address, and a `stdio` server (a command run on your machine), need `agents:privileged-config`, the permission that already lets an agent pre-authorise tools. The same permission is needed to change or remove a server the agent did not declare itself. The servers Timon injects and the connectors discovered from your account are never writable from a mission, and a mission never starts an OAuth sign-in. Secrets (headers, `env` values, OAuth tokens) are returned masked as `***` to an agent; sending a masked value back keeps the stored one as long as the server still points at the same address. Each refusal names what to do, usually to declare the server on the MCP servers page of the app, and the agent attaches it with `agent_update`. Each server a mission declares or removes is recorded in the audit log with the mission and its agent.
+An agent can write skills and declare MCP servers. `skill_put` and `skill_rm` work on the skills of the Timon skills folder, by id. `skill_put` with `create_only: true` (`timon skill put <id> --create-only`) creates a skill and never replaces one: if the id is taken, it is refused and the existing skill stays as it was. The mission that turns a browser recording into a skill can only create one new skill named `browser-…`: it cannot replace, rewrite or delete any skill, its own included. For every other mission: a product skill (`timon-task`, `timon-worktree`…) stays yours to change, so does a skill folder that is a link to somewhere else, and a skill that pre-authorises tools (`allowed-tools` or `allowed_tools`) needs the account to hold `agents:privileged-config`, the same permission as setting those tools on an agent. An account without `skills:manage` is refused. `mcp_server_put` and `mcp_server_rm` need the account to hold `mcp:manage`. An `http` server whose address resolves to the public internet is accepted, and checked again each time an agent starts with it and at each of its requests (the agent only ever connects to the address that was checked); servers agents declared before this rule are checked the same way until you save them again from the MCP servers page; an address that is, or resolves to, the machine itself, your local network, a Tailscale network or a link-local address, and a `stdio` server (a command run on your machine), need `agents:privileged-config`, the permission that already lets an agent pre-authorise tools. The same permission is needed to change or remove a server the agent did not declare itself. The servers Timon injects and the connectors discovered from your account are never writable from a mission, and a mission never starts an OAuth sign-in. Secrets (headers, `env` values, keys passed as command-line arguments, OAuth tokens) are returned masked as `***` to an agent; sending a masked value back keeps the stored one as long as the server still points at the same address. Each refusal names what to do, usually to declare the server on the MCP servers page of the app, and the agent attaches it with `agent_update`. Each server a mission declares or removes is recorded in the audit log with the mission and its agent.
 
 `skill_attach` decides which agents get a skill and how: in their catalogue (one line, read with `skill_get` when needed) or imported whole, for every agent, a project, a role or one agent, and `exclude: true` removes an inherited skill for a narrower scope. From a mission it may only change an agent the mission orchestrates; every agent, a project or a role needs `agents:privileged-config`. `skill_resolve` shows what an agent starts with. `skill_get` lists files next to a skill's `SKILL.md`; pass `file` (a listed path such as `references/api.md`) to read that text file without leaving the skill folder. `skill_reads` (`timon skill reads <agent>` in a terminal) counts, over the last 30 days and on the missions you can see, how often the agent's missions read each skill with `skill_get`. See [How a skill reaches the agent](agents.md#how-a-skill-reaches-the-agent).
 
@@ -192,9 +211,9 @@ An agent can write skills and declare MCP servers. `skill_put` and `skill_rm` wo
 
 Which backend, permission level, tools and MCP servers an agent can give to the agents, missions and Kanban tasks it creates depends on the `agents:privileged-config` permission. Administrators hold it by default, and it can be removed per role in Settings → Users. With it, an agent can pick any backend (Codex included) and any permission level, never above its own: an agent running in `default` cannot hand out `acceptEdits`, one already running in `bypassPermissions` can pass it on. Without it, an agent is limited to the safe permission modes and cannot use a backend that decides on its own at launch. The Codex sandbox names sit on the same scale as the Claude modes (`read-only` = `plan`, `workspace-write` = `auto`, `danger-full-access` = `bypassPermissions`), and a Codex agent with no mode set runs, and hands out, `workspace-write`. A value the agent already has is never refused, so updating an agent's prompt does not trip over a backend, mode or directory an administrator chose. A working directory must lie inside a registered project (or a sub-folder of one): create the project first with `project_create`, then give its directory to the agent. A refusal names the value that was refused and what to do about it, in the MCP tool, the CLI and the API.
 
-Starting a mission with `mission_spawn` can also set `model`, `backend`, `extra_skills`, `extra_mcp_servers`, `extra_allowed_tools`, `idempotency_key` and `title` (the short name shown in the missions lists), like `timon spawn`; an agent can pass them too. They follow the same rules as the overrides of a Kanban task: an account without the `agents:privileged-config` permission cannot give the new mission tools or MCP servers its target agent does not already have, and nobody can raise it above their own permission level. A refused value is named in the error. `mission_wait` returns the agent's answer once its turn ends, or `timed_out: true` after at most 10 minutes, and can be called again.
+Starting a mission with `mission_spawn` can also set `model`, `backend`, `extra_skills`, `extra_mcp_servers`, `extra_allowed_tools`, `idempotency_key` and `title` (the short name shown in the missions lists), like `timon spawn`; an agent can pass them too. They follow the same rules as the overrides of a Kanban task: an account without the `agents:privileged-config` permission cannot give the new mission tools or MCP servers its target agent does not already have, and nobody can raise it above their own permission level. A refused value is named in the error. A `backend` given without a `model` runs on that backend's default model, never on the agent's own model, which belongs to the agent's backend; the same goes for `mission_fork`. `mission_wait` returns the agent's answer once its turn ends, or `timed_out: true` after at most 10 minutes, and can be called again.
 
-The built-in browser is driven by its own `timon-browser` tools (`navigate_page`, `take_snapshot`, `click`, `fill`, `take_screenshot`…, plus the debugging tools `list_console_messages`, `list_network_requests`, `emulate` and `performance_start_trace`), not by the `timon` server; `browser_start` only starts the browser of the project.
+The built-in browser is driven by its own `timon-browser` tools (`navigate_page`, `take_snapshot`, `click`, `fill`, `take_screenshot`…, plus the debugging tools `list_console_messages`, `list_network_requests`, `emulate` and `performance_start_trace`), not by the `timon` server. It needs no start: the Timon app runs it, or a background service on a Linux server.
 
 `browser_recording_get` answers only to the mission Timon starts when you press **Learn** on a reviewed recording, and only for that recording; no agent can list your recordings. The recorded steps are deleted when that mission ends, so it reads them once. That mission reaches only the tools it needs to write the skill: `browser_recording_get`, `skill_list`, `skill_get`, one `skill_put`, `docs_search`, `docs_read`, `question`, and in the built-in browser `navigate_page` (only the addresses the recording visited, exactly), `take_snapshot`, `list_pages` and `select_page`. Any other tool answers that this mission converts a browser recording.
 
@@ -270,11 +289,16 @@ See [Kanban](kanban.md) and [Missions](missions.md) for what these create.
 A task created with `kanban_add` and a `todo_id` closes that notebook idea by
 itself once its work is merged ([Ideas close themselves](kanban.md#ideas-close-themselves)).
 
+When the project's roles will hand the task to another agent than the
+`agent_name` given, `kanban_add` still creates it and its answer carries
+`warnings` naming the agent that will run it ([which agent runs a task](kanban.md)).
+`timon task create` prints the same warning on stderr.
+
 ### Pipelines and routines
 
 A **pipeline** is a reusable template of steps for several agents. `pipeline_create` takes a `name`, an optional `description` and a `definition` of the form `{ steps: [...] }`; `pipeline_run` runs one (optionally with an `input` object) and produces Kanban tasks wired together by their dependencies, and `pipeline_run_status` follows a run by its `run_id`. `pipeline_list`, `pipeline_get` and `pipeline_delete` do what they say. The CLI equivalents are `timon pipeline list|get|create|run|run-status|delete`.
 
-A **routine** is a cron expression that creates a Kanban task for an agent on each due tick. `routine_create` takes a `name`, an `agent_name`, a `cron` expression and the `prompt` that becomes the task's brief, plus an optional `task_type`, `project` slug and `enabled` flag (on by default). A routine an agent creates is saved switched off: it runs once you switch it on in **Triggers**, and an agent can never switch one on (changing the agent, prompt, schedule, type or project of an enabled routine switches it off too). A routine runs at most once a minute. `routine_update` changes only the fields you pass (`project: null` detaches the routine from its project); `routine_list` and `routine_delete` complete the set. The CLI equivalents are `timon routine list|create|update|delete`. For a routine that does more than create a task, see [Triggers](triggers.md).
+A **routine** is a cron expression that creates a Kanban task for an agent on each due tick. `routine_create` takes a `name`, an `agent_name`, a `cron` expression and the `prompt` that becomes the task's brief, plus an optional `task_type`, `project` slug and `enabled` flag (on by default), and the `extra_mcp_servers`, `extra_skills` and `extra_allowed_tools` copied onto every task it opens (a task starts with no MCP server; from an agent, only what the routine's agent already holds, never a stdio server or a tool it lacks). A routine an agent creates is saved switched off: it runs once you switch it on in **Triggers**, and an agent can never switch one on (changing the agent, prompt, schedule, type, project or extras of an enabled routine switches it off too). A routine runs at most once a minute. `routine_update` changes only the fields you pass (`project: null` detaches the routine from its project, an empty or null extras list clears it); `routine_list` and `routine_delete` complete the set. The CLI equivalents are `timon routine list|create|update|delete`. For a routine that does more than create a task, see [Triggers](triggers.md).
 
 ### Workflows
 
@@ -308,16 +332,17 @@ The secret never reaches the agent's environment, its command lines or the respo
 
 ### The setup conversation
 
-Right after installation, your main agent builds itself in a conversation with you. These tools exist for that, and they work **only** in that conversation, while the step is pending: they are refused anywhere else, and they change nothing but the agent itself and the two teammates it may recruit.
+Right after installation, your main agent builds itself in a conversation with you. These tools exist for that, and they work **only** in that conversation, while the step is pending: they are refused anywhere else, and they change nothing but the agent itself and the TIMs it creates with you.
 
 - `setup_set_soul` writes the agent's character (`SOUL.md`, plain markdown, at most 20 000 characters) from the card you made for it, with an optional `objective` (one or two sentences, at most 2 000 characters) on what you expect of it. It can be called again to refine. It never touches the agent's technical instructions.
 - `setup_recruit_team` creates two teammates once you said yes: a coder and a reviewer, reporting to your main agent, on its working folder and its model. It takes their two first names; a name already used by another agent is refused. Calling it again returns the same two.
+- `setup_create_tim` creates one more TIM once you said yes to the name and the job it proposed: on your main agent's working folder and model, reporting to it. It takes a first `name`, a `role` of the Agents page (`research`, `ops`, `librarian`, `coder`, `reviewer` or one of your own roles; never `orchestrator`) and an optional `job` (one or two sentences, at most 300 characters). A name already used by another agent is refused; calling it again with the same name returns the same TIM. It creates three TIMs at most; beyond, and once the conversation is finished, the **New TIM** button under the TIMs list does it.
 - `setup_finish` ends the conversation: the agent's card appears on your cockpit and the setup moves on. With `tour: false` (you chose to get to work), the guided tour does not start.
 - `setup_request_avatar` asks you for a picture: a card with a file picker opens in the conversation. The setup conversation no longer uses it (your agent already has its mascot); a picture can be set from the agent's page.
 
 The routines and triggers the agent offers during that conversation are made with the usual `routine_create` and `trigger_create`, after your yes, and are saved switched off.
 
-The CLI counterparts are `timon setup soul`, `timon setup team --coder NAME --reviewer NAME`, `timon setup finish [--no-tour]` and `timon setup avatar`. See [First run](../installation/first-run.md) for the conversation from your side.
+The CLI counterparts are `timon setup soul`, `timon setup team --coder NAME --reviewer NAME`, `timon setup tim --name NAME --role ROLE [--job TEXT]`, `timon setup finish [--no-tour]` and `timon setup avatar`. See [First run](../installation/first-run.md) for the conversation from your side.
 
 ## The `timon_ask` server: two forms
 

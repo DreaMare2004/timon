@@ -18,6 +18,8 @@
  *     query, but `interrupted_reason` is what settles which family it is.
  */
 
+import { daemonMessage, type DaemonMessage } from './daemon-message.js';
+
 export const INTERRUPTION_REASONS = [
   'rate_limit',
   'exhausted',
@@ -134,6 +136,32 @@ export function describeInterruption(
 }
 
 /**
+ * The code of `describeInterruption`'s sentence, for the webview to translate
+ * (TODO #845). `context` names the sentence a caller adds after it, `lastError`
+ * the backend's own words (left as they came). Every param is always present,
+ * `none` when it does not apply, so the message selects on it; `exhausted` and
+ * `taskId` are filled in by `setTaskInterrupted` once the retries run out.
+ */
+export function interruptionMessage(
+  reason: InterruptionReason,
+  at: number = Date.now(),
+  detail?: InterruptionDetail,
+  extra: { context?: 'spawn_refused' | 'boot_orphan'; lastError?: string | null } = {},
+): DaemonMessage {
+  const quota = reason === 'rate_limit';
+  return daemonMessage('task_interrupted', {
+    reason,
+    window: quota && detail?.rateLimitType ? detail.rateLimitType : 'none',
+    reopens: quota && detail?.resetsAt ? hhmm(detail.resetsAt) : 'none',
+    observed: hhmm(at),
+    context: extra.context ?? 'none',
+    lastError: extra.lastError || 'none',
+    exhausted: 0,
+    taskId: '',
+  });
+}
+
+/**
  * System death causes we automatically requeue instead of leaving the task
  * BLOCKED.
  *
@@ -162,6 +190,19 @@ const REQUEUEABLE: readonly InterruptionReason[] = ['killed', 'timeout', 'crash'
 
 export function isRequeueableInterruption(reason: InterruptionReason): boolean {
   return REQUEUEABLE.includes(reason);
+}
+
+/**
+ * Sentence appended to the reason of a task whose automatic requeues ran out
+ * (TIM-0149). The death sentence alone says "NOT a business block", which read
+ * next to a BLOCKED status as a contradiction: testers waited for a replay that
+ * the cap had already ruled out, restart after restart. This says the replays
+ * are over and gives the one gesture that restarts the task.
+ */
+export function describeExhaustedRequeues(taskId: string, deaths: number): string {
+  return `Automatic retries are exhausted (${deaths} system deaths in a row): Timon will not replay `
+    + `this task on its own any more. Once the cause is dealt with, restart it by hand: move it back `
+    + `to Pending on the board, or run \`timon task update ${taskId} --status PENDING\`.`;
 }
 
 /**

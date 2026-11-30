@@ -346,15 +346,17 @@ A port published by Docker is opened by Docker's own firewall rules, before `ufw
 
 ## Apply a configuration change
 
-Changes to listeners and to `daemon.behindTlsProxy` take effect when the daemon restarts. On Linux, the service installed by `timon service install` (and by the setup of the deb package) is the user unit `timon-orchestrator`:
+Changes to listeners and to `daemon.behindTlsProxy` take effect when the daemon restarts. On Linux, a package (deb or AppImage) runs its daemon as the user unit `timon-desktop-<id>`, named after your data directory; a source checkout's `timon service install` uses `timon-orchestrator`. `timon service status` names yours:
 
 ```bash
-systemctl --user restart timon-orchestrator
 timon service status
+systemctl --user restart timon-desktop-<id>    # or timon-orchestrator for a source checkout
 timon app status
 ```
 
 If `systemctl` reports no such unit, list the Timon units of your account with `systemctl --user list-unit-files 'timon-*'` and restart the one that belongs to your data directory.
+
+When the desktop app runs its own built-in daemon instead of a background service (portable mode, or an app opened on another data folder), no service command restarts it: quit the app and open it again. Timon then says so itself, in the setup's restart step and in the notice that follows a change to its code.
 
 Restart when no mission is running: it interrupts active work. See [Running in the background](background.md) for macOS and Windows, and [Configuration](configuration.md) for the file itself.
 

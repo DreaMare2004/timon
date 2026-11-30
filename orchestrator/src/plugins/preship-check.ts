@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { getHost } from '../host/index.js';
 import type { ExecResult } from '../host/types.js';
-import { dictationModelsProblem, hasHostHalf } from './loader.js';
+import { dictationModelsProblem, hasHostHalf, isPureTeamPack, teamDocumentProblem } from './loader.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, nodeRangeSatisfied, type NodeRuntimeFacts } from './node-engine.js';
 import { dictationEgressLines, manifestField, readManifest, SENSITIVE_PLUGIN_PERMISSIONS, type PluginManifest } from './manifest.js';
 import { PLUGIN_PUBLIC_KEYS, type PluginPublicKey } from './pubkey.js';
@@ -209,7 +209,10 @@ export async function checkPluginFolder(dirArg: string, opts: CheckOptions = {})
       add('error', 'manifest', 'package.json', at, res.message);
     } else {
       const models = dictationModelsProblem(dir, res.manifest);
+      // The team document is checked by the reader admission uses, pack rules included.
+      const team = models ? null : teamDocumentProblem(dir, res.manifest);
       if (models) add('error', 'manifest', 'package.json', lineOfKey('models'), models);
+      else if (team) add('error', 'team', 'package.json', lineOfKey('team'), team);
       else manifest = res.manifest;
     }
   }
@@ -224,21 +227,6 @@ export async function checkPluginFolder(dirArg: string, opts: CheckOptions = {})
       add('warn', 'node-engine', 'package.json', lineOfKey('engines'), `engines.node \`${range}\` is not a range Timon can read: it is not checked at install, so a daemon whose Node is too old loads the plugin anyway`);
     } else if (!fits) {
       add('error', 'node-engine', 'package.json', lineOfKey('engines'), nodeEngineProblem(json, manifest.id, runtime) ?? `engines.node \`${range}\` excludes Node ${runtime.node}`);
-    }
-  }
-
-  // Signature: absent is the author's state before the distributor signs;
-  // present and wrong is what the recipient's Timon refuses outright.
-  const hasSignature = existsSync(join(dir, 'SIGNATURE'));
-  const verdict = verifyPluginDirectory(dir, opts.keys ?? PLUGIN_PUBLIC_KEYS);
-  let signature: CheckReport['signature'] = 'signed';
-  if (!verdict.ok) {
-    if (!hasSignature) {
-      signature = 'unsigned';
-      add('warn', 'unsigned', 'package.json', 0, 'the package is not signed: it only loads where developer mode is open (signing goes through the distributor)');
-    } else {
-      signature = 'invalid';
-      add('error', 'signature', 'SIGNATURE', 0, `the signature does not match this package (${verdict.message}); the recipient's Timon refuses it`);
     }
   }
 
@@ -267,6 +255,28 @@ export async function checkPluginFolder(dirArg: string, opts: CheckOptions = {})
   }
   const shipped = new Set(packed.files);
 
+  // Signature: absent is the author's state before the distributor signs;
+  // present and wrong is what the recipient's Timon refuses outright. It
+  // covers what npm ships (`timon plugin sign`), so a working folder is read
+  // through that list; without npm, through the whole folder as before.
+  const hasSignature = existsSync(join(dir, 'SIGNATURE'));
+  const signedFiles = packed.source === 'npm' ? packed.files.filter((f) => f !== 'SIGNATURE') : undefined;
+  const verdict = verifyPluginDirectory(dir, opts.keys ?? PLUGIN_PUBLIC_KEYS, new Date(), signedFiles);
+  let signature: CheckReport['signature'] = 'signed';
+  if (!verdict.ok) {
+    if (!hasSignature) {
+      signature = 'unsigned';
+      add('warn', 'unsigned', 'package.json', 0, manifest && isPureTeamPack(manifest)
+        ? 'the team pack is not signed: it loads with an Unsigned badge and warning (signing goes through the distributor)'
+        : 'the package is not signed: it only loads where developer mode is open (signing goes through the distributor)');
+    } else {
+      signature = 'invalid';
+      add('error', 'signature', 'SIGNATURE', 0, `the signature does not match this package (${verdict.message}); the recipient's Timon refuses it`);
+    }
+  } else if (packed.source === 'npm' && !shipped.has('SIGNATURE')) {
+    add('error', 'signature', 'package.json', lineOfKey('files'), '`SIGNATURE` is not among the shipped files: the archive reaches the recipient unsigned (add "SIGNATURE" to `files`, then sign again)');
+  }
+
   for (const path of packed.files) {
     if (path.startsWith('node_modules/') || path.includes('/node_modules/')) continue;
     const name = path.split('/').pop() ?? path;
@@ -287,6 +297,9 @@ export async function checkPluginFolder(dirArg: string, opts: CheckOptions = {})
     for (const asset of [manifest.icon, manifest.cover, ...manifest.screenshots]) {
       if (asset && !shipped.has(normalizeRel(asset))) add('warn', 'asset', 'package.json', lineOf(pkgText ?? '', asset), `\`${asset}\` is named by the manifest but not shipped`);
     }
+    // A team pack without its document installs no agent: the recipient's Timon refuses it.
+    const team = manifest.team?.manifest;
+    if (team && !shipped.has(normalizeRel(team))) add('error', 'team', 'package.json', lineOf(pkgText ?? '', team), `\`team.manifest\` points at \`${team}\`, which is not in the package`);
   }
 
   // Text rules over what ships, the way the grep of the guide reads it.

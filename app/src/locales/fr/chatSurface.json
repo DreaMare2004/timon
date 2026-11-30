@@ -8,9 +8,10 @@
     },
     "pendingCount": "{count, plural, one {# demande en attente} other {# demandes en attente}}",
     "elapsed": "Écoulé : {duration}",
-    "today": "Aujourd'hui",
     "newConversationEmpty": "Nouvelle conversation. Écrivez un message pour commencer.",
     "missionEmpty": "Aucun message dans cette mission : lancez la conversation avec {agent}.",
+    "historyPurged": "Cet historique a été supprimé après {days, plural, one {# jour} other {# jours}} d’inactivité, selon votre réglage de rétention.",
+    "historyPurgedEarlier": "Les messages précédents ont été supprimés après {days, plural, one {# jour} other {# jours}} d’inactivité, selon votre réglage de rétention.",
     "patternInPath": "{pattern} dans {path}",
     "patternUnderPath": "{pattern} sous {path}",
     "toolError": "erreur",
@@ -39,6 +40,25 @@
       "pasted": "collé"
     },
     "unexpectedReaderResult": "Résultat de lecture de fichier inattendu",
-    "readFailed": "Impossible de lire le fichier"
+    "readFailed": "Impossible de lire le fichier",
+    "missionCard": {
+      "id": "id",
+      "status": "statut",
+      "started": "démarrée",
+      "cost": "coût",
+      "tokens": "jetons",
+      "session": "session",
+      "provider": "fournisseur",
+      "model": "modèle",
+      "agent": "agent",
+      "empty": "Aucune mission active. Écrivez un message pour en créer une.",
+      "newConversation": "Nouvelle conv.",
+      "memory": "Mémoire"
+    },
+    "crossProject": {
+      "title": "{count, plural, one {Écrit dans un autre projet : {projects}} other {Écrit dans d'autres projets : {projects}}}",
+      "more": "{count, plural, one {et # autre} other {et # autres}}",
+      "refused": "Refusé : cette mission a voulu écrire dans un autre projet ({projects}). Une mission que personne ne suit n'écrit jamais hors de son projet."
+    }
   }
 }

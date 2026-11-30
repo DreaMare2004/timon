@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
 
-const { AGENTS_DIR, TIMON_HOME, PROJECTS_DIR } = await import('./paths.js');
+const { AGENTS_DIR, TIMON_HOME, PROJECTS_DIR, WORKSPACE_DIR, ONBOARDING_WORKSPACE_DIR } = await import('./paths.js');
 const { CONFIG_FILE } = await import('./config/load.js');
 const { db, dbApi } = await import('./db.js');
 const { seedDefaultAgent, getAgent, listAgents, patchAgentConfig, deleteAgent } = await import('./agent.js');
@@ -89,6 +89,7 @@ test('Agent Team creates independent agents without tasks or missions; retries p
       // directly, so nobody reports to anybody.
       assert.equal(agent.reports_to, null);
       assert.equal(agent.backend, 'codex');
+      assert.equal(agent.model, null, 'no model: the backend default applies at every spawn');
       assert.equal(agent.cwd, join(TIMON_HOME, 'workspace'));
       assert.match(agent.system_prompt, /independent agent/);
     }
@@ -117,7 +118,7 @@ test('an unreadable config file is workspace_unavailable, not a crash', () => {
   } finally { host.bin = original; }
 });
 
-test('without a workspacesRoot the team works in the Timon home, never the user home', () => {
+test('without a workspacesRoot the team shares a folder inside the workspace folder, never the user home', () => {
   reset(); seedDefaultAgent();
   writeFileSync(CONFIG_FILE, JSON.stringify({}));
   const host = getHost();
@@ -125,10 +126,26 @@ test('without a workspacesRoot the team works in the Timon home, never the user 
   host.bin = ((name: string) => { if (name === 'codex') return '/test/codex'; throw new Error('absent'); }) as typeof host.bin;
   try {
     applyTeam('team');
+    // The workspace folder itself lists every agent's folder: the fence never hands it over.
     for (const name of ['assistant', 'researcher', 'writer', 'developer']) {
-      assert.equal(getAgent(name)!.cwd, realpathSync(join(TIMON_HOME, 'workspace')));
+      assert.equal(getAgent(name)!.cwd, realpathSync(ONBOARDING_WORKSPACE_DIR));
+      assert.notEqual(getAgent(name)!.cwd, realpathSync(WORKSPACE_DIR));
       assert.notEqual(getAgent(name)!.cwd, homedir());
     }
+    assert.equal(ONBOARDING_WORKSPACE_DIR, join(WORKSPACE_DIR, 'home'));
+  } finally { host.bin = original; }
+});
+
+test('with a workspacesRoot the team works in that folder, as before', () => {
+  reset(); seedDefaultAgent();
+  const root = join(TIMON_HOME, 'chosen-root');
+  writeFileSync(CONFIG_FILE, JSON.stringify({ workspacesRoot: root }));
+  const host = getHost();
+  const original = host.bin;
+  host.bin = ((name: string) => { if (name === 'codex') return '/test/codex'; throw new Error('absent'); }) as typeof host.bin;
+  try {
+    applyTeam('team');
+    for (const name of ['assistant', 'researcher', 'writer', 'developer']) assert.equal(getAgent(name)!.cwd, realpathSync(root));
   } finally { host.bin = original; }
 });
 
@@ -196,10 +213,26 @@ test('HTTP requires operator auth, validates the preset and handles concurrent r
     assert.equal((await fetch(base, { headers: { ...headers, 'x-test-restricted': '1' } })).status, 403);
     assert.equal((await fetch(base, { method: 'POST', headers: { ...headers, 'x-test-restricted': '1' }, body: '{"preset":"scratch"}' })).status, 403);
     assert.equal((await fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"preset":"scratch"}' })).status, 401);
-    assert.equal((await fetch(base, { method: 'POST', headers, body: '{"preset":"custom","force":true}' })).status, 400);
+    const invalid = await fetch(base, { method: 'POST', headers, body: '{"preset":"custom","force":true}' });
+    assert.equal(invalid.status, 400);
+    assert.equal(((await invalid.json()) as { code?: string }).code, 'setup_team_invalid_preset');
     const results = await Promise.all([1, 2].map(() => fetch(base, { method: 'POST', headers, body: '{"preset":"scratch"}' })));
     assert.deepEqual(results.map((r) => r.status), [200, 200]);
     assert.equal(listAgents().length, 1);
     assert.equal(teamOnboardingPending(), false);
   } finally { server.close(); }
+});
+
+test('the wizard answers every team and identity refusal with a translatable code', async () => {
+  const { teamErrorBody, mainAgentErrorBody, resumeErrorBody } = await import('./plugins-bundled/http/setup-errors.js');
+  const { TeamSetupError } = await import('./onboarding-team.js');
+  const { MainAgentSetupError } = await import('./onboarding-main-agent.js');
+  const { ResumeError } = await import('./onboarding-resume.js');
+  assert.equal(teamErrorBody(new TeamSetupError('instance_not_empty')).code, 'setup_team_instance_not_empty');
+  assert.equal(teamErrorBody(new TeamSetupError('workspace_unavailable')).code, 'setup_workspace_unavailable');
+  assert.equal(teamErrorBody(new Error('disk full')).code, 'setup_team_failed', 'an unexpected failure never leaks its text');
+  assert.equal(mainAgentErrorBody(new MainAgentSetupError('name_taken')).code, 'setup_main_agent_name_taken');
+  assert.equal(mainAgentErrorBody(new Error('boom')).code, 'setup_main_agent_failed');
+  assert.equal(resumeErrorBody(new ResumeError('setup_complete')).code, 'setup_already_complete');
+  assert.equal(resumeErrorBody(new Error('boom')).code, 'setup_resume_failed');
 });

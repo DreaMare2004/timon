@@ -53,8 +53,7 @@ export type MissionSummary = {
   /** request_id of that earliest unresolved permission — used as deep-link
    *  target to scroll the conversation straight to the right card. */
   pending_action_id?: string | null;
-  /** Kanban task that spawned this mission (null = direct user→agent chat,
-   *  pinned at top of the rail). */
+  /** Kanban task that spawned this mission (null = a direct user→agent chat). */
   task_id?: string | null;
   /** `setup` = the main agent's first-run conversation: listed, never re-opened on its own. */
   source_channel?: string | null;
@@ -71,7 +70,17 @@ export type MissionSummary = {
   /** The mission that launched this one (mission_spawn, Kanban series
    *  orchestrator); null for a mission started by hand, absent from an older daemon. */
   parent_mission_id?: string | null;
+  /** The conversation this one was forked from; absent from an older daemon. */
+  forked_from?: string | null;
+  /** That conversation's name, null when the viewer cannot see it. */
+  forked_from_title?: string | null;
   task_type?: string | null;
+  /** The signed-in person archived it. Only an ancestor (`?ancestors=1`) or the
+   *  Archives view carries `true`: the list itself hides archived missions. */
+  archived?: boolean;
+  /** The signed-in person pinned it (ms of the pin): it heads their list. Absent from an older daemon. */
+  pinned?: boolean;
+  pinned_at?: number | null;
   /** Timestamp (ms) of the last event in this mission. Drives the rail
    *  ordering so a freshly active conversation bubbles up. */
   last_event_at?: number | null;
@@ -99,7 +108,7 @@ export type MissionSummary = {
   agent_role?: string | null;
 };
 
-/* ─── Arborescence de fichiers d'un agent ─── */
+/* ─── An agent's file tree ─── */
 /** `abs`: the entry's absolute path on the host, built by the daemon with the OS's own separators. */
 export type FileEntry = { name: string; kind: 'file' | 'dir' | 'symlink' | 'other'; size: number; modified: number; abs?: string };
 export type DirListing = { kind: 'dir'; path: string; abs?: string; entries: FileEntry[] };
@@ -159,7 +168,7 @@ export type RateLimitInfo = {
   /** Exact utilization as a percentage in [0, 100], populated from
    *  the OAuth usage endpoint (same source Claude Code's statusLine
    *  uses). Optional because the SSE rate_limit_event itself doesn't
-   *  carry it — we poll /api/ui/usage (backend courant) in parallel and merge. */
+   *  carry it — we poll /api/ui/usage (current backend) in parallel and merge. */
   utilization?: number;
 };
 

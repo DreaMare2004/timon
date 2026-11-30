@@ -2,21 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { binaryCandidates } from './binary-path.js';
 
-test('macOS cherche les outils du user même quand Finder fournit un PATH minimal', () => {
+// The Linux and macOS candidates are built with the host's own `node:path` and
+// PATH delimiter: on a Windows host a POSIX fixture comes back as `\usr\bin\…`
+// and `/usr/bin:/bin` stays one entry. Those lookups only run on a POSIX host.
+const POSIX_HOST = process.platform === 'win32' && 'Linux and macOS candidates use the host separators';
+
+test('macOS looks for the user tools even when Finder provides a minimal PATH', { skip: POSIX_HOST }, () => {
   const node = binaryCandidates('node', { platform: 'darwin', path: '/usr/bin:/bin', homeDir: '/Users/sam' });
   assert.ok(node.includes('/Users/sam/.local/bin/node'));
   assert.ok(node.includes('/opt/homebrew/bin/node'));
 });
 
-test("le CLI Codex embarqué dans l'app ChatGPT est un candidat macOS", () => {
+test('the Codex CLI embedded in the ChatGPT app is a macOS candidate', { skip: POSIX_HOST }, () => {
   const codex = binaryCandidates('codex', { platform: 'darwin', path: '/usr/bin', homeDir: '/Users/sam' });
   assert.ok(codex.includes('/Applications/ChatGPT.app/Contents/Resources/codex'));
   assert.ok(codex.includes('/Users/sam/Applications/ChatGPT.app/Contents/Resources/codex'));
 });
 
-import { chmodSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
+import { diskTrustStat, untrustedPathProblem, type TrustStat } from './trusted-tree.js';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { findExecutableBinary } from './binary-path.js';
 
 test('Windows discovers npm and per-user programs with a stale PATH', (t) => {
@@ -331,7 +337,7 @@ test('macOS: a missing or unreadable claude-code directory yields no candidate',
   assert.deepEqual(claudeBuilds(binaryCandidates('claude', macOptions(claudeCodeReader({})))), []);
 });
 
-test('macOS: PATH and the usual install locations stay ahead of the Claude desktop build', () => {
+test('macOS: PATH and the usual install locations stay ahead of the Claude desktop build', { skip: POSIX_HOST }, () => {
   const paths = binaryCandidates('claude', macOptions(claudeCodeReader({ '2.1.275': 1 }), '/custom/bin'));
   const desktop = paths.indexOf(claudeBuild('2.1.275'));
   assert.equal(desktop, paths.length - 1);
@@ -364,7 +370,7 @@ test('the Claude desktop discovery is macOS- and claude-only', () => {
   assert.ok(!binaryCandidates('codex', macOptions(reader)).some((p) => p.includes('claude-code')));
 });
 
-test('macOS: the Claude desktop build is found on disk and a stale pin falls back to it', (t) => {
+test('macOS: the Claude desktop build is found on disk and a stale pin falls back to it', { skip: POSIX_HOST }, (t) => {
   const home = mkdtempSync(join(tmpdir(), 'timon-claude-desktop-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const root = posix.join(home, 'Library', 'Application Support', 'Claude', 'claude-code');
@@ -436,7 +442,7 @@ function stubBinary(file: string): string {
 
 const absentInstalled = join(tmpdir(), 'absent-timon-binaries.json');
 
-test('Linux: opencode from its install script is found with a service PATH that omits it', (t) => {
+test('Linux: opencode from its install script is found with a service PATH that omits it', { skip: POSIX_HOST }, (t) => {
   const home = mkdtempSync(join(tmpdir(), 'timon-opencode-linux-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const options = { platform: 'linux' as const, path: '/usr/bin:/bin', homeDir: home, env: {} };
@@ -450,7 +456,7 @@ test('Linux: opencode from its install script is found with a service PATH that 
   assert.equal(paths.at(-1), installed);
 });
 
-test('macOS: opencode from its install script is a candidate under a LaunchAgent PATH', (t) => {
+test('macOS: opencode from its install script is a candidate under a LaunchAgent PATH', { skip: POSIX_HOST }, (t) => {
   const paths = binaryCandidates('opencode', { platform: 'darwin', path: '/usr/bin:/bin', homeDir: MAC_HOME, env: {} });
   const installed = paths.indexOf(`${MAC_HOME}/.opencode/bin/opencode`);
   assert.equal(installed, paths.length - 1);
@@ -559,7 +565,7 @@ test('the installer directories are per binary name', () => {
   assert.ok(!binaryCandidates('opencode', win).some((p) => p.includes('\\hermes\\')));
 });
 
-import { npmPrefixCandidates, parseNpmPrefix } from './binary-path.js';
+import { missionWritableExecutable, npmPrefixCandidates, parseNpmPrefix } from './binary-path.js';
 
 const WINGET = win32.join(LOCAL, 'Microsoft', 'WinGet');
 
@@ -707,6 +713,168 @@ test('SUG-0006: npm CLIs under nvm, Volta and npm-global are found without the l
   }
 });
 
+test('#1102: node installed by fnm, mise or asdf is found without their shell hook', { skip: POSIX_HOST }, () => {
+  const homes: string[] = [];
+  const fresh = () => { const dir = mkdtempSync(join(tmpdir(), 'timon-fnm-')); homes.push(dir); return dir; };
+  // Only the fake home counts: a CI runner has its own node in /usr/local/bin.
+  const inHome = (home: string, options: Parameters<typeof binaryCandidates>[1]) => binaryCandidates('node', options)
+    .filter((file) => file.startsWith(home) && existsSync(file))[0] ?? null;
+  try {
+    let home = fresh();
+    const options = (env: NodeJS.ProcessEnv = {}, platform: NodeJS.Platform = 'linux') => ({ platform, path: '', homeDir: home, env });
+    const fnm = join(home, '.local', 'share', 'fnm', 'node-versions');
+    stubBinary(join(fnm, 'v18.20.0', 'installation', 'bin', 'node'));
+    const newest = stubBinary(join(fnm, 'v22.3.0', 'installation', 'bin', 'node'));
+    assert.equal(inHome(home, options()), newest);
+    // The user's default alias outranks the highest version.
+    const chosen = stubBinary(join(home, '.local', 'share', 'fnm', 'aliases', 'default', 'bin', 'node'));
+    assert.equal(inHome(home, options()), chosen);
+    // Only `node` is searched there: the other CLIs keep the daemon's common order.
+    stubBinary(join(fnm, 'v22.3.0', 'installation', 'bin', 'timon-probe-fnm'));
+    assert.equal(findExecutableBinary('timon-probe-fnm', options()), null);
+
+    home = fresh(); // older fnm releases kept `~/.fnm`
+    const legacy = stubBinary(join(home, '.fnm', 'node-versions', 'v20.0.0', 'installation', 'bin', 'node'));
+    assert.equal(inHome(home, options()), legacy);
+    home = fresh(); // FNM_DIR moves the root
+    const moved = stubBinary(join(home, 'fnm-elsewhere', 'node-versions', 'v20.0.0', 'installation', 'bin', 'node'));
+    assert.equal(inHome(home, options({ FNM_DIR: join(home, 'fnm-elsewhere') })), moved);
+    home = fresh();
+    const mise = stubBinary(join(home, '.local', 'share', 'mise', 'installs', 'node', '22.3.0', 'bin', 'node'));
+    assert.equal(inHome(home, options()), mise);
+    home = fresh();
+    const asdf = stubBinary(join(home, '.asdf', 'installs', 'nodejs', '22.3.0', 'bin', 'node'));
+    assert.equal(inHome(home, options()), asdf);
+    home = fresh();
+    const volta = stubBinary(join(home, 'volta-home', 'bin', 'node'));
+    assert.equal(inHome(home, options({ VOLTA_HOME: join(home, 'volta-home') })), volta);
+    home = fresh(); // macOS: fnm's Apple data folder
+    const mac = stubBinary(join(home, 'Library', 'Application Support', 'fnm', 'node-versions', 'v22.3.0', 'installation', 'bin', 'node'));
+    assert.equal(inHome(home, options({}, 'darwin')), mac);
+  } finally {
+    for (const dir of homes) rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('#1102: Windows looks in fnm\'s versions and VOLTA_HOME for node.exe', () => {
+  const appData = 'C:\\Users\\Sam\\AppData\\Roaming';
+  const versions = `${appData}\\fnm\\node-versions`;
+  const reader = {
+    subdirectories: (dir: string) => (dir === versions ? ['v20.0.0', 'v22.3.0', 'junk'] : []),
+    fileMtimeMs: () => null,
+  };
+  const windows = binaryCandidates('node', {
+    platform: 'win32', path: '', homeDir: 'C:\\Users\\Sam', installedBinariesFile: absentInstalled, directoryReader: reader,
+    env: { APPDATA: appData, LOCALAPPDATA: 'C:\\Users\\Sam\\AppData\\Local', VOLTA_HOME: 'D:\\volta' },
+  });
+  const newest = windows.indexOf(`${versions}\\v22.3.0\\installation\\node.exe`);
+  assert.ok(newest >= 0, windows.join('\n'));
+  assert.ok(newest < windows.indexOf(`${versions}\\v20.0.0\\installation\\node.exe`));
+  assert.ok(windows.includes(`${appData}\\fnm\\aliases\\default\\node.exe`));
+  assert.ok(windows.includes('C:\\Users\\Sam\\AppData\\Local\\fnm\\aliases\\default\\node.exe'));
+  assert.ok(windows.includes('D:\\volta\\bin\\node.exe'));
+  assert.ok(!windows.some((c) => c.includes('junk')));
+});
+
+/** Folders as a umask of 022 leaves them: the machine running the tests may use 002. */
+function tightenTree(dir: string): void {
+  chmodSync(dir, 0o755);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) tightenTree(join(dir, entry.name));
+  }
+}
+
+/**
+ * The trust reads of a tree the test made itself: its own files as the disk
+ * reports them (`owners` may stand in for another account, chown needs root),
+ * the folders above it as a sound system has them. What the runner's own
+ * `/tmp` and its parents look like is no business of these tests.
+ */
+function confinedTrust(base: string, owners: (path: string) => number | undefined = () => undefined) {
+  const uid = process.getuid?.() ?? 1000;
+  const lstat = (path: string): TrustStat => {
+    if (path !== base && !path.startsWith(base + sep)) return { uid: 0, mode: 0o40755, kind: 'directory' };
+    const info = diskTrustStat(path);
+    return { ...info, uid: owners(path) ?? uid };
+  };
+  return { uid, lstat };
+}
+
+test('#1102 review: a node under a manager root another account can write is passed over', { skip: process.platform === 'win32' && 'POSIX owner and mode bits' }, (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'timon-fnm-trust-')));
+  t.after(() => { chmodSync(base, 0o700); rmSync(base, { recursive: true, force: true }); });
+  const home = join(base, 'home');
+  const root = join(base, 'shared-fnm');
+  const node = stubBinary(join(root, 'node-versions', 'v22.3.0', 'installation', 'bin', 'node'));
+  tightenTree(base);
+  const pathTrust = confinedTrust(base);
+  const options = { platform: process.platform, path: '', homeDir: home, env: { FNM_DIR: root }, pathTrust };
+  // A node the machine already offers earlier in the order (a CI runner's /usr/local/bin) wins anyway.
+  const candidates = binaryCandidates('node', options);
+  const earlier = candidates.slice(0, candidates.indexOf(node)).find((file) => findExecutableBinary(file) !== null) ?? null;
+  assert.equal(findExecutableBinary('node', options), earlier ?? node);
+  assert.equal(untrustedPathProblem(node, pathTrust), null);
+  // The root, a folder below it, and the folder above it: whoever writes that one can swap the root whole.
+  for (const [folder, mode] of [[root, 0o777], [root, 0o775], [join(root, 'node-versions'), 0o757], [base, 0o777]] as const) {
+    chmodSync(folder, mode);
+    assert.match(untrustedPathProblem(node, pathTrust) ?? '', /writable by its group or by others/);
+    assert.equal(findExecutableBinary('node', options), earlier);
+    chmodSync(folder, 0o755);
+  }
+  chmodSync(node, 0o775);
+  assert.match(untrustedPathProblem(node, pathTrust) ?? '', /writable/);
+  assert.equal(findExecutableBinary('node', options), earlier);
+  chmodSync(node, 0o755);
+  assert.equal(findExecutableBinary('node', options), earlier ?? node);
+  // #1202: the same group bits, the group being the account's private one, as a 002 umask leaves them.
+  const privateTrust = { ...pathTrust, privateGroup: () => statSync(root).gid };
+  const privateOptions = { ...options, pathTrust: privateTrust };
+  for (const file of [root, join(root, 'node-versions'), node]) chmodSync(file, 0o775);
+  assert.equal(untrustedPathProblem(node, privateTrust), null);
+  assert.equal(findExecutableBinary('node', privateOptions), earlier ?? node);
+  chmodSync(root, 0o777);
+  assert.match(untrustedPathProblem(node, privateTrust) ?? '', /writable by its group or by others/);
+  assert.equal(findExecutableBinary('node', privateOptions), earlier);
+});
+
+test('#1102 review: a link out of the manager root into another account\'s folder is refused', { skip: process.platform === 'win32' && 'POSIX links and owners' }, (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'timon-fnm-link-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const root = join(base, 'fnm');
+  const theirs = join(base, 'someone-else');
+  stubBinary(join(theirs, 'v22', 'bin', 'node'));
+  mkdirSync(join(root, 'aliases'), { recursive: true });
+  symlinkSync(join(theirs, 'v22'), join(root, 'aliases', 'default'));
+  tightenTree(base);
+  const node = join(root, 'aliases', 'default', 'bin', 'node');
+  const uid = process.getuid?.() ?? 1000;
+  const other = (path: string) => (path === theirs || path.startsWith(theirs + sep) ? uid + 4242 : undefined);
+  assert.equal(untrustedPathProblem(node, confinedTrust(base, other)), `${theirs} belongs to another account`);
+  // The same link, every folder the daemon's own: kept.
+  assert.equal(untrustedPathProblem(node, confinedTrust(base)), null);
+});
+
+test('#1102 review: on Windows a manager root outside the user\'s profile is not used', (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'timon-fnm-win-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'Users', 'Sam');
+  const outside = join(base, 'fnm');
+  const inside = join(home, 'AppData', 'Local', 'fnm');
+  const plant = (root: string) => {
+    const file = join(root, 'node-versions', 'v22.3.0', 'installation', 'node.exe');
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, 'MZ');
+    return file;
+  };
+  plant(outside);
+  const kept = plant(inside);
+  const options = (FNM_DIR: string) => ({ platform: 'win32' as const, path: '', homeDir: home, installedBinariesFile: join(base, 'none.json'), env: { FNM_DIR } });
+  assert.equal(findExecutableBinary('node', options(outside)), null);
+  assert.equal(findExecutableBinary('node', options(inside)), kept);
+  // Without FNM_DIR, fnm's local application data folder is looked in too.
+  assert.equal(findExecutableBinary('node', { ...options(inside), env: { LOCALAPPDATA: join(home, 'AppData', 'Local') } }), kept);
+});
+
 test('SUG-0006: Linuxbrew, Volta and nvm-windows folders are candidates', () => {
   const linux = binaryCandidates('codex', { platform: 'linux', path: '', homeDir: '/home/sam', env: {} });
   assert.ok(linux.includes(join('/home/linuxbrew/.linuxbrew/bin', 'codex'))); // portability: Linux candidate under test
@@ -724,6 +892,7 @@ test('tailscale: the folders its installers use are candidates on Windows and ma
     directoryReader: { subdirectories: () => [], fileMtimeMs: () => null },
   });
   assert.ok(win.includes('C:\\Program Files\\Tailscale\\tailscale.exe'), win.join('\n'));
+  if (process.platform === 'win32') return; // the macOS half needs a POSIX host, see POSIX_HOST
   const mac = binaryCandidates('tailscale', { platform: 'darwin', path: '/usr/bin', homeDir: '/Users/sam' });
   assert.ok(mac.includes('/Applications/Tailscale.app/Contents/MacOS/tailscale'), mac.join('\n'));
   // The bundle's real name, for a case-sensitive volume.
@@ -733,7 +902,8 @@ test('tailscale: the folders its installers use are candidates on Windows and ma
 // GHSA-f58g: a binary a mission could have written is never the one the
 // daemon runs, wherever it sits on PATH.
 test('a binary in a folder a mission writes is skipped for the next one', { skip: process.platform === 'win32' }, (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'timon-planted-bin-'));
+  // Canonical root: a link resolves to `/private/var/…` on macOS.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'timon-planted-bin-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const timonHome = join(root, 'timon-home');
   const exe = (dir: string) => {
@@ -749,13 +919,41 @@ test('a binary in a folder a mission writes is skipped for the next one', { skip
   // A relative entry resolves against the daemon's cwd, a worktree as often as not.
   assert.equal(findExecutableBinary('git', { ...options, path: ['.', '', system].join(':') }), join(system, 'git'));
   // A link elsewhere that leads into a worktree is judged by where it leads.
+  // Links are only followed for the host's own platform: a simulated one has
+  // no disk to resolve them on.
   const linkDir = join(root, 'linked');
   mkdirSync(linkDir);
   symlinkSync(join(planted, 'git'), join(linkDir, 'git'));
-  assert.equal(findExecutableBinary('git', { ...options, path: [linkDir, system].join(':') }), join(system, 'git'));
+  assert.equal(findExecutableBinary('git', { ...options, platform: process.platform, path: [linkDir, system].join(':') }), join(system, 'git'));
   // A pin into a worktree is refused like any other candidate.
   assert.equal(findExecutableBinary(join(planted, 'git'), options), null);
   // What the daemon installs itself stays reachable.
   const plugin = exe(join(timonHome, 'plugins', 'p', 'bin'));
   assert.equal(findExecutableBinary('git', { ...options, path: [plugin, system].join(':') }), join(plugin, 'git'));
+});
+
+// TODO #1277: a program passed over for that reason is reported as such, not as missing.
+test('the program passed over in a folder missions write is found again to explain the miss', { skip: process.platform === 'win32' }, (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'timon-passed-over-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const timonHome = join(root, 'timon-home');
+  const exe = (dir: string) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'acme'), '#!/bin/sh\n', { mode: 0o755 });
+    return join(dir, 'acme');
+  };
+  const scratch = exe(join(timonHome, 'tmp', 'missions', 'm1'));
+  const options = { platform: 'linux' as const, homeDir: '', env: {}, timonHome };
+  assert.equal(findExecutableBinary(scratch, options), null);
+  assert.deepEqual(missionWritableExecutable(scratch, options), { file: scratch, cause: { kind: 'timon-home' } });
+  // By name, through PATH; a relative entry names no file of its own.
+  assert.deepEqual(missionWritableExecutable('acme', { ...options, path: ['.', join(timonHome, 'tmp', 'missions', 'm1')].join(':') }),
+    { file: scratch, cause: { kind: 'timon-home' } });
+  // A file that is not there, or not executable, explains nothing.
+  assert.equal(missionWritableExecutable(join(timonHome, 'tmp', 'none'), options), null);
+  writeFileSync(join(timonHome, 'tmp', 'plain'), 'x', { mode: 0o644 });
+  assert.equal(missionWritableExecutable(join(timonHome, 'tmp', 'plain'), options), null);
+  // A program nothing refuses is not reported.
+  const free = exe(join(root, 'usr-bin'));
+  assert.equal(missionWritableExecutable(free, options), null);
 });

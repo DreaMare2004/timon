@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import { dbApi } from './db.js';
 import { agentDir } from './paths.js';
 import { resolveWorktree, worktreeDirective } from './dispatcher.js';
-import { disposeWorktree, type WorktreeInfo } from './worktree.js';
+import { type WorktreeInfo } from './worktree.js';
+import { forceRemoveTestWorktree } from './worktree-fixture.js';
 
 test('all worktree briefs protect shared dependencies, including retries and cross-project reviewers', async () => {
   const root = mkdtempSync(join(tmpdir(), 'timon-dispatch-deps-'));
@@ -47,7 +48,7 @@ test('all worktree briefs protect shared dependencies, including retries and cro
         const brief = worktreeDirective(task, wt);
         assert.ok(brief.includes(repo));
         assert.match(brief, /Do NOT run/);
-        for (const command of ['npm ci', 'npm install', 'npm rebuild', 'electron-rebuild', 'npx tsc --noEmit']) {
+        for (const command of ['npm ci', 'npm install', 'npm rebuild', 'electron-rebuild', 'npm run typecheck', 'npx tsc --noEmit']) {
           assert.ok(brief.includes(command), `${type} retry=${retry}: ${command}`);
         }
         assert.match(brief, /overrides generic installation advice/);
@@ -57,7 +58,7 @@ test('all worktree briefs protect shared dependencies, including retries and cro
       assert.equal(worktreeDirective(dbApi.getTask(id)!, null), '');
     }
   } finally {
-    for (const wt of worktrees) await disposeWorktree(wt, true);
+    for (const wt of worktrees) await forceRemoveTestWorktree(wt);
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './i18n-test-locales';
 import { getLocale, registerLocale, setLocale } from './i18n';
-import { apiErrorMessage, parseApiError, responseErrorMessage } from './api-error';
+import { apiErrorMessage, apiErrorMessageOrNull, parseApiError, responseErrorMessage } from './api-error';
 
 function inLocale<T>(tag: string, run: () => T): T {
   const before = getLocale();
@@ -39,6 +39,15 @@ test('a body that says nothing reads the fallback, then the status, then a gener
   });
 });
 
+test('apiErrorMessageOrNull is null only for a body that carries no error', () => {
+  inLocale('en', () => {
+    assert.equal(apiErrorMessageOrNull(null), null);
+    assert.equal(apiErrorMessageOrNull({ ok: false }), null);
+    assert.equal(apiErrorMessageOrNull({ error: 'branch is dirty' }), 'branch is dirty');
+    assert.equal(apiErrorMessageOrNull({ error: 'mission not found', code: 'mission_not_found' }), 'This mission no longer exists.');
+  });
+});
+
 test('parseApiError ignores malformed codes and params that are not text or numbers', () => {
   assert.deepEqual(parseApiError({ error: 'x', code: 'Not-A-Code', params: { a: 1, b: 'two', c: null, d: { e: 1 }, f: Number.NaN } }),
     { message: 'x', code: null, params: { a: 1, b: 'two' } });
@@ -51,4 +60,21 @@ test('responseErrorMessage reads the body, and falls back on the status when it 
   assert.equal(await inLocale('en', () => responseErrorMessage(json)), 'Not found.');
   const html = new Response('<html></html>', { status: 500 });
   assert.equal(await inLocale('en', () => responseErrorMessage(html)), 'HTTP 500');
+});
+
+test('a code whose params are missing shows the daemon English, never a template with braces', () => {
+  registerLocale('xz', { apiErrors: { sha_not_in_base: 'Le commit {sha} manque dans {base}.' } });
+  const partial = { error: 'Commit x is not in main', code: 'sha_not_in_base', params: { sha: 'x' } };
+  assert.equal(inLocale('xz', () => apiErrorMessage(partial)), 'Commit x is not in main');
+  assert.equal(inLocale('en', () => apiErrorMessage({ error: 'Commit x is not in main', code: 'sha_not_in_base' })),
+    'Commit x is not in main');
+  const whole = { ...partial, params: { sha: 'x', base: 'main' } };
+  assert.equal(inLocale('xz', () => apiErrorMessage(whole)), 'Le commit x manque dans main.');
+});
+
+test('a code whose params are missing and that has no English falls back like a body without code', () => {
+  inLocale('en', () => {
+    assert.equal(apiErrorMessage({ code: 'sha_not_in_base' }, 'mark failed'), 'mark failed');
+    assert.equal(apiErrorMessageOrNull({ code: 'sha_not_in_base' }), 'Something went wrong.');
+  });
 });

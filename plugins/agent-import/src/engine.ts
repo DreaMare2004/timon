@@ -5,8 +5,9 @@
  */
 import type { PluginContext } from '@timon-ai/sdk';
 import { applyPlan } from './apply.js';
-import type { ApplyResponse, ImportOptions, ImportPreview } from './contract.js';
+import type { ApplyResponse, ImportOptions, ImportPreview, PackPreview, PreviewProject } from './contract.js';
 import { MANIFEST_FILE, ManifestError, parseManifestText, type AgentImportManifest } from './manifest.js';
+import { applyPack, createInstallations, packManifest, packOptions, resolveTarget } from './pack.js';
 import { planImport, type EngineContext } from './plan.js';
 import { ReaderError, compileGlob, globMatches, type SourceTree } from './readers/policy.js';
 import { readZipFile } from './readers/zip.js';
@@ -63,23 +64,74 @@ export async function readManifestFromZip(
   return manifestFromSource(source, await readZip(path, source.wants));
 }
 
+/**
+ * The projects the assistant offers in its list, by label. A refusal or a host
+ * without projects is no reason to fail a preview: the list is empty and the
+ * assistant falls back to a typed slug.
+ */
+async function projectsOf(ctx: PluginContext): Promise<PreviewProject[]> {
+  try {
+    const projects = await ctx.projects.list();
+    return projects
+      .map((p) => ({ slug: p.slug, name: p.name }))
+      .sort((a, b) => (a.name ?? a.slug).localeCompare(b.name ?? b.slug) || a.slug.localeCompare(b.slug));
+  } catch (err) {
+    ctx.log.warn('projects could not be listed for the preview:', err instanceof Error ? err.message : 'unknown error');
+    return [];
+  }
+}
+
 export type Engine = {
   preview(manifest: AgentImportManifest, options?: ImportOptions): Promise<ImportPreview>;
   apply(manifest: AgentImportManifest, options?: ImportOptions): Promise<ApplyResponse>;
+  /** A team pack's document, under the pack rules, for `owner`'s installation (`pack.ts`). */
+  previewPack(manifest: AgentImportManifest, options: ImportOptions, pack: PackPreview, owner: string): Promise<ImportPreview>;
+  applyPack(manifest: AgentImportManifest, options: ImportOptions, pack: PackPreview, owner: string): Promise<ApplyResponse>;
 };
+
+/**
+ * A boolean setting of the plugin (`timon.settings` of its package.json),
+ * read at each call so a change in Settings applies at once; `fallback` when
+ * it cannot be read.
+ */
+export function booleanSetting(ctx: Pick<PluginContext, 'settings'>, key: string, fallback: boolean): boolean {
+  try {
+    const value = ctx.settings.get(key);
+    return typeof value === 'boolean' ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export function createEngine(ctx: PluginContext): Engine {
   const records = createRecords(ctx.storage.kv);
+  const installations = createInstallations(ctx.storage.kv);
   trackAgents(ctx, records);
   const engineCtx: EngineContext = ctx;
   let queue: Promise<unknown> = Promise.resolve();
+  const memories = (): boolean => booleanSetting(ctx, 'importMemoriesByDefault', true);
   const serial = <T>(fn: () => Promise<T>): Promise<T> => {
     const run = queue.then(fn, fn);
     queue = run.catch(() => undefined);
     return run;
   };
   return {
-    preview: (manifest, options) => serial(async () => (await planImport(engineCtx, records, manifest, options)).preview),
-    apply: (manifest, options) => serial(async () => applyPlan(engineCtx, records, await planImport(engineCtx, records, manifest, options))),
+    preview: (manifest, options) => serial(async () => {
+      const { preview } = await planImport(engineCtx, records, manifest, options, undefined, memories());
+      return { ...preview, projects: await projectsOf(ctx) };
+    }),
+    apply: (manifest, options) => serial(async () => applyPlan(engineCtx, records, await planImport(engineCtx, records, manifest, options, undefined, memories()))),
+    previewPack: (manifest, options, pack, owner) => serial(async () => {
+      // An update stays on its project; a first install shows the target chosen so far.
+      const before = pack.fresh ? null : await installations.get(owner, pack.id, pack.installation);
+      const project = before ? before.project : options.target ? await resolveTarget(ctx, options.target, pack, false) : null;
+      const { preview } = await planImport(engineCtx, records, packManifest(manifest, pack, owner), packOptions(options, pack), { project }, memories());
+      return { ...preview, projects: await projectsOf(ctx) };
+    }),
+    applyPack: (manifest, options, pack, owner) => serial(() => applyPack(ctx, installations, owner, pack, options.target, async (project) => {
+      const plan = await planImport(engineCtx, records, packManifest(manifest, pack, owner), packOptions(options, pack), { project }, memories());
+      const provenance = { id: pack.id, version: pack.version, author: pack.author, label: pack.label, installation: pack.installation };
+      return applyPlan(engineCtx, records, { ...plan, provenance });
+    })),
   };
 }

@@ -15,6 +15,8 @@ Open **Agents**, choose the create-agent action and set:
 
 Save, open the agent's chat and start with a small request. An agent configuration is reusable; creating it does not itself complete a mission.
 
+The agents Timon creates for you (the main agent at installation, the teammates it recruits during setup, the coder, reviewer or merger a project's tasks need) get a backend but no model: each mission starts on that backend's default model, so they move to a newer model when the provider's default changes. Pick a model in the **LLM** tab to pin one.
+
 For the CLI equivalent, prepare a plain-text prompt file and replace the example path with your project:
 
 ```bash
@@ -85,7 +87,19 @@ The agent's role is picked in the same tab. There is no separate Role tab.
 
 ### Thinking level
 
-The **LLM** tab has a **Thinking level** slider over the levels the chosen model supports; the choice is saved with the agent. A higher level makes the model think longer before it answers: slower, and it uses more of your subscription. The same slider sits next to the model name in the chat bar, for an agent pinned to a full model version such as `claude-opus-5-5`. A model with no levels shows no slider. With opencode the levels come from opencode itself, model by model, so the slider appears for the models that have some and the chosen level is applied when the mission starts. With Codex the levels follow those your Codex account lists, read from the cache the Codex CLI keeps (`~/.codex/models_cache.json`); that cache is refreshed when you run `codex` yourself, and without it Timon offers its built-in list. A model of a provider you added shows the control that fits it: a level slider, **low / medium / high** budget steps for a model set by a token budget, or **off / on** for a model with a thinking switch (see [Add a provider](./add-a-provider.md#thinking-setting-of-each-model)).
+The **LLM** tab has a **Thinking level** slider over the levels the chosen model supports; the choice is saved with the agent. A higher level makes the model think longer before it answers: slower, and it uses more of your subscription. The same slider sits next to the model name in the chat bar, for an agent pinned to a full model version such as `claude-opus-5-5`. A model with no levels shows no slider. With opencode the levels come from opencode itself, model by model, so the slider appears for the models that have some and the chosen level is applied when the mission starts. With Codex the models and their levels follow your Codex account, read from the cache the Codex CLI keeps (`~/.codex/models_cache.json`): the models your account offers, newest first, with its recommended model as the default, and none it has retired (a model you added by hand stays). That cache is refreshed when you run `codex` yourself, and without it Timon offers its built-in list. A model of a provider you added shows the control that fits it: a level slider, **low / medium / high** budget steps for a model set by a token budget, or **off / on** for a model with a thinking switch (see [Add a provider](./add-a-provider.md#thinking-setting-of-each-model)).
+
+### Extra folders
+
+An agent works in its working folder. When it also needs other folders, a librarian that reads several projects, or an agent that keeps its notes in a second folder, add them in the **Workspace** tab, under **Extra folders**: **Add a folder** asks for the folder and its access, **Read only** or **Read and write**. Each folder shows its name and access; its **…** menu shows the full path, copies it, changes the access or removes the folder. A project's settings list the extra folders of all its agents, under **Agent folders**, where you can also give a folder to the whole project (see [Mission isolation](./mission-isolation.md#a-projects-extra-folders)).
+
+Only a person changes these folders, or a mission whose account holds the **agents:privileged-config** permission, and never for its own agent. Timon's own folder, a folder that contains it, a whole home folder or disk, and folders of credentials (`~/.ssh`, the sign-ins of the AI CLIs…) are refused, with the reason. A change applies from the agent's next mission. From a terminal, `timon agent extra-dirs list|add|rm <agent> [<path>]` does the same (`--write` gives read and write access, `--restart` stops the agent's running processes so they pick up the new list); an agent uses the `agent_extra_dirs` tool, under the same rules. How the folders are enforced: [Mission isolation](./mission-isolation.md#an-agents-extra-folders).
+
+### Agent names
+
+An agent's name is also the name of its folder, so it follows what every system accepts as a folder name. It can use the letters and digits of any language (Chinese, Japanese, Arabic, Hebrew, Cyrillic, accented letters…), plus `.`, `_` and `-`. It starts with a letter, a digit or `_`, does not end with `.`, and holds no space and no emoji (an agent has its own emoji field). It is limited to 80 bytes: 80 Latin letters, about 40 Cyrillic letters or 26 Chinese characters.
+
+Names Windows reserves for its devices (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, with or without an extension such as `nul.txt`) are refused on every system, so an agent can move from one machine to another. Two names that differ only by case (`Foo` and `foo`), or by the way an accent is encoded, are the same agent: creating the second one, or renaming another agent to it, is refused. At first run, the name you type for your main agent is turned into one that follows these rules: spaces and other characters become `-`, and letters of any language are kept.
 
 ### Rename an agent
 
@@ -101,7 +115,7 @@ Right-click an agent's avatar in a chat card, or its node in the Agents graph, a
 
 ### Copy agents to another Timon
 
-To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md).
+To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md). To share agents with other people, as a plugin they install, export them as a [team pack](import-agents.md#export-agents-as-a-team-pack).
 
 - **From the app**: on the **Agents** page, **Export** opens the list of the agents your account can read. Pick some, or **All agents**, then **Export**: a `.zip` lands in your downloads. On the other Timon, **Import agents** on the same page, choose **Timon agent archive (.zip)**, check the preview, then import.
 - **From a terminal**:
@@ -130,7 +144,7 @@ Imported agents are named `timon.<name>`, or `import.<name>` when agents that th
 
 **Agents** shows your organisation as a graph: poles (workspaces) group projects, each project's orchestrator sits at the top of its agents, and every link is a reporting line. The Company chart shows the same lines.
 
-- **Poles.** Choose **+ New pole** to create one (name, colour, optional lead agent). A pole can exist before any project joins it.
+- **Poles.** Choose **+ New pole** to create one (name, colour, optional lead agent). A pole can exist before any project joins it. Two poles cannot share a name, and a name that only differs in case, accents or punctuation from another pole's name or identifier is refused: projects are filed under their pole's name, so such a pole would take the other one's projects.
 - **Unfold and fold.** At first only the orchestrators show. Select the **+N** badge on an agent to show its sub-agents, and select it again to fold them. A folded agent lights up while one of the agents it hides is working. The graph remembers your choice.
 - **Reorganise.** Drop an agent onto another to make it report to it, or drop a project's lead onto a pole to move the whole project. Every move can be undone from its confirmation. The **Organization** panel lists the same hierarchy as a tree you can reorganise by drag and drop.
 - **Arrange.** Dragging an agent carries its sub-agents with it. A group you drag by its top agent stays where you drop it, even after a reload; right-click it and choose **Reset position** to put it back.
@@ -167,6 +181,18 @@ An agent can start a mission for another agent, or assign it a Kanban task, only
 - Asking an agent it does not orchestrate is refused with a **403** naming both agents, the rule that decided (a list set by hand, or the reporting lines) and what would allow it.
 - An agent cannot change these rights, nor move an agent it does not orchestrate, nor change its own reporting line.
 
+### Kanban tasks stay inside their project
+
+An agent attached to a project can change, close or delete only the Kanban tasks of that project, whether it uses its tools (`kanban_update`, `kanban_delete`, `kanban_mark_as_done`, `kanban_mark_as_failed`) or the `timon task` commands. A task of another project, or of no project, is refused with a **403** naming the agent and its project, and nothing on the task changes. Reading is not affected: `kanban_list` with `project: "*"` still lists every project.
+
+These keep every right:
+
+- you, from the app, and the `timon` command run from your own terminal;
+- the main agent, which works across projects;
+- an agent attached to no project;
+- the agent piloting a series, on the tasks of that series, even in another project;
+- any agent, on the task its own mission runs.
+
 ## Working agents
 
 The **Working agents** widget shows the agents doing something right now: thinking, waiting for you, or done in the last minutes. It starts in the middle of the top bar (on a phone, in a row under it). A click on a tab opens that agent's chat.
@@ -193,11 +219,13 @@ The options and the order of your pinned tabs belong to your account, like your 
 
 One orchestrator receives what Timon says on its own: the wake recaps (a blocked task, the end of a batch) and the notifications. A fresh install starts with `_main`; renaming it during setup keeps it in that seat.
 
-To give the seat to another orchestrator, for example one you created yourself, right-click its avatar in the chat card and choose **Set as main orchestrator**. It must have the orchestrator role, belong to no project and not be temporary; Timon says why when it is refused. The change takes effect for the next recap.
+A blocked task is reported to its orchestrator once, not again after a restart. A task you block yourself from the Kanban board is not reported at all: the decision is yours, so no orchestrator is woken to act on it.
+
+To give the seat to another orchestrator, for example one you created yourself, right-click its avatar in the chat card and choose **Set as main orchestrator**, or run `timon agent set-main <name>` in a terminal (a mission cannot run it: the choice is yours). It must have the orchestrator role, belong to no project and not be temporary; Timon says why when it is refused. The change takes effect for the next recap.
 
 The agent that holds the seat cannot be removed: designate another orchestrator first, then remove the old one.
 
-If no agent holds the seat — after a database restore, for example — Timon checks it at startup and whenever an agent is created, renamed, removed or changes role: when exactly one orchestrator is eligible, it takes the seat. Otherwise the seat stays empty, because choosing among several is your call: a notification **No main orchestrator** lists the eligible ones, once per empty spell, and `timon doctor` shows `main orchestrator NONE` until you designate one.
+If no agent holds the seat — after a database restore, for example — Timon checks it at startup and whenever an agent is created, renamed, removed or changes role: when exactly one orchestrator is eligible, it takes the seat. Otherwise the seat stays empty, because choosing among several is your call: a notification **No main orchestrator** lists the eligible ones, once per empty spell, and `timon doctor` shows `main orchestrator NONE` until you designate one, which `timon agent set-main <name>` does.
 
 If no agent holds the seat, the **Agents** page draws no main agent: agents without a manager stay at the root of the graph and of the **Organization** panel, and a warning offers each eligible orchestrator the seat with **Set … as main orchestrator**.
 
@@ -264,6 +292,12 @@ Hover the button to see what it covers. When Timon cannot tell which file, addre
 An approval belongs to you and to that agent: it does not open the agent's missions run by another user, nor another agent's missions. A tool in the agent's **Denied tools** is never allowed this way, and what Claude Code refuses on its own still never reaches a card. Only the owner of the mission can give a wider answer, from their browser; an agent cannot give one to itself.
 
 The **Permissions** tab of the agent lists your always-allowed tools and commands under **Always allowed**. The bin icon revokes one: the next request asks again. Deleting the agent removes them.
+
+### Pre-allowed tools
+
+An agent's **allowed tools** (`timon agent update <name> --allowed-tools …`) run without a card. A bare tool name covers every use of it: `Bash` pre-allows every shell command, `Read` every file read. A pattern narrows it: `Bash(git:*)` covers the commands that start with `git`, `Bash(npm test)` that exact command.
+
+In **auto** mode, Claude Code ignores a rule that pre-allows every shell command (`Bash`, `Bash(*)`, `PowerShell`) and lets its classifier judge each command instead. A command the classifier cannot judge then waits for an approval, and an unattended mission is denied once the card's delay runs out. To keep such a rule, run the agent in **acceptEdits**, and its project role too if that role sets a mode: a Kanban task runs in its role's mode, not in the agent's. Narrow patterns such as `Bash(git:*)` keep working in auto mode. An agent that sets no permission mode starts in the default mode of Claude Code's own settings (`permissions.defaultMode` in its `settings.json`): where that is auto, the same rule is ignored, so give such an agent an explicit mode. A Kanban task can also run on another agent than the one it names (a role pinned to an agent, or a task the agent created for itself goes to the project's agent for that role): it then has that agent's allowed tools, not the named one's. Timon warns you when you save such an agent, on the **Permissions** tab of the agent editor (and in the answer of `timon agent create|update`), and once per agent in the notifications when one of its missions starts in auto mode or when its task runs on an agent without the rule.
 
 Codex has no permission cards: its rights are fixed by its sandbox when the mission starts. Agents that remember approvals themselves, such as Hermes, keep doing so on their side.
 
@@ -396,6 +430,15 @@ Claude Code reads them by itself when a Claude Code agent works in that
 project, without going through Timon's catalogue. Other backends, such as
 Codex, do not read that folder, and a project skill cannot be attached to an
 agent.
+
+A plugin's skill is named after its plugin, as in `code-review:review`. Timon
+finds the skills in the plugin's `skills` folder and in the folders its
+`.claude-plugin/plugin.json` manifest lists, including skills filed in category
+folders; a listed path that leads out of the plugin's folder is ignored. When
+two categories of one plugin hold a skill of the same name, the one whose
+folder path comes first alphabetically is used and the other is shown as
+shadowed. In a message, `/review` can stand for `code-review:review` when no
+other plugin has a skill called `review`; when several do, type the full name.
 
 To use one of them in missions, open it and choose **Import into Timon**. Pick
 the ID of the copy (the original ID by default, with a plugin's prefix joined

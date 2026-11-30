@@ -157,6 +157,22 @@
 
 ***
 
+### serveDirectory()
+
+> **serveDirectory**(`fn`): () => `void`
+
+#### Parameters
+
+##### fn
+
+(`viewer`) => readonly [`PluginDirectoryEntry`](PluginDirectoryEntry.md)[]
+
+#### Returns
+
+() => `void`
+
+***
+
 ### update()
 
 > **update**(`userId`, `patch`): [`PluginProviderAccount`](PluginProviderAccount.md)

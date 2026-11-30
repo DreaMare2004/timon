@@ -8,7 +8,7 @@ import type { FencePolicy, IsolationTarget, LauncherKind } from './isolation.js'
 import type { ListenPortState } from './listen-port.js';
 import type { DesktopSession } from './desktop-session.js';
 
-export type Capability = 'systemd' | 'containers' | 'traefik' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring';
+export type Capability = 'systemd' | 'containers' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring';
 
 /** The lane a reveal actually took — what the UI can tell a user when nothing opened. */
 export type RevealVia = 'filemanager1' | 'xdg-open' | 'explorer' | 'finder';
@@ -22,7 +22,23 @@ export type ExecResult = {
    *  answer. A caller that reads a failure as a fact needs the difference. */
   timedOut?: boolean;
 };
-export type SpawnOpts = SpawnOptions;
+export type SpawnOpts = SpawnOptions & {
+  /**
+   * Linux with a user systemd manager: the name of a transient scope
+   * (`systemd-run --user --scope`) to start the command in. Everything it
+   * starts stays in that cgroup, `setsid` included, so the caller can end it
+   * all at once (`kill-tree.ts`). Only for a caller that checked the manager
+   * accepts scopes: elsewhere it is ignored.
+   */
+  scope?: string;
+  /**
+   * Windows: the job launcher (`timon-job-run.exe`, `job-run.ts`) to start the
+   * command through. Everything it starts stays in a kill-on-close Job Object,
+   * so the caller can end it all at once (`kill-tree.ts`). Only for a caller
+   * that checked the launcher runs here: elsewhere it is ignored.
+   */
+  jobRun?: string;
+};
 
 /**
  * OS keyring, under a single service name (`timon`). Optional on purpose: the
@@ -86,7 +102,8 @@ export interface HostFence {
 
 /** One witness run of the fence launcher (`HostFence.witness`). */
 export type HostFenceWitness =
-  | { readonly ran: true; readonly status: number | null; readonly stderr: string }
+  /** `signal` names the signal that ended the launcher when `status` is null. */
+  | { readonly ran: true; readonly status: number | null; readonly stderr: string; readonly signal?: string }
   /**
    * The launcher could not be started, or gave no answer in time. `code` is
    * the spawn error's errno code (`ENOENT`, `EAGAIN`…) when there was one: it

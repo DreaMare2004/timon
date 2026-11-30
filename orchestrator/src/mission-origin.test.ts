@@ -11,6 +11,9 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
+import type { RequestAuth } from './users/identity.js';
+
+const ROOT_AUTH: RequestAuth = { kind: 'api-token', user: null, isSuperadmin: true, permissions: ['*'] };
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-mission-origin-test-'));
 
@@ -28,6 +31,7 @@ type Fixture = {
   task?: 'plain' | 'routine' | 'trigger';
   /** Written as is — `createMission` always JSON-encodes. */
   rawMeta?: string;
+  owner?: string;
 };
 
 const FIXTURES: Fixture[] = [
@@ -52,12 +56,17 @@ const FIXTURES: Fixture[] = [
   { name: 'recovery', expected: 'system', source: { channel: 'recovery', meta: { recovery_for: 'm' } } },
   { name: 'librarian', expected: 'system', source: { channel: 'librarian' } },
   { name: 'workflow node', expected: 'system', source: { channel: 'workflow', meta: { workflow_run_id: 'w' } } },
+  // A plugin's own job: nobody behind it, the automated filter must hide it.
+  { name: 'plugin job', expected: 'system', source: { channel: 'plugin:growth' }, owner: 'plugin:growth' },
+  { name: 'plugin serving a person', expected: 'user', source: { channel: 'plugin:growth' }, owner: 'u-person' },
+  { name: 'plugin job a person then wrote in', expected: 'user', source: { channel: 'plugin:growth' }, owner: 'plugin:growth' },
 ];
 
 const ids = new Map<string, Fixture>();
 for (const f of FIXTURES) {
   const id = randomUUID();
-  dbApi.createMission(id, 'alpha.main', f.name, f.source);
+  dbApi.createMission(id, 'alpha.main', f.name, f.source, f.owner ?? null);
+  if (f.name === 'plugin job a person then wrote in') dbApi.markMissionUserEngaged(id);
   if (f.rawMeta) db.prepare(`UPDATE missions SET source_meta = ? WHERE id = ?`).run(f.rawMeta, id);
   let taskId: string | undefined;
   if (f.task) {
@@ -111,6 +120,8 @@ test('only known origin filters are accepted', () => {
 
 async function get(path: string): Promise<{ status: number; body: unknown }> {
   const app = express();
+  // `GET /api/missions` refuses an anonymous caller.
+  app.use((req, _res, next) => { req.auth = ROOT_AUTH; next(); });
   app.use(express.json());
   registerRoutes(app);
   const server = app.listen(0);
@@ -173,4 +184,10 @@ test('TODO #551: a mission a person wrote in, or a wake resuming their session, 
   assert.equal(personWrote({ auth: { kind: 'session' } as never }, origin), false);
   assert.equal(personWrote({ auth: { kind: 'api-token' } as never }, null), false, 'a mission token is never the person');
   assert.equal(personWrote({ auth: { kind: 'daemon-token' } as never }, null), false, 'the CLI and scripts');
+});
+
+test('the plugin job owner the origin reads is the one plugin jobs are stamped with', async () => {
+  const { PLUGIN_OWNER_PREFIX } = await import('./users/api-tokens.js');
+  const { PLUGIN_JOB_OWNER_PREFIX } = await import('./mission-origin.js');
+  assert.equal(PLUGIN_JOB_OWNER_PREFIX, PLUGIN_OWNER_PREFIX);
 });

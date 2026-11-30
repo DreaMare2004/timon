@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 import { NativeViewCover } from "@/lib/native-view-cover"
 
 const Dialog = DialogPrimitive.Root
@@ -24,7 +25,7 @@ const DialogOverlay = React.forwardRef<
     className={cn(
       // A warm, lighter scrim in light: black at 80% turned the beige page a
       // dirty grey. Dark keeps a deep one, a little lighter than before.
-      "fixed inset-0 z-50 bg-[hsl(30_20%_12%/0.38)] dark:bg-black/70 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "timon-window-layer fixed inset-0 z-50 bg-[hsl(30_20%_12%/0.38)] dark:bg-black/70 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
@@ -59,7 +60,7 @@ const DialogContent = React.forwardRef<
       {children}
       {!hideClose && <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
         <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
+        <span className="sr-only">{t('common.close')}</span>
       </DialogPrimitive.Close>}
     </DialogPrimitive.Content>
   </DialogPortal>

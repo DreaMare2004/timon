@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import type { MenuItemConstructorOptions } from 'electron';
 import { appMenuTemplate, newWindowShortcut } from './app-menu.js';
+import { contextMenuTemplate } from './context-menu.js';
 import { canReadAppInfo } from './app-info.js';
 import { isMachineId, pageUrl, withMachineHeader, LOCAL_MACHINE_ID } from './window-machine.js';
 import { routeOfUrl } from './window-layout.js';
@@ -12,7 +13,12 @@ import { WindowRegistry } from './window-registry.js';
 import { ViewPool } from './view-pool.js';
 import { machineForDetachedWindow, parseOpenWindowRequest } from './window-open.js';
 import { launchedOtherBuild } from './shell-build.js';
+import { BROWSER_HOST_LAUNCH, launchedByBrowserHost } from './browser-host.js';
 import { parseWindowSchemeReport } from './appearance.js';
+import { framelessWindowOptions, parseWindowFrameAction, type WindowFrameAction } from './window-frame.js';
+import {
+  UI_ZOOM_CHANNELS, UI_ZOOM_STEPS, parseUiZoomSetRequest, parseUiZoomStepRequest, stepUiZoom, zoomShortcut, type UiZoomFactor,
+} from './ui-zoom.js';
 
 // The wiring lives in main.ts, which cannot load outside Electron: these run its real code with fake Electron objects.
 const source = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
@@ -185,12 +191,12 @@ test('V3: Ctrl+Shift+N (Cmd+Shift+N on macOS) opens a new window', () => {
   assert.equal(newWindowShortcut(key({ control: true, type: 'keyUp' }), 'linux'), false);
 });
 
-test('V3: the macOS File menu offers « New window », and only then replaces Electron\'s', () => {
+test('V3: the macOS File menu offers "New window", and only then replaces Electron\'s', () => {
   let opened = 0;
   const flatten = (items: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] =>
     items.flatMap((item) => [item, ...(Array.isArray(item.submenu) ? flatten(item.submenu) : [])]);
   const items = appMenuTemplate({ platform: 'darwin', appName: 'Timon', locale: 'fr-FR', onAbout: () => {}, onNewWindow: () => { opened += 1; } })!;
-  const entry = flatten(items).find((item) => item.label === 'Nouvelle fenêtre');
+  const entry = flatten(items).find((item) => item.label === 'Nouvelle fenêtre'); // french-ok: the French menu label under test
   assert.ok(entry);
   assert.equal(entry.registerAccelerator, false, 'the window\'s key handler opens it, once');
   entry.click?.({} as never, undefined, {} as never);
@@ -218,7 +224,7 @@ function secondLaunch(input: { daemonUp: boolean; failed: boolean; launch?: unkn
   const calls: string[] = [];
   const context = {
     daemonUp: input.daemonUp, desktopHome: 'home', app: { isPackaged: true }, uiLocale: () => 'fr',
-    ownBuild: '0.1.5+100', launchedOtherBuild, DISPLAY_NAME: 'Timon',
+    ownBuild: '0.1.5+100', launchedOtherBuild, launchedByBrowserHost, DISPLAY_NAME: 'Timon',
     staleShellCopy: () => ({ message: 'm', detail: 'd' }),
     frontWindow: () => null,
     dialog: { showMessageBox: () => { calls.push('notice'); return Promise.resolve(); } },
@@ -233,6 +239,12 @@ function secondLaunch(input: { daemonUp: boolean; failed: boolean; launch?: unkn
   return calls.sort();
 }
 
+test('a browser host waiting for the home asks for the lock again and again: no window, no notice', () => {
+  for (const daemonUp of [true, false]) {
+    for (const failed of [true, false]) assert.deepEqual(secondLaunch({ daemonUp, failed, launch: BROWSER_HOST_LAUNCH }), []);
+  }
+});
+
 test('V3: a second launch opens a new window, unless the interface is failing or not up yet', () => {
   for (const [daemonUp, failed, expected] of [[true, false, 'new'], [true, true, 'show+rearm'], [false, false, 'show']] as const) {
     assert.deepEqual(secondLaunch({ daemonUp, failed, launch: { build: '0.1.5+100' } }).join('+'), expected.split('+').sort().join('+'));
@@ -241,8 +253,8 @@ test('V3: a second launch opens a new window, unless the interface is failing or
 });
 
 /**
- * 01/11/2026: « Open in a new window » answered « No handler registered for
- * 'timon:open-window' ». The shell had been running for four days; each
+ * 01/11/2026: "Open in a new window" answered "No handler registered for
+ * 'timon:open-window'". The shell had been running for four days; each
  * `npm start` after a rebuild only handed over to it, and its new pages read
  * the rebuilt preload, whose bridge the old main process did not serve.
  */
@@ -251,7 +263,7 @@ test('a second launch of another build shows the window and asks for a restart i
   assert.deepEqual(secondLaunch({ daemonUp: true, failed: false, launch: { build: '0.1.6' } }), ['notice', 'show']);
 });
 
-/** The handler of « Open in a new window », run as main.ts has it, for a page of a window. */
+/** The handler of "Open in a new window", run as main.ts has it, for a page of a window. */
 function openWindowHandler(windows: ReturnType<typeof fleet>, state: { releasePending?: boolean } = {}) {
   const opened: { window: number; url: string; machine: string | null }[] = [];
   const context = {
@@ -315,10 +327,14 @@ function pageWorld(options: { refuse?: Set<string> } = {}) {
   const windows = new WindowRegistry<unknown, unknown>();
   const children: unknown[] = [];
   const log: string[] = [];
+  const frames: (number | null)[] = [];
+  const focusLog: string[] = [];
   let nextId = 100;
+  /** The webContents holding the keyboard, as `webContents.getFocusedWebContents()` reports it. */
+  const keyboard = { holder: null as number | null, windowFocused: true };
   const window = {
-    webContents: { id: 1, isFocused: () => false },
-    isDestroyed: () => false, isFocused: () => true, getContentSize: () => [1200, 800],
+    webContents: { id: 1, isFocused: () => keyboard.holder === 1 },
+    isDestroyed: () => false, isFocused: () => keyboard.windowFocused, getContentBounds: () => ({ x: 40, y: 30, width: 1200, height: 800 }),
     contentView: {
       addChildView: (view: unknown, index: number) => { children.splice(index, 0, view); },
       removeChildView: (view: unknown) => { const at = children.indexOf(view); if (at >= 0) children.splice(at, 1); },
@@ -326,25 +342,31 @@ function pageWorld(options: { refuse?: Set<string> } = {}) {
     close: () => { log.push('window close'); },
   };
   const context: Record<string, unknown> = {
-    windows, console: { log: () => {} }, browserOwners: new Map<number, number>(), quitInProgress: false,
+    windows, console: { log: (line: string) => { if (line.includes('→ page')) focusLog.push(line); } }, browserOwners: new Map<number, number>(), quitInProgress: false,
     nativeBrowser: { detachWindow: () => { log.push('browser detach'); } },
     layoutChanges: 0,
     layoutKeeper: { changed: () => { context.layoutChanges = (context.layoutChanges as number) + 1; }, thaw: () => { log.push('layout thawed'); } },
     routeOfUrl,
+    webContents: { getFocusedWebContents: () => (keyboard.holder === null ? null : { id: keyboard.holder }) },
     BrowserWindow: { getFocusedWindow: () => null },
     refreshTitle: async () => {},
+    // The frame state goes to every page of the window: which one is on screen decides who keeps its drag areas.
+    sendWindowFrame: (record: { pages: ViewPool<{ contentsId: number }> }) => {
+      frames.push(record.pages.active?.contentsId ?? null);
+    },
     app: { quit: () => { log.push('quit'); } },
     Promise,
   };
   const settle = (page: unknown, outcome: string) => (context.settlePage as (p: unknown, o: string) => void)(page, outcome);
   context.createPage = (record: { pages: { forget: (id: number) => void; keep: (id: number) => void } }, machineId: string | null, url: string) => {
     const id = nextId++;
-    const state = { destroyed: false, focused: 0 };
+    const state = { destroyed: false };
     const page: Record<string, unknown> = { contentsId: id, machineId };
     const contents = {
       id,
       isDestroyed: () => state.destroyed,
-      focus: () => { state.focused += 1; },
+      isFocused: () => keyboard.holder === id,
+      focus: () => { keyboard.holder = id; },
       close: (opts: { waitForBeforeUnload?: boolean }) => {
         log.push(`close ${machineId} ${opts?.waitForBeforeUnload ? 'asking' : 'unasked'}`);
         // `will-prevent-unload`, the user stays.
@@ -362,7 +384,7 @@ function pageWorld(options: { refuse?: Set<string> } = {}) {
     window.contentView.addChildView(view, 0);
     return page;
   };
-  const names = ['noteRoute', 'contentsOf', 'detachBrowser', 'layoutPages', 'showPage', 'hidePage', 'settlePage', 'closePage', 'enterMachine', 'closePages',
+  const names = ['noteRoute', 'contentsOf', 'detachBrowser', 'layoutPages', 'focusActivePage', 'showPage', 'hidePage', 'settlePage', 'closePage', 'enterMachine', 'closePages',
     'liveWindows', 'frontWindow', 'callOffQuit', 'windowsHoldQuit'];
   runInNewContext(names.map((name) => compile(functionText(name))).join('\n'), context);
   const record = windows.add({ id: 1, window, origin: ORIGIN, machineId: null, pages: new ViewPool<unknown>(), closing: false, route: null });
@@ -372,7 +394,8 @@ function pageWorld(options: { refuse?: Set<string> } = {}) {
   const closeWindow = () => (context.closePages as (r: unknown) => Promise<void>)(record);
   const holdQuit = () => (context.windowsHoldQuit as () => boolean)();
   const shown = () => (children as View[]).filter((v) => v.visible).map((v) => v.url);
-  return { windows, record, context, children: children as View[], log, enter, closeWindow, holdQuit, shown };
+  const focusPage = (why: string, take: string) => (context.focusActivePage as (r: unknown, w: string, t: string) => void)(record, why, take);
+  return { windows, record, context, children: children as View[], log, frames, focusLog, keyboard, enter, closeWindow, holdQuit, shown, focusPage };
 }
 
 const settled = () => new Promise((resolve) => setImmediate(resolve));
@@ -389,6 +412,144 @@ test('V4: switching shows the machine\'s page and hides the other one, alive and
   assert.equal(world.record.machineId, 'a');
   assert.equal(a.view.view.webContents.isDestroyed(), false);
   assert.deepEqual(world.log, []);
+});
+
+test('TIM-0150: a window reporting an empty content area leaves its pages at their last size', () => {
+  const world = pageWorld();
+  const page = world.enter('a');
+  const sized = JSON.stringify(page.view.view.bounds);
+  (world.record.window as { getContentBounds: () => unknown }).getContentBounds = () => ({ x: 0, y: 0, width: 0, height: 0 });
+  (world.context.layoutPages as (r: unknown) => void)(world.record);
+  assert.equal(JSON.stringify(page.view.view.bounds), sized);
+});
+
+test('TIM-0152: a page put on screen in a focused window takes the keyboard, whoever held it', () => {
+  const world = pageWorld();
+  world.keyboard.holder = 999;
+  const a = world.enter('a');
+  assert.equal(world.keyboard.holder, a.contentsId);
+  world.keyboard.windowFocused = false;
+  world.enter('b');
+  assert.equal(world.keyboard.holder, a.contentsId, 'a window in the background takes nobody\'s keyboard');
+  assert.deepEqual(world.focusLog, ['[desktop] window 1 shown → page (keyboard was: view 999)']);
+});
+
+test('TIM-0152: the page on screen takes the keyboard from its window or a hidden page, from nobody only once settled, never from a browser panel', () => {
+  const world = pageWorld();
+  const a = world.enter('a');
+  const b = world.enter('b');
+  world.focusLog.length = 0;
+  world.keyboard.holder = 1;
+  world.focusPage('focus', 'ours');
+  assert.equal(world.keyboard.holder, b.contentsId, 'from the window\'s own webContents');
+  world.keyboard.holder = a.contentsId;
+  world.focusPage('focus', 'ours');
+  assert.equal(world.keyboard.holder, b.contentsId, 'from a hidden page of the window');
+  world.keyboard.holder = null;
+  world.focusPage('focus', 'ours');
+  assert.equal(world.keyboard.holder, null);
+  world.focusPage('load', 'idle');
+  assert.equal(world.keyboard.holder, b.contentsId, 'from nobody, once settled');
+  world.focusPage('load', 'idle');
+  world.keyboard.holder = 999;
+  world.focusPage('focus', 'ours');
+  world.focusPage('focus', 'idle');
+  assert.equal(world.keyboard.holder, 999, 'a native browser panel keeps it');
+  assert.deepEqual(world.focusLog, [
+    '[desktop] window 1 focus → page (keyboard was: window)',
+    `[desktop] window 1 focus → page (keyboard was: page ${a.contentsId})`,
+    '[desktop] window 1 load → page (keyboard was: nobody)',
+  ], 'a page that already has the keyboard is left alone');
+});
+
+/** `createWindow` run against a fake window: the listeners it registers, and its timers held until `flush`. */
+function windowWiring() {
+  type Listener = () => void;
+  const on = (into: Map<string, Listener[]>) => (event: string, listener: Listener) => { into.set(event, [...(into.get(event) ?? []), listener]); };
+  const windowEvents = new Map<string, Listener[]>();
+  const viewEvents = new Map<string, Listener[]>();
+  /** The webContents holding the keyboard: 7 is the window's own, 50 its page on screen. */
+  const keyboard = { holder: null as number | null, focusLog: [] as string[] };
+  class FakeBrowserWindow {
+    webContents = { id: 7, setWindowOpenHandler: () => {}, on: () => {} };
+    contentView = { on: on(viewEvents) };
+    on = on(windowEvents);
+    maximize() {}
+    setFullScreen() {}
+    isDestroyed() { return false; }
+    isFocused() { return true; }
+  }
+  const layouts: unknown[] = [];
+  const timers: { kind: string; delay: number; run: Listener }[] = [];
+  const context: Record<string, unknown> = {
+    BrowserWindow: FakeBrowserWindow, URL, console: { log: (line: string) => { if (line.includes('→ page')) keyboard.focusLog.push(line); } },
+    webContents: { getFocusedWebContents: () => (keyboard.holder === null ? null : { id: keyboard.holder }) },
+    windows: new WindowRegistry<unknown, unknown>(), ViewPool, browserOwners: new Map<number, number>(),
+    releaseCheckWindowRetired: false, windowOrigin: '', desktopHome: '/home', DISPLAY_NAME: 'Timon', APP_ICON_PATH: '/icon.png',
+    windowScheme: () => 'dark', windowBackground: () => '#000000',
+    layoutKeeper: { changed: () => {} }, watchDisplays: () => {}, enterMachine: () => null,
+    layoutPages: (record: unknown) => { layouts.push(record); },
+    process: { platform: 'win32' }, framelessWindows: true, framelessWindowOptions, sendWindowFrame: () => {},
+    setImmediate: (run: Listener) => { timers.push({ kind: 'immediate', delay: 0, run }); },
+    setTimeout: (run: Listener, delay: number) => { timers.push({ kind: 'timeout', delay, run }); },
+  };
+  runInNewContext(['contentsOf', 'focusActivePage', 'createWindow'].map((name) => compile(functionText(name))).join('\n'), context);
+  const opening = { machineId: null, placement: { width: 1200, height: 800 } };
+  const record = (context.createWindow as (url: string, begin: string, opening: unknown) => { pages: ViewPool<unknown> })(`${ORIGIN}/`, 'interface', opening);
+  const contents = { id: 50, isDestroyed: () => false, isFocused: () => keyboard.holder === 50, focus: () => { keyboard.holder = 50; } };
+  record.pages.enter(null, () => ({ contentsId: 50, machineId: null, view: { view: { webContents: contents } } }));
+  const emit = (from: Map<string, Listener[]>, event: string) => { for (const listener of from.get(event) ?? []) listener(); };
+  const flush = () => { for (const timer of timers.splice(0)) timer.run(); };
+  return { windowEvents, viewEvents, layouts, timers, keyboard, emit, flush };
+}
+
+test('TIM-0150: the pages follow the size the window manager actually applies to the content area', () => {
+  const wiring = windowWiring();
+  assert.equal(wiring.viewEvents.get('bounds-changed')?.length, 1);
+  wiring.emit(wiring.viewEvents, 'bounds-changed');
+  assert.equal(wiring.layouts.length, 1);
+  assert.equal(wiring.timers.length, 0);
+});
+
+test('TIM-0150: maximize, full screen and the end of a resize lay the pages out again once the new size has landed', () => {
+  for (const event of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'resized']) {
+    const wiring = windowWiring();
+    wiring.emit(wiring.windowEvents, event);
+    assert.equal(wiring.layouts.length, 1, `${event}: laid out at once`);
+    assert.deepEqual(wiring.timers.map((timer) => [timer.kind, timer.delay]), [['immediate', 0], ['timeout', 100]], `${event}: and twice later`);
+    wiring.flush();
+    assert.equal(wiring.layouts.length, 3, event);
+  }
+});
+
+test('TIM-0152: a window coming back to the front hands the keyboard to its page, from its own webContents at once', () => {
+  const wiring = windowWiring();
+  wiring.keyboard.holder = 7;
+  wiring.emit(wiring.windowEvents, 'focus');
+  assert.deepEqual(wiring.timers.map((timer) => [timer.kind, timer.delay]), [['immediate', 0], ['timeout', 100]]);
+  wiring.timers[0]!.run();
+  assert.equal(wiring.keyboard.holder, 50);
+  wiring.timers[1]!.run();
+  assert.deepEqual(wiring.keyboard.focusLog, ['[desktop] window 7 focus → page (keyboard was: window)'], 'once: the page already has it');
+});
+
+test('TIM-0152: a window restored with nobody holding the keyboard gives it to its page once it has settled', () => {
+  const wiring = windowWiring();
+  wiring.emit(wiring.windowEvents, 'focus');
+  wiring.timers[0]!.run();
+  assert.equal(wiring.keyboard.holder, null, 'too early: the OS may still be handing focus to a view');
+  wiring.timers[1]!.run();
+  assert.equal(wiring.keyboard.holder, 50);
+  assert.deepEqual(wiring.keyboard.focusLog, ['[desktop] window 7 focus → page (keyboard was: nobody)']);
+});
+
+test('TIM-0152: a native browser panel the user was typing in keeps the keyboard when the window comes back', () => {
+  const wiring = windowWiring();
+  wiring.keyboard.holder = 300;
+  wiring.emit(wiring.windowEvents, 'focus');
+  wiring.flush();
+  assert.equal(wiring.keyboard.holder, 300);
+  assert.deepEqual(wiring.keyboard.focusLog, []);
 });
 
 test('TODO #760: the window remembers the page of the machine on screen, for the layout to reopen it', () => {
@@ -491,7 +652,7 @@ test('TODO #758: a quit holds while a window has pages, closing them before anyt
   assert.equal(world.holdQuit(), false, 'an empty window no longer holds the quit');
 });
 
-test('TODO #758: « Stay » during a quit calls it off before anything was stopped', async () => {
+test('TODO #758: "Stay" during a quit calls it off before anything was stopped', async () => {
   const world = pageWorld({ refuse: new Set(['a']) });
   world.enter('a'); world.enter('b');
   world.context.quitInProgress = true;
@@ -551,4 +712,274 @@ test('each machine its mode: only a page of a Timon window reports, and only a m
   }
   assert.deepEqual(recorded, []);
   assert.deepEqual(painted, []);
+});
+
+// Interface size (desktop zoom): one factor for every page of every window, never for a browser panel.
+
+test('zoom: the macOS View menu sizes the interface, shown with its keys but not registering them', () => {
+  const steps: string[] = [];
+  const flatten = (items: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] =>
+    items.flatMap((item) => [item, ...(Array.isArray(item.submenu) ? flatten(item.submenu) : [])]);
+  const items = appMenuTemplate({ platform: 'darwin', appName: 'Timon', locale: 'en', onAbout: () => {}, onZoom: (d) => { steps.push(d); } })!;
+  const view = items.find((item) => item.role === 'viewMenu')!;
+  assert.equal(view.label, 'View');
+  assert.ok(Array.isArray(view.submenu));
+  const entries = view.submenu;
+  assert.deepEqual(entries.filter((item) => item.role).map((item) => item.role), ['reload', 'forceReload', 'toggleDevTools', 'togglefullscreen']);
+  assert.ok(!flatten(items).some((item) => item.role === 'zoomIn' || item.role === 'zoomOut' || item.role === 'resetZoom'),
+    'Electron\'s own zoom would size one page only');
+  for (const [label, accelerator, direction] of [['Actual Size', 'CmdOrCtrl+0', 'reset'], ['Zoom In', 'CmdOrCtrl+Plus', 'in'], ['Zoom Out', 'CmdOrCtrl+-', 'out']] as const) {
+    const entry = entries.find((item) => item.label === label);
+    assert.ok(entry, label);
+    assert.equal(entry.accelerator, accelerator);
+    assert.equal(entry.registerAccelerator, false, 'shown, not registered: a key sizes every page once');
+    entry.click?.({} as never, undefined, {} as never);
+    assert.equal(steps.at(-1), direction);
+  }
+  const french = appMenuTemplate({ platform: 'darwin', appName: 'Timon', locale: 'fr-FR', onAbout: () => {}, onZoom: () => {} })!;
+  assert.ok(flatten(french).some((item) => item.label === 'Zoom avant'), 'the entries speak the language of the app'); // french-ok: the French menu label under test
+  const plain = appMenuTemplate({ platform: 'darwin', appName: 'Timon', locale: 'en', onAbout: () => {} })!;
+  assert.deepEqual(plain.find((item) => item.role === 'viewMenu'), { role: 'viewMenu' }, 'without a handler, Electron\'s View menu stays');
+});
+
+type ZoomContents = { id: number; destroyed: boolean; log: string[] };
+const zoomContents = (id: number, destroyed = false): ZoomContents => ({ id, destroyed, log: [] });
+
+function zoomApplier(records: { pages: ZoomContents[] }[]) {
+  const written: number[] = [];
+  /** Every call on every page, in the order they happened. */
+  const calls: string[] = [];
+  const context: Record<string, unknown> = {
+    currentUiZoom: 1, desktopHome: 'home', UI_ZOOM_CHANNELS,
+    liveWindows: () => records.map((record) => ({ pages: { list: () => record.pages.map((contents) => ({ contents })) } })),
+    contentsOf: (page: { contents: ZoomContents }) => ({
+      isDestroyed: () => page.contents.destroyed,
+      send: (channel: string, payload: { factor: number }) => {
+        page.contents.log.push(`send ${channel} ${payload.factor}`);
+        calls.push(`send ${page.contents.id}`);
+      },
+      setZoomFactor: (factor: number) => {
+        page.contents.log.push(`zoom ${factor}`);
+        calls.push(`zoom ${page.contents.id}`);
+      },
+    }),
+    writeUiZoom: (_home: string, factor: number) => { written.push(factor); return true; },
+    console: { warn: () => {} },
+  };
+  runInNewContext(compile(functionText('applyUiZoom')), context);
+  const apply = runInNewContext('applyUiZoom', context) as (factor: UiZoomFactor, persist: boolean) => number;
+  return { apply, written, calls, current: () => runInNewContext('currentUiZoom', context) as number };
+}
+
+test('zoom: every page of every window takes the size, told first so its next resize measures with it', () => {
+  const pages = [zoomContents(10), zoomContents(11), zoomContents(20), zoomContents(30, true)];
+  const { apply, written, current } = zoomApplier([{ pages: pages.slice(0, 2) }, { pages: pages.slice(2) }]);
+  assert.equal(apply(1.25, true), 1.25);
+  assert.equal(current(), 1.25);
+  for (const page of pages.slice(0, 3)) assert.deepEqual(page.log, [`send ${UI_ZOOM_CHANNELS.changed} 1.25`, 'zoom 1.25']);
+  assert.deepEqual(pages[3]!.log, [], 'a destroyed page is left alone');
+  assert.deepEqual(written, [1.25]);
+  apply(1, false);
+  assert.deepEqual(written, [1.25], 'a size not meant to persist is not written');
+});
+
+test('zoom: every page of every window is told before any page is zoomed', () => {
+  const pages = [zoomContents(10), zoomContents(11), zoomContents(20)];
+  const { apply, calls } = zoomApplier([{ pages: pages.slice(0, 2) }, { pages: pages.slice(2) }]);
+  apply(1.5, true);
+  // Chromium zooms every page of a host at once: the second window must already know the size.
+  assert.deepEqual(calls, ['send 10', 'send 11', 'send 20', 'zoom 10', 'zoom 11', 'zoom 20']);
+});
+
+test('zoom: the size the interface already has changes nothing, sends nothing and writes nothing', () => {
+  const pages = [zoomContents(10), zoomContents(20)];
+  const { apply, written, calls, current } = zoomApplier([{ pages: pages.slice(0, 1) }, { pages: pages.slice(1) }]);
+  assert.equal(apply(1, true), 1, 'Ctrl+0 at 100 %');
+  assert.deepEqual(written, []);
+  assert.deepEqual(calls, []);
+  apply(2, true);
+  calls.length = 0;
+  for (let tick = 0; tick < 5; tick += 1) assert.equal(apply(2, true), 2, 'a wheel held at 200 %');
+  assert.deepEqual(written, [2], 'written once');
+  assert.deepEqual(calls, []);
+  assert.equal(current(), 2);
+});
+
+test('zoom: applying the size never reaches the native browser or its overlays', () => {
+  const body = functionText('applyUiZoom');
+  assert.doesNotMatch(body, /nativeBrowser|annotation|overlay/i);
+  assert.match(body, /record\.pages\.list\(\)/);
+});
+
+/** The listener createPage registers with `contents.on(<event>, …)`. */
+function pageListener(name: string): string {
+  const createPage = parsed.statements.find((statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === 'createPage')!;
+  let found = '';
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && node.expression.getText(parsed) === 'contents.on' && node.arguments[0]?.getText(parsed) === `'${name}'`) {
+      found = node.arguments[1]!.getText(parsed);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(createPage);
+  assert.ok(found, name);
+  return found;
+}
+
+function pageKeys(platform: NodeJS.Platform) {
+  const applied: number[] = [];
+  const reloads: string[] = [];
+  const context = {
+    currentUiZoom: 1.2, process: { platform }, zoomShortcut, stepUiZoom,
+    applyUiZoom: (factor: number, persist: boolean) => { assert.equal(persist, true); applied.push(factor); return factor; },
+    newWindowShortcut: () => false, openNewWindow: () => {},
+    reloadShortcut: () => null,
+    contents: { reload: () => { reloads.push('reload'); }, reloadIgnoringCache: () => { reloads.push('force'); } },
+  };
+  const keys = runInNewContext(compile(`(${pageListener('before-input-event')})`), context) as (event: { preventDefault: () => void }, input: unknown) => void;
+  const wheel = runInNewContext(compile(`(${pageListener('zoom-changed')})`), context) as (event: unknown, direction: string) => void;
+  return { keys, wheel, applied, reloads };
+}
+
+test('zoom: Ctrl (Cmd on macOS) with plus, minus or zero sizes the interface, and the key goes no further', () => {
+  const press = (key: string, code: string, mods: Record<string, boolean>) => ({ type: 'keyDown', key, code, control: false, meta: false, shift: false, alt: false, ...mods });
+  for (const [platform, mods] of [['linux', { control: true }], ['win32', { control: true }], ['darwin', { meta: true }]] as const) {
+    const { keys, applied } = pageKeys(platform);
+    let prevented = 0;
+    const event = { preventDefault: () => { prevented += 1; } };
+    keys(event, press('=', 'Equal', mods));
+    keys(event, press('-', 'Digit6', mods));
+    keys(event, press('à', 'Digit0', mods)); // french-ok: the AZERTY character of the zero key
+    keys(event, press(')', 'Minus', mods));
+    assert.deepEqual(applied, [1.25, 1.1, 1], platform);
+    assert.equal(prevented, 3, `${platform}: Ctrl+) on AZERTY stays the page's`);
+  }
+});
+
+test('zoom: Ctrl+wheel steps one stop at a time', () => {
+  const { wheel, applied } = pageKeys('linux');
+  wheel({}, 'in');
+  wheel({}, 'out');
+  assert.deepEqual(applied, [1.25, 1.1]);
+});
+
+test('context menu: a right click on a page pops the menu over its window, and nothing where there is nothing to offer', () => {
+  const popped: { items: MenuItemConstructorOptions[]; window: unknown }[] = [];
+  const w = { id: 'window' };
+  const context = {
+    w, contextMenuTemplate, uiLocale: () => 'en-US',
+    contents: { cut: () => {}, copy: () => {}, paste: () => {}, selectAll: () => {}, replaceMisspelling: () => {} },
+    Menu: { buildFromTemplate: (items: MenuItemConstructorOptions[]) => ({ popup: (options: { window: unknown }) => popped.push({ items, window: options.window }) }) },
+  };
+  const onMenu = runInNewContext(compile(`(${pageListener('context-menu')})`), context) as (event: unknown, params: unknown) => void;
+  const flags = { canUndo: true, canRedo: true, canCut: true, canCopy: true, canPaste: true, canDelete: true, canSelectAll: true, canEditRichly: false };
+  onMenu({}, { isEditable: true, editFlags: flags, selectionText: '', misspelledWord: '', dictionarySuggestions: [], formControlType: 'input-text' });
+  onMenu({}, { isEditable: false, editFlags: flags, selectionText: '', misspelledWord: '', dictionarySuggestions: [], formControlType: 'none' });
+  assert.equal(popped.length, 1);
+  assert.equal(popped[0]!.window, w);
+  assert.deepEqual(popped[0]!.items.map((item) => item.label ?? '-'), ['Cut', 'Copy', 'Paste', '-', 'Select All']);
+});
+
+test('zoom: each page is sized before it loads and again once it has, the size told to it', () => {
+  const body = functionText('createPage');
+  assert.match(body, /zoomFactor: currentUiZoom,/, 'the first paint is at the size');
+  assert.match(body, /contents\.setZoomFactor\(currentUiZoom\);\n\s*contents\.on\('did-navigate', \(\) => \{ contents\.setZoomFactor\(currentUiZoom\); \}\);\n\s*contents\.on\('dom-ready'/,
+    'a cross-origin commit (the waiting page to the interface) takes the size again');
+  const finished = body.split("contents.on('did-finish-load'").slice(1).join('');
+  assert.match(finished, /setZoomFactor\(currentUiZoom\)/);
+  assert.match(finished, /send\(UI_ZOOM_CHANNELS\.changed, \{ factor: currentUiZoom \}\)/);
+  assert.match(source, /currentUiZoom = readUiZoom\(desktopHome\);/, 'the saved size is read at launch');
+});
+
+function zoomHandlers(windows: ReturnType<typeof fleet>) {
+  const applied: { factor: number; persist: boolean }[] = [];
+  const context: Record<string, unknown> = {
+    windows, canReadAppInfo, UI_ZOOM_STEPS, parseUiZoomSetRequest, parseUiZoomStepRequest, stepUiZoom,
+    currentUiZoom: 1.1,
+    senderPage: pageFor(windows),
+    senderOf: (e: ReturnType<typeof event>) => ({ isWindow: windows.pageOf(e.sender.id) !== null, isMainFrame: true, url: e.senderFrame.url }),
+    applyUiZoom: (factor: number, persist: boolean) => { applied.push({ factor, persist }); return factor; },
+  };
+  runInNewContext(compile(functionText('zoomCaller')), context);
+  const handler = (channel: string) => runInNewContext(compile(`(${handlerOf(channel)})`), context) as (e: unknown, input?: unknown) => unknown;
+  return {
+    get: handler('UI_ZOOM_CHANNELS.get'), set: handler('UI_ZOOM_CHANNELS.set'), step: handler('UI_ZOOM_CHANNELS.step'), applied,
+  };
+}
+
+test('zoom: any page of a Timon window, local or remote, reads and changes the size of this screen', () => {
+  const windows = fleet();
+  const { get, set, step, applied } = zoomHandlers(windows);
+  assert.equal(JSON.stringify(get(event(10))), JSON.stringify({ factor: 1.1, steps: UI_ZOOM_STEPS }));
+  assert.equal(JSON.stringify(set(event(20), { factor: 1.24 })), '{"factor":1.25}', 'a page of another machine too, snapped to a stop');
+  assert.equal(JSON.stringify(step(event(10), { direction: 'in' })), '{"factor":1.2}');
+  assert.deepEqual(applied, [{ factor: 1.25, persist: true }, { factor: 1.2, persist: true }]);
+});
+
+test('zoom: only a page of a Timon window sizes the interface, and only with a size or a direction', () => {
+  const windows = fleet();
+  const { get, set, step, applied } = zoomHandlers(windows);
+  for (const handle of [get, set, step]) {
+    assert.throws(() => handle(event(1), { factor: 1.25, direction: 'in' }), /Only a Timon window/, 'the window\'s own blank webContents');
+    assert.throws(() => handle(event(9), { factor: 1.25, direction: 'in' }), /Only a Timon window/, 'a stranger webContents');
+    assert.throws(() => handle(event(10, 'https://evil.example/'), { factor: 1.25, direction: 'in' }), /Only a Timon window/, 'another origin');
+  }
+  for (const bad of [{ factor: 10 }, { factor: '1.25' }, 1.25, null]) assert.throws(() => set(event(10), bad), /between 0\.5 and 3/);
+  for (const bad of [{ direction: 'up' }, 'in', null]) assert.throws(() => step(event(10), bad), /in, out or back/);
+  assert.deepEqual(applied, []);
+});
+
+function frameHandlers(windows: ReturnType<typeof fleet>) {
+  const acted: { window: number; action: WindowFrameAction }[] = [];
+  const context: Record<string, unknown> = {
+    windows, canReadAppInfo, parseWindowFrameAction,
+    senderPage: pageFor(windows),
+    senderOf: (e: ReturnType<typeof event>) => ({ isWindow: windows.pageOf(e.sender.id) !== null, isMainFrame: true, url: e.senderFrame.url }),
+    frameStateOf: (record: { id: number }, page: { contentsId: number }) => ({ window: record.id, page: page.contentsId }),
+    runWindowFrameAction: (window: FakeWindow, action: WindowFrameAction) => { acted.push({ window: window.webContents.id, action }); },
+  };
+  const handler = (channel: string) => runInNewContext(compile(`(${handlerOf(channel)})`), context) as (e: unknown, input?: unknown) => unknown;
+  return { get: handler('WINDOW_FRAME_CHANNELS.get'), act: handler('WINDOW_FRAME_CHANNELS.action'), acted };
+}
+
+test('frame: every page of a Timon window reads the state of its window, another machine included', () => {
+  const windows = fleet();
+  const { get } = frameHandlers(windows);
+  assert.deepEqual(get(event(10)), { window: 1, page: 10 });
+  assert.deepEqual(get(event(20)), { window: 2, page: 20 }, 'a page of another machine draws the same bar');
+  assert.throws(() => get(event(1)), /Only a Timon window/, 'the blank webContents of the window');
+  assert.throws(() => get(event(9)), /Only a Timon window/, 'a stranger webContents');
+  assert.throws(() => get(event(10, 'https://evil.example/')), /Only a Timon window/, 'another origin');
+});
+
+test('frame: only the page on screen moves its window, and only with one of three gestures', () => {
+  const windows = fleet();
+  const { act, acted } = frameHandlers(windows);
+  assert.equal(JSON.stringify(act(event(10), { action: 'toggle-maximize' })), '{"done":true}');
+  assert.equal(JSON.stringify(act(event(20), { action: 'close' })), '{"done":true}');
+  assert.deepEqual(acted, [{ window: 1, action: 'toggle-maximize' }, { window: 2, action: 'close' }], 'each page moves its own window');
+  for (const bad of [{ action: 'destroy' }, 'close', null]) assert.throws(() => act(event(10), bad), /minimized, maximized or closed/);
+  assert.throws(() => act(event(10, 'https://evil.example/'), { action: 'close' }), /Only a Timon window/);
+  // Window 1 shows another machine: its first page is hidden, alive, and may no longer close the window.
+  windows.get(1)!.pages.enter('vps', () => ({ contentsId: 11, machineId: 'vps', view: { contents: { id: 11, isDestroyed: () => false } } }));
+  assert.throws(() => act(event(10), { action: 'close' }), /page on screen/);
+  act(event(11), { action: 'minimize' });
+  assert.deepEqual(acted.at(-1), { window: 1, action: 'minimize' });
+});
+
+test('frame: the window is frameless from its creation, and its maximize button follows the window', () => {
+  const create = functionText('createWindow');
+  assert.match(create, /\.\.\.framelessWindowOptions\(process\.platform, framelessWindows\)/);
+  for (const change of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) {
+    assert.ok(create.includes(`w.on('${change}', frameChanged);`), change);
+  }
+});
+
+test('frame: every switch of machine tells the pages which one is on screen, so only it drags the window', () => {
+  const world = pageWorld();
+  const a = world.enter('a', `${ORIGIN}/chat`);
+  const b = world.enter('b', `${ORIGIN}/missions`);
+  assert.deepEqual(world.frames, [a.contentsId, b.contentsId]);
+  world.enter('a', `${ORIGIN}/chat`);
+  assert.equal(world.frames.at(-1), a.contentsId, 'back on a page kept alive');
 });

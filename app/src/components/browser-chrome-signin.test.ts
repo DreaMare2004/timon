@@ -38,7 +38,7 @@ const buttons = (label: RegExp) => Array.from(document.querySelectorAll('button'
 
 test('without Chrome the dialog gives the reason and opens nothing', async () => {
   await withDom(async ({ React, root, install }) => {
-    install('fetch', async () => Response.json({ available: true, chrome: { available: false, reason: 'none', message: 'No Google Chrome, Microsoft Edge or Chromium was found on this computer.' } }));
+    install('fetch', async () => Response.json({ available: true, chrome: { available: false, reason: 'none', message: 'daemon english' } }));
     const sent: string[] = [];
     const { BrowserChromeSignin } = await import('./browser-chrome-signin');
     await React.act(async () => {
@@ -47,6 +47,7 @@ test('without Chrome the dialog gives the reason and opens nothing', async () =>
         command: (async (action: string) => { sent.push(action); return { state: 'idle' }; }) as never,
       }));
     });
+    // Read from the reader's dictionary by its reason, not the daemon's English.
     assert.match(document.querySelector('[role="alert"]')?.textContent ?? '', /No Google Chrome, Microsoft Edge or Chromium was found/);
     const open = buttons(/Open Chrome/)[0]!;
     assert.equal(open.disabled, true);
@@ -78,7 +79,7 @@ test('with Chrome: open, then done copies the sign-in and reports how many cooki
     assert.match(document.body.textContent ?? '', /Chrome is open on the computer running Timon/);
     assert.equal(buttons(/Open Chrome/).length, 0, 'a window already open is not opened twice');
     await React.act(async () => { buttons(/Done, copy the sign-in/)[0]!.click(); });
-    assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /12 cookie\(s\) copied/);
+    assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /12 cookies copied/);
     assert.deepEqual(sent.filter((action) => action !== 'chromeSigninStatus'), ['chromeSigninStart', 'chromeSigninFinish']);
   });
 });
@@ -137,7 +138,7 @@ test('a result left by an earlier sign-in leads nowhere when the dialog opens', 
         command: (async () => ({ state: 'finished', imported: 9 })) as never,
       }));
     });
-    assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /9 cookie\(s\) copied/);
+    assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /9 cookies copied/);
     assert.equal(signedIn.length, 0);
   });
 });

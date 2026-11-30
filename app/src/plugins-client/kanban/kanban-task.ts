@@ -1,3 +1,4 @@
+import type { PendingPermission } from '@/lib/kanban-card';
 import type { TaskRunBy } from '@/lib/task-runner';
 
 export type TaskStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'BLOCKED';
@@ -22,6 +23,8 @@ export type Task = {
   started_at?: number | null;
   scheduled_at?: number | null;
   blocked_reason?: string | null;
+  /** JSON code of a reason the daemon wrote, translated on display (`daemonMessageText`). */
+  blocked_reason_code?: string | null;
   done_comment?: string | null;
   /** SYSTEM death cause of the mission (rate_limit | killed | timeout |
    *  crash), set by the orchestrator. Null = the task was not interrupted:
@@ -57,6 +60,8 @@ export type Task = {
   /** Set by the daemon only when the task's mission ran under another agent
    *  than `agent_name` (TIM-0109). */
   run_by?: TaskRunBy | null;
+  /** Running task whose mission waits on a card in the chat (TODO #1094). */
+  pending_permission?: PendingPermission | null;
   /** DONE code task whose chain never landed: its dependents wait (TIM-0109). */
   awaiting_merge?: boolean;
   /** TO DO idea the task carries out; its tags show on the card. */

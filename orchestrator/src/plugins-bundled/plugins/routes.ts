@@ -3,6 +3,7 @@
  * `GET /plugins/:id/client.js` — the browser half, if it is served.
  * `GET /plugins/:id/cover` — the gallery cover, served even when unplugged.
  * `GET /api/plugins/:id/-/dictation-models` — the speech models pack of a dictation plugin.
+ * `GET /api/plugins/:id/-/team` — the team document of a team pack, for the agent import.
  * `POST /api/plugins/:id/enabled` — the gallery toggle (writes the config).
  * `/api/plugins/:id/-/webhooks…` — the plugin's incoming webhooks: status,
  *   secret generation (shown once), end of a rotation.
@@ -14,6 +15,7 @@
  * decided, refusals included (`skipped:unlicensed`, `forbidden-inject`,
  * unknown `apiVersion`, throw in `apply`).
  */
+import { createHash } from 'node:crypto';
 import type { Request, Router } from 'express';
 import { z } from 'zod';
 import { bundleRouter } from '../../plugins/bundles.js';
@@ -23,6 +25,7 @@ import { registerProviderRoutes } from './provider-routes.js';
 import { registerAcpRegistryRoutes } from './acp-registry-routes.js';
 import { coverRouter } from '../../plugins/covers.js';
 import { readDictationPack } from '../../plugins/dictation-packs.js';
+import { readTeamDocument } from '../../plugins/loader.js';
 import { galleryPlugins, loaderFromApp } from '../../plugins/runtime.js';
 import { applyToggle, assertToggleMutable, resolveId, resolveToggleTarget } from '../../plugins/toggle.js';
 import { CoreModuleError } from '../../kernel/module-config.js';
@@ -134,13 +137,13 @@ export function registerRoutes(router: Router): void {
       return void res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
     }
     if (!status.manifest?.permissions.includes('usage:read')) {
-      return void res.status(403).json({ error: `plugin \`${id}\`: permission \`usage:read\` is missing from the manifest` });
+      return void res.status(403).json(apiError('plugin_permission_missing', `plugin \`${id}\`: permission \`usage:read\` is missing from the manifest`, { plugin: id, permission: 'usage:read' }));
     }
     try {
       // The caller's subscription accounts only (TODO #330).
       res.json({ entries: await collectUsage(viewerFromRequest(req), req.query.refresh === '1' ? { force: true } : undefined) });
     } catch (error) {
-      res.status(503).json({ error: (error as Error).message });
+      res.status(503).json(apiError('usage_unavailable', (error as Error).message, { detail: (error as Error).message }));
     }
   });
 
@@ -158,12 +161,44 @@ export function registerRoutes(router: Router): void {
     const id = String(req.params.id ?? '');
     const status = loaderFromApp(req.app)?.list().find((p) => p.id === id);
     if (!status || status.state !== 'active' || !thirdPartyPluginVisible(viewerFromRequest(req), id)) {
-      return void res.status(404).json({ error: 'plugin inconnu' });
+      return void res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
     }
     const pack = readDictationPack(status.dir, status.manifest);
     res.set('Cache-Control', 'no-store');
     if (!pack.ok) return void res.status(pack.code === 'no-pack' ? 404 : 422).json({ error: pack.code, message: pack.message });
     res.json({ pluginId: id, version: status.version, models: pack.models });
+  });
+
+  /**
+   * `GET /api/plugins/:id/-/team` — the team document of an active team pack,
+   * for the agent import to stage: `{ pluginId, version, sha256, document }`,
+   * `document` being the JSON text as the package ships it and `sha256` its
+   * digest (UTF-8).
+   *
+   * Served the way `bundles.ts` serves a browser half: the id is looked up in
+   * the loader, the file is the one its manifest declared, resolved and
+   * confined to the package (`readTeamDocument`), never a path built from the
+   * URL. Only a signed-in person allowed to create agents reads it: 401
+   * without an account, 403 for any token (a mission or the CLI proposes a
+   * team, a person installs it) and for an account without `agents:manage`.
+   */
+  router.get('/api/plugins/:id/-/team', (req, res) => {
+    if (!req.auth) return void res.status(401).json({ error: 'unauthorized' });
+    if (!isPersonAuth(req.auth)) return void res.status(403).json(apiError('person_required', 'a team is installed by a signed-in person'));
+    if (!req.auth.user) return void res.status(401).json({ error: 'unauthorized' });
+    if (rejectIfDenied(req, res, 'agents:manage')) return;
+    const id = String(req.params.id ?? '');
+    const status = loaderFromApp(req.app)?.list().find((p) => p.id === id);
+    if (!status || status.state !== 'active' || !status.manifest?.kind.includes('team') || !thirdPartyPluginVisible(viewerFromRequest(req), id)) {
+      return void res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
+    }
+    // Admission read it once; the package may have changed since.
+    const read = readTeamDocument(status.dir, status.manifest);
+    res.set('Cache-Control', 'no-store');
+    if (!read) return void res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
+    if (read.document === null) return void res.status(422).json(apiError('team_document_invalid', read.problem));
+    const sha256 = createHash('sha256').update(read.text, 'utf8').digest('hex');
+    res.json({ pluginId: id, version: status.version, sha256, document: read.text });
   });
 
   /**
@@ -182,9 +217,9 @@ export function registerRoutes(router: Router): void {
   router.post('/api/plugins/:id/enabled', async (req, res) => {
     // Express decodes scoped ids; legacy aliases remain supported.
     const parsedId = toggleIdSchema.safeParse(req.params.id);
-    if (!parsedId.success) return void res.status(400).json({ error: '`id` must be a non-empty string' });
+    if (!parsedId.success) return void res.status(400).json(apiError('invalid_id', '`id` must be a non-empty string'));
     const parsedBody = toggleBodySchema.safeParse(req.body);
-    if (!parsedBody.success) return void res.status(400).json({ error: '`enabled` must be a boolean' });
+    if (!parsedBody.success) return void res.status(400).json(apiError('invalid_body', '`enabled` must be a boolean'));
     const target = resolveToggleTarget(parsedId.data);
     const { id } = target;
     const { enabled } = parsedBody.data;
@@ -202,7 +237,7 @@ export function registerRoutes(router: Router): void {
       try {
         await applyToggle(req.app, target, enabled);
       } catch (err) {
-        if (err instanceof CoreModuleError) return void res.status(403).json({ error: err.message });
+        if (err instanceof CoreModuleError) return void res.status(403).json(apiError('core_module_locked', err.message, { detail: err.message }));
         throw err;
       }
       return void res.json({ ok: true, id, enabled });
@@ -235,12 +270,12 @@ export function registerRoutes(router: Router): void {
     const status = loaderFromApp(req.app)?.list().find((p) => p.id === id);
     const key = typeof req.body?.key === 'string' ? req.body.key : '';
     const setting = status?.manifest?.settings.find((candidate) => candidate.key === key);
-    if (!setting) return void res.status(400).json({ error: 'undeclared setting' });
+    if (!setting) return void res.status(400).json(apiError('plugin_setting_unknown', 'undeclared setting'));
     const value: unknown = req.body?.value;
     const valid = setting.type === 'string' || setting.type === 'secret' ? typeof value === 'string'
       : setting.type === 'number' ? typeof value === 'number' && Number.isFinite(value)
         : typeof value === 'boolean';
-    if (!valid) return void res.status(400).json({ error: `invalid ${setting.type} value` });
+    if (!valid) return void res.status(400).json(apiError('plugin_setting_invalid', `invalid ${setting.type} value`, { type: setting.type }));
     const json = JSON.stringify(value);
     const kvKey = settingKvKey(key);
     // Type `secret` is sealed with the vault envelope. `settingStatus` still
@@ -279,14 +314,14 @@ export function registerRoutes(router: Router): void {
     if (!declared) return void res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
     const { publisher } = declared;
     const decl = declared.decls.find((w) => w.name === name);
-    if (!decl) return void res.status(404).json({ error: 'webhook not declared' });
+    if (!decl) return void res.status(404).json(apiError('webhook_not_declared', 'webhook not declared'));
     const body = rotateBodySchema.safeParse(req.body ?? {});
-    if (!body.success) return void res.status(400).json({ error: '`keepPrevious` must be a boolean' });
+    if (!body.success) return void res.status(400).json(apiError('invalid_body', '`keepPrevious` must be a boolean'));
     let secret: string;
     try {
       secret = rotatePluginWebhookSecret(id, name, req.auth?.user?.id ?? null, publisher, { keepPrevious: body.data.keepPrevious, auth: decl.auth });
     } catch (err) {
-      if (err instanceof PluginWebhookSecretError) return void res.status(400).json({ error: err.message });
+      if (err instanceof PluginWebhookSecretError) return void res.status(400).json(apiError('webhook_secret_invalid', err.message, { detail: err.message }));
       console.warn(`[plugins] ${id}/${name}: webhook secret not stored — ${(err as Error).message}`);
       return void res.status(503).json(apiError('vault_unavailable', 'secrets vault unavailable'));
     }
@@ -312,17 +347,17 @@ export function registerRoutes(router: Router): void {
     if (!declared) return void res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
     const { publisher } = declared;
     const decl = declared.decls.find((w) => w.name === name);
-    if (!decl) return void res.status(404).json({ error: 'webhook not declared' });
+    if (!decl) return void res.status(404).json(apiError('webhook_not_declared', 'webhook not declared'));
     const body = provideBodySchema.safeParse(req.body ?? {});
     // zod's issues would quote the input: a fixed message instead.
-    if (!body.success) return void res.status(400).json({ error: 'expected `{ secret: string, keepPrevious?: boolean }`' });
+    if (!body.success) return void res.status(400).json(apiError('invalid_body', 'expected `{ secret: string, keepPrevious?: boolean }`'));
     let verifyToken: string | null;
     try {
       ({ verifyToken } = setPluginWebhookSecret(id, name, req.auth.user?.id ?? null, publisher, body.data.secret, {
         keepPrevious: body.data.keepPrevious, auth: decl.auth,
       }));
     } catch (err) {
-      if (err instanceof PluginWebhookSecretError) return void res.status(400).json({ error: err.message });
+      if (err instanceof PluginWebhookSecretError) return void res.status(400).json(apiError('webhook_secret_invalid', err.message, { detail: err.message }));
       console.warn(`[plugins] ${id}/${name}: webhook secret not stored — ${(err as Error).message}`);
       return void res.status(503).json(apiError('vault_unavailable', 'secrets vault unavailable'));
     }
@@ -336,7 +371,7 @@ export function registerRoutes(router: Router): void {
     const name = paramOf(req, 'name');
     const declared = declaredWebhooks(req, id);
     const decl = declared?.decls.find((w) => w.name === name);
-    if (!declared || !decl) return void res.status(404).json({ error: 'webhook not declared' });
+    if (!declared || !decl) return void res.status(404).json(apiError('webhook_not_declared', 'webhook not declared'));
     const revoked = revokePreviousPluginWebhookSecret(id, name);
     res.json({ ok: true, revoked, webhook: pluginWebhookStatus(id, name, decl.auth, declared.publisher) });
   });

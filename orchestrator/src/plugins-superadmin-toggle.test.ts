@@ -97,6 +97,10 @@ test('the refusals stay refusals, and each carries a message the gallery can sho
   assert.equal(theme.status, 403, 'the product theme carries every token');
   assert.ok((theme.body.error ?? '').length > 0);
 
+  const layout = await toggle('@timon/ui-layout', false);
+  assert.equal(layout.status, 403, 'the product layout is the whole interface');
+  assert.equal(wantedInFile('@timon/ui-layout'), undefined, 'and nothing is written for it');
+
   const unknown = await toggle('@timon/does-not-exist', false);
   assert.equal(unknown.status, 404);
   assert.ok((unknown.body.error ?? '').length > 0);
@@ -110,26 +114,26 @@ test('no session, no toggle — the fix must not open the route', async () => {
 
 test('invalid toggle inputs return explicit field errors without changing config', async () => {
   const before = readFileSync(CONFIG_FILE, 'utf8');
-  for (const [id, body, error] of [
-    [' ', { enabled: true }, '`id` must be a non-empty string'],
-    [OPTIONAL, { wanted: true }, '`enabled` must be a boolean'],
-    [OPTIONAL, { enabled: 'false' }, '`enabled` must be a boolean'],
-    [OPTIONAL, null, '`enabled` must be a boolean'],
+  for (const [id, body, code, error] of [
+    [' ', { enabled: true }, 'invalid_id', '`id` must be a non-empty string'],
+    [OPTIONAL, { wanted: true }, 'invalid_body', '`enabled` must be a boolean'],
+    [OPTIONAL, { enabled: 'false' }, 'invalid_body', '`enabled` must be a boolean'],
+    [OPTIONAL, null, 'invalid_body', '`enabled` must be a boolean'],
   ] as const) {
     const response = await fetch(`http://127.0.0.1:${port}/api/plugins/${encodeURIComponent(id)}/enabled`, {
       method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body),
     });
     assert.equal(response.status, 400);
-    if (body !== null) assert.deepEqual(await response.json(), { error });
+    if (body !== null) assert.deepEqual(await response.json(), { code, error });
   }
   assert.equal(readFileSync(CONFIG_FILE, 'utf8'), before);
 });
 
-test('session superadmin without groups cannot bypass the fixed Free composition', async () => {
+test('session superadmin without groups cannot bypass a fixed paid composition', async () => {
   const { licenseState, setLicenseState } = await import('./license/runtime.js');
   const before = licenseState();
   const configBefore = readFileSync(CONFIG_FILE, 'utf8');
-  setLicenseState({ ...before, status: 'valid', plan: 'free', users: 1,
+  setLicenseState({ ...before, status: 'valid', plan: 'solo', planId: 'solo', users: 1,
     expiresAt: new Date(Date.now() + 900_000).toISOString(),
     capabilities: { version: 1, plugins: 'fixed', accounts: 'single-superadmin' } });
   try {

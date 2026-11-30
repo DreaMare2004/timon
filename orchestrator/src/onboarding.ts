@@ -24,6 +24,7 @@
  * it. A refusal the user cannot act on is a dead end, and this screen blocks
  * the product.
  */
+import { hostSignInView, type HostSignInView } from './backends/host-sign-in-view.js';
 import { serviceOptsFromEnvironment as serviceOptsFor } from './host/service-environment.js';
 import { installWithRuntime } from './host/packaged-install.js';
 import { statSync, type Stats } from 'node:fs';
@@ -38,6 +39,7 @@ import { BINARY_NAMES, mainAgentAuthEnv, systemdPresent, whichBin } from './doct
 import { getHost } from './host/index.js';
 import {
   installBackendPlanFor,
+  installerEnv,
   installPlanFor,
   linuxRelease,
   readOsRelease,
@@ -84,6 +86,10 @@ export type OnboardingResult = {
   sessionMode?: ServiceSessionMode | null;
   /** `service-status`: the answer changes something on this OS (`sessionModeSupported`). */
   sessionModeSupported?: boolean;
+  /** `install-service`, Windows: asked to keep running when logged out, the
+   *  service was registered for the session instead and stops at logout
+   *  (`ServiceResult.sessionFallback`; `lines` says it in words). */
+  sessionFallback?: boolean;
 };
 
 export class OnboardingError extends Error {}
@@ -95,9 +101,9 @@ export class OnboardingError extends Error {}
  */
 export function runInstallService(
   opts: ServiceOpts,
-  install: (o: ServiceOpts) => { ok: boolean; lines: string[] } = installService,
+  install: (o: ServiceOpts) => { ok: boolean; lines: string[]; sessionFallback?: boolean } = installService,
 ): OnboardingResult {
-  let result: { ok: boolean; lines: string[] };
+  let result: { ok: boolean; lines: string[]; sessionFallback?: boolean };
   try {
     result = install(opts);
   } catch (e) {
@@ -108,7 +114,9 @@ export function runInstallService(
       reason: (e as Error).message,
     };
   }
-  if (result.ok) return { ok: true, installed: true, lines: result.lines, command: null, reason: null };
+  if (result.ok) {
+    return { ok: true, installed: true, lines: result.lines, command: null, reason: null, ...(result.sessionFallback ? { sessionFallback: true } : {}) };
+  }
   return {
     ok: false,
     lines: result.lines,
@@ -214,6 +222,8 @@ export type SetupBackend = {
   signInThen: string | null;
   /** A fresh install can seed its main agent on it: the providers the onboarding's chat can start on. */
   seedsMainAgent: boolean;
+  /** The host's own sign-in, when Timon can keep it: signed in from the browser, a long-lived token. */
+  host: HostSignInView | null;
 } & CliVersionInfo;
 
 type ProviderCli = {
@@ -280,6 +290,9 @@ export function setupBackends(
     const signIn = cli.signInCommand ?? name;
     // The vendor's line starts with the program: it is replaced by the path the daemon resolved.
     const [program = name, ...rest] = signIn.split(' ');
+    // A line may name a sibling of the card's binary (`hermes setup` beside `hermes-acp`): that
+    // program is resolved on its own, since the card's path would run the wrong one (TIM-0159).
+    const programPath = program === name ? path : locate(program);
     const version = versions(name, path);
     // A generation the provider does not support: its installer would replace it, so none is offered.
     const plan = cli.installer && !version.unsupportedVersion ? installBackendPlanFor(name, platform) : null;
@@ -294,9 +307,10 @@ export function setupBackends(
       installable: plan !== null,
       installCommand: plan?.display ?? null,
       installDocs: cli.installDocs ?? null,
-      signInCommand: signInLine([invocation(path, program, platform), ...rest].join(' '), cli.signInEnv, platform),
+      signInCommand: signInLine([invocation(programPath, program, platform), ...rest].join(' '), cli.signInEnv, platform),
       signInThen: cli.signInThen ?? null,
       seedsMainAgent: cli.seedsMainAgent,
+      host: path ? hostSignInView(cli.provider) : null,
       ...version,
     };
   });
@@ -318,17 +332,24 @@ export async function setupBackendsNow(): Promise<SetupBackend[]> {
  * Runs the vendor's installer for one AI CLI, then checks the daemon can now
  * find it. An installer that exits 0 into a directory the daemon never looks
  * in would leave "Try again" failing behind a reported success.
+ *
+ * `exec` gets the installer's complete environment: the daemon's, plus the
+ * copy of the CLI it resolved before the run (`RESOLVED_BIN_ENV`), so that an
+ * "Update" line updates the copy the card shows. Not a copy inside a desktop
+ * app: its card offers Install, for a standalone copy next to the app's.
  */
 export async function runInstallBackend(
   name: InstallableBackend,
   platform: NodeJS.Platform,
-  exec: (command: string, args: string[]) => Promise<ExecResult>,
+  exec: (command: string, args: string[], env: NodeJS.ProcessEnv) => Promise<ExecResult>,
   locate: (name: string) => string | null,
 ): Promise<OnboardingResult> {
   const plan = installBackendPlanFor(name, platform);
   if (!plan) return { ok: false, lines: [], command: null, reason: `${name} has no official installer on this operating system` };
   const [command, ...args] = plan.argv as [string, ...string[]];
-  const res = await exec(command, args);
+  const found = locate(name);
+  const resolved = found && !desktopBundled(name, found, platform) ? found : null;
+  const res = await exec(command, args, installerEnv(process.env, resolved));
   if (res.code !== 0) {
     return { ok: false, lines: [`${plan.display} → ${res.code}`], command: plan.display, reason: failureReason(res) };
   }

@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { removeDesktopService } from './desktop-uninstall-service.js';
+import { browserHostUnit } from './packaged-service.js';
 import { launchDaemonPath, plistPath, unitPath, type ServiceOpts } from './service-install.js';
 
 type Result = ReturnType<ServiceOpts['exec']>;
@@ -74,7 +75,10 @@ test('macOS missing service is an idempotent success', () => {
   finally { f.clean(); }
 });
 
-for (const failure of [null, 'foreign', 'stop', 'still-running', 'reload']) test(`Linux ${failure ?? 'success'} verifies the unit and shutdown`, () => {
+// The unit carries a Windows home on a Windows host, which the systemd reader
+// cannot match: the Linux removal only runs on Linux.
+const LINUX_UNIT = process.platform === 'win32' && 'a systemd unit is read with POSIX paths';
+for (const failure of [null, 'foreign', 'stop', 'still-running', 'reload']) test(`Linux ${failure ?? 'success'} verifies the unit and shutdown`, { skip: LINUX_UNIT }, () => {
   const calls: string[] = [];
   const f = fixture('linux', (_cmd, args) => {
     calls.push(args.join(' '));
@@ -107,6 +111,75 @@ for (const failure of [null, 'foreign', 'query', 'stop']) test(`Windows ${failur
     if (failure) assert.throws(() => removeDesktopService(f.opts)); else removeDesktopService(f.opts);
     if (failure === 'foreign' || failure === 'query') assert.equal(queries, 1);
     assert.equal(existsSync(join(f.opts.timonHome, 'valuable')), true);
+  } finally { f.clean(); }
+});
+
+test('Windows recognises the task of its home in every revision, and no other home', () => {
+  const home = 'C:\\Users\\Sam\\.timon';
+  const actions = [
+    `"C:\\T\\resources\\orchestrator\\dist\\host\\windows-service-launcher.js" "${home}\\run\\timon-service.json"`,
+    `--timon-service "${home}\\run\\timon-service.json"`,
+    `/d /s /c ""${home}\\run\\timon-service.cmd""`,
+    `/c set TIMON_HOME=${home}&& run`,
+  ];
+  for (const [index, args] of actions.entries()) {
+    for (const timonHome of [home, 'c:\\users\\sam\\.TIMON', 'C:\\Users\\Other\\.timon']) {
+      const calls: string[] = [];
+      const f = fixture('win32', (_cmd, a) => {
+        calls.push(a.at(-1) ?? '');
+        return calls.length === 1 ? ok(JSON.stringify({ Arguments: args })) : ok();
+      });
+      try {
+        const opts = { ...f.opts, timonHome };
+        const own = timonHome.toLowerCase() === home.toLowerCase() && (index < 3 || timonHome === home);
+        if (own) removeDesktopService(opts); else assert.throws(() => removeDesktopService(opts), /another data directory/);
+        assert.equal(calls.some((c) => c.includes('Unregister-ScheduledTask')), own, `${args} for ${timonHome}`);
+      } finally { f.clean(); }
+    }
+  }
+});
+
+/**
+ * The browser host was removed after the daemon, its failure swallowed: a host that would not
+ * stop lost its file while still loaded (audit I10). It goes first now, and its failure stops
+ * the removal before the daemon is touched.
+ */
+for (const hostStops of [true, false]) test(`Linux: the browser host ${hostStops ? 'stops and goes first' : 'that will not stop keeps everything in place'}`, { skip: LINUX_UNIT }, () => {
+  const calls: string[] = [];
+  const f = fixture('linux', (_cmd, args) => {
+    calls.push(args.join(' '));
+    if (args.includes('--property=LoadState,FragmentPath,Environment,NeedDaemonReload')) return ok(
+      `LoadState=loaded\nFragmentPath=${f.file}\nEnvironment=TIMON_HOME=${f.opts.timonHome}\nNeedDaemonReload=no\n`);
+    const host = args.some((a) => a.startsWith('timon-browser-'));
+    if (args.includes('disable') && host && !hostStops) return { code: 1, stdout: '', stderr: 'denied' };
+    if (args.includes('--property=ActiveState,MainPID')) return ok(host && !hostStops ? 'ActiveState=active\nMainPID=77\n' : 'ActiveState=inactive\nMainPID=0\n');
+    return ok();
+  });
+  writeFileSync(f.file, `Environment="TIMON_HOME=${f.opts.timonHome}"\n`);
+  const unit = browserHostUnit(f.opts.timonHome);
+  const hostFile = unitPath(f.opts.homeDir, unit);
+  writeFileSync(hostFile, 'host');
+  try {
+    if (hostStops) removeDesktopService(f.opts);
+    else assert.throws(() => removeDesktopService(f.opts), new RegExp(`${unit} did not stop.*systemctl --user disable --now ${unit}`));
+    assert.equal(existsSync(hostFile), !hostStops);
+    assert.equal(existsSync(f.file), !hostStops, 'the daemon follows the host');
+    const daemonStop = calls.indexOf('--user disable --now timon-orchestrator');
+    if (hostStops) assert.ok(calls.indexOf(`--user disable --now ${unit}`) < daemonStop, JSON.stringify(calls));
+    else assert.equal(daemonStop, -1, JSON.stringify(calls));
+    assert.equal(existsSync(join(f.opts.timonHome, 'valuable')), true);
+  } finally { f.clean(); }
+});
+
+test('Linux: a host left behind by an interrupted removal is removed once the daemon is gone', { skip: LINUX_UNIT }, () => {
+  const f = fixture('linux', (_cmd, args) => (args.includes('--property=ActiveState,MainPID')
+    ? ok('ActiveState=inactive\nMainPID=0\n')
+    : args.includes('show') ? { code: 4, stdout: 'LoadState=not-found\n', stderr: '' } : ok()));
+  const hostFile = unitPath(f.opts.homeDir, browserHostUnit(f.opts.timonHome));
+  try {
+    rmSync(f.file); writeFileSync(hostFile, 'host');
+    removeDesktopService(f.opts);
+    assert.equal(existsSync(hostFile), false);
   } finally { f.clean(); }
 });
 

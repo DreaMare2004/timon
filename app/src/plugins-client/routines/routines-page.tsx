@@ -9,7 +9,9 @@ import { resolveRole } from '@/lib/roles';
 import { t } from '@/lib/i18n';
 import { formatDate, formatTime } from '@/lib/intl';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
+import { ChipToggles } from '@/components/task-form/task-form-parts';
+import { parseJsonList } from '@/components/task-form/task-form-model';
 
 type Routine = {
   id: string;
@@ -20,6 +22,8 @@ type Routine = {
   cron_expr: string;
   enabled: number;
   project: string | null;
+  /** JSON list of the MCP server ids copied onto every task it opens; null = none. */
+  extra_mcp_servers?: string | null;
   last_run_at: number | null;
   next_run_at: number | null;
   created_at: number;
@@ -27,6 +31,7 @@ type Routine = {
 };
 
 type Agent = { name: string; project?: string | null };
+type McpSummary = { id: string };
 
 const TASK_TYPES = ['code', 'review', 'merge', 'research', 'doc', 'chore'] as const;
 
@@ -65,7 +70,22 @@ function RoutineDialog({
   const [cron, setCron] = useState(routine?.cron_expr ?? '0 9 * * *');
   const [project, setProject] = useState(routine?.project ?? '');
   const [enabled, setEnabled] = useState(routine ? routine.enabled === 1 : true);
+  const [mcpServers, setMcpServers] = useState<string[]>(() => parseJsonList(routine?.extra_mcp_servers));
+  const [mcps, setMcps] = useState<McpSummary[]>([]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/ui/mcp', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() as Promise<{ servers?: McpSummary[] }> : { servers: [] }))
+      .catch(() => ({ servers: [] }))
+      .then((j) => { if (!cancelled) setMcps(j.servers ?? []); });
+    return () => { cancelled = true; };
+  }, []);
+
+  function toggleMcp(id: string) {
+    setMcpServers((list) => (list.includes(id) ? list.filter((v) => v !== id) : [...list, id]));
+  }
 
   async function submit(e: { preventDefault(): void }) {
     e.preventDefault();
@@ -80,6 +100,7 @@ function RoutineDialog({
         cron_expr: cron.trim(),
         project: project.trim() || null,
         enabled,
+        extra_mcp_servers: mcpServers,
       };
       const res = await fetch(
         isEdit ? `/api/ui/routines/${routine!.id}` : '/api/ui/routines',
@@ -90,8 +111,7 @@ function RoutineDialog({
         },
       );
       if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error(j.error || t('routinesPage.failed', { status: res.status }));
+        throw new Error(await responseErrorMessage(res, t('routinesPage.failed', { status: res.status })));
       }
       toast.success(t(isEdit ? 'routinesPage.updated' : 'routinesPage.created'));
       onSaved();
@@ -104,7 +124,7 @@ function RoutineDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+    <div className="timon-window-layer fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
       <form
         onSubmit={submit}
         className="w-full max-w-md rounded-xl border border-border bg-popover p-5 shadow-elev-3"
@@ -191,6 +211,7 @@ function RoutineDialog({
                 value={project}
                 onChange={(e) => setProject(e.target.value)}
                 className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                // i18n-exempt: sample project slug
                 placeholder="timon"
               />
             </div>
@@ -204,6 +225,20 @@ function RoutineDialog({
                 {t('routinesPage.enabled')}
               </label>
             </div>
+          </div>
+
+          <div>
+            <span className="mb-1 block text-[11px] text-muted-foreground">{t('routinesPage.mcpServers')}</span>
+            <ChipToggles
+              label={t('routinesPage.mcpServers')}
+              options={mcps.map((m) => m.id)}
+              values={mcpServers}
+              onToggle={toggleMcp}
+              empty={t('routinesPage.noMcpServers')}
+              noMatch={t('routinesPage.noMcpServers')}
+              filter=""
+            />
+            <p className="mt-1 text-[11px] text-muted-foreground">{t('routinesPage.mcpServersHint')}</p>
           </div>
         </div>
 
@@ -273,7 +308,7 @@ export function RoutinesClient() {
 
       <div className="mt-4 flex items-center gap-2">
         <Button size="sm" onClick={() => setShowNew(true)} className="h-7 px-3 text-[12px]">{t('routinesPage.newButton')}</Button>
-        <span className="text-[11.5px] text-muted-foreground">{t(routines.length > 1 ? 'routinesPage.countOther' : 'routinesPage.countOne', { count: routines.length })}</span>
+        <span className="text-[11.5px] text-muted-foreground">{t('routinesPage.count', { count: routines.length })}</span>
       </div>
 
       <div className="mt-3 space-y-2">

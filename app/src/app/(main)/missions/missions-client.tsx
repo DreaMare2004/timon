@@ -5,7 +5,7 @@ import { missionDisplayTitle } from '@/lib/mission-title';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChatLink } from '@/components/chat/chat-link';
-import { Search, X } from 'lucide-react';
+import { FolderInput, Search, X } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -27,6 +27,7 @@ import { MissionTrace } from '@/plugins-client/workflows/mission-trace';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ProjectBadge } from '@/components/project-badge';
+import { projectWritesOf, type ProjectWriteSummary } from '@/lib/cross-project-writes';
 import { MissionBadgeSlot } from '@/plugins-client/missions/mission-badge-slot';
 import { toMissionItem, type MissionItem } from '@/lib/mission-liveness';
 import { MissionOriginIcon } from '@/components/mission-origin-icon';
@@ -35,6 +36,7 @@ import { getLocale, t } from '@/lib/i18n';
 import { dateTimeFormat, numberFormat } from '@/lib/intl';
 import { chatHref } from '@/lib/chat-island-params';
 import { forgetChatMission } from '@/lib/chat-mission-cache';
+import { nestMissionRows } from '@/lib/missions-page-groups';
 
 type RawMission = {
   id: string;
@@ -56,6 +58,8 @@ type RawMission = {
   interrupted_reason?: string | null;
   pending_messages?: number;
   open_deliveries?: number;
+  project_writes?: unknown;
+  parent_mission_id?: string | null;
 };
 
 type Row = {
@@ -73,6 +77,10 @@ type Row = {
   running: boolean;
   origin: MissionOrigin | null;
   item: MissionItem;
+  /** The other projects this mission wrote into: it is listed under them too. */
+  wroteInto: ProjectWriteSummary[];
+  /** The mission that launched or continues this one: the table nests it there. */
+  parentId: string | null;
 };
 
 type Agent = { name: string; color?: string; project?: string | null };
@@ -179,7 +187,30 @@ function shape(m: RawMission): Row {
     running: !!m.running,
     origin: isMissionOrigin(m.origin) ? m.origin : null,
     item: toMissionItem(m),
+    wroteInto: projectWritesOf(m.project_writes),
+    parentId: m.parent_mission_id ?? null,
   };
+}
+
+/** The projects other than its own a mission wrote into, each named by its badge. */
+function WroteInto({ writes }: { writes: readonly ProjectWriteSummary[] }) {
+  if (writes.length === 0) return null;
+  return (
+    <>
+      {writes.map((w) => (
+        <span
+          key={w.project}
+          className="inline-flex items-center gap-1 rounded bg-[hsl(var(--warning)/0.12)] px-1 py-0.5 text-[hsl(var(--warning))]"
+          title={t('missionsPage.wroteInto.hint', { project: w.project, count: w.writes, path: w.lastPath })}
+          aria-label={t('missionsPage.wroteInto.label', { project: w.project })}
+          data-wrote-into={w.project}
+        >
+          <FolderInput className="size-3" aria-hidden />
+          <ProjectBadge project={w.project} size="xs" withIcon={false} />
+        </span>
+      ))}
+    </>
+  );
 }
 
 type SortKey = 'started' | 'duration' | 'cost';
@@ -196,6 +227,9 @@ export function MissionsClient() {
     dateTime: dateTimeFormat({ month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, locale),
   }), [locale]);
   const [missions, setMissions] = useState<Row[]>([]);
+  // The parents the page names without carrying them (`?ancestors=1`): they
+  // head their children's group, as in the Missions widget, never a row alone.
+  const [ancestors, setAncestors] = useState<Row[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [filters, setFilters] = useState({
     agent: 'all',
@@ -223,7 +257,7 @@ export function MissionsClient() {
   originRef.current = filters.origin;
   const fetchAll = useCallback(async () => {
     const origin = originRef.current;
-    const qs = new URLSearchParams({ limit: '200' });
+    const qs = new URLSearchParams({ limit: '200', ancestors: '1' });
     if (origin !== 'all') qs.set('origin', origin);
     try {
       const [mr, ar] = await Promise.all([
@@ -238,6 +272,7 @@ export function MissionsClient() {
       if (origin !== originRef.current) return;
       const shaped = (mr.missions || []).map((m: RawMission) => shape(m));
       setMissions(shaped);
+      setAncestors(Array.isArray(mr.ancestors) ? mr.ancestors.map((m: RawMission) => shape(m)) : []);
       setAgents(ar.agents || []);
     } catch {
       /* keep state */
@@ -338,8 +373,10 @@ export function MissionsClient() {
   const projects = useMemo(() => {
     const set = new Set<string>();
     for (const a of agents) if (a.project) set.add(a.project);
+    // A project no agent belongs to is still one a mission may have written into.
+    for (const m of missions) for (const w of m.wroteInto) set.add(w.project);
     return [...set].sort();
-  }, [agents]);
+  }, [agents, missions]);
 
   const rows = useMemo(() => {
     const f = filters;
@@ -350,7 +387,8 @@ export function MissionsClient() {
       if (f.project !== 'all') {
         const p = agentProject.get(m.agent) ?? null;
         const wanted = f.project === '__none__' ? null : f.project;
-        if (p !== wanted) return false;
+        // A mission of another project that wrote into this one is listed here too.
+        if (p !== wanted && !(wanted && m.wroteInto.some((w) => w.project === wanted))) return false;
       }
       if (q) {
         if (
@@ -379,6 +417,13 @@ export function MissionsClient() {
     });
     return filtered;
   }, [missions, filters, sort]);
+
+  // Nested as the widget nests them: the rows the filters left out and the
+  // ancestors only head a group, so the count above still counts `rows`.
+  const nested = useMemo(() => {
+    const kept = new Set(rows.map((r) => r.fullId));
+    return nestMissionRows(rows, [...missions.filter((m) => !kept.has(m.fullId)), ...ancestors]);
+  }, [rows, missions, ancestors]);
 
   const stats = useMemo(() => {
     const done = missions.filter((m) => m.status === 'done').length;
@@ -567,12 +612,16 @@ export function MissionsClient() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((m, i) => (
+            {nested.map(({ row: m, child, context }, i) => (
               <tr
                 key={m.fullId}
                 onClick={() => select(m)}
+                data-nested={child ? 'child' : undefined}
+                data-context={context ? 'true' : undefined}
                 className={cn(
                   'cursor-pointer transition-colors',
+                  // A head shown only to place its children, as in the widget.
+                  context && 'opacity-60',
                   // The stripe that guides the eye across a wide row; at 1.5%
                   // it vanished on the dark card, so dark takes twice that.
                   i % 2 === 1 && 'bg-foreground/[0.015] dark:bg-foreground/[0.03]',
@@ -582,7 +631,7 @@ export function MissionsClient() {
                 )}
               >
                 <Td className="text-[11.5px] text-muted-foreground">{m.id}</Td>
-                <Td className="max-w-[380px] truncate font-medium text-foreground">
+                <Td className={cn('max-w-[380px] truncate font-medium text-foreground', child && 'pl-8')}>
                   {m.origin && <MissionOriginIcon origin={m.origin} className="mr-1.5 align-[-1px]" />}
                   {m.title}
                 </Td>
@@ -598,6 +647,7 @@ export function MissionsClient() {
                       size="xs"
                       withIcon={false}
                     />
+                    <WroteInto writes={m.wroteInto} />
                   </span>
                 </Td>
                 <Td className="tabular-nums text-[11.5px] text-muted-foreground">
@@ -653,6 +703,7 @@ export function MissionsClient() {
                     project={agentProject.get(selected.agent) ?? null}
                     size="xs"
                   />
+                  <WroteInto writes={selected.wroteInto} />
                   <span className="text-muted-foreground/40">·</span>
                   <span>
                     {fmtTime(selected.startedAt, formats.time, formats.dateTime)}

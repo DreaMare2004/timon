@@ -12,10 +12,14 @@
  *   provider per backend: each is a distinct program the person installs and
  *   signs in to on its own, under the name the model picker shows for it;
  * - a backend the person added by hand (a file under `~/.timon/backends/`),
- *   a file Timon could not read included: blocked, with the reason why;
+ *   a file Timon could not read included: blocked, with the reason why. A
+ *   file whose id is taken, or whose name is no id at all, is listed under its
+ *   file name and reaches no backend: the id belongs to someone else;
  * - an agent installed from the ACP registry;
  * - a profile nobody registered (a built-in kept by the product itself).
  */
+import { hostSignInView, type HostSignInView } from '../../backends/host-sign-in-view.js';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { BackendProfile } from '../../backends/types.js';
 import { isRemoteDialect } from '../../backends/types.js';
@@ -26,7 +30,7 @@ import { backendCatalog, tryDefaultBackendName, type CatalogBackend } from '../.
 import { binaryPinStatuses, type BinaryPinStatus } from '../../backends/binary-pins.js';
 import { providerSignedIn } from '../../backends/sign-in-state.js';
 import { listBackendAccountsFor } from '../../backends/accounts.js';
-import { listLocalBackends, secretNamesOf } from '../../backends/local-profiles.js';
+import { LOCAL_BACKEND_ID_RE, listLocalBackends, secretNamesOf } from '../../backends/local-profiles.js';
 import { probeProfileEnv } from '../../backends/credentials.js';
 import { dbApi, type BackendOverlayRow } from '../../db.js';
 import { providerClis, setupBackends, type SetupBackend } from '../../onboarding.js';
@@ -117,6 +121,8 @@ export type ProviderOverview = {
     signInThen: string | null;
     acceptsAccounts: boolean;
     accounts: ProviderAccountView[];
+    /** The host's own sign-in, when Timon can keep it (`host-sign-in-view.ts`); null otherwise. */
+    host: HostSignInView | null;
   };
   /** Vault entries its backends read: names only, never a value. */
   secret: { required: boolean; present: boolean; names: string[] };
@@ -167,6 +173,8 @@ type Group = {
   declaredRanks: Map<string, number>;
   /** The only provider of its plugin: a program the plugin declares that no backend names is its own. */
   alone: boolean;
+  /** A file of `~/.timon/backends/` that could not be loaded: what it is listed as, and why. */
+  file?: { name: string; reason: string };
 };
 
 /** Everything the aggregation reads once per request. */
@@ -269,14 +277,66 @@ function groups(sources: OverviewSources, snap: Snapshot): Group[] {
     }
   }
   // A file nobody could read is still the person's provider: listed, so its reason is seen and fixed.
-  for (const id of snap.unreadable.keys()) {
-    if (claimed.has(id) || snap.profiles.has(id)) continue;
-    result.push({ id: `user:${id}`, origin: 'user', backendIds: [id], plugin: null, pluginId: null, agent: null, declaredNames: new Map(), declaredRanks: new Map(), alone: true });
+  for (const [id, reason] of snap.unreadable) {
+    const free = LOCAL_BACKEND_ID_RE.test(id) && !claimed.has(id) && !snap.profiles.has(id);
+    const base = { origin: 'user', plugin: null, pluginId: null, agent: null, declaredNames: new Map(), declaredRanks: new Map(), alone: true } as const;
+    if (free) {
+      result.push({ ...base, id: `user:${id}`, backendIds: [id], file: { name: id, reason } });
+    } else {
+      // No backend id: everything keyed by one (agents, accounts, the switch, the edit routes) is the owner's.
+      result.push({ ...base, id: blockedFileProviderId(id), backendIds: [], file: { name: `${id}.json`, reason } });
+    }
   }
   return result;
 }
 
-function backendView(id: string, snap: Snapshot): ProviderBackendView {
+/** What follows `user:` stays inside the shape the page's route accepts (`provider-overview-routes.ts`). */
+const FILE_PROVIDER_ID_RE = /^[A-Za-z0-9._@-]{1,190}$/;
+
+/**
+ * The provider id of a file that cannot stand as a backend. Its file name when
+ * the route accepts it: a `.json` suffix no backend id carries keeps it apart
+ * from `user:<id>`. Otherwise a readable slug and a hash of the name, stable
+ * across reads so the page's link keeps working.
+ */
+function blockedFileProviderId(stem: string): string {
+  const name = `${stem}.json`;
+  if (FILE_PROVIDER_ID_RE.test(name)) return `user:${name}`;
+  const slug = stem.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'file';
+  return `user:${slug}.${createHash('sha256').update(stem).digest('hex').slice(0, 8)}.json`;
+}
+
+/**
+ * A file listed with no backend: its one row says why, and stands for nothing
+ * of the backend whose id it took, so no action of its page reaches that one.
+ */
+function blockedFileOverview(group: Group, file: { name: string; reason: string }): ProviderOverview {
+  return {
+    id: group.id,
+    name: file.name,
+    brand: null,
+    icon: null,
+    origin: group.origin,
+    pluginId: null,
+    plugin: null,
+    catalogAgent: null,
+    enabled: true,
+    isDefault: false,
+    backends: [{
+      id: file.name, label: file.name, active: false, disabled: false, reason: file.reason, modelCount: 0, defaultModel: null, isDefault: false, remote: false,
+    }],
+    modelCount: 0,
+    agentCount: 0,
+    connection: { signedIn: null, signInCommand: null, signInThen: null, acceptsAccounts: false, accounts: [], host: null },
+    secret: { required: false, present: false, names: [] },
+    programs: [],
+    status: 'blocked',
+    updateAvailable: false,
+  };
+}
+
+/** `fileReason`: why the file of this backend could not be loaded, when it is one. */
+function backendView(id: string, snap: Snapshot, fileReason: string | null): ProviderBackendView {
   const profile = snap.profiles.get(id);
   const overlay = snap.overlays.get(id);
   const entry = snap.catalog.get(id);
@@ -286,7 +346,7 @@ function backendView(id: string, snap: Snapshot): ProviderBackendView {
     label: entry?.label ?? overlay?.label ?? profile?.label ?? id,
     active: entry !== undefined,
     disabled: !!(overlay?.disabled ?? profile?.disabled),
-    reason: entry ? null : snap.reasons.get(id) ?? snap.unreadable.get(id) ?? (profile ? null : 'not registered'),
+    reason: entry ? null : snap.reasons.get(id) ?? fileReason ?? (profile ? null : 'not registered'),
     modelCount: entry ? entry.models.length : (profile?.models.filter((model) => !model.hidden).length ?? 0),
     defaultModel: entry ? entry.defaultModel : profile?.defaultModel ?? null,
     isDefault: snap.defaultBackend === id,
@@ -442,7 +502,8 @@ function rankOf(group: Group, snap: Snapshot): [number, number] {
 }
 
 function overviewOf(group: Group, snap: Snapshot, viewer: DbViewer): ProviderOverview {
-  const backends = group.backendIds.map((id) => backendView(id, snap));
+  if (group.file && group.backendIds.length === 0) return blockedFileOverview(group, group.file);
+  const backends = group.backendIds.map((id) => backendView(id, snap, group.file?.reason ?? null));
   const first = group.backendIds[0];
   const card = group.backendIds.map((id) => snap.cards.get(id)).find((entry) => entry !== undefined);
   const looks = first ? looksOf(first, snap) : { brand: null, icon: null };
@@ -453,7 +514,9 @@ function overviewOf(group: Group, snap: Snapshot, viewer: DbViewer): ProviderOve
   const progs = programs(group, snap);
   const plugin = group.plugin;
   const installed = group.agent?.installed ?? null;
-  const signedIn = signedInOf(group.backendIds);
+  // A provider that reads a key runs on nothing else: without it, a turn that once worked is no sign-in to show.
+  const remembered = signedInOf(group.backendIds);
+  const signedIn = secret.required && !secret.present && remembered === true ? null : remembered;
   const signInCommand = card?.signInCommand ?? (first ? snap.catalog.get(first)?.signInCommand : undefined) ?? null;
   const signInThen = card?.signInThen ?? (first ? snap.catalog.get(first)?.signInThen : undefined) ?? null;
   const disabled = plugin?.state === 'disabled' || (backends.length > 0 && backends.every((backend) => backend.disabled));
@@ -462,7 +525,7 @@ function overviewOf(group: Group, snap: Snapshot, viewer: DbViewer): ProviderOve
     refused: progs.some((program) => program.authorization === 'refused') || installed?.state === 'tampered',
     programMissing: progs.some((program) => program.path === null && program.authorization !== 'refused') || installed?.state === 'missing',
     needsAuthorization: progs.some((program) => program.authorization === 'authorize'),
-    failed: plugin?.state === 'failed' || plugin?.state === 'skipped' || group.backendIds.some((id) => snap.unreadable.has(id))
+    failed: plugin?.state === 'failed' || plugin?.state === 'skipped' || group.file !== undefined
       || backends.some((backend) => !backend.active && !backend.disabled && backend.reason?.startsWith('dialect ') === true),
     signedIn,
     accountConnected: accounts.some((account) => account.connected && account.state !== 'reauth'),
@@ -505,6 +568,7 @@ function overviewOf(group: Group, snap: Snapshot, viewer: DbViewer): ProviderOve
       signInThen,
       acceptsAccounts: group.backendIds.some((id) => backendTakesAccounts(id)),
       accounts,
+      host: group.backendIds.map((id) => hostSignInView(id)).find((view) => view !== null) ?? null,
     },
     secret,
     programs: progs,
@@ -514,11 +578,25 @@ function overviewOf(group: Group, snap: Snapshot, viewer: DbViewer): ProviderOve
 }
 
 /** Every provider, the default one first, then in the order of the backends' ranks. */
+/**
+ * A row is named by its vendor, so two providers of one vendor (the Hermes agent and a gateway of Nous Research, a
+ * file a person wrote for a vendor a plugin already brings) would read the same and look like a duplicate. Those
+ * rows take the label of their backend instead; a vendor with a single provider keeps its name.
+ */
+function apart<T extends { view: ProviderOverview }>(rows: T[]): T[] {
+  const count = new Map<string, number>();
+  for (const { view } of rows) count.set(view.name, (count.get(view.name) ?? 0) + 1);
+  return rows.map((row) => {
+    const label = row.view.backends.length === 1 ? row.view.backends[0]!.label : null;
+    if ((count.get(row.view.name) ?? 0) < 2 || !label || label === row.view.name) return row;
+    return { ...row, view: { ...row.view, name: label } };
+  });
+}
+
 export function providersOverview(sources: OverviewSources): ProvidersOverview {
   const snap = snapshot(sources.viewer);
   const list = groups(sources, snap).map((group) => ({ group, rank: rankOf(group, snap) }));
-  const providers = list
-    .map(({ group, rank }) => ({ rank, view: overviewOf(group, snap, sources.viewer) }))
+  const providers = apart(list.map(({ group, rank }) => ({ rank, view: overviewOf(group, snap, sources.viewer) })))
     .sort((a, b) => Number(b.view.isDefault) - Number(a.view.isDefault)
       || a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.view.name.localeCompare(b.view.name))
     .map(({ view }) => view);
@@ -543,6 +621,7 @@ export function narrowToOwnAccounts(provider: ProviderOverview): ProviderOvervie
       signInThen: null,
       acceptsAccounts: provider.connection.acceptsAccounts,
       accounts: provider.connection.accounts.filter((account) => account.mine),
+      host: null,
     },
     secret: { required: provider.secret.required, present: provider.secret.present, names: [] },
     programs: [],

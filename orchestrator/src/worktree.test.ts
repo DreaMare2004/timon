@@ -1,3 +1,4 @@
+import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -5,7 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createWorktree, disposeWorktree, parseWorktreeLinks, prepareWorktreeDependencies } from './worktree.js';
+import { createWorktree, parseWorktreeLinks, prepareWorktreeDependencies } from './worktree.js';
+import { forceRemoveTestWorktree } from './worktree-fixture.js';
 import { linkDirectory } from './host/directory-link.js';
 
 for (const kind of ['code', 'merge'] as const) {
@@ -67,7 +69,7 @@ for (const kind of ['code', 'merge'] as const) {
       await prepareWorktreeDependencies(repo, worktree.path);
       assert.equal(existsSync(join(outside, 'node_modules')), false);
     } finally {
-      if (worktree) await disposeWorktree(worktree, true);
+      if (worktree) await forceRemoveTestWorktree(worktree);
       assert.ok(existsSync(join(repo, 'app', 'node_modules', 'fixture-dependency', 'index.js')));
       rmSync(repo, { recursive: true, force: true });
     }
@@ -101,7 +103,7 @@ test('root-only ignore rules do not expose nested dependency links as untracked 
     assert.equal(execFileSync('git', ['-C', worktree.path, 'status', '--porcelain'], { encoding: 'utf8' }), '');
     assert.ok(warnings.some(message => message.includes('dependencies not shared for app: node_modules is not git-ignored')));
   } finally {
-    if (worktree) await disposeWorktree(worktree, true);
+    if (worktree) await forceRemoveTestWorktree(worktree);
     rmSync(repo, { recursive: true, force: true });
   }
 });
@@ -115,7 +117,7 @@ test('repositories without Node packages remain usable', async () => {
     worktree = await createWorktree(randomUUID(), repo, 'main');
     assert.equal(existsSync(join(worktree.path, 'node_modules')), false);
   } finally {
-    if (worktree) await disposeWorktree(worktree, true);
+    if (worktree) await forceRemoveTestWorktree(worktree);
     rmSync(repo, { recursive: true, force: true });
   }
 });
@@ -159,12 +161,12 @@ test('a task worktree links the ignored folders its repository declares, never a
     assert.equal(lstatSync(join(worktree.path, 'cache'), { throwIfNoEntry: false }), undefined);
     assert.equal(existsSync(join(repo, '..', 'escape')), false);
     assert.equal(execFileSync('git', ['-C', worktree.path, 'status', '--porcelain'], { encoding: 'utf8' }), '');
-    await disposeWorktree(worktree, true);
+    await forceRemoveTestWorktree(worktree);
     worktree = undefined;
     // Removing the worktree unlinks the folder; the notes stay in the main clone.
     assert.match(readFileSync(join(repo, 'docs', 'PROGRESS.md'), 'utf8'), /written from the task/);
   } finally {
-    if (worktree) await disposeWorktree(worktree, true);
+    if (worktree) await forceRemoveTestWorktree(worktree);
     rmSync(repo, { recursive: true, force: true });
   }
 });
@@ -195,7 +197,60 @@ test('a declared folder that git does not ignore, or ignores only as a directory
     assert.ok(warnings.some((message) => message.includes('local not linked')));
     assert.equal(execFileSync('git', ['-C', worktree.path, 'status', '--porcelain'], { encoding: 'utf8' }), '');
   } finally {
-    if (worktree) await disposeWorktree(worktree, true);
+    if (worktree) await forceRemoveTestWorktree(worktree);
     rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('a declared folder under an untracked ignored parent gets that parent, never one git would commit or one outside', async (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'timon-worktree-links-parents-'));
+  const outside = mkdtempSync(join(tmpdir(), 'timon-worktree-links-outside-'));
+  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+  const warnings: string[] = [];
+  t.mock.method(console, 'warn', (message: string) => warnings.push(message));
+  let worktree: Awaited<ReturnType<typeof createWorktree>> | undefined;
+  try {
+    git('init', '-b', 'main');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.invalid');
+    // Every hidden folder is ignored, as directories only: `.claude/` is never tracked.
+    writeFileSync(join(repo, '.gitignore'), '.*/\n/notes\n');
+    writeFileSync(join(repo, '.worktreelinks'), '.claude/skills\nplain/skills\n');
+    git('add', '.');
+    git('commit', '-m', 'Initial');
+    // As in a real checkout: `.claude/skills` is itself a link to skills kept in a notes folder.
+    mkdirSync(join(repo, 'notes', 'skills', 'demo'), { recursive: true });
+    writeFileSync(join(repo, 'notes', 'skills', 'demo', 'SKILL.md'), '# demo\n');
+    mkdirSync(join(repo, '.claude'));
+    linkDirectory(join(repo, 'notes', 'skills'), join(repo, '.claude', 'skills'));
+    mkdirSync(join(repo, 'plain', 'skills'), { recursive: true });
+
+    worktree = await createWorktree(randomUUID(), repo, 'main');
+    const linked = join(worktree.path, '.claude', 'skills');
+    assert.ok(lstatSync(linked).isSymbolicLink());
+    assert.equal(realpathSync(linked), realpathSync(join(repo, 'notes', 'skills')));
+    assert.equal(readFileSync(join(linked, 'demo', 'SKILL.md'), 'utf8'), '# demo\n');
+    // `plain/` is not ignored: creating it would let `git add -A` commit the link.
+    assert.equal(lstatSync(join(worktree.path, 'plain'), { throwIfNoEntry: false }), undefined);
+    assert.ok(warnings.some((message) => message.includes('plain/ is missing from the worktree and git does not ignore it')));
+    assert.equal(execFileSync('git', ['-C', worktree.path, 'status', '--porcelain'], { encoding: 'utf8' }), '');
+
+    // An existing ignored ancestor that leads outside the worktree must not receive the parents.
+    linkDirectory(outside, join(worktree.path, '.escape'));
+    mkdirSync(join(repo, '.escape', 'deep', 'skills'), { recursive: true });
+    writeFileSync(join(worktree.path, '.worktreelinks'), '.escape/deep/skills\n');
+    await prepareWorktreeDependencies(repo, worktree.path);
+    assert.equal(existsSync(join(outside, 'deep')), false);
+    assert.ok(warnings.some((message) => message.includes('its parent folder resolves outside the worktree')));
+
+    await forceRemoveTestWorktree(worktree);
+    worktree = undefined;
+    // Removing the worktree removes the link; the skills stay in the main clone.
+    assert.equal(readFileSync(join(repo, '.claude', 'skills', 'demo', 'SKILL.md'), 'utf8'), '# demo\n');
+    assert.equal(existsSync(outside), true);
+  } finally {
+    if (worktree) await forceRemoveTestWorktree(worktree);
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   }
 });

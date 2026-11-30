@@ -71,7 +71,7 @@ export const AGENT_CONFIG_PROPERTIES = {
   permission_mode: { type: 'string', description: 'Claude modes (plan, default, acceptEdits, auto, dontAsk, bypassPermissions) or codex sandbox names (read-only, workspace-write, danger-full-access), which sit on the same ladder. Never above the level of the calling agent; without `agents:privileged-config` only default, acceptEdits, plan and auto. A value the agent already holds is never refused.' },
   skills: { ...STR_LIST, description: 'The whole set of skills checked on the agent (see skill_list), stored as its own skill attachments, not in config.json: a new id gets a catalogue (include) attachment, a listed one keeps its mode, an unlisted one is detached. Import mode or an exclusion: skill_attach. From a mission, a new skill whose `allowed-tools` the agent does not already hold is refused.' },
   mcp_servers: { ...STR_LIST, description: 'MCP server ids attached to the agent (see mcp_server_list). From a mission, a stdio server (a command on the host) the agent does not already hold is refused (403 with a reason): the user attaches it from the Agents page. Without `agents:privileged-config` a call cannot attach any on a NEW agent: leave unset.' },
-  allowed_tools: { ...STR_LIST, description: 'Tool patterns pre-allowed, e.g. `Bash(timon:*)`. From a mission a call cannot add one the agent does not already hold (403 with a reason), whatever the account holds: the user adds tools from the Agents page. Removing tools, or sending the list unchanged, passes.' },
+  allowed_tools: { ...STR_LIST, description: 'Tool patterns pre-allowed, e.g. `Bash(timon:*)`; a bare `Bash` pre-allows every shell command, except in auto mode where the claude CLI ignores it (the answer then carries a warning). From a mission a call cannot add one the agent does not already hold (403 with a reason), whatever the account holds: the user adds tools from the Agents page. Removing tools, or sending the list unchanged, passes.' },
   disallowed_tools: { ...STR_LIST, description: 'Tool patterns refused. From a mission, a pattern already refused cannot be lifted.' },
   excluded_mcp_servers: { ...STR_LIST, description: 'MCP servers excluded for this agent.' },
   memory_scope: { type: 'string', enum: ['NONE', 'SESSION', 'AGENT', 'GLOBAL'], description: 'Memory scope.' },
@@ -249,6 +249,29 @@ export const tools = [
       type: 'object',
       properties: { name: name(), file: { type: 'string', description: 'Doc file name, e.g. SOUL.md.' } },
       required: ['name', 'file'],
+    },
+  },
+  {
+    name: 'agent_extra_dirs',
+    title: 'List or change an agent\'s extra folders',
+    description:
+      'The folders outside its working directory an agent\'s missions may read, or read and write ' +
+      '(CLI `timon agent extra-dirs`). `action`: `list` (default) returns `{ agent, extra_dirs, dropped, running }`; ' +
+      '`add` adds `path` with `mode` (read by default) or changes the mode of a folder already listed; `remove` removes `path`. ' +
+      'Changing them needs the account to hold `agents:privileged-config`, and is refused for your own agent: ' +
+      'a person sets them from the agent\'s Workspace tab. The Timon home, a folder that contains it, a whole home or disk ' +
+      'and folders of credentials are refused, with the reason. A change applies from the agent\'s next mission ' +
+      '(`running` counts the processes that keep the old list); `restart: true` stops them.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: name(),
+        action: { type: 'string', enum: ['list', 'add', 'remove'], description: 'list (default), add or remove.' },
+        path: { type: 'string', description: 'Absolute path of an existing folder, on the machine running Timon (add, remove).' },
+        mode: { type: 'string', enum: ['read', 'write'], description: 'Access given by add: read (default) or write.' },
+        restart: { type: 'boolean', description: 'Stop the agent\'s running processes so their next turn gets the new list (add, remove).' },
+      },
+      required: ['name'],
     },
   },
   {
@@ -479,6 +502,17 @@ export const handlers = {
   },
   async agent_doc_rm(args, { call }) {
     return await call('DELETE', `/api/agents/${enc(args.name)}/docs/${enc(args.file)}`);
+  },
+  async agent_extra_dirs(args, { call }) {
+    const route = `/api/agents/${enc(args.name)}/extra-dirs`;
+    const action = args.action ?? 'list';
+    if (action === 'list') return await call('GET', route);
+    if (action !== 'add' && action !== 'remove') throw new Error(`unknown action "${action}": list, add or remove`);
+    if (!String(args.path ?? '').trim()) throw new Error(`${action} needs path, the absolute path of the folder`);
+    const body = { path: args.path };
+    if (action === 'add') body.mode = args.mode ?? 'read';
+    if (args.restart !== undefined) body.restart = args.restart === true;
+    return await call(action === 'add' ? 'POST' : 'DELETE', route, body);
   },
   async backends_list(_args, { call }) {
     return await call('GET', '/api/backends/catalog');

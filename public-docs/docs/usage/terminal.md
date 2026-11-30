@@ -26,7 +26,7 @@ An agent never types in your terminal, and never opens it. When it needs a comma
 
 Leaving the page or locking your phone does not stop the shell: a long `apt upgrade` keeps going, and coming back shows the screen as it is now. Timon reconnects on its own when the connection drops, and as soon as you come back to the app.
 
-A shell that no tab has shown for **30 minutes** is stopped. Change the delay in **Settings → Terminal → Close a detached terminal after**.
+A shell that no tab has shown for **30 minutes** is stopped. Change the delay in **Settings → Interface → Terminal → Close a detached terminal after**.
 
 Restarting or updating Timon's service does not stop the shells either: they run in a separate process that stays up meanwhile, so a rebuild followed by a restart, typed in the terminal itself, goes through to the end, and the window reconnects on its own once the service is back. Only restarting the computer stops them — and, on Windows, installing a new version of the app. If that separate process cannot start on your machine, the shells run inside the service and stop when it restarts.
 
@@ -63,7 +63,7 @@ The menu of **Open in a split** does the same without a mouse. Drag and drop is 
 
 - **F6** moves the focus to the next island's tabs, **Shift+F6** to the previous one. A terminal that uses F6 for its own program keeps the key: press it from another island.
 - In a row of tabs, the **left and right arrows** show the previous or next tab, **Home** and **End** the first and last, **Delete** closes the focused tab (never the page).
-- On a focused tab, **M** moves that tab and **Shift+M** its whole island: the arrow keys choose the island, **Tab** cycles through the place (a tab in it, or its right, bottom, left or top half), **Enter** drops and **Escape** cancels. The same highlighted area and label as with the mouse show where it will land. The chevron of an island's header (or a right click on a tab, or the menu key) opens its menu: open as a popup, dock, keep on every page, minimize, close — and, with frosted glass on, **Glass**, where that island's glass sits (see [Settings](settings.md#appearance-and-plugin-settings)).
+- On a focused tab, **M** moves that tab and **Shift+M** its whole island: the arrow keys choose the island, **Tab** cycles through the place (a tab in it, or its right, bottom, left or top half), **Enter** drops and **Escape** cancels. The same highlighted area and label as with the mouse show where it will land. The chevron of an island's header (or a right click on a tab, or the menu key) opens its menu: open as a popup, dock, keep on every page, minimize, close — and, with frosted glass on, **Glass**, where that island's glass sits (see [Settings](settings.md#appearance-and-plugin-settings)); on a narrow screen, the menu of a tab in the stacked row offers it too.
 - The arrangement is remembered for each page and project, on your account. On a phone or a narrow window, the page and the terminals are shown one at a time, with a row of tabs on top. Right-click a tab, or press the Menu key, to close it, open it in its own window or move it left or right among the tabs of its island; with a mouse, you can also drag it along the row.
 
 This works in the chat, on the pages inside the main frame (cockpit, Kanban, settings, the Terminal page, plugin pages) and on the Events, Notifications, Agents, Projects and Multichat pages. On the Multichat page the whole grid is one island: a terminal opens beside the grid, not in one of its cells. On the Agents and Projects pages, the widget rails fold behind their buttons when the page's island gets narrower than a small window. In the chat, the widget columns stay in the chat's island: when the island gets too narrow for them, they fold into panels opened by the buttons at its top, as on a small window.
@@ -115,12 +115,12 @@ A terminal is a shell as the user account the daemon runs under: whoever has one
 - Only an account allowed to **open a terminal** can start or join one. The superadmin always can; for anyone else, add the permission *Open a shell on the host from the built-in terminal* to a permission set held by one of their groups — only for someone you would trust with your computer.
 - Each user only sees their own shells. Not even the superadmin can join another user's shell.
 - Agents cannot open one: a terminal is for a person signed in from a browser or the app.
-- **Settings → Terminal → Built-in terminal** turns it off for everyone.
+- **Settings → Interface → Terminal → Built-in terminal** turns it off for everyone.
 
 To use it from your phone away from home, reach Timon through a private network such as [Tailscale](https://tailscale.com/), never by publishing its port on the internet. [Remote access to the web interface](../installation/remote-access.md) explains how.
 
 ## Shell and platform
 
-The terminal starts your login shell (`bash`, `zsh`…) on Linux and macOS, and PowerShell on Windows (PowerShell 7 when it is installed, otherwise Windows PowerShell 5.1, where commands chain with `;` rather than `&&`). **Settings → Terminal → Built-in terminal shell** (advanced) starts another program instead.
+The terminal starts your login shell (`bash`, `zsh`…) on Linux and macOS, and PowerShell on Windows (PowerShell 7 when it is installed, otherwise Windows PowerShell 5.1, where commands chain with `;` rather than `&&`). **Settings → Interface → Terminal → Built-in terminal shell** (advanced) starts another program instead.
 
 The older **Host terminal** module is different: it opens your computer's own terminal application, in a window of your desktop, and needs a graphical session.

@@ -1,9 +1,9 @@
 /**
- * 4.1 + 4.3 — jeton daemon et middleware d'auth.
+ * 4.1 + 4.3: daemon token and auth middleware.
  *
- * Aucun bind sur le :3000 de prod : les serveurs témoins écoutent
- * `127.0.0.1:0`. Le child qui vérifie le code 2 a `PORT=0` et un
- * `TIMON_HOME` jetable ; on ne le `kill` que s'il a un pid, jamais `0`.
+ * No bind on the production :3000: the witness servers listen on
+ * `127.0.0.1:0`. The child that checks exit code 2 has `PORT=0` and a
+ * throwaway `TIMON_HOME`; it is only `kill`ed if it has a pid, never `0`.
  */
 import { createTestAccount } from '../../../tests/helpers/accounts.js';
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -59,8 +59,8 @@ async function listenApp(app: express.Express): Promise<{ port: number; close: (
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const addr = server.address() as AddressInfo | null;
-  if (!addr || typeof addr === 'string') throw new Error('adresse d\'écoute inattendue');
-  assert.notEqual(addr.port, 3000, 'le témoin ne doit pas prendre le port de prod');
+  if (!addr || typeof addr === 'string') throw new Error('unexpected listen address');
+  assert.notEqual(addr.port, 3000, 'the witness must not take the production port');
   return {
     port: addr.port,
     close: () => new Promise((resolve, reject) => {
@@ -82,16 +82,17 @@ function appWithAuth(opts: { token: string; required: boolean; hostPolicy?: () =
   return app;
 }
 
-test('fichier absent : jeton 64 hex, mode 0600, sous TIMON_HOME', () => {
+test('missing file: 64-hex token, mode 0600, under TIMON_HOME', () => {
   const token = ensureDaemonToken();
   assert.match(token, /^[0-9a-f]{64}$/);
   assert.equal(readFileSync(DAEMON_TOKEN_FILE, 'utf8').trim(), token);
-  assert.equal(statSync(DAEMON_TOKEN_FILE).mode & 0o777, 0o600);
+  // Windows reports 0o666 for any writable file: owner-only there is an ACL, not mode bits.
+  if (process.platform !== 'win32') assert.equal(statSync(DAEMON_TOKEN_FILE).mode & 0o777, 0o600);
   assert.equal(DAEMON_TOKEN_FILE, join(process.env.TIMON_HOME!, 'daemon-token'));
   assert.ok(ZONES.secrets.includes('daemon-token'));
 });
 
-test('fichier déjà là : le jeton existant est conservé', () => {
+test('file already there: the existing token is kept', () => {
   const dir = mkdtempSync(join(tmpdir(), 'timon-daemon-token-reuse-'));
   const file = join(dir, 'daemon-token');
   writeFileSync(file, 'jeton-impose-par-l-operateur\n', { mode: 0o600 });
@@ -99,7 +100,7 @@ test('fichier déjà là : le jeton existant est conservé', () => {
   assert.equal(readFileSync(file, 'utf8').trim(), 'jeton-impose-par-l-operateur');
 });
 
-test('authIsRequired : auto + 0.0.0.0 = oui ; auto + 127.0.0.1 = non ; required = oui', () => {
+test('authIsRequired: auto + 0.0.0.0 = yes; auto + 127.0.0.1 = no; required = yes', () => {
   const at = (auth: 'auto' | 'required' | 'off', host: string, appHost = '127.0.0.1', behindTlsProxy = false) =>
     authIsRequired({ daemon: { auth, listen: { host }, behindTlsProxy }, app: { listen: { host: appHost } } });
   assert.equal(at('auto', '0.0.0.0'), true);
@@ -115,7 +116,7 @@ test('authIsRequired : auto + 0.0.0.0 = oui ; auto + 127.0.0.1 = non ; required 
   assert.equal(at('auto', '127.0.0.1', 'localhost'), false);
 });
 
-test('WebUI exposée, daemon en loopback : un anonyme est refusé avant même le premier compte', async () => {
+test('WebUI exposed, daemon on loopback: an anonymous caller is refused even before the first account', async () => {
   const cfg = loadConfig(writeConfig({
     daemon: { listen: { host: '127.0.0.1' }, auth: 'auto' },
     app: { listen: { host: '0.0.0.0' } },
@@ -132,7 +133,7 @@ test('WebUI exposée, daemon en loopback : un anonyme est refusé avant même le
   }
 });
 
-test('listen 0.0.0.0 : sans token = 401, avec Bearer = 200, health public', async () => {
+test('listen 0.0.0.0: no token = 401, with Bearer = 200, health public', async () => {
   const cfg = loadConfig(writeConfig({ daemon: { listen: { host: '0.0.0.0' }, auth: 'auto' } }));
   const token = ensureDaemonToken();
   const { port, close } = await listenApp(appWithAuth({ token, required: authIsRequired(cfg) }));
@@ -150,7 +151,7 @@ test('listen 0.0.0.0 : sans token = 401, avec Bearer = 200, health public', asyn
     assert.deepEqual(await withTok.json(), { ok: true });
 
     const viaQuery = await fetch(`${base}/api/stats?token=${encodeURIComponent(token)}`);
-    assert.equal(viaQuery.status, 401, '?token= ne doit pas authentifier hors SSE');
+    assert.equal(viaQuery.status, 401, '?token= must not authenticate outside SSE');
 
     const wrong = await fetch(`${base}/api/stats`, {
       headers: { authorization: 'Bearer deadbeef' },
@@ -168,7 +169,7 @@ test('listen 0.0.0.0 : sans token = 401, avec Bearer = 200, health public', asyn
   }
 });
 
-test('auth auto + 127.0.0.1 : pas de jeton exigé tant que la table users est vide', async () => {
+test('auth auto + 127.0.0.1: no token required while the users table is empty', async () => {
   const cfg = loadConfig(writeConfig({ daemon: { listen: { host: '127.0.0.1' }, auth: 'auto' } }));
   const token = ensureDaemonToken();
   const { port, close } = await listenApp(appWithAuth({ token, required: authIsRequired(cfg) }));
@@ -272,6 +273,11 @@ test('loopback with users: anonymous is 401, daemon-token Bearer still works, he
   }
 });
 
+// `setsid` is a util-linux command: macOS and Windows have none, so the half of
+// these tests that boots a real daemon runs on Linux only. The config checks
+// before it still run everywhere.
+const CAN_BOOT_IN_OWN_SESSION = process.platform === 'linux';
+
 /** Boots a real daemon on a throwaway home and returns its exit code and stderr. */
 async function bootWith(userConfig: unknown): Promise<{ code: number | null; stderr: string }> {
   const home = mkdtempSync(join(tmpdir(), 'timon-auth-off-boot-'));
@@ -301,24 +307,25 @@ async function bootWith(userConfig: unknown): Promise<{ code: number | null; std
   const timer = setTimeout(() => {
     timedOut = true;
     if (typeof pid === 'number' && pid > 0) {
-      try { process.kill(pid, 'SIGTERM'); } catch { /* déjà mort */ }
+      try { process.kill(pid, 'SIGTERM'); } catch { /* already dead */ }
     }
   }, 90_000);
 
   const [code] = await once(child, 'exit') as [number | null, NodeJS.Signals | null];
   clearTimeout(timer);
 
-  assert.equal(timedOut, false, `le boot n'a pas rendu la main : stdout=${stdout} stderr=${stderr}`);
+  assert.equal(timedOut, false, `the boot did not return: stdout=${stdout} stderr=${stderr}`);
   return { code, stderr };
 }
 
-test('auth off + 0.0.0.0 : loadConfig refuse, le daemon sort en code 2', async () => {
+test('auth off + 0.0.0.0: loadConfig refuses, the daemon exits with code 2', async (t) => {
   assert.throws(
     () => loadConfig(writeConfig({ daemon: { listen: { host: '0.0.0.0' }, auth: 'off' } })),
     (e: unknown) => e instanceof ConfigError
       && /auth disabled on a non-loopback interface/.test((e as Error).message),
   );
 
+  if (!CAN_BOOT_IN_OWN_SESSION) { t.diagnostic('daemon boot skipped: no setsid on this system'); return; }
   const { code, stderr } = await bootWith({ daemon: { listen: { host: '0.0.0.0' }, auth: 'off' } });
   assert.equal(code, 2, `code=${code} stderr=${stderr}`);
   assert.match(stderr, /auth disabled on a non-loopback interface/);
@@ -326,7 +333,7 @@ test('auth off + 0.0.0.0 : loadConfig refuse, le daemon sort en code 2', async (
 
 // TODO #528: a loopback daemon behind an exposed WebUI or a TLS proxy is
 // reached on behalf of remote visitors; `off` would hand them the whole API.
-test('auth off + WebUI exposée ou proxy TLS : loadConfig refuse, le daemon sort en code 2', async () => {
+test('auth off + exposed WebUI or TLS proxy: loadConfig refuses, the daemon exits with code 2', async (t) => {
   for (const appHost of ['0.0.0.0', '10.0.0.5', '::']) {
     assert.throws(
       () => loadConfig(writeConfig({
@@ -348,6 +355,7 @@ test('auth off + WebUI exposée ou proxy TLS : loadConfig refuse, le daemon sort
     assert.equal(ok.daemon.auth, 'off');
   }
 
+  if (!CAN_BOOT_IN_OWN_SESSION) { t.diagnostic('daemon boot skipped: no setsid on this system'); return; }
   const { code, stderr } = await bootWith({
     daemon: { listen: { host: '127.0.0.1' }, auth: 'off' },
     app: { listen: { host: '0.0.0.0' } },
@@ -356,7 +364,7 @@ test('auth off + WebUI exposée ou proxy TLS : loadConfig refuse, le daemon sort
   assert.match(stderr, /web interface listens beyond the loopback/);
 });
 
-test('auth off forcé en mémoire (sans loadConfig) + WebUI exposée : un anonyme reste refusé', async () => {
+test('auth off forced in memory (without loadConfig) + exposed WebUI: an anonymous caller stays refused', async () => {
   const off = (appHost: string, behindTlsProxy = false) => authIsRequired({
     daemon: { auth: 'off', listen: { host: '127.0.0.1' }, behindTlsProxy },
     app: { listen: { host: appHost } },

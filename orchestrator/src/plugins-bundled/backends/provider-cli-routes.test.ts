@@ -69,8 +69,8 @@ function sessionCookie(res: Response): string | undefined {
   return undefined;
 }
 
-async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; bearer?: string } = {}) {
-  const headers: Record<string, string> = {};
+async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; bearer?: string; headers?: Record<string, string> } = {}) {
+  const headers: Record<string, string> = { ...opts.headers };
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
   if (opts.cookie) headers.cookie = `${SESSION_COOKIE}=${encodeURIComponent(opts.cookie)}`;
   if (opts.bearer) headers.authorization = `Bearer ${opts.bearer}`;
@@ -109,11 +109,53 @@ test('anonymous: 401 on every route, and nothing runs', async () => {
 
 test('daemon token, mission token, non-superadmin session: 403, nothing runs', async () => {
   for (const [method, path] of ROUTES) {
-    assert.equal((await call(method, path, { bearer: TOKEN })).status, 403, `daemon token ${method} ${path}`);
+    // The operator's CLI may read the list (TODO #1268); every other route stays refused to it.
+    if (!(method === 'GET' && path === '/api/host/provider-clis')) {
+      assert.equal((await call(method, path, { bearer: TOKEN })).status, 403, `daemon token ${method} ${path}`);
+    }
     assert.equal((await call(method, path, { bearer: missionToken })).status, 403, `mission token ${method} ${path}`);
     assert.equal((await call(method, path, { cookie: adaCookie })).status, 403, `session ${method} ${path}`);
   }
   assert.deepEqual(ran, []);
+});
+
+test('the operator CLI reads the list with the daemon token, and only reads it', async () => {
+  const res = await call('GET', '/api/host/provider-clis', { bearer: TOKEN });
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray((res.json as { backends?: unknown }).backends));
+  // Writes stay a signed-in person's gesture, the daemon token included.
+  for (const [method, path] of [
+    ['POST', '/api/host/provider-clis'],
+    ['PUT', '/api/host/provider-clis'],
+    ['DELETE', '/api/host/provider-clis'],
+    ['POST', '/api/host/provider-clis/check'],
+    ['POST', '/api/host/provider-clis/grok/install'],
+  ] as const) {
+    const { status } = await call(method, path, { bearer: TOKEN });
+    assert.ok(status >= 400, `daemon token ${method} ${path}: ${status}`);
+  }
+  assert.equal((await call('POST', '/api/host/provider-clis/check', { bearer: TOKEN })).status, 403);
+  assert.equal((await call('POST', '/api/host/provider-clis/grok/install', { bearer: TOKEN })).status, 403);
+  assert.deepEqual(ran, []);
+});
+
+test('the daemon token read is refused to a browser and to a mission', async () => {
+  const path = '/api/host/provider-clis';
+  // A page that got hold of the token: its fetch metadata gives it away.
+  for (const headers of [
+    { 'sec-fetch-site': 'same-origin' },
+    { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'empty' },
+    { 'sec-fetch-dest': 'document' },
+    { origin: 'http://localhost:3000' },
+  ]) {
+    assert.equal((await call('GET', path, { bearer: TOKEN, headers })).status, 403, JSON.stringify(headers));
+  }
+  // The CLI inside an agent's mission is not the operator.
+  assert.equal((await call('GET', path, { bearer: TOKEN, headers: { 'X-TIMON-Mission': 'mission-provider-clis' } })).status, 403);
+  // What the Next proxy relays for a browser with no session cookie: no credential at all.
+  assert.equal((await call('GET', path, { headers: { 'user-agent': 'Mozilla/5.0' } })).status, 401);
+  // A signed-in superadmin's browser still reads it.
+  assert.equal((await call('GET', path, { cookie: adminCookie, headers: { 'sec-fetch-site': 'same-origin' } })).status, 200);
 });
 
 test('the path names a CLI from the closed list, never a command', async () => {
@@ -146,7 +188,7 @@ test('the list: every card, with an installer or the vendor\'s page', async () =
   const res = await call('GET', '/api/host/provider-clis', { cookie: adminCookie });
   assert.equal(res.status, 200);
   const body = res.json as { backends: Array<{ name: string; installable: boolean; installDocs: string | null; seedsMainAgent: boolean }>; updateCheck: boolean };
-  assert.deepEqual(body.backends.map((b) => b.name), ['claude', 'codex', 'grok', 'copilot', 'opencode', 'hermes-acp', 'pi', 'agy']);
+  assert.deepEqual(body.backends.map((b) => b.name), ['claude', 'codex', 'grok', 'copilot', 'opencode', 'hermes-acp', 'qwen', 'pi', 'agy']);
   assert.equal(body.updateCheck, false);
   for (const card of body.backends) assert.ok(card.installable || card.installDocs, `${card.name} offers neither an installer nor a page`);
   assert.equal(body.backends.find((b) => b.name === 'opencode')?.seedsMainAgent, false);

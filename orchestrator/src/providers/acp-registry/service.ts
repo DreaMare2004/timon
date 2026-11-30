@@ -25,7 +25,7 @@
  * have. The previous version folder is kept one generation.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 import { readAuthMethods, type AcpAuthMethodInfo } from '../../backends/acp/auth.js';
 import { acpTransportOver } from '../../backends/acp/conversation-transport.js';
@@ -40,6 +40,7 @@ import {
   ArchiveError, extractTarGz, extractZip, installRaw, type ExtractLimits, DEFAULT_EXTRACT_LIMITS,
 } from './archive.js';
 import { DownloadError, downloadVerified, type Fetcher } from './download.js';
+import { fetchIcon, readIcon, writeIcon } from './icon.js';
 import {
   archiveKind, parseRegistry, REGISTRY_URL, supportOf, type AgentSupport, type ParsedRegistry, type RegistryAgent,
 } from './schema.js';
@@ -103,8 +104,8 @@ export type ServiceOptions = {
   now?: () => number;
   limits?: ExtractLimits;
   maxDownloadBytes?: number;
-  /** Tests stand in for the profile registry. */
-  register?: (agent: InstalledAgent, command: string) => () => void;
+  /** Tests stand in for the profile registry. `icon` is the checked SVG logo, or null. */
+  register?: (agent: InstalledAgent, command: string, icon: string | null) => () => void;
   /** Tests stand in for the agent: what its `initialize` answers as `authMethods`. */
   inspect?: (agent: InstalledAgent, command: string) => Promise<unknown>;
 };
@@ -137,7 +138,7 @@ export function dialectIdOf(agentId: string): string {
  * left unregistered with a warning. It was only a warning when every agent shared
  * the product's dialect, which nothing could contradict.
  */
-function defaultRegister(agent: InstalledAgent, command: string): () => void {
+function defaultRegister(agent: InstalledAgent, command: string, icon: string | null): () => void {
   const profileId = profileIdOf(agent.id);
   const dialectId = dialectIdOf(agent.id);
   const profile: BackendProfile = {
@@ -177,6 +178,8 @@ function defaultRegister(agent: InstalledAgent, command: string): () => void {
     // so Timon never starts one by itself. The sentence says which step to take, never a billed one.
     signIn: registrySignIn(agent.name, command, agent.authMethods ?? null),
     modelProbe: 'session-new',
+    // The registry logo, already checked (`icon.ts`): the catalogue serves it as a data URL, the browser fetches nothing.
+    ...(icon ? { declares: { brand: { svg: icon } } } : {}),
   });
   let offProvider: () => void;
   try {
@@ -214,11 +217,13 @@ export class AcpRegistryService {
   private readonly now: () => number;
   private readonly limits: ExtractLimits;
   private readonly maxDownload: number;
-  private readonly register: (agent: InstalledAgent, command: string) => () => void;
+  private readonly register: (agent: InstalledAgent, command: string, icon: string | null) => () => void;
   private readonly inspect: (agent: InstalledAgent, command: string) => Promise<unknown>;
   private readonly live = new Map<string, () => void>();
   private readonly health = new Map<string, InstallState>();
   private cache: { at: number; registry: ParsedRegistry } | null = null;
+  /** Agents whose missing logo was already asked for in this run: a refused one is not downloaded at every read. */
+  private readonly iconAsked = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(opts: ServiceOptions) {
@@ -253,6 +258,8 @@ export class AcpRegistryService {
       if (text.length > REGISTRY_MAX_BYTES) throw new Error('registry document too large');
       const registry = parseRegistry(JSON.parse(text));
       this.cache = { at: this.now(), registry };
+      // Not awaited: a logo is decoration, the list must not wait for it.
+      void this.backfillIcons(registry);
       return { registry, stale: false };
     } catch (err) {
       // A registry that cannot be reached must not take the installed agents with it.
@@ -348,6 +355,25 @@ export class AcpRegistryService {
       throw new AcpRegistryError('already-installed', `${agent.name} ${agent.version} is already installed and intact`, 409);
     }
 
+    try {
+      return await this.fetchAndCommit(agent, support, state);
+    } catch (err) {
+      // The route answers a refusal without logging it: this line is the only trace support can read afterwards.
+      // 4xx refusals are the expected answers to a request, not a failure to investigate.
+      if (err instanceof AcpRegistryError && err.status >= 500) {
+        // One line, whatever the registry's text holds (an agent name may carry a line break).
+        const reason = err.message.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ');
+        console.warn(`[acp-registry] install ${agent.id}@${agent.version} failed (${err.code}): ${reason}`);
+      }
+      throw err;
+    }
+  }
+
+  /** The download, the checks and the swap of one accepted install; `state` is what was recorded before it. */
+  private async fetchAndCommit(
+    agent: RegistryAgent, support: Extract<AgentSupport, { supported: true }>, state: Record<string, InstalledAgent>,
+  ): Promise<AgentView> {
+    const current = state[agent.id];
     mkdirSync(this.paths.tmp, { recursive: true, mode: 0o700 });
     const work = join(this.paths.tmp, randomBytes(8).toString('hex'));
     const final = this.paths.versionDir(agent.id, agent.version);
@@ -413,21 +439,78 @@ export class AcpRegistryService {
       // that does not answer is still installed, and the settings screen can ask again.
       const methods = await this.readMethods(next, program).catch(() => null);
       if (methods) next.authMethods = methods;
+      // The logo: decoration, so a failure only costs the logo, never the install. What the registry says now wins: a
+      // valid icon replaces the kept one; an unsafe or invalid one, or no icon at all (an off-host one is dropped by the
+      // schema), deletes it, so an agent never keeps wearing a logo its registry entry no longer vouches for. Only an
+      // UNREACHABLE icon keeps the one already kept: it was checked when kept, and is checked again on read.
+      const icon = await fetchIcon(agent.icon, work, this.fetchFn);
+      if (icon.kind === 'refused' || icon.kind === 'unreachable') console.warn(`[acp-registry] ${agent.id}: logo not kept: ${icon.reason}`);
+      const iconFile = this.paths.iconFile(agent.id);
+      const iconSvg = icon.kind === 'svg' ? icon.svg : icon.kind === 'unreachable' ? readIcon(iconFile) : null;
       try {
-        this.swapIn(next, program);
+        this.commit(state, next, program, iconSvg);
       } catch (err) {
         // Nothing points at the new folder: do not leave it behind.
         if (current?.version !== agent.version) rmSync(final, { recursive: true, force: true });
         throw err;
       }
       this.health.set(agent.id, 'ok');
-      writeState(this.paths, { ...state, [agent.id]: next });
+      try {
+        if (icon.kind === 'svg') writeIcon(iconFile, icon.svg);
+        else if (icon.kind !== 'unreachable') rmSync(iconFile, { force: true });
+      } catch {
+        // The agent is live already: a logo that cannot be kept on disk only costs the logo at the next restore.
+        console.warn(`[acp-registry] ${agent.id}: logo could not be kept on disk`);
+      }
       this.prune(next);
       return this.view(agent, next);
     } finally {
       rmSync(work, { recursive: true, force: true });
       rmSync(partial, { recursive: true, force: true });
     }
+  }
+
+  /**
+   * The logo of an agent installed without one, typically before the daemon carried registry logos: the install is
+   * the only other moment a logo is downloaded, so such an agent would wear the initial badge until its next update.
+   * Only fills a gap: a kept logo, even one that no longer passes its check, is the install's and update's to judge.
+   * Never throws.
+   */
+  backfillIcons(registry: ParsedRegistry): Promise<void> {
+    return this.serial(async () => {
+      for (const entry of Object.values(readState(this.paths))) {
+        if (this.iconAsked.has(entry.id) || this.health.get(entry.id) !== 'ok' || !this.live.has(entry.id)) continue;
+        const iconFile = this.paths.iconFile(entry.id);
+        if (existsSync(iconFile)) continue;
+        const url = registry.agents.find((agent) => agent.id === entry.id)?.icon;
+        if (!url) continue;
+        const work = join(this.paths.tmp, randomBytes(8).toString('hex'));
+        try {
+          mkdirSync(work, { recursive: true, mode: 0o700 });
+          const icon = await fetchIcon(url, work, this.fetchFn);
+          // An unreachable logo is asked again at the next read of the registry; a refused one waits for a restart.
+          if (icon.kind !== 'unreachable') this.iconAsked.add(entry.id);
+          if (icon.kind !== 'svg') {
+            if (icon.kind !== 'none') console.warn(`[acp-registry] ${entry.id}: logo not kept: ${icon.reason}`);
+            continue;
+          }
+          const program = join(this.paths.versionDir(entry.id, entry.version), ...entry.cmd.split('/'));
+          try {
+            this.swapIn(entry, program, icon.svg);
+          } catch (err) {
+            // `swapIn` unregistered the agent before failing: it goes back live as it was, without the logo.
+            this.swapIn(entry, program, null);
+            throw err;
+          }
+          writeIcon(iconFile, icon.svg);
+        } catch (err) {
+          this.iconAsked.add(entry.id);
+          console.warn(`[acp-registry] ${entry.id}: logo could not be added: ${(err as Error).message}`);
+        } finally {
+          rmSync(work, { recursive: true, force: true });
+        }
+      }
+    }).catch(() => undefined);
   }
 
   /* ── sign-in ───────────────────────────────────────────────────────────── */
@@ -459,8 +542,7 @@ export class AcpRegistryService {
       }
       if (JSON.stringify(methods) !== JSON.stringify(agent.authMethods ?? null)) {
         const next: InstalledAgent = { ...agent, authMethods: methods };
-        this.swapIn(next, program);
-        writeState(this.paths, { ...state, [agent.id]: next });
+        this.commit(state, next, program);
       }
       return { methods: authMethodViews(methods, program) };
     });
@@ -474,21 +556,53 @@ export class AcpRegistryService {
     }
     const root = resolve(dir);
     const absolute = resolve(root, ...parts);
-    if (!absolute.startsWith(root + sep) || !existsSync(absolute) || !statSync(absolute).isFile()) {
-      throw new AcpRegistryError('command-missing', 'the program named by the registry is not in the archive', 502);
+    // The archive may hold links (a macOS framework): what counts is the file the system really reaches, which must
+    // be a regular file inside the folder, since it is made executable and launched.
+    const missing = () => new AcpRegistryError('command-missing', 'the program named by the registry is not in the archive', 502);
+    if (!absolute.startsWith(root + sep)) throw missing();
+    let real: string;
+    let realRoot: string;
+    try {
+      real = realpathSync(absolute);
+      realRoot = realpathSync(root);
+    } catch {
+      throw missing();
     }
+    if (!real.startsWith(realRoot + sep) || !lstatSync(real).isFile()) throw missing();
     return { absolute, relative: parts.join('/') };
   }
 
-  /** Replaces the live registration atomically: the backend never disappears. */
-  private swapIn(agent: InstalledAgent, command: string): void {
+  /**
+   * Replaces the live registration atomically: the backend never disappears. The logo defaults to the one kept on
+   * disk, read with no network call (restore, a sign-in change).
+   */
+  private swapIn(agent: InstalledAgent, command: string, icon: string | null = readIcon(this.paths.iconFile(agent.id))): void {
     const end = beginProviderSwap(ACP_REGISTRY_OWNER);
     try {
       this.live.get(agent.id)?.();
       this.live.delete(agent.id);
-      this.live.set(agent.id, this.register(agent, command));
+      this.live.set(agent.id, this.register(agent, command, icon));
     } finally {
       end();
+    }
+  }
+
+  /**
+   * Records the agent, then makes it live. The record comes first: an agent registered but never written down would
+   * run until the next restart and then vanish, with a catalogue that disagrees with what missions can use. When the
+   * registration fails after the write, the previous record is put back.
+   */
+  private commit(state: Record<string, InstalledAgent>, agent: InstalledAgent, command: string, icon?: string | null): void {
+    writeState(this.paths, { ...state, [agent.id]: agent });
+    try {
+      this.swapIn(agent, command, icon);
+    } catch (err) {
+      try {
+        writeState(this.paths, state);
+      } catch {
+        console.warn(`[acp-registry] ${agent.id}: the previous record could not be put back`);
+      }
+      throw err;
     }
   }
 
@@ -514,6 +628,7 @@ export class AcpRegistryService {
       this.health.delete(agentId);
       const { [agentId]: _gone, ...rest } = state;
       writeState(this.paths, rest);
+      rmSync(this.paths.iconFile(agentId), { force: true });
       try { rmSync(join(this.paths.agents, agentId), { recursive: true, force: true }); } catch { /* in use on Windows: the state no longer lists it */ }
     });
   }

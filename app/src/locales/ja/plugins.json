@@ -11,7 +11,8 @@
       "behavior": "バックエンド",
       "provider": "プロバイダー",
       "dictation": "音声入力",
-      "bundle": "バンドル"
+      "bundle": "バンドル",
+      "team": "チーム"
     },
     "tier": {
       "core": "コア",
@@ -306,6 +307,7 @@
         "broker": "名前で付与されたものに限り、キーを見ることなく保管庫の ID で API を呼び出します。",
         "brokerNoHttp": "http:outbound を宣言していないため、ブローカー経由の API 呼び出しは拒否されます。",
         "network": "ネットワークアクセスは、timon.config.json ですべてのプラグイン (pluginPolicy.http.allow) またはこのプラグインだけ (pluginPolicy.http.byPlugin) に開放したホストと、承認済みの接続のアドレスに限られます。",
+        "publicImages": "timon.config.json に登録しなくても、任意の公開ホストから画像を取得できます。返されるのは検証済みの画像だけで、ローカルネットワークやこのマシンからは取得しません。pluginPolicy.publicImages で無効にできます。",
         "secretsLead": "指定されているシークレット。チェックしたシークレットはこのプラグインだけに付与されます。チェックを外しても付与は取り消されません (取り消しは「シークレット」から)。",
         "hostsLead": "接続するホスト。チェックしたホストはこのプラグインだけに開放されます。",
         "hostOwn": "すでにこのプラグインに開放されています。チェックを外すと閉じます: ホストはここでチェックしたものに置き換えられます。",
@@ -349,7 +351,8 @@
         "compression": "この .zip は Timon が読めない圧縮方式を使っています。標準の圧縮でプラグインを zip し直してください。",
         "not-a-plugin": "Timon のプラグインではありません: `timon` マニフェストを含む package.json がありません。",
         "invalid-path": "このパスは使用できません。",
-        "forbidden-path": "このフォルダーからはプラグインをインストールできません。",
+        "forbidden-path": "Timon の内部ファイル（~/.timon フォルダー）の中からはプラグインをインストールできません。プラグインのフォルダーを別の場所（たとえば「書類」）に移動してから、もう一度選択してください。~/.timon/plugins の直下に置いたプラグインのフォルダーも使えます。",
+        "forbidden-path-folder": "拒否されたフォルダー: {path}",
         "not-found": "そこには何も見つかりませんでした。",
         "expired": "このプレビューは期限切れです。もう一度プラグインを選んでください。",
         "tampered": "パッケージは署名後に改変されています。インストールできません。",
@@ -357,6 +360,7 @@
         "npm-missing": "Timon を実行しているマシンで npm を利用できません。Node.js をインストールしてから、もう一度お試しください。",
         "install-failed": "インストールに失敗しました。詳細は Timon のログにあります。",
         "name-taken": "プラグインフォルダーで、別のパッケージがすでにこの名前を使っています。",
+        "already-installed": "このバージョンのプラグインはすでにインストールされています。再インストールするには、先に削除してください。",
         "generic": "デーモンが拒否しました (HTTP {status})。",
         "unreadable": "Timon にはこの場所を読み取る権限がありません。macOS では、システム設定 › プライバシーとセキュリティ で許可するか、プラグインを別の場所に移動してください。",
         "mismatch": "このプラグインが要求するもの (プログラム、シークレット、ホスト) が、表示後に変わりました。",
@@ -369,6 +373,46 @@
       "pickArchiveRemote": "接続中のマシンでプラグインのアーカイブを選択…",
       "uploadArchive": "このコンピューターからアーカイブを送信…",
       "hintRemote": "このウィンドウが接続しているマシン上のプラグインのフォルダーまたはその .tgz / .zip アーカイブ、またはこのコンピューターから送信するアーカイブ。インストール前に詳細が表示されます。"
+    },
+    "team": {
+      "unsigned": "未署名",
+      "unsignedNote": "このパックは署名されていません。作成者は検証されていません。コードは含まれていません。インストールする前にエージェントのテキストを読んでください。",
+      "section": "チーム · {count, plural, other {エージェント #}}",
+      "nothingYet": "次のステップまで何も作成されません",
+      "skills": "{count, plural, other {スキル #}}",
+      "mcpServers": "{count, plural, other {MCP サーバー #}}",
+      "routines": "{count, plural, other {ルーティン #}}",
+      "off": "オフ",
+      "toProvide": "用意するもの",
+      "toProvideHint": "インストール後、保管庫で",
+      "startsWith": "初期状態",
+      "startsWithValue": "MCP サーバーとルーティンはオフ、既定の権限モード、バックエンドの指定なし、追加フォルダーなし",
+      "installations": "インストール · {count}",
+      "installAnother": "別のプロジェクトにインストール",
+      "installFirst": "プロジェクトにインストール",
+      "notSetUp": "まだどのプロジェクトにも設定されていません。",
+      "installationLine": "{count, plural, other {エージェント #}} · {date}",
+      "show": "表示",
+      "remove": "削除…",
+      "removeTitle": "{project} から {name} を削除しますか?",
+      "removeBody": "インストールが削除されます。作成されたエージェントは、記憶と会話とともに残ります。",
+      "removeAgents": "このパックが作成した{count, plural, other {エージェント # 体}}も削除する",
+      "removeAgentsHint": "{names} はエージェントのゴミ箱に移動し、そこから復元できます。",
+      "removeConfirm": "削除",
+      "removed": "{project} から {name} を削除しました",
+      "removeFailed": "インストールを削除できませんでした: {reason}",
+      "trashFailed": "{count, plural, other {エージェント # 体}}をゴミ箱に移動できませんでした: {names}",
+      "members": "チーム",
+      "insertsNone": "なし: チームパックはエージェントを作成するだけです",
+      "cardLine": "{names} · {count, plural, =0 {未設定} other {プロジェクト #}}",
+      "from": "{name} {version} から",
+      "fromDetail": "作成者: {name} · {date} にインストール",
+      "more": "ほか {count} 件",
+      "pickTitle": "インストール済みのチーム",
+      "pickDescription": "有効なチームパックを選んでください。アシスタントの最後のステップまで何もインストールされません。",
+      "pickEmpty": "有効なチームパックはありません。",
+      "pickBrowse": "プラグインで探す",
+      "pickLine": "{count, plural, other {# エージェント}} · {installed, plural, =0 {未設定} other {# プロジェクト}}"
     }
   },
   "providersSettings": {
@@ -382,7 +426,7 @@
       "osCredentialAccount": "システムの認証情報ストア (macOS キーチェーン) の項目「{service}」({account}) を読み取ります。読み取り専用です。"
     },
     "install": {
-      "allow": "上に記載されたプログラムの実行を Timon に許可します。",
+      "allow": "上に記載された{count, plural, other {プログラム}}の実行を Timon に許可します。",
       "allowHint": "許可しない場合、プロバイダーはインストールされますが、{settingsPath} で承認するまで無効のままです。"
     },
     "plugins": {
@@ -430,6 +474,7 @@
       "archive": "アーカイブは安全でないとして拒否されました。",
       "command-missing": "レジストリが指定するプログラムがアーカイブにありません。",
       "definition-refused": "Timon はこのエージェントを拒否しました: 説明内容に矛盾があります。",
+      "withReason": "{sentence}（{reason}）",
       "authorize-failed": "プログラムを承認できませんでした。詳細は Timon のログにあります。",
       "failed": "操作に失敗しました。詳細は Timon のログにあります。"
     }
@@ -437,7 +482,7 @@
   "binariesSettings": {
     "brokenPin": "固定したパスは実行できません: {path}",
     "pathLabel": "{name} バイナリのパス",
-    "placeholder": "フルパス (例: /usr/local/bin/claude または C:\\Users\\you\\AppData\\Roaming\\npm\\claude.cmd)",
+    "placeholder": "フルパス (例: {example})",
     "browse": "参照…",
     "save": "パスを保存",
     "clear": "固定を解除",
@@ -450,8 +495,13 @@
       "path_missing": "このパスには何もありません。",
       "path_not_file": "これはフォルダーです。プログラムのファイル自体を選んでください。",
       "path_not_executable": "このファイルは実行可能ではないため、実行できません。",
+      "wrong_program": "このファイルは {name} CLI ではありません。",
+      "no_answer": "このプログラムは `--version` に応答しませんでした。失敗したか、時間がかかりすぎたか、出力が多すぎました。",
+      "unsupported_program": "Windows では、プログラムの .exe か、npm がインストールした .cmd ファイルを選んでください。",
       "no_config": "先にセットアップを完了してください。",
       "config_unreadable": "timon.config.json を読み取れません。修正または復元してから、再確認してください。",
+      "pin_write_failed": "timon.config.json を書き込めませんでした。Timon がそのフォルダーに書き込めることを確認してから、もう一度お試しください。",
+      "probe_setup_failed": "このファイルを確認できませんでした。確認用のフォルダーを準備できませんでした。もう一度お試しください。",
       "invalid_body": "このパスは保存できません。",
       "browse": "ファイルの選択画面を開けませんでした。",
       "generic": "変更に失敗しました (エラー {status})。"

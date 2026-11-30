@@ -89,6 +89,8 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__widgets_get',
   'mcp__timon__widgets_propose',
   'mcp__timon__widgets_preset_save',
+  // Same for computer use: the proposal is a card, and only a person's click widens an agent's access.
+  'mcp__timon__computer_use_propose',
   'mcp__timon__islands_get',
   'mcp__timon__islands_propose',
   'mcp__timon__islands_preset_save',
@@ -103,6 +105,7 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__setup_request_avatar',
   'mcp__timon__setup_set_soul',
   'mcp__timon__setup_recruit_team',
+  'mcp__timon__setup_create_tim',
   'mcp__timon__setup_finish',
   // The onboarding profile the setup conversation reads, and records when the
   // screens did not: one value of the launching account, nothing runs.

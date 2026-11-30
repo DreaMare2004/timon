@@ -29,12 +29,6 @@
     "restartContainers": "コンテナを再起動",
     "stopContainers": "コンテナを停止",
     "openUrl": "{url} を開く",
-    "projectBrowser": "プロジェクトのブラウザー",
-    "browserRunning": "実行中 · CDP{port}",
-    "browserStopped": "停止中 — エージェントは使用できません",
-    "startProjectBrowser": "プロジェクトのブラウザーを起動 (永続プロファイル)",
-    "stopBrowser": "ブラウザーを停止 (プロファイルとセッションは保持されます)",
-    "openBrowserDesktop": "ブラウザーのデスクトップを開く — {url}",
     "gitPublication": "Git の公開",
     "notGitRepository": "Git リポジトリではありません",
     "unpublishedLocalOnly": "未公開 — ローカルディスクのみ",
@@ -48,7 +42,6 @@
     "gitPush": "git push — {count} コミット",
     "push": "{count} 件をプッシュ",
     "gitFetch": "git fetch",
-    "addAgent": "エージェントを追加",
     "filterProject": "プロジェクトを絞り込む…",
     "hideHiddenProjects": "除外したプロジェクトを再び隠す",
     "showHiddenProjects": "非表示のプロジェクトを表示",
@@ -61,10 +54,6 @@
     "newProject": "新しいプロジェクト",
     "newAgent": "新しいエージェント",
     "askAgent": "{name} に質問",
-    "notifications": "通知",
-    "timonAgentsAccess": "{brand} エージェントへのアクセス",
-    "openOrchestrator": "{name} オーケストレーターを開く",
-    "openHealthAgent": "ヘルスエージェントを開く",
     "mainAgentFallback": "メインエージェント"
   }
 }

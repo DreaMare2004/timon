@@ -34,8 +34,10 @@ import type { PluginCardData } from '@/components/plugin-card';
 import { t } from '@/lib/i18n';
 import { declarationLines, readDictationDecl } from '@/lib/dictation/destination';
 import { activationErrorMessage } from '@/lib/license';
+import { parseApiError } from '@/lib/api-error';
+import { compareText } from '@/lib/intl';
 import { moduleOffCause } from '@/lib/module-off-reason';
-import { PRODUCT_THEME_PLUGIN } from '@/lib/plugin-host/loader';
+import { PRODUCT_LAYOUT_PLUGIN, PRODUCT_THEME_PLUGIN } from '@/lib/plugin-host/loader';
 
 export type PluginPublic = {
   id: string;
@@ -182,9 +184,10 @@ export function toCardData(plugin: PluginPublic): PluginCardData {
     enabled: unlicensed ? false : bundled ? bundledEnabled(plugin, active) : (refused ? false : plugin.state !== 'disabled'),
     // A missing host capability explains why a bundled module is not running,
     // but the wish stays the user's to write. Only `core` — and the product
-    // theme, which is the floor under every palette — take the switch away;
+    // theme and layout, the floor under every palette and every screen — take
+    // the switch away;
     // a licence that does not include the module is a refusal (below).
-    locked: bundled && (plugin.tier === 'core' || plugin.id === PRODUCT_THEME_PLUGIN),
+    locked: bundled && (plugin.tier === 'core' || isInterfaceFloor(plugin.id)),
     note: bundled && !unlicensed ? bundledNote(plugin, active) : null,
     blockedReason: unlicensed ? t('pluginsPage.notInLicence') : !bundled && refused ? (plugin.error ?? plugin.reason) : null,
   };
@@ -205,8 +208,18 @@ function bundledEnabled(plugin: PluginPublic, active: boolean): boolean {
   // A `core` module ignores the config wish (`planEntries` does too), so a
   // hand-written `false` in the file must not show its switch off while the
   // module is in fact running. The API refuses to write it; a text editor does not.
-  if (plugin.tier === 'core') return active;
+  // The interface floor follows the same rule since `planEntries` ignores its `false` too.
+  if (plugin.tier === 'core' || isInterfaceFloor(plugin.id)) return active;
   return plugin.wanted === 'auto' || plugin.wanted === null ? active : plugin.wanted;
+}
+
+/**
+ * The product theme and layout: not `core`, but switching either off leaves
+ * the browser without a palette or without any screen, this gallery included.
+ * Mirror of `INTERFACE_FLOOR_MODULES` in `orchestrator/src/kernel/registry.ts`.
+ */
+function isInterfaceFloor(id: string): boolean {
+  return id === PRODUCT_THEME_PLUGIN || id === PRODUCT_LAYOUT_PLUGIN;
 }
 
 
@@ -221,6 +234,7 @@ function bundledEnabled(plugin: PluginPublic, active: boolean): boolean {
 function bundledNote(plugin: PluginPublic, active: boolean): string | null {
   if (plugin.tier === 'core') return t('pluginsPage.coreLocked');
   if (plugin.id === PRODUCT_THEME_PLUGIN) return t('pluginsPage.themeLocked');
+  if (plugin.id === PRODUCT_LAYOUT_PLUGIN) return t('pluginsPage.layoutLocked');
   if (!active && plugin.wanted !== false && plugin.reason) return plugin.reason;
   if (active && plugin.warning) return plugin.warning;
   return null;
@@ -237,10 +251,10 @@ function bundledNote(plugin: PluginPublic, active: boolean): string | null {
  * verbatim rather than replaced by a generic one.
  */
 export function toggleFailureMessage(status: number, body: unknown): string {
-  const detail = typeof body === 'object' && body !== null && typeof (body as { error?: unknown }).error === 'string'
-    ? (body as { error: string }).error.trim()
-    : '';
-  if (detail) return activationErrorMessage({ error: detail }, t);
+  const parsed = parseApiError(body);
+  if (parsed?.message) {
+    return activationErrorMessage({ error: parsed.message, ...(parsed.code ? { code: parsed.code, params: parsed.params } : {}) }, t);
+  }
   if (status === 401) return t('pluginsPage.toggleUnauthenticated');
   if (status === 403) return t('pluginsPage.toggleForbidden');
   if (status === 404) return t('pluginsPage.toggleUnknown');
@@ -258,7 +272,7 @@ export function groupBySource(plugins: PluginPublic[]): { bundled: PluginPublic[
 /** Plugged in first, then refused, then unplugged; alphabetical within a group. */
 export function sortForGallery(plugins: PluginPublic[]): PluginPublic[] {
   const rank = (p: PluginPublic): number => (p.state === 'active' ? 0 : p.state === 'disabled' ? 2 : 1);
-  return [...plugins].sort((a, b) => rank(a) - rank(b) || (a.label ?? a.id).localeCompare(b.label ?? b.id));
+  return [...plugins].sort((a, b) => rank(a) - rank(b) || compareText(a.label ?? a.id, b.label ?? b.id));
 }
 
 /**
@@ -281,7 +295,7 @@ export const GALLERY_PROVENANCES: readonly PluginProvenance[] = ['timon', 'marke
 
 /** Kind chips, same order as `PLUGIN_KINDS`. `behavior` displays as Backend. */
 export const GALLERY_TYPES = [
-  'widget', 'page', 'island', 'overlay', 'theme', 'composer', 'layout', 'behavior', 'provider', 'dictation', 'bundle',
+  'widget', 'page', 'island', 'overlay', 'theme', 'composer', 'layout', 'behavior', 'provider', 'dictation', 'bundle', 'team',
 ] as const;
 export type GalleryType = (typeof GALLERY_TYPES)[number];
 

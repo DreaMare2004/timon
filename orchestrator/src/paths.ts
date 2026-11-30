@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { join, resolve as resolvePath, sep } from 'node:path';
+import { basename, dirname, join, resolve as resolvePath, sep } from 'node:path';
 
 /**
  * Guard: under the test runner, `TIMON_HOME` is MANDATORY, and it is
@@ -67,9 +67,15 @@ export const INTEGRATIONS_DB_PATH = join(TIMON_HOME, 'integrations.db');
  *  plugin that serves the accounts to read once (`users/legacy-account-tables.ts`).
  *  `config` zone: an export carries it to an install that has not run the plugin yet. */
 export const LEGACY_ACCOUNT_TABLES_FILE = join(TIMON_HOME, 'legacy-account-tables.json');
-/** Fallback `cwd` of the agents onboarding seeds when the config names no
- *  `workspacesRoot`: inside the Timon home, never the user's home itself. */
+/** The Timon home's folder of working folders, used when the config names no
+ *  `workspacesRoot`: inside the Timon home, never the user's home itself. An
+ *  agent works in a folder INSIDE it (`ONBOARDING_WORKSPACE_DIR`, the demo
+ *  project's): the fence never hands a mission this folder, which lists the
+ *  others, but to an agent configured in it before 0.1.9. */
 export const WORKSPACE_DIR = join(TIMON_HOME, 'workspace');
+/** Fallback `cwd` of the main agent and the team onboarding seeds: one folder
+ *  they share, named apart from the agents so a rename leaves it right. */
+export const ONBOARDING_WORKSPACE_DIR = join(WORKSPACE_DIR, 'home');
 /** The user's instructions sent to every agent (see `global-instructions.ts`). */
 export const GLOBAL_INSTRUCTIONS_FILE = join(TIMON_HOME, 'global-instructions.md');
 /** Inbound channels (`telegram.json`…), read by the app and by the
@@ -86,7 +92,22 @@ export const BUILTIN_ROLE_OVERRIDES_FILE = join(TIMON_HOME, 'role-prompt-overrid
 export const TRASH_DIR = join(TIMON_HOME, 'trash');
 export const AGENT_TRASH_DIR = join(TRASH_DIR, 'agents');
 
-export const agentDir = (name: string) => join(AGENTS_DIR, name);
+/**
+ * `agents/<name>/`, refusing a name that would land anywhere but a direct child
+ * of `agents/`: `..` is the Timon home itself, and a delete or a write there
+ * reaches every agent at once. `validName` already refuses these; this guard
+ * covers a caller that skipped it. Dots-only names are refused outright, not
+ * only through `resolve`: Windows strips trailing dots from a path segment, so
+ * `...` opens `agents/` there even though `path.win32` keeps it as a segment.
+ */
+export function agentDir(name: string): string {
+  const dir = resolvePath(AGENTS_DIR, name);
+  if (!name || /^\.+$/.test(name) || /[\\/\0]/.test(name)
+    || dirname(dir) !== resolvePath(AGENTS_DIR) || basename(dir) !== name) {
+    throw new Error(`invalid agent name: ${JSON.stringify(name)}`);
+  }
+  return join(AGENTS_DIR, name);
+}
 export const agentSystemPrompt = (name: string) => join(agentDir(name), 'system-prompt.md');
 export const agentConfig = (name: string) => join(agentDir(name), 'config.json');
 export const agentMemoryDir = (name: string) => join(agentDir(name), 'memory');
@@ -96,11 +117,9 @@ export const agentLog = (name: string) => join(agentMemoryDir(name), 'log.jsonl'
 export const skillDir = (id: string) => join(SKILLS_DIR, id);
 export const skillFile = (id: string) => join(skillDir(id), 'SKILL.md');
 
-/** Chromium profiles of the embedded browsers, one folder per project, mounted on
- *  the container's `/config`. Holds the session, the cookies and the tabs: it
- *  SURVIVES the container's stop and is never deleted by the lifecycle
- *  (see browser-sessions.ts) — that is the whole point of a browser per project,
- *  staying logged in to a client's sites without going through authentication again. */
+/** Folders of the built-in browser profiles, one per profile id (`browser-profiles.ts`
+ *  deletes one with its profile). The removed container engine kept one folder per
+ *  project slug here too: those are left in place, they hold the user's own sessions. */
 export const BROWSER_PROFILES_DIR = join(TIMON_HOME, 'browser-profiles');
 export const browserProfileDir = (slug: string) => join(BROWSER_PROFILES_DIR, slug);
 
@@ -228,15 +247,18 @@ export const ZONES = {
 
 export type Zone = keyof typeof ZONES;
 
-/** Exception to the zoning: in `agents/<name>/memory/`, this file is
- *  archive (tens of MB per agent), everything else is config. */
-export const AGENT_ARCHIVE_FILES = ['log.jsonl'] as const;
+/** Exception to the zoning: in `agents/<name>/memory/`, these files are
+ *  archive (tens of MB per agent, `log.1.jsonl` being the rotated one of
+ *  `agent-log.ts`), everything else is config. */
+export const AGENT_ARCHIVE_FILES = ['log.jsonl', 'log.1.jsonl'] as const;
 
-/** Absolute path → portable: `/home/user/x` becomes `~/x`. Idempotent. */
+/** Absolute path → portable: `/home/user/x` becomes `~/x`. Idempotent.
+ *  The rest of the path is written with `/`: an export made on Windows must
+ *  expand on macOS or Linux too, and `expandPath` turns it back there. */
 export function portablePath(p: string): string {
   const home = homedir();
   if (p === home) return '~';
-  if (p.startsWith(home + sep)) return '~/' + p.slice(home.length + 1);
+  if (p.startsWith(home + sep)) return '~/' + p.slice(home.length + 1).split(sep).join('/');
   return p;
 }
 

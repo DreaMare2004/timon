@@ -31,12 +31,12 @@ import { homedir, hostname, userInfo } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { isLocalDaemonUrl, resolveApiUrl } from './cli-api.mjs';
 import { isBundledNode, packagedLauncher } from './cli-runtime.mjs';
-import { aiToolLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
+import { aiToolLines, finishSetupLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
 import { readAvatarFile } from './avatar-file.mjs';
 import { installConsoleAscii } from './console-ascii.mjs';
 import { PRESERVED_ON_REWRITE } from './mcp-tools-agents.mjs';
 import { cmdDevice } from './cli-device.mjs';
-import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport } from './cli-agent-transfer.mjs';
+import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport, cmdTeam } from './cli-agent-transfer.mjs';
 import { backendProfilesReport, cmdBackend, formatBackendProfiles } from './cli-backend.mjs';
 import { PROMPT_CANCELLED, readHiddenLine } from './cli-prompt.mjs';
 import { spawnSync } from 'node:child_process';
@@ -126,9 +126,25 @@ async function cmdOverview(remote) {
       const me = await httpRaw('GET', '/api/auth/me', undefined, 2500);
       if (me.ok && typeof me.body?.needsSetup === 'boolean') state.needsSetup = me.body.needsSetup;
     } catch { /* Account state unknown. */ }
+    if (state.needsSetup === false) state.firstRun = await daemonFirstRun(2500);
   }
   if (local) Object.assign(state, await localWebInterface(state.version));
   process.stdout.write(overviewLines(state).join('\n') + '\n');
+}
+
+/**
+ * `capabilities.firstRun` of the daemon: no `timon.config.json` yet, so the web
+ * onboarding has not ended and every page of the interface opens on it. Asked
+ * of the daemon rather than read from this home: it is the daemon's file that
+ * the interface's guard looks at. `null` when it does not say.
+ */
+async function daemonFirstRun(timeoutMs) {
+  try {
+    const caps = await httpRaw('GET', '/api/capabilities', undefined, timeoutMs);
+    return caps.ok && typeof caps.body?.firstRun === 'boolean' ? caps.body.firstRun : null;
+  } catch {
+    return null;
+  }
 }
 
 /** This machine's web interface when its daemon serves it, and the SSH session to tunnel from. */
@@ -187,12 +203,13 @@ async function askLine(question) {
  * an argument, which any process could read.
  */
 async function cmdInit(argv, remote) {
-  const usage = 'usage: timon init [--email ADDRESS] [--name NAME] [--password-stdin] [--yes]\n';
+  const usage = 'usage: timon init [--email ADDRESS] [--name NAME] [--password-stdin] [--yes] [--verbose]\n';
   const email0 = takeFlag(argv, 'email');
   const name0 = takeFlag(argv, 'name');
   const passwordStdin = argv.includes('--password-stdin');
   const yes = argv.includes('--yes') || argv.includes('-y');
-  const unknown = argv.filter((a) => !['--password-stdin', '--yes', '-y'].includes(a));
+  const verbose = argv.includes('--verbose');
+  const unknown = argv.filter((a) => !['--password-stdin', '--yes', '-y', '--verbose'].includes(a));
   if (unknown.length) { process.stderr.write(`timon init: unknown argument ${unknown[0]}\n${usage}`); process.exit(64); }
   const interactive = Boolean(process.stdin.isTTY) && !passwordStdin;
   if (remote || !isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() })) {
@@ -252,7 +269,18 @@ async function cmdInit(argv, remote) {
   const web = await localWebInterface(null);
   if (me.body?.needsSetup === false) {
     process.stdout.write('This Timon already has an account.\n');
-    for (const line of overviewLines({ api: API, reachable: true, needsSetup: false, ...web }).slice(2)) process.stdout.write(line + '\n');
+    // The account's session is gone by now: the operator's daemon token reads the
+    // list instead, the one read the route grants it (TODO #1268).
+    if (verbose) {
+      const tools = await httpRaw('GET', '/api/host/provider-clis', undefined, 20_000).catch(() => null);
+      if (tools?.ok && Array.isArray(tools.body?.backends)) {
+        process.stdout.write('\n' + aiToolLines(tools.body.backends, { verbose }).join('\n') + '\n\n');
+      } else {
+        process.stderr.write(`timon init: could not read the AI tools${tools ? ` (${tools.status})` : ''}; the web interface lists them in Settings > AI models > Providers.\n`);
+      }
+    }
+    const firstRun = await daemonFirstRun(5000);
+    for (const line of overviewLines({ api: API, reachable: true, needsSetup: false, firstRun, ...web }).slice(2)) process.stdout.write(line + '\n');
     return;
   }
 
@@ -318,27 +346,24 @@ async function cmdInit(argv, remote) {
   // The route opened a session for the new account: the AI tools are a
   // superadmin's view, read once with it, then the session is closed.
   const cookie = (r.headers.get('set-cookie') ?? '').split(';')[0];
+  // Unknown (`null`) unless the tools were read: the closing lines then say nothing about them.
+  let aiReady = null;
   if (cookie.startsWith('timon_session=')) {
     try {
       const tools = await fetch(`${API}/api/host/provider-clis`, { headers: { cookie }, signal: AbortSignal.timeout(20_000) });
       if (tools.ok) {
         const listing = await tools.json();
-        process.stdout.write(aiToolLines(listing?.backends).join('\n') + '\n\n');
+        process.stdout.write(aiToolLines(listing?.backends, { verbose }).join('\n') + '\n\n');
+        if (Array.isArray(listing?.backends)) aiReady = listing.backends.some((b) => b?.signedIn === true);
       }
     } catch { /* The web interface shows them too. */ }
     await fetch(`${API}/api/auth/logout`, { method: 'POST', headers: { cookie }, signal: AbortSignal.timeout(5000) }).catch(() => {});
   }
 
-  if (web.appUrl && web.ssh && web.appLocalOnly) {
-    const port = new URL(web.appUrl).port || '80';
-    process.stdout.write('Meet your main agent in the web interface. From your computer, open a tunnel:\n');
-    process.stdout.write(`  ssh -N -L ${port}:127.0.0.1:${port} ${web.ssh.user}@${web.ssh.host}\n`);
-    process.stdout.write(`then open http://127.0.0.1:${port} and sign in as ${email}.\n`);
-  } else if (web.appUrl) {
-    process.stdout.write(`Meet your main agent in the web interface: open ${web.appUrl} and sign in as ${email}.\n`);
-  } else {
-    process.stdout.write('Meet your main agent in the Timon app, signed in with this account.\n');
-  }
+  // The account is not the whole setup: the web onboarding goes on from its
+  // AI step and writes `timon.config.json` at its end. Saying so here is what
+  // keeps a server's owner from taking that screen for a fault.
+  process.stdout.write(finishSetupLines({ ...web, email, aiReady }).join('\n') + '\n');
 }
 
 function isHttpUrl(s) {
@@ -650,6 +675,29 @@ async function cmdStatus(argv) {
   }
   const j = await http('GET', `/api/missions/${encodeURIComponent(id)}`);
   process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+  notePendingPermission(j.pending_permission);
+}
+
+/** Minutes, or hours and minutes, of a duration in ms. */
+function shortDuration(ms) {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  if (minutes < 1) return 'less than a minute';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * One readable line on stderr when the mission waits on a card (TODO #1094):
+ * stdout stays the JSON a script pipes into jq. Tool and clock only — the
+ * command is on the card, in the chat.
+ */
+function notePendingPermission(p) {
+  if (!p || typeof p.since !== 'number') return;
+  const what = p.kind === 'question' ? 'an answer' : `a permission (${p.tool_name})`;
+  const parts = [`waiting for ${what} for ${shortDuration(Date.now() - p.since)}`];
+  if (typeof p.remaining_ms === 'number') parts.push(`auto-deny in ${shortDuration(p.remaining_ms)}`);
+  if (p.count > 1) parts.push(`${p.count} cards open`);
+  process.stderr.write(`${parts.join(', ')} — answer it in the chat\n`);
 }
 
 async function cmdKill(argv) {
@@ -739,8 +787,11 @@ function help() {
 
 Getting started:
   timon                                   where this installation stands, and the next command
-  timon init [--email A] [--name N]       finish the setup from the terminal: background service,
-             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden)
+  timon init [--email A] [--name N]       start the setup from the terminal: background service,
+             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden;
+             [--verbose]                  --verbose prints the full installer commands, and lists
+                                          the AI tools again once the account exists); the
+                                          web interface finishes it (your AI, your main agent)
 
 Updates (run on the daemon host):
   timon update check [--json]            ask timon-ai.com whether a newer Timon is published
@@ -780,6 +831,8 @@ Agents & missions:
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
+    (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
+     with git; in auto mode the claude CLI ignores Bash and Bash(*): use acceptEdits)
     (--skills is the whole checked set, stored as the agent's skill attachments:
      unlisted ones are detached; import mode / exclusion: timon skill attach)
     (deletion: the app or the agent_delete tool; the agent waits in the trash)
@@ -791,12 +844,22 @@ Agents & missions:
   timon agent set-avatar <name> --clear  remove it
   timon agent rename <old> <new>          rename an agent and its references (refused if <new>
                                          exists or a mission of <old> is running)
+  timon agent set-main <name>             make <name> the main orchestrator: it receives the recaps
+                                         and notifications (a project-less orchestrator; never from a mission)
   timon agent doc list <agent>            list the identity docs (*.md at ~/.timon/agents/<agent>/)
   timon agent doc get <agent> <file>      print one (SOUL.md, system-prompt.md…)
   timon agent doc put <agent> <file> [--file PATH]
                                          write one; content from --file or stdin (≤ 2 MB). From a
                                          mission: its own agent, or one it orchestrates
   timon agent doc rm <agent> <file>       delete one (system-prompt.md cannot be deleted)
+  timon agent extra-dirs list <agent>     the folders outside its working directory its missions may reach
+  timon agent extra-dirs add <agent> <path> [--write] [--restart]
+                                         give it a folder, read only (or read and write with --write);
+                                         a folder already listed changes access
+  timon agent extra-dirs rm <agent> <path> [--restart]
+                                         take one back. Changes need agents:privileged-config, never on
+                                         your own agent; they apply from its next mission (--restart
+                                         stops its running processes)
   timon agent export <name…> | --all [--out FILE] [--force]
                                          chosen agents (or all) to a zip another Timon imports:
                                          prompt, identity docs, rules, skills, MCP servers, routines,
@@ -804,12 +867,28 @@ Agents & missions:
   timon agent import <FILE> [--yes] [--accept-cwd] [--prefix P] [--json]
                                          shows what would be created, asks, then imports
                                          (--accept-cwd takes the proposed working directories)
+                                         routines on at the source arrive off: --keep-routines
+                                         keeps them on, --keep-routines-for NAME[,NAME…] for some
   timon agent import --hermes [PROFILE…] [--yes] [--accept-cwd] [--prefix P] [--json]
                                          the same, read from Hermes on the machine running
                                          Timon (all its profiles, or those named); no zip
   timon agent export-skill [--out FILE] [--force]
                                          prints the timon-export skill: give it to Hermes, Grok Bot
                                          or another agent, which then writes a zip to import
+  timon agent export --pack --id ID --label TEXT (--agents A,B | --team ID | --all)
+             [--description TEXT] [--author TEXT] [--version X.Y.Z]
+             [--memories] [--identity-docs] [--secret-names] [--out FILE] [--force] [--dry-run]
+                                         a team pack others install: no working folder, no path,
+                                         no secret value; --dry-run shows what leaves this machine
+  timon team install <plugin-id> --project SLUG | --new-project SLUG [--name TEXT] [--cwd PATH]
+             | --workspace NAME [--installation N | --new] [--memories | --no-memories] [--yes]
+                                         shows the agents, roles, what arrives off and the secrets
+                                         to enter, asks, then installs; a person's credential only
+                                         (a paired device's --daemon profile), never an agent mission
+  timon team list [<plugin-id>]           installations and the agents each one made
+  timon team remove <plugin-id> --installation N [--remove-agents]
+                                         forgets an installation; its agents stay unless
+                                         --remove-agents moves them to the agent trash
 
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
@@ -853,7 +932,7 @@ Tasks (Kanban backlog):
   timon task list [--status PENDING|IN_PROGRESS|DONE|BLOCKED]   (TODO = deprecated alias of PENDING)
   timon task get <id>
   timon task create --title TEXT --agent NAME [--type code|review|merge|research|doc|chore] [--project SLUG] [--description D] [--priority 1-5]
-                   [--base BRANCH] [--todo TODO_ID] [--plan-group NAME]
+                   [--base BRANCH] [--todo TODO_ID] [--plan-group NAME] [--landing pr|local]
                    [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
                    [--fallback-backend NAME|none] [--fallback-model SLUG]
                    [--deps id1,id2] [--scheduled ISO8601]
@@ -866,6 +945,8 @@ Tasks (Kanban backlog):
   timon task mark-merged <id> --sha SHA [--comment TEXT]
                                                branch merged outside Timon: records its merge commit
   timon task mark-as-failed [id] --reason TEXT closes it as BLOCKED
+  timon task attach <id> --series ID|current   attaches the task's chain (root, reviews, merge, doc)
+                                               to a series and its pilot; current = this mission
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
 
@@ -894,13 +975,38 @@ Series role choices (who runs, for THIS series only — roles.json untouched):
 Worktrees (git isolation per code task):
   timon worktree info <task-id>                show path/branch/base/merged-sha
   timon worktree create <task-id> [--base B]   force-create (dispatcher does it automatically for type=code)
-  timon worktree dispose <task-id> [--force]   unmounts worktree + local branch (post-merge)
+  timon worktree dispose <task-id>             removes worktree + local branch of a DONE task, once clean and merged
+
+Pull requests (projects whose jobs land through one, see set-integration):
+  timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
+                                             checks the job's integration branch (account, remote URL,
+                                             identity, messages, ignored files, public tree), pushes it
+                                             without force and opens its pull request; sec/ is refused
+  timon pr branch <branch> [--series ID]       sequential job: cuts its integration branch from the remote's
+                                             target and gives the pilot a worktree on it (default: THIS
+                                             mission's series)
+  timon job branch <branch> [--series ID]      the same, under a name for any project: in one that merges
+                                             locally, the branch is cut from the local target (or taken
+                                             as it is when the planner chose an existing one)
+  timon pr land <job-id|series-id> [--title TEXT] [--body TEXT | --body-file PATH]
+                                             lands a job kept on its branch: merged into the local target
+                                             (fast-forward or merge commit, refused on a conflict or a dirty
+                                             checkout of the target), or its pull request opened (title needed;
+                                             a new one when the previous one was closed without a merge)
 
 Projects (agent roles per project):
   timon project list                           lists configured projects
   timon project roles <slug>                   shows the role→agent mapping
   timon project set-role <slug> <role> <agent> [--model SLUG] [--permission-mode MODE]
                                              sets the agent + model/permission for a role
+  timon project get-integration <slug> [--check]
+                                             how the project's Kanban jobs land (local merge or pull request);
+                                             --check asks gh which account the configured folder signs in as
+  timon project set-integration <slug> [--mode local|pr] [--remote NAME] [--target BRANCH] [--forge github]
+                       [--account LOGIN] [--gh-config-dir ABSOLUTE_PATH] [--branch-prefix PREFIX/]
+                       [--remote-url PUSH_URL] | --reset
+                                             changes what you pass (needs projects:manage); an empty
+                                             --account, --gh-config-dir or --remote-url clears it
   timon project create <slug> [--name TEXT] [--cwd PATH] [--workspace NAME] [--create-workspace]
                        [--color #RRGGBB] [--icon TEXT] [--speech TEXT] [--kind TEXT] [--status TEXT]
                                              registers a project; the cwd must already exist on the host
@@ -913,6 +1019,7 @@ Projects (agent roles per project):
 Routines (cron → creates a Kanban task on each due tick):
   timon routine list
   timon routine create --name TEXT --agent NAME --cron EXPR --prompt TEXT [--type ...] [--project SLUG]
+                       [--extra-mcp m1,m2] [--extra-skills s1,s2] [--allow t1,t2]   copied onto every task it opens
   timon routine update <id> [--cron ...] [--enabled true|false] ...
   timon routine delete <id>
 
@@ -921,6 +1028,8 @@ Workflows (graphs of nodes — agents, conditions, waits — run from a publishe
   timon workflow get <slug>                    one workflow, with its draft
   timon workflow create --file FILE            creates a workflow from a JSON definition
   timon workflow publish <slug>                publishes the draft as the next version
+  timon workflow approve-script <slug>         approves its script nodes' files as they are now; a run whose
+                                             files changed since the last approval is refused (never from a mission)
   timon workflow run <slug> [--input JSON]     starts a run of the published version
   timon workflow runs <slug>                   the runs of a workflow
   timon workflow status <run_id>               a run with its nodes, definition and spans
@@ -945,6 +1054,8 @@ Triggers (source → filter → actions, run unattended):
   timon trigger proposals [--status pending|applied|dismissed]
                                              scripts agents asked for, waiting for you
   timon trigger approve|reject <proposal-id> creates the trigger as yours, or drops it (never from a mission)
+  timon trigger approve-script <id|slug>     approves its scripts' files as they are now; a run whose files
+                                             changed since the last approval is refused (never from a mission)
   timon trigger test <id|slug> [--payload JSON] [--header Name:Value ...] [--execute]
                                              dry run unless --execute
   timon trigger remove <id|slug>
@@ -974,7 +1085,7 @@ Notifications (human center — sidebar canvas):
     --mission-id is auto-injected from TIMON_MISSION_ID if not provided.
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
-  timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--json]
+  timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
   timon project-todo add <text...> [--project SLUG] [--notes TEXT]
   timon project-todo update <id> [<text...>] [--project SLUG] [--notes TEXT] [--status open|done]
   timon project-todo done <id> [--undo]        checks / unchecks the idea
@@ -987,6 +1098,10 @@ plugin's, from its page in the app):
   timon setup-token                          one-time token the first-run form asks for on an exposed install
   timon user list                            accounts (json)
   timon user reset-password <email-or-id>    temporary password, printed once
+  timon user create-admin [--email ADDRESS] [--name NAME] [--password-stdin]
+                                             the first account, without the emailed code (offline
+                                             machine); the password is typed hidden or piped, never
+                                             an argument; the email is kept unconfirmed
 
 Paired devices (another Timon that drives this machine — a headless server has no screen to click):
   timon device pair [--user EMAIL-OR-ID] [--json]
@@ -1059,17 +1174,12 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
 
-Project's embedded browser (NEVER a local Chrome — see system prompt):
-  timon browser status [<slug>] [--json]     does the project have a browser up?
-  timon browser start  [<slug>]              starts it (persistent profile, sessions kept)
-  timon browser stop   [<slug>]              stops it (the profile itself survives)
-  timon browser list   [--json]              all known sessions
+Built-in browser recordings and annotations:
   timon browser recording get <id>           the recording your conversion mission learns (that mission only)
   timon browser annotations get [<id>] [--batch <bab-…>] [--status pending|resolved|dismissed] [--json]
                                              annotations the user sent this mission (or its agent)
   timon browser annotations resolve <id> --summary "<what you changed>"
   timon browser annotations dismiss <id> --reason "<why not>"
-    default slug: $TIMON_PROJECT, otherwise derived from cwd.
 
 Widget arrangement of the user's screen (an agent's mission owner):
   timon widgets get [--view PATH] [--project SLUG]
@@ -1079,6 +1189,10 @@ Widget arrangement of the user's screen (an agent's mission owner):
   timon widgets preset-save <name> [--view PATH] [--project SLUG] [--replace]
                                              current arrangement → Layouts menu
 
+Computer use (an agent's mission, the user decides):
+  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+                                             a card the user allows or refuses; nothing changes by itself
+
 Island workspace of the user's screen (an agent's mission owner):
   timon islands get [--view PATH] [--project SLUG]
                                              islands, tabs, focus, content types, limits
@@ -1087,7 +1201,7 @@ Island workspace of the user's screen (an agent's mission owner):
                                              {open: {...}} or {layout: {...}})
   timon islands propose --arrangement ID [--view PATH] [--project SLUG] [--note TEXT]
                                              a card recalling a named arrangement on the view
-  timon setup avatar|soul|team|finish        the main agent's own setup conversation (refused elsewhere)
+  timon setup avatar|soul|team|tim|finish    the main agent's own setup conversation (refused elsewhere)
   timon navigate routes                      pages of the app an agent can send the user to
   timon navigate go <path> [--param k=v]... [--note TEXT]
                                              ask the user to go there (a card they follow)
@@ -1121,6 +1235,8 @@ Resources (anti-saturation guard for the machine):
   timon backup status [--json]               state, next run, archives under backups/
   timon doctor [--json]                      binaries, host capabilities, config
   timon doctor --report [--save F]           diagnostic report to paste in a support request
+  timon doctor --browser [--wait S] [--json] does the built-in browser answer? if not, why and the
+                                             command that repairs it; waits up to S seconds (exit 1: no)
   timon logs [--desktop|--prompts|--supervisor] [-n N]
                                              newest log lines first (default: daemon, 100)
 
@@ -1144,7 +1260,9 @@ Daemon service (systemd user unit on Linux, launchd agent on macOS, logon task o
   timon service install [--dry-run] [--allow-temp-home] [--force]
                                              writes the unit/plist and starts it; refuses a TIMON_HOME
                                              under the system temporary folder without the flag, and a
-                                             service that belongs to another Timon installation without --force
+                                             service that belongs to another Timon installation without --force;
+                                             on a Linux server with no desktop session, also a second unit that
+                                             runs the built-in browser with no window (TIMON_BROWSER_HOST_SERVICE=0: not)
   timon service uninstall [--force]          stops and removes it, ~/.timon untouched; same refusal
   timon service stop                         ends the daemon and its programs, keeps the service registered (Windows: the task is disabled); the app starts it again at its next launch
   timon service start                        starts a stopped service again
@@ -1524,6 +1642,14 @@ async function cmdAgentCreate(argv) {
     config: Object.keys(config).length ? config : undefined,
   });
   process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+  printAgentWarnings(j);
+}
+
+/** The daemon saved the agent but flags a setting that will not do what it says
+ *  (a shell pre-allow its mode drops): on stderr, so a script reading the JSON
+ *  still gets it whole. */
+function printAgentWarnings(j) {
+  for (const w of Array.isArray(j?.warnings) ? j.warnings : []) process.stderr.write(`timon: warning: ${w}\n`);
 }
 
 async function cmdAgentUpdate(argv) {
@@ -1573,6 +1699,7 @@ async function cmdAgentUpdate(argv) {
       config: Object.keys(mergedCfg).length ? mergedCfg : undefined,
     });
     process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+    printAgentWarnings(j);
     return;
   }
 
@@ -1582,6 +1709,7 @@ async function cmdAgentUpdate(argv) {
   }
   const j = await http('PATCH', `/api/agents/${encodeURIComponent(name)}/config`, cfgPatch);
   process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+  printAgentWarnings(j);
 }
 
 async function cmdAgentSetScope(argv) {
@@ -1630,6 +1758,29 @@ async function cmdAgentRename(argv) {
   for (const w of j.warnings ?? []) process.stderr.write(`timon: warning: ${w}\n`);
   for (const t of j.triggers_to_check ?? []) process.stderr.write(`timon: warning: trigger "${t.name}": ${t.reason}\n`);
   process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+}
+
+/** Designates the main orchestrator (TIM-0142). The route refuses a mission:
+ *  re-seating the orchestrator is a person's decision. */
+async function cmdAgentSetMain(argv) {
+  const [name] = argv;
+  if (!name || argv.length > 1) {
+    process.stderr.write('usage: timon agent set-main <name>\n');
+    process.exit(64);
+  }
+  const r = await httpRaw('PUT', '/api/agents/main', { name });
+  if (!r.ok) {
+    const error = r.body && typeof r.body === 'object' && typeof r.body.error === 'string'
+      ? r.body.error
+      : `refused (HTTP ${r.status})`;
+    const why = r.body && typeof r.body === 'object' && typeof r.body.reason === 'string' ? ` — ${r.body.reason}` : '';
+    process.stderr.write(`timon: cannot set the main orchestrator: ${error}${why}\n`);
+    if (/^agent not found/.test(error)) {
+      process.stderr.write('timon: `timon list` shows the agents; `timon doctor` names the eligible orchestrators\n');
+    }
+    process.exit(2);
+  }
+  process.stdout.write(`main orchestrator: ${r.body.main}\n`);
 }
 
 const AGENT_TRASH_USAGE = 'usage: timon agent trash <list [--json] | restore <id> | purge <id>>\n';
@@ -1727,7 +1878,46 @@ async function cmdAgentDoc(argv) {
   }
 }
 
-/** What `timon agent export|import` needs from this CLI: the daemon, files, a question. */
+const AGENT_EXTRA_DIRS_USAGE = 'usage: timon agent extra-dirs <list <agent> | add <agent> <path> [--write] [--restart] | rm <agent> <path> [--restart]>\n';
+
+/** An agent's extra folders: the routes of the Workspace tab, and of the agent_extra_dirs tool. */
+async function cmdAgentExtraDirs(argv) {
+  const [sub, ...rest] = argv;
+  const write = takeSwitch(rest, 'write');
+  const restart = takeSwitch(rest, 'restart');
+  const route = (agent) => `/api/agents/${encodeURIComponent(agent)}/extra-dirs`;
+  const print = (j) => process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+  switch (sub) {
+    case 'list': {
+      const [agent] = rest;
+      if (!agent || rest.length > 1 || write || restart) { process.stderr.write(AGENT_EXTRA_DIRS_USAGE); process.exit(64); }
+      print(await http('GET', route(agent)));
+      return;
+    }
+    case 'add': {
+      const [agent, path] = rest;
+      if (!agent || !path || rest.length > 2) { process.stderr.write(AGENT_EXTRA_DIRS_USAGE); process.exit(64); }
+      const body = { path, mode: write ? 'write' : 'read' };
+      if (restart) body.restart = true;
+      print(await http('POST', route(agent), body));
+      return;
+    }
+    case 'rm':
+    case 'remove': {
+      const [agent, path] = rest;
+      if (!agent || !path || rest.length > 2 || write) { process.stderr.write(AGENT_EXTRA_DIRS_USAGE); process.exit(64); }
+      const body = { path };
+      if (restart) body.restart = true;
+      print(await http('DELETE', route(agent), body));
+      return;
+    }
+    default:
+      process.stderr.write(AGENT_EXTRA_DIRS_USAGE);
+      process.exit(64);
+  }
+}
+
+/** What `timon agent export|import` and `timon team` need from this CLI: the daemon, files, a question. */
 function agentTransferIo() {
   return {
     api: () => API,
@@ -1737,6 +1927,7 @@ function agentTransferIo() {
     readFile: (path) => fs.readFileSync(path),
     writeFile: (path, bytes, opts) => fs.writeFileSync(path, bytes, opts),
     isTTY: () => process.stdin.isTTY === true,
+    inMission: () => Boolean(process.env.TIMON_MISSION_ID),
     ask: async (question) => {
       const readline = await import('node:readline/promises');
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -1761,9 +1952,13 @@ async function cmdAgent(argv) {
       return cmdAgentSetAvatar(rest);
     case 'rename':
       return cmdAgentRename(rest);
+    case 'set-main':
+      return cmdAgentSetMain(rest);
     case 'doc':
     case 'docs':
       return cmdAgentDoc(rest);
+    case 'extra-dirs':
+      return cmdAgentExtraDirs(rest);
     case 'trash':
       return cmdAgentTrash(rest);
     case 'export':
@@ -1774,7 +1969,7 @@ async function cmdAgent(argv) {
       return cmdAgentExportSkill(rest, agentTransferIo());
     default:
       process.stderr.write(
-        'usage: timon agent <create|update|set-scope|set-avatar|rename|doc|trash|export|import|export-skill> <name> …\n' +
+        'usage: timon agent <create|update|set-scope|set-avatar|rename|set-main|doc|extra-dirs|trash|export|import|export-skill> <name> …\n' +
         '       (deletion: the app or the agent_delete tool, which move the agent to the trash)\n',
       );
       process.exit(64);
@@ -1963,6 +2158,7 @@ async function cmdTaskGet(argv) {
   if (!id) { process.stderr.write('usage: timon task get <id>\n'); process.exit(64); }
   const j = await http('GET', `/api/tasks/${id}`);
   process.stdout.write(JSON.stringify(j.task, null, 2) + '\n');
+  notePendingPermission(j.task?.pending_permission);
 }
 
 async function cmdTaskCreate(argv) {
@@ -2001,11 +2197,16 @@ async function cmdTaskCreate(argv) {
   const base = takeFlag(argv, 'base');
   // TO DO idea this task implements: it closes itself once the chain lands.
   const todo = takeFlag(argv, 'todo');
+  // --landing pr: the final merge task of a job that lands through a pull
+  // request; it opens the pull request instead of merging into the branch.
+  // --landing local: the final merge task of a job on a branch of its own in a
+  // project that merges locally; it merges that branch into the target.
+  const landing = takeFlag(argv, 'landing');
 
   if (!title || !agent) {
     process.stderr.write('usage: timon task create --title TEXT --agent NAME [--description D] [--priority 1-5]\n' +
       '       [--type code|review|merge|research|doc|chore] [--project SLUG] [--base BRANCH]\n' +
-      '       [--pipeline full|code-self|code-group] [--group-id ID] [--plan-group NAME] [--todo ID]\n' +
+      '       [--pipeline full|code-self|code-group] [--group-id ID] [--plan-group NAME] [--todo ID] [--landing pr|local]\n' +
       '       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]\n' +
       '       [--fallback-backend NAME|none] [--fallback-model SLUG]\n' +
       '       [--deps id1,id2] [--scheduled ISO] [--extra-skills s1,s2] [--extra-mcp m1,m2]\n' +
@@ -2015,6 +2216,10 @@ async function cmdTaskCreate(argv) {
   await assertBackend('task create', backend);
   if (pipeline && !['full', 'code-self', 'code-group'].includes(pipeline)) {
     process.stderr.write(`timon task create: --pipeline must be 'full', 'code-self' or 'code-group' (got: ${pipeline})\n`);
+    process.exit(64);
+  }
+  if (landing && landing !== 'pr' && landing !== 'local') {
+    process.stderr.write(`timon task create: --landing must be 'pr' or 'local' (got: ${landing})\n`);
     process.exit(64);
   }
   if (todo !== undefined && todo !== null && !/^[1-9]\d*$/.test(todo)) {
@@ -2044,10 +2249,13 @@ async function cmdTaskCreate(argv) {
     project: project || undefined,
     base: base || undefined,
     todo_id: todo ? Number(todo) : undefined,
+    landing: landing || undefined,
     trace_id: process.env.TIMON_TRACE_ID || undefined,
   };
 
   const j = await http('POST', '/api/tasks', body);
+  // stderr: stdout stays the task's JSON, which scripts pipe to `jq`.
+  for (const warning of j.warnings ?? []) process.stderr.write(`timon: warning: ${warning}\n`);
   process.stdout.write(JSON.stringify(j.task, null, 2) + '\n');
 }
 
@@ -2105,6 +2313,23 @@ async function cmdTaskMarkMerged(argv) {
   }
   const j = await http('POST', `/api/tasks/${encodeURIComponent(id)}/mark-merged`, { sha, ...(comment ? { comment } : {}) });
   process.stdout.write(`task ${id} marked merged: ${sha}${j?.verified === false ? ' (commit not found locally: not verified)' : ''}\n`);
+}
+
+/**
+ * TODO #1013 — a chain created outside a mission (a `curl`, a board click) has
+ * no series: its returns reach no pilot. Attaches the whole chain the task
+ * belongs to; the daemon resolves the series and its current pilot.
+ */
+async function cmdTaskAttach(argv) {
+  const id = argv[0] && !argv[0].startsWith('--') ? argv.shift() : undefined;
+  const series = takeFlag(argv, 'series');
+  if (!id || !series) {
+    process.stderr.write('usage: timon task attach <id> --series ID|current\n');
+    process.exit(64);
+  }
+  const j = await http('POST', `/api/tasks/${encodeURIComponent(id)}/attach-series`, { series });
+  const count = Array.isArray(j?.attached) ? j.attached.length : 0;
+  process.stdout.write(`${count} task(s) attached to series ${j.series_id} (pilot ${j.pilot_mission_id})\n`);
 }
 
 /** Reads the closing comment: inline, from a file, or from redirected stdin.
@@ -2238,11 +2463,12 @@ async function cmdTask(argv) {
     case 'mark-as-done':   return cmdTaskMarkAsDone(rest);
     case 'mark-as-failed': return cmdTaskMarkAsFailed(rest);
     case 'mark-merged':    return cmdTaskMarkMerged(rest);
+    case 'attach':  return cmdTaskAttach(rest);
     case 'update':  return cmdTaskUpdate(rest);
     case 'delete':  return cmdTaskDelete(rest);
     case 'rm':      return cmdTaskDelete(rest);
     default:
-      process.stderr.write('usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|update|delete> …\n');
+      process.stderr.write('usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|update|delete> …\n');
       process.exit(64);
   }
 }
@@ -2450,9 +2676,9 @@ async function cmdWorktreeCreate(argv) {
 
 async function cmdWorktreeDispose(argv) {
   const id = argv[0];
-  if (!id) { process.stderr.write('usage: timon worktree dispose <task-id> [--force]\n'); process.exit(64); }
-  const force = argv.includes('--force');
-  const j = await http('DELETE', `/api/tasks/${id}/worktree${force ? '?force=1' : ''}`);
+  if (!id) { process.stderr.write('usage: timon worktree dispose <task-id>\n'); process.exit(64); }
+  // `--force` is still accepted from older scripts; the daemon never forces a removal.
+  const j = await http('DELETE', `/api/tasks/${id}/worktree`);
   process.stdout.write(`worktree for task ${id}: ${j.disposed ? 'disposed' : 'no-op (none attached)'}\n`);
 }
 
@@ -2465,6 +2691,105 @@ async function cmdWorktree(argv) {
     case 'rm':      return cmdWorktreeDispose(rest);
     default:
       process.stderr.write('usage: timon worktree <info|create|dispose> <task-id> …\n');
+      process.exit(64);
+  }
+}
+
+/* ─── pull requests (a job landing through one) ─── */
+const PR_OPEN_USAGE =
+  'usage: timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]\n';
+
+async function cmdPrOpen(argv) {
+  const title = takeFlag(argv, 'title');
+  let body = takeFlag(argv, 'body');
+  const bodyFile = takeFlag(argv, 'body-file');
+  const id = argv[0];
+  if (!id || argv.length > 1 || !title || (body !== undefined && bodyFile !== undefined)) {
+    process.stderr.write(PR_OPEN_USAGE);
+    process.exit(64);
+  }
+  if (bodyFile !== undefined) body = fs.readFileSync(bodyFile, 'utf8');
+  const payload = { title, body: body ?? '' };
+  // The id names a task of the job or its series: the task route says when
+  // no task has it, and only then is the series asked.
+  const taskPath = `/api/tasks/${encodeURIComponent(id)}/pull-request`;
+  const asTask = await httpRaw('POST', taskPath, payload);
+  let j = asTask.body;
+  if (asTask.status === 404 && asTask.body?.code === 'pr_target_not_found') {
+    j = await http('POST', `/api/series/${encodeURIComponent(id)}/pull-request`, payload);
+  } else if (!asTask.ok) {
+    // Shown like `http` does, without sending the request again: a second
+    // call would run every check, and possibly the push, a second time.
+    const text = typeof asTask.body === 'string' ? asTask.body : JSON.stringify(asTask.body);
+    process.stderr.write(`timon POST ${taskPath} → ${asTask.status}\n`);
+    const line = refusalText(text);
+    if (line !== text) process.stderr.write(`${line}\n`);
+    process.stderr.write(`${text}\n`);
+    process.exit(2);
+  }
+  process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+}
+
+const PR_LAND_USAGE =
+  'usage: timon pr land <job-id|series-id> [--title TEXT] [--body TEXT | --body-file PATH]\n';
+
+/** Lands a job kept on its branch: merged locally, or its pull request opened. */
+async function cmdPrLand(argv) {
+  const title = takeFlag(argv, 'title');
+  let body = takeFlag(argv, 'body');
+  const bodyFile = takeFlag(argv, 'body-file');
+  const id = argv[0];
+  if (!id || argv.length > 1 || (body !== undefined && bodyFile !== undefined)) {
+    process.stderr.write(PR_LAND_USAGE);
+    process.exit(64);
+  }
+  if (bodyFile !== undefined) body = fs.readFileSync(bodyFile, 'utf8');
+  const payload = {};
+  if (title !== undefined) payload.title = title;
+  if (body !== undefined) payload.body = body;
+  const j = await http('POST', `/api/kanban/landings/${encodeURIComponent(id)}/land`, payload);
+  process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+}
+
+/**
+ * The integration branch of a sequential job, and the pilot's worktree on it.
+ * `timon job branch` is the same command under a name that also fits a
+ * project merging locally, where no pull request is ever opened.
+ */
+async function cmdJobBranch(argv, usage) {
+  const series = takeFlag(argv, 'series');
+  const branch = argv[0];
+  if (!branch || argv.length > 1) {
+    process.stderr.write(usage);
+    process.exit(64);
+  }
+  const j = await http('POST', `/api/series/${encodeURIComponent(series || 'current')}/integration-branch`, { branch });
+  process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+}
+
+const PR_BRANCH_USAGE = 'usage: timon pr branch <branch> [--series ID]\n';
+const JOB_BRANCH_USAGE = 'usage: timon job branch <branch> [--series ID]\n';
+
+async function cmdJob(argv) {
+  const [sub, ...rest] = argv;
+  switch (sub) {
+    case 'branch': return cmdJobBranch(rest, JOB_BRANCH_USAGE);
+    default:
+      process.stderr.write('usage: timon job branch <branch> [--series ID]\n');
+      process.exit(64);
+  }
+}
+
+async function cmdPr(argv) {
+  const [sub, ...rest] = argv;
+  switch (sub) {
+    case 'open': return cmdPrOpen(rest);
+    case 'branch': return cmdJobBranch(rest, PR_BRANCH_USAGE);
+    case 'land': return cmdPrLand(rest);
+    default:
+      process.stderr.write('usage: timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]\n');
+      process.stderr.write('usage: timon pr land <job-id|series-id> [--title TEXT] [--body TEXT | --body-file PATH]\n');
+      process.stderr.write('usage: timon pr branch <branch> [--series ID]\n');
       process.exit(64);
   }
 }
@@ -2503,6 +2828,53 @@ async function cmdProjectSetRole(argv) {
   if (permission) body.permission_mode = permission;
   const j = await http('PATCH', `/api/projects/${encodeURIComponent(slug)}/roles/${encodeURIComponent(role)}`, body);
   process.stdout.write(JSON.stringify(j.roles, null, 2) + '\n');
+}
+
+/** Flag → field of `PUT /api/projects/:slug/integration`. An empty value
+ *  clears the two fields that may be null. */
+const INTEGRATION_FLAGS = [
+  ['mode', 'mode'], ['remote', 'remote'], ['target', 'target'], ['forge', 'forge'],
+  ['account', 'account'], ['gh-config-dir', 'gh_config_dir'], ['branch-prefix', 'branch_prefix'],
+  ['remote-url', 'remote_url'],
+];
+const INTEGRATION_NULLABLE = new Set(['account', 'gh_config_dir', 'remote_url']);
+const INTEGRATION_USAGE =
+  'usage: timon project set-integration <slug> [--mode local|pr] [--remote NAME] [--target BRANCH]\n' +
+  '       [--forge github] [--account LOGIN] [--gh-config-dir ABSOLUTE_PATH] [--branch-prefix PREFIX/]\n' +
+  '       [--remote-url PUSH_URL]\n' +
+  '       timon project set-integration <slug> --reset   (back to the local merge)\n';
+
+async function cmdProjectGetIntegration(argv) {
+  const check = argv.includes('--check');
+  const rest = argv.filter((a) => a !== '--check');
+  const slug = rest[0];
+  if (!slug || rest.length > 1) {
+    process.stderr.write('usage: timon project get-integration <slug> [--check]\n');
+    process.exit(64);
+  }
+  const path = `/api/projects/${encodeURIComponent(slug)}/integration`;
+  const j = await http('GET', path);
+  const out = check ? { ...j, check: await http('POST', `${path}/check`, {}) } : j;
+  process.stdout.write(JSON.stringify(out, null, 2) + '\n');
+}
+
+async function cmdProjectSetIntegration(argv) {
+  const reset = argv.includes('--reset');
+  const rest = argv.filter((a) => a !== '--reset');
+  const body = {};
+  for (const [flag, field] of INTEGRATION_FLAGS) {
+    const value = takeFlag(rest, flag);
+    if (value === undefined) continue;
+    body[field] = value === '' && INTEGRATION_NULLABLE.has(field) ? null : value;
+  }
+  const slug = rest[0];
+  if (!slug || rest.length > 1 || (reset ? Object.keys(body).length > 0 : Object.keys(body).length === 0)) {
+    process.stderr.write(INTEGRATION_USAGE);
+    process.exit(64);
+  }
+  const path = `/api/projects/${encodeURIComponent(slug)}/integration`;
+  const j = reset ? await http('DELETE', path) : await http('PUT', path, body);
+  process.stdout.write(JSON.stringify(j, null, 2) + '\n');
 }
 
 const PROJECT_META_FLAGS = ['name', 'cwd', 'workspace', 'color', 'icon', 'speech', 'kind', 'status'];
@@ -2553,6 +2925,8 @@ async function cmdProject(argv) {
     case 'list':      return cmdProjectList();
     case 'roles':     return cmdProjectRoles(rest);
     case 'set-role':  return cmdProjectSetRole(rest);
+    case 'get-integration': return cmdProjectGetIntegration(rest);
+    case 'set-integration': return cmdProjectSetIntegration(rest);
     case 'create':
     case 'update':    return cmdProjectWrite(sub, rest);
     case 'demo': {
@@ -2561,7 +2935,7 @@ async function cmdProject(argv) {
       return;
     }
     default:
-      process.stderr.write('usage: timon project <list|roles|set-role|create|update|demo> …\n');
+      process.stderr.write('usage: timon project <list|roles|set-role|get-integration|set-integration|create|update|demo> …\n');
       process.exit(64);
   }
 }
@@ -2734,6 +3108,19 @@ async function cmdPipeline(argv) {
 }
 
 /* ─── routines ─── */
+/**
+ * `--extra-mcp`, `--extra-skills` and `--allow` of a routine: copied onto every
+ * task it opens. An empty value (`--extra-mcp ''`) clears the list on update.
+ */
+function routineExtras(argv) {
+  const extras = {};
+  for (const [flag, key] of [['extra-mcp', 'extra_mcp_servers'], ['extra-skills', 'extra_skills'], ['allow', 'extra_allowed_tools']]) {
+    const raw = takeFlag(argv, flag);
+    if (raw !== undefined) extras[key] = raw.split(',').map(s => s.trim()).filter(Boolean);
+  }
+  return extras;
+}
+
 async function cmdRoutineList() {
   const j = await http('GET', '/api/routines');
   process.stdout.write(JSON.stringify(j.routines, null, 2) + '\n');
@@ -2747,10 +3134,12 @@ async function cmdRoutineCreate(argv) {
   const taskType = takeFlag(argv, 'type');
   const project = takeFlag(argv, 'project');
   const enabledFlag = takeFlag(argv, 'enabled');
+  const extras = routineExtras(argv);
   if (!name || !agent || !cron || !prompt) {
     process.stderr.write(
       'usage: timon routine create --name TEXT --agent NAME --cron EXPR --prompt TEXT\n' +
-      '       [--type code|review|merge|research|doc|chore] [--project SLUG] [--enabled true|false]\n',
+      '       [--type code|review|merge|research|doc|chore] [--project SLUG] [--enabled true|false]\n' +
+      '       [--extra-mcp m1,m2] [--extra-skills s1,s2] [--allow t1,t2]\n',
     );
     process.exit(64);
   }
@@ -2759,6 +3148,7 @@ async function cmdRoutineCreate(argv) {
     task_type: taskType || undefined,
     project: project || undefined,
     enabled: enabledFlag === undefined ? true : enabledFlag !== 'false',
+    ...extras,
   };
   const j = await http('POST', '/api/routines', body);
   process.stdout.write(JSON.stringify(j.routine, null, 2) + '\n');
@@ -2784,6 +3174,7 @@ async function cmdRoutineUpdate(argv) {
   if (taskType) fields.task_type = taskType;
   if (project !== undefined) fields.project = project || null;
   if (enabledFlag !== undefined) fields.enabled = enabledFlag !== 'false';
+  Object.assign(fields, routineExtras(argv));
   const j = await http('PUT', `/api/routines/${id}`, fields);
   process.stdout.write(JSON.stringify(j.routine, null, 2) + '\n');
   if (j.needs_activation) process.stdout.write(`\n${j.message}\n`);
@@ -2947,6 +3338,17 @@ async function cmdTriggerDecide(decision, argv) {
   else process.stdout.write(`proposal ${id} ${j.proposal.status}\n`);
 }
 
+async function cmdTriggerApproveScript(argv) {
+  const ref = argv[0];
+  if (!ref) { process.stderr.write('usage: timon trigger approve-script <id|slug>\n'); process.exit(64); }
+  const id = await resolveTriggerId(ref);
+  const j = await http('POST', `/api/triggers/${encodeURIComponent(id)}/approve-script`);
+  process.stdout.write(`trigger ${id}: scripts approved as they are now\n`);
+  for (const pin of j.approved ?? []) {
+    process.stdout.write(`  ${pin.command} (${pin.cwd})${pin.files.length ? `: ${pin.files.join(', ')}` : ''}\n`);
+  }
+}
+
 async function cmdTriggerRemove(argv) {
   const ref = argv[0];
   if (!ref) { process.stderr.write('usage: timon trigger remove <id|slug>\n'); process.exit(64); }
@@ -2964,10 +3366,11 @@ async function cmdTrigger(argv) {
     case 'proposals': return cmdTriggerProposals(rest);
     case 'approve': return cmdTriggerDecide('approve', rest);
     case 'reject':  return cmdTriggerDecide('reject', rest);
+    case 'approve-script': return cmdTriggerApproveScript(rest);
     case 'remove':
     case 'rm':     return cmdTriggerRemove(rest);
     default:
-      process.stderr.write('usage: timon trigger <list|create|test|remove|proposals|approve|reject> …\n');
+      process.stderr.write('usage: timon trigger <list|create|test|remove|proposals|approve|reject|approve-script> …\n');
       process.exit(64);
   }
 }
@@ -2979,25 +3382,44 @@ async function cmdWorkflow(argv) {
   if (sub === 'get') { if (!rest[0]) throw new Error('usage: timon workflow get <slug>'); const j = await http('GET', `/api/workflows/${encodeURIComponent(rest[0])}`); process.stdout.write(JSON.stringify(j.workflow, null, 2) + '\n'); return; }
   if (sub === 'create') { const file = takeFlag(rest, 'file'); if (!file) throw new Error('usage: timon workflow create --file FILE'); const fs = await import('node:fs/promises'); const body = JSON.parse(await fs.readFile(file, 'utf8')); const j = await http('POST', '/api/workflows', body); process.stdout.write(JSON.stringify(j.workflow, null, 2) + '\n'); return; }
   if (sub === 'publish') { if (!rest[0]) throw new Error('usage: timon workflow publish <slug>'); const j = await http('POST', `/api/workflows/${encodeURIComponent(rest[0])}/publish`); process.stdout.write(JSON.stringify(j, null, 2) + '\n'); return; }
+  if (sub === 'approve-script') {
+    if (!rest[0]) throw new Error('usage: timon workflow approve-script <slug>');
+    const j = await http('POST', `/api/workflows/${encodeURIComponent(rest[0])}/approve-script`);
+    process.stdout.write(`workflow ${j.workflow?.slug ?? rest[0]}: scripts approved as they are now\n`);
+    for (const pin of j.approved ?? []) {
+      process.stdout.write(`  ${pin.command} (${pin.cwd})${pin.files.length ? `: ${pin.files.join(', ')}` : ''}\n`);
+    }
+    return;
+  }
   if (sub === 'run') { const slug = rest[0]; const input = takeFlag(rest, 'input'); if (!slug) throw new Error('usage: timon workflow run <slug> [--input JSON]'); const j = await http('POST', `/api/workflows/${encodeURIComponent(slug)}/run`, { input: input ? JSON.parse(input) : {} }); process.stdout.write(JSON.stringify(j.run, null, 2) + '\n'); return; }
   if (sub === 'runs') { if (!rest[0]) throw new Error('usage: timon workflow runs <slug>'); const j = await http('GET', `/api/workflows/${encodeURIComponent(rest[0])}/runs`); process.stdout.write(JSON.stringify(j.runs, null, 2) + '\n'); return; }
   if (sub === 'status') { if (!rest[0]) throw new Error('usage: timon workflow status <runId>'); const j = await http('GET', `/api/workflows/runs/${encodeURIComponent(rest[0])}`); process.stdout.write(JSON.stringify(j, null, 2) + '\n'); return; }
   if (sub === 'cancel') { if (!rest[0]) throw new Error('usage: timon workflow cancel <runId>'); const j = await http('POST', `/api/workflows/runs/${encodeURIComponent(rest[0])}/cancel`); process.stdout.write(JSON.stringify(j, null, 2) + '\n'); return; }
   if (sub === 'import') { const kind = rest[0]; const id = rest[1]; if (!id || !['pipeline', 'agent', 'routine'].includes(kind)) throw new Error('usage: timon workflow import <pipeline|agent|routine> <id>'); const j = await http('POST', `/api/workflows/import/${kind}/${encodeURIComponent(id)}`); process.stdout.write(JSON.stringify(j.workflow, null, 2) + '\n'); return; }
   if (sub === 'node' && rest[0] === 'done') { const output = takeFlag(rest, 'output'); const route = takeFlag(rest, 'route'); const runId = process.env.TIMON_WORKFLOW_RUN_ID; const nodeId = process.env.TIMON_WORKFLOW_NODE_ID; if (!runId || !nodeId || !output) throw new Error('usage: timon workflow node done --output JSON [--route PORT]'); const j = await http('POST', `/api/workflows/runs/${encodeURIComponent(runId)}/nodes/${encodeURIComponent(nodeId)}/done`, { output: JSON.parse(output), ...(route ? { route } : {}) }); process.stdout.write(JSON.stringify(j, null, 2) + '\n'); return; }
-  throw new Error('usage: timon workflow <list|get|create|publish|run|runs|status|cancel|import|node done> …');
+  throw new Error('usage: timon workflow <list|get|create|publish|approve-script|run|runs|status|cancel|import|node done> …');
 }
 
 /* ─── project-todo (a project's idea notebook: nothing here is ever dispatched) ─── */
 async function cmdProjectTodoList(argv) {
   const status = takeFlag(argv, 'status');
   const project = takeFlag(argv, 'project');
+  const limit = takeFlag(argv, 'limit');
   const qs = [];
   if (status) qs.push(`status=${encodeURIComponent(status)}`);
   if (project) qs.push(`project=${encodeURIComponent(project)}`);
+  if (limit) qs.push(`limit=${encodeURIComponent(limit)}`);
   const j = await http('GET', `/api/project-todo${qs.length ? '?' + qs.join('&') : ''}`);
+  // On stderr: `--json` keeps printing the bare array a script expects.
+  const cut = () => {
+    if (!j.truncated) return;
+    const by = (j.counts && j.counts.byStatus) || {};
+    const total = status && status !== 'all' ? by[status] || 0 : (by.open || 0) + (by.done || 0) + (by.promoted || 0);
+    process.stderr.write(`showing ${(j.items || []).length} of ${total} idea(s): narrow with --status / --project, or raise --limit (at most 1000)\n`);
+  };
   if (argv.includes('--json')) {
     process.stdout.write(JSON.stringify(j.items, null, 2) + '\n');
+    cut();
     return;
   }
   for (const it of j.items || []) {
@@ -3006,7 +3428,9 @@ async function cmdProjectTodoList(argv) {
     process.stdout.write(`${box} ${it.id}. ${it.text}${proj}\n`);
     if (it.notes) process.stdout.write(`      ${it.notes}\n`);
   }
-  process.stdout.write(`\n${j.open ?? 0} open idea(s)\n`);
+  const shownOpen = j.counts && j.counts.byStatus ? j.counts.byStatus.open : j.open;
+  process.stdout.write(`\n${shownOpen ?? 0} open idea(s)\n`);
+  cut();
 }
 
 async function cmdProjectTodoAdd(argv) {
@@ -3315,118 +3739,7 @@ async function cmdNotify(argv) {
   process.stdout.write(`notification created: ${id}\n`);
 }
 
-/* ─── embedded browser ──────────────────────────────────────────────────────
-   One Chromium container per project, with a PERSISTENT profile (sessions,
-   cookies, 2FA already validated). This is the only browser an agent should
-   drive: it is wired as the `timon-browser` MCP; the user's own `chrome-devtools`
-   (a LOCAL Chrome with no session) is a separate server Timon leaves alone. */
-
-/** Project slug targeted by a `timon browser` command.
- *
- *  Same precedence as `taskProjectSlug` on the orchestrator side: explicit
- *  argument > agent's declared project (injected in env at spawn) > cwd. cwd
- *  comes last because a `code` task runs in a worktree
- *  `~/.timon/worktrees/<id>` from which no slug can be inferred. */
-async function browserSlug(argv) {
-  const explicit = takeFlag(argv, 'project') ?? (argv[0] && !argv[0].startsWith('-') ? argv.shift() : undefined);
-  if (explicit) return explicit;
-  if (process.env.TIMON_PROJECT) return process.env.TIMON_PROJECT;
-
-  // A project's slug is NOT its folder name: `acme` may live in `acme-site`,
-  // and `blog` be nested under `websites/`. Deriving the slug from the path therefore gave a
-  // nonexistent project, and `browser status` answered "STOPPED" on a
-  // browser that might well have been running. We query the projects table
-  // and keep the longest declared path that contains the cwd — the most
-  // specific one wins, for nested projects.
-  const cwd = process.cwd();
-  try {
-    const j = await http('GET', '/api/projects');
-    const projects = (j.projects || j || []).filter((p) => p && p.cwd);
-    let winner = null;
-    for (const p of projects) {
-      if (cwd !== p.cwd && !cwd.startsWith(p.cwd + '/')) continue;
-      if (!winner || p.cwd.length > winner.cwd.length) winner = p;
-    }
-    if (winner) return winner.slug;
-  } catch {
-    // Orchestrator unreachable: fall back to the folder name, which stays
-    // correct for most projects.
-  }
-
-  const m = /\/projects\/([A-Za-z0-9._-]+)(?:\/|$)/.exec(cwd);
-  if (m) return m[1];
-  process.stderr.write(
-    'timon browser: could not find a project from cwd — pass the slug: timon browser status <slug>\n',
-  );
-  process.exit(64);
-}
-
-function printBrowser(session, slug, json) {
-  if (json) {
-    process.stdout.write(JSON.stringify(session ?? null, null, 2) + '\n');
-    return;
-  }
-  if (!session || session.status !== 'running') {
-    process.stdout.write(
-      `browser ${slug}: STOPPED\n` +
-      `  → start it with: timon browser start ${slug}\n` +
-      '  (then restart your mission/task: the timon-browser MCP config is frozen at spawn)\n',
-    );
-    return;
-  }
-  const out = [`browser ${slug}: RUNNING`];
-  out.push(`  CDP        : ${session.cdp_url}`);
-  if (session.url) out.push(`  desktop    : ${session.url}`);
-  out.push(`  container  : ${session.container_name}`);
-  process.stdout.write(out.join('\n') + '\n');
-}
-
-async function cmdBrowserStatus(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  const j = await http('GET', `/api/browser/${encodeURIComponent(slug)}/status`);
-  printBrowser(j.session, slug, json);
-}
-
-async function cmdBrowserStart(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  // First start pulls the Chromium image: can take several minutes.
-  const j = await http('POST', `/api/browser/${encodeURIComponent(slug)}/start`, {});
-  printBrowser(j.session, slug, json);
-  if (!json && j.session && j.session.status === 'running') {
-    process.stdout.write(
-      '  ⚠ If your mission was ALREADY running before this start, the timon-browser\n' +
-      '    tools are not wired yet: they appear at the next spawn of your mission.\n',
-    );
-  }
-}
-
-async function cmdBrowserStop(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  const j = await http('POST', `/api/browser/${encodeURIComponent(slug)}/stop`, {});
-  if (json) process.stdout.write(JSON.stringify(j.session ?? null, null, 2) + '\n');
-  else process.stdout.write(`browser ${slug}: stopped (profile kept)\n`);
-}
-
-async function cmdBrowserList(argv) {
-  const j = await http('GET', '/api/browser');
-  const sessions = j.sessions || [];
-  if (argv.includes('--json')) {
-    process.stdout.write(JSON.stringify(sessions, null, 2) + '\n');
-    return;
-  }
-  if (!sessions.length) {
-    process.stdout.write('no known browser\n');
-    return;
-  }
-  for (const s of sessions) {
-    process.stdout.write(
-      `${s.status === 'running' ? '●' : '○'} ${s.project.padEnd(20)} ${s.status.padEnd(9)} ${s.cdp_url ?? ''}\n`,
-    );
-  }
-}
+/* ─── built-in browser: recordings and annotations ─────────────────────────── */
 
 /** `timon browser recording get <id>` — same route as the MCP tool `browser_recording_get`:
  *  the daemon answers only to the conversion mission the recording names. */
@@ -3482,15 +3795,20 @@ async function cmdBrowserAnnotations(argv) {
 async function cmdBrowser(argv) {
   const [sub, ...rest] = argv;
   switch (sub) {
-    case undefined:
-    case 'status': return cmdBrowserStatus(rest);
-    case 'start':  return cmdBrowserStart(rest);
-    case 'stop':   return cmdBrowserStop(rest);
-    case 'list':   return cmdBrowserList(rest);
     case 'recording': return cmdBrowserRecording(rest);
     case 'annotations': return cmdBrowserAnnotations(rest);
+    // The per-project container browser these drove is gone: say so rather than a bare usage line.
+    case 'status':
+    case 'start':
+    case 'stop':
+    case 'list':
+      process.stderr.write(
+        `timon browser ${sub}: the per-project container browser was removed. Agents use the built-in browser,\n` +
+        'which needs no start: check it with "timon doctor --browser".\n',
+      );
+      process.exit(64);
     default:
-      process.stderr.write('usage: timon browser status|start|stop|list [<slug>] [--json] | recording get <id> | annotations get|resolve|dismiss\n');
+      process.stderr.write('usage: timon browser recording get <id> | annotations get|resolve|dismiss\n');
       process.exit(64);
   }
 }
@@ -3708,6 +4026,42 @@ function printBackupStatus(s) {
  * behind the token (an agent's mission owner), never an argument. `propose`
  * raises a card the user applies; only a preset is written directly.
  */
+/**
+ * `timon computer propose` — asks the user to let an agent control the
+ * computer, as the MCP tool `computer_use_propose` does: a card in the
+ * mission's conversation, applied only by a person.
+ */
+async function cmdComputer(argv) {
+  const [sub, ...rest] = argv;
+  if (sub !== 'propose') {
+    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]\n');
+    process.exit(64);
+  }
+  const all = (name) => {
+    const values = [];
+    for (let v = takeFlag(rest, name); v !== undefined; v = takeFlag(rest, name)) values.push(v);
+    return values;
+  };
+  const addApps = all('add');
+  const removeApps = all('remove');
+  const note = takeFlag(rest, 'note');
+  const enable = rest.includes('--enable') ? true : rest.includes('--disable') ? false : undefined;
+  const agent = rest.find((a) => !a.startsWith('--'));
+  if (!agent) {
+    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]\n');
+    process.exit(64);
+  }
+  const body = {
+    agent,
+    ...(addApps.length ? { addApps } : {}),
+    ...(removeApps.length ? { removeApps } : {}),
+    ...(enable !== undefined ? { enable } : {}),
+    ...(note !== undefined ? { note } : {}),
+  };
+  const j = await http('POST', '/api/computer/proposals', body);
+  process.stdout.write(JSON.stringify({ id: j.id, status: j.status, message: j.message }, null, 2) + '\n');
+}
+
 async function cmdWidgets(argv) {
   const [sub, ...rest] = argv;
   const view = takeFlag(rest, 'view');
@@ -3870,7 +4224,7 @@ async function cmdNavigate(argv) {
 }
 
 /**
- * `timon setup avatar|soul|team|finish` — the MCP tools `setup_*`: the main agent
+ * `timon setup avatar|soul|team|tim|finish` — the MCP tools `setup_*`: the main agent
  * builds itself in its own setup conversation. Refused anywhere else.
  */
 async function cmdNav(argv) {
@@ -3963,12 +4317,22 @@ async function cmdSetup(argv) {
       return;
     }
   }
+  if (sub === 'tim') {
+    const name = takeFlag(rest, 'name');
+    const role = takeFlag(rest, 'role');
+    const job = takeFlag(rest, 'job');
+    if (name && role) {
+      const body = { name, role, ...(job !== undefined ? { job } : {}) };
+      process.stdout.write(JSON.stringify(await http('POST', '/api/setup/agent/tim', body), null, 2) + '\n');
+      return;
+    }
+  }
   if (sub === 'finish') {
     const body = rest.includes('--no-tour') ? { tour: false } : {};
     process.stdout.write(JSON.stringify(await http('POST', '/api/setup/agent/finish', body), null, 2) + '\n');
     return;
   }
-  process.stderr.write('usage: timon setup <avatar|soul|team --coder NAME --reviewer NAME|finish [--no-tour]>\n');
+  process.stderr.write('usage: timon setup <avatar|soul|team --coder NAME --reviewer NAME|tim --name NAME --role ROLE [--job TEXT]|finish [--no-tour]>\n');
   process.exit(64);
 }
 
@@ -4149,7 +4513,11 @@ async function cmdService(argv) {
       break;
     }
     case 'stop': {
-      res = mod.stopService(opts);
+      // Windows has no stop signal to send: the daemon is asked first, then
+      // the stop's kills end what did not leave (host/cooperative-stop).
+      const { cooperativeStopOf, withCooperativeStop } = await loadDist('host/cooperative-stop');
+      const { daemonOrigin } = await loadDist('host/diagnostic-report');
+      res = await withCooperativeStop(opts, mod.stopService, cooperativeStopOf(daemonOrigin(cfg), opts.timonHome));
       if (res.ok && !dryRun) {
         const { endMissionsOfStoppedDaemon } = await loadDist('host/mission-processes');
         const ended = await endMissionsOfStoppedDaemon(opts.timonHome, host);
@@ -4471,9 +4839,14 @@ async function cmdPlugin(argv) {
       // saying "loads within the second" when admission will reject it sends
       // the user looking for the bug everywhere except where it is.
       const { config } = await loadDist('config/load');
-      const { unsignedPluginsAllowed } = await loadDist('plugins/pubkey');
+      const { unsignedPluginsAllowed, unsignedTeamPackLoads } = await loadDist('plugins/pubkey');
       const devMode = config().developer.unsignedPlugins;
-      const admitted = result.signature.ok || unsignedPluginsAllowed(devMode);
+      // A pure team pack (data only) with no SIGNATURE needs no developer mode;
+      // the guard covers a `dist/` built before that rule.
+      const kinds = result.manifest.kind;
+      const pureTeam = kinds.length === 1 && kinds[0] === 'team'
+        && result.signature.message === 'SIGNATURE absent' && typeof unsignedTeamPackLoads === 'function';
+      const admitted = result.signature.ok || (pureTeam ? unsignedTeamPackLoads() : unsignedPluginsAllowed(devMode));
       // The two reasons an unsigned package stays unloaded need two different
       // gestures. Ask the gate itself whether `true` would admit it: if not,
       // the licence or the lock refuses it, and switching developer mode on
@@ -4883,6 +5256,96 @@ async function cmdUserResetPassword(argv) {
   );
 }
 
+/**
+ * `timon user create-admin` — the first account, made on this machine without
+ * the mailed code: the way in when the machine is offline or the mail relay
+ * does not answer. Daemon token only (`POST /api/users/first-admin`). The
+ * password is typed hidden or piped with --password-stdin, never an argument,
+ * which would stay in the shell history and be readable by any process. The
+ * address stays unconfirmed until its owner confirms it from a signed-in session.
+ */
+async function cmdUserCreateAdmin(argv) {
+  const usage = 'usage: timon user create-admin [--email ADDRESS] [--name NAME] [--password-stdin]\n';
+  if (argv.some((a) => a === '--password' || a.startsWith('--password='))) {
+    process.stderr.write('timon user create-admin: the password is never an argument; type it at the prompt or pipe it with --password-stdin.\n');
+    process.exit(64);
+  }
+  const email0 = takeFlag(argv, 'email');
+  const name0 = takeFlag(argv, 'name');
+  const passwordStdin = argv.includes('--password-stdin');
+  const unknown = argv.filter((a) => a !== '--password-stdin');
+  if (unknown.length) { process.stderr.write(`timon user create-admin: unknown argument ${unknown[0]}\n${usage}`); process.exit(64); }
+  const interactive = Boolean(process.stdin.isTTY) && !passwordStdin;
+  if (!interactive && !passwordStdin) {
+    process.stderr.write(`timon user create-admin: no terminal to type the password in. Pipe it with --password-stdin and give --email.\n${usage}`);
+    process.exit(64);
+  }
+
+  let me;
+  try {
+    me = await httpRaw('GET', '/api/auth/me', undefined, 5000);
+  } catch {
+    const local = isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() });
+    process.stderr.write(unreachableLines({ api: API, local, serviceInstalled: local && serviceInstalledMarker() }).join('\n') + '\n');
+    process.exit(1);
+  }
+  if (me.ok && me.body?.needsSetup === false) {
+    process.stderr.write('timon user create-admin: this Timon already has an account. Recover it with: timon user reset-password <email>\n');
+    process.exit(1);
+  }
+
+  let email = (email0 ?? '').trim().toLowerCase();
+  let name = (name0 ?? '').trim();
+  let password = '';
+  if (passwordStdin) {
+    if (!email) { process.stderr.write(`timon user create-admin: --password-stdin needs --email\n${usage}`); process.exit(64); }
+    password = (await readAllStdin()).replace(/\r?\n$/, '');
+  } else {
+    if (!name0) name = await askLine('First name (Enter to skip): ');
+    while (!EMAIL_SHAPE.test(email)) {
+      if (email) process.stderr.write('  That is not an email address.\n');
+      email = (await askLine('Email: ')).toLowerCase();
+    }
+    for (let attempt = 0; attempt < 3 && !password; attempt++) {
+      let first;
+      let again;
+      try {
+        first = await readHiddenLine(`Password (at least ${MIN_PASSWORD} characters): `);
+        if (first.length < MIN_PASSWORD) { process.stderr.write(`  At least ${MIN_PASSWORD} characters.\n`); continue; }
+        again = await readHiddenLine('Password again: ');
+      } catch (err) {
+        if (err?.code === PROMPT_CANCELLED) { process.stderr.write('Nothing was created.\n'); process.exit(130); }
+        throw err;
+      }
+      if (again !== first) { process.stderr.write('  The two passwords differ.\n'); continue; }
+      password = first;
+    }
+    if (!password) { process.stderr.write('timon user create-admin: no password set; nothing was created.\n'); process.exit(1); }
+  }
+  if (!EMAIL_SHAPE.test(email)) { process.stderr.write('timon user create-admin: that is not an email address.\n'); process.exit(64); }
+  if (password.length < MIN_PASSWORD) { process.stderr.write(`timon user create-admin: the password needs at least ${MIN_PASSWORD} characters.\n`); process.exit(64); }
+  if (!name) name = email.split('@')[0];
+
+  const r = await httpRaw('POST', '/api/users/first-admin', { email, name, password }, 30_000);
+  if (r.status !== 201) {
+    const error = typeof r.body?.code === 'string' ? r.body.code : r.body?.error;
+    const why = {
+      already_set_up: 'this Timon already has an account. Recover it with: timon user reset-password <email>',
+      build_expired: 'this build has expired: install the current version of Timon first.',
+      setup_in_progress: 'another account creation is running; try again in a moment.',
+      license_required: 'this build needs a licence key with the first account: run timon init.',
+      unauthorized: "it needs Timon's daemon token: run it on the machine where Timon is installed, as the account that owns its data.",
+      not_found: "it needs Timon's daemon token: run it on the machine where Timon is installed, as the account that owns its data.",
+    }[error] ?? (typeof error === 'string' ? error : `the daemon answered ${r.status}.`);
+    process.stderr.write(`timon user create-admin: the account was not created: ${why}\n`);
+    process.exit(1);
+  }
+  process.stdout.write(`Account created for ${email}. Sign in to Timon with it.\n`);
+  if (r.body?.emailUnverified === true) {
+    process.stdout.write('The email address is not confirmed yet, so a forgotten password cannot be reset by email; timon user reset-password still works.\n');
+  }
+}
+
 /* ─── subscription accounts (TODO #330) ─── */
 
 async function findBackendAccount(spec) {
@@ -4965,8 +5428,10 @@ async function cmdUser(argv) {
       return cmdUserList();
     case 'reset-password':
       return cmdUserResetPassword(rest);
+    case 'create-admin':
+      return cmdUserCreateAdmin(rest);
     default:
-      process.stderr.write('usage: timon user list|reset-password …\n');
+      process.stderr.write('usage: timon user list|reset-password|create-admin …\n');
       process.exit(64);
   }
 }
@@ -5224,6 +5689,7 @@ async function applyPackagedUpdate({ allowOlder = false } = {}) {
  *  which isn't necessarily the one running a daemon. */
 async function cmdDoctor(argv) {
   if (argv.includes('--report')) return cmdDoctorReport(argv);
+  if (argv.includes('--browser')) return cmdDoctorBrowser(argv);
   // A packaged CLI refuses to open data an unapproved update would migrate
   // (db.ts, TODO #535): the findings below, built without the database, still say what to do.
   let doctor;
@@ -5236,20 +5702,35 @@ async function cmdDoctor(argv) {
       formatDoctor: (report) => `Update pending: ${report.updatePending}\n`,
     };
   }
-  const { diagnose, formatDoctor } = doctor;
+  const { diagnose, formatDoctor, refreshPinnedIdentities, refreshBuiltInBrowser } = doctor;
+  // After the modules loaded, never before: marked, db.ts would refuse a pending update as a daemon
+  // does, without the findings below. Before `diagnose()`: only a packaged install has a browser host.
+  await markPackagedForDoctor();
+  // The CLI asks every pinned program again: the daemon's report only reads what it last learned.
+  if (typeof refreshPinnedIdentities === 'function') await refreshPinnedIdentities({ fresh: true });
+  // `diagnose()` reads what the browser probe last learned: a CLI process has learned nothing yet.
+  if (typeof refreshBuiltInBrowser === 'function') await refreshBuiltInBrowser();
   const report = diagnose();
+  const local = isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() });
   const backendProfiles = await backendProfilesReport({
     // A section read through the route, not `diagnose()`: a CLI process loads
     // no provider, so only the daemon can tell which profiles really run.
-    local: isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() }),
+    local,
     fetchListing: () => httpRaw('GET', '/api/backends/custom', undefined, 5000),
     loadLocalProfiles: () => loadDist('backends/local-profiles'),
   });
+  // Same reason: the daemon knows the profiles and owns the fence launcher. Each
+  // profile runs that launcher once, under the policy its missions get.
+  const fence = await fenceCoverageSection(local);
   if (argv.includes('--json')) {
-    process.stdout.write(JSON.stringify({ ...report, backendProfiles }, null, 2) + '\n');
+    process.stdout.write(JSON.stringify({ ...report, backendProfiles, fenceCoverage: fence.report }, null, 2) + '\n');
   } else {
     process.stdout.write(formatDoctor(report));
     process.stdout.write(`\n${formatBackendProfiles(backendProfiles)}`);
+    try {
+      const { formatFenceCoverage } = await loadDist('fence-coverage-report');
+      process.stdout.write(`\n${formatFenceCoverage(fence.report, fence.why)}`);
+    } catch { /* an older build without the section */ }
     // The named traps of the support report (TODO #343): unmarked service,
     // a task that never ran, data behind the version, a foreign port.
     const { findings } = await diagnosticReport();
@@ -5264,6 +5745,71 @@ async function cmdDoctor(argv) {
       : '\nFindings: none detected.\n');
   }
   if (!report.ok) process.exit(1);
+}
+
+/** The packaged CLI's marker, as `timon service` sets it. Nothing to mark from a source checkout. */
+async function markPackagedForDoctor() {
+  try {
+    const { markPackagedCli } = await loadDist('host/service-environment');
+    const { timonVersion } = await loadDist('data-version');
+    const { TIMON_HOME } = await loadDist('paths');
+    markPackagedCli(process.env, process.versions, timonVersion(), TIMON_HOME);
+  } catch { /* An older build: the report reads the service as a source checkout. */ }
+}
+
+/**
+ * `timon doctor --browser [--wait <seconds>] [--json]`: does the built-in browser answer, and if
+ * not, why and the command that repairs it. Asks the provider itself, not the daemon: right after
+ * `timon service install` the daemon may not listen yet. Exit 0 when it answers, 1 otherwise.
+ */
+async function cmdDoctorBrowser(argv) {
+  const args = argv.slice();
+  const rawWait = takeFlag(args, 'wait');
+  const wait = rawWait === undefined ? 0 : Number(rawWait);
+  if (!Number.isFinite(wait) || wait < 0 || wait > 600) {
+    process.stderr.write('timon doctor --browser: --wait takes a number of seconds, from 0 to 600\n');
+    process.exit(2);
+  }
+  let modules;
+  try {
+    modules = { ...await loadDist('built-in-browser'), ...await loadDist('host/built-in-browser-status') };
+  } catch (e) {
+    // An update waiting for approval: the database stays closed, and the browser unchecked.
+    if (e?.name !== 'PackagedCliUpdatePendingError') throw e;
+    process.stderr.write(`timon doctor --browser: ${e.message}\n`);
+    process.exit(1);
+  }
+  const { builtInBrowserNow, probeBuiltInBrowser, formatBuiltInBrowser } = modules;
+  // After the modules loaded, as in `timon doctor`.
+  await markPackagedForDoctor();
+  const deadline = Date.now() + wait * 1000;
+  let answers = await probeBuiltInBrowser();
+  while (!answers && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    answers = await probeBuiltInBrowser();
+  }
+  const report = await builtInBrowserNow();
+  if (args.includes('--json')) {
+    process.stdout.write(JSON.stringify({ ...report, answers }, null, 2) + '\n');
+  } else {
+    const lines = formatBuiltInBrowser(report);
+    // A live process that does not answer: the report found nothing wrong, the probe did.
+    if (!answers && report.provider !== 'none') lines.push('  its provider runs but does not answer' + (report.unit ? `  →  systemctl --user restart ${report.unit}` : ''));
+    process.stdout.write(lines.join('\n') + '\n');
+  }
+  if (!answers) process.exit(1);
+}
+
+/** `timon doctor`'s fence coverage, read from the local daemon; `why` says why it is missing. */
+async function fenceCoverageSection(local) {
+  if (!local) return { report: null, why: 'the CLI targets another daemon, whose fence covers another machine' };
+  try {
+    const response = await httpRaw('GET', '/api/doctor/fence-coverage', undefined, 60_000);
+    if (response.ok && response.body && typeof response.body === 'object') return { report: response.body, why: null };
+    return { report: null, why: `the daemon refused the check (${response.status})` };
+  } catch {
+    return { report: null, why: 'the daemon does not answer' };
+  }
 }
 
 /** The report the app's error boxes copy, built here without the database:
@@ -5500,6 +6046,9 @@ async function main() {
       case 'agent':
         await cmdAgent(rest);
         break;
+      case 'team':
+        await cmdTeam(rest, agentTransferIo());
+        break;
       case 'mission':
         await cmdMission(rest);
         break;
@@ -5520,6 +6069,12 @@ async function main() {
         break;
       case 'worktree':
         await cmdWorktree(rest);
+        break;
+      case 'pr':
+        await cmdPr(rest);
+        break;
+      case 'job':
+        await cmdJob(rest);
         break;
       case 'project':
         await cmdProject(rest);
@@ -5573,6 +6128,9 @@ async function main() {
         break;
       case 'widgets':
         await cmdWidgets(rest);
+        break;
+      case 'computer':
+        await cmdComputer(rest);
         break;
       case 'islands':
         await cmdIslands(rest);

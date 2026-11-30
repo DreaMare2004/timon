@@ -7,12 +7,12 @@ You can add a language-model provider yourself — no plugin, no restart. It wor
 
 | Protocol | Runs through | Typical providers |
 |---|---|---|
-| **Anthropic** | the Claude Code CLI | DeepSeek, Moonshot (Kimi), Z.ai, a [LiteLLM proxy](#through-a-litellm-proxy), any Anthropic-compatible gateway |
+| **Anthropic** | the Claude Code CLI | DeepSeek, Moonshot (Kimi), a [LiteLLM proxy](#through-a-litellm-proxy), any Anthropic-compatible gateway |
 | **OpenAI Responses** | the Codex CLI | OpenRouter, a vLLM or LM Studio server, a [LiteLLM proxy](#through-a-litellm-proxy), any endpoint that serves `/v1/responses` |
 
 If your provider speaks neither, there are three ways forward:
 
-- **It is an agent of the [ACP registry](../plugins/providers.md#agents-from-the-acp-registry)** (opencode, Hermes, Cursor… as listed there): open **Settings → AI models → Providers**, choose **Add a provider**, then **From the catalog**, pick it, and Timon downloads, checks and runs it for you. No plugin to write.
+- **It is an agent of the [ACP registry](../plugins/providers.md#agents-from-the-acp-registry)** (opencode, Hermes, Cursor, [Mistral Vibe](mistral-vibe.md)… as listed there): open **Settings → AI models → Providers**, choose **Add a provider**, then **From the catalog**, pick it, and Timon downloads, checks and runs it for you. No plugin to write.
 - **Someone already wrote a provider plugin for it**: install it from the Plugins gallery. The install sheet shows the program it will launch, with the path Timon found on your machine, and one tick allows exactly that program.
 - **You want to share your endpoint, or write a provider yourself**: [Write a provider](../plugins/providers.md) covers sharing a declarative pack with no code, and writing a provider for a CLI, an ACP agent or a remote service.
 
@@ -173,7 +173,7 @@ An OpenAI Responses provider also declares how the Codex CLI reaches it:
 |---|---|
 | `id` | Lowercase letters, digits and dashes. Must equal the file name. It cannot be the id of a built-in backend (`claude`, `codex`, …) or of one a plugin provides. |
 | `dialect` | `claude` (Anthropic protocol) or `codex` (OpenAI Responses), or a dialect an installed plugin provides. |
-| `label`, `vendor`, `brand` | Display name, vendor column and logo key in the selectors. |
+| `label`, `vendor`, `brand` | Display name, vendor column and logo key in the selectors. The list of providers names a row by its `vendor`; when two providers share one, each row shows its `label` instead. |
 | `env` | Environment of the mission process. A value is either a plain, non-secret string or a reference to a vault entry: `{ "secret": "NAME" }`. |
 | `providerConfig` | `codex` dialect only. Choose an `id` that is not one of Codex's built-in providers (`openai`, `ollama`, …). `envKey` names the variable of `env` that holds the key. |
 | `defaultModel`, `models` | Models offered in the selectors. `models` may be empty: the model field is then free text. |
@@ -182,9 +182,9 @@ An OpenAI Responses provider also declares how the Codex CLI reaches it:
 | `models[].reasoningControl` | Optional. A thinking setting that levels cannot express: `{ "type": "budget", "max": 16000 }` (`min` and `max` optional), `{ "type": "toggle" }` or `{ "type": "none" }`. Levels win if a model has both. |
 | `modelsEndpoint` | Optional. A public, OpenAI-style model listing that replaces `models` while it answers. |
 
-### Ollama Cloud and Kimi are built in
+### Ollama Cloud, Kimi and GLM are built in
 
-They need no backend of your own: create the key on the **Secrets** page, in *inject* mode, and **grant it to `global`**. Use `OLLAMA_API_KEY` for Ollama Cloud and `KIMI_API_KEY` for Kimi. The backend turns active without a restart.
+They need no backend of your own: create the key on the **Secrets** page, in *inject* mode, and **grant it to `global`**. Use `OLLAMA_API_KEY` for Ollama Cloud, `KIMI_API_KEY` for Kimi and `ZAI_API_KEY` for GLM (Z.ai). The backend turns active without a restart. For GLM, read [GLM (Z.ai)](glm-zai.md) first: it covers the Coding Plan and its terms.
 
 ### LLMTR is built in
 
@@ -237,7 +237,11 @@ If your provider genuinely needs a variable this leaves out, tell us the
 provider and the variable: the list is part of the product, and it grows with
 real ones.
 
-A file that is refused, malformed, or named differently from its `id` is listed in **Settings → AI models → Providers** as **Blocked**; its page says why. It never prevents Timon from starting.
+A file that is refused, malformed, or named differently from its `id` is listed in **Settings → AI models → Providers** as **Blocked**; its page says why. So is a file whose `id` is already taken, or whose name is not a valid id (a space, a capital letter): it is listed under its file name, and nothing on its page changes the backend that owns the id. It never prevents Timon from starting.
+
+### Claude Code keeps a folder per backend
+
+An Anthropic backend other than Claude itself (Kimi, GLM, DeepSeek, one you added) runs Claude Code with a configuration folder of its own, kept by Timon across its missions: its sessions, logs and settings go there, never into your `~/.claude`, where your Claude subscription's sign-in lives. A mission on one of these backends therefore does not read your own Claude Code settings, hooks or global instructions from `~/.claude`. A conversation started on such a backend before this folder existed is resumed once from `~/.claude`: only that conversation's file is copied over.
 
 ## Through a LiteLLM proxy
 

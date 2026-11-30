@@ -29,12 +29,6 @@
     "restartContainers": "컨테이너 다시 시작",
     "stopContainers": "컨테이너 중지",
     "openUrl": "{url} 열기",
-    "projectBrowser": "프로젝트 브라우저",
-    "browserRunning": "실행 중 · CDP{port}",
-    "browserStopped": "중지됨 — 에이전트가 사용할 수 없음",
-    "startProjectBrowser": "프로젝트 브라우저 시작 (영구 프로필)",
-    "stopBrowser": "브라우저 중지 (프로필과 세션은 유지됨)",
-    "openBrowserDesktop": "브라우저 데스크톱 열기 — {url}",
     "gitPublication": "Git 게시",
     "notGitRepository": "Git 저장소가 아님",
     "unpublishedLocalOnly": "게시 안 됨 — 로컬 디스크에만 있음",
@@ -48,7 +42,6 @@
     "gitPush": "git push — 커밋 {count}개",
     "push": "{count}개 푸시",
     "gitFetch": "git fetch",
-    "addAgent": "에이전트 추가",
     "filterProject": "프로젝트 필터…",
     "hideHiddenProjects": "제외한 프로젝트 다시 숨기기",
     "showHiddenProjects": "숨긴 프로젝트 표시",
@@ -61,10 +54,6 @@
     "newProject": "새 프로젝트",
     "newAgent": "새 에이전트",
     "askAgent": "{name}에게 묻기",
-    "notifications": "알림",
-    "timonAgentsAccess": "{brand} 에이전트 액세스",
-    "openOrchestrator": "{name} 오케스트레이터 열기",
-    "openHealthAgent": "상태 점검 에이전트 열기",
     "mainAgentFallback": "메인 에이전트"
   }
 }

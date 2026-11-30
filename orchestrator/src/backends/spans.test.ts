@@ -6,15 +6,16 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { removeHomeOnExit } from '../../tests/helpers/test-home.js';
 
 const TMP_HOME = mkdtempSync(join(tmpdir(), 'timon-spans-'));
 process.env.TIMON_HOME = TMP_HOME;
 process.env.CODEX_AUTH_DIR = join(TMP_HOME, 'codex-auth');
-process.on('exit', () => rmSync(TMP_HOME, { recursive: true, force: true }));
+removeHomeOnExit(TMP_HOME);
 
 const { getBackend } = await import('./index.js');
 const { mountOfficialProviders, stubCliBinaries } = await import('../../tests/helpers/official-providers.js');
@@ -217,7 +218,7 @@ test('input / output are cut to state.maxBytes and flagged as truncated', () => 
   assert.ok(out && out.endsWith(TRUNCATION_MARK));
   assert.ok(Buffer.byteLength(out.slice(0, -TRUNCATION_MARK.length), 'utf8') <= 64);
   // multi-byte text respects the BYTE budget, not the character count
-  const accented = 'é'.repeat(100);
+  const accented = 'é'.repeat(100); // french-ok: a two-byte letter
   const cut = spanPayload(accented, 50);
   assert.ok(cut && Buffer.byteLength(cut.slice(0, -TRUNCATION_MARK.length), 'utf8') <= 50);
   assert.equal(spanPayload(null, 10), null);

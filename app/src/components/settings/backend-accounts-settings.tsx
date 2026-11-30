@@ -36,7 +36,8 @@ import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-contex
 const POLL_MS = 1500;
 const field = 'h-7 w-full rounded-md border border-border bg-background px-2 text-[12px]';
 
-type UserOption = { id: string; name: string; email: string };
+/** An account as the core's directory names it: never an e-mail. */
+type UserOption = { id: string; name: string };
 
 /** What is open under a row: one thing at a time. */
 type Panel = { id: string; kind: 'login' | 'rename' | 'grants' };
@@ -86,7 +87,7 @@ function LoginAddress({ url }: { url: string }): ReactElement {
  * What the person has to do right now, for one flow. Stateless: the pane owns
  * the flow and the pasted text.
  */
-export function AccountLoginPrompt({ login, code, busy, onCode, onSubmit, onRetry, onClose }: {
+export function AccountLoginPrompt({ login, code, busy, onCode, onSubmit, onRetry, onClose, signInWith, connected }: {
   login: AccountLogin | null;
   code: string;
   busy: boolean;
@@ -94,6 +95,10 @@ export function AccountLoginPrompt({ login, code, busy, onCode, onSubmit, onRetr
   onSubmit: () => void;
   onRetry: () => void;
   onClose: () => void;
+  /** The first step's words, when the sign-in is not an account's (the host's own). */
+  signInWith?: string;
+  /** What success says, when it is not "Signed in as …" (a long-lived token). */
+  connected?: string;
 }): ReactElement {
   if (!login || login.state === 'starting') {
     return <p className="text-[12px] text-muted-foreground">{t('backendAccounts.login.starting')}</p>;
@@ -110,7 +115,7 @@ export function AccountLoginPrompt({ login, code, busy, onCode, onSubmit, onRetr
     );
   }
   if (login.state === 'connected') {
-    return <p className="text-[12px] text-emerald-700 dark:text-emerald-300">{t('backendAccounts.login.connected', { identity: login.identity ?? '' })}</p>;
+    return <p className="text-[12px] text-emerald-700 dark:text-emerald-300">{connected ?? t('backendAccounts.login.connected', { identity: login.identity ?? '' })}</p>;
   }
   if (login.state === 'verifying' || login.codeSent) {
     return <p className="text-[12px] text-muted-foreground">{t('backendAccounts.login.verifying')}</p>;
@@ -141,7 +146,7 @@ export function AccountLoginPrompt({ login, code, busy, onCode, onSubmit, onRetr
   }
   return (
     <form className="space-y-2" onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit(); }}>
-      <p className="text-[12px] leading-snug">{t('backendAccounts.login.pasteStep1')} {link}</p>
+      <p className="text-[12px] leading-snug">{signInWith ?? t('backendAccounts.login.pasteStep1')} {link}</p>
       {address}
       <label className="block space-y-1">
         <span className="text-[12px]">{t('backendAccounts.login.pasteStep2')}</span>
@@ -307,7 +312,7 @@ export function AccountRow({ account, ownerName, canManage, panelOpen, icon, gra
       menuLabel={t('providerPage.connection.accountMore', { name: account.name })}
       menu={gestures.menu.length > 0 ? gestures.menu.map((gesture) => (
         <DropdownMenuItem key={gesture} onSelect={run[gesture]}
-          className={gesture === 'delete' ? 'text-destructive focus:text-destructive' : undefined}>
+          variant={gesture === 'delete' ? 'destructive' : 'default'}>
           {t(`backendAccounts.${gesture}`)}
         </DropdownMenuItem>
       )) : null}
@@ -400,8 +405,7 @@ export function GrantsPanel({ account, users, onDone, onCancel }: {
           {candidates.map((user) => (
             <label key={user.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[12px] hover:bg-muted/50">
               <input type="checkbox" className="size-3.5 accent-primary" checked={chosen.has(user.id)} onChange={() => toggle(user.id)} />
-              <span className="truncate">{user.name || user.email}</span>
-              {user.name && <span className="truncate text-[11px] text-muted-foreground">{user.email}</span>}
+              <span className="truncate">{user.name || user.id}</span>
             </label>
           ))}
         </div>
@@ -465,7 +469,7 @@ function AddAccountForm({ backends, users, superadmin, onCreated, onCancel }: {
           <select className={field} value={owner} onChange={(e) => setOwner(e.target.value)}>
             <option value="">{t('backendAccounts.form.ownerMe')}</option>
             <option value="instance">{t('backendAccounts.form.ownerInstance')}</option>
-            {users.map((user) => <option key={user.id} value={user.id}>{user.name || user.email}</option>)}
+            {users.map((user) => <option key={user.id} value={user.id}>{user.name || user.id}</option>)}
           </select>
         </label>
       )}
@@ -506,13 +510,13 @@ export function BackendAccountsList({ backends, onChanged }: {
 
   useEffect(() => {
     if (!superadmin) return;
-    void fetch('/api/ui/users', { cache: 'no-store' })
+    void fetch('/api/ui/users/directory', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : { users: [] }))
       .then((body: { users?: UserOption[] }) => setUsers(body.users ?? []))
       .catch(() => setUsers([]));
   }, [superadmin]);
 
-  const userNames = useMemo(() => new Map(users.map((user) => [user.id, user.name || user.email])), [users]);
+  const userNames = useMemo(() => new Map(users.map((user) => [user.id, user.name || user.id])), [users]);
   // A new array each render from a caller would restart the effects below: compare by content.
   const scopeKey = backends ? backends.join('\n') : null;
   const scoped = useMemo(() => {

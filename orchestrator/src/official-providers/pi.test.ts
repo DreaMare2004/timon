@@ -424,7 +424,7 @@ test('records are split on LF only, whatever the chunking, multi-byte characters
   await peer.start();
   const turn = peer.driver.prompt('hi');
   const prompt = await peer.waitSent('prompt');
-  const text = 'é € 🙂';
+  const text = 'é € 🙂'; // french-ok: a multi-byte sample
   const bytes = Buffer.from([
     JSON.stringify({ id: prompt.id, type: 'response', command: 'prompt', success: true, data: { disposition: 'started' } }),
     JSON.stringify({ type: 'agent_start' }),
@@ -443,6 +443,20 @@ test('images go to a model that takes them, in Pi\'s format', async () => {
   peer.driver.prompt('look', [{ media_type: 'image/png', data: 'AAAA' }]).catch(() => undefined);
   const prompt = await peer.waitSent('prompt');
   assert.deepEqual(prompt.images, [{ type: 'image', data: 'AAAA', mimeType: 'image/png' }]);
+  peer.driver.close();
+});
+
+test('a prompt asks Pi to queue it, so one sent while Pi is still busy is delivered instead of refused', async () => {
+  const peer = manual();
+  await peer.start();
+  const turn = peer.driver.prompt('next');
+  const prompt = await peer.waitSent('prompt');
+  assert.equal(prompt.streamingBehavior, 'followUp');
+  peer.write({ id: prompt.id, type: 'response', command: 'prompt', success: true, data: { disposition: 'queued' } });
+  peer.write({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'done' }], stopReason: 'stop', usage: { input: 1, output: 1, totalTokens: 2, cost: { total: 0 } } } });
+  peer.write({ type: 'agent_settled', aborted: false });
+  assert.deepEqual(await turn, { stopReason: 'end_turn' });
+  assert.equal(results(peer.events).length, 1);
   peer.driver.close();
 });
 

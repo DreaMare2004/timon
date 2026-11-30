@@ -20,6 +20,7 @@
  * the orchestrator itself, and a recorded key reads to it as "name step
  * answered" (`mainAgentNamed` in `onboarding-main-agent.ts`).
  */
+import { daemonMessage } from './daemon-message.js';
 import { bus, type BusEvent } from './bus.js';
 import { dbApi } from './db.js';
 import { chooseMainAgent, mainSeatCandidates, mainSeatHolder } from './main-agent.js';
@@ -48,7 +49,7 @@ export type MainSeatNotices = {
 export function mainSeatNotice(candidates: readonly string[]): { title: string; body: string } {
   const what = 'No agent holds the main orchestrator seat: recaps and notifications have no recipient.';
   const how = candidates.length > 0
-    ? `Eligible orchestrators: ${candidates.join(', ')}. In **Agents**, open the one you talk to and choose **Set as main orchestrator**.`
+    ? `Eligible orchestrators: ${candidates.join(', ')}. In **Agents**, open the one you talk to and choose **Set as main orchestrator**, or run \`timon agent set-main <name>\`.`
     : 'No project-less orchestrator exists. Create one in **Agents**: when it is the only one, it takes the seat by itself.';
   return { title: 'No main orchestrator', body: `${what} ${how}` };
 }
@@ -56,7 +57,10 @@ export function mainSeatNotice(candidates: readonly string[]): { title: string; 
 const centreNotices: MainSeatNotices = {
   raise(candidates) {
     const { title, body } = mainSeatNotice(candidates);
-    return createNotification({ type: 'action_required', urgent: false, title, body, anchor: MAIN_SEAT_ANCHOR }) !== null;
+    return createNotification({
+      type: 'action_required', urgent: false, title, body, anchor: MAIN_SEAT_ANCHOR,
+      message: daemonMessage('main_seat_empty', { candidates: candidates.length > 0 ? candidates.join(', ') : 'none' }),
+    }) !== null;
   },
   resolve() {
     resolveAnchor(MAIN_SEAT_ANCHOR);

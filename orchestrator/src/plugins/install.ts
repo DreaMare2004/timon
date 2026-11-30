@@ -14,9 +14,10 @@
  */
 import { LicenseCapabilityError, assertCompositionMutable, fixedComposition, withCompositionWrite } from '../license/capabilities.js';
 import { mutationLicenseState } from '../license/runtime.js';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { CONFIG_FILE, config, setConfig } from '../config/load.js';
+import type { LicenseState } from '../license/license.js';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve, win32 } from 'node:path';
+import { CONFIG_FILE, config, loadConfig, setConfig } from '../config/load.js';
 import { BRAND } from '../brand.js';
 import { whiteLabelAllowed } from '../license/capabilities.js';
 import { applyBuildPolicy } from '../license/build-policy.js';
@@ -24,7 +25,7 @@ import { bootLicenseState } from '../license/refresh.js';
 import { requestsRoot, whiteLabelRefusal } from './loader.js';
 import { getHost } from '../host/index.js';
 import { PLUGINS_DIR } from '../paths.js';
-import { discoverPlugins, engineRefusal, hasHostHalf, installedPackages } from './loader.js';
+import { discoverPlugins, engineRefusal, hasHostHalf, installedPackages, isPureTeamPack } from './loader.js';
 import { readManifest, type PluginManifest, type PluginPermission } from './manifest.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory } from './signature.js';
@@ -38,6 +39,7 @@ import { closePluginSecretCards, revokePluginSecretGrants } from '../secrets/plu
 import { closePluginLaunchCard } from '../backends/launch-card.js';
 import { closePluginSpawnCards, narrowLivePluginGrants } from './policy.js';
 import { withdrawPluginUserConnections } from './user-connections-host.js';
+import { DEFAULT_TAR_LIMITS, readTarGz } from './tar-reader.js';
 
 /** A line of `timon plugin list`. Built offline, without a daemon. */
 export type InventoryEntry = {
@@ -294,6 +296,17 @@ export class PluginEngineError extends Error {
   }
 }
 
+/**
+ * An archive holding the very release already installed: npm would rewrite the
+ * same files and nothing would change, so it is refused before npm runs.
+ */
+export class PluginAlreadyInstalledError extends Error {
+  constructor(readonly pkg: string, readonly version: string) {
+    super(`${pkg}@${version} is already installed — remove it first (timon plugin remove ${pkg}) to install the same release again`);
+    this.name = 'PluginAlreadyInstalledError';
+  }
+}
+
 /** `timon plugin remove` on a plugin shipped with the product. */
 export class BuiltinPluginError extends Error {
   constructor(readonly id: string) {
@@ -418,6 +431,14 @@ async function addPluginAdmitted(
   const before = new Set(installedPackages(root));
   // What an update may have to put back: npm overwrites the release in place.
   const previous = previousReleases(root, before);
+  // An archive names its package nowhere but inside (npm's file name drops
+  // the `@` and `/` of a scope): read it now, to tell an update from a
+  // reinstall of the same release, and to find the package once npm is done.
+  const archive = archivePackageOf(spec, root);
+  if (archive?.version && before.has(archive.name)
+    && versionOf(join(root, 'node_modules', archive.name)) === archive.version) {
+    throw new PluginAlreadyInstalledError(archive.name, archive.version);
+  }
   // An update from the registry is read BEFORE npm too (TODO #794): refused
   // there, the release that worked is never replaced.
   const registryPkg = registryPackageName(spec);
@@ -432,7 +453,7 @@ async function addPluginAdmitted(
   const bound = boundPluginPackages();
   // npm runs with the plugins root as cwd: a relative path (`./examples/plugin-hello`) would be read
   // from THERE, not from where the user typed it. Resolve it against the caller's directory first.
-  const npmSpec = LOCAL_SPEC.test(spec) ? resolve(spec.startsWith('file:') ? spec.slice('file:'.length) : spec) : spec;
+  const npmSpec = isLocalSpec(spec) ? resolve(localSpecPath(spec)) : spec;
   await run(['install', '--prefix', root, ...NPM_FLAGS, npmSpec], root);
 
   const added = installedPackages(root).filter((p) => !before.has(p));
@@ -441,8 +462,8 @@ async function addPluginAdmitted(
   // child taken over on its own account): in that case nothing is "added", and
   // the package named by the spec is what counts. A local spec does not
   // necessarily contain the npm name (`./examples/plugin-widget` ≠ `@timon-ai/plugin-widget`)
-  // — it is then read from the `package.json` of the named folder.
-  const named = packageNameOf(localSpecDir(spec));
+  // — it is then read from the `package.json` of the named folder, or of the archive.
+  const named = packageNameOf(localSpecDir(spec)) ?? archive?.name ?? null;
   const d = found[0]
     ?? discoverPlugins(root).find((x) => (named ? x.pkg === named : spec.includes(x.pkg)));
   if (!d) throw new Error(`installed, but no new package detected in ${root} — check \`${spec}\``);
@@ -533,7 +554,7 @@ function versionOf(dir: string): string | null {
  * read those without fetching them.
  */
 export function registryPackageName(spec: string): string | null {
-  if (LOCAL_SPEC.test(spec) || /\.(tgz|tar|tar\.gz)$/i.test(spec)) return null;
+  if (isLocalSpec(spec) || /\.(tgz|tar|tar\.gz)$/i.test(spec)) return null;
   const m = /^((?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*)(?:@([^/:]*))?$/i.exec(spec.trim());
   return m?.[1] ?? null;
 }
@@ -562,7 +583,7 @@ export function registryEngineProblem(answer: unknown, runtime: NodeRuntimeFacts
 function releaseEngineProblem(release: unknown, runtime: NodeRuntimeFacts): string | null {
   if (typeof release !== 'object' || release === null || Array.isArray(release)) return null;
   const res = readManifest(release);
-  if (!res.ok || res.manifest.backends !== undefined) return null;
+  if (!res.ok || res.manifest.backends !== undefined || isPureTeamPack(res.manifest)) return null;
   // `hasHostHalf` looks for `index.js` on disk when `main` is absent: only a
   // browser half then says nothing, so the registry answer cannot either.
   const main = (release as { main?: unknown }).main;
@@ -629,20 +650,64 @@ function locateDependency(root: string, bundleDir: string, name: string): string
   return null;
 }
 
-const LOCAL_SPEC = /^(file:|\.{1,2}\/|\/)/;
+/**
+ * Whether `spec` names a folder on disk rather than something npm fetches.
+ *
+ * Both path grammars are recognised on every system: a folder picked in the
+ * interface on Windows arrives as `C:\…`, `\\server\share\…` or `..\…`, and
+ * missing it made the spec look like a registry name, so a bundle's children
+ * were resolved against the `node_modules` copy instead of their source.
+ * `win32.isAbsolute` also accepts the POSIX `/…` form and refuses `C:` or
+ * `C:foo`, which are relative to a drive's current folder. None of npm's own
+ * grammars (`name@1.2.3`, `@scope/name`, `github:u/r`, `u/r`, URLs, `npm:`)
+ * starts with a separator, a dot segment or a drive letter followed by one.
+ */
+export function isLocalSpec(spec: string): boolean {
+  return spec.startsWith('file:')
+    || spec === '.' || spec === '..'
+    || /^\.{1,2}[\\/]/.test(spec)
+    || win32.isAbsolute(spec);
+}
+
+/** The path a local spec names, without its `file:` prefix. */
+function localSpecPath(spec: string): string {
+  return spec.startsWith('file:') ? spec.slice('file:'.length) : spec;
+}
 
 /** Directory named by a `file:` / relative / absolute spec, if it is a package. */
 function localDepDir(base: string, spec: string): string | null {
-  if (!LOCAL_SPEC.test(spec)) return null;
-  const dir = resolve(base, spec.startsWith('file:') ? spec.slice('file:'.length) : spec);
+  if (!isLocalSpec(spec)) return null;
+  const dir = resolve(base, localSpecPath(spec));
   return existsSync(join(dir, 'package.json')) ? dir : null;
+}
+
+/**
+ * Name and version of the package a `.tgz` / `.tar.gz` spec on disk holds,
+ * read from its `package.json` without extracting anything; `null` for any
+ * other spec, a URL, or an archive this reader cannot open (npm then says why).
+ * A bare file name is looked up where npm reads it: the plugins root, its cwd.
+ */
+function archivePackageOf(spec: string, root: string): { name: string; version: string | null } | null {
+  if (!/\.(tgz|tar\.gz)$/i.test(spec)) return null;
+  let file: string;
+  if (isLocalSpec(spec)) file = resolve(localSpecPath(spec));
+  else if (/^[a-z][\w+.-]*:/i.test(spec)) return null;
+  else file = resolve(root, spec);
+  try {
+    if (!statSync(file).isFile()) return null;
+    const entry = readTarGz(readFileSync(file), DEFAULT_TAR_LIMITS).find((e) => e.type === 'file' && e.path === 'package.json');
+    if (!entry) return null;
+    const json = JSON.parse(entry.data.toString('utf8')) as { name?: unknown; version?: unknown };
+    if (typeof json.name !== 'string' || json.name === '') return null;
+    return { name: json.name, version: typeof json.version === 'string' ? json.version : null };
+  } catch { return null; }
 }
 
 /** Source folder of a local `spec` (`./examples/plugin-bundle`), otherwise `null`
  *  — a registry name or a tarball has no source folder. */
 function localSpecDir(spec: string): string | null {
-  if (!LOCAL_SPEC.test(spec)) return null;
-  const dir = resolve(spec.startsWith('file:') ? spec.slice('file:'.length) : spec);
+  if (!isLocalSpec(spec)) return null;
+  const dir = resolve(localSpecPath(spec));
   return existsSync(join(dir, 'package.json')) ? dir : null;
 }
 
@@ -657,9 +722,8 @@ function localSpecDir(spec: string): string | null {
  * installing a folder onto itself: npm erases it before copying it again.
  */
 function childSpec(name: string, spec: string, base: string): string {
-  if (LOCAL_SPEC.test(spec)) {
-    return resolve(base, spec.startsWith('file:') ? spec.slice('file:'.length) : spec);
-  }
+  // Checked before the URL test below: a lowercase drive (`c:\…`) reads as a scheme there.
+  if (isLocalSpec(spec)) return resolve(base, localSpecPath(spec));
   // URL, git, tarball, `npm:` alias: npm already knows how to read them alone.
   if (/^([a-z+]+:|github:|[\w-]+\/[\w-]+#?)/.test(spec) && !/^[\^~><=\d*]/.test(spec)) return spec;
   return `${name}@${spec}`;
@@ -937,19 +1001,30 @@ export function setPluginEnabled(
  * effect, so the switch is greyed out before a click rather than after. Both
  * go through `unsignedPluginsAllowed`, never a copy of its licence rule.
  *
- * `blockedBy` has a single reason because the rule has a single refusal in
- * practice: every state without rights in force that the daemon produces is
- * either the local Free tier (admitted) or the locked beta state (a fixed
- * composition), and a valid licence is refused only when its composition is
- * fixed. `developer-routes.test.ts` pins that invariant on the real producers;
- * a new state that breaks it must add its own reason here and in the switch.
+ * The rule has a single refusal in practice: every state without rights in
+ * force that the daemon produces is either the local Free tier (admitted) or
+ * the locked beta state (a fixed composition), and a valid licence is refused
+ * only when its composition is fixed. `developer-routes.test.ts` pins that
+ * invariant on the real producers; a new state that breaks it must add its own
+ * reason here and in the switch. `blockedBy` still tells the two fixed
+ * compositions apart, because the person has different things to do: a
+ * licence that fixes the plugins is a plan to change, a locked beta install
+ * has no licence at all, and reading "your licence" there describes one it
+ * does not hold.
  */
+export type DeveloperModeRefusal = 'plugin_composition_fixed' | 'license_required';
+
 export type DeveloperModeState = {
   requested: boolean;
   effective: boolean;
   available: boolean;
-  blockedBy: 'plugin_composition_fixed' | null;
+  blockedBy: DeveloperModeRefusal | null;
 };
+
+function developerModeRefusal(state: LicenseState): DeveloperModeRefusal | null {
+  if (!fixedComposition(state)) return null;
+  return state.status === 'valid' || state.localFree === true ? 'plugin_composition_fixed' : 'license_required';
+}
 
 export function developerModeState(): DeveloperModeState {
   const setting = config().developer.unsignedPlugins;
@@ -960,7 +1035,7 @@ export function developerModeState(): DeveloperModeState {
     available,
     // Named after the rule's answer, never ahead of it: should the rule one day
     // admit a fixed composition, the switch opens with it.
-    blockedBy: !available && fixedComposition(mutationLicenseState()) ? 'plugin_composition_fixed' : null,
+    blockedBy: available ? null : developerModeRefusal(mutationLicenseState()),
   };
 }
 
@@ -971,15 +1046,20 @@ export function developerModeState(): DeveloperModeState {
  * next `loader.update()` would still judge with the boot's value.
  *
  * Turning it off only narrows what loads, so it is allowed under any licence.
- * Turning it on is refused with `plugin_composition_fixed` when the admission
- * rule shuts a fixed composition out, the only refusal it has today; should
- * another appear, the wish is kept and `developerModeState` reports it as not
- * effective.
+ * Turning it on is refused when the admission rule shuts a fixed composition
+ * out, the only refusal it has today, with the code `developerModeState`
+ * reports; should another appear, the wish is kept and `developerModeState`
+ * reports it as not effective.
  * `false` is written, not deleted: an explicit refusal, whatever default the
  * key registry would resolve.
  */
 export function setUnsignedPluginsSetting(enabled: boolean, file: string = CONFIG_FILE): void {
-  if (enabled && !unsignedPluginsAllowed(true) && fixedComposition(mutationLicenseState())) {
+  const refusal = enabled && !unsignedPluginsAllowed(true) ? developerModeRefusal(mutationLicenseState()) : null;
+  if (refusal === 'license_required') {
+    throw new LicenseCapabilityError('license_required',
+      'This installation has no licence in force: developer mode cannot be turned on.');
+  }
+  if (refusal === 'plugin_composition_fixed') {
     throw new LicenseCapabilityError('plugin_composition_fixed',
       'This licence includes a fixed plugin composition: developer mode cannot be turned on.');
   }
@@ -993,6 +1073,30 @@ export function setUnsignedPluginsSetting(enabled: boolean, file: string = CONFI
     const live = config();
     setConfig({ ...live, developer: { ...live.developer, unsignedPlugins: enabled } });
   }
+}
+
+/** How far a value opens developer mode: `true` > unset (open only with no key) > `false`. */
+const UNSIGNED_OPENNESS = (value: boolean | undefined): number => (value === true ? 2 : value === undefined ? 1 : 0);
+
+/**
+ * Closes developer mode in this process when the operator's file closed it
+ * by hand: the loader's watcher runs a pass on every change of
+ * `timon.config.json`, but `config()` holds the copy read at boot, so an
+ * unsigned plugin would keep running until the next restart.
+ *
+ * Narrows only, like `narrowLivePluginGrants`: a hand edit that OPENS the mode
+ * still waits for a restart. What the switch refuses to an agent — admitting
+ * the plugin it has just written — must not come back through a file write
+ * that applies at once. An unreadable file says nothing about what the
+ * operator meant: nothing moves.
+ */
+export function narrowLiveDeveloperMode(file: string = CONFIG_FILE): void {
+  if (!existsSync(file)) return;
+  let disk: boolean | undefined;
+  try { disk = loadConfig(file, { readonly: true }).developer.unsignedPlugins; } catch { return; }
+  const live = config();
+  if (UNSIGNED_OPENNESS(disk) >= UNSIGNED_OPENNESS(live.developer.unsignedPlugins)) return;
+  setConfig({ ...live, developer: { ...live.developer, unsignedPlugins: disk } });
 }
 
 /** Offline inventory: what is installed, and what the config says about it. */

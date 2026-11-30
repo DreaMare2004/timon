@@ -16,6 +16,7 @@
  * same services with less in them; each service says what.
  */
 import { openProviderCredentialStore } from '../backends/provider-credential-store.js';
+import { createHash } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import type { ProviderRuntime } from '../backends/provider-runtime.js';
 import { providerRuntime } from '../backends/provider-runtime.js';
@@ -24,26 +25,47 @@ import { sealFor, type LaunchSeal } from '../backends/launch-seal.js';
 import { providerEnvPlan } from '../backends/provider-env.js';
 import { providerMcpPlan } from '../backends/provider-mcp.js';
 import {
-  activeProfiles, isProductBackend, registerTrustedProfile, ownerCredentialDirEnv, ownerCredentialDirs, profileDeclarations, registeredBackendOwners, registerProvider,
+  activeProfiles, backendOwnerPlugin, isProductBackend, registerTrustedProfile, ownerCredentialDirEnv, ownerCredentialDirs, profileDeclarations, registeredBackendOwners, registerProvider,
   replaceProvider,
 } from '../backends/registry.js';
-import { envCredentialRoots, missionScratchPath, openMissionScratch } from '../backends/provider-scratch.js';
+import { envCredentialRoots, missionScratchPath, openMissionScratch, openProfileScratch } from '../backends/provider-scratch.js';
 import { accountConfigDir } from '../backends/accounts.js';
+import { credentialAccountOf } from '../backends/host-sign-in.js';
 import { adoptGeneratedMedia, allowShowFrom } from '../backends/provider-media.js';
 import { gitWritableRoots } from '../backends/provider-git.js';
-import { readOsCredential, resetOsCredentialMisses } from '../host/os-credentials.js';
+import { readOsCredential, readOsCredentialNow, removeOsCredentialIf, resetOsCredentialMisses } from '../host/os-credentials.js';
+import { accountSigningIn } from '../backends/account-signin.js';
+import { accountCredentialHold } from '../mission-fence-state.js';
 import { getHost } from '../host/index.js';
 import { ensurePrivateDir } from '../host/private-dir.js';
 import { runtimeAccount } from '../backends/instance-id.js';
 import { redactDeep, redactText } from '../secrets/redact.js';
-import { baseBackendId } from '../backends/instance-id.js';
+import { baseBackendId, isAccountInstanceId } from '../backends/instance-id.js';
 import { assertProviderExecAllowed, PluginPolicyError } from './policy.js';
 import { createProviderBinary } from '../backends/provider-binary.js';
-import type { ProviderBinary, ProviderGeneratedMedia } from '../backends/provider-services.js';
+import type { ProviderAccountOsCredentialHold, ProviderBinary, ProviderGeneratedMedia } from '../backends/provider-services.js';
 import type { NativeProviderDefinition } from '../backends/engine/definition.js';
 
 /** The contract version `ctx.provider` appeared in. */
 export const PROVIDER_FACADE_API_VERSION = 12;
+
+/** The contract version `ctx.provider.scratch.profile` appeared in. */
+export const PROVIDER_PROFILE_SCRATCH_API_VERSION = 18;
+
+/** The contract version `ctx.provider.account.osCredential` appeared in. */
+export const PROVIDER_ACCOUNT_OS_CREDENTIAL_API_VERSION = 18;
+
+/** The contract version `ctx.provider.account.readOsCredential` appeared in. */
+export const PROVIDER_ACCOUNT_OS_CREDENTIAL_READ_API_VERSION = 20;
+
+/**
+ * The suffix a CLI that keys its keychain entry on its config folder puts after the service name
+ * (Claude Code: the first 8 hex of sha256 of the folder, NFC). Computed here from the account's own
+ * folder, so a provider reaches that account's entry and no other, another user's included.
+ */
+export function accountEntrySuffix(configDir: string): string {
+  return `-${createHash('sha256').update(configDir.normalize('NFC')).digest('hex').slice(0, 8)}`;
+}
 
 /** A plugin that declared an older contract calls a member it was not promised. */
 export class PluginApiVersionError extends Error {
@@ -81,10 +103,10 @@ function ownsBackend(pluginId: string, backend: string): boolean {
 }
 
 export function providerServicesFor(scope: ProviderFacadeScope): ProviderServices {
-  const gate = (member: string): void => {
+  const gate = (member: string, since = PROVIDER_FACADE_API_VERSION): void => {
     scope.assertPermission();
-    if (scope.apiVersion < PROVIDER_FACADE_API_VERSION) {
-      throw new PluginApiVersionError(scope.pluginId, `ctx.provider.${member}`, PROVIDER_FACADE_API_VERSION, scope.apiVersion);
+    if (scope.apiVersion < since) {
+      throw new PluginApiVersionError(scope.pluginId, `ctx.provider.${member}`, since, scope.apiVersion);
     }
   };
   /**
@@ -98,6 +120,24 @@ export function providerServicesFor(scope: ProviderFacadeScope): ProviderService
       throw new PluginPolicyError(scope.pluginId, 'provider-mission', `mission ${missionId.slice(0, 8)} is not running on a backend this plugin registered`);
     }
     return seal;
+  };
+  /** Only for a profile this plugin registered: another provider's accounts are not its business. */
+  const assertOwnsAccountProfile = (profile: { readonly id: string }): void => {
+    if (!ownsBackend(scope.pluginId, profile.id)) {
+      throw new PluginPolicyError(scope.pluginId, 'provider-account', `\`${profile.id}\` is not a backend this plugin registered`);
+    }
+  };
+  /** A declared name plus THIS account's suffix: never the host's sign-in, another account's or another provider's. */
+  const accountEntry = (configDir: string, service: unknown): { readonly service: string } => {
+    const suffix = accountEntrySuffix(configDir);
+    const declared = typeof service === 'string'
+      ? scope.osCredentials.find((entry) => !entry.account && service === `${entry.service}${suffix}`)
+      : undefined;
+    if (!declared || typeof service !== 'string') {
+      throw new PluginPolicyError(scope.pluginId, 'provider-os-credentials',
+        'An account entry is a service this manifest declares (`provider.osCredentials`), followed by the suffix of this account\'s folder');
+    }
+    return { service };
   };
   /**
    * The binary a plugin CHOOSES goes through the operator's allowlist, exactly like
@@ -152,15 +192,36 @@ export function providerServicesFor(scope: ProviderFacadeScope): ProviderService
       async mission(spawn) {
         gate('scratch.mission');
         const seal = launchOf(spawn.missionId);
-        // A subscription account signs in in a folder of its own (`~/.timon/backend-accounts/<id>`), and an operator may have
-        // pointed the host's sign-in elsewhere (`CODEX_AUTH_DIR`): the places a mission links its credentials from.
-        const accountFolders = activeProfiles().flatMap(({ profile, account }) =>
-          account && ownsBackend(scope.pluginId, profile.id) ? [accountConfigDir(account.id)] : []);
+        // A subscription account signs in in a folder of its own (`~/.timon/backend-accounts/<id>`), so does the host's
+        // sign-in once Timon keeps it (`backend-accounts/host<backend>`), and an operator may have pointed the host's
+        // sign-in elsewhere (`CODEX_AUTH_DIR`): the places a mission links its credentials from. A CLI whose refresh
+        // token rotates needs the link, a copy would go stale at the first refresh.
+        const accountFolders = activeProfiles().flatMap(({ profile, account }) => {
+          if (!ownsBackend(scope.pluginId, profile.id)) return [];
+          const id = account?.id ?? credentialAccountOf(profile.id);
+          return id ? [accountConfigDir(id)] : [];
+        });
         const operatorFolders = scope.trusted ? envCredentialRoots(ownerCredentialDirEnv(scope.pluginId)) : [];
         return openMissionScratch({
           pluginId: scope.pluginId, missionId: spawn.missionId, seal, credentialDirs: ownerCredentialDirs(scope.pluginId),
           extraLinkRoots: [...accountFolders, ...operatorFolders],
         });
+      },
+      profile(profile) {
+        gate('scratch.profile', PROVIDER_PROFILE_SCRATCH_API_VERSION);
+        // The plugin that LAUNCHES the profile, as the fence names it (`missionFenceTarget`): a
+        // profile's own plugin that only registered it on another's dialect would get a folder
+        // its missions never reach.
+        // An account's sign-in has its own folder, and its owner is a person: a profile's folder,
+        // shared by the host's sign-in and every account of the profile, is not where it goes.
+        if (isAccountInstanceId(profile.id)) {
+          throw new PluginPolicyError(scope.pluginId, 'provider-profile', 'a launch on an account keeps its state in account.of(profile).configDir');
+        }
+        const id = baseBackendId(profile.id);
+        if (backendOwnerPlugin(id) !== scope.pluginId) {
+          throw new PluginPolicyError(scope.pluginId, 'provider-profile', `\`${id}\` does not run on a dialect this plugin launches`);
+        }
+        return openProfileScratch(scope.pluginId, id);
       },
     },
     binary: {
@@ -179,12 +240,50 @@ export function providerServicesFor(scope: ProviderFacadeScope): ProviderService
     account: {
       of(profile) {
         gate('account.of');
-        // Only for a profile this plugin registered: another provider's accounts are not its business.
-        if (!ownsBackend(scope.pluginId, profile.id)) {
-          throw new PluginPolicyError(scope.pluginId, 'provider-account', `\`${profile.id}\` is not a backend this plugin registered`);
-        }
+        assertOwnsAccountProfile(profile);
         const account = runtimeAccount(profile);
         return account ? { id: account.id, name: account.name, configDir: ensurePrivateDir(account.configDir) } : undefined;
+      },
+      osCredential(profile, service, missionId) {
+        gate('account.osCredential', PROVIDER_ACCOUNT_OS_CREDENTIAL_API_VERSION);
+        assertOwnsAccountProfile(profile);
+        if (typeof missionId !== 'string' || !missionId) {
+          throw new PluginPolicyError(scope.pluginId, 'provider-os-credentials', '`osCredential(profile, service, missionId)` takes the id of the launch being built');
+        }
+        const account = runtimeAccount(profile);
+        if (!account) return undefined;
+        const entry = accountEntry(account.configDir, service);
+        const accountId = account.id;
+        const held = (): ProviderAccountOsCredentialHold | null =>
+          accountSigningIn(accountId) ? 'signing-in' : accountCredentialHold(accountId, missionId);
+        return {
+          held,
+          async read() { return readOsCredentialNow(getHost(), entry); },
+          async remove(expected) {
+            if (typeof expected !== 'string' || !expected) {
+              throw new PluginPolicyError(scope.pluginId, 'provider-os-credentials', '`remove(expected)` takes the value that was read and copied');
+            }
+            // The invariant of the move: from this check to the delete, nothing is awaited.
+            // `removeOsCredentialIf` runs `security` synchronously (`host.exec`), so no process
+            // Timon launches can start in between: a sign-in flow, a launch outside the fence
+            // or a one-shot is either recorded already, and seen here, or starts after the
+            // delete. Moving this to `execAsync` would open that window.
+            const hold = held();
+            if (hold) return hold;
+            return removeOsCredentialIf(getHost(), entry, expected);
+          },
+        };
+      },
+      async readOsCredential(profile, service, options) {
+        gate('account.readOsCredential', PROVIDER_ACCOUNT_OS_CREDENTIAL_READ_API_VERSION);
+        assertOwnsAccountProfile(profile);
+        const account = runtimeAccount(profile);
+        if (!account) return null;
+        const entry = accountEntry(account.configDir, service);
+        // Read-only, so no hold applies: a launch moving the entry meanwhile only makes this answer null.
+        // `fresh` forgets the remembered miss first, so a success also clears it for the polls that follow.
+        if (options?.fresh === true) resetOsCredentialMisses(entry);
+        return readOsCredential(getHost(), entry);
       },
     },
     media: {

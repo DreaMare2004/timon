@@ -29,6 +29,11 @@ const OwnerSchema = z.optional(z.nullable(z.string()));
 const ImportRecordSchema = z.strictObject({
   sourceApp: z.string(),
   sourceRef: z.string(),
+  /**
+   * Other refs of the same source agent: the name form an older Timon export
+   * gave it (`source-ref.ts`). An archive under one of them updates this agent.
+   */
+  aliases: z.optional(z.array(z.string())),
   ownerUserId: OwnerSchema,
   agent: z.string(),
   /** SHA-256 of each document as the import left it; `null` = absent. */
@@ -39,6 +44,16 @@ const ImportRecordSchema = z.strictObject({
   rules: z.array(z.int()),
   /** The team the import put the agent in; absent on a record written before. */
   team: z.optional(z.nullable(z.string())),
+  /** The team pack and the installation of it that made the agent; absent for an import. */
+  pack: z.optional(z.strictObject({
+    id: z.string(),
+    version: z.string(),
+    author: z.nullable(z.string()),
+    label: z.nullable(z.string()),
+    installation: z.int().check(z.minimum(1)),
+  })),
+  /** The agent's name in the pack (`Editor`), which its Timon name (`writing-team.editor`) does not keep: a pack export carries it back. */
+  displayName: z.optional(z.string()),
   /** Somebody else changed the agent since the import. */
   touched: z.boolean(),
   importedAt: z.number(),
@@ -91,21 +106,41 @@ export function createRecords(kv: Kv) {
     /**
      * The record of this source agent the caller may build on: its own, else —
      * for a superadmin only — anybody's, a record without an owner included;
-     * among several accounts' records, the oldest import.
+     * among several accounts' records, the oldest import. `aliases` are the
+     * older refs of the same source agent: a record still keyed by one of
+     * them is found, as is a record that holds `sourceRef` among its own
+     * aliases (an older archive of an agent since keyed by its stable id),
+     * both after an exact match. Two alias lists are never compared: the name
+     * form of a renamed agent's copy must not catch a new agent of that name.
      */
-    async find(sourceApp: string, sourceRef: string, caller: RecordCaller): Promise<{ key: string; record: ImportRecord } | null> {
+    async find(
+      sourceApp: string, sourceRef: string, caller: RecordCaller, aliases: readonly string[] = [],
+    ): Promise<{ key: string; record: ImportRecord } | null> {
       const key = refKey(sourceApp, sourceRef, caller.userId);
       const parsed = ImportRecordSchema.safeParse(await kv.get(key));
       if (parsed.success && ownedBy(parsed.data.ownerUserId, caller)) return { key, record: parsed.data };
-      if (!caller.superadmin) return null;
-      const candidates = (await all()).filter(({ record }) => record.sourceApp === sourceApp && record.sourceRef === sourceRef);
-      return candidates.sort((a, b) => a.record.importedAt - b.record.importedAt)[0] ?? null;
+      const refs = new Set([sourceRef, ...aliases]);
+      const candidates = (await all()).filter(({ record }) => record.sourceApp === sourceApp
+        && ownedBy(record.ownerUserId, caller)
+        && (refs.has(record.sourceRef) || (record.aliases ?? []).includes(sourceRef)));
+      const rank = (record: ImportRecord): number => (record.sourceRef === sourceRef ? 0 : 1);
+      return candidates.sort((a, b) => rank(a.record) - rank(b.record) || a.record.importedAt - b.record.importedAt)[0] ?? null;
     },
     /** Writes `record` under its owner's key; `previousKey` (another key it was read from) is dropped. */
     async put(record: ImportRecord, previousKey?: string | null): Promise<void> {
       const key = refKey(record.sourceApp, record.sourceRef, record.ownerUserId);
       await kv.set(key, record);
       if (previousKey && previousKey !== key) await kv.del(previousKey);
+    },
+    /** The records of the agents an installation of a team pack made, for its account. */
+    async byPack(owner: string | null, pack: string, installation: number): Promise<ImportRecord[]> {
+      return (await all()).map(({ record }) => record)
+        .filter((record) => record.ownerUserId === owner && record.pack?.id === pack && record.pack.installation === installation)
+        .sort((a, b) => a.agent.localeCompare(b.agent));
+    },
+    /** The installation numbers of a team pack its account's records still carry: agents kept after a removal hold theirs. */
+    async packInstallations(owner: string | null, pack: string): Promise<number[]> {
+      return (await all()).flatMap(({ record }) => (record.ownerUserId === owner && record.pack?.id === pack ? [record.pack.installation] : []));
     },
     /** Every record naming `agent` (one normally). */
     async byAgent(agent: string): Promise<Array<{ key: string; record: ImportRecord }>> {

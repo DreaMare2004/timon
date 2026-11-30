@@ -11,7 +11,8 @@
       "behavior": "Backend",
       "provider": "Proveedor",
       "dictation": "Dictado",
-      "bundle": "Paquete"
+      "bundle": "Paquete",
+      "team": "Equipo"
     },
     "tier": {
       "core": "Núcleo",
@@ -306,6 +307,7 @@
         "broker": "Llama a APIs con identidades del almacén sin ver sus claves, solo las que se le conceden por nombre.",
         "brokerNoHttp": "No declara http:outbound, así que sus llamadas a APIs mediadas serán rechazadas.",
         "network": "Su acceso a la red se limita a los hosts abiertos en timon.config.json, a todos los plugins (pluginPolicy.http.allow) o solo a este (pluginPolicy.http.byPlugin), y a las direcciones de las conexiones aprobadas.",
+        "publicImages": "Puede obtener imágenes de cualquier host público sin una entrada en timon.config.json: solo vuelven imágenes verificadas, nunca de su red local ni de este equipo. pluginPolicy.publicImages lo desactiva.",
         "secretsLead": "Secretos que nombra. Un secreto marcado se concede solo a este plugin; desmarcarlo nunca revoca una concesión (eso se hace desde Secretos).",
         "hostsLead": "Hosts a los que accede. Un host marcado se abre solo para este plugin.",
         "hostOwn": "Ya abierto para este plugin. Desmarca para cerrarlo: sus hosts se reemplazan por los marcados aquí.",
@@ -349,7 +351,8 @@
         "compression": "Este .zip usa un método de compresión que Timon no puede leer. Vuelve a comprimir el plugin con compresión estándar.",
         "not-a-plugin": "Esto no es un plugin de Timon: no hay package.json con un manifiesto `timon`.",
         "invalid-path": "No se puede usar esta ruta.",
-        "forbidden-path": "No se pueden instalar plugins desde esta carpeta.",
+        "forbidden-path": "No se puede instalar un plugin desde los archivos internos de Timon (la carpeta ~/.timon). Mueve la carpeta del plugin a otro sitio, por ejemplo a Documentos, y elígela de nuevo. Una carpeta de plugin colocada directamente en ~/.timon/plugins también se acepta.",
+        "forbidden-path-folder": "Carpeta rechazada: {path}",
         "not-found": "Ya no se encontró nada ahí.",
         "expired": "Esta vista previa ha caducado. Elige el plugin de nuevo.",
         "tampered": "El paquete se alteró después de firmarse. No se puede instalar.",
@@ -357,6 +360,7 @@
         "npm-missing": "npm no está disponible en la máquina que ejecuta Timon. Instala Node.js y vuelve a intentarlo.",
         "install-failed": "La instalación falló. El registro de Timon tiene los detalles.",
         "name-taken": "Otro paquete ya usa este nombre en la carpeta de plugins.",
+        "already-installed": "Esta versión del plugin ya está instalada. Para volver a instalarla, quítala primero.",
         "generic": "El daemon lo rechazó (HTTP {status}).",
         "unreadable": "Timon no tiene permiso para leer esta ubicación. En macOS, permítelo en Ajustes del Sistema › Privacidad y seguridad, o mueve el plugin a otro lugar.",
         "mismatch": "Lo que pide este plugin (un programa, un secreto o un host) cambió desde que se mostró.",
@@ -369,6 +373,46 @@
       "pickArchiveRemote": "Elegir un archivo de plugin en la máquina conectada…",
       "uploadArchive": "Enviar un archivo desde este equipo…",
       "hintRemote": "Una carpeta de plugin o su archivo .tgz o .zip en la máquina a la que está conectada esta ventana, o un archivo enviado desde este equipo. Verás sus detalles antes de instalar nada."
+    },
+    "team": {
+      "unsigned": "Sin firma",
+      "unsignedNote": "Este paquete no está firmado: su autor no está verificado. No contiene código; lee los textos de los agentes antes de instalarlo.",
+      "section": "Equipo · {count, plural, one {# agente} other {# agentes}}",
+      "nothingYet": "No se crea nada antes del siguiente paso",
+      "skills": "{count, plural, one {# skill} other {# skills}}",
+      "mcpServers": "{count, plural, one {# servidor MCP} other {# servidores MCP}}",
+      "routines": "{count, plural, one {# rutina} other {# rutinas}}",
+      "off": "desactivado",
+      "toProvide": "Por aportar",
+      "toProvideHint": "tras la instalación, en el almacén",
+      "startsWith": "Empieza con",
+      "startsWithValue": "servidores MCP y rutinas desactivados, modo de permisos por defecto, ningún backend impuesto, ninguna carpeta adicional",
+      "installations": "Instalaciones · {count}",
+      "installAnother": "Instalar en otro proyecto",
+      "installFirst": "Instalar en un proyecto",
+      "notSetUp": "Todavía no está instalado en ningún proyecto.",
+      "installationLine": "{count, plural, one {# agente} other {# agentes}} · {date}",
+      "show": "Mostrar",
+      "remove": "Quitar…",
+      "removeTitle": "¿Quitar {name} de {project}?",
+      "removeBody": "Se quita la instalación. Los agentes que creó se quedan, con sus memorias y conversaciones.",
+      "removeAgents": "Quitar también {count, plural, one {el agente creado} other {los # agentes creados}} por este paquete",
+      "removeAgentsHint": "{names} van a la papelera de agentes, desde donde puedes restaurarlos.",
+      "removeConfirm": "Quitar",
+      "removed": "{name} quitado de {project}",
+      "removeFailed": "No se pudo quitar la instalación: {reason}",
+      "trashFailed": "{count, plural, one {Este agente no pudo ir} other {Estos agentes no pudieron ir}} a la papelera: {names}",
+      "members": "Equipo",
+      "insertsNone": "nada: un paquete de equipo solo crea agentes",
+      "cardLine": "{names} · {count, plural, =0 {aún sin instalar} one {en # proyecto} other {en # proyectos}}",
+      "from": "De {name} {version}",
+      "fromDetail": "por {name} · instalado el {date}",
+      "more": "+{count} más",
+      "pickTitle": "Equipos ya instalados",
+      "pickDescription": "Elige un pack de equipo activado. No se instala nada antes del último paso del asistente.",
+      "pickEmpty": "Ningún pack de equipo está activado.",
+      "pickBrowse": "Buscar uno en Plugins",
+      "pickLine": "{count, plural, one {# agente} other {# agentes}} · {installed, plural, =0 {aún sin instalar} one {en # proyecto} other {en # proyectos}}"
     }
   },
   "providersSettings": {
@@ -382,7 +426,7 @@
       "osCredentialAccount": "Lee la entrada \"{service}\" ({account}) del almacén de credenciales de tu sistema (llavero de macOS). Solo lectura."
     },
     "install": {
-      "allow": "Permitir que Timon ejecute los programas indicados arriba.",
+      "allow": "Permitir que Timon ejecute {count, plural, one {el programa indicado} other {los programas indicados}} arriba.",
       "allowHint": "Sin esto, el proveedor se instala pero permanece inactivo hasta que lo autorices en {settingsPath}."
     },
     "plugins": {
@@ -430,6 +474,7 @@
       "archive": "El archivo se rechazó por no ser seguro.",
       "command-missing": "El programa indicado por el registro no está en el archivo.",
       "definition-refused": "Timon rechazó este agente: su descripción se contradice.",
+      "withReason": "{sentence} ({reason})",
       "authorize-failed": "No se pudo autorizar el programa. El registro de Timon tiene los detalles.",
       "failed": "La operación falló. El registro de Timon tiene los detalles."
     }
@@ -437,7 +482,7 @@
   "binariesSettings": {
     "brokenPin": "No se puede ejecutar la ruta fijada: {path}",
     "pathLabel": "Ruta del binario de {name}",
-    "placeholder": "Ruta completa, por ejemplo /usr/local/bin/claude o C:\\Users\\you\\AppData\\Roaming\\npm\\claude.cmd",
+    "placeholder": "Ruta completa, por ejemplo {example}",
     "browse": "Examinar…",
     "save": "Guardar ruta",
     "clear": "Quitar la ruta fijada",
@@ -450,8 +495,13 @@
       "path_missing": "No hay nada en esta ruta.",
       "path_not_file": "Esto es una carpeta. Elige el archivo del programa.",
       "path_not_executable": "Este archivo no se puede ejecutar: no es ejecutable.",
+      "wrong_program": "Este archivo no es la CLI de {name}.",
+      "no_answer": "Este programa no respondió a `--version`: falló, tardó demasiado o escribió demasiado.",
+      "unsupported_program": "En Windows, elige el .exe del programa o el archivo .cmd que npm instaló para él.",
       "no_config": "Termina primero la configuración.",
       "config_unreadable": "No se puede leer timon.config.json. Corrígelo o restáuralo y vuelve a comprobar.",
+      "pin_write_failed": "No se pudo escribir timon.config.json. Comprueba que Timon puede escribir en su carpeta y vuelve a intentarlo.",
+      "probe_setup_failed": "No se pudo comprobar este archivo: no se pudo preparar la carpeta donde se hace la comprobación. Vuelve a intentarlo.",
       "invalid_body": "No se puede guardar esta ruta.",
       "browse": "No se pudo abrir el selector de archivos.",
       "generic": "El cambio falló (error {status})."

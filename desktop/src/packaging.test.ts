@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { PACKAGED_DEFAULTS } from './config.js';
 
@@ -23,6 +24,21 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   homepage?: string;
   author?: { email?: string };
 };
+
+/**
+ * electron-builder checks its configuration against its own schema only when
+ * a build starts, on each OS: a key its new major no longer knows (26 moved the
+ * Linux `desktop` keys under `entry`) failed the build, not a test.
+ */
+test('electron-builder.yml passes the schema of the installed electron-builder', async () => {
+  const require = createRequire(import.meta.url);
+  const yaml = require('js-yaml') as { load: (text: string) => unknown };
+  const { validateConfiguration } = require('app-builder-lib/out/util/config/config.js') as {
+    validateConfiguration: (config: unknown, logger: unknown) => Promise<void>;
+  };
+  const { DebugLogger } = require('builder-util') as { DebugLogger: new (enabled: boolean) => unknown };
+  await validateConfiguration(yaml.load(yml), new DebugLogger(false));
+});
 
 test('the daemon and the built app travel with the client', () => {
   for (const resource of [
@@ -104,20 +120,55 @@ test('the rebuild never touches the tree the local daemon runs on', () => {
   assert.match(script, /refusing to rebuild inside/);
   // The rebuild runs in the staged copy, BY the shipped Node, so the module's
   // install script targets that Node's ABI and not the build machine's.
-  assert.match(script, /execFileSync\(node, \[npmCli\(\), 'rebuild', moduleName/);
+  assert.match(script, /runOnRuntime\(\[cli, 'rebuild', moduleName/);
   assert.match(script, /cwd: staged/);
+  assert.match(script, /const node = bundledNodeExecutable\(\)/);
 });
 
 /**
- * The packaged daemon runs on the Node the package ships (Electron 33's Node 20
- * lacks `node:sqlite`): its version and archive hashes are pinned, and the pack
- * refuses to complete without it.
+ * TIM-0162: the 0.1.9 Linux package carried a `pty.node` compiled on the
+ * build machine, which needed glibc 2.42: the terminal failed on Debian 13
+ * and older, with node-pty's message blaming a missing prebuild. A Linux x64
+ * package now rebuilds its natives in a glibc 2.28 image, refuses to pack
+ * without `pty.node`, and refuses any shipped binary above the floor the
+ * requirements page promises.
+ */
+test('TIM-0162: a Linux x64 package ships pty.node, built for the glibc it promises', async () => {
+  const script = readFileSync(join(root, 'scripts', 'prepare-daemon-deps.mjs'), 'utf8');
+  assert.match(script, /if \(LINUX\) assertContainerEngine\(\)/, 'no Linux package without the build image');
+  // Pruned on every platform, and only what survives is loaded: a macOS
+  // source build of better-sqlite3 left `test_extension.node` (0.1.12-rc.1).
+  assert.match(script, /for \(const artefact of pruneNativeBuild\(join\(staged, 'node_modules', moduleName\), moduleName\)\) loadUnderRuntime\(/);
+  assert.doesNotMatch(script, /if \(LINUX\) pruneNativeBuild/);
+  assert.match(script, /assertGlibcFloor\(binaries\)/, 'prepare:deps checks what it built');
+  const hooks = readFileSync(join(root, 'scripts', 'release-hooks.mjs'), 'utf8');
+  assert.match(hooks, /assertPackagedLinuxNatives\(app, resources, platform\)/, 'afterPack checks what electron-builder packed');
+
+  const native = await import(join(root, 'scripts', 'native-linux.mjs')) as {
+    GLIBC_FLOOR: string; LINUX_PACKAGE_NATIVES: readonly string[];
+  };
+  assert.ok(native.LINUX_PACKAGE_NATIVES.includes(join('orchestrator', 'node_modules', 'node-pty', 'build', 'Release', 'pty.node')));
+  const requirements = readFileSync(join(root, '..', 'public-docs', 'docs', 'installation', 'requirements.md'), 'utf8');
+  assert.ok(requirements.includes(`glibc ${native.GLIBC_FLOOR}`), 'the requirements page states the floor the build enforces');
+
+  // electron-builder must not filter the rebuilt `build/` out of the copy it ships.
+  assert.match(yml, /- from: build-resources\/orchestrator\/node_modules\n\s+to: orchestrator\/node_modules/);
+  assert.doesNotMatch(yml, /!\*\*\/build\b|!.*node-pty/);
+});
+
+/**
+ * The packaged daemon runs on the Node the package ships (the package's Electron
+ * no longer runs as Node, RunAsNode fuse off): its version and archive hashes are
+ * pinned, and the pack refuses to complete without it.
  */
 test('the shipped Node is pinned, hash-checked and required by the pack', () => {
   const spec = JSON.parse(readFileSync(join(root, 'scripts', 'node-runtime.json'), 'utf8')) as {
     version: string; abi: string; files: Record<string, { archive: string; sha256: string }>;
   };
-  assert.match(spec.version, /^22\./, 'Node 24 needs macOS 13.5: the interface runs from macOS 11');
+  assert.match(spec.version, /^24\./, 'Node 24, whose macOS binaries need 13.5: the floor of electron-builder.yml');
+  assert.equal(spec.abi, '137', 'the module ABI of Node 24: the natives are rebuilt for it');
+  const floor = /\nmac:\n(?:  .*\n)*  minimumSystemVersion: "([\d.]+)"\n/.exec(readFileSync(join(root, 'electron-builder.yml'), 'utf8'))?.[1];
+  assert.equal(floor, '13.5', 'a Node that needs a newer macOS than the pkg allows installs a daemon that cannot start');
   for (const key of ['linux-x64', 'darwin-x64', 'darwin-arm64', 'win32-x64']) {
     assert.match(spec.files[key]?.sha256 ?? '', /^[0-9a-f]{64}$/, key);
   }
@@ -167,8 +218,13 @@ test('the Windows node-pty prebuild ships its ConPTY', () => {
  * "already installed" over it. The shell decides those values on first launch
  * and the first-run screen registers the service once they exist.
  */
+test('the macOS app and its pkg declare the oldest macOS the shipped Node runs on', () => {
+  // Node 24's macOS binaries are built for 13.5 (LC_BUILD_VERSION minos), Electron 45 for 13.
+  assert.match(yml, /\nmac:\n(?:  .*\n)*  minimumSystemVersion: "13\.5"\n/);
+});
+
 test('an older installer can replace a newer version, to go back after a bad update', () => {
-  // NSIS (electron-builder 25.1.8) has no version check; the macOS .pkg has one, on by default.
+  // NSIS (electron-builder 26) has no version check; the macOS .pkg has one, on by default.
   assert.match(yml, /\npkg:\n(?:  .*\n)*  isVersionChecked: false\n/);
 });
 
@@ -184,9 +240,14 @@ test('the NSIS installer pauses the service with one elevation as it opens, over
   assert.doesNotMatch(nsh, /!macro customCheckAppRunning/);
   const pause = nsh.match(/!macro timonPauseService\s+([\s\S]*?)!macroend/)?.[1] ?? '';
   assert.doesNotMatch(pause, /tasklist/, 'no detection from an unelevated process');
-  assert.match(pause, /\$\{IfNot\} \$\{Silent\}/, 'never prompt under /S');
+  // Never a prompt under /S, nor in an update's uninstaller, except for the
+  // update Timon starts from its window (update-installer.ts, NSIS_SILENT_ARGS).
+  assert.match(pause, /\$\{If\} \$\{Silent\}\s+\$\{OrIf\} \$\{isUpdated\}\s+StrCpy \$2 "skip"\s+\$\{StdUtils\.TestParameter\} \$1 "timon-app-update"\s+\$\{If\} \$1 == "true"\s+StrCpy \$2 "pause"/);
+  assert.match(pause, /\$\{If\} \$2 == "pause"\s+\$\{If\} \$\{FileExists\}/);
+  // A per-machine install elevates itself and runs again: one prompt, from the elevated instance.
+  assert.match(pause, /!ifndef BUILD_UNINSTALLER[\s\S]*\$\{If\} \$\{Silent\}\s+\$\{AndIf\} \$hasPerMachineInstallation == "1"\s+\$\{AndIfNot\} \$\{UAC_IsAdmin\}\s+StrCpy \$2 "skip"/);
   assert.ok(pause.includes('${FileExists} "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"'), 'an existing install');
-  assert.match(pause, /timon-service\.cmd[\s\S]*timon-service\.vbs/, 'a service launcher, revision 2 or 1');
+  assert.match(pause, /timon-service\.json[\s\S]*timon-service\.cmd[\s\S]*timon-service\.vbs/, 'a service launcher, revision 6, 2 or 1');
   assert.match(pause, /"runas"/);
   // Elevation refused (standard account, Entra-joined PC): the same script runs
   // unelevated, which is enough for the user's own Interactive task.
@@ -204,7 +265,7 @@ test('the NSIS installer pauses the service with one elevation as it opens, over
   // (no boot.js) is left to the installer's own close step.
   assert.doesNotMatch(ps1, /SessionId -eq 0/, 'no session filter');
   assert.match(ps1, /Contains\('\\dist\\boot\.js'\)/);
-  assert.match(ps1, /GetOwner/, 'only this user\'s processes');
+  assert.match(ps1, /foreach \(\$daemon in \$daemons\) \{\s+if \(& \$mine \$daemon\) \{\s+& \$end \$daemon /, 'elsewhere than this installation, only this account\'s daemon');
   // After Quit, the daemon's web server, a mission's browser helper and the
   // terminal host outlive it with no live parent for `/T` to follow, and the
   // installer looped on "Timon cannot be closed" (0.1.5 update, 22/10/2026).
@@ -215,6 +276,181 @@ test('the NSIS installer pauses the service with one elevation as it opens, over
   assert.match(ps1, /\\resources\\app\\/);
   assert.match(ps1, /Contains\('--type='\)/, 'Electron\'s helpers belong to the window, which the installer closes itself');
   assert.match(ps1, /1\.\.2/, 'a second pass for a child whose parent went first');
+});
+
+// 0.1.7 to 0.1.8 update: the installer passed `-User` in the NSIS form that is
+// replaced when the installer is compiled, so it carried the build machine's
+// account. On a tester's PC no process matched, and the previous daemon
+// (node.exe, session 0) outlived the update holding its port.
+test('the service pause knows its account by SID, and nothing of the build machine', () => {
+  const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
+  assert.doesNotMatch(nsh, /\$%/, 'NSIS replaces $%NAME% at compile time, with the build machine\'s value');
+  assert.doesNotMatch(nsh, /-User\b/);
+  const ps1 = readFileSync(join(root, 'build', 'timon-service-pause.ps1'), 'utf8');
+  assert.doesNotMatch(ps1, /\$User\b/, 'no account name, from the installer or anywhere else');
+  assert.doesNotMatch(ps1, /MethodName GetOwner\b/, 'a name says nothing on an Entra account or under another account\'s elevation');
+  // The account is the owner of the installer's process; every candidate is compared to it by SID.
+  assert.match(ps1, /Get-CimInstance Win32_Process -Filter "ProcessId=\$InstallerPid"/);
+  assert.match(ps1, /\$account = & \$sidOf \$installer/);
+  assert.match(ps1, /\$sidOf = \{\s+param\(\$process\)\s+try \{ \(Invoke-CimMethod -InputObject \$process -MethodName GetOwnerSid -ErrorAction Stop\)\.Sid \}/);
+  assert.match(ps1, /\$mine = \{ param\(\$process\) \$account -and \(\(& \$sidOf \$process\) -eq \$account\) \}/);
+  // What runs from this installation is ended whoever owns it: the shipped
+  // Node, and a runtime whose command line names a file of the installation.
+  const own = ps1.match(/\$fromInstallation = \{\n([\s\S]*?)\n\}\n/)?.[1] ?? '';
+  assert.match(own, /\$process\.ExecutablePath\.ToLowerInvariant\(\)\.StartsWith\(\$shipped\)/);
+  assert.match(own, /foreach \(\$needle in \$needles\)/);
+  assert.match(own, /-not \$root/, 'without an installation directory, nothing is of the installation');
+  assert.doesNotMatch(own, /\$mine|\$account|sidOf/, 'no account filter under the installation');
+  assert.match(ps1, /\$shipped = "\$root\\resources\\node\\"/);
+  assert.match(ps1, /\$ofInstallation = \{ & \$processes \| Where-Object \{ & \$fromInstallation \$_ \} \}/);
+  assert.match(ps1, /\$found = @\(& \$ofInstallation\)[\s\S]*?\$found \| ForEach-Object \{ & \$end \$_ '[^']+' \}/);
+  // The resume is this script again: it takes the same parameters.
+  assert.doesNotMatch(ps1, /-Resume[^\n]*\n[^\n]*-User/);
+});
+
+// The net under the fix above: whatever the pause missed (a refused elevation,
+// a filter that is wrong again), the installer never replaces the files of a
+// daemon that still runs. Windows renames a running executable without a word.
+test('the installer stops when something of Timon still runs after the pause', async () => {
+  const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
+  const ps1 = readFileSync(join(root, 'build', 'timon-service-pause.ps1'), 'utf8');
+  const { NSIS_SERVICE_PAUSE_FAILED, NSIS_SERVICE_STILL_RUNNING } = await import('./update-installer.js');
+  const service = readFileSync(join(root, '..', 'orchestrator', 'src', 'host', 'service-install.ts'), 'utf8');
+
+  // One number, in the script, the installer, the shell and the host adapter.
+  assert.match(nsh, new RegExp(`!define TIMON_SERVICE_STILL_RUNNING ${NSIS_SERVICE_STILL_RUNNING}\\b`));
+  assert.match(ps1, new RegExp(`\\$stillRunning = ${NSIS_SERVICE_STILL_RUNNING}\\b`));
+  assert.match(service, new RegExp(`export const PROCESSES_REMAIN = ${NSIS_SERVICE_STILL_RUNNING};`));
+  // And one for a pause that reached no verdict, which the script itself never answers.
+  assert.match(nsh, new RegExp(`!define TIMON_SERVICE_PAUSE_FAILED ${NSIS_SERVICE_PAUSE_FAILED}\\b`));
+  assert.notEqual(NSIS_SERVICE_PAUSE_FAILED, NSIS_SERVICE_STILL_RUNNING);
+  assert.doesNotMatch(ps1, new RegExp(`exit ${NSIS_SERVICE_PAUSE_FAILED}\\b`));
+
+  // The script lists what is left once everything was ended and the resume started.
+  const net = ps1.slice(ps1.indexOf('# The net.'));
+  assert.ok(net.length > 0 && ps1.indexOf('# The net.') > ps1.lastIndexOf('MethodName Create'), 'after the resume is started: a refused install still enables the task again');
+  assert.match(net, /\$remaining = \{\s+\$left = @\(& \$ofInstallation\)/, 'the processes of this installation');
+  assert.match(net, /Get-NetTCPConnection -State Listen -LocalPort \$port -ErrorAction Stop/, 'and whoever listens on the daemon port');
+  assert.match(net, /\$port = 3010\b/, `the packaged default (${PACKAGED_DEFAULTS.daemon.listen.port})`);
+  assert.equal(PACKAGED_DEFAULTS.daemon.listen.port, 3010);
+  assert.match(net, /Join-Path \$TimonHome 'timon\.config\.json'[\s\S]*\$config\.daemon\.listen\.port/, 'or the port this home configured');
+  // A listener whose command line cannot be read is the session-0 daemon seen without elevation.
+  assert.match(net, /if \(-not \$listener\.CommandLine\) \{ \$left \+= \$listener; continue \}/);
+  assert.match(net, /\$runtimes -notcontains \$listener\.Name\) \{ continue \}/, 'a foreign program on the port is not waited for');
+  assert.match(net, /if \(\$left\.Count -gt 0\) \{[\s\S]*exit \$stillRunning\s+\}\s+& \$note '[^']+'\s+exit 0\s*$/);
+  // The 0 the installer waits for is said in one place only: after that list came back empty.
+  assert.equal((ps1.slice(ps1.indexOf('# The stop phase writes')).match(/^\s*exit 0\s*$/gm) ?? []).length, 1);
+
+  // The installer reads that code: Retry or Cancel with a window, an exit code without one.
+  const pause = nsh.match(/!macro timonPauseService\s+([\s\S]*?)!macroend/)?.[1] ?? '';
+  assert.equal((pause.match(/-TimonHome "\$3"/g) ?? []).length, 2, 'both runs know the data directory');
+  assert.match(pause, /ReadEnvStr \$3 TIMON_HOME\s+\$\{If\} \$3 == ""\s+StrCpy \$3 "\$PROFILE\\\.timon"/, 'read while the installer runs');
+  const loop = pause.match(/\$\{Do\}([\s\S]*?)\$\{Loop\}/)?.[1] ?? '';
+  assert.ok(loop.includes('"runas"') && loop.includes('"open"'), 'Retry asks for the elevation again');
+  // Fail closed: one way out of the loop, the script's own 0. A script that
+  // could not be started, or that ended on anything else, has checked neither
+  // the port nor the processes, and stops the installer like a daemon left alive.
+  assert.equal((loop.match(/\$\{ExitDo\}/g) ?? []).length, 1);
+  assert.match(loop, /\$\{If\} \$1 == "ok"\s+\$\{AndIf\} \$0 == 0\s+\$\{ExitDo\}\s+\$\{EndIf\}/, 'only "nothing of Timon runs any more" goes on');
+  assert.doesNotMatch(loop, /!= "ok"\s+\$\{(OrIf|ExitDo)\}/, 'a script that did not run never lets the installer through');
+  const verdict = loop.slice(loop.indexOf('${ExitDo}'));
+  assert.match(verdict, /StrCpy \$4 \$\{TIMON_SERVICE_PAUSE_FAILED\}\s+\$\{If\} \$1 != "ok"[\s\S]*?\$\{ElseIf\} \$0 == \$\{TIMON_SERVICE_STILL_RUNNING\}\s+StrCpy \$4 \$\{TIMON_SERVICE_STILL_RUNNING\}\s+\$\{EndIf\}/,
+    'a failure unless the script itself said that something still runs');
+  // No window under /S: the exit code, whichever of the two it is.
+  assert.match(verdict, /\$\{If\} \$\{Silent\}\s+SetErrorLevel \$4\s+Quit\s+\$\{EndIf\}/);
+  // With a window, Retry or Cancel, and Cancel leaves with that code. One message per case.
+  const boxes = [...verdict.matchAll(/\$\{If\} \$\{Cmd\} `MessageBox MB_RETRYCANCEL\|MB_ICONEXCLAMATION "([^`]*)" IDCANCEL`\s+SetErrorLevel \$4\s+Quit\s+\$\{EndIf\}/g)].map((box) => box[1]!);
+  assert.equal(boxes.length, 2);
+  assert.match(boxes[0]!, /still running in the background and could not be stopped/);
+  assert.match(boxes[1]!, /check that Timon is stopped in the background did not run: Windows PowerShell failed \(PowerShell: \$1, result: \$0\)/);
+  assert.match(verdict, /\$\{If\} \$4 == \$\{TIMON_SERVICE_STILL_RUNNING\}\s+\$\{If\} \$\{Cmd\}[\s\S]*?\$\{Else\}\s+\$\{If\} \$\{Cmd\}/);
+  for (const box of boxes) {
+    assert.match(box, /No file has been changed\./);
+    assert.match(box, /Details: \$3\\tmp\\timon-service-pause\.log/, 'the message names the journal');
+    assert.ok(box.length < 700, 'an NSIS string holds 1024 characters, the data directory included');
+  }
+  assert.ok(verdict.indexOf('${If} ${Silent}') < verdict.indexOf('MessageBox'), 'never a message box under /S');
+  assert.equal((verdict.match(/\bQuit\b/g) ?? []).length, 3, 'silent, and Cancel of either message');
+  // The script wrote nothing then: the installer leaves the line in its journal, for the diagnostic report.
+  assert.match(verdict, /\$\{If\} \$4 == \$\{TIMON_SERVICE_PAUSE_FAILED\}[\s\S]*?FileOpen \$5 "\$3\\tmp\\timon-service-pause\.log" a\s+\$\{IfNot\} \$\{Errors\}\s+FileSeek \$5 0 END\s+FileWrite \$5 "installer: the service pause did not complete \(PowerShell: \$1, result: \$0\)[^"]*"\s+FileClose \$5/);
+  assert.ok(verdict.indexOf('FileWrite $5') < verdict.indexOf('${If} ${Silent}'), 'written under /S too');
+  assert.match(pause, /Push \$4\s+Push \$5[\s\S]*Pop \$5\s+Pop \$4\s+Pop \$3/, 'the registers it borrows are given back');
+});
+
+// 0.1.7 to 0.1.8 update: the pause ended nothing on two testers' PCs and no
+// file said so. It ran with every error silenced and every output discarded.
+test('the service pause writes what it found and did to its journal', () => {
+  const ps1 = readFileSync(join(root, 'build', 'timon-service-pause.ps1'), 'utf8');
+  const stop = ps1.slice(ps1.indexOf('# The stop phase writes'));
+  assert.ok(stop.length > 0 && ps1.indexOf('# The stop phase writes') > ps1.indexOf('if ($Resume) {'));
+  // Nothing silenced, nothing discarded: a failure is caught and written.
+  assert.doesNotMatch(ps1, /ErrorActionPreference/);
+  assert.doesNotMatch(stop, /SilentlyContinue|Out-Null/);
+  assert.match(ps1, /\$Log = Join-Path \$TimonHome 'tmp\\timon-service-pause\.log'/);
+  // Elevated or not, the account expected, the installation and the data directory.
+  assert.match(stop, /IsInRole\(\[Security\.Principal\.WindowsBuiltInRole\]::Administrator\)/);
+  assert.match(stop, /& \$note \("pause: start, elevated: \{0\}, installer pid \{1\}, account SID \{2\} \(from \{3\}\), installation '\{4\}', data '\{5\}'" -f \$elevated, \$InstallerPid, \$account, \$accountSource, \$InstallDir, \$TimonHome\)/);
+  // The task: its state before and after, and what each call answered.
+  assert.match(stop, /pause: task \{0\} is \{1\}" -f \$task, \(& \$taskState\)/);
+  assert.match(stop, /try \{\s+\$null = Disable-ScheduledTask -TaskName \$task -TaskPath '\\' -ErrorAction Stop\s+& \$note 'pause: task disabled'\s+\} catch \{ & \$note "pause: task not disabled: \$\(\$_\.Exception\.Message\)" \}/);
+  assert.match(stop, /Stop-ScheduledTask -TaskName \$task -TaskPath '\\' -ErrorAction Stop\s+& \$note 'pause: task stopped'\s+\} catch \{ & \$note "pause: task not stopped:/);
+  assert.match(stop, /pause: task \{0\} is now \{1\}/);
+  // Every process found: pid, name, session, path. Never the command line, which can carry a secret.
+  assert.match(stop, /"pid \$\(\$process\.ProcessId\), \$\(\$process\.Name\), session \$\(\$process\.SessionId\), \$path"/);
+  const describe = stop.match(/\$describe = \{\n([\s\S]*?)\n\}\n/)?.[1] ?? '';
+  assert.match(describe, /ExecutablePath/);
+  assert.doesNotMatch(describe, /CommandLine/);
+  assert.doesNotMatch(stop, /\$note[^\n]*CommandLine/, 'no command line reaches the journal');
+  // Every taskkill: which process, its exit code and what it said.
+  const end = stop.match(/\$end = \{\n([\s\S]*?)\n\}\n/)?.[1] ?? '';
+  assert.match(end, /& \$note \("pause: found \{0\}: \{1\}" -f \$what, \(& \$describe \$process\)\)/);
+  assert.match(end, /\$said = \(& taskkill\.exe \/F \/T \/PID \$process\.ProcessId 2>&1 \| ForEach-Object \{ "\$_"\.Trim\(\) \}\) -join ' '/);
+  assert.match(end, /pause: taskkill of pid \{0\} ended with \{1\}: \{2\}" -f \$process\.ProcessId, \$LASTEXITCODE, \$said/);
+  assert.equal((stop.match(/taskkill\.exe/g) ?? []).length, 1, 'no process is ended outside the journaled call');
+  // A daemon left alone for its owner is written with that owner: a wrong
+  // account is how the pause once ended nothing.
+  assert.match(stop, /pause: not this account's \(owner SID \{0\}\)/);
+  assert.match(stop, /pause: \{0\} service launcher\(s\) of this account/);
+  assert.match(stop, /pause: \{0\} daemon\(s\) by entry point/);
+  assert.match(stop, /pause: installation sweep \{0\}: \{1\} process\(es\)/);
+  // What is left, and the verdict handed to the installer.
+  assert.match(stop, /pause: checking what is left, daemon port \{0\} \(from \{1\}\)/);
+  assert.match(stop, /foreach \(\$process in \$left\) \{ & \$note \("pause: still running: \{0\}" -f \(& \$describe \$process\)\) \}/);
+  assert.match(stop, /pause: exit \{0\}, \{1\} process\(es\) of Timon still run/);
+  assert.match(stop, /& \$note 'pause: exit 0, nothing of Timon runs any more'\s+exit 0\s*$/);
+  // The resume says how it ended too, and the journal does not grow without bound.
+  assert.match(ps1, /resume: the installer exited, task \{0\} is \{1\}/);
+  assert.match(stop, /\.Length -gt 1MB\) \{ Remove-Item -LiteralPath \$Log/);
+});
+
+// VM, 06/11/2026: an installer killed from SSH left the task Disabled and the
+// daemon stopped. SilentlyContinue hid any failure of the resume, and the
+// resume itself, a child of the pause, died with the SSH session's job object.
+test('the service resume reports its failures, tries again and outlives the session that started it', () => {
+  const ps1 = readFileSync(join(root, 'build', 'timon-service-pause.ps1'), 'utf8');
+  const resume = ps1.match(/\nif \(\$Resume\) \{\n([\s\S]*?)\n\}\n/)?.[1] ?? '';
+  assert.ok(resume.includes('Enable-ScheduledTask'), 'the resume block is found');
+  assert.doesNotMatch(resume, /SilentlyContinue/);
+  for (const call of ['Enable-ScheduledTask', 'Start-ScheduledTask']) {
+    const line = resume.split('\n').find((text) => text.includes(call)) ?? '';
+    assert.match(line, /-ErrorAction Stop/, `${call} reports its error`);
+  }
+  assert.match(resume, /foreach \(\$attempt in 1\.\.3\)[\s\S]*Start-Sleep -Seconds \d+/, 'a bounded retry');
+  assert.match(resume, /\$failure\) \{ & \$note /, 'the last failure is written to the log');
+  assert.match(ps1, /Add-Content -LiteralPath \$Log -Value [^\n]* -Encoding UTF8 -ErrorAction Stop/, 'the diagnostic report reads it as UTF-8');
+  assert.match(ps1, /\$Log = Join-Path \$TimonHome 'tmp\\timon-service-pause\.log'/);
+  assert.match(ps1, /\$TimonHome = Join-Path \$env:USERPROFILE '\.timon'/, 'the default home when the installer names none');
+  // A task found Disabled is enabled whatever left it so; an uninstall's
+  // deleted task is not an error.
+  assert.match(resume, /-eq 'Disabled'\) \{ Enable-ScheduledTask/);
+  assert.match(resume, /ObjectNotFound/);
+  assert.match(resume, /while \(Get-Process -Id \$InstallerPid/, 'no resume while the installer still runs');
+  // Created by WMI, outside the caller's job, hidden from the start (TIM-0030);
+  // the log path travels with it, since its environment is WMI's.
+  assert.match(ps1, /Invoke-CimMethod -ClassName Win32_Process -MethodName Create/);
+  assert.match(ps1, /ShowWindow = \[uint16\]0/);
+  assert.match(ps1, /-WindowStyle Hidden -File `"\$copy`" -Resume/);
+  assert.match(ps1, /if \(\$Log\) \{ \$arguments \+= " -Log `"\$Log`""/);
 });
 
 // Onboarding on a blank Windows: winget from the session-0 service cannot ask
@@ -243,7 +479,7 @@ test('the NSIS uninstaller removes the launcher files once the task is deleted',
   const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
   const uninstall = nsh.match(/!macro customUnInstall\s+([\s\S]*?)!macroend/)?.[1] ?? '';
   const cleanup = uninstall.match(/\$\{If\} \$0 == 0\s+([\s\S]*?)\$\{EndIf\}\s+DetailPrint "Timon data has been kept\."/)?.[1] ?? '';
-  for (const file of ['service-revision', 'timon-service.cmd', 'timon-service.vbs', 'session-witness.dpapi', 'service-repair-declined']) {
+  for (const file of ['service-revision', 'timon-service.json', 'timon-service.cmd', 'timon-service.vbs', 'session-witness.dpapi', 'service-repair-declined']) {
     assert.ok(cleanup.includes(`Delete "$PROFILE\\.timon\\run\\${file}"`), file);
   }
 });
@@ -289,10 +525,14 @@ test('the NSIS installer removes the daemon task, and never registers it', () =>
   const daemonsDir = service.match(/export const MACOS_LAUNCH_DAEMONS_DIR = '([^']+)'/u)?.[1];
   assert.ok(daemonsDir);
   assert.equal(desktopService.match(/export const MACOS_LAUNCH_DAEMONS_DIR = '([^']+)'/u)?.[1], daemonsDir);
-  for (const file of ['service-revision', 'timon-service.vbs', 'timon-service.cmd', 'service-repair-declined', 'service-refused']) {
+  for (const file of ['service-revision', 'timon-service.vbs', 'timon-service.cmd', 'timon-service.json', 'service-repair-declined', 'service-rewrite-declined', 'service-refused']) {
     assert.ok(service.includes(`'${file}'`) && desktopService.includes(`'${file}'`), file);
   }
-  // TODO #342: the « never ran » result the desktop reads after `/Run`.
+  // The mark a service daemon refused the home leaves, read by the late handover.
+  const homeLock = readFileSync(join(root, '..', 'orchestrator', 'src', 'home-lock.ts'), 'utf8');
+  assert.match(homeLock, /export const serviceHeldOutFile = \(home: string\): string => join\(home, 'run', 'service-held-out'\);/u);
+  assert.match(desktopService, /export function serviceHeldOutFile\(home: string\): string \{ return join\(home, 'run', 'service-held-out'\); \}/u);
+  // TODO #342: the "never ran" result the desktop reads after `/Run`.
   const neverRan = service.match(/export const WINDOWS_TASK_NEVER_RAN = (0x[0-9a-f]+);/u)?.[1];
   assert.ok(neverRan);
   assert.equal(desktopService.match(/export const WINDOWS_TASK_NEVER_RAN = (0x[0-9a-f]+);/u)?.[1], neverRan);
@@ -308,9 +548,17 @@ test('the NSIS installer removes the daemon task, and never registers it', () =>
   ]) {
     assert.ok(service.includes(expression) && desktopService.includes(expression), expression);
   }
-  // `windowsLauncherUnmarked` looks for the line the launcher writes per variable (TIM-0087).
-  assert.ok(service.includes('`set "${key}=${batchValue(value)}"`'), 'the launcher sets each variable as set "KEY=value"');
-  assert.ok(desktopService.includes('/^set "TIMON_DESKTOP_SERVICE=1"\\r?$/m'));
+  // `windowsLauncherUnmarked` reads the marker where the host adapter does (TIM-0087):
+  // `env` of the configuration, or the line the batch of revisions 2 to 5 wrote per variable.
+  assert.ok(service.includes("return config.env.TIMON_DESKTOP_SERVICE === '1';"));
+  assert.ok(desktopService.includes("return env?.TIMON_DESKTOP_SERVICE !== '1';"));
+  assert.ok(service.includes('/^set "TIMON_DESKTOP_SERVICE=1"\\r?$/m') && desktopService.includes('/^set "TIMON_DESKTOP_SERVICE=1"\\r?$/m'));
+  // The executable the logon task starts, its switch, and the programs a launcher runs as.
+  assert.equal(service.match(/export const WINDOWS_APP_EXECUTABLE = '([^']+)'/u)?.[1], `${yml.match(/^productName:\s*(\S+)/m)?.[1]}.exe`);
+  const shell = readFileSync(join(root, 'src', 'windows-service-shell.ts'), 'utf8');
+  assert.equal(shell.match(/export const WINDOWS_SERVICE_FLAG = '([^']+)'/u)?.[1], service.match(/export const WINDOWS_SERVICE_FLAG = '([^']+)'/u)?.[1]);
+  const programs = (text: string, name: string) => new RegExp(`${name} = (\\[[^\\]]*\\])`).exec(text)?.[1];
+  assert.equal(programs(desktopService, 'WINDOWS_LAUNCHER_PROGRAMS'), programs(service, 'LAUNCHER_PROGRAMS')?.replace("WINDOWS_APP_EXECUTABLE.toLowerCase()", "'timon.exe'"));
   // The macOS label and the packaged ports are copied the same way: both sides must agree.
   const label = service.match(/export const MACOS_LABEL = '([^']+)'/u)?.[1];
   assert.ok(label);
@@ -369,7 +617,7 @@ test('the desktop sweeps the same processes as the uninstall', () => {
   const embedded = readFileSync(join(root, 'src', 'embedded.ts'), 'utf8');
   const host = body(service, 'installationProcessNeedles', 'winPath');
   assert.equal(body(embedded, 'orphanNeedles', 'win32'), host);
-  assert.ok(host.includes("'boot.js'") && host.includes("'browser-mcp.mjs'"));
+  assert.ok(host.includes("'boot.js'") && host.includes("'browser-mcp.mjs'") && host.includes("'computer-mcp.mjs'"));
 });
 
 test('the three targets of §5.5 are declared', () => {
@@ -549,6 +797,116 @@ test('the macOS permission prompts are in English, and in French on a Mac set to
   assert.match(yml, /\n {2}extraResources:\n {4}- from: assets\/mac\/fr\.lproj\n {6}to: fr\.lproj\n/);
   assert.doesNotMatch(yml, /^\s*electronLanguages:/m, 'electronLanguages deletes every .lproj it does not list');
   const strings = readFileSync(join(root, 'assets', 'mac', 'fr.lproj', 'InfoPlist.strings'), 'utf8');
-  for (const key of keys) assert.match(strings, new RegExp(`^"${key}" = "[^"]*[éè][^"]*";$`, 'm'), `fr.lproj: ${key}`);
-  assert.match(strings, /"NSMicrophoneUsageDescription" = "[^"]*dictée[^"]*site[^"]*";/, 'the French prompt names dictation too');
+  for (const key of keys) assert.match(strings, new RegExp(`^"${key}" = "[^"]*[éè][^"]*";$`, 'm'), `fr.lproj: ${key}`); // french-ok: the French locale under test
+  assert.match(strings, /"NSMicrophoneUsageDescription" = "[^"]*dictée[^"]*site[^"]*";/, 'the French prompt names dictation too'); // french-ok: the French locale under test
+});
+
+// The shell names an action, the host adapter's runner runs it: two packages built apart.
+test('the service runner knows every action the shell sends it', () => {
+  const service = readFileSync(join(root, 'src', 'service.ts'), 'utf8');
+  const actions = service.match(/export type ServiceControl = ([^;]+);/)?.[1]?.split('|').map((action) => action.trim().replace(/'/g, '')) ?? [];
+  assert.deepEqual(actions, ['stop', 'start', 'restart']);
+  const runner = readFileSync(join(root, '..', 'orchestrator', 'src', 'host', 'desktop-service-runner.ts'), 'utf8');
+  assert.match(runner, new RegExp(actions.map((action) => `action !== '${action}'`).join(' && ')));
+  for (const action of actions) assert.match(runner, new RegExp(`\\b${action}: ${action}Service\\b`), action);
+  // The restart also ends a daemon no launcher holds: what an update leaves on the previous version.
+  const install = readFileSync(join(root, '..', 'orchestrator', 'src', 'host', 'service-install.ts'), 'utf8');
+  // And the task is not run again unless that sweep found nothing left.
+  assert.match(install, /stopLauncherStep\(opts\.timonHome\),\s+stopPortOwnerStep\(opts\),\s+\{ \.\.\.stopInstallationProcessesStep\(opts\), stopOnFailure: true \},\s+\{ label: 'run'/);
+  assert.match(install, /const swept = codes\.get\('sweep'\);\s+if \(swept !== 0\) return \{ ok: false,/);
+});
+
+// Volet F (docs/AUTO-UPDATE.md §10): the flag the shell passes is the one the installer reads.
+test('the silent update flag of the shell is the one installer.nsh reads', async () => {
+  const { NSIS_SILENT_ARGS } = await import('./update-installer.js');
+  const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
+  const ours = NSIS_SILENT_ARGS.filter((arg) => arg.startsWith('--timon-'));
+  assert.deepEqual(ours, ['--timon-app-update']);
+  assert.ok(nsh.includes(`\${StdUtils.TestParameter} $1 "${ours[0]!.slice(2)}"`));
+  // `/S`, `--updated`, `--force-run`: electron-builder's own, the uninstaller keeps the service task under `--updated`.
+  assert.deepEqual(NSIS_SILENT_ARGS.slice(0, 3), ['/S', '--updated', '--force-run']);
+  assert.match(nsh, /\$\{If\} \$\{isUpdated\}\s+Goto timon_task_done/);
+});
+
+// The service pause ended the daemon with taskkill only, which runs no
+// handler: every update was read as an unknown exit at the next start. The
+// cooperative stop through the daemon token was refused for an elevated
+// script. The installer now asks through a file, written as the user, that
+// the daemon of the service watches (orchestrator/src/host/stop-request.ts).
+test('the installer asks the service daemon to stop through a file, with no token and no elevated write', async () => {
+  const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
+  const ps1 = readFileSync(join(root, 'build', 'timon-service-pause.ps1'), 'utf8');
+  const daemon = await import(new URL('../../orchestrator/src/host/stop-request.ts', import.meta.url).href) as {
+    STOP_REQUEST_FILE: string; STOP_REQUEST_POLL_MS: number;
+  };
+  const shutdown = await import(new URL('../../orchestrator/src/daemon-shutdown.ts', import.meta.url).href) as { SHUTDOWN_GRACE_MS: number };
+
+  // One name on both sides.
+  const write = nsh.match(/!macro timonRequestStop\s+([\s\S]*?)!macroend/)?.[1] ?? '';
+  assert.ok(write.includes(`FileOpen $5 "$3\\run\\${daemon.STOP_REQUEST_FILE}" w`), 'the installer writes the name the daemon reads');
+  assert.ok(ps1.includes(`Join-Path $TimonHome 'run\\${daemon.STOP_REQUEST_FILE}'`), 'the pause looks at the same file');
+  // Written only by an installer that runs as the user, and only once its script runs.
+  assert.match(write, /^\s*\$\{If\} \$6 != ""/);
+  const pause = nsh.match(/!macro timonPauseService\s+([\s\S]*?)!macroend/)?.[1] ?? '';
+  assert.match(pause, /StrCpy \$6 ""\s+\$\{IfNot\} \$\{UAC_IsAdmin\}\s+StrCpy \$6 " -StopRequested"\s+\$\{EndIf\}\s+\$\{Do\}/);
+  assert.equal((pause.match(/-TimonHome "\$3"\$6'/g) ?? []).length, 2, 'both runs are told');
+  const written = [...pause.matchAll(/\$\{If\} \$1 == "ok"\s+!insertmacro timonRequestStop\s+\$\{StdUtils\.WaitForProcEx\} \$0 \$2/g)];
+  assert.equal(written.length, 2, 'after each start of the script, before waiting for it');
+  assert.match(pause, /Push \$5\s+Push \$6[\s\S]*Pop \$6\s+Pop \$5/, 'the register it borrows is given back');
+  // The script never writes there and never reads a token.
+  assert.doesNotMatch(ps1, /daemon-token|Authorization|Invoke-WebRequest|Invoke-RestMethod|TcpClient/);
+  const request = ps1.slice(ps1.indexOf("$request = Join-Path $TimonHome"), ps1.indexOf('Stop-ScheduledTask -TaskName'));
+  assert.ok(request.length > 0);
+  assert.doesNotMatch(request, /Set-Content|Add-Content|Out-File|New-Item|Remove-Item|Copy-Item|Move-Item/, 'only waits');
+  assert.match(request, /Test-Path -LiteralPath \$request -PathType Leaf/);
+
+  // The order: task disabled, daemon waited for, then the task stopped and the kills.
+  const disable = ps1.indexOf('Disable-ScheduledTask -TaskName');
+  const wait = ps1.indexOf('if ($StopRequested -and $TimonHome) {');
+  assert.ok(disable > 0 && disable < wait, 'a daemon that leaves is not started again by the trigger');
+  assert.ok(wait < ps1.indexOf('Stop-ScheduledTask -TaskName'), 'the launcher is not ended under its daemon');
+  assert.ok(wait < ps1.indexOf('taskkill.exe'), 'nothing is ended by force before the wait');
+  assert.ok(wait > ps1.indexOf('if ($Resume) {'), 'the stop phase only');
+
+  // The waits cover the daemon's: one look, then its own bounded stop.
+  const stopWait = Number(ps1.match(/^\$stopWait = (\d+)$/m)?.[1]);
+  const requestTaken = Number(ps1.match(/^\$requestTaken = (\d+)$/m)?.[1]);
+  assert.ok(stopWait * 1000 >= daemon.STOP_REQUEST_POLL_MS + shutdown.SHUTDOWN_GRACE_MS + 2000, `${stopWait} s covers a look and the grace`);
+  assert.ok(requestTaken * 1000 >= daemon.STOP_REQUEST_POLL_MS * 2, 'a daemon that reads it has removed it by then');
+  assert.ok(requestTaken < stopWait);
+  assert.match(ps1, /if \(@\(& \$daemonsOfAccount\)\.Count -eq 0\) \{ \$outcome = '[^']+'; break \}/, 'ends as soon as the daemon is gone');
+  assert.match(ps1, /\$_\.CommandLine\.ToLowerInvariant\(\)\.Contains\('\\dist\\boot\.js'\) -and \(& \$mine \$_\)/, 'only this account\'s daemon is waited for');
+  assert.match(ps1, /& \$note \("pause: stop request: \{0\} \(\{1:N1\} s\)" -f \$outcome/, 'the journal says how it ended');
+});
+
+// A daemon that left on the request under a refused elevation leaves an S4U
+// task enabled: its trigger would start it again from half-replaced files.
+test('the service pause never lets the installer go on while the task is still enabled', () => {
+  const ps1 = readFileSync(join(root, 'build', 'timon-service-pause.ps1'), 'utf8');
+  const check = ps1.indexOf('$taskNow = & $taskState');
+  assert.ok(check > ps1.lastIndexOf('MethodName Create'), 'after the resume is started: it enables the task again');
+  assert.ok(check < ps1.indexOf('# The net.'));
+  assert.match(ps1, /\$taskNow = & \$taskState\s+if \(@\('Ready', 'Running', 'Queued'\) -contains \$taskNow\) \{\s+& \$note [^\n]+\s+exit \$stillRunning\s+\}/);
+});
+
+/**
+ * A `depends` list replaces electron-builder's default, and the default left
+ * libasound to a desktop: on a bare Ubuntu Server 24.04 the browser host died
+ * at every start, status 127 (recipe of 27/11/2026). The default must stay in
+ * the list, and both names of libasound with it: `libasound2t64` (Ubuntu 24.04,
+ * Debian 13), `libasound2` (Ubuntu 22.04, Debian 12).
+ */
+test('the Linux packages depend on every library Electron links against, libasound included', () => {
+  const require = createRequire(import.meta.url);
+  const yaml = require('js-yaml') as { load: (text: string) => unknown };
+  const config = yaml.load(yml) as { deb?: { depends?: string[] }; rpm?: { depends?: string[] } };
+  const deb = config.deb?.depends ?? [];
+  for (const name of ['libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1', 'libsecret-1-0', 'libgbm1']) {
+    assert.ok(deb.includes(name), `deb depends on ${name}`);
+  }
+  assert.ok(deb.includes('libasound2t64 | libasound2'), 'deb depends on libasound under both names, the t64 one first');
+  const rpm = config.rpm?.depends ?? [];
+  for (const name of ['gtk3', 'nss', '(libXtst or libXtst6)', 'libasound.so.2()(64bit)', 'libgbm.so.1()(64bit)']) {
+    assert.ok(rpm.includes(name), `rpm depends on ${name}`);
+  }
 });

@@ -1,6 +1,6 @@
 /**
- * `/mcp-relay/<route>/<agent>` — the daemon's side of the OAuth MCP relay
- * (`mcp-relay.ts`). Mounted on the daemon's own listener, BEFORE its auth and
+ * `/mcp-relay/<route>/<agent>` — the daemon's side of the MCP relay
+ * (`mcp-relay.ts`), for a server that carries a credential. Mounted on the daemon's own listener, BEFORE its auth and
  * body parser (`kernel-boot.ts`): the path takes its own relay token and
  * nothing else, and the body must reach the upstream byte for byte.
  *
@@ -15,10 +15,10 @@
  *
  * On the way out: the agent's `Authorization`, cookies and relay token are
  * dropped, the stored headers and the CURRENT bearer added; only same-origin
- * redirects are followed (3 at most); a 401 refreshes the token once and
- * replays. A server with no usable connection answers a JSON-RPC error with a
+ * redirects are followed (3 at most); a 401 refreshes an OAuth token once and
+ * replays (a key nothing can renew is not replayed). A server with no usable connection answers a JSON-RPC error with a
  * 200, never a 401 — a 401 would have the CLI start an OAuth flow of its own.
- * The relay token and the bearer are never logged.
+ * The relay token, the bearer and the stored headers are never logged.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
@@ -31,7 +31,9 @@ import { applyMissionMcpServers } from './mission-mcp-servers.js';
 import { agentConfig } from './paths.js';
 import { isConversionSource } from './users/conversion-mission.js';
 import { isLoopbackPeer, proxyHeaderOf } from './http-peer.js';
-import { mcpRelayServerForRoute, mcpRelayUpstream, type McpRelayUpstream } from './mcp.js';
+import { isBridgedStdioMcp, mcpRelayServerForRoute, mcpRelayUpstream, type McpRelayUpstream } from './mcp.js';
+import type { StdioBridge } from './mcp-stdio-bridge.js';
+import { stdioBridgeFor } from './mcp-stdio-bridges.js';
 import { MCP_RELAY_HEADER, isMcpRelayAgent, isMcpRelayRoute, mcpRelayKey, verifyMcpRelayToken } from './mcp-relay.js';
 import { assertMcpLiteralAllowed, mcpPinnedLookup } from './mcp-url-guard.js';
 import { DestinationRefusedError, guardedFetch, type DestinationPolicy } from './plugins/net-guard.js';
@@ -71,6 +73,10 @@ export type McpRelayDeps = {
   /** Whether the server is, right now, among the servers this agent's mission runs with. */
   attached: (missionId: string, agent: string, serverId: string) => boolean;
   upstream: (id: string, rejected?: string) => Promise<McpRelayUpstream | null>;
+  /** Whether the server is a stdio one the daemon runs itself (`mcp-stdio-bridge.ts`). */
+  bridged: (serverId: string) => boolean;
+  /** Its running bridge for this mission, started when none runs; `null` when it cannot start. */
+  bridge: (missionId: string, agent: string, serverId: string) => Promise<StdioBridge | null>;
 };
 
 const DEFAULT_DEPS: McpRelayDeps = {
@@ -79,6 +85,8 @@ const DEFAULT_DEPS: McpRelayDeps = {
   serverForRoute: mcpRelayServerForRoute,
   attached: missionHasServer,
   upstream: mcpRelayUpstream,
+  bridged: isBridgedStdioMcp,
+  bridge: stdioBridgeFor,
 };
 
 /**
@@ -167,7 +175,7 @@ function notConnected(res: ServerResponse, method: string, body: Buffer | undefi
     id: rpcIdOf(body),
     error: {
       code: -32001,
-      message: `MCP server ${serverId} is not connected: reconnect it from Timon's MCP servers page.`,
+      message: `MCP server ${serverId} is not connected, or refused its credentials: check it on Timon's MCP servers page.`,
     },
   }));
 }
@@ -194,7 +202,7 @@ async function forward(
   }, {
     maxRedirects: MAX_REDIRECTS,
     destination: (url) => {
-      // The bearer is the server's, for its origin: a hop elsewhere is refused, not stripped and followed.
+      // The credential is the server's, for its origin: a hop elsewhere is refused, not stripped and followed.
       if (url.origin !== origin) throw new DestinationRefusedError('redirect to another origin refused');
       if (upstream.publicOnly) assertMcpLiteralAllowed(url.hostname);
       return POLICY;
@@ -235,6 +243,10 @@ async function relay(req: Request, res: ExpressResponse, deps: McpRelayDeps): Pr
   const body = method === 'GET' || method === 'HEAD' ? undefined : await readBody(req);
   if (body === null) {
     res.status(413).json({ error: 'request body too large' });
+    return;
+  }
+  if (deps.bridged(serverId)) {
+    await toBridge(req, res, deps, { missionId, agent, serverId }, method, body);
     return;
   }
   let upstream = await deps.upstream(serverId);
@@ -280,6 +292,27 @@ async function relay(req: Request, res: ExpressResponse, deps: McpRelayDeps): Pr
   const stream = Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>);
   stream.on('error', () => res.destroy());
   stream.pipe(res);
+}
+
+/**
+ * A stdio server the daemon runs: the request goes to its process, not to an
+ * url. `DELETE` ends no session — the process lives as long as its mission.
+ */
+async function toBridge(
+  req: Request, res: ExpressResponse, deps: McpRelayDeps,
+  caller: { missionId: string; agent: string; serverId: string }, method: string, body: Buffer | undefined,
+): Promise<void> {
+  if (method !== 'POST' && method !== 'GET') {
+    res.writeHead(405, { allow: 'GET, POST' }).end();
+    return;
+  }
+  const bridge = await deps.bridge(caller.missionId, caller.agent, caller.serverId);
+  if (!bridge) {
+    notConnected(res, method, body, caller.serverId);
+    return;
+  }
+  if (method === 'GET') await bridge.openStream(req, res);
+  else await bridge.post(req, res, body ?? Buffer.alloc(0));
 }
 
 /** Answers every `/mcp-relay…` path itself; anything else goes on to the API. */

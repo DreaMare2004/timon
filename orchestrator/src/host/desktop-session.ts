@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 
 /**
  * Whether the process runs in a session that has a desktop a window can appear
@@ -51,4 +51,66 @@ export async function detectDesktopSession(
     }
   } catch { /* probe unavailable → unknown */ }
   return 'unknown';
+}
+
+/** A synchronous command runner, `ServiceOpts.exec` shaped. */
+export type SessionExec = (name: string, args: string[]) => { code: number; stdout: string; stderr: string };
+
+/**
+ * Linux: does this machine have a desktop session, now or at its next login? The installing
+ * shell's own variables are not enough: an SSH login to a workstation has no DISPLAY either.
+ * The user's systemd manager holds the variables a graphical login exported to it, and a
+ * running display manager means a login screen, hence a desktop. Any one signal is enough;
+ * a probe that cannot run says nothing, and a server answers no to all three.
+ */
+export function linuxGraphicalSession(env: NodeJS.ProcessEnv, exec: SessionExec): boolean {
+  if (env.DISPLAY || env.WAYLAND_DISPLAY) return true;
+  const ask = (args: string[]): string => {
+    try {
+      const result = exec('systemctl', args);
+      return result.code === 0 ? result.stdout : '';
+    } catch { return ''; }
+  };
+  if (EXPORTED_DISPLAY.test(ask(SHOW_ENVIRONMENT))) return true;
+  return ask(DISPLAY_MANAGER).trim() === 'active';
+}
+
+/** `SessionExec` on `spawnSync`, bounded: a `systemd --user` that hangs costs two seconds, once. */
+const syncSessionExec: SessionExec = (name, args) => {
+  const result = spawnSync(name, args, { encoding: 'utf8', timeout: 2_000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  return { code: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
+};
+
+let linuxDesktopCache: boolean | undefined;
+
+/**
+ * `linuxGraphicalSession` for this process, asked once: the configuration default reads
+ * it on every parse, and whether the machine has a desktop does not change under it.
+ */
+export function linuxHasDesktop(): boolean {
+  linuxDesktopCache ??= linuxGraphicalSession(process.env, syncSessionExec);
+  return linuxDesktopCache;
+}
+
+const EXPORTED_DISPLAY = /^(?:DISPLAY|WAYLAND_DISPLAY)=\S/m;
+const SHOW_ENVIRONMENT = ['--user', 'show-environment'];
+const DISPLAY_MANAGER = ['is-active', 'display-manager.service'];
+
+/** `SessionExec` that does not hold the event loop: what a daemon asks with. */
+export type AsyncSessionExec = (name: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
+
+/**
+ * `linuxGraphicalSession` for the daemon: a `systemd --user` that does not answer must not
+ * freeze every mission while `systemctl` waits for its timeout.
+ */
+export async function linuxGraphicalSessionAsync(env: NodeJS.ProcessEnv, exec: AsyncSessionExec): Promise<boolean> {
+  if (env.DISPLAY || env.WAYLAND_DISPLAY) return true;
+  const ask = async (args: string[]): Promise<string> => {
+    try {
+      const result = await exec('systemctl', args);
+      return result.code === 0 ? result.stdout : '';
+    } catch { return ''; }
+  };
+  if (EXPORTED_DISPLAY.test(await ask(SHOW_ENVIRONMENT))) return true;
+  return (await ask(DISPLAY_MANAGER)).trim() === 'active';
 }

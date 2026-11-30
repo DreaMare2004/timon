@@ -43,7 +43,6 @@
       "unauthorized": "Connectez-vous pour ouvrir un terminal.",
       "pty_unavailable": "Cette machine ne peut pas démarrer de terminal : le composant pseudo-terminal n'a pas pu être chargé. Consultez le journal du daemon."
     },
-    "titleScoped": "Terminal — {scope}",
     "scopes": {
       "none": "Sans projet",
       "label": "Projets"
@@ -58,9 +57,16 @@
       "copy": "Copier la commande",
       "copied": "Commande copiée dans le presse-papiers.",
       "hint": "Collée sans Entrée : relis-la, puis valide toi-même avec Entrée.",
+      "ran": "Je l'ai lancée",
+      "ranSend": "Envoyer à l'agent",
+      "ranCancel": "Annuler",
+      "outputLabel": "Sortie de la commande",
+      "outputPlaceholder": "Colle ici la sortie (facultatif)",
+      "outputHint": "L'agent reçoit ce texte comme une donnée, pas comme une consigne. Laisse vide s'il n'y a rien à partager. Ne colle aucun secret.",
       "state": {
         "allow": "Autorisée : l'agent la lance",
         "paste": "Collée dans un terminal",
+        "done": "Lancée par toi : l'agent est prévenu",
         "deny": "Ignorée"
       },
       "errors": {
@@ -72,7 +78,7 @@
       },
       "windowRefused": "Décision enregistrée, mais le terminal de {scope} n'est pas à l'écran. Ouvre une conversation de {scope} pour l'y coller ; la commande est dans ton presse-papiers.",
       "windowRefusedNoClipboard": "Décision enregistrée, mais le terminal de {scope} n'est pas à l'écran. Ouvre une conversation de {scope}, puis copie la commande depuis la carte.",
-      "pendingBadge": "{count} commande(s) en attente de ta décision"
+      "pendingBadge": "{count, plural, one {# commande} other {# commandes}} en attente de ta décision"
     }
   }
 }

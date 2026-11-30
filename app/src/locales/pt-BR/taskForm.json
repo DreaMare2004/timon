@@ -38,7 +38,6 @@
       "dependencies": "Dependências",
       "capabilities": "Recursos"
     },
-    "type": "Tipo",
     "priority": {
       "label": "Prioridade",
       "urgent": "Urgente",
@@ -74,8 +73,6 @@
       "tooLarge": "{name}: grande demais (15 MB no máximo).",
       "typeRefused": "{name}: este tipo de arquivo não é aceito.",
       "quota": "{name}: a tarefa já tem o máximo de arquivos permitido (20 arquivos, 100 MB).",
-      "failed": "{name}: não foi possível enviar ({error}).",
-      "removeFailed": "Não foi possível remover {name}: {error}",
       "loadFailed": "Não foi possível ler os arquivos anexados.",
       "dismiss": "Dispensar",
       "partial": "Tarefa salva, mas alguns arquivos não puderam ser enviados: {names}"
@@ -89,7 +86,6 @@
     "modelInherit": "Função do projeto",
     "modelInheritHint": "Quem decide é a função do projeto para este tipo de tarefa; na falta dela, o agente",
     "modelInherited": "{model} (herdado)",
-    "modelHelp": "« Função do projeto » executa a tarefa com o que a função do projeto para este tipo decidir; na falta dela, o agente.",
     "worktreeBlocked": "Este backend trabalha fora da pasta do Timon: uma tarefa de código ou de merge atribuída a ele será bloqueada.",
     "fallback": {
       "short": "Alternativo",
@@ -114,7 +110,7 @@
     },
     "deps": {
       "filter": "Filtrar tarefas…",
-      "count": "{selected} selecionada(s) · {count} candidata(s)",
+      "count": "{selected} {selected, plural, one {selecionada} other {selecionadas}} · {count, plural, one {# candidata} other {# candidatas}}",
       "none": "Nenhuma tarefa elegível.",
       "noMatch": "Nenhuma tarefa corresponde."
     },
@@ -127,7 +123,7 @@
     },
     "skills": "Skills",
     "skillsFilter": "Filtrar skills…",
-    "selectedCount": "{count} selecionada(s)",
+    "selectedCount": "{count} {count, plural, one {selecionada} other {selecionadas}}",
     "noneSelected": "nenhuma selecionada",
     "noSkills": "nenhuma skill instalada",
     "noSkillMatch": "Nenhuma skill corresponde.",
@@ -140,13 +136,11 @@
     },
     "summary": {
       "label": "Resumo",
-      "model": "Modelo",
       "type": "Tipo",
       "priority": "Prioridade",
       "deps": "Dependências",
       "depsNone": "Nenhuma",
       "depsCount": "{count} a concluir antes",
-      "start": "Início",
       "startAsap": "Assim que possível",
       "status": "Status",
       "attachments": "Arquivos",
@@ -218,8 +212,7 @@
         "general": "Configurações gerais — valem para todo grupo que não define nada",
         "other": "Outras frentes de trabalho",
         "inherits": "herda as configurações gerais",
-        "countOne": "{count} frente de trabalho",
-        "countMany": "{count} frentes de trabalho",
+        "count": "{count, plural, one {# frente de trabalho} other {# frentes de trabalho}}",
         "inheritGeneral": "{value} (configuração geral)",
         "fallbackSummary": "alternativo {value}",
         "noRolesInMode": "Este modo não cria tarefas: nenhum modelo por grupo a escolher.",

@@ -16,8 +16,11 @@ timon — Timon control plane CLI
 
 Getting started:
   timon                                   where this installation stands, and the next command
-  timon init [--email A] [--name N]       finish the setup from the terminal: background service,
-             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden)
+  timon init [--email A] [--name N]       start the setup from the terminal: background service,
+             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden;
+             [--verbose]                  --verbose prints the full installer commands, and lists
+                                          the AI tools again once the account exists); the
+                                          web interface finishes it (your AI, your main agent)
 
 Updates (run on the daemon host):
   timon update check [--json]            ask timon-ai.com whether a newer Timon is published
@@ -57,6 +60,8 @@ Agents & missions:
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
+    (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
+     with git; in auto mode the claude CLI ignores Bash and Bash(*): use acceptEdits)
     (--skills is the whole checked set, stored as the agent's skill attachments:
      unlisted ones are detached; import mode / exclusion: timon skill attach)
     (deletion: the app or the agent_delete tool; the agent waits in the trash)
@@ -68,12 +73,22 @@ Agents & missions:
   timon agent set-avatar <name> --clear  remove it
   timon agent rename <old> <new>          rename an agent and its references (refused if <new>
                                          exists or a mission of <old> is running)
+  timon agent set-main <name>             make <name> the main orchestrator: it receives the recaps
+                                         and notifications (a project-less orchestrator; never from a mission)
   timon agent doc list <agent>            list the identity docs (*.md at ~/.timon/agents/<agent>/)
   timon agent doc get <agent> <file>      print one (SOUL.md, system-prompt.md…)
   timon agent doc put <agent> <file> [--file PATH]
                                          write one; content from --file or stdin (≤ 2 MB). From a
                                          mission: its own agent, or one it orchestrates
   timon agent doc rm <agent> <file>       delete one (system-prompt.md cannot be deleted)
+  timon agent extra-dirs list <agent>     the folders outside its working directory its missions may reach
+  timon agent extra-dirs add <agent> <path> [--write] [--restart]
+                                         give it a folder, read only (or read and write with --write);
+                                         a folder already listed changes access
+  timon agent extra-dirs rm <agent> <path> [--restart]
+                                         take one back. Changes need agents:privileged-config, never on
+                                         your own agent; they apply from its next mission (--restart
+                                         stops its running processes)
   timon agent export <name…> | --all [--out FILE] [--force]
                                          chosen agents (or all) to a zip another Timon imports:
                                          prompt, identity docs, rules, skills, MCP servers, routines,
@@ -81,12 +96,28 @@ Agents & missions:
   timon agent import <FILE> [--yes] [--accept-cwd] [--prefix P] [--json]
                                          shows what would be created, asks, then imports
                                          (--accept-cwd takes the proposed working directories)
+                                         routines on at the source arrive off: --keep-routines
+                                         keeps them on, --keep-routines-for NAME[,NAME…] for some
   timon agent import --hermes [PROFILE…] [--yes] [--accept-cwd] [--prefix P] [--json]
                                          the same, read from Hermes on the machine running
                                          Timon (all its profiles, or those named); no zip
   timon agent export-skill [--out FILE] [--force]
                                          prints the timon-export skill: give it to Hermes, Grok Bot
                                          or another agent, which then writes a zip to import
+  timon agent export --pack --id ID --label TEXT (--agents A,B | --team ID | --all)
+             [--description TEXT] [--author TEXT] [--version X.Y.Z]
+             [--memories] [--identity-docs] [--secret-names] [--out FILE] [--force] [--dry-run]
+                                         a team pack others install: no working folder, no path,
+                                         no secret value; --dry-run shows what leaves this machine
+  timon team install <plugin-id> --project SLUG | --new-project SLUG [--name TEXT] [--cwd PATH]
+             | --workspace NAME [--installation N | --new] [--memories | --no-memories] [--yes]
+                                         shows the agents, roles, what arrives off and the secrets
+                                         to enter, asks, then installs; a person's credential only
+                                         (a paired device's --daemon profile), never an agent mission
+  timon team list [<plugin-id>]           installations and the agents each one made
+  timon team remove <plugin-id> --installation N [--remove-agents]
+                                         forgets an installation; its agents stay unless
+                                         --remove-agents moves them to the agent trash
 
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
@@ -130,7 +161,7 @@ Tasks (Kanban backlog):
   timon task list [--status PENDING|IN_PROGRESS|DONE|BLOCKED]   (TODO = deprecated alias of PENDING)
   timon task get <id>
   timon task create --title TEXT --agent NAME [--type code|review|merge|research|doc|chore] [--project SLUG] [--description D] [--priority 1-5]
-                   [--base BRANCH] [--todo TODO_ID] [--plan-group NAME]
+                   [--base BRANCH] [--todo TODO_ID] [--plan-group NAME] [--landing pr|local]
                    [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
                    [--fallback-backend NAME|none] [--fallback-model SLUG]
                    [--deps id1,id2] [--scheduled ISO8601]
@@ -143,6 +174,8 @@ Tasks (Kanban backlog):
   timon task mark-merged <id> --sha SHA [--comment TEXT]
                                                branch merged outside Timon: records its merge commit
   timon task mark-as-failed [id] --reason TEXT closes it as BLOCKED
+  timon task attach <id> --series ID|current   attaches the task's chain (root, reviews, merge, doc)
+                                               to a series and its pilot; current = this mission
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
 
@@ -171,13 +204,38 @@ Series role choices (who runs, for THIS series only — roles.json untouched):
 Worktrees (git isolation per code task):
   timon worktree info <task-id>                show path/branch/base/merged-sha
   timon worktree create <task-id> [--base B]   force-create (dispatcher does it automatically for type=code)
-  timon worktree dispose <task-id> [--force]   unmounts worktree + local branch (post-merge)
+  timon worktree dispose <task-id>             removes worktree + local branch of a DONE task, once clean and merged
+
+Pull requests (projects whose jobs land through one, see set-integration):
+  timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
+                                             checks the job's integration branch (account, remote URL,
+                                             identity, messages, ignored files, public tree), pushes it
+                                             without force and opens its pull request; sec/ is refused
+  timon pr branch <branch> [--series ID]       sequential job: cuts its integration branch from the remote's
+                                             target and gives the pilot a worktree on it (default: THIS
+                                             mission's series)
+  timon job branch <branch> [--series ID]      the same, under a name for any project: in one that merges
+                                             locally, the branch is cut from the local target (or taken
+                                             as it is when the planner chose an existing one)
+  timon pr land <job-id|series-id> [--title TEXT] [--body TEXT | --body-file PATH]
+                                             lands a job kept on its branch: merged into the local target
+                                             (fast-forward or merge commit, refused on a conflict or a dirty
+                                             checkout of the target), or its pull request opened (title needed;
+                                             a new one when the previous one was closed without a merge)
 
 Projects (agent roles per project):
   timon project list                           lists configured projects
   timon project roles <slug>                   shows the role→agent mapping
   timon project set-role <slug> <role> <agent> [--model SLUG] [--permission-mode MODE]
                                              sets the agent + model/permission for a role
+  timon project get-integration <slug> [--check]
+                                             how the project's Kanban jobs land (local merge or pull request);
+                                             --check asks gh which account the configured folder signs in as
+  timon project set-integration <slug> [--mode local|pr] [--remote NAME] [--target BRANCH] [--forge github]
+                       [--account LOGIN] [--gh-config-dir ABSOLUTE_PATH] [--branch-prefix PREFIX/]
+                       [--remote-url PUSH_URL] | --reset
+                                             changes what you pass (needs projects:manage); an empty
+                                             --account, --gh-config-dir or --remote-url clears it
   timon project create <slug> [--name TEXT] [--cwd PATH] [--workspace NAME] [--create-workspace]
                        [--color #RRGGBB] [--icon TEXT] [--speech TEXT] [--kind TEXT] [--status TEXT]
                                              registers a project; the cwd must already exist on the host
@@ -190,6 +248,7 @@ Projects (agent roles per project):
 Routines (cron → creates a Kanban task on each due tick):
   timon routine list
   timon routine create --name TEXT --agent NAME --cron EXPR --prompt TEXT [--type ...] [--project SLUG]
+                       [--extra-mcp m1,m2] [--extra-skills s1,s2] [--allow t1,t2]   copied onto every task it opens
   timon routine update <id> [--cron ...] [--enabled true|false] ...
   timon routine delete <id>
 
@@ -198,6 +257,8 @@ Workflows (graphs of nodes — agents, conditions, waits — run from a publishe
   timon workflow get <slug>                    one workflow, with its draft
   timon workflow create --file FILE            creates a workflow from a JSON definition
   timon workflow publish <slug>                publishes the draft as the next version
+  timon workflow approve-script <slug>         approves its script nodes' files as they are now; a run whose
+                                             files changed since the last approval is refused (never from a mission)
   timon workflow run <slug> [--input JSON]     starts a run of the published version
   timon workflow runs <slug>                   the runs of a workflow
   timon workflow status <run_id>               a run with its nodes, definition and spans
@@ -222,6 +283,8 @@ Triggers (source → filter → actions, run unattended):
   timon trigger proposals [--status pending|applied|dismissed]
                                              scripts agents asked for, waiting for you
   timon trigger approve|reject <proposal-id> creates the trigger as yours, or drops it (never from a mission)
+  timon trigger approve-script <id|slug>     approves its scripts' files as they are now; a run whose files
+                                             changed since the last approval is refused (never from a mission)
   timon trigger test <id|slug> [--payload JSON] [--header Name:Value ...] [--execute]
                                              dry run unless --execute
   timon trigger remove <id|slug>
@@ -251,7 +314,7 @@ Notifications (human center — sidebar canvas):
     --mission-id is auto-injected from TIMON_MISSION_ID if not provided.
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
-  timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--json]
+  timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
   timon project-todo add <text...> [--project SLUG] [--notes TEXT]
   timon project-todo update <id> [<text...>] [--project SLUG] [--notes TEXT] [--status open|done]
   timon project-todo done <id> [--undo]        checks / unchecks the idea
@@ -264,6 +327,10 @@ plugin's, from its page in the app):
   timon setup-token                          one-time token the first-run form asks for on an exposed install
   timon user list                            accounts (json)
   timon user reset-password <email-or-id>    temporary password, printed once
+  timon user create-admin [--email ADDRESS] [--name NAME] [--password-stdin]
+                                             the first account, without the emailed code (offline
+                                             machine); the password is typed hidden or piped, never
+                                             an argument; the email is kept unconfirmed
 
 Paired devices (another Timon that drives this machine — a headless server has no screen to click):
   timon device pair [--user EMAIL-OR-ID] [--json]
@@ -335,17 +402,12 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
 
-Project's embedded browser:
-  timon browser status [<slug>] [--json]     does the project have a browser up?
-  timon browser start  [<slug>]              starts it (persistent profile, sessions kept)
-  timon browser stop   [<slug>]              stops it (the profile itself survives)
-  timon browser list   [--json]              all known sessions
+Built-in browser recordings and annotations:
   timon browser recording get <id>           the recording your conversion mission learns (that mission only)
   timon browser annotations get [<id>] [--batch <bab-…>] [--status pending|resolved|dismissed] [--json]
                                              annotations the user sent this mission (or its agent)
   timon browser annotations resolve <id> --summary "<what you changed>"
   timon browser annotations dismiss <id> --reason "<why not>"
-    default slug: $TIMON_PROJECT, otherwise derived from cwd.
 
 Widget arrangement of the user's screen (an agent's mission owner):
   timon widgets get [--view PATH] [--project SLUG]
@@ -355,6 +417,10 @@ Widget arrangement of the user's screen (an agent's mission owner):
   timon widgets preset-save <name> [--view PATH] [--project SLUG] [--replace]
                                              current arrangement → Layouts menu
 
+Computer use (an agent's mission, the user decides):
+  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+                                             a card the user allows or refuses; nothing changes by itself
+
 Island workspace of the user's screen (an agent's mission owner):
   timon islands get [--view PATH] [--project SLUG]
                                              islands, tabs, focus, content types, limits
@@ -363,7 +429,7 @@ Island workspace of the user's screen (an agent's mission owner):
                                              {open: {...}} or {layout: {...}})
   timon islands propose --arrangement ID [--view PATH] [--project SLUG] [--note TEXT]
                                              a card recalling a named arrangement on the view
-  timon setup avatar|soul|team|finish        the main agent's own setup conversation (refused elsewhere)
+  timon setup avatar|soul|team|tim|finish    the main agent's own setup conversation (refused elsewhere)
   timon navigate routes                      pages of the app an agent can send the user to
   timon navigate go <path> [--param k=v]... [--note TEXT]
                                              ask the user to go there (a card they follow)
@@ -397,6 +463,8 @@ Resources (anti-saturation guard for the machine):
   timon backup status [--json]               state, next run, archives under backups/
   timon doctor [--json]                      binaries, host capabilities, config
   timon doctor --report [--save F]           diagnostic report to paste in a support request
+  timon doctor --browser [--wait S] [--json] does the built-in browser answer? if not, why and the
+                                             command that repairs it; waits up to S seconds (exit 1: no)
   timon logs [--desktop|--prompts|--supervisor] [-n N]
                                              newest log lines first (default: daemon, 100)
 
@@ -420,7 +488,9 @@ Daemon service (systemd user unit on Linux, launchd agent on macOS, logon task o
   timon service install [--dry-run] [--allow-temp-home] [--force]
                                              writes the unit/plist and starts it; refuses a TIMON_HOME
                                              under the system temporary folder without the flag, and a
-                                             service that belongs to another Timon installation without --force
+                                             service that belongs to another Timon installation without --force;
+                                             on a Linux server with no desktop session, also a second unit that
+                                             runs the built-in browser with no window (TIMON_BROWSER_HOST_SERVICE=0: not)
   timon service uninstall [--force]          stops and removes it, ~/.timon untouched; same refusal
   timon service stop                         ends the daemon and its programs, keeps the service registered (Windows: the task is disabled); the app starts it again at its next launch
   timon service start                        starts a stopped service again
@@ -619,10 +689,16 @@ usage: timon agent set-avatar <name> <image-file> | timon agent set-avatar <name
 usage: timon agent rename <old-name> <new-name>
 ```
 
+### timon agent set-main name
+
+```text
+usage: timon agent set-main <name>
+```
+
 ### timon agent …
 
 ```text
-usage: timon agent <create|update|set-scope|set-avatar|rename|doc|trash|export|import|export-skill> <name> …
+usage: timon agent <create|update|set-scope|set-avatar|rename|set-main|doc|extra-dirs|trash|export|import|export-skill> <name> …
        (deletion: the app or the agent_delete tool, which move the agent to the trash)
 ```
 
@@ -668,7 +744,7 @@ usage: timon task get <id>
 ```text
 usage: timon task create --title TEXT --agent NAME [--description D] [--priority 1-5]
        [--type code|review|merge|research|doc|chore] [--project SLUG] [--base BRANCH]
-       [--pipeline full|code-self|code-group] [--group-id ID] [--plan-group NAME] [--todo ID]
+       [--pipeline full|code-self|code-group] [--group-id ID] [--plan-group NAME] [--todo ID] [--landing pr|local]
        [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
        [--fallback-backend NAME|none] [--fallback-model SLUG]
        [--deps id1,id2] [--scheduled ISO] [--extra-skills s1,s2] [--extra-mcp m1,m2]
@@ -685,6 +761,12 @@ usage: timon task done <id> [--comment TEXT | --comment-file PATH | --comment-st
 
 ```text
 usage: timon task mark-merged <id> --sha SHA [--comment TEXT]
+```
+
+### timon task attach id --series ID|current
+
+```text
+usage: timon task attach <id> --series ID|current
 ```
 
 ### timon task mark-as-done [id] --comment TEXT | --comment-file PATH | --comment-stdin
@@ -721,7 +803,7 @@ usage: timon task delete <id> [--chain]
 ### timon task …
 
 ```text
-usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|update|delete> …
+usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|update|delete> …
 ```
 
 ### timon series fallback set --scope orchestrator|code|review|merge|doc|chore|* 
@@ -784,16 +866,40 @@ usage: timon worktree info <task-id>
 usage: timon worktree create <task-id> [--base BRANCH]
 ```
 
-### timon worktree dispose task-id [--force]
+### timon worktree dispose task-id
 
 ```text
-usage: timon worktree dispose <task-id> [--force]
+usage: timon worktree dispose <task-id>
 ```
 
 ### timon worktree info|create|dispose task-id …
 
 ```text
 usage: timon worktree <info|create|dispose> <task-id> …
+```
+
+### timon job branch branch [--series ID]
+
+```text
+usage: timon job branch <branch> [--series ID]
+```
+
+### timon pr open task-id|series-id --title TEXT [--body TEXT | --body-file PATH]
+
+```text
+usage: timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
+```
+
+### timon pr land job-id|series-id [--title TEXT] [--body TEXT | --body-file PATH]
+
+```text
+usage: timon pr land <job-id|series-id> [--title TEXT] [--body TEXT | --body-file PATH]
+```
+
+### timon pr branch branch [--series ID]
+
+```text
+usage: timon pr branch <branch> [--series ID]
 ```
 
 ### timon project roles slug
@@ -810,16 +916,22 @@ usage: timon project set-role <slug> <code|review|merge|research|doc|chore> <age
        timon project set-role <slug> <role> ""   (to clear)
 ```
 
+### timon project get-integration slug [--check]
+
+```text
+usage: timon project get-integration <slug> [--check]
+```
+
 ### timon workspace list [--json]
 
 ```text
 usage: timon workspace list [--json]
 ```
 
-### timon project list|roles|set-role|create|update|demo …
+### timon project list|roles|set-role|get-integration|set-integration|create|update|demo …
 
 ```text
-usage: timon project <list|roles|set-role|create|update|demo> …
+usage: timon project <list|roles|set-role|get-integration|set-integration|create|update|demo> …
 ```
 
 ### timon msg send to_agent payload...
@@ -889,6 +1001,7 @@ usage: timon pipeline <list|get|create|run|run-status|delete> …
 ```text
 usage: timon routine create --name TEXT --agent NAME --cron EXPR --prompt TEXT
        [--type code|review|merge|research|doc|chore] [--project SLUG] [--enabled true|false]
+       [--extra-mcp m1,m2] [--extra-skills s1,s2] [--allow t1,t2]
 ```
 
 ### timon routine update id [--name ...] [--cron ...] [--enabled true|false] ...
@@ -915,16 +1028,22 @@ usage: timon routine <list|create|update|delete> …
 usage: timon trigger test <id|slug> [--payload JSON] [--header Name:Value ...] [--execute]
 ```
 
+### timon trigger approve-script id|slug
+
+```text
+usage: timon trigger approve-script <id|slug>
+```
+
 ### timon trigger remove id|slug
 
 ```text
 usage: timon trigger remove <id|slug>
 ```
 
-### timon trigger list|create|test|remove|proposals|approve|reject …
+### timon trigger list|create|test|remove|proposals|approve|reject|approve-script …
 
 ```text
-usage: timon trigger <list|create|test|remove|proposals|approve|reject> …
+usage: timon trigger <list|create|test|remove|proposals|approve|reject|approve-script> …
 ```
 
 ### timon project-todo add text... [--project SLUG] [--notes TEXT]
@@ -1011,10 +1130,10 @@ usage: timon browser recording get <id>
 usage: timon browser annotations get [<id>] [--batch <id>] [--status <s>] | resolve <id> --summary <text> | dismiss <id> --reason <text>
 ```
 
-### timon browser status|start|stop|list [slug] [--json] | recording get id | …
+### timon browser recording get id | annotations get|resolve|dismiss
 
 ```text
-usage: timon browser status|start|stop|list [<slug>] [--json] | recording get <id> | annotations get|resolve|dismiss
+usage: timon browser recording get <id> | annotations get|resolve|dismiss
 ```
 
 ### timon import archive.tar.gz [--to DIR] [--force] [--no-projects]
@@ -1028,6 +1147,12 @@ usage: timon import <archive.tar.gz> [--to DIR] [--force] [--no-projects]
 ```text
 usage: timon docs search <words...> [--limit N] [--json]
        timon docs read [<route>] [--heading TEXT]
+```
+
+### timon computer propose agent [--add APP]... [--remove APP]... [--enable|--disable] …
+
+```text
+usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
 ```
 
 ### timon widgets preset-save name [--view PATH] [--project SLUG] [--replace]
@@ -1090,10 +1215,10 @@ usage: timon ui-doc render <file.html> [--title TEXT] [--reply] | timon ui-doc g
 usage: timon onboarding profile [set <developer|automation|beginner>]
 ```
 
-### timon setup avatar|soul|team --coder NAME --reviewer NAME|finish [--no-tour]
+### timon setup avatar|soul|team --coder NAME --reviewer NAME|tim --name NAME --role …
 
 ```text
-usage: timon setup <avatar|soul|team --coder NAME --reviewer NAME|finish [--no-tour]>
+usage: timon setup <avatar|soul|team --coder NAME --reviewer NAME|tim --name NAME --role ROLE [--job TEXT]|finish [--no-tour]>
 ```
 
 ### timon backup enable|status [--json]
@@ -1156,10 +1281,10 @@ usage: timon user reset-password <email-or-id>
 usage: timon backend-account list|grant|revoke …
 ```
 
-### timon user list|reset-password …
+### timon user list|reset-password|create-admin …
 
 ```text
-usage: timon user list|reset-password …
+usage: timon user list|reset-password|create-admin …
 ```
 
 ### timon secret list|set|grant|revoke|rm|rekey|import-env …

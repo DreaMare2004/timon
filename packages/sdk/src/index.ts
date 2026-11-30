@@ -52,6 +52,9 @@ export type {
   PluginTodoInput,
   PluginTodoAttachment,
   PluginTodoAttachmentInput,
+  PluginTodoLanding,
+  PluginTodoLandingJob,
+  PluginTodoLandingState,
   PluginTodoLink,
   PluginTodoLinkInput,
   PluginTodoListFilter,
@@ -63,7 +66,7 @@ export type {
   PluginTask, PluginTaskDoneInput, PluginTaskErrorCode, PluginTaskFilter, PluginTaskInput,
   PluginTaskLink, PluginTaskLinkInput, PluginTaskPatch,
 } from '../../../orchestrator/src/plugins/contract/tasks.js';
-export type { PluginUser } from '../../../orchestrator/src/plugins/contract/core.js';
+export type { PluginCaller, PluginUser } from '../../../orchestrator/src/plugins/contract/core.js';
 export type { UsageCollector, UsageEntry } from '../../../orchestrator/src/plugins/contract/usage.js';
 
 /**
@@ -293,6 +296,30 @@ export type {
 } from '../../../orchestrator/src/plugins/contract/worktrees.js';
 
 /**
+ * The GitHub repository of a project, API 19 — host half. `ctx.forge` reads a
+ * project's issues, open pull requests and checks (`forge:read`) and proposes a
+ * comment that a signed-in person publishes or discards (`forge:propose`); the
+ * plugin never holds `gh` nor the project's account. Both sensitive. Every
+ * text from the forge is data written by someone else. Errors carry a `code`.
+ */
+export type {
+  PluginForgeCheck, PluginForgeChecks, PluginForgeErrorCode, PluginForgeIssue, PluginForgeIssueDetails,
+  PluginForgeIssueRef, PluginForgeLabel, PluginForgeMergeState, PluginForgeProposal, PluginForgeProposalInput,
+  PluginForgeProposalState, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository,
+} from '../../../orchestrator/src/plugins/contract/forge.js';
+
+/**
+ * Images from any public host, API 20 — host half. `ctx.fetchPublicImage`
+ * (`http:public-images`, sensitive) needs no `pluginPolicy.http` entry: the
+ * daemon makes a bare GET towards public addresses only and hands back the
+ * bytes when they are an image, typed from the bytes. Errors carry a `code`.
+ */
+export type {
+  PluginPublicImage, PluginPublicImageError, PluginPublicImageErrorCode, PluginPublicImageOptions,
+  PluginPublicImageType,
+} from '../../../orchestrator/src/plugins/contract/public-images.js';
+
+/**
  * The screen and the conversation, API 10 — host half. `ctx.layout`
  * (`layout:read`, `layout:propose`, `layout:presets`) reads the arrangement of
  * the account of the request and asks its owner to change it; `ctx.ui.navigate`
@@ -326,6 +353,8 @@ export type {
   PluginAccountUser,
   PluginAuditEntry,
   PluginBackendAccount,
+  PluginDirectoryEntry,
+  PluginDirectoryViewer,
   PluginLegacyAccountTable,
   PluginPermissionAction,
   PluginPermissionCatalog,
@@ -424,7 +453,20 @@ export type ClientComponent = (props: Record<string, never> | WidgetChromeProps)
 export type WidgetChromeProps = {
   /** True while the user rests on the widget's title or a layout gesture is under way; hide optional configuration controls otherwise. */
   editing?: boolean;
-  /** Render these host controls in the custom widget header. */
+  /**
+   * The host's layout controls (grip and settings gear): render them in the
+   * custom widget header, on the actions side. Given from apiVersion 17;
+   * declare 17 in the manifest to read it, since an older host only passes
+   * `poignee`. Optional in the type so that an object built before this
+   * name existed still type-checks; the host always passes it.
+   */
+  handle?: unknown;
+  /**
+   * The same object as `handle`, under its former name. The host keeps
+   * passing it, so a widget written for an earlier apiVersion keeps its
+   * controls.
+   * @deprecated Read `handle` instead.
+   */
   poignee: unknown;
   /** Forward host layout classes to the widget root. */
   className?: string;
@@ -476,6 +518,18 @@ export type WidgetOptions = {
    * registration. A place saved under one of them is handed down to the widget.
    */
   formerKeys?: readonly string[];
+  /**
+   * Name on the widget's tab when it is stacked, where `title` would not fit
+   * ("PR" for "Pull requests"); the tab's tooltip keeps `title`. Client API 19.
+   */
+  tabTitle?: string;
+  /**
+   * The widget publishes a count or a dot for its tab (`useWidgetCount`,
+   * `useWidgetAttention` from `@timon/ui`): in a stack it stays mounted,
+   * hidden, behind the tab in front, so its tab stays true. Keep it quiet
+   * while hidden: read `useWidgetInFront()` before any costly call. Client API 19.
+   */
+  liveCount?: boolean;
   /**
    * One sentence on what the widget does, shown under its name in the widget
    * window: what it shows or lets you do, not how it is built.
@@ -576,7 +630,7 @@ export type IslandContentOptions = {
 import type { DictationEngine } from './dictation.js';
 import type { MascotPart } from '../../../orchestrator/src/plugins/contract/mascot.js';
 
-export type { MascotPart, MascotPartLabel, MascotPoint } from '../../../orchestrator/src/plugins/contract/mascot.js';
+export type { MascotHeadComponent, MascotPart, MascotPartLabel, MascotPoint } from '../../../orchestrator/src/plugins/contract/mascot.js';
 
 export type {
   DictationAvailability, DictationEngine, DictationErrorCode, DictationEvent, DictationInterim, DictationLanguages,
@@ -585,6 +639,47 @@ export type {
 
 /** A body `ctx.api` relays as bytes rather than JSON (client API 15). */
 export type PluginApiBinaryBody = Blob | ArrayBuffer | ArrayBufferView;
+
+/** How a notice card reads (client API 17). */
+export type NoticeTone = 'info' | 'warning' | 'success';
+
+/**
+ * A brand logo a notice card draws in place of its tone's icon (client API
+ * 17). A closed list the app carries itself: no address, no image to load.
+ */
+export type NoticeIcon = 'github' | 'discord' | 'timon' | 'x' | 'youtube';
+
+/**
+ * One button of a notice card (client API 17). `href`: a page of the app
+ * (`/settings`) or an `https:` / `http:` address, opened in a new window.
+ * `dismiss`: the click also closes the card for good, as its × does. An
+ * action needs at least one of `onSelect`, `href`, `dismiss: true`.
+ */
+export type NoticeAction = {
+  label: string;
+  onSelect?: () => void;
+  href?: string;
+  dismiss?: boolean;
+};
+
+/**
+ * A bottom-left notice card (client API 17): not a toast, it stays until an
+ * action or its × takes it away. `id`: 1-96 letters, digits, `.`, `_`, `:` or
+ * `-`, scoped to the plugin; carry a version in it for a card that must come
+ * back for each version. `title` up to 120 characters, `body` up to 400, both
+ * plain text; two actions at most, labels up to 40. `tone` defaults to `info`,
+ * `dismissible` to `true`: closing is remembered for the account, on every
+ * client. `icon`: a brand logo instead of the tone's icon.
+ */
+export type NoticeInput = {
+  id: string;
+  tone?: NoticeTone;
+  icon?: NoticeIcon;
+  title: string;
+  body?: string;
+  actions?: readonly NoticeAction[];
+  dismissible?: boolean;
+};
 
 /** Browser capabilities bound to the installed plugin identity. */
 export type ClientContext = {
@@ -655,6 +750,14 @@ export type ClientContext = {
    * unsubscribe earlier. Host publishing requires `realtime:publish`.
    */
   realtime: { subscribe(topic: string, handler: (payload: unknown) => void): () => void };
+  /**
+   * API 17: the bottom-left notice cards. `push` shows a card, or updates the
+   * one this plugin pushed with the same `id`; a card the account closed stays
+   * closed (pushing it again shows nothing). Throws on an invalid notice. At
+   * most three cards show at once, warnings first. `remove` takes a card off
+   * the screen without closing it for good. Both leave with the plugin.
+   */
+  notices: { push(notice: NoticeInput): void; remove(id: string): void };
   theme: { current(): 'light' | 'dark' };
   /** Quotas of the LLM accounts. Needs `usage:read` in the manifest — the
    *  daemon answers 403 otherwise, so a plugin never reads a fabricated zero.
@@ -685,6 +788,7 @@ export type {
   BackendProfile, Dialect, EnvResolver, SecretRef, BuildSpawnOpts, SpawnResult,
   ProfileRuntime, ProviderConfig, NormalizedEvent, PermissionModel,
   RateLimitReporting, SessionStore, ImageAttachment, LocalEnvPolicy, DiscoveredModel,
+  NativeCompact, NativeCompactContext, NativeCompactResult,
 } from '../../../orchestrator/src/plugins/contract/provider-kit.js';
 /** Backends with no local process (`transport: 'remote'`); exported in API 7. */
 export type {

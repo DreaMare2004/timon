@@ -1,4 +1,6 @@
 import { migrateTodoOutcomeColumns } from './todo-outcome-migration.js';
+import { backfillWakeParentsOnce } from './wake-parent-backfill.js';
+import { landingRankSql, TODO_LANDING_RANK, type TodoIntegrationRow, type TodoLandingState } from './todo-landing.js';
 import { permissionsFromSource } from './users/permission-source.js';
 import { emitAccountChange } from './users/account-changes.js';
 import Database from 'better-sqlite3';
@@ -13,6 +15,7 @@ import { isDeveloperAccount } from './users/agent-permissions.js';
 import { EGRESS_PROXY_TOKEN_SCOPE, intersectMissionTokenPermissions } from './users/permissions.js';
 import { dedupeModelFavorites, parseStoredModelFavorites, type ModelFavorite } from './users/model-favorites.js';
 import { parseStoredPlanPresets, stampPlanPresets, type PlanPreset, type PlanPresetInput } from './users/plan-presets.js';
+import { addDismissedNotice, parseStoredDismissedNotices } from './users/dismissed-notices.js';
 import {
   OWNED_TABLES,
   SHARED_SYSTEM_ROW_TABLES,
@@ -40,10 +43,11 @@ import {
 import { prepareOwnerOnlyFile, tightenToOwner } from './host/owner-only.js';
 import { assertDataUpdateApproved, assertPackagedCliMayOpen, packagedCli, packagedDaemon, protectDataBeforeOpen, timonVersion, unpackagedDataNotice } from './data-version.js';
 import { holdDataOpenLock, releaseDataOpenLock } from './data-open-lock.js';
-import { bus, type TaskDeletedSnapshot } from './bus.js';
+import { bus, type IntegrationChange, type TaskDeletedSnapshot } from './bus.js';
 import {
   BACKEND_FALLBACK_REASONS,
   countsTowardCrashLoop,
+  describeExhaustedRequeues,
   isRequeueableInterruption,
   requeueBackoffMs,
   toInterruptionReason,
@@ -65,7 +69,7 @@ import { parseBrokerSpec } from './secrets/broker-spec.js';
 import { renameAgentInEventFilter } from './triggers/filter.js';
 import { isSealed, open as openSecret } from './secrets/box.js';
 import { requireMasterKey } from './secrets/key.js';
-import type { TodoUrgency, TodoProgress } from './project-todo-tags.js';
+import { TODO_URGENCIES, type TodoUrgency, type TodoProgress } from './project-todo-tags.js';
 import { CHAT_VIEW_SQL, keepLatestState } from './mission-events-view.js';
 import { resultModelOf, resultModelSql, steeredResultSql } from './result-model.js';
 import {
@@ -75,6 +79,7 @@ import {
   redactText,
   setRedactionSource,
 } from './secrets/redact.js';
+import { daemonMessage, encodeDaemonMessage, type DaemonMessage } from './daemon-message.js';
 
 mkdirSync(dirname(DB_PATH), { recursive: true });
 
@@ -492,6 +497,10 @@ CREATE TABLE IF NOT EXISTS workflow_versions (
   workflow_id TEXT NOT NULL, version INTEGER NOT NULL, definition TEXT NOT NULL,
   published_at INTEGER NOT NULL, published_by TEXT, PRIMARY KEY (workflow_id, version)
 );
+-- What each script node runs, fingerprinted when a person saved, published or
+-- re-approved the workflow (JSON ScriptPin[], workflows/nodes/script.ts). A run
+-- whose files no longer match is refused; no row (every workflow saved before) runs no script.
+CREATE TABLE IF NOT EXISTS workflow_script_pins (workflow_id TEXT PRIMARY KEY, pins TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS workflow_runs (
   id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, version INTEGER NOT NULL, status TEXT NOT NULL,
   trigger TEXT NOT NULL, input TEXT, context TEXT NOT NULL, error TEXT, started_at INTEGER NOT NULL,
@@ -639,6 +648,20 @@ CREATE TABLE IF NOT EXISTS skill_reads (
 );
 CREATE INDEX IF NOT EXISTS idx_skill_reads_agent ON skill_reads(agent, at);
 CREATE INDEX IF NOT EXISTS idx_skill_reads_at ON skill_reads(at);
+
+-- mission_project_writes: the projects other than its own a mission wrote into
+-- (cross-project-writes.ts, TODO #1239), one row per (mission, project), so the
+-- touched project's mission list can show the mission.
+CREATE TABLE IF NOT EXISTS mission_project_writes (
+  mission_id TEXT NOT NULL,
+  project TEXT NOT NULL,
+  writes INTEGER NOT NULL DEFAULT 0,
+  last_path TEXT NOT NULL,
+  first_at INTEGER NOT NULL,
+  last_at INTEGER NOT NULL,
+  PRIMARY KEY (mission_id, project)
+);
+CREATE INDEX IF NOT EXISTS idx_mission_project_writes_project ON mission_project_writes(project, last_at);
 
 -- dream_proposals: review queue of the night "Dreaming". kind=improve
 -- (improvement axis of an existing project) | opportunity (new passive-revenue
@@ -1445,6 +1468,9 @@ CREATE TABLE IF NOT EXISTS user_prefs (
   // The account's model presets for the series planner (`users/plan-presets.ts`):
   // a JSON array of `{id, name, roles, updatedAt}`, the account's like the stars.
   if (!prefCols.includes('plan_presets')) db.exec(`ALTER TABLE user_prefs ADD COLUMN plan_presets TEXT`);
+  // The notices the account closed for good (`users/dismissed-notices.ts`): a
+  // JSON array of `<pluginId>:<noticeId>`, so a card closed on one client stays closed on the others.
+  if (!prefCols.includes('dismissed_notices')) db.exec(`ALTER TABLE user_prefs ADD COLUMN dismissed_notices TEXT`);
   // The Timon theme became the default in 0.1.7 (the maintainer, 05/11/2026) without
   // changing anyone's screen: every account that exists when this column
   // appears gets a row holding the theme it had (the product theme, which no
@@ -1462,6 +1488,25 @@ CREATE TABLE IF NOT EXISTS user_prefs (
     })();
   }
 }
+
+// TODO #1228 — what one account did to a mission for itself alone: archived
+// (out of its lists, still in the database, the memory and `mission_search`).
+// Not a column of `missions`: a mission seen by several accounts (an admin, a
+// shared agent) is archived by each of them independently. `archived_at` NULL
+// = restored; the row stays for the per-account states that may join it.
+db.exec(`
+CREATE TABLE IF NOT EXISTS mission_user_state (
+  user_id TEXT NOT NULL,
+  mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+  archived_at INTEGER,
+  PRIMARY KEY (user_id, mission_id)
+);
+`);
+// The same account's pin: the mission heads its lists, ordered by
+// `pinned_at`. A column of the same row, not a second table: one primary-key
+// probe reads both states. Archiving clears it, pinning clears the archive.
+const missionUserStateCols = (db.prepare(`PRAGMA table_info(mission_user_state)`).all() as { name: string }[]).map((c) => c.name);
+if (!missionUserStateCols.includes('pinned_at')) db.exec(`ALTER TABLE mission_user_state ADD COLUMN pinned_at INTEGER`);
 
 // The seven account tables (roles, groups, memberships, invitations) and
 // `users.role_id` leave the core's schema: the plugin that serves the accounts
@@ -1534,6 +1579,25 @@ CREATE INDEX IF NOT EXISTS idx_mcp_tokens_mission ON mcp_tokens(mission_id);
   }
 }
 
+// An address nobody has confirmed with a mailed code: the first account made
+// from a terminal (`timon user create-admin`, `timon init`) on a machine that
+// may be offline. `1` until the owner confirms it from a signed-in session;
+// the relay only resets the password of an address it saw confirmed. The
+// accounts made by the account provider (members invited or created by an
+// admin) and every login moved by an email change get it too. When the column
+// appears, a superadmin was confirmed at setup or predates the codes and is
+// left alone; any other account came from the account provider, whose
+// addresses never received a code, so it starts unconfirmed.
+{
+  const userCols = (db.prepare(`PRAGMA table_info(users)`).all() as { name: string }[]).map((c) => c.name);
+  if (!userCols.includes('email_unverified')) {
+    db.transaction(() => {
+      db.exec(`ALTER TABLE users ADD COLUMN email_unverified INTEGER NOT NULL DEFAULT 0`);
+      db.exec(`UPDATE users SET email_unverified = 1 WHERE is_superadmin = 0`);
+    })();
+  }
+}
+
 // Self-service email change. The new address is only written onto the account
 // once the owner has proved they can read it, so the request lives here in the
 // meantime. Same hashing rule as sessions and invitations: the plaintext token
@@ -1564,6 +1628,24 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_at ON audit_log(at);
 CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id);
 `);
 
+// Computer-use journal: one row per agent command received by /api/computer/:command.
+// Arguments are stored REDUCED by the route (never typed text, never an image); the table only
+// keeps what it is given. No foreign key: a deleted agent's history stays readable. Bounded on
+// insert (COMPUTER_JOURNAL_KEEP rows), so it needs no purge timer.
+db.exec(`
+CREATE TABLE IF NOT EXISTS computer_journal (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  at         INTEGER NOT NULL,
+  agent      TEXT NOT NULL,
+  mission_id TEXT,
+  command    TEXT NOT NULL,
+  args       TEXT NOT NULL,
+  result     TEXT NOT NULL,             -- 'ok' or the error code
+  duration_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_computer_journal_agent ON computer_journal(agent, id DESC);
+`);
+
 // secu-9 — who acted when it was not a person: 'daemon' (daemon-token, i.e.
 // the CLI or the dispatcher), 'api-token' (a spawned agent), NULL (a browser
 // session). Added late, hence the ALTER: existing rows keep NULL.
@@ -1592,6 +1674,15 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id);
     db.exec(`CREATE INDEX IF NOT EXISTS idx_${table}_owner ON ${table}(owner_user_id)`);
   }
 }
+
+// TIM-0161: a restricted reader's `?task_id=` walks this index, which starts
+// with the owner. Through `idx_missions_task` the scan would first visit the
+// task's missions of every account, and its duration would tell whether a
+// task of another account exists. No trailing `id`: it would make the index
+// covering for `SELECT id … ORDER BY started_at`, and the planner would scan it
+// whole instead of `idx_missions_started` for the unfiltered list. Ties on
+// started_at are sorted within one owner's task, a handful of rows.
+db.exec(`CREATE INDEX IF NOT EXISTS idx_missions_owner_task ON missions(owner_user_id, task_id, started_at)`);
 
 // A workflow is piloted by an existing agent (decision of 20/10/2026): the
 // column replaces the `workflow.<uuid>` agent the engine used to create for
@@ -1662,6 +1753,12 @@ if (!projectCols.includes('score_updated_at')) db.exec(`ALTER TABLE projects ADD
 if (!projectCols.includes('grepai_watch')) db.exec(`ALTER TABLE projects ADD COLUMN grepai_watch TEXT`);
 // `created_by` = `plugin:<id>` when a plugin registered the project (`ctx.projects.create`); NULL for every other project. Written by the facade only.
 if (!projectCols.includes('created_by')) db.exec(`ALTER TABLE projects ADD COLUMN created_by TEXT`);
+// `integration` = how the project's Kanban jobs land (`project-integration.ts`):
+// JSON validated by zod on every read and write; NULL = today's local merge.
+if (!projectCols.includes('integration')) db.exec(`ALTER TABLE projects ADD COLUMN integration TEXT`);
+// `extra_dirs` = the folders outside their working directories every mission of
+// the project may read, or read and write (`project-extra-dirs.ts`): JSON, NULL = none.
+if (!projectCols.includes('extra_dirs')) db.exec(`ALTER TABLE projects ADD COLUMN extra_dirs TEXT`);
 
 // the UI shows them as "unknown author"
 // rather than wrongly attributing them. Web Push:
@@ -1675,6 +1772,19 @@ if (!triggerLaterCols.includes('outbound_secret')) db.exec(`ALTER TABLE triggers
 // agent's trigger keeps its `acting_agent` when the user only flips its switch,
 // so that column alone no longer tells a consented one from one nobody looked at.
 if (!triggerLaterCols.includes('approved_at')) db.exec(`ALTER TABLE triggers ADD COLUMN approved_at INTEGER`);
+// `script_pins` = the fingerprint of what each script action runs, taken when a
+// person saved or re-approved it (JSON, `triggers/store.ts`). A run whose files
+// no longer match is refused; NULL (every row saved before) runs nothing.
+if (!triggerLaterCols.includes('script_pins')) db.exec(`ALTER TABLE triggers ADD COLUMN script_pins TEXT`);
+// A routine's extras (JSON arrays of ids, NULL = none), read on routine rows
+// only: the skills, MCP servers and pre-allowed tools copied onto every task it
+// opens. A task starts with zero MCP server by default, so an agent outside
+// any project role had none of its tools at each run without them. Columns
+// rather than fields of the stored `task` action, whose schema is the public
+// trigger contract.
+for (const col of ['extra_skills', 'extra_mcp_servers', 'extra_allowed_tools']) {
+  if (!triggerLaterCols.includes(col)) db.exec(`ALTER TABLE triggers ADD COLUMN ${col} TEXT`);
+}
 // Pipelines and their runs gain an owner for `ctx.pipelines` (a plugin sees what
 // it created, a user what is theirs). Earlier pipelines stay NULL: shared system
 // rows, readable and runnable by every account, changed by a superadmin only
@@ -1719,6 +1829,11 @@ if (!todoLaterCols.includes('progress')) db.exec(`ALTER TABLE project_todo ADD C
 // whether the plugin is enabled or not, and renames the table it had under
 // its former name: see `todo-outcome-migration.ts`.
 migrateTodoOutcomeColumns(db);
+
+// Wakes were born without a parent until they were nested under the series
+// pilot (or the requesting mission) they continue; the ones already stored get
+// the parent their first turn's receipt proves, once: see `wake-parent-backfill.ts`.
+backfillWakeParentsOnce(db);
 
 // natural identity of a subscription (the browser provides a new one on every
 // re-subscribe), hence the UNIQUE: a device
@@ -1877,6 +1992,16 @@ if (!cols.includes('browser_profile_resolved')) db.exec(`ALTER TABLE missions AD
 // (a `wake` that resumed their session): the origin then reads `user`, even on
 // a mission the machine started (`mission-origin.ts`).
 if (!cols.includes('user_engaged')) db.exec(`ALTER TABLE missions ADD COLUMN user_engaged INTEGER NOT NULL DEFAULT 0`);
+// The task mission ended a clean turn with its task still open after every
+// closure question was delivered, and no turn has started since (1). The idle
+// reap confirms it (2) as it takes the process: only that death is the end of
+// its work, not a system death. A manual kill, a scope stop or a config reload
+// leave 1, and their death stays a system death.
+if (!cols.includes('closure_ignored')) db.exec(`ALTER TABLE missions ADD COLUMN closure_ignored INTEGER NOT NULL DEFAULT 0`);
+// The retention deleted this mission's history (data-retention.ts): the
+// retention in days that applied, NULL while nothing was deleted. The chat
+// tells an emptied conversation from one that never had a message by it.
+if (!cols.includes('history_purged_days')) db.exec(`ALTER TABLE missions ADD COLUMN history_purged_days INTEGER`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_missions_trace ON missions(trace_id)`);
 // The run view reads the missions of one run on every refresh (listSpansByRun).
 // Partial: outside workflows the column stays NULL, which is almost every row.
@@ -1956,6 +2081,244 @@ if (!taskCols.includes('started_at')) {
 // Task the orchestrator created in reaction to another (review, merge, doc,
 // repair iteration): the start of such a follow-up is not announced.
 if (!taskCols.includes('parent_task_id')) db.exec(`ALTER TABLE tasks ADD COLUMN parent_task_id TEXT`);
+// TODO #845: the code and params of a sentence the daemon wrote, as JSON
+// (`daemon-message.ts`), for the webview to translate. The English columns stay
+// what every other reader shows; NULL = no code, which describes every earlier row.
+if (!taskCols.includes('blocked_reason_code')) db.exec(`ALTER TABLE tasks ADD COLUMN blocked_reason_code TEXT`);
+// How the chain lands (`docs/KANBAN-PR-PIPELINE.md` §2): NULL or 'local' keeps
+// the historical behaviour (the base is a local branch, taken as it is);
+// 'branch' and 'pr' make `base_branch` an integration branch cut from the
+// remote-tracking ref `base_ref` (`origin/main`), created by the daemon and
+// refused rather than replaced when the remote cannot give it. Frozen on the
+// task at its first dispatch and copied by every task the chain creates, so a
+// project setting changed mid-way never splits one chain across two modes.
+if (!taskCols.includes('integration_mode')) db.exec(`ALTER TABLE tasks ADD COLUMN integration_mode TEXT`);
+if (!taskCols.includes('base_ref')) db.exec(`ALTER TABLE tasks ADD COLUMN base_ref TEXT`);
+// 'pr' marks the final task of a job that lands through a pull request: a
+// `merge` task that publishes the integration branch (`timon pr open`) instead
+// of merging a task branch into it (`docs/KANBAN-PR-PIPELINE.md` §2.4). Set at
+// creation, never inherited by another task. NULL = an ordinary task.
+if (!taskCols.includes('landing')) db.exec(`ALTER TABLE tasks ADD COLUMN landing TEXT`);
+// One row per integration branch of a repository. The branch is created here
+// (state 'branch'); the later steps of the pull request pipeline fill the PR
+// columns and move the state to 'open', 'merged' or 'closed'. Keyed by the
+// repository's path and the branch: two projects sharing a checkout share its
+// branches too.
+db.exec(`
+CREATE TABLE IF NOT EXISTS integrations (
+  id TEXT PRIMARY KEY,
+  repo TEXT NOT NULL,
+  branch TEXT NOT NULL,
+  remote TEXT NOT NULL,
+  target TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  project TEXT,
+  series_id TEXT,
+  state TEXT NOT NULL DEFAULT 'branch',
+  base_sha TEXT,
+  head_sha TEXT,
+  merge_sha TEXT,
+  pr_number INTEGER,
+  pr_url TEXT,
+  checks TEXT,
+  last_polled_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (repo, branch)
+);
+`);
+// When the landing of a merged integration branch was replayed on its chains
+// (`integration-landing.ts`): TO DO ideas closed, doc tasks created. Separate
+// from `state`, which the forge poller owns: a daemon stopped between the two
+// writes finds the row 'merged' with no landing, and the reconciliation
+// replays it. NULL = not replayed yet.
+const integrationCols = (db.prepare(`PRAGMA table_info(integrations)`).all() as { name: string }[]).map((c) => c.name);
+if (!integrationCols.includes('landed_at')) db.exec(`ALTER TABLE integrations ADD COLUMN landed_at INTEGER`);
+// The last outcome of the pull request ('merged' or 'closed') its series pilot
+// was told about (`integration-poller.ts`): one notice per outcome, across
+// restarts. Rows already concluded when the column appears count as told, so
+// adding it never replays old news. NULL = nothing told yet.
+if (!integrationCols.includes('notified_state')) {
+  db.exec(`ALTER TABLE integrations ADD COLUMN notified_state TEXT`);
+  db.exec(`UPDATE integrations SET notified_state = state WHERE state IN ('merged', 'closed')`);
+}
+// When what a concluded integration left behind was dealt with
+// (`integration-cleanup.ts`): its local branch and the worktree its pilot coded
+// in, removed or kept for good by a guard. Rows concluded before the column
+// count as not cleaned: the same guards decide for them. NULL = not yet.
+if (!integrationCols.includes('cleaned_at')) db.exec(`ALTER TABLE integrations ADD COLUMN cleaned_at INTEGER`);
+// The cleanup's reservation: set before any of its effects, so two passes
+// (two pollers, a reload during a pass) never both delete; a reservation older
+// than `INTEGRATION_CLEANUP_LEASE_MS` belongs to a pass that died and is taken
+// over.
+if (!integrationCols.includes('cleanup_started_at')) db.exec(`ALTER TABLE integrations ADD COLUMN cleanup_started_at INTEGER`);
+if (!integrationCols.includes('cleanup_token')) db.exec(`ALTER TABLE integrations ADD COLUMN cleanup_token TEXT`);
+// The relecture of a contributor's pull request (`external-pr-review.ts`): one
+// row per pull request, the latest one. 'draft' holds the brief the person
+// reads before sending it; 'running' names the reviewer's mission; 'done' or
+// 'failed' keep the verdict it came back with.
+db.exec(`
+CREATE TABLE IF NOT EXISTS external_pr_reviews (
+  id TEXT PRIMARY KEY,
+  project TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  pr_number INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  brief TEXT NOT NULL,
+  diff_path TEXT,
+  head_sha TEXT,
+  pr_updated_at TEXT,
+  mission_id TEXT,
+  verdict TEXT,
+  report TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (project, repo, pr_number)
+);
+CREATE INDEX IF NOT EXISTS external_pr_reviews_mission ON external_pr_reviews(mission_id);
+`);
+// The last concluded relecture, kept while a new draft waits on the row: a
+// brief prepared then never sent must not erase the verdict the person had.
+{
+  const reviewCols = (db.prepare(`PRAGMA table_info(external_pr_reviews)`).all() as { name: string }[]).map((c) => c.name);
+  for (const [col, type] of [
+    ['last_state', 'TEXT'], ['last_agent', 'TEXT'], ['last_verdict', 'TEXT'], ['last_report', 'TEXT'],
+    ['last_mission_id', 'TEXT'], ['last_pr_updated_at', 'TEXT'], ['last_concluded_at', 'INTEGER'],
+  ] as const) {
+    if (!reviewCols.includes(col)) db.exec(`ALTER TABLE external_pr_reviews ADD COLUMN ${col} ${type}`);
+  }
+}
+// A write on the forge that waits for a person (`forge-proposals.ts`): the
+// daemon or a person's click prepares it, a signed-in person reads, edits and
+// publishes it. `idem_key` makes one trigger give one proposal, whatever the
+// number of times it fires; 'publishing' is held while `gh` runs, so a second
+// click never posts twice.
+db.exec(`
+CREATE TABLE IF NOT EXISTS forge_proposals (
+  id TEXT PRIMARY KEY,
+  project TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  target_number INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  state TEXT NOT NULL,
+  trigger TEXT NOT NULL,
+  idem_key TEXT NOT NULL,
+  source_ref TEXT,
+  created_by TEXT,
+  edited_by TEXT,
+  published_by TEXT,
+  account TEXT,
+  result_url TEXT,
+  error_code TEXT,
+  error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  published_at INTEGER,
+  UNIQUE (project, idem_key)
+);
+CREATE INDEX IF NOT EXISTS forge_proposals_project_state ON forge_proposals(project, state);
+`);
+// What a write other than a comment needs to run as it was shown (the head a
+// branch update expects, the commit a conflict resolution pushes): JSON the
+// daemon writes, never a person's or a plugin's text.
+{
+  const proposalCols = (db.prepare(`PRAGMA table_info(forge_proposals)`).all() as { name: string }[]).map((c) => c.name);
+  if (!proposalCols.includes('payload')) db.exec(`ALTER TABLE forge_proposals ADD COLUMN payload TEXT`);
+}
+// The resolution of a contributor's conflict, prepared without a working tree
+// (`forge-conflicts.ts`): the heads it merged, the merged tree, the files in
+// conflict with each one's resolution, and once proposed the commit to push.
+// `scratch_dir` holds the objects until the resolution is published or dropped.
+db.exec(`
+CREATE TABLE IF NOT EXISTS forge_conflicts (
+  id TEXT PRIMARY KEY,
+  project TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  pr_number INTEGER NOT NULL,
+  head_repo TEXT NOT NULL,
+  head_ref TEXT NOT NULL,
+  head_sha TEXT NOT NULL,
+  base_ref TEXT NOT NULL,
+  base_sha TEXT NOT NULL,
+  merged_tree TEXT NOT NULL,
+  files TEXT NOT NULL,
+  state TEXT NOT NULL,
+  scratch_dir TEXT,
+  proposal_id TEXT,
+  resolved_tree TEXT,
+  commit_sha TEXT,
+  commit_time INTEGER,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS forge_conflicts_pull ON forge_conflicts(project, repo, pr_number, state);
+`);
+// What the person who launched a job said of its issues in the Kanban
+// planner (`kanban_plan`, `resolves_issues`): the job resolves them entirely,
+// so its pull request says `Fixes` even for an idea carried by several jobs
+// (`issue-closing.ts`). Keyed by the series; absent = not said.
+db.exec(`
+CREATE TABLE IF NOT EXISTS series_landing (
+  series_id TEXT PRIMARY KEY,
+  resolves_issues INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+`);
+// The branch and the destination the planner chose for the job
+// (`plan-landing.ts`): the dispatcher and `timon pr branch` read them to cut,
+// or find, the job's branch, so a project that merges locally can still work
+// on a branch of its own. `mode` is the tasks' `integration_mode` ('pr' or
+// 'branch'), `base_ref` what a new branch is cut from (`origin/main`, or
+// `refs/heads/main` for a local target), `branch_kind` 'new' or 'existing'
+// (NULL: the earlier bare name, checked as before), `finish` 'merge' or 'keep'.
+// NULL branch = the planner chose nothing.
+const seriesLandingCols = (db.prepare(`PRAGMA table_info(series_landing)`).all() as { name: string }[]).map((c) => c.name);
+for (const col of ['project', 'repo', 'branch', 'branch_kind', 'mode', 'base_ref', 'finish']) {
+  if (!seriesLandingCols.includes(col)) db.exec(`ALTER TABLE series_landing ADD COLUMN ${col} TEXT`);
+}
+// A repair a person asked for on the open pull request of one of our jobs
+// (`landing-repair.ts`): failing checks, review comments or a conflict with
+// the target, each one a `code` task on the job's branch. 'running' until the
+// daemon pushed what its chain integrated ('pushed'), found nothing new
+// ('unchanged') or gave up ('failed'). Every row counts toward the cap, so a
+// job never loops on its pull request.
+db.exec(`
+CREATE TABLE IF NOT EXISTS landing_repairs (
+  id TEXT PRIMARY KEY,
+  integration_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  head_before TEXT,
+  head_after TEXT,
+  error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS landing_repairs_integration ON landing_repairs(integration_id, created_at);
+CREATE INDEX IF NOT EXISTS landing_repairs_state ON landing_repairs(state);
+`);
+if (!notifCols.includes('message_code')) db.exec(`ALTER TABLE notifications ADD COLUMN message_code TEXT`);
+// A writer that changes the reason without naming its code (an agent's own
+// reason, a statement written before the column) must not leave
+// the previous code behind: the webview would translate another sentence.
+db.exec(`
+CREATE TRIGGER IF NOT EXISTS tasks_blocked_reason_code_follows
+AFTER UPDATE OF blocked_reason ON tasks
+WHEN NEW.blocked_reason IS NOT OLD.blocked_reason
+  AND NEW.blocked_reason_code IS OLD.blocked_reason_code
+  AND NEW.blocked_reason_code IS NOT NULL
+BEGIN
+  UPDATE tasks SET blocked_reason_code = NULL WHERE id = NEW.id;
+END;
+`);
 const msgCols = (db.prepare(`PRAGMA table_info(agent_messages)`).all() as { name: string }[]).map((c) => c.name);
 if (!msgCols.includes('trace_id')) db.exec(`ALTER TABLE agent_messages ADD COLUMN trace_id TEXT`);
 // Who raised a card in a conversation: the mission's agent (default) or a third-party
@@ -2164,6 +2527,11 @@ export function isTaskType(v: unknown): v is TaskType {
  *  review. */
 export const PIPELINES = ['full', 'code-self', 'code-group'] as const;
 
+/** Accepted values for `tasks.landing` (null = an ordinary task). Only a
+ *  `merge` task carries one: `pr` opens the job's pull request, `local`
+ *  merges the job's branch into its local target (`local-landing.ts`). */
+export const TASK_LANDINGS = ['pr', 'local'] as const;
+
 export type TaskRow = {
   id: string;
   title: string;
@@ -2177,6 +2545,8 @@ export type TaskRow = {
   updated_at: number;
   scheduled_at: number | null;
   blocked_reason: string | null;
+  /** JSON `{ code, params }` of a reason the daemon wrote (`daemon-message.ts`); null otherwise. */
+  blocked_reason_code: string | null;
   done_comment: string | null;
   extra_skills: string | null;
   extra_mcp_servers: string | null;
@@ -2252,6 +2622,63 @@ export type TaskRow = {
   started_at: number | null;
   /** Task this one follows, when the orchestrator created it (see migration). */
   parent_task_id: string | null;
+  /** How the chain lands (see migration): null | 'local' | 'branch' | 'pr'. */
+  integration_mode?: string | null;
+  /** Remote-tracking ref the integration branch was cut from (`origin/main`). */
+  base_ref?: string | null;
+  /** see migration: 'pr' = the `merge` task that opens the job's pull request. */
+  landing?: string | null;
+};
+
+/** What a job's pilot is told of its integration: its pull request opened,
+ *  then merged or closed. */
+export type IntegrationNotice = 'open' | 'merged' | 'closed';
+
+/** One integration branch (see the `integrations` migration). */
+export type IntegrationRow = {
+  id: string;
+  repo: string;
+  branch: string;
+  remote: string;
+  target: string;
+  mode: string;
+  project: string | null;
+  series_id: string | null;
+  state: 'branch' | 'open' | 'merged' | 'closed';
+  base_sha: string | null;
+  head_sha: string | null;
+  merge_sha: string | null;
+  pr_number: number | null;
+  pr_url: string | null;
+  checks: string | null;
+  last_polled_at: number | null;
+  /** Landing replayed on the chains (see the `landed_at` migration). */
+  landed_at: number | null;
+  /** Outcome the series pilot was told about (see the `notified_state` migration). */
+  notified_state?: string | null;
+  /** Leftovers dealt with after the landing (see the `cleaned_at` migration). */
+  cleaned_at?: number | null;
+  /** The cleanup's reservation (see the `cleanup_started_at` migration). */
+  cleanup_started_at?: number | null;
+  cleanup_token?: string | null;
+  created_at: number;
+  updated_at: number;
+};
+
+/** One repair of a job's pull request (see the `landing_repairs` migration). */
+export type LandingRepairRow = {
+  id: string;
+  integration_id: string;
+  kind: 'checks' | 'comments' | 'conflict';
+  task_id: string;
+  state: 'running' | 'pushed' | 'unchanged' | 'failed';
+  head_before: string | null;
+  head_after: string | null;
+  error: string | null;
+  attempts: number;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
 };
 
 /**
@@ -2316,6 +2743,9 @@ export function isSelfMergePipeline(pipeline: string | null | undefined): boolea
   return pipeline === 'code-self';
 }
 
+/** Who ran a task's mission and on what: the board's read (#1109). */
+export type MissionRunnerRow = Pick<MissionRow, 'agent_name' | 'source_meta' | 'backend_override' | 'model_override'>;
+
 export type MissionRow = {
   /** Frozen browser assignment. Null with resolved=1 explicitly disables browsing. */
   browser_profile_id: string | null;
@@ -2369,6 +2799,10 @@ export type MissionRow = {
   /** Workflow node that spawned the mission. NULL outside a workflow run. */
   workflow_run_id: string | null;
   workflow_node_id: string | null;
+  /** 1 while the mission sits idle after ignoring every closure question, 2 once the idle reap took it (see the column). */
+  closure_ignored: number;
+  /** Retention in days that deleted the history; NULL while nothing was deleted (see the column). */
+  history_purged_days: number | null;
 };
 
 /** MissionRow + joins for UI listings: title/type of the Kanban task that spawned
@@ -2379,6 +2813,29 @@ export type ActiveMissionRow = Pick<
   MissionRow,
   'id' | 'agent_name' | 'status' | 'started_at' | 'ended_at' | 'source_channel' | 'task_id'
 >;
+/**
+ * Narrowing of a mission list page. `before` is the position of the last row
+ * of the previous page: the list is ordered by (started_at, id) descending, so
+ * the pair is a stable cursor even when missions share a start time.
+ */
+export type MissionListPage = {
+  taskId?: string;
+  before?: { startedAt: number; id: string };
+  /** With an agent list: also the missions that wrote into this project's folder (TODO #1239). */
+  wroteInto?: string;
+  /**
+   * The person whose archive applies (`mission_user_state`, TODO #1228).
+   * Absent — an agent, the CLI, a daemon job — nothing is archived: `hide`
+   * and `include` list every mission, `only` none.
+   */
+  archivedFor?: string;
+  /** `hide` (default): without the archived missions; `only`: them alone; `include`: both. */
+  archived?: MissionArchivedFilter;
+  /** Only the missions `archivedFor` pinned; none without a person. */
+  pinnedOnly?: boolean;
+};
+export const MISSION_ARCHIVED_FILTERS = ['hide', 'only', 'include'] as const;
+export type MissionArchivedFilter = (typeof MISSION_ARCHIVED_FILTERS)[number];
 export type MissionListRow = MissionRow & {
   /** Who started it — `mission-origin.ts`. */
   origin: MissionOrigin;
@@ -2424,9 +2881,23 @@ export type MissionSearchHit = {
   status: string;
   started_at: number;
   mission: string;
+  /** The mission's display name, NULL when it has none. */
+  title: string | null;
   task_id: string | null;
   task_title: string | null;
   snippet: string;
+};
+
+/** A mission whose id starts with what was typed (`dbApi.findMissionsByIdPrefix`). */
+export type MissionIdMatch = {
+  mission_id: string;
+  agent_name: string;
+  status: string;
+  started_at: number;
+  mission: string;
+  title: string | null;
+  task_id: string | null;
+  task_title: string | null;
 };
 
 /**
@@ -2511,6 +2982,21 @@ export type PipelineRunStepRow = {
   run_id: string;
   step_id: string;
   task_id: string;
+};
+
+/** What the planner chose for a series' branch (`series_landing`). */
+export type SeriesPlanLandingRecord = {
+  project: string | null;
+  repo: string | null;
+  branch: string;
+  /** 'new' | 'existing'; null for the earlier bare name. */
+  branch_kind: string | null;
+  /** The tasks' `integration_mode`: 'pr' | 'branch'. */
+  mode: string;
+  /** `origin/main`, or `refs/heads/<target>` for a local target. */
+  base_ref: string;
+  /** 'merge' | 'keep'. */
+  finish: string | null;
 };
 
 export type WorkflowRow = { id: string; slug: string; name: string; description: string | null; project: string | null; owner_user_id: string | null; draft: string; published_version: number | null; enabled: number; created_at: number; updated_at: number; agent_name: string | null };
@@ -2640,6 +3126,8 @@ export type NotificationRow = {
   dismiss_on: string | null;
   /** Epoch ms after which the card is dismissed by the sweep; null = never. */
   expires_at: number | null;
+  /** JSON `{ code, params }` of a title and body the daemon wrote (`daemon-message.ts`); null otherwise. */
+  message_code: string | null;
   created_at: number;
   read_at: number | null;
   dismissed_at: number | null;
@@ -2689,11 +3177,23 @@ export type RoutineRow = {
    *  and so do the missions of those tasks (a remote backend picks its
    *  per-user connection from it). Null = created by the daemon itself. */
   owner_user_id: string | null;
+  /** JSON arrays copied onto every task the routine opens (`tasks.extra_*`),
+   *  NULL = none: the task route's extras, set once for every run. */
+  extra_skills: string | null;
+  extra_mcp_servers: string | null;
+  extra_allowed_tools: string | null;
   last_run_at: number | null;
   next_run_at: number | null;
   created_at: number;
   updated_at: number;
 };
+
+/** The extras of a routine as stored: a list, or NULL when there is none. */
+export type RoutineExtras = { extra_skills?: string[] | null; extra_mcp_servers?: string[] | null; extra_allowed_tools?: string[] | null };
+
+function storedList(list: readonly string[] | null | undefined): string | null {
+  return list?.length ? JSON.stringify(list) : null;
+}
 
 /** The one action a routine carries, as stored on its trigger row (TODO #216). */
 function routineAction(r: { agent_name: string; prompt: string; task_type: string; project: string | null }) {
@@ -2709,6 +3209,7 @@ const ROUTINE_VIEW = `SELECT id, name,
   enabled,
   json_extract(actions, '$[0].project') AS project,
   owner_user_id,
+  extra_skills, extra_mcp_servers, extra_allowed_tools,
   last_run_at, next_run_at, created_at, updated_at
   FROM triggers WHERE created_by = 'routine'`;
 
@@ -2732,7 +3233,7 @@ const countInProgressStmt = db.prepare(
   `SELECT COUNT(*) as n FROM tasks WHERE status = 'IN_PROGRESS' AND mirror = 0`,
 );
 const updateTaskStatusStmt = db.prepare(
-  `UPDATE tasks SET status = ?, updated_at = ?, blocked_reason = ?, done_comment = ? WHERE id = ?`,
+  `UPDATE tasks SET status = ?, updated_at = ?, blocked_reason = ?, blocked_reason_code = ?, done_comment = ? WHERE id = ?`,
 );
 // interrupted_reason reset to NULL on
 // (re-)dispatch: the previous attempt's death cause
@@ -2743,6 +3244,17 @@ const assignTaskMissionStmt = db.prepare(
                     interrupted_reason = NULL
    WHERE id = ?`,
 );
+// The dispatcher's reservation, taken before the mission exists: only one pass
+// moves a task out of PENDING, whatever snapshot of the queue it read (TODO #1263).
+const claimTaskForDispatchStmt = db.prepare(
+  `UPDATE tasks SET status = 'IN_PROGRESS', updated_at = ? WHERE id = ? AND status = 'PENDING'`,
+);
+// Undoes a reservation whose launch failed, and nothing else: a task someone
+// moved, or that got its mission meanwhile, keeps what they wrote.
+const releaseTaskClaimStmt = db.prepare(
+  `UPDATE tasks SET status = 'PENDING', updated_at = ?
+   WHERE id = ? AND status = 'IN_PROGRESS' AND mission_id IS ?`,
+);
 // death: we set BLOCKED, the qualified cause and a readable sentence in one go.
 // `done_comment` is NOT touched (no clobber of
 // what the agent wrote before dying), and
@@ -2750,6 +3262,7 @@ const assignTaskMissionStmt = db.prepare(
 const setTaskInterruptedStmt = db.prepare(
   `UPDATE tasks SET status = 'BLOCKED', updated_at = ?, interrupted_reason = ?,
                     quota_resets_at = ?,
+                    blocked_reason_code = CASE WHEN COALESCE(blocked_reason, '') = '' THEN ? ELSE blocked_reason_code END,
                     blocked_reason = COALESCE(NULLIF(blocked_reason, ''), ?)
    WHERE id = ?`,
 );
@@ -2780,9 +3293,15 @@ const countBlindQuotaDeathStmt = db.prepare(
 const deferTaskStmt = db.prepare(
   `UPDATE tasks SET scheduled_at = max(COALESCE(scheduled_at, 0), ?), updated_at = ? WHERE id = ?`,
 );
+// Forgets the death a task was blocked by, once something other than
+// `setTaskInterrupted` sends it back to PENDING (the boot replay): left in
+// place, a later block by a person would still read as a system death.
+const clearTaskInterruptionStmt = db.prepare(
+  `UPDATE tasks SET interrupted_reason = NULL, mission_id = NULL WHERE id = ?`,
+);
 const requeueInterruptedStmt = db.prepare(
   `UPDATE tasks SET status = 'PENDING', mission_id = NULL, interrupted_reason = NULL,
-                    blocked_reason = NULL, requeue_count = requeue_count + 1,
+                    blocked_reason = NULL, blocked_reason_code = NULL, requeue_count = requeue_count + 1,
                     scheduled_at = max(COALESCE(scheduled_at, 0), ?),
                     updated_at = ?
    WHERE id = ?`,
@@ -2794,7 +3313,7 @@ const requeueInterruptedStmt = db.prepare(
 // without re-evaluating anything: if the condition still holds for the new type, the
 // guard will fire again on the next dispatch. `scheduled_at`: COALESCE alone makes the
 const clearBlockedReasonsStmt = db.prepare(
-  `UPDATE tasks SET blocked_reason = NULL, interrupted_reason = NULL, updated_at = ?
+  `UPDATE tasks SET blocked_reason = NULL, blocked_reason_code = NULL, interrupted_reason = NULL, updated_at = ?
    WHERE id = ?`,
 );
 // field UNERASABLE — passing null is indistinguishable from "field absent", so the old
@@ -2839,6 +3358,24 @@ const setTaskWorktreeStmt = db.prepare(
 const clearTaskWorktreeStmt = db.prepare(
   `UPDATE tasks SET worktree_path = NULL, branch_name = NULL WHERE id = ?`,
 );
+// A guarded removal (`removeWorktreeGuarded`) takes the folder from every task
+// naming it, only while all of them are DONE: the dispatcher reads
+// `worktree_path` to reuse a folder, so a task reopened afterwards finds none
+// and never starts in a folder being deleted. `updated_at` is not touched (see
+// `clearTaskWorktreeStmt`).
+const openTasksOnWorktreeStmt = db.prepare(
+  `SELECT COUNT(*) AS n FROM tasks WHERE worktree_path = ? AND status != 'DONE'`,
+);
+const doneTasksOnWorktreeStmt = db.prepare(`SELECT id FROM tasks WHERE worktree_path = ? AND status = 'DONE'`);
+const detachDoneTaskWorktreeStmt = db.prepare(
+  `UPDATE tasks SET worktree_path = NULL WHERE id = ? AND status = 'DONE' AND worktree_path = ?`,
+);
+const restoreTaskWorktreeStmt = db.prepare(
+  `UPDATE tasks SET worktree_path = ? WHERE id = ? AND worktree_path IS NULL`,
+);
+const forgetTaskBranchStmt = db.prepare(
+  `UPDATE tasks SET branch_name = NULL WHERE id = ? AND worktree_path IS NULL AND branch_name = ?`,
+);
 // The branch stays recorded: it still holds the task's commits.
 const detachTaskWorktreeStmt = db.prepare(
   `UPDATE tasks SET worktree_path = NULL, updated_at = ? WHERE id = ?`,
@@ -2870,6 +3407,144 @@ const setTaskStatusOnlyStmt = db.prepare(
 const setTaskBaseBranchStmt = db.prepare(
   `UPDATE tasks SET base_branch = ?, updated_at = ? WHERE id = ?`,
 );
+const setTaskIntegrationStmt = db.prepare(
+  `UPDATE tasks SET integration_mode = ?, base_ref = ?, updated_at = ? WHERE id = ?`,
+);
+const setTaskLandingStmt = db.prepare(
+  `UPDATE tasks SET landing = ?, updated_at = ? WHERE id = ?`,
+);
+// A row already there keeps its id, state and PR columns: recording the branch
+// again on a later dispatch must not reset what the PR steps wrote.
+const upsertIntegrationStmt = db.prepare(`
+  INSERT INTO integrations (id, repo, branch, remote, target, mode, project, series_id, base_sha, created_at, updated_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT (repo, branch) DO UPDATE SET
+    project = COALESCE(integrations.project, excluded.project),
+    series_id = COALESCE(integrations.series_id, excluded.series_id),
+    base_sha = COALESCE(integrations.base_sha, excluded.base_sha),
+    updated_at = excluded.updated_at
+`);
+const getIntegrationStmt = db.prepare(`SELECT * FROM integrations WHERE repo = ? AND branch = ?`);
+const listIntegrationsByBranchStmt = db.prepare(`SELECT * FROM integrations WHERE branch = ? ORDER BY created_at ASC`);
+const getIntegrationByIdStmt = db.prepare(`SELECT * FROM integrations WHERE id = ?`);
+// 'merged' is final: a later 'closed' from a stale poll never takes it back.
+const markIntegrationMergedStmt = db.prepare(`
+  UPDATE integrations SET state = 'merged', merge_sha = COALESCE(?, merge_sha), updated_at = ?
+  WHERE id = ? AND state != 'merged'
+`);
+const claimIntegrationLandingStmt = db.prepare(
+  `UPDATE integrations SET landed_at = ?, updated_at = ? WHERE id = ? AND state = 'merged' AND landed_at IS NULL`,
+);
+const releaseIntegrationLandingStmt = db.prepare(
+  `UPDATE integrations SET landed_at = NULL, updated_at = ? WHERE id = ? AND landed_at IS NOT NULL`,
+);
+const listUnlandedIntegrationsStmt = db.prepare(
+  `SELECT * FROM integrations WHERE state = 'merged' AND landed_at IS NULL ORDER BY updated_at ASC`,
+);
+const listTasksByBaseBranchStmt = db.prepare(
+  `SELECT * FROM tasks WHERE base_branch = ? ORDER BY created_at ASC`,
+);
+const listIntegrationsBySeriesStmt = db.prepare(
+  `SELECT * FROM integrations WHERE series_id = ? ORDER BY created_at ASC`,
+);
+const listIntegrationsByProjectStmt = db.prepare(
+  `SELECT * FROM integrations WHERE project = ? ORDER BY created_at DESC LIMIT ?`,
+);
+const listRecentIntegrationsStmt = db.prepare(
+  `SELECT * FROM integrations ORDER BY created_at DESC LIMIT ?`,
+);
+// What the forge last said of the pull request (JSON, `integration-preview.ts`).
+// Never moves the state: the poller alone concludes a merge or a closing.
+const setIntegrationChecksStmt = db.prepare(`UPDATE integrations SET checks = ? WHERE id = ?`);
+// Only from 'branch': a pull request recorded once is never replaced by another.
+const markIntegrationOpenStmt = db.prepare(`
+  UPDATE integrations SET state = 'open', pr_number = ?, pr_url = ?, head_sha = ?, updated_at = ?
+  WHERE id = ? AND state = 'branch'
+`);
+// Only from 'closed': the landing gesture opened a new pull request for a job
+// whose previous one was closed without a merge. The closing's notice is
+// forgotten, so a second closing is told again. So is the closing's cleanup:
+// it only gave back the pilot's worktree, and the branch still has to go once
+// the new pull request lands; a pass still running on the closed row loses its
+// reservation and stops before its effect.
+const markIntegrationReopenedStmt = db.prepare(`
+  UPDATE integrations SET state = 'open', pr_number = ?, pr_url = ?, head_sha = ?, checks = NULL,
+    notified_state = NULL, cleaned_at = NULL, cleanup_started_at = NULL, cleanup_token = NULL, updated_at = ?
+  WHERE id = ? AND state = 'closed'
+`);
+// A pushed repair moves the head the poller compares with the target; the
+// checks read before it describe a commit the pull request no longer ends on.
+const setIntegrationHeadStmt = db.prepare(`
+  UPDATE integrations SET head_sha = ?, checks = NULL, updated_at = ? WHERE id = ? AND state = 'open'
+`);
+const insertLandingRepairStmt = db.prepare(`
+  INSERT INTO landing_repairs (id, integration_id, kind, task_id, state, head_before, created_by, created_at, updated_at)
+  VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?)
+`);
+const listLandingRepairsStmt = db.prepare(
+  `SELECT * FROM landing_repairs WHERE integration_id = ? ORDER BY created_at ASC, rowid ASC`,
+);
+const listRunningLandingRepairsStmt = db.prepare(
+  `SELECT * FROM landing_repairs WHERE state = 'running' ORDER BY created_at ASC`,
+);
+// Only from 'running': a concluded repair is never concluded again.
+const finishLandingRepairStmt = db.prepare(`
+  UPDATE landing_repairs SET state = ?, head_after = ?, error = ?, updated_at = ? WHERE id = ? AND state = 'running'
+`);
+const failLandingRepairAttemptStmt = db.prepare(
+  `UPDATE landing_repairs SET attempts = attempts + 1, error = ?, updated_at = ? WHERE id = ? AND state = 'running'`,
+);
+// A job of a project that merges locally has no remote: its branch lands by
+// its `--landing local` task, never through a pull request.
+const listLocalIntegrationsToLandStmt = db.prepare(
+  `SELECT * FROM integrations WHERE state = 'branch' AND remote = '' ORDER BY repo ASC, created_at ASC`,
+);
+const listOpenIntegrationsStmt = db.prepare(
+  `SELECT * FROM integrations WHERE state = 'open' ORDER BY repo ASC, created_at ASC`,
+);
+// A job's branch whose pull request Timon never recorded (opened by hand on
+// the forge) or that lands by hand: the poller learns its merge from git alone.
+const listRemoteBranchIntegrationsStmt = db.prepare(
+  `SELECT * FROM integrations WHERE state = 'branch' AND remote != '' ORDER BY repo ASC, created_at ASC`,
+);
+// Only from 'open': a pull request merged is never taken back by a stale poll,
+// and a branch never opened has no pull request to close.
+const markIntegrationClosedStmt = db.prepare(
+  `UPDATE integrations SET state = 'closed', updated_at = ? WHERE id = ? AND state = 'open'`,
+);
+const listIntegrationsToCleanStmt = db.prepare(
+  `SELECT * FROM integrations
+    WHERE cleaned_at IS NULL AND ((state = 'merged' AND landed_at IS NOT NULL) OR state = 'closed')
+    ORDER BY repo ASC, updated_at ASC`,
+);
+const markIntegrationCleanedStmt = db.prepare(
+  `UPDATE integrations SET cleaned_at = ?, cleanup_started_at = NULL, cleanup_token = NULL
+    WHERE id = ? AND state IN ('merged', 'closed') AND cleaned_at IS NULL AND cleanup_token IS ?`,
+);
+const claimIntegrationCleanupStmt = db.prepare(
+  `UPDATE integrations SET cleanup_started_at = ?, cleanup_token = ?
+    WHERE id = ? AND cleaned_at IS NULL AND state IN ('merged', 'closed')
+      AND (cleanup_token IS NULL OR cleanup_started_at IS NULL OR cleanup_started_at < ?)`,
+);
+const releaseIntegrationCleanupStmt = db.prepare(
+  `UPDATE integrations SET cleanup_started_at = NULL, cleanup_token = NULL WHERE id = ? AND cleanup_token = ?`,
+);
+const ownsIntegrationCleanupStmt = db.prepare(
+  `SELECT 1 FROM integrations WHERE id = ? AND cleanup_token = ? AND cleaned_at IS NULL`,
+);
+const touchIntegrationPolledStmt = db.prepare(`UPDATE integrations SET last_polled_at = ? WHERE id = ?`);
+const claimIntegrationNoticeStmt = db.prepare(`
+  UPDATE integrations SET notified_state = ?, updated_at = ?
+  WHERE id = ? AND state = ? AND (notified_state IS NULL OR notified_state != ?)
+`);
+const releaseIntegrationNoticeStmt = db.prepare(
+  `UPDATE integrations SET notified_state = NULL, updated_at = ? WHERE id = ? AND notified_state = ?`,
+);
+const listUnnotifiedIntegrationsStmt = db.prepare(`
+  SELECT * FROM integrations
+  WHERE state IN ('merged', 'closed') AND (notified_state IS NULL OR notified_state != state)
+  ORDER BY updated_at ASC
+`);
 const setTaskTodoIdStmt = db.prepare(
   `UPDATE tasks SET todo_id = ?, updated_at = ? WHERE id = ?`,
 );
@@ -2996,7 +3671,8 @@ function guardMergeDone(
   status: TaskStatus,
   blockedReason: string | null,
   doneComment?: string | null,
-): { status: TaskStatus; blockedReason: string | null; mergedSha?: string } {
+  blockedReasonCode: DaemonMessage | null = null,
+): { status: TaskStatus; blockedReason: string | null; blockedReasonCode: DaemonMessage | null; mergedSha?: string } {
   const needsSha =
     prev?.type === 'merge' ||
     (prev?.type === 'code' && isSelfMergePipeline(prev.pipeline));
@@ -3006,7 +3682,7 @@ function guardMergeDone(
     // stay BLOCKED for lack of --merged-sha.
     const text = doneComment ?? prev?.done_comment;
     const sha = extractGitSha(text);
-    if (sha) return { status, blockedReason, mergedSha: sha };
+    if (sha) return { status, blockedReason, blockedReasonCode, mergedSha: sha };
     // By far the most common case: the merge DID happen, but the agent wrote the
     // ABBREVIATED sha git displays everywhere (`fe2dd84`). The guard refuses — rightly,
     // a 7-hex fragment proves nothing — and the agent re-reads a message that does not
@@ -3014,8 +3690,12 @@ function guardMergeDone(
     // Three agents exhausted themselves on this on one series (2026-08-20). So we name
     // the problem and give the command that solves it.
     const short = /\b[0-9a-f]{7,39}\b/i.exec(text ?? '')?.[0];
+    const guard = prev?.type === 'code' ? 'code_self' : 'merge';
     return {
       status: 'BLOCKED',
+      blockedReasonCode: short
+        ? daemonMessage('merge_sha_abbreviated', { guard, short })
+        : daemonMessage('merge_sha_missing', { guard }),
       blockedReason:
         (prev?.type === 'code'
           ? 'Code-self guard: this task must merge its own branch. '
@@ -3031,7 +3711,7 @@ function guardMergeDone(
             + '`git rev-parse HEAD`), or include that full sha in your comment.'),
     };
   }
-  return { status, blockedReason };
+  return { status, blockedReason, blockedReasonCode };
 }
 
 /**
@@ -3045,6 +3725,34 @@ const TASK_WATCHED_COLUMNS = [
   'backend_override', 'model_override', 'fallback_backend_override', 'fallback_model_override',
   'permission_mode_override', 'reasoning_effort',
 ] as const satisfies readonly (keyof TaskRow)[];
+
+/**
+ * Publishes `integration_changed` for a write that moved the row `id`. The
+ * callers publish only when their statement changed something: a job's
+ * screens reload on it, and a write that changes nothing must not wake them.
+ */
+function publishIntegrationChange(id: string, changed: readonly IntegrationChange[]): void {
+  const row = getIntegrationByIdStmt.get(id) as IntegrationRow | undefined;
+  if (!row) return;
+  bus.publish({
+    kind: 'integration_changed', integrationId: row.id, project: row.project, seriesId: row.series_id,
+    state: row.state, changed,
+  });
+}
+
+/** The forge's stored reading without its read time (`integration-preview.ts`
+ *  stamps `read_at` on each one): two readings saying the same compare equal. */
+function checksSignature(checks: string | null): string | null {
+  if (checks === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(checks);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return checks;
+    const { read_at: _readAt, ...rest } = parsed as Record<string, unknown>;
+    return JSON.stringify(rest);
+  } catch {
+    return checks;
+  }
+}
 
 /**
  * Publishes `task_updated` (and `task_assigned`) for what a write changed,
@@ -3074,9 +3782,12 @@ function blockOnInterruption(
   reason: InterruptionReason,
   blockedReason: string,
   quotaResetsAt: number | null,
+  blockedReasonCode: DaemonMessage | null,
 ): 'blocked' {
   const prev = getTaskStmt.get(id) as TaskRow | undefined;
-  setTaskInterruptedStmt.run(Date.now(), reason, quotaResetsAt, blockedReason, id);
+  setTaskInterruptedStmt.run(
+    Date.now(), reason, quotaResetsAt, encodeDaemonMessage(blockedReasonCode, redactText), blockedReason, id,
+  );
   const after = getTaskStmt.get(id) as TaskRow | undefined;
   bus.publish({ kind: 'task_blocked', taskId: id, reason: after?.blocked_reason ?? blockedReason });
   publishTaskDiff(prev);
@@ -3163,9 +3874,12 @@ const markZombieFailedStmt = db.prepare(
    WHERE id = ? AND status = 'running'`,
 );
 const getMissionStmt = db.prepare(`SELECT * FROM missions WHERE id = ?`);
+const missionOwnersStmt = db.prepare(
+  `SELECT id, owner_user_id FROM missions WHERE id IN (SELECT value FROM json_each(?))`,
+);
 // Two columns, not `SELECT *`: the board reads it for every listed task, and a
 // mission row carries its whole prompt.
-const missionRunnerStmt = db.prepare(`SELECT agent_name, source_meta FROM missions WHERE id = ?`);
+const missionRunnerStmt = db.prepare(`SELECT agent_name, source_meta, backend_override, model_override FROM missions WHERE id = ?`);
 const insertEventStmt = db.prepare(
   `INSERT INTO events (mission_id, type, timestamp, payload) VALUES (?, ?, ?, ?)`,
 );
@@ -3333,13 +4047,13 @@ const unindexedMissionsStmt = db.prepare(
  */
 const MISSION_ORIGIN_SQL = missionOriginSql('m', 'ot');
 
-function missionListSql(whereSql: string): string {
+function missionListSql(whereSql: string, indexHint = ''): string {
   // The origin is computed inside the page so `?origin=` filters before the LIMIT.
   return `WITH page AS (
-            SELECT m.*, ${MISSION_ORIGIN_SQL} AS origin FROM missions m
+            SELECT m.*, ${MISSION_ORIGIN_SQL} AS origin FROM missions m ${indexHint}
             LEFT JOIN tasks ot ON ot.id = m.task_id
             ${whereSql}
-            ORDER BY m.started_at DESC
+            ORDER BY m.started_at DESC, m.id DESC
             LIMIT ?
           )
           SELECT p.*,
@@ -3369,9 +4083,88 @@ function missionListSql(whereSql: string): string {
             LEFT JOIN users ou ON ou.id = p.owner_user_id
             LEFT JOIN mission_stats st ON st.mission_id = p.id
             LEFT JOIN mission_span_totals pt ON pt.mission_id = p.id
-           ORDER BY p.started_at DESC`;
+           ORDER BY p.started_at DESC, p.id DESC`;
 }
 const listMissionsStmt = db.prepare(missionListSql(''));
+/**
+ * The SQL of one `listMissions` page, its LIMIT left as the last parameter.
+ * Exported for the test that reads its query plan. `'all'` = no filter at all
+ * (the prepared statement), `'none'` = an empty agent list.
+ */
+export function missionListQuery(
+  agentNames: string[] | undefined,
+  status: string | undefined,
+  viewer: DbViewer | null | undefined,
+  origin: MissionOriginFilter | undefined,
+  page: MissionListPage,
+): { sql: string; params: unknown[] } | 'all' | 'none' {
+  const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
+  const scoped = owner.sql !== '1=1';
+  const { taskId, before, wroteInto, archivedFor, pinnedOnly } = page;
+  const archived = page.archived ?? 'hide';
+  if ((archived === 'only' || pinnedOnly) && !archivedFor) return 'none';
+  const archiveFiltered = Boolean(archivedFor) && archived !== 'include';
+  if (!agentNames && !status && !scoped && !origin && taskId === undefined && !before && !archiveFiltered && !pinnedOnly) return 'all';
+  if (agentNames && agentNames.length === 0 && !wroteInto) return 'none';
+  // missing: `/api/missions?status=running` returned the N latest missions of ALL
+  // statuses, in silence. An agent diagnosing
+  // cap saturation read 100 "running" missions
+  // where there were 11 (2026-08-22) — an ignored filter lies more efficiently than an
+  // error.
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (agentNames) {
+    // A mission of another project that wrote into this one is listed with it.
+    const own = agentNames.length ? `m.agent_name IN (${agentNames.map(() => '?').join(', ')})` : '0';
+    where.push(wroteInto
+      ? `(${own} OR m.id IN (SELECT mission_id FROM mission_project_writes WHERE project = ?))`
+      : own);
+    params.push(...agentNames);
+    if (wroteInto) params.push(wroteInto);
+  }
+  if (status) {
+    where.push('m.status = ?');
+    params.push(status);
+  }
+  if (origin === 'automated') {
+    where.push(`(${MISSION_ORIGIN_SQL}) <> 'user'`);
+  } else if (origin) {
+    where.push(`(${MISSION_ORIGIN_SQL}) = ?`);
+    params.push(origin);
+  }
+  if (taskId !== undefined) {
+    where.push('m.task_id = ?');
+    params.push(taskId);
+  }
+  if (before) {
+    // The redundant `<=` lets the started_at index bound the range; the
+    // OR then drops the cursor row and the ties already served.
+    where.push('m.started_at <= ? AND (m.started_at < ? OR m.id < ?)');
+    params.push(before.startedAt, before.startedAt, before.id);
+  }
+  if (scoped) {
+    where.push(owner.sql);
+    params.push(...owner.params);
+  }
+  if (archiveFiltered) {
+    // One primary-key probe per candidate row: (user_id, mission_id).
+    where.push(`${archived === 'only' ? '' : 'NOT '}EXISTS (SELECT 1 FROM mission_user_state us
+                  WHERE us.user_id = ? AND us.mission_id = m.id AND us.archived_at IS NOT NULL)`);
+    params.push(archivedFor);
+  }
+  if (pinnedOnly) {
+    where.push(`EXISTS (SELECT 1 FROM mission_user_state up
+                  WHERE up.user_id = ? AND up.mission_id = m.id AND up.pinned_at IS NOT NULL)`);
+    params.push(archivedFor);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  // Forced, not left to the planner: without ANALYZE statistics it may still
+  // prefer `idx_missions_task`, which visits the task's missions of every
+  // account before the owner filter drops them; the scan time would then tell
+  // a restricted reader whether another account's task exists (TIM-0161).
+  const hint = scoped && taskId !== undefined ? 'INDEXED BY idx_missions_owner_task' : '';
+  return { sql: missionListSql(whereSql, hint), params };
+}
 const missionOriginStmt = db.prepare(
   `SELECT ${MISSION_ORIGIN_SQL} AS origin FROM missions m LEFT JOIN tasks ot ON ot.id = m.task_id WHERE m.id = ?`,
 );
@@ -3704,8 +4497,16 @@ const listMissionsByTaskStmt = db.prepare(
 const setMissionDocumentedAtStmt = db.prepare(
   `UPDATE missions SET documented_at = ? WHERE id = ?`,
 );
-const countUserTurnsStmt = db.prepare(
-  `SELECT COUNT(*) as n FROM events WHERE mission_id = ? AND type = 'user'`,
+// A CLI echoes every tool result back as a `user` event: those are not
+// messages, and a JSON string never holds an unescaped `"type":"tool_result"`,
+// so the filter cannot drop a message that merely quotes the words. The one
+// predicate serves both the count and the list, so they never disagree.
+const USER_MESSAGE_EVENTS = `mission_id = ? AND type = 'user' AND payload NOT LIKE '%"type":"tool_result"%'`;
+const countUserMessagesStmt = db.prepare(
+  `SELECT COUNT(*) as n FROM events WHERE ${USER_MESSAGE_EVENTS}`,
+);
+const listUserMessagePayloadsStmt = db.prepare(
+  `SELECT payload FROM events WHERE ${USER_MESSAGE_EVENTS} ORDER BY id ASC LIMIT ?`,
 );
 
 // `events`: the table grows without bound and
@@ -3724,6 +4525,12 @@ const getCommandRequestStmt = db.prepare(`SELECT * FROM command_requests WHERE i
 const settleCommandRequestStmt = db.prepare(
   `UPDATE command_requests SET status = ?, resolved_at = ? WHERE id = ? AND status = 'pending'`,
 );
+// A pasted (or still pending) command the owner ran and reported: `resolved_at`
+// keeps the first decision's time when there was one. No new column: the
+// output they paste is handed to the agent and never stored.
+const completeCommandRequestStmt = db.prepare(
+  `UPDATE command_requests SET status = 'done', resolved_at = COALESCE(resolved_at, ?) WHERE id = ? AND status IN ('pending', 'paste')`,
+);
 const countPendingCommandRequestsStmt = db.prepare(
   `SELECT project, COUNT(*) AS n FROM command_requests
    WHERE owner_user_id = ? AND status = 'pending' GROUP BY project`,
@@ -3731,8 +4538,8 @@ const countPendingCommandRequestsStmt = db.prepare(
 
 // a grouped MAX(timestamp) on it would cost a full scan on every UI poll, for a
 const insertNotificationStmt = db.prepare(
-  `INSERT INTO notifications (id, type, urgent, title, body, task_id, mission_id, anchor, source, created_at, owner_user_id, dismiss_on, expires_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO notifications (id, type, urgent, title, body, task_id, mission_id, anchor, source, created_at, owner_user_id, dismiss_on, expires_at, message_code)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 const listActiveDismissOnByMissionStmt = db.prepare(
   `SELECT * FROM notifications WHERE mission_id = ? AND dismiss_on IS NOT NULL AND dismissed_at IS NULL`,
@@ -3863,6 +4670,11 @@ const missionBySessionStmt = db.prepare(
    WHERE session_id = ?
    ORDER BY started_at DESC LIMIT 1`,
 );
+const openMissionBySessionStmt = db.prepare(
+  `SELECT id FROM missions
+   WHERE session_id = ? AND agent_name = ? AND status = 'running'
+   ORDER BY started_at DESC LIMIT 1`,
+);
 
 export type Source = { channel: string; meta?: unknown };
 
@@ -3894,6 +4706,8 @@ export type ProjectRow = {
   score_updated_at: number | null;
   grepai_watch: string | null; // conversation restarts empty without saying so. ── Memory & project types (DB
   created_by: string | null; // `plugin:<id>` for a project a plugin registered
+  integration: string | null; // JSON of `project-integration.ts`; NULL = local merge
+  extra_dirs: string | null; // JSON of `project-extra-dirs.ts`; NULL = none
   created_at: number;
   updated_at: number;
 };
@@ -3940,6 +4754,8 @@ export type MemoryAuditRow = {
   candidate_text: string | null;
   rationale: string | null;
   reverted: number;
+  /** 1 when the rule this row speaks of no longer exists (`listMemoryAudit`). */
+  rule_deleted?: number;
 };
 
 export type MemoryProposalRow = {
@@ -4001,6 +4817,29 @@ export type ProjectTodoRow = {
 /** Statuses of an idea. `promoted` CANNOT be set by hand: an idea only becomes it
  *  through the promotion, which creates the task in the same move. */
 export type ProjectTodoStatus = 'open' | 'done' | 'promoted';
+
+/** An urgency, or `none` for the untagged ideas. */
+export type ProjectTodoUrgencyKey = TodoUrgency | 'none';
+
+/** Filters shared by the TO DO list and its counts, so the two cannot drift. */
+export interface ProjectTodoFilter {
+  project?: string;
+  urgency?: TodoUrgency;
+  /** Several urgencies at once, `none` for the untagged ideas; combined with `urgency` when both are set. */
+  urgencies?: readonly ProjectTodoUrgencyKey[];
+  progress?: TodoProgress;
+  ids?: readonly number[];
+  /** Ideas whose badge (`todo-landing.ts`, worst job) is this state. */
+  landing?: TodoLandingState;
+  viewer?: DbViewer | null;
+}
+
+export interface ProjectTodoCounts {
+  byStatus: Record<ProjectTodoStatus, number>;
+  byUrgency: Record<ProjectTodoStatus, Record<ProjectTodoUrgencyKey, number>>;
+}
+
+export const PROJECT_TODO_LIST_DEFAULT_LIMIT = 200;
 export type ProjectTodoEditableStatus = 'open' | 'done';
 
 /** A place a task lives outside Timon (`task_external_ref`). */
@@ -4053,6 +4892,40 @@ const remapSeriesStmt = db.prepare(
   `UPDATE tasks SET creator_mission_id = ?, updated_at = ?
     WHERE series_id = ? AND status IN ('PENDING', 'IN_PROGRESS', 'BLOCKED')`,
 );
+// The pilot NOW: a live task carries the latest remap (`remapSeriesStmt` leaves
+// terminal tasks on their old pilot), else the most recently touched one.
+const seriesPilotStmt = db.prepare(
+  `SELECT creator_mission_id FROM tasks
+    WHERE series_id = ? AND creator_mission_id IS NOT NULL
+    ORDER BY status IN ('PENDING', 'IN_PROGRESS', 'BLOCKED') DESC, updated_at DESC, created_at DESC
+    LIMIT 1`,
+);
+// What the orchestrator creates in reaction to a task: it points back by
+// `parent_task_id` or `verification_root_id`, or (a follow-up created by hand,
+// an older row) only by `deps`.
+const listFollowUpsStmt = db.prepare(
+  `SELECT * FROM tasks
+    WHERE parent_task_id = @id OR verification_root_id = @id
+       OR (type IN ('review', 'merge', 'doc') AND EXISTS (SELECT 1 FROM json_each(tasks.deps) WHERE value = @id))
+    ORDER BY created_at ASC`,
+);
+const attachTaskSeriesStmt = db.prepare(
+  `UPDATE tasks SET series_id = ?, creator_mission_id = ?, updated_at = ? WHERE id = ?`,
+);
+
+/**
+ * The task a follow-up was born from, or null for a chain root. Follows the
+ * same links as `listFollowUpsStmt`, upwards.
+ */
+function followedTask(task: TaskRow): TaskRow | undefined {
+  const up = task.parent_task_id ?? task.verification_root_id;
+  if (up) return getTaskStmt.get(up) as TaskRow | undefined;
+  if (task.type !== 'review' && task.type !== 'merge' && task.type !== 'doc') return undefined;
+  let deps: unknown;
+  try { deps = JSON.parse(task.deps); } catch { return undefined; }
+  const first = Array.isArray(deps) ? deps.find((d): d is string => typeof d === 'string') : undefined;
+  return first ? getTaskStmt.get(first) as TaskRow | undefined : undefined;
+}
 const setTaskLlmStmt = db.prepare(
   `UPDATE tasks SET backend_override = ?, model_override = ?, scheduled_at = NULL, updated_at = ?
     WHERE id = ? AND status = 'PENDING'`,
@@ -4142,7 +5015,7 @@ const clearSeriesGroupRoleStmt = db.prepare(
 // dry itself) stays where it is, and unblocking it would send it back onto the
 // dead backend at the next tick — the failure mode of the requeue, inverted.
 const requeueRateLimitedStmt = db.prepare(
-  `UPDATE tasks SET status = 'PENDING', interrupted_reason = NULL, blocked_reason = NULL,
+  `UPDATE tasks SET status = 'PENDING', interrupted_reason = NULL, blocked_reason = NULL, blocked_reason_code = NULL,
                     mission_id = NULL, quota_resets_at = NULL, updated_at = ?
     WHERE id = ? AND status = 'BLOCKED'
       AND interrupted_reason IN (${BACKEND_FALLBACK_REASONS.map((r) => `'${r}'`).join(', ')})`,
@@ -4554,6 +5427,59 @@ function teamVisible(row: TeamRow, viewer: DbViewer | null | undefined): boolean
   return row.owner_user_id === viewer.id;
 }
 
+/** The urgencies a TO DO filter keeps, or null when it keeps them all. */
+function urgencySelection(f: ProjectTodoFilter): Set<ProjectTodoUrgencyKey> | null {
+  let keep: Set<ProjectTodoUrgencyKey> | null = f.urgencies ? new Set(f.urgencies) : null;
+  if (f.urgency) keep = keep ? new Set([...keep].filter((k) => k === f.urgency)) : new Set([f.urgency]);
+  return keep;
+}
+
+/**
+ * Tasks (`t`) of an idea joined to the integration row (`i`) of their branch.
+ * Matched on the branch within the task's project, as `chain-landing.ts` does
+ * when it cannot read the agent's repository: the agent's config is a file,
+ * and a list must stay one query. A task in local mode has no row, even if its
+ * base happens to bear an integration branch's name.
+ */
+const TODO_INTEGRATION_JOIN = `tasks t JOIN integrations i
+  ON i.branch = t.base_branch
+  AND t.integration_mode IN ('branch', 'pr')
+  AND (i.project IS NULL OR t.project IS NULL OR i.project = t.project)`;
+
+function projectTodoWhere(f: ProjectTodoFilter): { sql: string[]; args: unknown[] } {
+  const sql: string[] = [];
+  const args: unknown[] = [];
+  const keep = urgencySelection(f);
+  if (keep) {
+    const tags = [...keep].filter((k): k is TodoUrgency => k !== 'none');
+    const parts: string[] = [];
+    if (tags.length) { parts.push(`urgency IN (${tags.map(() => '?').join(', ')})`); args.push(...tags); }
+    // Same rule as the counts: a value outside the known list reads as untagged.
+    if (keep.has('none')) { parts.push(`(urgency IS NULL OR urgency NOT IN (${TODO_URGENCIES.map(() => '?').join(', ')}))`); args.push(...TODO_URGENCIES); }
+    // An empty selection keeps nothing, it does not fall back to everything.
+    sql.push(parts.length ? `(${parts.join(' OR ')})` : '0');
+  }
+  // Untagged legacy rows count as `todo`.
+  if (f.progress) { sql.push(f.progress === 'todo' ? "(progress = 'todo' OR progress IS NULL)" : 'progress = ?'); if (f.progress !== 'todo') args.push(f.progress); }
+  if (f.project) { sql.push('project = ?'); args.push(f.project); }
+  if (f.ids) {
+    sql.push(f.ids.length ? `id IN (${f.ids.map(() => '?').join(', ')})` : '0');
+    args.push(...f.ids);
+  }
+  if (f.landing) {
+    // Grouped like the badge: the idea's worst job decides, through the
+    // tasks the caller may see, so the filter never reveals a job the badge hides.
+    const tasksOwner = ownerSql(f.viewer, 'tasks', 't.owner_user_id');
+    sql.push(`id IN (SELECT t.todo_id FROM ${TODO_INTEGRATION_JOIN}
+      WHERE t.todo_id IS NOT NULL AND ${tasksOwner.sql}
+      GROUP BY t.todo_id HAVING MAX(${landingRankSql('i')}) = ?)`);
+    args.push(...tasksOwner.params, TODO_LANDING_RANK[f.landing]);
+  }
+  const owner = ownerSql(f.viewer, 'project_todo');
+  if (owner.sql !== '1=1') { sql.push(owner.sql); args.push(...owner.params); }
+  return { sql, args };
+}
+
 export type BackendOverlayRow = {
   id: string; disabled: number; label: string | null; icon: string | null;
   brand: string | null; rank: number | null; models: string | null; updated_at: number;
@@ -4639,6 +5565,49 @@ export function renameAgentInLayout(scope: string, value: unknown, oldName: stri
   return changed;
 }
 
+/**
+ * The missions `m` whose history the retention may delete, bound to `@cutoff`:
+ * over, and idle since before the cutoff by every measure we keep — its end
+ * (or start), its newest event hot or archived, its stats row — and needed by
+ * no open task or workflow run. A whole conversation goes or none of it:
+ * cutting by event date would leave a conversation resumed after months with
+ * its beginning missing, and an open task reads its mission's last events.
+ * Each newest-event lookup is one probe of `idx_events_mission`.
+ */
+function historyExpiredSql(archive: boolean): string {
+  const newest = (table: string) =>
+    `COALESCE((SELECT e.timestamp FROM ${table} e WHERE e.mission_id = m.id ORDER BY e.id DESC LIMIT 1), 0) < @cutoff`;
+  return `m.status != 'running'
+    AND COALESCE(m.ended_at, m.started_at) < @cutoff
+    AND ${newest('events')}
+    ${archive ? `AND ${newest('archive.events')}` : ''}
+    AND COALESCE((SELECT st.last_event_at FROM mission_stats st WHERE st.mission_id = m.id), 0) < @cutoff
+    AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.mission_id = m.id AND t.status != 'DONE')
+    AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = m.task_id AND t.status != 'DONE')
+    AND NOT EXISTS (SELECT 1 FROM workflow_runs w WHERE w.id = m.workflow_run_id AND w.status IN ('running', 'waiting'))`;
+}
+
+export const COMPUTER_JOURNAL_KEEP = 5000;
+export interface ComputerJournalInput {
+  at?: number;
+  agent: string;
+  mission_id?: string | null;
+  command: string;
+  args: Record<string, unknown>;
+  result: string;
+  duration_ms: number;
+}
+export interface ComputerJournalRow {
+  id: number;
+  at: number;
+  agent: string;
+  mission_id: string | null;
+  command: string;
+  args: Record<string, unknown>;
+  result: string;
+  duration_ms: number;
+}
+
 export const dbApi = {
   listBackendOverlays(): BackendOverlayRow[] {
     return db.prepare('SELECT * FROM backend_overlays').all() as BackendOverlayRow[];
@@ -4707,6 +5676,14 @@ export const dbApi = {
        *  The chain's own children pass their root's, so the whole volet runs
        *  on the group's LLM. */
       planGroup?: string | null;
+      /** How the chain lands and the remote ref its integration branch comes
+       *  from (see the `integration_mode` migration). The chain's own children
+       *  pass their root's. */
+      integrationMode?: string | null;
+      baseRef?: string | null;
+      /** 'pr' for the task that opens the job's pull request (see the `landing`
+       *  migration). Never passed to the chain's children. */
+      landing?: string | null;
     } = {},
   ): void {
     const now = Date.now();
@@ -4743,6 +5720,10 @@ export const dbApi = {
     );
     if (opts.silentReturn) markTaskSilentReturnStmt.run(id);
     if (opts.baseBranch) setTaskBaseBranchStmt.run(opts.baseBranch, now, id);
+    if (opts.integrationMode || opts.baseRef) {
+      setTaskIntegrationStmt.run(opts.integrationMode ?? null, opts.baseRef ?? null, now, id);
+    }
+    if (opts.landing) setTaskLandingStmt.run(opts.landing, now, id);
     if (opts.parentTaskId) setTaskParentStmt.run(opts.parentTaskId, id);
     bus.publish({ kind: 'task_created', taskId: id });
   },
@@ -4772,7 +5753,13 @@ export const dbApi = {
   updateTaskStatus(
     id: string,
     status: TaskStatus,
-    opts: { blockedReason?: string | null; doneComment?: string | null } = {},
+    opts: {
+      blockedReason?: string | null;
+      /** The code of `blockedReason` when the daemon wrote it; never for an agent's or a person's reason. */
+      blockedReasonCode?: DaemonMessage | null;
+      doneComment?: string | null;
+      byPerson?: boolean;
+    } = {},
   ): void {
     const prev = getTaskStmt.get(id) as TaskRow | undefined;
     // §7, at the entry rather than at the SQL: `guardMergeDone` reads the text
@@ -4783,18 +5770,27 @@ export const dbApi = {
       doneComment: redactNullable(opts.doneComment),
       blockedReason: redactNullable(opts.blockedReason),
     };
-    const g = guardMergeDone(prev, status, opts.blockedReason ?? null, opts.doneComment ?? prev?.done_comment ?? null);
+    const g = guardMergeDone(
+      prev, status, opts.blockedReason ?? null, opts.doneComment ?? prev?.done_comment ?? null,
+      opts.blockedReason ? opts.blockedReasonCode ?? null : null,
+    );
     updateTaskStatusStmt.run(
       g.status,
       Date.now(),
       g.blockedReason,
+      g.blockedReason ? encodeDaemonMessage(g.blockedReasonCode, redactText) : null,
       opts.doneComment ?? null,
       id,
     );
     // Sha extracted from the comment (merger fallback) → we persist it for audit. New
     if (g.mergedSha) setTaskMergedShaStmt.run(g.mergedSha, Date.now(), id);
     if (g.status === 'BLOCKED' && prev?.status !== 'BLOCKED') {
-      bus.publish({ kind: 'task_blocked', taskId: id, reason: g.blockedReason });
+      // A person who blocks a task has decided its fate: the pilot owes them
+      // nothing, so no return is pending — neither the blockage recap nor the
+      // death of the stopped mission, nor a re-presentation at the next boot
+      // (the same marker `scope-stop.ts` writes).
+      if (opts.byPerson) markReturnNotifiedStmt.run(1, id);
+      bus.publish({ kind: 'task_blocked', taskId: id, reason: g.blockedReason, ...(opts.byPerson ? { byPerson: true } : {}) });
     }
     if (g.status !== 'BLOCKED' && prev?.status === 'BLOCKED') {
       bus.publish({ kind: 'task_unblocked', taskId: id });
@@ -4809,8 +5805,23 @@ export const dbApi = {
   publishTaskChange(prev: TaskRow | undefined): void {
     publishTaskDiff(prev);
   },
-  assignTaskMission(id: string, missionId: string): void {
+  /** Reserves a PENDING task for one launch. Returns the row as it was before
+   *  the reservation, or null when another pass (or a person) already moved it:
+   *  the caller then launches nothing. No event here: `assignTaskMission`
+   *  publishes the PENDING → IN_PROGRESS change once the mission exists. */
+  claimTaskForDispatch(id: string): TaskRow | null {
     const prev = getTaskStmt.get(id) as TaskRow | undefined;
+    if (!prev) return null;
+    return claimTaskForDispatchStmt.run(Date.now(), id).changes === 1 ? prev : null;
+  },
+  /** Gives back a reservation whose mission never started. */
+  releaseTaskClaim(claimed: TaskRow): boolean {
+    return releaseTaskClaimStmt.run(Date.now(), claimed.id, claimed.mission_id ?? null).changes === 1;
+  },
+  /** `claimed`: the row `claimTaskForDispatch` returned, so the change readers
+   *  see is the PENDING → IN_PROGRESS the reservation made silently. */
+  assignTaskMission(id: string, missionId: string, claimed?: TaskRow): void {
+    const prev = claimed ?? getTaskStmt.get(id) as TaskRow | undefined;
     assignTaskMissionStmt.run(missionId, Date.now(), id);
     // execution = new reporting cycle: the
     // previous attempt's return must not silence this
@@ -5089,6 +6100,33 @@ export const dbApi = {
   clearTaskWorktree(id: string): void {
     clearTaskWorktreeStmt.run(id);
   },
+  /**
+   * Detaches `path` from every task naming it, only while all of them are DONE
+   * and `taskId` is one of them. Returns the ids detached (to give the folder
+   * back after a refused removal), or null when nothing was detached.
+   */
+  detachDoneTaskWorktree(taskId: string, path: string): string[] | null {
+    return db.transaction((): string[] | null => {
+      if ((openTasksOnWorktreeStmt.get(path) as { n: number }).n > 0) return null;
+      const ids = (doneTasksOnWorktreeStmt.all(path) as { id: string }[]).map((r) => r.id);
+      if (!ids.includes(taskId)) return null;
+      for (const id of ids) detachDoneTaskWorktreeStmt.run(id, path);
+      return ids;
+    }).immediate();
+  },
+  /** True while `path` is named by at least one task and every task naming it is DONE. */
+  worktreeOwnedOnlyByDone(path: string): boolean {
+    if ((openTasksOnWorktreeStmt.get(path) as { n: number }).n > 0) return false;
+    return (doneTasksOnWorktreeStmt.all(path) as { id: string }[]).length > 0;
+  },
+  /** Gives `path` back to the tasks a refused removal detached it from. */
+  restoreTaskWorktree(ids: string[], path: string): void {
+    db.transaction(() => { for (const id of ids) restoreTaskWorktreeStmt.run(path, id); })();
+  },
+  /** Forgets a deleted task branch, once the task's worktree is detached. */
+  forgetTaskBranch(id: string, branch: string): void {
+    forgetTaskBranchStmt.run(id, branch);
+  },
   /** Drops the worktree folder's path, keeps `branch_name` / `base_branch`. */
   detachTaskWorktree(id: string): void {
     detachTaskWorktreeStmt.run(Date.now(), id);
@@ -5137,6 +6175,8 @@ export const dbApi = {
     reason: InterruptionReason,
     blockedReason: string,
     quotaResetsAt: number | null = null,
+    /** The code of `blockedReason`; the cap's sentence is added to its params here, as to the text. */
+    blockedReasonCode: DaemonMessage | null = null,
   ): TaskInterruptionOutcome {
     const prev = getTaskStmt.get(id) as TaskRow | undefined;
     // Terminal status = the agent reached its own guard (business verdict, close
@@ -5157,7 +6197,15 @@ export const dbApi = {
     // Counted BEFORE the block: `task_blocked` wakes the pilot synchronously,
     // and its recap reads this count to say whether a requeue is still open.
     if (countsTowardCrashLoop(reason)) countSystemDeathStmt.run(id);
-    blockOnInterruption(id, reason, blockedReason, quotaResetsAt);
+    // At the cap the reason has to say the replays are over, or a replayable
+    // cause on a BLOCKED task reads as a requeue still to come (TIM-0149).
+    const reasonText = requeueable
+      ? `${blockedReason} ${describeExhaustedRequeues(id, attempt)}`
+      : blockedReason;
+    const reasonCode = blockedReasonCode && requeueable
+      ? daemonMessage(blockedReasonCode.code, { ...blockedReasonCode.params, exhausted: attempt, taskId: id })
+      : blockedReasonCode;
+    blockOnInterruption(id, reason, reasonText, quotaResetsAt, reasonCode);
     // Cap reached: this is no longer a fluke, the caller must warn a human.
     return requeueable ? 'escalated' : 'blocked';
   },
@@ -5168,6 +6216,11 @@ export const dbApi = {
   /** One more death read as a quota wall on the exclusion alone. */
   countBlindQuotaDeath(id: string): void {
     countBlindQuotaDeathStmt.run(id);
+  },
+  /** Detaches the dead mission and its cause from a task requeued outside
+   *  `setTaskInterrupted`. `requeue_count` is kept: it counts the deaths. */
+  clearTaskInterruption(id: string): void {
+    clearTaskInterruptionStmt.run(id);
   },
   /** Postpones dispatch until `until` at the earliest, never earlier than a
    *  date already set. */
@@ -5196,7 +6249,10 @@ export const dbApi = {
       // Merge guard fired (blocked_reason to write), or an automatic closure to
       // qualify: setTaskStatusOnlyStmt writes neither, so we switch to the full
       // statement — with the comment resolved above, never a clobber.
-      updateTaskStatusStmt.run(g.status, Date.now(), g.blockedReason, comment, id);
+      updateTaskStatusStmt.run(
+        g.status, Date.now(), g.blockedReason,
+        g.blockedReason ? encodeDaemonMessage(g.blockedReasonCode, redactText) : null, comment, id,
+      );
     } else {
       setTaskStatusOnlyStmt.run(status, Date.now(), id);
     }
@@ -5219,6 +6275,245 @@ export const dbApi = {
    *  and a `code-self` merge land there (evening of 2026-09-05). */
   setTaskBaseBranch(id: string, base: string): void {
     setTaskBaseBranchStmt.run(base, Date.now(), id);
+  },
+  /** Freezes how the task's chain lands (see the `integration_mode` migration). */
+  setTaskIntegration(id: string, mode: string | null, baseRef: string | null): void {
+    setTaskIntegrationStmt.run(mode, baseRef, Date.now(), id);
+  },
+  /** Records an integration branch; idempotent on (repo, branch). */
+  recordIntegration(row: {
+    repo: string; branch: string; remote: string; target: string; mode: string;
+    project?: string | null; seriesId?: string | null; baseSha?: string | null;
+  }): IntegrationRow {
+    const now = Date.now();
+    const id = randomUUID();
+    const before = getIntegrationStmt.get(row.repo, row.branch) as IntegrationRow | undefined;
+    upsertIntegrationStmt.run(
+      id, row.repo, row.branch, row.remote, row.target, row.mode,
+      row.project ?? null, row.seriesId ?? null, row.baseSha ?? null, now, now,
+    );
+    const recorded = getIntegrationStmt.get(row.repo, row.branch) as IntegrationRow;
+    if (recorded.id === id) publishIntegrationChange(id, ['created']);
+    // Recording an existing branch again only fills what it lacked. A filled
+    // project or series puts the job in front of a screen filtered on it,
+    // which would otherwise wait for its slow poll; the base sha shows nowhere.
+    else if (before && (before.project !== recorded.project || before.series_id !== recorded.series_id)) {
+      publishIntegrationChange(recorded.id, ['scope']);
+    }
+    return recorded;
+  },
+  getIntegration(repo: string, branch: string): IntegrationRow | undefined {
+    return getIntegrationStmt.get(repo, branch) as IntegrationRow | undefined;
+  },
+  getIntegrationById(id: string): IntegrationRow | undefined {
+    return getIntegrationByIdStmt.get(id) as IntegrationRow | undefined;
+  },
+  /** Every integration row named `branch`, whatever its repository. */
+  listIntegrationsByBranch(branch: string): IntegrationRow[] {
+    return listIntegrationsByBranchStmt.all(branch) as IntegrationRow[];
+  },
+  /** Moves an integration to 'merged' (its work is in the target). False when
+   *  it already was, or the row is gone. */
+  markIntegrationMerged(id: string, mergeSha: string | null): boolean {
+    const moved = markIntegrationMergedStmt.run(mergeSha, Date.now(), id).changes === 1;
+    if (moved) publishIntegrationChange(id, ['state']);
+    return moved;
+  },
+  /** Claims the landing replay of a merged integration: true for one caller only. */
+  claimIntegrationLanding(id: string): boolean {
+    const now = Date.now();
+    const claimed = claimIntegrationLandingStmt.run(now, now, id).changes === 1;
+    if (claimed) publishIntegrationChange(id, ['landed']);
+    return claimed;
+  },
+  /** Hands a failed landing replay back to the reconciliation. */
+  releaseIntegrationLanding(id: string): void {
+    if (releaseIntegrationLandingStmt.run(Date.now(), id).changes === 1) publishIntegrationChange(id, ['landed']);
+  },
+  /** Landed (or closed) integrations whose leftovers were not dealt with yet. */
+  listIntegrationsToClean(): IntegrationRow[] {
+    return listIntegrationsToCleanStmt.all() as IntegrationRow[];
+  },
+  /** Records that the leftovers of a concluded integration were dealt with,
+   *  by the pass holding `token` (null: a row nobody reserved). */
+  markIntegrationCleaned(id: string, token: string | null = null): boolean {
+    return markIntegrationCleanedStmt.run(Date.now(), id, token).changes > 0;
+  },
+  /** Reserves the cleanup of a concluded integration for the pass holding
+   *  `token`; false while another pass holds a reservation newer than `staleBefore`. */
+  claimIntegrationCleanup(id: string, token: string, now: number, staleBefore: number): boolean {
+    return claimIntegrationCleanupStmt.run(now, token, id, staleBefore).changes > 0;
+  },
+  releaseIntegrationCleanup(id: string, token: string): void {
+    releaseIntegrationCleanupStmt.run(id, token);
+  },
+  /** True while the pass holding `token` still holds the reservation. */
+  ownsIntegrationCleanup(id: string, token: string): boolean {
+    return ownsIntegrationCleanupStmt.get(id, token) !== undefined;
+  },
+  /** Merged integrations whose landing was never replayed. */
+  listUnlandedIntegrations(): IntegrationRow[] {
+    return listUnlandedIntegrationsStmt.all() as IntegrationRow[];
+  },
+  /** Every task based on `branch`, oldest first. */
+  listTasksByBaseBranch(branch: string): TaskRow[] {
+    return listTasksByBaseBranchStmt.all(branch) as TaskRow[];
+  },
+  /**
+   * The integration rows of the ideas `todoIds`, reached through the tasks
+   * `viewer` may see: one query for a whole list. A row per (idea, task):
+   * `aggregateTodoLandings` counts a job once.
+   */
+  listTodoIntegrations(todoIds: readonly number[], viewer?: DbViewer | null): TodoIntegrationRow[] {
+    if (!todoIds.length) return [];
+    const owner = ownerSql(viewer, 'tasks', 't.owner_user_id');
+    return db.prepare(
+      `SELECT t.todo_id AS todo_id, i.id AS id, i.mode AS mode, i.state AS state, i.branch AS branch,
+              i.pr_number AS pr_number, i.pr_url AS pr_url, i.created_at AS created_at
+       FROM ${TODO_INTEGRATION_JOIN}
+       WHERE t.todo_id IN (${todoIds.map(() => '?').join(', ')}) AND ${owner.sql}`,
+    ).all(...todoIds, ...owner.params) as TodoIntegrationRow[];
+  },
+  /**
+   * The other way round: the ideas and series of the integrations `ids`,
+   * through the tasks `viewer` may see. Same join as `listTodoIntegrations`,
+   * so a job and its idea always point at each other. A task without an idea
+   * still brings its series.
+   */
+  listIntegrationTaskLinks(ids: readonly string[], viewer?: DbViewer | null): Array<{
+    integration_id: string; todo_id: number | null; series_id: string | null;
+  }> {
+    if (!ids.length) return [];
+    const owner = ownerSql(viewer, 'tasks', 't.owner_user_id');
+    return db.prepare(
+      `SELECT DISTINCT i.id AS integration_id, t.todo_id AS todo_id, t.series_id AS series_id
+       FROM ${TODO_INTEGRATION_JOIN}
+       WHERE i.id IN (${ids.map(() => '?').join(', ')}) AND ${owner.sql}
+       ORDER BY t.created_at ASC`,
+    ).all(...ids, ...owner.params) as Array<{ integration_id: string; todo_id: number | null; series_id: string | null }>;
+  },
+  /**
+   * The links of `provider` whose ref is one of `refs`, ignoring case (a
+   * forge's owner and repository names do), on ideas `viewer` may see.
+   */
+  findTodoExternalRefs(provider: string, refs: readonly string[], viewer?: DbViewer | null): TodoExternalRefRow[] {
+    if (!refs.length) return [];
+    const owner = ownerSql(viewer, 'project_todo', 'p.owner_user_id');
+    return db.prepare(
+      `SELECT r.* FROM todo_external_ref r JOIN project_todo p ON p.id = r.todo_id
+       WHERE r.provider = ? AND lower(r.ref) IN (${refs.map(() => '?').join(', ')}) AND ${owner.sql}
+       ORDER BY r.created_at, r.id`,
+    ).all(provider, ...refs.map((r) => r.toLowerCase()), ...owner.params) as TodoExternalRefRow[];
+  },
+  /** The integrations of `project` whose pull request is `prNumber`, newest first. */
+  listIntegrationsByPullRequest(project: string, prNumber: number): IntegrationRow[] {
+    return db.prepare(
+      `SELECT * FROM integrations WHERE project = ? AND pr_number = ? ORDER BY created_at DESC`,
+    ).all(project, prNumber) as IntegrationRow[];
+  },
+  listIntegrationsBySeries(seriesId: string): IntegrationRow[] {
+    return listIntegrationsBySeriesStmt.all(seriesId) as IntegrationRow[];
+  },
+  /** A project's integration branches, newest first. */
+  listIntegrationsByProject(project: string, limit = 100): IntegrationRow[] {
+    return listIntegrationsByProjectStmt.all(project, limit) as IntegrationRow[];
+  },
+  /** Every integration branch, newest first. Unscoped: routes filter. */
+  listRecentIntegrations(limit = 100): IntegrationRow[] {
+    return listRecentIntegrationsStmt.all(limit) as IntegrationRow[];
+  },
+  /** Stores the forge's reading; publishes only when it says something new. */
+  setIntegrationChecks(id: string, checks: string | null): void {
+    const before = getIntegrationByIdStmt.get(id) as IntegrationRow | undefined;
+    if (!before) return;
+    setIntegrationChecksStmt.run(checks, id);
+    if (checksSignature(before.checks) !== checksSignature(checks)) publishIntegrationChange(id, ['checks']);
+  },
+  /** Records the pull request opened for an integration branch; false when
+   *  the row is gone or already past the 'branch' state. */
+  markIntegrationOpen(id: string, pr: { number: number; url: string; headSha: string }): boolean {
+    const opened = markIntegrationOpenStmt.run(pr.number, pr.url, pr.headSha, Date.now(), id).changes > 0;
+    if (opened) publishIntegrationChange(id, ['state', 'pull_request']);
+    return opened;
+  },
+  /** Records the new pull request of a job whose previous one was closed
+   *  without a merge; false unless the row is still 'closed'. */
+  markIntegrationReopened(id: string, pr: { number: number; url: string; headSha: string }): boolean {
+    const opened = markIntegrationReopenedStmt.run(pr.number, pr.url, pr.headSha, Date.now(), id).changes > 0;
+    if (opened) publishIntegrationChange(id, ['state', 'pull_request']);
+    return opened;
+  },
+  /** Records the head a repair pushed to the open pull request, and forgets
+   *  the checks read before it; false unless the pull request is open. */
+  setIntegrationHead(id: string, headSha: string): boolean {
+    const before = getIntegrationByIdStmt.get(id) as IntegrationRow | undefined;
+    const moved = setIntegrationHeadStmt.run(headSha, Date.now(), id).changes === 1;
+    if (moved && before) {
+      const changed: IntegrationChange[] = [];
+      if (before.head_sha !== headSha) changed.push('pull_request');
+      if (before.checks !== null) changed.push('checks');
+      if (changed.length) publishIntegrationChange(id, changed);
+    }
+    return moved;
+  },
+  /** Records a repair asked for on a job's pull request, as 'running'. */
+  insertLandingRepair(input: {
+    id: string; integrationId: string; kind: LandingRepairRow['kind']; taskId: string;
+    headBefore: string | null; createdBy: string | null;
+  }): void {
+    const now = Date.now();
+    insertLandingRepairStmt.run(input.id, input.integrationId, input.kind, input.taskId, input.headBefore, input.createdBy, now, now);
+  },
+  /** The repairs of one job, oldest first. */
+  listLandingRepairs(integrationId: string): LandingRepairRow[] {
+    return listLandingRepairsStmt.all(integrationId) as LandingRepairRow[];
+  },
+  listRunningLandingRepairs(): LandingRepairRow[] {
+    return listRunningLandingRepairsStmt.all() as LandingRepairRow[];
+  },
+  /** Concludes a running repair; false when it was concluded already. */
+  finishLandingRepair(id: string, state: 'pushed' | 'unchanged' | 'failed', opts: { headAfter?: string | null; error?: string | null } = {}): boolean {
+    return finishLandingRepairStmt.run(state, opts.headAfter ?? null, opts.error ?? null, Date.now(), id).changes === 1;
+  },
+  /** One more failed push of a running repair; the attempts after it. */
+  failLandingRepairAttempt(id: string, error: string): number {
+    failLandingRepairAttemptStmt.run(error, Date.now(), id);
+    const row = db.prepare(`SELECT attempts FROM landing_repairs WHERE id = ?`).get(id) as { attempts: number } | undefined;
+    return row?.attempts ?? 0;
+  },
+  /** Integrations whose pull request is open: what the landing poller reads. */
+  listOpenIntegrations(): IntegrationRow[] {
+    return listOpenIntegrationsStmt.all() as IntegrationRow[];
+  },
+  /** Integration branches with a remote and no pull request recorded. */
+  listRemoteBranchIntegrations(): IntegrationRow[] {
+    return listRemoteBranchIntegrationsStmt.all() as IntegrationRow[];
+  },
+  /** Local integration branches (no remote) that have not landed yet. */
+  listLocalIntegrationsToLand(): IntegrationRow[] {
+    return listLocalIntegrationsToLandStmt.all() as IntegrationRow[];
+  },
+  /** The pull request was closed without a merge; false unless it was open. */
+  markIntegrationClosed(id: string): boolean {
+    const closed = markIntegrationClosedStmt.run(Date.now(), id).changes === 1;
+    if (closed) publishIntegrationChange(id, ['state']);
+    return closed;
+  },
+  touchIntegrationPolled(id: string): void {
+    touchIntegrationPolledStmt.run(Date.now(), id);
+  },
+  /** Claims the notice of `state` ('open' | 'merged' | 'closed'): true for one
+   *  caller only, and only while the row is in that state. */
+  claimIntegrationNotice(id: string, state: IntegrationNotice): boolean {
+    return claimIntegrationNoticeStmt.run(state, Date.now(), id, state, state).changes === 1;
+  },
+  /** Hands back a notice that could not be sent. */
+  releaseIntegrationNotice(id: string, state: IntegrationNotice): void {
+    releaseIntegrationNoticeStmt.run(Date.now(), id, state);
+  },
+  /** Concluded integrations whose pilot was not told yet. */
+  listUnnotifiedIntegrations(): IntegrationRow[] {
+    return listUnnotifiedIntegrationsStmt.all() as IntegrationRow[];
   },
   /** Repoint ONE requeued task at another backend and release it now. Unlike
    *  `updateTask`, a null model is written as null: COALESCE would keep the slug
@@ -5289,6 +6584,22 @@ export const dbApi = {
   isTaskReturnNotified(id: string): boolean {
     return ((getTaskStmt.get(id) as TaskRow | undefined)?.return_notified ?? 0) === 1;
   },
+  /** Status of the latest recap the wake loop wrote about each of these tasks
+   *  (`pending`, `delivered`, `expired`…); a task without one is absent. One
+   *  scan for the whole list: the boot sweep asks about every BLOCKED task. */
+  latestTaskRecapStatus(sender: string, taskIds: readonly string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    if (taskIds.length === 0) return out;
+    const rows = db.prepare(
+      `SELECT json_extract(payload, '$.task_id') AS task_id, status FROM agent_messages
+        WHERE from_agent = ? AND json_valid(payload)
+          AND json_extract(payload, '$.kind') = 'wake_recap'
+          AND json_extract(payload, '$.task_id') IN (SELECT value FROM json_each(?))
+        ORDER BY created_at ASC, rowid ASC`,
+    ).all(sender, JSON.stringify(taskIds)) as { task_id: string; status: string }[];
+    for (const r of rows) out.set(r.task_id, r.status);
+    return out;
+  },
   /** Mark (or unmark) this mission's work return as already delivered to its pilot.
    *  Scoped to the CURRENT TURN: cleared when a turn starts, set when the return
    *  goes out (end of turn, or a message the agent wrote to its pilot itself).
@@ -5358,6 +6669,81 @@ export const dbApi = {
    * otherwise takes the "spawn a new mission" path, i.e. exactly the dispersion we
    * want to eliminate.
    */
+  /** Records what the planner's answer said of the series' issues. */
+  setSeriesResolvesIssues(seriesId: string, resolves: boolean): void {
+    db.prepare(
+      `INSERT INTO series_landing (series_id, resolves_issues, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (series_id) DO UPDATE SET resolves_issues = excluded.resolves_issues, updated_at = excluded.updated_at`,
+    ).run(seriesId, resolves ? 1 : 0, Date.now());
+  },
+  /** Records the branch and destination the planner chose for the series. */
+  setSeriesPlanLanding(seriesId: string, plan: SeriesPlanLandingRecord): void {
+    db.prepare(
+      `INSERT INTO series_landing (series_id, resolves_issues, updated_at, project, repo, branch, branch_kind, mode, base_ref, finish)
+       VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (series_id) DO UPDATE SET updated_at = excluded.updated_at, project = excluded.project,
+         repo = excluded.repo, branch = excluded.branch, branch_kind = excluded.branch_kind, mode = excluded.mode,
+         base_ref = excluded.base_ref, finish = excluded.finish`,
+    ).run(seriesId, Date.now(), plan.project, plan.repo, plan.branch, plan.branch_kind, plan.mode, plan.base_ref, plan.finish);
+  },
+  /** The branch and destination the planner chose for the series, if it chose one. */
+  getSeriesPlanLanding(seriesId: string): SeriesPlanLandingRecord | undefined {
+    const row = db.prepare(
+      `SELECT project, repo, branch, branch_kind, mode, base_ref, finish FROM series_landing
+       WHERE series_id = ? AND branch IS NOT NULL AND mode IS NOT NULL AND base_ref IS NOT NULL`,
+    ).get(seriesId) as SeriesPlanLandingRecord | undefined;
+    return row;
+  },
+  /** The series resolves its issues entirely: true only when the planner said so. */
+  seriesResolvesIssues(seriesId: string): boolean {
+    const row = db.prepare(`SELECT resolves_issues FROM series_landing WHERE series_id = ?`).get(seriesId) as { resolves_issues: number } | undefined;
+    return row?.resolves_issues === 1;
+  },
+  /** The mission piloting this series now, or null when none of its tasks names one. */
+  seriesPilotMission(seriesId: string): string | null {
+    const row = seriesPilotStmt.get(seriesId) as { creator_mission_id: string | null } | undefined;
+    return row?.creator_mission_id ?? null;
+  },
+  /**
+   * A task's whole lineage: the root it descends from (climbing review, merge,
+   * doc and repair iterations back up) and every follow-up below that root,
+   * the root first. A task with no lineage is a lineage of one. Undefined when
+   * the task does not exist.
+   */
+  listTaskLineage(taskId: string): TaskRow[] | undefined {
+    let root = getTaskStmt.get(taskId) as TaskRow | undefined;
+    if (!root) return undefined;
+    // A hand-written link can loop: a visited set bounds the climb.
+    const climbed = new Set([root.id]);
+    for (let up = followedTask(root); up && !climbed.has(up.id); up = followedTask(up)) {
+      climbed.add(up.id);
+      root = up;
+    }
+    const lineage = new Map<string, TaskRow>([[root.id, root]]);
+    const frontier = [root.id];
+    while (frontier.length > 0) {
+      const id = frontier.shift() as string;
+      for (const t of listFollowUpsStmt.all({ id }) as TaskRow[]) {
+        if (lineage.has(t.id)) continue;
+        lineage.set(t.id, t);
+        frontier.push(t.id);
+      }
+    }
+    return [...lineage.values()];
+  },
+  /**
+   * Attach tasks to a series and its pilot, in one transaction: a chain half
+   * attached would send half its returns nowhere. The caller picks the tasks
+   * (`listTaskLineage`) and checks the series exists.
+   */
+  attachTasksToSeries(taskIds: readonly string[], seriesId: string, pilotMissionId: string): number {
+    let changed = 0;
+    db.transaction(() => {
+      const now = Date.now();
+      for (const id of taskIds) changed += attachTaskSeriesStmt.run(seriesId, pilotMissionId, now, id).changes;
+    })();
+    return changed;
+  },
   remapSeriesOrchestratorMission(seriesId: string, oldMissionId: string | null, newMissionId: string): number {
     let changed = 0;
     db.transaction(() => {
@@ -5604,7 +6990,7 @@ export const dbApi = {
     // THREE known forms (dedicated event, `result` as
     // 429, text message). This last case was missing
     // here, so a mission killed by quota on
-    const hit = bestRateLimit(recent.map((r) => ({ type: r.type, payload: parse(r) })));
+    const hit = bestRateLimit(recent.map((r) => ({ type: r.type, payload: parse(r), timestamp: r.timestamp })));
     if (hit) {
       // A 402 is not a quota window (`kind`, cf. rate-limit.ts): flattening the
       // two wrote "quota reopens at HH:MM" onto the Kanban for an account that
@@ -5742,10 +7128,20 @@ export const dbApi = {
   getMission(id: string, viewer?: DbViewer | null): MissionRow | undefined {
     return rowVisible(getMissionStmt.get(id) as MissionRow | undefined, viewer, 'missions');
   },
-  /** Agent and `source_meta` of a mission, for the board (TIM-0109). The
+  /**
+   * Which of these missions the viewer may read, by the rule of `getMission`,
+   * in one query: a list that shows a mission's state per row checks them in
+   * a batch, not one read per row.
+   */
+  readableMissionIds(ids: readonly string[], viewer?: DbViewer | null): Set<string> {
+    if (ids.length === 0) return new Set();
+    const rows = missionOwnersStmt.all(JSON.stringify([...new Set(ids)])) as Array<{ id: string; owner_user_id: string | null }>;
+    return new Set(rows.filter((row) => rowVisible(row, viewer, 'missions')).map((row) => row.id));
+  },
+  /** Agent, `source_meta` and LLM pair of a mission, for the board (TIM-0109, #1109). The
    *  caller has already checked the task the mission runs. */
-  getMissionRunner(id: string): Pick<MissionRow, 'agent_name' | 'source_meta'> | undefined {
-    return missionRunnerStmt.get(id) as Pick<MissionRow, 'agent_name' | 'source_meta'> | undefined;
+  getMissionRunner(id: string): MissionRunnerRow | undefined {
+    return missionRunnerStmt.get(id) as MissionRunnerRow | undefined;
   },
   /** Who started the mission (`mission-origin.ts`), by the list's own SQL.
    *  A label, not a read: the caller has already checked the mission. */
@@ -5942,6 +7338,10 @@ export const dbApi = {
   searchMissions(opts: {
     q: string; agents?: string[]; since?: number; until?: number; limit?: number;
     viewer?: DbViewer | null;
+    /** Markers around a match in `snippet`. The default guillemets read well
+     *  in an agent's answer; a screen that highlights the match passes
+     *  control characters no conversation contains. */
+    marks?: { open: string; close: string };
   }): MissionSearchHit[] {
     const fts = toMissionFtsQuery(opts.q);
     if (!fts) return [];
@@ -5966,10 +7366,10 @@ export const dbApi = {
     try {
       return db.prepare(
         `SELECT s.mission_id, s.role, s.ts, s.event_id,
-                m.agent_name, m.status, m.started_at, m.mission,
+                m.agent_name, m.status, m.started_at, m.mission, m.title,
                 t.id AS task_id, t.title AS task_title,
-                -- french-ok: the guillemets that mark a match in a snippet
-                snippet(mission_search_fts, 0, '«', '»', '…', 20) AS snippet
+                -- french-ok: the guillemets that mark a match in a snippet, unless the caller picks its own
+                snippet(mission_search_fts, 0, coalesce(?, '«'), coalesce(?, '»'), '…', 20) AS snippet
            FROM mission_search_fts f
            JOIN mission_search s ON s.id = f.rowid
            JOIN missions m ON m.id = s.mission_id
@@ -5977,12 +7377,48 @@ export const dbApi = {
           WHERE ${where.join(' AND ')}
           ORDER BY f.rank
           LIMIT ?`,
-      ).all(...params) as MissionSearchHit[];
+      ).all(opts.marks?.open ?? null, opts.marks?.close ?? null, ...params) as MissionSearchHit[];
     } catch {
       // Invalid FTS5 query despite sanitising: we return empty rather than propagate an
       // unreadable SqliteError up to the calling agent. The `status` filter used to be
       return [];
     }
+  },
+  /**
+   * Missions whose id starts with `prefix` (lower-case hex and dashes, as
+   * `randomUUID` writes them), most recent first, in the viewer's scope.
+   * A range on the primary key rather than a LIKE: SQLite only turns a LIKE
+   * into an index lookup under a case-insensitive collation, which the id
+   * column does not have.
+   */
+  findMissionsByIdPrefix(opts: {
+    prefix: string; agents?: string[]; limit?: number; viewer?: DbViewer | null;
+  }): MissionIdMatch[] {
+    const prefix = opts.prefix.toLowerCase();
+    if (!prefix) return [];
+    const limit = Math.max(1, Math.min(200, opts.limit ?? 30));
+    const where: string[] = ['m.id >= ?', 'm.id < ?'];
+    const params: unknown[] = [prefix, `${prefix}\uffff`];
+    if (opts.agents) {
+      if (!opts.agents.length) return [];
+      where.push(`m.agent_name IN (${opts.agents.map(() => '?').join(', ')})`);
+      params.push(...opts.agents);
+    }
+    const owner = ownerSql(opts.viewer, 'missions', 'm.owner_user_id');
+    if (owner.sql !== '1=1') {
+      where.push(owner.sql);
+      params.push(...owner.params);
+    }
+    params.push(limit);
+    return db.prepare(
+      `SELECT m.id AS mission_id, m.agent_name, m.status, m.started_at, m.mission, m.title,
+              t.id AS task_id, t.title AS task_title
+         FROM missions m
+         LEFT JOIN tasks t ON t.id = m.task_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY m.started_at DESC
+        LIMIT ?`,
+    ).all(...params) as MissionIdMatch[];
   },
   listMissions(
     limit = 100,
@@ -5990,39 +7426,24 @@ export const dbApi = {
     status?: string,
     viewer?: DbViewer | null,
     origin?: MissionOriginFilter,
+    page: MissionListPage = {},
   ): MissionListRow[] {
+    const query = missionListQuery(agentNames, status, viewer, origin, page);
+    if (query === 'all') return listMissionsStmt.all(limit) as MissionListRow[];
+    if (query === 'none') return [];
+    return db.prepare(query.sql).all(...query.params, limit) as MissionListRow[];
+  },
+  /**
+   * The list rows of `ids` the viewer may read, whatever the list's filters:
+   * the ancestors a page names without carrying them (`GET /api/missions?ancestors=1`).
+   * Unknown and unreadable ids are left out; at most 500 ids per call.
+   */
+  listMissionRowsByIds(ids: readonly string[], viewer?: DbViewer | null): MissionListRow[] {
+    const wanted = [...new Set(ids)].slice(0, 500);
+    if (!wanted.length) return [];
     const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
-    const scoped = owner.sql !== '1=1';
-    if (!agentNames && !status && !scoped && !origin) return listMissionsStmt.all(limit) as MissionListRow[];
-    if (agentNames && agentNames.length === 0) return [];
-    // missing: `/api/missions?status=running` returned the N latest missions of ALL
-    // statuses, in silence. An agent diagnosing
-    // cap saturation read 100 "running" missions
-    // where there were 11 (2026-08-22) — an ignored filter lies more efficiently than an
-    // error.
-    const where: string[] = [];
-    const params: unknown[] = [];
-    if (agentNames) {
-      where.push(`m.agent_name IN (${agentNames.map(() => '?').join(', ')})`);
-      params.push(...agentNames);
-    }
-    if (status) {
-      where.push('m.status = ?');
-      params.push(status);
-    }
-    if (origin === 'automated') {
-      where.push(`(${MISSION_ORIGIN_SQL}) <> 'user'`);
-    } else if (origin) {
-      where.push(`(${MISSION_ORIGIN_SQL}) = ?`);
-      params.push(origin);
-    }
-    if (scoped) {
-      where.push(owner.sql);
-      params.push(...owner.params);
-    }
-    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const stmt = db.prepare(missionListSql(whereSql));
-    return stmt.all(...params, limit) as MissionListRow[];
+    const where = `WHERE m.id IN (${wanted.map(() => '?').join(', ')})${owner.sql === '1=1' ? '' : ` AND ${owner.sql}`}`;
+    return db.prepare(missionListSql(where)).all(...wanted, ...owner.params, wanted.length) as MissionListRow[];
   },
   /**
    * The candidates the chat binds when its URL names no mission: the agent's
@@ -6031,12 +7452,17 @@ export const dbApi = {
    * picks the first running one, else the first — what the chat did with the
    * full list, minus the 300 briefs and per-row aggregates.
    */
-  listLatestMissionCandidates(agent: string, viewer?: DbViewer | null, window = 300): LatestMissionCandidate[] {
+  listLatestMissionCandidates(agent: string, viewer?: DbViewer | null, window = 300, archivedFor?: string): LatestMissionCandidate[] {
     const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
+    // The person's archived missions are out of their list, so out of this pick too (TODO #1228).
+    const archive = archivedFor
+      ? `AND NOT EXISTS (SELECT 1 FROM mission_user_state us
+                          WHERE us.user_id = ? AND us.mission_id = m.id AND us.archived_at IS NOT NULL)`
+      : '';
     return db.prepare(
       `WITH page AS (
          SELECT m.id, m.agent_name, m.status, m.started_at, m.source_channel FROM missions m
-          WHERE m.agent_name = ? AND ${owner.sql}
+          WHERE m.agent_name = ? AND ${owner.sql} ${archive}
           ORDER BY m.started_at DESC
           LIMIT ?
        )
@@ -6050,7 +7476,7 @@ export const dbApi = {
        )
        -- Sorted outside the join: there, last_event_at would name the column of st, not the alias.
        ORDER BY COALESCE(last_event_at, started_at) DESC, started_at DESC`,
-    ).all(agent, ...owner.params, window) as LatestMissionCandidate[];
+    ).all(agent, ...owner.params, ...(archivedFor ? [archivedFor] : []), window) as LatestMissionCandidate[];
   },
   /**
    * Missions still running or ended since `endedSince` (epoch ms), with only the
@@ -6285,6 +7711,15 @@ export const dbApi = {
   markMissionUserEngaged(id: string): void {
     db.prepare(`UPDATE missions SET user_engaged = 1 WHERE id = ? AND user_engaged = 0`).run(id);
   },
+  /** See the `closure_ignored` column: set after the last ignored question, cleared when a turn starts. */
+  setMissionClosureIgnored(id: string, ignored: boolean): void {
+    if (ignored) db.prepare(`UPDATE missions SET closure_ignored = 1 WHERE id = ? AND closure_ignored = 0`).run(id);
+    else db.prepare(`UPDATE missions SET closure_ignored = 0 WHERE id = ? AND closure_ignored != 0`).run(id);
+  },
+  /** The idle reap takes a mission that ignored its closure questions: the only death that ends its task (see the column). */
+  confirmClosureIgnoredReap(id: string): void {
+    db.prepare(`UPDATE missions SET closure_ignored = 2 WHERE id = ? AND closure_ignored = 1`).run(id);
+  },
   getLatestSessionForAgent(agentName: string, ownerUserId?: string | null): string | null {
     const row = (ownerUserId === undefined ? latestSessionStmt.get(agentName)
       : db.prepare(`SELECT session_id FROM missions WHERE agent_name = ? AND owner_user_id IS ?
@@ -6336,6 +7771,12 @@ export const dbApi = {
     if (!row) return null;
     return { id: row.id, agentName: row.agent_name, backendOverride: row.backend_override,
       ownerUserId: row.owner_user_id };
+  },
+  /** The open mission of `agentName` that carries this provider session, if
+   *  any: a new mission resuming it would run a twin of a live one. */
+  openMissionIdForSession(sessionId: string, agentName: string): string | null {
+    const row = openMissionBySessionStmt.get(sessionId, agentName) as { id: string } | undefined;
+    return row?.id ?? null;
   },
   /**
    * The user (or a plugin acting as one) renames a mission: `manual`, which no
@@ -6658,8 +8099,13 @@ export const dbApi = {
   setMissionDocumentedAt(id: string, ts: number | null): void {
     setMissionDocumentedAtStmt.run(ts, id);
   },
-  countUserTurns(missionId: string): number {
-    return (countUserTurnsStmt.get(missionId) as { n: number }).n;
+  /** Messages sent into a mission (by the human, an agent or the daemon), tool results left out. */
+  countUserMessages(missionId: string): number {
+    return (countUserMessagesStmt.get(missionId) as { n: number }).n;
+  },
+  /** Raw payloads of a mission's first `user` events that are not tool results, oldest first. */
+  listUserMessagePayloads(missionId: string, limit: number): string[] {
+    return (listUserMessagePayloadsStmt.all(missionId, limit) as Array<{ payload: string }>).map((r) => r.payload);
   },
   /** Highest events.id currently stored for a mission. Used to know
    *  whether an existing summary is up-to-date. Returns 0 if empty. */
@@ -6762,6 +8208,8 @@ export const dbApi = {
     traceId?: string | null;
     dismissOn?: readonly NotificationDismissOn[] | null;
     expiresAt?: number | null;
+    /** The code of `title` and `body` when the daemon wrote them (`daemonMessages.<code>.title|body`). */
+    message?: DaemonMessage | null;
   }): NotificationRow {
     const now = Date.now();
     // §7: the title carries as much prose as the body — a report headline is a
@@ -6769,6 +8217,7 @@ export const dbApi = {
     n = { ...n, title: redactText(n.title), body: redactNullable(n.body) };
     const owner = resolveNotificationOwner(n);
     const dismissOn = n.dismissOn && n.dismissOn.length > 0 ? JSON.stringify(n.dismissOn) : null;
+    const messageCode = encodeDaemonMessage(n.message, redactText);
     insertNotificationStmt.run(
       n.id,
       n.type,
@@ -6783,6 +8232,7 @@ export const dbApi = {
       owner,
       dismissOn,
       n.expiresAt ?? null,
+      messageCode,
     );
     return {
       id: n.id,
@@ -6796,6 +8246,7 @@ export const dbApi = {
       source: n.source ?? null,
       dismiss_on: dismissOn,
       expires_at: n.expiresAt ?? null,
+      message_code: messageCode,
       created_at: now,
       read_at: null,
       dismissed_at: null,
@@ -7108,6 +8559,9 @@ export const dbApi = {
   settleCommandRequest(id: string, status: Exclude<CommandRequestStatus, 'pending'>): boolean {
     return settleCommandRequestStmt.run(status, Date.now(), id).changes > 0;
   },
+  completeCommandRequest(id: string): boolean {
+    return completeCommandRequestStmt.run(Date.now(), id).changes > 0;
+  },
   listCommandRequests(filter: { ownerUserId: string; missionId?: string; status?: CommandRequestStatus; limit?: number }): CommandRequestRow[] {
     const where = ['owner_user_id = ?'];
     const params: (string | number)[] = [filter.ownerUserId];
@@ -7200,19 +8654,23 @@ export const dbApi = {
   // every reader (graph, backup, workflows import, /api/routines) is unchanged.
   // Update semantics are the historical COALESCE ones: a null keeps the value.
   createRoutine(
-    r: Omit<RoutineRow, 'created_at' | 'updated_at' | 'last_run_at' | 'owner_user_id'>
-      & { last_run_at?: number | null; owner_user_id?: string | null },
+    r: Omit<RoutineRow, 'created_at' | 'updated_at' | 'last_run_at' | 'owner_user_id' | keyof RoutineExtras>
+      & { last_run_at?: number | null; owner_user_id?: string | null } & RoutineExtras,
   ): void {
     const now = Date.now();
     db.prepare(
-      `INSERT INTO triggers (id, name, source, enabled, config, actions, created_by, owner_user_id, last_run_at, next_run_at, created_at, updated_at)
-       VALUES (?, ?, 'schedule', ?, ?, ?, 'routine', ?, ?, ?, ?, ?)`,
+      `INSERT INTO triggers (id, name, source, enabled, config, actions, created_by, owner_user_id,
+         extra_skills, extra_mcp_servers, extra_allowed_tools, last_run_at, next_run_at, created_at, updated_at)
+       VALUES (?, ?, 'schedule', ?, ?, ?, 'routine', ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       r.id, r.name,
       r.enabled ? 1 : 0,
       JSON.stringify({ cron: r.cron_expr }),
       JSON.stringify([routineAction(r)]),
       r.owner_user_id ?? null,
+      storedList(r.extra_skills),
+      storedList(r.extra_mcp_servers),
+      storedList(r.extra_allowed_tools),
       r.last_run_at ?? null,
       r.next_run_at ?? null,
       now, now,
@@ -7241,7 +8699,7 @@ export const dbApi = {
       enabled?: boolean;
       project?: string | null;
       next_run_at?: number | null;
-    },
+    } & RoutineExtras,
   ): void {
     const current = this.getRoutine(id);
     if (!current) return;
@@ -7251,6 +8709,9 @@ export const dbApi = {
       task_type: fields.task_type ?? current.task_type,
       project: fields.project ?? current.project,
     };
+    // An extra left undefined keeps its value; null or an empty list clears it.
+    const extra = (key: keyof RoutineExtras): string | null =>
+      fields[key] === undefined ? current[key] : storedList(fields[key]);
     db.prepare(
       `UPDATE triggers SET
          name = COALESCE(?, name),
@@ -7258,6 +8719,9 @@ export const dbApi = {
          actions = ?,
          enabled = COALESCE(?, enabled),
          next_run_at = COALESCE(?, next_run_at),
+         extra_skills = ?,
+         extra_mcp_servers = ?,
+         extra_allowed_tools = ?,
          updated_at = ?
        WHERE id = ? AND created_by = 'routine'`,
     ).run(
@@ -7266,6 +8730,9 @@ export const dbApi = {
       JSON.stringify([routineAction(merged)]),
       fields.enabled === undefined ? null : (fields.enabled ? 1 : 0),
       fields.next_run_at === undefined ? null : fields.next_run_at,
+      extra('extra_skills'),
+      extra('extra_mcp_servers'),
+      extra('extra_allowed_tools'),
       Date.now(),
       id,
     );
@@ -7540,7 +9007,12 @@ export const dbApi = {
   listWorkflows(viewer?: DbViewer | null): WorkflowRow[] { const o=ownerSql(viewer,'workflows'); return db.prepare(`SELECT * FROM workflows WHERE ${o.sql} ORDER BY updated_at DESC`).all(...o.params) as WorkflowRow[]; },
   updateWorkflow(id: string, fields: Partial<Pick<WorkflowRow,'name'|'description'|'project'|'draft'|'enabled'|'agent_name'>>, viewer?: DbViewer | null): WorkflowRow | undefined { const row=this.getWorkflow(id,viewer); if(!row)return undefined; db.prepare(`UPDATE workflows SET name=COALESCE(?,name),description=COALESCE(?,description),project=COALESCE(?,project),draft=COALESCE(?,draft),enabled=COALESCE(?,enabled),agent_name=COALESCE(?,agent_name),updated_at=? WHERE id=?`).run(fields.name??null,fields.description??null,fields.project??null,fields.draft??null,fields.enabled??null,fields.agent_name??null,Date.now(),row.id); return this.getWorkflow(row.id,viewer); },
   deleteWorkflow(id: string, viewer?: DbViewer | null): boolean { const row=this.getWorkflow(id,viewer); return !!row && db.prepare(`DELETE FROM workflows WHERE id=?`).run(row.id).changes > 0; },
+  /** Publishes: stores the version and makes it the one every non-draft run reads. */
   insertWorkflowVersion(row: WorkflowVersionRow): void { db.prepare(`INSERT INTO workflow_versions (workflow_id,version,definition,published_at,published_by) VALUES (?,?,?,?,?)`).run(row.workflow_id,row.version,row.definition,row.published_at,row.published_by); db.prepare(`UPDATE workflows SET published_version=?, updated_at=? WHERE id=?`).run(row.version,row.published_at,row.workflow_id); },
+  /** Freezes a draft for a test run: stored so the run can reload it, never published. */
+  insertWorkflowDraftVersion(row: WorkflowVersionRow): void { db.prepare(`INSERT INTO workflow_versions (workflow_id,version,definition,published_at,published_by) VALUES (?,?,?,?,?)`).run(row.workflow_id,row.version,row.definition,row.published_at,row.published_by); },
+  /** Draft runs take numbers too, so the next one is past every stored row, not past the published one. */
+  nextWorkflowVersion(workflowId: string): number { return ((db.prepare(`SELECT MAX(version) AS top FROM workflow_versions WHERE workflow_id=?`).get(workflowId) as { top: number | null }).top ?? 0) + 1; },
   getWorkflowVersion(workflowId: string, version: number): WorkflowVersionRow | undefined { return db.prepare(`SELECT * FROM workflow_versions WHERE workflow_id=? AND version=?`).get(workflowId,version) as WorkflowVersionRow | undefined; },
   insertWorkflowRun(row: WorkflowRunRow): void { db.prepare(`INSERT INTO workflow_runs (id,workflow_id,version,status,trigger,input,context,error,started_at,ended_at,owner_user_id,tokens_in,tokens_out,cost_usd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(row.id,row.workflow_id,row.version,row.status,row.trigger,row.input,row.context,row.error,row.started_at,row.ended_at,row.owner_user_id,row.tokens_in,row.tokens_out,row.cost_usd); },
   getWorkflowRun(id: string, viewer?: DbViewer | null): WorkflowRunRow | undefined { return rowVisible(db.prepare(`SELECT * FROM workflow_runs WHERE id=?`).get(id) as WorkflowRunRow | undefined,viewer,'workflow_runs'); },
@@ -7633,13 +9105,25 @@ export const dbApi = {
   setProjectCreatedBy(slug: string, origin: string): void {
     db.prepare(`UPDATE projects SET created_by = ? WHERE slug = ?`).run(origin, slug);
   },
+  /** The one door for `integration`: `upsertProject` never writes it, so a
+   *  meta edit cannot clear or forge the setting. False = no such project. */
+  setProjectIntegration(slug: string, json: string | null): boolean {
+    return db.prepare(`UPDATE projects SET integration = ?, updated_at = ? WHERE slug = ?`)
+      .run(json, Date.now(), slug).changes > 0;
+  },
+  /** The one door for `extra_dirs`: `upsertProject` never writes it, so a meta
+   *  edit cannot open a folder. False = no such project. */
+  setProjectExtraDirs(slug: string, json: string | null): boolean {
+    return db.prepare(`UPDATE projects SET extra_dirs = ?, updated_at = ? WHERE slug = ?`)
+      .run(json, Date.now(), slug).changes > 0;
+  },
   listProjectRows(): ProjectRow[] {
     return db.prepare(`SELECT * FROM projects ORDER BY slug`).all() as ProjectRow[];
   },
   /** Partial upsert: only defined fields are written (merge with the existing). */
   upsertProject(
     slug: string,
-    fields: Partial<Omit<ProjectRow, 'slug' | 'created_at' | 'updated_at' | 'created_by'>> = {},
+    fields: Partial<Omit<ProjectRow, 'slug' | 'created_at' | 'updated_at' | 'created_by' | 'integration' | 'extra_dirs'>> = {},
   ): void {
     const now = Date.now();
     const cur = this.getProjectRow(slug);
@@ -7686,16 +9170,24 @@ export const dbApi = {
       `INSERT INTO workspaces (slug, name, color, lead_agent, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
     ).run(row.slug, row.name, row.color, row.lead_agent, now, now);
   },
-  updateWorkspace(slug: string, fields: Partial<Pick<WorkspaceRow, 'name' | 'color' | 'lead_agent'>>): void {
+  /** Updates the pole and, in the same transaction, sets the tag of the
+   *  `retag` projects to `fields.name` (a rename that would orphan them). */
+  updateWorkspace(slug: string, fields: Partial<Pick<WorkspaceRow, 'name' | 'color' | 'lead_agent'>>, retag: readonly string[] = []): void {
     const cur = this.getWorkspaceRow(slug);
     if (!cur) return;
-    db.prepare(`UPDATE workspaces SET name=?, color=?, lead_agent=?, updated_at=? WHERE slug=?`).run(
-      fields.name ?? cur.name,
-      fields.color === undefined ? cur.color : fields.color,
-      fields.lead_agent === undefined ? cur.lead_agent : fields.lead_agent,
-      Date.now(),
-      slug,
-    );
+    const name = fields.name ?? cur.name;
+    db.transaction(() => {
+      const now = Date.now();
+      db.prepare(`UPDATE workspaces SET name=?, color=?, lead_agent=?, updated_at=? WHERE slug=?`).run(
+        name,
+        fields.color === undefined ? cur.color : fields.color,
+        fields.lead_agent === undefined ? cur.lead_agent : fields.lead_agent,
+        now,
+        slug,
+      );
+      const setTag = db.prepare(`UPDATE projects SET workspace = ?, updated_at = ? WHERE slug = ?`);
+      for (const p of retag) setTag.run(name, now, p);
+    })();
   },
   /** Removes the pole and detaches the given projects (they keep existing). */
   deleteWorkspace(slug: string, projectSlugs: readonly string[]): void {
@@ -7906,12 +9398,34 @@ export const dbApi = {
     ).run(Date.now(), a.runId ?? null, a.scope ?? null, a.project ?? null, a.agent ?? null,
       a.action, a.ruleId ?? null, a.targetRuleId ?? null, a.candidateText ?? null, a.rationale ?? null);
   },
+  /**
+   * Removes a rule's wording from the curation journal, keeping the decision
+   * itself (who, when, what action). A deleted rule must not survive as text
+   * in its own audit trail; `onlyText` limits it to one wording, for a rule
+   * rewritten rather than deleted. The rows that name the rule are its own
+   * (`rule_id`) and the merges into it, whose text is the merged wording.
+   * Returns the rows emptied.
+   */
+  redactMemoryAuditText(ruleId: number, onlyText?: string): number {
+    const where = `candidate_text IS NOT NULL AND (rule_id = ? OR (target_rule_id = ? AND action = 'merge'))`;
+    if (onlyText === undefined) {
+      return db.prepare(`UPDATE memory_audit SET candidate_text = NULL WHERE ${where}`).run(ruleId, ruleId).changes;
+    }
+    return db.prepare(`UPDATE memory_audit SET candidate_text = NULL WHERE ${where} AND candidate_text = ?`)
+      .run(ruleId, ruleId, onlyText).changes;
+  },
   listMemoryAudit(opts: { runId?: string; project?: string | null; limit?: number } = {}): MemoryAuditRow[] {
     const where: string[] = [];
     const args: unknown[] = [];
     if (opts.runId) { where.push('run_id=?'); args.push(opts.runId); }
     if (opts.project !== undefined) { where.push('project IS ?'); args.push(opts.project); }
-    const sql = `SELECT * FROM memory_audit ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ts DESC LIMIT ?`;
+    // `rule_deleted`: the rule the row speaks of (the target of a merge) is
+    // gone, so an empty text is the deletion's doing, not a missing record.
+    const sql = `SELECT a.*, CASE WHEN COALESCE(CASE WHEN a.action = 'merge' THEN a.target_rule_id END, a.rule_id) IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM memory_rules r
+                                    WHERE r.id = COALESCE(CASE WHEN a.action = 'merge' THEN a.target_rule_id END, a.rule_id))
+                 THEN 1 ELSE 0 END AS rule_deleted
+                 FROM memory_audit a ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY a.ts DESC LIMIT ?`;
     return db.prepare(sql).all(...args, opts.limit ?? 100) as MemoryAuditRow[];
   },
   listRules(opts: { scope?: string; project?: string | null; agent?: string | null; source?: string } = {}): MemoryRuleRow[] {
@@ -8177,25 +9691,43 @@ export const dbApi = {
     );
     return this.getProjectTodo(Number(r.lastInsertRowid)) as ProjectTodoRow;
   },
-  listProjectTodo(opts: {
-    status?: ProjectTodoStatus; project?: string; limit?: number; viewer?: DbViewer | null;
-    urgency?: TodoUrgency; progress?: TodoProgress;
-  } = {}): ProjectTodoRow[] {
-    const where: string[] = [];
-    const args: unknown[] = [];
-    if (opts.status) { where.push('status = ?'); args.push(opts.status); }
-    if (opts.urgency) { where.push('urgency = ?'); args.push(opts.urgency); }
-    // Untagged legacy rows count as `todo`.
-    if (opts.progress) { where.push(opts.progress === 'todo' ? "(progress = 'todo' OR progress IS NULL)" : 'progress = ?'); if (opts.progress !== 'todo') args.push(opts.progress); }
-    if (opts.project) { where.push('project = ?'); args.push(opts.project); }
-    const owner = ownerSql(opts.viewer, 'project_todo');
-    if (owner.sql !== '1=1') { where.push(owner.sql); args.push(...owner.params); }
+  listProjectTodo(opts: ProjectTodoFilter & { status?: ProjectTodoStatus; limit?: number } = {}): ProjectTodoRow[] {
+    const where = projectTodoWhere(opts);
+    if (opts.status) { where.sql.push('status = ?'); where.args.push(opts.status); }
     // Open items bubble to the top: the cockpit shows a short list. Promoted
     // ideas sink below the done ones — they left the notebook for the board.
-    const sql = `SELECT * FROM project_todo ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    const sql = `SELECT * FROM project_todo ${where.sql.length ? 'WHERE ' + where.sql.join(' AND ') : ''}
                  ORDER BY (status = 'open') DESC, (status = 'promoted') ASC, created_at DESC LIMIT ?`;
-    args.push(opts.limit ?? 200);
-    return db.prepare(sql).all(...args) as ProjectTodoRow[];
+    return db.prepare(sql).all(...where.args, opts.limit ?? PROJECT_TODO_LIST_DEFAULT_LIMIT) as ProjectTodoRow[];
+  },
+  /**
+   * Exact counts behind a list, which the `LIMIT` of `listProjectTodo` cannot
+   * give: a client that counted the rows it received stopped at the limit.
+   * `byStatus` honours every filter but the status, so one request tells how
+   * many ideas each status holds; `byUrgency` also drops the urgency filter,
+   * so the type chips can say what each one would show.
+   */
+  countProjectTodo(opts: ProjectTodoFilter = {}): ProjectTodoCounts {
+    const where = projectTodoWhere({ ...opts, urgencies: undefined, urgency: undefined });
+    const rows = db.prepare(
+      `SELECT status, urgency, COUNT(*) n FROM project_todo
+       ${where.sql.length ? 'WHERE ' + where.sql.join(' AND ') : ''} GROUP BY status, urgency`,
+    ).all(...where.args) as Array<{ status: ProjectTodoStatus; urgency: string | null; n: number }>;
+    const urgencyKeys: readonly ProjectTodoUrgencyKey[] = [...TODO_URGENCIES, 'none'];
+    const zeroes = (): Record<ProjectTodoUrgencyKey, number> =>
+      Object.fromEntries(urgencyKeys.map((k) => [k, 0])) as Record<ProjectTodoUrgencyKey, number>;
+    const out: ProjectTodoCounts = {
+      byStatus: { open: 0, done: 0, promoted: 0 },
+      byUrgency: { open: zeroes(), done: zeroes(), promoted: zeroes() },
+    };
+    const selected = urgencySelection(opts);
+    for (const r of rows) {
+      if (!(r.status in out.byStatus)) continue;
+      const key: ProjectTodoUrgencyKey = urgencyKeys.find((k) => k === r.urgency) ?? 'none';
+      out.byUrgency[r.status][key] += r.n;
+      if (!selected || selected.has(key)) out.byStatus[r.status] += r.n;
+    }
+    return out;
   },
   getProjectTodo(id: number, viewer?: DbViewer | null): ProjectTodoRow | undefined {
     return rowVisible(
@@ -8682,6 +10214,80 @@ export const dbApi = {
     return next;
   },
 
+  /**
+   * Archives (`archived = true`) or restores a mission for one account only
+   * (TODO #1228). Touches nothing else: not the mission's status, process,
+   * events, memory or `mission_search` index. Returns the stored stamp.
+   */
+  setMissionArchived(userId: string, missionId: string, archived: boolean): number | null {
+    if (!userId) throw new Error('mission_user_state.user_id must not be empty');
+    const at = archived ? Date.now() : null;
+    // An archived mission leaves the lists, so it cannot head them: archiving unpins.
+    db.prepare(
+      `INSERT INTO mission_user_state (user_id, mission_id, archived_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id, mission_id) DO UPDATE SET archived_at = excluded.archived_at,
+         pinned_at = CASE WHEN excluded.archived_at IS NULL THEN pinned_at ELSE NULL END`,
+    ).run(userId, missionId, at);
+    return at;
+  },
+  /**
+   * Pins (`pinned = true`) or unpins a mission for one account only: it
+   * heads that person's lists. Pinning takes it out of their archive, the one
+   * place where a pin would not show. Returns the stored stamp.
+   */
+  setMissionPinned(userId: string, missionId: string, pinned: boolean): number | null {
+    if (!userId) throw new Error('mission_user_state.user_id must not be empty');
+    const at = pinned ? Date.now() : null;
+    db.prepare(
+      `INSERT INTO mission_user_state (user_id, mission_id, pinned_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id, mission_id) DO UPDATE SET pinned_at = excluded.pinned_at,
+         archived_at = CASE WHEN excluded.pinned_at IS NULL THEN archived_at ELSE NULL END`,
+    ).run(userId, missionId, at);
+    return at;
+  },
+  /** Both per-account stamps of a mission (`null` each when unset, or without an account). */
+  missionUserState(userId: string | null | undefined, missionId: string): { archived_at: number | null; pinned_at: number | null } {
+    if (!userId) return { archived_at: null, pinned_at: null };
+    const row = db.prepare(
+      `SELECT archived_at, pinned_at FROM mission_user_state WHERE user_id = ? AND mission_id = ?`,
+    ).get(userId, missionId) as { archived_at: number | null; pinned_at: number | null } | undefined;
+    return { archived_at: row?.archived_at ?? null, pinned_at: row?.pinned_at ?? null };
+  },
+  /** When `userId` archived the mission, `null` when it is not archived for that account. */
+  missionArchivedAt(userId: string | null | undefined, missionId: string): number | null {
+    if (!userId) return null;
+    const row = db.prepare(
+      `SELECT archived_at FROM mission_user_state WHERE user_id = ? AND mission_id = ?`,
+    ).get(userId, missionId) as { archived_at: number | null } | undefined;
+    return row?.archived_at ?? null;
+  },
+
+  /** The notices the account closed for good, oldest first; `[]` with no account, no row or a malformed value. */
+  userDismissedNoticesGet(userId: string | null | undefined): string[] {
+    if (!userId) return [];
+    const row = db.prepare(`SELECT dismissed_notices FROM user_prefs WHERE user_id=?`).get(userId) as { dismissed_notices: string | null } | undefined;
+    return parseStoredDismissedNotices(row?.dismissed_notices);
+  },
+  /** Adds one key (already validated by the route) to the list; the chrome columns keep their defaults when the row is new. */
+  userDismissedNoticeAdd(userId: string, key: string): string[] {
+    if (!userId) throw new Error('user_prefs.user_id must not be empty');
+    const next = addDismissedNotice(this.userDismissedNoticesGet(userId), key);
+    db.prepare(
+      `INSERT INTO user_prefs (user_id, theme, layout, scheme, updated_at, dismissed_notices)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         dismissed_notices=excluded.dismissed_notices,
+         updated_at=excluded.updated_at`,
+    ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, Date.now(), JSON.stringify(next));
+    return next;
+  },
+  /** Forgets every closed notice of the account, and only of it: the cards may show again. No row, nothing to do. */
+  userDismissedNoticesClear(userId: string): string[] {
+    if (!userId) throw new Error('user_prefs.user_id must not be empty');
+    db.prepare(`UPDATE user_prefs SET dismissed_notices=NULL, updated_at=? WHERE user_id=?`).run(Date.now(), userId);
+    return [];
+  },
+
   /** The account's series-planner presets, in their order; `[]` with no account, no row or a malformed value. */
   userPlanPresetsGet(userId: string | null | undefined): PlanPreset[] {
     if (!userId) return [];
@@ -9022,6 +10628,96 @@ export const dbApi = {
     return db.prepare(`DELETE FROM secret_access WHERE at < ?`).run(cutoff).changes;
   },
 
+  /** Append one computer-use command to the journal, then drop what exceeds the last `keep` rows. */
+  recordComputerJournal(entry: ComputerJournalInput, keep = COMPUTER_JOURNAL_KEEP): void {
+    db.prepare(
+      `INSERT INTO computer_journal (at, agent, mission_id, command, args, result, duration_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(entry.at ?? Date.now(), entry.agent, entry.mission_id ?? null, entry.command,
+      JSON.stringify(entry.args), entry.result, Math.max(0, Math.round(entry.duration_ms)));
+    db.prepare(`DELETE FROM computer_journal WHERE id <= (SELECT MAX(id) FROM computer_journal) - ?`).run(keep);
+  },
+
+  /** The journal of one agent, most recent first. */
+  listComputerJournal(agent: string, limit = 50): ComputerJournalRow[] {
+    const rows = db.prepare(
+      `SELECT id, at, agent, mission_id, command, args, result, duration_ms
+         FROM computer_journal WHERE agent=? ORDER BY id DESC LIMIT ?`,
+    ).all(agent, Math.max(1, Math.min(Math.trunc(limit) || 50, 500))) as Array<Omit<ComputerJournalRow, 'args'> & { args: string }>;
+    return rows.map((row) => ({ ...row, args: JSON.parse(row.args) as Record<string, unknown> }));
+  },
+
+  /**
+   * One page of the missions whose history is past the retention
+   * (`historyExpiredSql`) and still holds events, after `afterRowid` in
+   * insertion order. `archive`: the cold archive is attached and counts too.
+   */
+  expiredHistoryMissions(cutoff: number, archive: boolean, afterRowid: number, limit: number): { rowid: number; id: string }[] {
+    const holds = (table: string) => `EXISTS (SELECT 1 FROM ${table} e WHERE e.mission_id = m.id)`;
+    return db.prepare(
+      `SELECT m.rowid AS rowid, m.id AS id FROM missions m
+        WHERE m.rowid > @after
+          AND (${holds('events')}${archive ? ` OR ${holds('archive.events')}` : ''})
+          AND ${historyExpiredSql(archive)}
+        ORDER BY m.rowid LIMIT @limit`,
+    ).all({ cutoff, after: afterRowid, limit }) as { rowid: number; id: string }[];
+  },
+
+  /**
+   * Deletes up to `batch` events of one mission from `table` (the hot one, or
+   * the cold archive when it is attached), with the text the history search
+   * copied from them. The mission is checked again in the same transaction: it
+   * may have been resumed since it was listed. Returns how many events went.
+   *
+   * The same transaction marks the mission (`history_purged_days`) and takes
+   * the events out of its `mission_stats` count, which the mission list shows.
+   * The count only knows the rows it saw written, so the batch that empties
+   * the mission sets it to zero outright: a row the stats never counted (one
+   * archived before the backfill reached it) cannot leave it negative or stale.
+   * Its other aggregates stay: the last activity date and the turn state are
+   * still true of the mission, and the retention reads that date.
+   */
+  pruneMissionEventsBatch(
+    table: 'events' | 'archive.events', missionId: string, cutoff: number, archive: boolean, batch: number,
+    retentionDays: number,
+  ): number {
+    return db.transaction((): number => {
+      const expired = db.prepare(`SELECT 1 FROM missions m WHERE m.id = @id AND ${historyExpiredSql(archive)}`)
+        .get({ id: missionId, cutoff });
+      if (!expired) return 0;
+      const ids = (db.prepare(`SELECT id FROM ${table} WHERE mission_id = ? ORDER BY id LIMIT ?`)
+        .all(missionId, batch) as { id: number }[]).map((r) => r.id);
+      if (!ids.length) return 0;
+      const list = ids.join(','); // integers read from the database: nothing to escape
+      db.exec(`DELETE FROM mission_search WHERE event_id IS NOT NULL AND event_id IN (${list})`);
+      db.exec(`DELETE FROM ${table} WHERE id IN (${list})`);
+      db.prepare(`UPDATE missions SET history_purged_days = ? WHERE id = ?`).run(retentionDays, missionId);
+      const left = (t: string) => db.prepare(`SELECT 1 FROM ${t} WHERE mission_id = ? LIMIT 1`).get(missionId);
+      const emptied = !left('events') && !(archive && left('archive.events'));
+      if (emptied) {
+        // A row still waiting for its backfill has nothing left to fold in.
+        db.prepare(`UPDATE mission_stats SET event_count = 0, ready = 1, backfill_cursor = backfill_upto
+                     WHERE mission_id = ?`).run(missionId);
+      } else {
+        // A row not backfilled yet is not read (the list counts the events
+        // themselves), and its count does not hold these rows yet.
+        db.prepare(`UPDATE mission_stats SET event_count = MAX(0, event_count - ?) WHERE mission_id = ? AND ready = 1`)
+          .run(ids.length, missionId);
+      }
+      return ids.length;
+    })();
+  },
+
+  /** Whether the cold events archive is attached to this connection. */
+  eventsArchiveAttached(): boolean {
+    return (db.prepare(`PRAGMA database_list`).all() as { name: string }[]).some((d) => d.name === 'archive');
+  },
+
+  /** Deletes the raw learnings captured before `cutoff`. Returns how many went. */
+  pruneLearnings(cutoff: number): number {
+    return db.prepare(`DELETE FROM learnings WHERE ts < ?`).run(cutoff).changes;
+  },
+
   // ── users & sessions (Phase M.1) ──────────────────────────────────────────
   createUser(input: {
     id?: string;
@@ -9199,6 +10895,16 @@ export const dbApi = {
     if (!current) throw new Error(`user not found: ${id}`);
     db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(passwordHash, id);
     return this.getUserById(id)!;
+  },
+
+  /** Whether the account's address still waits for its mailed code (`email_unverified`). */
+  userEmailUnverified(id: string): boolean {
+    const row = db.prepare(`SELECT email_unverified FROM users WHERE id = ?`).get(id) as { email_unverified: number } | undefined;
+    return row?.email_unverified === 1;
+  },
+
+  setUserEmailUnverified(id: string, unverified: boolean): void {
+    db.prepare(`UPDATE users SET email_unverified = ? WHERE id = ?`).run(unverified ? 1 : 0, id);
   },
 
   setUserName(id: string, name: string): UserRow {

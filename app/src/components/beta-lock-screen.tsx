@@ -16,7 +16,7 @@
 import { FormEvent, useState, type ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
 import { BackToLocalButton } from '@/components/machines/back-to-local';
-import { LockScreenUpdateOffer } from '@/components/updates/update-banner';
+import { LockScreenUpdateOffer } from '@/components/updates/update-notice';
 import { activationErrorMessage, isActivationKey, type BetaLock, type LicenseRejection } from '@/lib/license';
 import { t } from '@/lib/i18n';
 import { formatDate as formatCalendarDate } from '@/lib/intl';
@@ -131,6 +131,7 @@ export function BetaLockScreen({ lock, machine, onActivated = () => { window.loc
                 /* code-font: pasted license key */ className="min-h-24 w-full rounded-md border border-border bg-background p-3 font-mono text-xs"
                 value={key}
                 onChange={(event) => { setKey(event.target.value); }}
+                // i18n-exempt: licence key format
                 placeholder="TMN-XXXX-XXXX-XXXX-XXXX"
                 aria-label={t('betaLock.keyTitle')}
                 required

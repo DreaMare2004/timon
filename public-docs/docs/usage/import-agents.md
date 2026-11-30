@@ -32,12 +32,16 @@ Hermes on the machine running Timon needs none of this: use its card above. For 
    ```
 
 2. Paste it to the other tool and ask it to save it as a skill named `timon-export`:
-   - **Hermes**: paste it in a conversation, or save it yourself as `skills/timon-export/SKILL.md` in the Hermes folder (`~/.hermes` on Linux and macOS, `%LOCALAPPDATA%\hermes` on Windows, or the folder `HERMES_HOME` names).
-   - **Grok Bot**: paste it in a message to the Bot.
+   - **Hermes**: paste it in a conversation, or save it yourself in the folder of the profile you use (see **Hermes** below).
+   - **Grok Bot**: paste it in a message to the Bot, or attach `SKILL.md` (see **Grok Bot (desktop)** below).
    - **Another agent tool**: add it as a skill if the tool has skills, otherwise paste it in the conversation.
 3. Ask: *Export my agents for Timon*. Hermes saves the zip in your Downloads folder. Grok Bot works on a computer of its own: it attaches the zip to the conversation, download it from there.
 
 Each Hermes profile becomes one agent, each Grok Bot Bot one agent, and each Grok Bot group a team. If a Grok Bot Bot can only export itself, ask each Bot in turn: you can import several archives one after the other.
+
+**Grok Bot (desktop).** In Timon, choose **Copy the export skill**. Open the Bot you want to export, paste the instructions or attach `SKILL.md`, and ask: *Follow these instructions to export my agents for Timon. Ask me which agents to include, then attach the finished ZIP here.* To reuse the instructions, ask the Bot to save them as a private skill named `timon-export`. When the ZIP appears, hover over its message and choose **… › Download**. Select the ZIP in Timon and check the preview. If the Bot can only export itself, repeat with your other Bots. If it can only return text, ask for the complete export JSON, save it locally as `timon-agent-import.json` and zip that file at the top level of the archive.
+
+**Hermes.** If Timon detects Hermes on the same machine, select the profiles under **Hermes on the machine running Timon**. On another machine, save the skill in the Hermes root (`~/.hermes` on Linux and macOS, `%LOCALAPPDATA%\hermes` on Windows): `skills/timon-export/SKILL.md` for the default profile, `profiles/work/skills/timon-export/SKILL.md` for a named profile such as `work`, then open that profile. If `HERMES_HOME` points to the profile's own folder, put it in `skills/timon-export/SKILL.md` inside that folder. Ask *Export my agents for Timon*, select the profiles to include, and bring the ZIP from that machine's Downloads folder to Timon. Run from any profile, the skill lists them all and keeps each one's name: importing a profile again, by ZIP or by the Hermes card, updates the same agent.
 
 An archive is 50 MiB at most. Plugins can add more sources to this list.
 
@@ -56,7 +60,7 @@ For each agent found, the preview shows what will happen (**create**, **update**
 
 - leave the agent out;
 - change its name;
-- pick its role (**Research** by default), its project and its working folder;
+- pick its role (**Research** by default), its project (from the list of this Timon's projects) and its working folder;
 - untick what it brings: **Identity (SOUL)**, **Memory**, **Skills**, **MCP servers**, **Routines**, **Team**. Each box shows how many items would be written;
 - keep its routines active. Routines are imported **switched off** unless you turn on **Keep active the routines that run at the source** on the agent's card: an active routine starts tasks on its own, so check them first.
 
@@ -77,7 +81,7 @@ Warnings under each agent list what will not come over and why. After a change, 
 
 Agents are named after the tool they come from: `grok-bot.ada`, `hermes.coder`, `timon.researcher`. When agents the import did not create already use that prefix, the import uses `import.` instead. A name already taken gets `-2`, `-3`…
 
-Importing the same export again **updates** the agents it created, even if you renamed them since. An agent you changed by hand in the meantime is skipped, and the preview says so. Another account importing the same export gets agents of its own: it never updates yours.
+Importing the same export again **updates** the agents it created, even if you renamed them since. From another Timon, a new export of an agent updates its copy too, even if the agent was renamed on that Timon in between. An agent you changed by hand in the meantime is skipped, and the preview says so. Another account importing the same export gets agents of its own: it never updates yours.
 
 ## What stays behind
 
@@ -91,6 +95,59 @@ Importing the same export again **updates** the agents it created, even if you r
 - For a Grok Bot group: its lead, instructions, routines and memories. A Timon team holds a name, members and a colour.
 
 What your account may not write (skills, MCP servers, routines) is left out as well, and the preview says which.
+
+## Add a team
+
+A team pack is a plugin that brings a whole team of agents. On the **Agents** page, **Add a team** has two entries: **Install a team pack (.zip)** opens **Plugins** with the **Team** filter, where **Install** takes the file; **Teams already installed** lists the team packs turned on, and opens the assistant for the one you pick. Before you install a pack, its sheet names each agent's skills, MCP servers and routines.
+
+When you turn a team pack on for the first time, its assistant opens on the **Agents** page, in three steps:
+
+1. **Where**: an existing project, a new project (its name, and a folder that already exists on this machine if you want one), or a workspace you name. The agents' names get the pack's prefix, so two installations of the same pack never collide.
+2. **Agents**: rename each agent, change its role (the pack proposes one), leave an agent or one of its parts out. One box brings or leaves every agent's memories; it starts as **Settings › Agent import › Import memories by default** says. MCP servers and routines are created **switched off**.
+3. **Done**: how many agents were installed, and what is left to do: the secrets to add to the vault, the MCP servers and routines to turn on in each agent once you have read them. **Show the team** opens the Agents page on the team's project.
+
+Turning the pack on again installs nothing and opens nothing. An unsigned pack that holds only its team loads without developer mode, under an **Unsigned** badge; one that also brings code (a page, for instance) loads only in [developer mode](plugins-gallery.md#developer-mode-load-unsigned-plugins), and until then its assistant cannot open. To write a pack of your own, see [Team pack](../plugins/team.md).
+
+### Install it in another project
+
+Pick the pack in **Teams already installed** (the assistant says the team is already there and offers **Install in another project**), or use **Install in another project** in the pack's details on the **Plugins** page. Each installation gets its own number and its own name prefix (`team-writing`, `team-writing-2`…), so its agents never meet another installation's. The pack's details list every project it is installed in, with **Show** to open the team there. An agent made by a pack says, on its card, **From** the pack and its version.
+
+### Update a team
+
+Updating the pack in **Plugins** changes no agent: what is installed stays as it is until you apply the new version yourself. From a terminal, `timon team install` with the installation's number shows the preview again, each agent marked **create**, **update** or **skip**, and asks before writing anything:
+
+```bash
+timon team list team-writing
+timon team install team-writing --project blog --installation 1
+```
+
+An agent you changed by hand since the installation is skipped, as for any import, and the preview says so.
+
+### Remove a team
+
+In the pack's details on the **Plugins** page, **Remove…** next to an installation removes it. Its agents stay, with their memories and conversations, unless you tick **Also remove the agents created by this pack**: they then go to the agent trash, where you can restore them. Removing the plugin itself leaves the agents too. From a terminal: `timon team remove team-writing --installation 1`, with `--remove-agents` to move them to the trash.
+
+### From a terminal
+
+```bash
+timon team install team-writing --new-project blog --name "Blog"
+timon team install team-writing --workspace Writing --new
+```
+
+`--project`, `--new-project` or `--workspace` says where the team goes; `--new` makes another installation; `--memories` or `--no-memories` overrides the memory setting; `--yes` installs without asking. It needs a person's credential: an agent's mission cannot install a team. See the [CLI reference](cli-reference.md).
+
+### Export agents as a team pack
+
+In the **Export** dialog of the Agents page, switch **Agent archive** to **Team pack**. Give the pack a name and a version, pick the agents, and check **What leaves this machine**: working folders, absolute paths and the conversation history never leave; memories (default from **Settings › Agent import**), identity documents other than `SOUL.md` and secret names are switches, off unless you turn them on. Secret values never leave. **Export N agents as a pack** downloads a `.zip` that installs like a plugin; it is unsigned, sign it with `timon plugin sign` before you share it widely. From a terminal: `timon agent export --pack`, with `--dry-run` to list what would leave without writing anything ([Team pack](../plugins/team.md#export-agents-as-a-pack)).
+
+### Memory settings
+
+Two switches under **Settings › Agent import** decide where the memory boxes start:
+
+- **Import memories by default** (on): the memories box of an import or of a team's assistant starts ticked.
+- **Include memories in a team pack export by default** (off): the memories switch of a team pack export starts off.
+
+Each box can still be changed for one import or one export.
 
 ## From a terminal
 
@@ -109,6 +166,13 @@ timon agent import --hermes default coder --yes
 ```
 
 It shows the preview, then asks before writing anything. `--yes` imports without asking (for a script), `--accept-cwd` takes the proposed working folders, `--prefix` replaces the source's name prefix, and `--json` prints the result as JSON. Without `--yes` and without a terminal to answer in, nothing is imported. `timon agent export` writes the archive another Timon imports, `timon agent export-skill` prints the export skill: see [Copy agents to another Timon](agents.md#copy-agents-to-another-timon) and the [CLI reference](cli-reference.md).
+
+Routines switched on at the source arrive **switched off** here too, and the preview counts them for each agent. To keep them on, say so: `--keep-routines` for every agent, or `--keep-routines-for` with the names the preview shows, separated by commas.
+
+```bash
+timon agent import agents.zip --keep-routines
+timon agent import --hermes --keep-routines-for default,coder
+```
 
 ## Who can import
 

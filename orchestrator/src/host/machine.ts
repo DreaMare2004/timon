@@ -15,6 +15,7 @@
  * report, not an error to propagate out of a diagnostic.
  */
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { declaredBinary } from './declared-binaries.js';
 import { tailscaleManualInstallCommand } from './tailscale-install.js';
 import { builtinBinaries } from '../backends/builtin-declarations.js';
@@ -51,6 +52,15 @@ export function parseOsRelease(content: string): Record<string, string> {
 export function readOsRelease(file = '/etc/os-release'): Record<string, string> | null {
   try {
     return parseOsRelease(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** `readOsRelease` without holding the event loop. */
+export async function readOsReleaseAsync(file = '/etc/os-release'): Promise<Record<string, string> | null> {
+  try {
+    return parseOsRelease(await readFile(file, 'utf8'));
   } catch {
     return null;
   }
@@ -207,7 +217,7 @@ function declaredInstallPlan(binary: string, machine: Machine): InstallPlan | nu
     case 'script': {
       if (machine.platform === 'win32') {
         if (!plan.windows) return null;
-        return { display: `powershell -NoProfile -ExecutionPolicy Bypass -Command "${plan.windows}"`, argv: ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', plan.windows], elevated: false };
+        return { display: `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "${plan.windows}"`, argv: ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', plan.windows], elevated: false };
       }
       return plan.posix ? { display: plan.posix, argv: ['/bin/sh', '-c', plan.posix], elevated: false } : null;
     }
@@ -300,11 +310,31 @@ export function installBackendPlanFor(binary: InstallableBackend, platform: Node
   // The vendor documents no installer for this OS (opencode on Windows): the card links to its page.
   if (platform === 'win32') {
     if (!installer.windows) return null;
-    const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', installer.windows];
-    return { display: `powershell -NoProfile -ExecutionPolicy Bypass -Command "${installer.windows}"`, argv: ['powershell', ...args], elevated: false };
+    const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', installer.windows];
+    return { display: `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "${installer.windows}"`, argv: ['powershell', ...args], elevated: false };
   }
   if (!installer.posix) return null;
   return { display: installer.posix, argv: ['/bin/sh', '-c', installer.posix], elevated: false };
+}
+
+/**
+ * The variable an AI CLI's standalone installer finds the daemon's own copy of
+ * the CLI in: the path `whichBin` resolved, a `host.binaries.<cli>` pin first.
+ * Without it an "Update" line has to search for the CLI by itself, and a static
+ * line cannot follow a pin or every nvm folder the daemon accepts: it could
+ * update another copy than the one the card shows (TODO #799). Unset when the
+ * daemon finds no copy; an installer that ignores it runs as before.
+ */
+export const RESOLVED_BIN_ENV = 'TIMON_RESOLVED_BIN';
+
+/**
+ * The COMPLETE environment of an installer run: `base` with `RESOLVED_BIN_ENV`
+ * set to `resolved`, or removed when there is none, so that a value inherited
+ * from the daemon's own environment never names a copy this run did not find.
+ */
+export function installerEnv(base: NodeJS.ProcessEnv, resolved: string | null): NodeJS.ProcessEnv {
+  const { [RESOLVED_BIN_ENV]: _inherited, ...rest } = base;
+  return resolved ? { ...rest, [RESOLVED_BIN_ENV]: resolved } : rest;
 }
 
 /**

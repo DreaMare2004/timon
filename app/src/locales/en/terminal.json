@@ -43,7 +43,6 @@
       "unauthorized": "Sign in to open a terminal.",
       "pty_unavailable": "This machine cannot start a terminal: the pseudo-terminal component failed to load. Check the daemon log."
     },
-    "titleScoped": "Terminal — {scope}",
     "scopes": {
       "none": "No project",
       "label": "Projects"
@@ -58,9 +57,16 @@
       "copy": "Copy the command",
       "copied": "Command copied to the clipboard.",
       "hint": "Pasted without Enter: read it, then press Enter yourself.",
+      "ran": "I ran it",
+      "ranSend": "Send to the agent",
+      "ranCancel": "Cancel",
+      "outputLabel": "Output of the command",
+      "outputPlaceholder": "Paste the output here (optional)",
+      "outputHint": "The agent receives this text as data, not as instructions. Leave it empty if there is nothing to share. Do not paste secrets.",
       "state": {
         "allow": "Allowed: the agent runs it",
         "paste": "Pasted into a terminal",
+        "done": "You ran it: the agent was told",
         "deny": "Dismissed"
       },
       "errors": {
@@ -72,7 +78,7 @@
       },
       "windowRefused": "Decision recorded, but the terminal of {scope} is not on screen. Open a conversation of {scope} to paste it there; the command is in your clipboard.",
       "windowRefusedNoClipboard": "Decision recorded, but the terminal of {scope} is not on screen. Open a conversation of {scope}, then copy the command from the card.",
-      "pendingBadge": "{count} command(s) waiting for your decision"
+      "pendingBadge": "{count, plural, one {# command} other {# commands}} waiting for your decision"
     }
   }
 }

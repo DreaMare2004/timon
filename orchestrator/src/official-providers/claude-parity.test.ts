@@ -27,6 +27,16 @@ test('Claude launch preserves arguments, stdin and the system prompt of the old 
       images: [{ media_type: 'image/png', data: 'dGVzdA==' }],
     });
     const args = [...spawn.args];
+    // The write guard's hook (TODO #1239) came after the golden capture: checked here, then left
+    // out, so the rest of the line is still held to the old dialect.
+    const settingsAt = args.indexOf('--settings');
+    if (c.name === 'no-timon') assert.equal(settingsAt, -1, 'no forms server, no write guard');
+    else {
+      const settings = JSON.parse(args[settingsAt + 1]!) as { hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] } };
+      assert.match(settings.hooks.PreToolUse[0]!.matcher, /Edit.*Write.*Bash/);
+      assert.match(settings.hooks.PreToolUse[0]!.hooks[0]!.command, /write-guard-hook\.mjs/);
+      args.splice(settingsAt, 2);
+    }
     const promptIndex = args.indexOf('--append-system-prompt-file') + 1;
     const systemPrompt = readFileSync(args[promptIndex]!, 'utf8');
     args[promptIndex] = '<PROMPT_FILE>';
@@ -37,7 +47,14 @@ test('Claude launch preserves arguments, stdin and the system prompt of the old 
       if (s.env) for (const k of ['TIMON_API_TOKEN', 'TIMON_MISSION_ID', 'TIMON_AGENT']) delete s.env[k];
     }
     args[mi] = JSON.stringify(mcp);
-    const clean = (s: string) => s.split(TIMON_HOME).join('<HOME>').replace(/[^"\s]*[\\/]bin[\\/](timon-mcp|permission-mcp)\.mjs/g, '<$1>');
+    // Serialized below, a Windows path arrives escaped once; inside the MCP
+    // config, which is JSON inside JSON, twice. What follows the home is read
+    // with forward slashes, as the golden file holds it.
+    const once = JSON.stringify(TIMON_HOME).slice(1, -1);
+    const twice = JSON.stringify(once).slice(1, -1);
+    const clean = (s: string) => s.split(twice).join('<HOME>').split(once).join('<HOME>').split(TIMON_HOME).join('<HOME>')
+      .replace(/<HOME>((?:(?:\\\\){1,2}[\w.-]+)+)/g, (_m, rest: string) => `<HOME>${rest.replace(/(?:\\\\){1,2}/g, '/')}`)
+      .replace(/[^"\s]*[\\/]+bin[\\/]+(timon-mcp|permission-mcp)\.mjs/g, '<$1>');
     actual[c.name] = JSON.parse(clean(JSON.stringify({ args, systemPrompt, stdin: spawn.initialStdin })));
   }
   if (process.env.UPDATE_CLAUDE_GOLDEN === '1') writeFileSync(golden, JSON.stringify(actual, null, 2) + '\n');

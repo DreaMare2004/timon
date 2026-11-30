@@ -18,6 +18,8 @@ import { activeMachineId } from '@/lib/machines/machine-storage';
 import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
 import { grantClientPermissions } from './plugin-permissions';
 import { typedBinaryInit } from './plugin-api-body';
+import { reservedRouteSegment } from './reserved-routes';
+import { clearNoticesFrom, pushNotice, removeNotice, type NoticeInput } from '@/lib/notices';
 
 export type PublicPlugin = {
   id: string;
@@ -72,18 +74,29 @@ let syncChain: Promise<void> = Promise.resolve();
  * signal, every visit to a plugin route would flash "unknown route" first.
  */
 let synced = false;
+/**
+ * Whether a pass has ever read the plugin list. A page without a session (the
+ * sign-in, an invitation) is settled without one: the list answers 401, so no
+ * theme will ever claim the slot there, and the fallback must not take that
+ * for "the expected theme never came". Sticky: a later failed read leaves the
+ * halves already mounted in place, so what the slot shows stays true.
+ */
+let listed = false;
 const syncListeners = new Set<() => void>();
 
 export function pluginsSynced(): boolean { return synced; }
+
+export function pluginsListed(): boolean { return listed; }
 
 export function subscribePluginSync(listener: () => void): () => void {
   syncListeners.add(listener);
   return () => { syncListeners.delete(listener); };
 }
 
-function markSynced(): void {
-  if (synced) return;
+function markSynced(withList: boolean): void {
+  if (synced && (listed || !withList)) return;
   synced = true;
+  if (withList) listed = true;
   for (const listener of syncListeners) listener();
 }
 
@@ -104,6 +117,7 @@ export function resetClientPluginsForTests(): void {
   for (const plugin of loaded.values()) plugin.dispose();
   loaded.clear();
   synced = false;
+  listed = false;
 }
 
 function kindsOf(plugin: PublicPlugin): readonly string[] {
@@ -177,6 +191,9 @@ async function readChromePrefs(response: Response | null): Promise<ChromePrefs> 
 export function clientContext(id: string, declaredSlots: readonly string[], subscribeSse: typeof sseOn = sseOn, permissions: readonly string[] = [], mayOccupyRoot = false) {
   // What the browser checks on its own (`browser:control`), for this load only.
   const effects: Array<() => void> = [grantClientPermissions(id, permissions)];
+  // What `ctx.notices` pushed leaves with the plugin, like its slot entries.
+  const noticeOrigin = `ctx:${id}`;
+  effects.push(() => clearNoticesFrom(noticeOrigin));
   const effect = (setup: () => void | (() => void)): void => {
     const dispose = setup();
     if (dispose) effects.push(dispose);
@@ -204,6 +221,15 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
         if (!isSlotAdmissible(declaredSlots, options.slot)) throw slotAdmissionError(id, options.slot, declaredSlots);
         if (options.slot === 'root' && !mayOccupyRoot) {
           throw new Error(`Plugin ${id} is not allowed in slot root: replacing the whole interface is reserved to a layout, under a licence that includes White Label.`);
+        }
+        if (options.slot === 'page') {
+          // The catch-all paints a `page` entry by path: a key that is no
+          // path would only ever match `next-router`, the Next tree itself.
+          if (!options.key?.startsWith('/')) {
+            throw new Error(`Plugin ${id}: a page registers under its route (\`/acme\`), not \`${options.key ?? ''}\`.`);
+          }
+          const reserved = reservedRouteSegment(options.key);
+          if (reserved) throw new Error(`Plugin ${id} cannot register page ${options.key}: \`${reserved}\` is a route of the product.`);
         }
         const dispose = register({ ...options, pluginId: id }, Component);
         effects.push(dispose);
@@ -245,6 +271,16 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
         return body.entries ?? [];
       },
     },
+    /**
+     * The bottom-left cards (client API 17, docs/NOTICES.md). `push` shows a
+     * card or updates the one with the same id, under this plugin's name;
+     * a card the account closed stays closed. `remove` takes it off the
+     * screen without closing it for good. Both leave with the plugin.
+     */
+    notices: {
+      push: (notice: NoticeInput): void => { pushNotice(id, noticeOrigin, notice); },
+      remove: (noticeId: string): void => { removeNotice(id, noticeId); },
+    },
     theme: { current: () => document.documentElement.classList.contains('dark') ? 'dark' : 'light' },
     navigate: (href: string) => { window.location.assign(href); },
     effect,
@@ -275,7 +311,7 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
     remote ? sharedGet('/api/ui/plugins/local').catch(() => null) : Promise.resolve(null),
   ]);
   if (epoch !== syncEpoch) return;
-  if (!response?.ok) { markSynced(); return; }
+  if (!response?.ok) { markSynced(false); return; }
   const listed = (await response.json() as { plugins: PublicPlugin[] }).plugins;
   // No local list to compare with: no remote browser half at all.
   const plugins = remote ? mountableOnRemote(listed, await localPlugins(localResponse)) : listed;
@@ -317,7 +353,7 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
       console.error(`[plugin:${plugin.id}] chargement client impossible`, error);
     }
   }
-  markSynced();
+  markSynced(true);
 }
 
 async function localPlugins(response: Response | null): Promise<PublicPlugin[]> {

@@ -8,9 +8,10 @@
     },
     "pendingCount": "{count, plural, one {# pending request} other {# pending requests}}",
     "elapsed": "Elapsed: {duration}",
-    "today": "Today",
     "newConversationEmpty": "New conversation. Type a message to start.",
     "missionEmpty": "No messages in this mission — start the conversation with {agent}.",
+    "historyPurged": "This history was deleted after {days, plural, one {# day} other {# days}} of inactivity, per your retention setting.",
+    "historyPurgedEarlier": "Earlier messages were deleted after {days, plural, one {# day} other {# days}} of inactivity, per your retention setting.",
     "patternInPath": "{pattern} in {path}",
     "patternUnderPath": "{pattern} under {path}",
     "toolError": "error",
@@ -62,6 +63,25 @@
       "truncated": "First lines only: the file goes on.",
       "changed": "Not run: {paths} changed after this card showed it. The agent was asked to request again.",
       "remembered": "A remembered approval holds only while these files stay as shown here."
+    },
+    "missionCard": {
+      "id": "id",
+      "status": "status",
+      "started": "started",
+      "cost": "cost",
+      "tokens": "tokens",
+      "session": "session",
+      "provider": "provider",
+      "model": "model",
+      "agent": "agent",
+      "empty": "No active mission yet. Type a message to create one.",
+      "newConversation": "New conv",
+      "memory": "Memory"
+    },
+    "crossProject": {
+      "title": "{count, plural, one {Writes into another project: {projects}} other {Writes into other projects: {projects}}}",
+      "more": "{count, plural, one {and # more} other {and # more}}",
+      "refused": "Refused: this mission tried to write into another project ({projects}). A mission nobody watches never writes outside its project."
     }
   }
 }

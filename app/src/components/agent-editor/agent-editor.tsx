@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Package, TriangleAlert, X } from 'lucide-react';
 import { ProjectBadge } from '@/components/project-badge';
 import { resolveRole } from '@/lib/roles';
 import { agentToOpen } from '@/lib/main-agent';
@@ -26,11 +26,20 @@ import { startAgentEditorDiagnostic } from '@/lib/agent-editor-diagnostic';
 import { BrowserProfileSelect } from '@/components/browser-profile-select';
 import { ModelPickerPanel, type ModelPick } from '@/components/model-picker';
 import { SelfPermissionsBadge } from '@/components/self-permissions-badge';
-import { PermissionModeField } from './permission-mode-field';
+import { agentPermissionMode, PermissionModeField } from './permission-mode-field';
 import { AgentApprovals } from '@/components/agent-editor/agent-approvals';
 import { BackendLimitsBadge } from '@/components/backend-limits-badge';
 import { t } from '@/lib/i18n';
+import { ComputerJournal, ComputerUseSetup } from './computer-use-setup';
+import { ComputerUseApps } from './computer-use-apps';
+import { ComputerUseAllApps } from './computer-use-all-apps';
+import { ComputerUseMode } from './computer-use-mode';
+import { excludedAppsToSave, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp } from '@/lib/computer-use';
+import { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
+import { formatDate } from '@/lib/intl';
+import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
 import { renameFollowUps } from '@/lib/agent-rename';
+import { agentSaveWarnings } from '@/lib/agent-save-warnings';
 import { TRIGGERS_ROUTE } from '@/plugins-client/triggers/model';
 import { BRAND } from '@/lib/brand';
 import { IdentityDocs } from '@/components/agent-editor/identity-docs';
@@ -49,6 +58,7 @@ import { AgentAvatar, agentIdentity, avatarModeOf, lookOfAgent, type AgentAvatar
 import { defaultLookFor, type AgentLook } from '@/components/mascot/agent-look';
 import { AvatarTab, shownAvatarMode } from '@/components/agent-editor/avatar-tab';
 import { OrchestrationSection, type OrchestrationAgent } from '@/components/agent-editor/orchestration-section';
+import { AgentFoldersSection } from '@/components/agent-folders/agent-folders-section';
 import {
   useBackendCatalog,
   defaultModelFor,
@@ -63,7 +73,7 @@ import {
 } from '@/lib/backends';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { deleteAgentAfterConfirm } from '@/components/agent-editor/delete-agent';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { RoleSvg } from '@/components/role-svg';
 
 type AgentSummary = {
@@ -96,6 +106,15 @@ type AgentSummary = {
   directives?: string | null;
   /** Injects the cross-project digest (hot projects + goals) at spawn. */
   global_context?: boolean;
+  /** Lets the agent drive the desktop's mouse and keyboard (absent = off). */
+  computer_use?: boolean;
+  /** The applications the agent may click and type in (absent or empty = none). */
+  computer_use_apps?: (string | { app: string; mode: 'foreground' | 'background' })[];
+  computer_use_mode?: 'foreground' | 'background';
+  /** Every application but the excluded ones (absent = off); only a person turns it on. */
+  computer_use_all_apps?: boolean;
+  /** Never driven while all applications are allowed; the daemon serves the defaults until a person edits them. */
+  computer_use_excluded_apps?: string[];
   /** Explicit manager (the canvas sets it) and team of bots (an id). */
   reports_to?: string | null;
   team?: string | null;
@@ -193,6 +212,11 @@ type Draft = {
   role: string;
   /** Injects the cross-project digest at spawn (business agents / _main). */
   globalContext: boolean;
+  computerUse: boolean;
+  computerUseApps: AllowedApp[];
+  computerUseMode: 'foreground' | 'background';
+  computerUseAllApps: boolean;
+  computerUseExcludedApps: string[];
 };
 
 /** Auto-derive project slug from a cwd. Mirrors orchestrator helper. */
@@ -280,7 +304,7 @@ export function agentModelPick(
 /** Long enough to send one request per burst of typing or clicks. */
 const PREVIEW_DEBOUNCE_MS = 250;
 
-function toDraft(a: AgentSummary, cat: BackendCatalog): Draft {
+function toDraft(a: AgentSummary): Draft {
   const cwd = a.cwd || '';
   // Open registry: keep the value as-is (a third-party profile like `kimi`
   // is a legitimate backend), only the empty value falls back to the default.
@@ -292,9 +316,12 @@ function toDraft(a: AgentSummary, cat: BackendCatalog): Draft {
     project: a.project ?? projectFromCwd(cwd),
     browserProfileId: a.browser_profile_id,
     backend,
-    model: a.model || defaultModelFor(cat, backend),
+    // Kept empty when the agent has none: it then follows its backend's default at every
+    // spawn, and a save that wrote the default here would pin it for good. The picker
+    // shows the default all the same (`agentModelPick`).
+    model: a.model || '',
     reasoningEffort: a.reasoning_effort ?? '',
-    mode: a.permission_mode || 'auto',
+    mode: agentPermissionMode(a.permission_mode),
     allowed: [...(a.allowed_tools || [])],
     denied: [...(a.denied_tools || [])],
     skills: [...(a.skills || [])],
@@ -307,12 +334,17 @@ function toDraft(a: AgentSummary, cat: BackendCatalog): Draft {
     look: lookOfAgent({ look: a.look, role: a.role }),
     role: a.role || '',
     globalContext: a.global_context ?? false,
+    computerUse: a.computer_use ?? false,
+    computerUseApps: normalizeAllowedApps(a.computer_use_apps, a.computer_use_mode === 'background' ? 'background' : 'foreground'),
+    computerUseMode: a.computer_use_mode === 'background' ? 'background' : 'foreground',
+    computerUseAllApps: a.computer_use_all_apps === true,
+    computerUseExcludedApps: normalizeExcludedApps(a.computer_use_excluded_apps),
   };
 }
 
 const BLANK_AGENT: AgentSummary = {
   name: '',
-  // The daemon's default backend and its default model fill these in (`toDraft`).
+  // The daemon's default backend fills this in (`toDraft`); no model: the backend's default applies.
   backend: '',
   model: '',
   system_prompt: '',
@@ -365,7 +397,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const [teams, setTeams] = useState<{ id: string; name: string; color: string | null }[]>([]);
   // Creation must accept input even while the supporting catalogs are pending.
   const [selected, setSelected] = useState<AgentSummary | null>(() => wantsNew ? BLANK_AGENT : null);
-  const [draft, setDraft] = useState<Draft | null>(() => wantsNew ? toDraft(BLANK_AGENT, catalog) : null);
+  const [draft, setDraft] = useState<Draft | null>(() => wantsNew ? toDraft(BLANK_AGENT) : null);
   const [dirty, setDirty] = useState(wantsNew);
   // The Orchestration tab keeps its own selection until Apply; it reports it
   // here so the close guard sees it. `orchestrationEpoch` remounts the tab
@@ -407,6 +439,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   // Which step of the form is on screen. The six sections used to be
   // stacked in one scroll — the tab bar is what made the page readable.
   const [tab, setTab] = useState<TabKey>(initialTab ?? 'identity');
+  // What the last save answered about this agent's permissions: kept on the
+  // Permissions tab until the next save, or until another agent is opened.
+  const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
   // The agent picker replaces the sidebar that listed all agents.
   const [projectRoles, setProjectRoles] = useState<Record<string, RoleResolution> | null>(null);
   const docSaveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -653,7 +688,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     if (unsaved && !(await confirmAction({ title: t('confirmDialog.discardChanges'), confirmLabel: t('confirmDialog.discard'), destructive: true }))) return;
     const full = await fetchAgentDetails(a);
     setSelected(full);
-    setDraft(toDraft(full, catalog));
+    setDraft(toDraft(full));
+    setSaveWarnings([]);
     if (full.name) void loadSkillState(full.name);
     setDirty(false);
     setOrchestrationDirty(false);
@@ -695,7 +731,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             body,
           },
         );
-        if (!r.ok) throw new Error('save failed: ' + r.status);
+        if (!r.ok) throw new Error(t('agentsPage.docSaveFailed', { file, error: await responseErrorMessage(r) }));
       } catch (e) {
         toast.error(String((e as Error).message || e));
       }
@@ -709,11 +745,11 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
       return false;
     }
     if (!/^[\w.-]+\.md$/.test(name)) {
-      toast.error('Doc name must match [\\w.-]+\\.md');
+      toast.error(t('editPage.docNameInvalid'));
       return false;
     }
     if (name.toLowerCase() === 'system-prompt.md' || Object.keys(extraDocs).some((n) => n.toLowerCase() === name.toLowerCase())) {
-      toast.error('That doc already exists.');
+      toast.error(t('editPage.docExists'));
       return false;
     }
     try {
@@ -725,7 +761,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           body: template,
         },
       );
-      if (!r.ok) throw new Error('create failed: ' + r.status);
+      if (!r.ok) throw new Error(t('agentsPage.docCreateFailed', { file: name, error: await responseErrorMessage(r) }));
       setExtraDocs((d) => ({ ...d, [name]: template }));
       return true;
     } catch (e) {
@@ -742,7 +778,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
         '/api/ui/agents/' + encodeURIComponent(selected.name) + '/docs/' + encodeURIComponent(name),
         { method: 'DELETE' },
       );
-      if (!r.ok) throw new Error('delete failed: ' + r.status);
+      if (!r.ok) throw new Error(t('agentsPage.docDeleteFailed', { file: name, error: await responseErrorMessage(r) }));
       setExtraDocs((d) => {
         const next = { ...d };
         delete next[name];
@@ -831,14 +867,16 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
 
   async function save() {
     if (!draft) return;
-    if (!draft.name || !/^[A-Za-z0-9._-]+$/.test(draft.name)) {
-      toast.error("Invalid name. Use letters, digits, '.', '_', '-'.");
+    // Stored in NFC, as the daemon does: a name typed decomposed is the same agent.
+    const name = normalizeAgentName(draft.name.trim());
+    if (!isValidAgentName(name)) {
+      toast.error(t('agentsPage.invalidName'));
       return;
     }
     setSaving(true);
     try {
       const body = {
-        name: draft.name,
+        name: name,
         system_prompt: draft.systemPrompt,
         config: {
           cwd: draft.cwd || undefined,
@@ -870,27 +908,35 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           role: draft.role || 'coder',
           reasoningEffort: draft.reasoningEffort || undefined,
           global_context: draft.globalContext || undefined,
+          // Always sent: an absent key keeps the stored value, so switching it off must say `false`.
+          computer_use: draft.computerUse,
+          // Always sent too: an empty list must say so, or the stored one is kept.
+          computer_use_apps: draft.computerUseApps,
+          computer_use_mode: draft.computerUseMode,
+          computer_use_all_apps: draft.computerUseAllApps,
+          // null while the list is the default one: the agent keeps following the product's defaults.
+          computer_use_excluded_apps: excludedAppsToSave(draft.computerUseExcludedApps),
         },
       };
       // Rename: if the name changed, RENAME the agent (moves the folder +
       // updates DB/roles.json) BEFORE the upsert — otherwise the upsert would
       // create a clone under the new name and leave the old one behind
       // (rename = clone bug).
-      if (selected?.name && selected.name !== draft.name) {
+      if (selected?.name && selected.name !== name) {
         const rr = await fetch('/api/ui/agents/' + encodeURIComponent(selected.name) + '/rename', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ newName: draft.name }),
+          body: JSON.stringify({ newName: name }),
         });
         if (!rr.ok) {
           const j = await rr.json().catch(() => ({}));
-          throw new Error('rename failed: ' + (apiErrorMessage(j, rr.statusText)));
+          throw new Error(t('agentsPage.renameFailed', { error: apiErrorMessage(j, rr.statusText || { status: rr.status }) }));
         }
         // Before the save below: the rename is done and stays done if that one fails.
         const followUps = renameFollowUps(await rr.json().catch(() => null));
         if (followUps.triggers.length) {
           toast.warning(t('agentsPage.renameTriggersToCheck', {
-            old: selected.name, name: draft.name, count: followUps.triggers.length, names: followUps.triggers.join(', '),
+            old: selected.name, name: name, count: followUps.triggers.length, names: followUps.triggers.join(', '),
           }), {
             duration: 20_000,
             action: { label: t('agentsPage.renameOpenTriggers'), onClick: () => window.location.assign(`${TRIGGERS_ROUTE}?tab=events`) },
@@ -903,24 +949,35 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!r.ok) throw new Error(await r.text());
-      await syncSkillAttachments(draft.name, draft.skills);
-      toast.success('Saved to ~/.timon/agents/' + draft.name + '/');
+      if (!r.ok) throw new Error(await responseErrorMessage(r));
+      const warnings = agentSaveWarnings(await r.json().catch(() => null));
+      setSaveWarnings(warnings);
+      await syncSkillAttachments(name, draft.skills);
+      if (warnings.length) {
+        // Saved as sent: a warning, not a refusal. The detail stays on the tab
+        // that holds the mode and the allowed tools.
+        toast.warning(t('editPage.saveWarningsToast', { name, count: warnings.length }), {
+          duration: 20_000,
+          action: { label: t('editPage.saveWarningsOpen'), onClick: () => setTab('permissions') },
+        });
+      } else {
+        toast.success(t('editPage.saved', { name }));
+      }
       announceAgentsChanged();
       const list = await fetchAll();
-      const row = list.find((a) => a.name === draft.name);
+      const row = list.find((a) => a.name === name);
       if (row) {
         // The list row carries no system_prompt content: rebuilding the draft
         // from it alone blanked the Identity box right after Save (TIM-0027).
         const fresh = await fetchAgentDetails(row);
         const shown = fresh.system_prompt == null ? { ...fresh, system_prompt: draft.systemPrompt } : fresh;
         setSelected(shown);
-        setDraft(toDraft(shown, catalog));
-        await loadSkillState(draft.name);
+        setDraft(toDraft(shown));
+        await loadSkillState(name);
       }
       setDirty(false);
     } catch (e) {
-      toast.error('Save failed: ' + String((e as Error).message || e).slice(0, 80));
+      toast.error(t('agentsPage.saveFailed', { error: String((e as Error).message || e).slice(0, 80) }));
     } finally {
       setSaving(false);
     }
@@ -941,10 +998,15 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     }
   }
 
+  // The team pack the saved agent came from, if any: said under its name.
+  const savedName = selected && selected !== BLANK_AGENT ? selected.name : null;
+  const packInstallations = usePackInstallations(savedName !== null);
+  const fromPack = savedName ? provenanceByAgent(packInstallations ?? []).get(savedName) ?? null : null;
+
   if (!draft || !selected) {
     return (
       <div className="grid h-full place-items-center text-[12.5px] text-muted-foreground">
-        Loading…
+        {t('common.loading')}
       </div>
     );
   }
@@ -984,7 +1046,26 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           >
             <AgentAvatar identity={draftIdentity} size="lg" roleBadge={false} />
           </button>
-          <h1 className="m-0 min-w-0 truncate text-[18px] font-semibold">{draft.name || 'New agent'}</h1>
+          <div className="min-w-0">
+            <h1 className="m-0 truncate text-[18px] font-semibold">{draft.name || 'New agent'}</h1>
+            {fromPack && (
+              <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                <Link
+                  href={`/plugins?t=team&q=${encodeURIComponent(fromPack.id)}`}
+                  className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/15"
+                >
+                  <Package className="size-3" aria-hidden />
+                  {packOrigin(fromPack)}
+                </Link>
+                <span>
+                  {t('pluginsPage.team.fromDetail', {
+                    name: fromPack.author ?? t('pluginsPage.authorUnknown'),
+                    date: formatDate(fromPack.installedAt, { month: 'short', day: 'numeric' }),
+                  })}
+                </span>
+              </p>
+            )}
+          </div>
           <div className="ml-auto flex items-center gap-2">
             {onClose && (
               <button
@@ -1055,7 +1136,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   onChange={(e) => updateDraft('name', e.target.value)}
                 />
               </FormRow>
-              <FormRow label="Color" hint={t('editPage.colorHint')}>
+              <FormRow label={t('editPage.color')} hint={t('editPage.colorHint')}>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
@@ -1068,7 +1149,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                     /* code-font: hex colour value */ className="max-w-[140px] font-mono"
                     value={draft.color}
                     onChange={(e) => updateDraft('color', e.target.value)}
-                    placeholder="auto"
+                    placeholder={t('editPage.colorAuto')}
                   />
                   {draft.color.trim() && (
                     <Button
@@ -1078,14 +1159,14 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                       onClick={() => updateDraft('color', '')}
                       title={t('editPage.colorAutoTitle')}
                     >
-                      auto
+                      {t('editPage.colorAuto')}
                     </Button>
                   )}
                 </div>
               </FormRow>
               <FormRow
-                label="Role"
-                hint="sets the icon, injects its default directives (shown in Injections) and suggests model + permission_mode"
+                label={t('editPage.role')}
+                hint={t('editPage.roleHint')}
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
@@ -1093,11 +1174,11 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                     onValueChange={(v) => updateDraft('role', v === '__none__' ? '' : v)}
                   >
                     <SelectTrigger className="max-w-[280px]">
-                      <SelectValue placeholder="(none)" />
+                      <SelectValue placeholder={t('editPage.none')} />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">
-                        (none)
+                        {t('editPage.none')}
                       </SelectItem>
                       {roles.map((r) => (
                         <SelectItem key={r.id} value={r.id}>
@@ -1117,7 +1198,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   {draft.role && (() => {
                     const r = roles.find((x) => x.id === draft.role);
                     if (!r) return null;
-                    const modelMismatch = draft.model !== r.default_model;
+                    const modelMismatch = (modelPick?.model ?? draft.model) !== r.default_model;
                     const modeMismatch = draft.mode !== r.default_permission_mode;
                     if (!modelMismatch && !modeMismatch) return null;
                     return (
@@ -1132,9 +1213,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                           setDirty(true);
                         }}
                         className="rounded-md border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
-                        title={`suggested model: ${r.default_model} · permission_mode: ${r.default_permission_mode}`}
+                        title={t('editPage.roleSuggestionTitle', { model: r.default_model, mode: r.default_permission_mode })}
                       >
-                        apply suggestions ({r.default_model} / {r.default_permission_mode})
+                        {t('editPage.roleSuggestionApply', { model: r.default_model, mode: r.default_permission_mode })}
                       </button>
                     );
                   })()}
@@ -1142,7 +1223,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                 </div>
               </FormRow>
               <div className="flex flex-col gap-2">
-                <h2 className="text-[13px] font-semibold">Identity docs</h2>
+                <h2 className="text-[13px] font-semibold">{t('editPage.identityDocs')}</h2>
                 <p className="text-[11.5px] text-muted-foreground">{t('identityDocs.intro')}</p>
                 <IdentityDocs
                   agent={selected?.name || null}
@@ -1186,7 +1267,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               </FormRow>
               <FormRow label={t('thinking.label')} hint={t('thinking.hint')}>
                 <ThinkingSlider
-                  bar={thinkingBarFor(catalog, draftBackend, draft.model)}
+                  bar={thinkingBarFor(catalog, draftBackend, modelPick?.model ?? draft.model)}
                   value={draft.reasoningEffort}
                   onChange={(effort) => updateDraft('reasoningEffort', effort)}
                 />
@@ -1206,7 +1287,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             {/* Where the agent works: the directory its tools see, the
                 project it is grouped under, the browser profile it drives. */}
             <TabPanel active={tab === 'workspace'}>
-              <FormRow label="Working directory" hint="cwd for tool calls">
+              <FormRow label={t('editPage.workingDirectory')} hint={t('editPage.workingDirectoryHint')}>
                 <div className="flex gap-1.5">
                   <Input
                     /* code-font: file path */ className="font-mono"
@@ -1217,14 +1298,14 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                     variant="outline"
                     onClick={() => void browseCwd()}
                   >
-                    Browse…
+                    {t('editPage.browse')}
                   </Button>
                   {directoryPicker.dialog}
                 </div>
               </FormRow>
               <FormRow
-                label="Project"
-                hint="groups agents across the UI; auto-derived from cwd but you can override"
+                label={t('editPage.project')}
+                hint={t('editPage.projectHint')}
               >
                 <div className="flex items-center gap-2">
                   <Select
@@ -1232,11 +1313,11 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                     onValueChange={(v) => updateDraft('project', v === '__none__' ? '' : v)}
                   >
                     <SelectTrigger className="max-w-[240px]">
-                      <SelectValue placeholder="(none)" />
+                      <SelectValue placeholder={t('editPage.none')} />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">
-                        (none)
+                        {t('editPage.none')}
                       </SelectItem>
                       {draft.project && !projects.some((p) => p.slug === draft.project) && (
                         <SelectItem value={draft.project} className="text-muted-foreground">
@@ -1254,7 +1335,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                     <ProjectBadge project={draft.project} size="md" />
                   ) : (
                     <span className="text-[11.5px] text-muted-foreground/70">
-                      orphan agent — won't be grouped
+                      {t('editPage.noProject')}
                     </span>
                   )}
                 </div>
@@ -1262,16 +1343,19 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
                 <BrowserProfileSelect value={draft.browserProfileId} onChange={(value) => updateDraft('browserProfileId', value)} />
               </FormRow>
+              {/* Saved on their own, not with the draft: the daemon keeps them
+                  behind a door of their own, which a person opens. */}
+              {!wantsNew && selected?.name ? <AgentFoldersSection agents={[selected.name]} /> : null}
               <FormRow
-                label="Project tasks"
-                hint="who runs each kind of task on this agent's project — by role, not by name"
+                label={t('editPage.projectTasks')}
+                hint={t('editPage.projectTasksHint')}
               >
                 {!draft.project ? (
                   <p className="text-[11.5px] text-muted-foreground/70">
-                    No project on this agent — nothing to dispatch to it.
+                    {t('editPage.projectTasksNoProject')}
                   </p>
                 ) : projectRoles === null ? (
-                  <p className="text-[11.5px] text-muted-foreground/70">Loading…</p>
+                  <p className="text-[11.5px] text-muted-foreground/70">{t('common.loading')}</p>
                 ) : (
                   <div className="rounded-lg border border-border bg-muted/20 p-1.5">
                     {PROJECT_TASK_TYPES.map((type) => {
@@ -1294,10 +1378,10 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                             className="shrink-0 rounded border border-border bg-background/60 px-1.5 py-0.5 text-[9.5px] uppercase tracking-[0.1em] text-muted-foreground"
                             title={
                               row.source === 'pinned'
-                                ? 'pinned in the project roles'
+                                ? t('editPage.projectTaskSource.pinned')
                                 : row.source === 'role'
-                                  ? 'carries the role'
-                                  : 'nobody holds this role — will be created on the first task'
+                                  ? t('editPage.projectTaskSource.role')
+                                  : t('editPage.projectTaskSource.convention')
                             }
                           >
                             {row.source}
@@ -1308,7 +1392,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                               onClick={() => pinProjectRole(type, '')}
                               className="shrink-0 text-[10.5px] text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
                             >
-                              unpin
+                              {t('editPage.projectTaskUnpin')}
                             </button>
                           ) : mine ? null : (
                             <button
@@ -1317,37 +1401,33 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                               disabled={!selected?.name || dirty}
                               title={
                                 dirty
-                                  ? 'Save the agent first'
-                                  : `Send ${type} tasks of ${draft.project} to ${draft.name}`
+                                  ? t('editPage.projectTaskSaveFirst')
+                                  : t('editPage.projectTaskAssignTitle', { type, project: draft.project, agent: draft.name })
                               }
                               className="shrink-0 text-[10.5px] text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground disabled:opacity-40 disabled:no-underline"
                             >
-                              assign here
+                              {t('editPage.projectTaskAssign')}
                             </button>
                           )}
                         </div>
                       );
                     })}
                     <p className="px-2 pb-0.5 pt-1 text-[10.5px] text-muted-foreground/70">
-                      Give this agent the matching role and it is picked up
-                      automatically, whatever its name. Pin only to settle a tie
-                      between two agents of the same role.
+                      {t('editPage.projectTasksFooter')}
                     </p>
                   </div>
                 )}
               </FormRow>
-              <FormRow label="Global context">
+              <FormRow label={t('editPage.globalContext')}>
                 <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 px-3.5 py-3">
                   <Switch
                     checked={draft.globalContext}
                     onCheckedChange={(v) => updateDraft('globalContext', v)}
                   />
                   <div className="leading-tight">
-                    <div className="text-[13px] font-medium">Inject cross-project digest</div>
+                    <div className="text-[13px] font-medium">{t('editPage.globalContextToggle')}</div>
                     <div className="mt-0.5 text-[11.5px] text-muted-foreground">
-                      adds your hottest projects + objectives to the system prompt at spawn.
-                      Enable for <code>_main</code> and standalone “life” agents that orchestrate
-                      priorities across projects.
+                      {t('editPage.globalContextHint')}
                     </div>
                   </div>
                 </label>
@@ -1369,7 +1449,20 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               {permissionHint && !ownPermissions && (
                 <p className="mb-3 text-[12px] text-muted-foreground">{permissionHint}</p>
               )}
-              <FormRow label="Mode">
+              {saveWarnings.length > 0 && (
+                <div role="alert" data-agent-save-warnings className="mb-3 space-y-1.5">
+                  {saveWarnings.map((warning) => (
+                    <p
+                      key={warning}
+                      className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+                    >
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                      <span>{warning}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+              <FormRow label={t('editPage.permissionModeLabel')}>
                 <PermissionModeField
                   value={draft.mode}
                   onChange={(m) => updateDraft('mode', m)}
@@ -1377,19 +1470,61 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   supported={supportedPermissionModesFor(catalog, draftBackend)}
                 />
               </FormRow>
-              <FormRow label="Allowed tools" hint="green-list — agent can call">
+              <FormRow label={t('editPage.allowedTools')} hint={t('editPage.allowedToolsHint')}>
                 <ChipsInput
                   values={draft.allowed}
                   onChange={(v) => updateDraft('allowed', v)}
                   tone="allow"
                 />
               </FormRow>
-              <FormRow label="Denied tools" hint="red-list — never call">
+              <FormRow label={t('editPage.deniedTools')} hint={t('editPage.deniedToolsHint')}>
                 <ChipsInput
                   values={draft.denied}
                   onChange={(v) => updateDraft('denied', v)}
                   tone="deny"
                 />
+              </FormRow>
+              <FormRow label={t('editPage.computerUse')} hint={t('editPage.computerUseNeedsDesktop')}>
+                <label className="flex items-start gap-3 rounded-lg bg-muted/30 px-3.5 py-3">
+                  <Switch
+                    checked={draft.computerUse}
+                    onCheckedChange={(v) => updateDraft('computerUse', v)}
+                    aria-label={t('editPage.computerUseToggle')}
+                    data-computer-use-switch
+                  />
+                  <div className="leading-tight">
+                    <div className="text-[13px] font-medium">{t('editPage.computerUseToggle')}</div>
+                    <div className="mt-0.5 text-[11.5px] text-muted-foreground">{t('editPage.computerUseHint')}</div>
+                    <ul className="mt-1.5 list-disc pl-4 text-[11.5px] text-muted-foreground">
+                      <li>{t('editPage.computerUseMac')}</li>
+                      <li>{t('editPage.computerUseLinux')}</li>
+                    </ul>
+                  </div>
+                </label>
+                {draft.computerUse && <ComputerUseSetup />}
+                {draft.computerUse && draft.name && <ComputerJournal agent={draft.name} />}
+                {draft.computerUse && <ComputerUseMode value={draft.computerUseMode} onChange={(next) => updateDraft('computerUseMode', next)} />}
+                {draft.computerUse && (
+                  <ComputerUseAllApps
+                    enabled={draft.computerUseAllApps}
+                    onEnabledChange={(next) => updateDraft('computerUseAllApps', next)}
+                    mode={draft.computerUseMode}
+                    onModeChange={(next) => updateDraft('computerUseMode', next)}
+                    excluded={draft.computerUseExcludedApps}
+                    onExcludedChange={(next) => updateDraft('computerUseExcludedApps', next)}
+                  />
+                )}
+                {draft.computerUse && <ComputerUseApps values={draft.computerUseApps} defaultMode={draft.computerUseMode} allApps={draft.computerUseAllApps} onChange={(next) => updateDraft('computerUseApps', next)} />}
+                {draft.computerUse && (
+                  <p
+                    role="note"
+                    data-computer-use-warning
+                    className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+                  >
+                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <span>{t('editPage.computerUseWarning')}</span>
+                  </p>
+                )}
               </FormRow>
               {selected?.name && (
                 <FormRow label={t('agentApprovals.title')} hint={t('agentApprovals.hint')}>
@@ -1408,8 +1543,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               {skills.length > 0 && skillsPreview && <SpawnContext preview={skillsPreview} />}
               {skills.length === 0 ? (
                 <p className="text-[11.5px] text-muted-foreground/70">
-                  No skills installed yet — create some from{' '}
+                  {t('editPage.skillsEmpty')}{' '}
                   <Link href="/skills" className="text-primary">
+                    {/* i18n-exempt: route path */}
                     /skills
                   </Link>
                   .
@@ -1527,6 +1663,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               <p className="text-[12px] text-muted-foreground">
                 {t('editPage.mcpIntro')}{' '}
                 <Link href="/mcp" className="text-primary">
+                  {/* i18n-exempt: route path */}
                   /mcp
                 </Link>
                 .
@@ -1535,6 +1672,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                 <p className="text-[11.5px] text-muted-foreground/70">
                   {t('editPage.mcpEmpty')}{' '}
                   <Link href="/mcp" className="text-primary">
+                    {/* i18n-exempt: route path */}
                     /mcp
                   </Link>
                   .
@@ -1552,7 +1690,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                         key={s.id}
                         type="button"
                         onClick={() => toggleMcp(s.id)}
-                        title={`${s.transport_type} · ${s.tools_count} tool${s.tools_count === 1 ? '' : 's'}`}
+                        title={`${s.transport_type} · ${t('mcpPage.toolCount', { count: s.tools_count })}`}
                         className={cn(
                           'rounded-md border px-2.5 py-1 text-[11.5px] transition-colors',
                           on
@@ -1585,11 +1723,11 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             onClick={remove}
             className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
-            Delete
+            {t('confirmDialog.delete')}
           </Button>
           <div className="flex-1" />
           <Button onClick={save} disabled={saving || excludingSkill !== null} className="font-semibold">
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? t('mcpPage.editor.saving') : t('common.save')}
           </Button>
         </footer>
       </main>
@@ -1673,7 +1811,7 @@ function ChipsInput({
             type="button"
             onClick={() => onChange(values.filter((x) => x !== v))}
             className="text-muted-foreground hover:text-foreground"
-            aria-label="remove"
+            aria-label={t('editPage.toolRemove', { tool: v })}
           >
             <X className="size-3" />
           </button>
@@ -1690,7 +1828,7 @@ function ChipsInput({
             onChange(values.slice(0, -1));
           }
         }}
-        placeholder="Add tool…  ↵"
+        placeholder={t('editPage.toolAdd')}
         className="min-w-[140px] flex-1 border-0 bg-transparent text-[12.5px] outline-none placeholder:text-muted-foreground/70"
       />
     </div>

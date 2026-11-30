@@ -22,7 +22,8 @@ import { protectedHomeDirProblem } from './credential-home-dirs.js';
 import { isDirectoryLink, linkDirectory, removeDirectoryLink } from '../host/directory-link.js';
 import { ensurePrivateDir } from '../host/private-dir.js';
 import { TIMON_HOME } from '../paths.js';
-import type { LaunchSeal } from './launch-seal.js';
+import { PROVIDER_PROFILES } from '../host/isolation.js';
+import { holdsSealReference, type LaunchSeal } from './launch-seal.js';
 import { forgetProviderMediaRoots } from './provider-media.js';
 import { createScratchDir, type ProviderScratchDir } from './scratch-dir.js';
 
@@ -37,6 +38,19 @@ const LEGACY_RUN_DIRS: Readonly<Record<string, string>> = { 'provider-codex': 'c
 function legacyMissionDir(pluginId: string, missionId: string): string | null {
   const name = LEGACY_RUN_DIRS[pluginId];
   return name ? join(TIMON_HOME, name, missionId) : null;
+}
+
+/**
+ * Returns the existing per-mission scratch folder for `pluginId` / `missionId`
+ * (checking the legacy pre-plugin folder if the new one does not exist yet), or
+ * `undefined` when no scratch folder exists on disk. Read-only: never creates
+ * or mutates directories.
+ */
+export function existingMissionScratchPath(pluginId: string, missionId: string): string | undefined {
+  const current = missionScratchPath(pluginId, missionId);
+  if (existsSync(current)) return current;
+  const legacy = legacyMissionDir(pluginId, missionId);
+  return legacy && existsSync(legacy) ? legacy : undefined;
 }
 
 /** Moves the mission's old folder to the plugin's, if the plugin has none yet. Best effort: a failed move leaves the CLI a fresh folder, as before this existed. */
@@ -187,6 +201,36 @@ export function openMissionScratch(input: {
   });
   shareMissionCaches(input.pluginId, scratch.path);
   return scratch;
+}
+
+/** Where `openProfileScratch` puts the folder of `profileId` for `pluginId` (nothing is created). */
+export function profileScratchPath(pluginId: string, profileId: string): string {
+  return join(providerCacheDir(), segment('plugin id', pluginId), PROVIDER_PROFILES, segment('profile id', profileId));
+}
+
+/** Thrown when a text for a profile's folder carries a launch's reference: swapped back, it would stay on disk for good. */
+export class ProfileScratchReferenceError extends Error {
+  constructor() {
+    super('this text carries a launch\'s reference, and a profile\'s folder outlives the mission: write it in scratch.mission() instead');
+    this.name = 'ProfileScratchReferenceError';
+  }
+}
+
+/**
+ * The folder `pluginId` keeps for one profile it launches, across that profile's missions
+ * (`ctx.provider.scratch.profile`): under `provider-cache/`, so that neither the retention
+ * purge nor the cache trim, which read `provider-runs/` only, ever reaches it, and a backend
+ * switch leaves it alone. The fence opens it to that profile's missions only. Nothing a
+ * launch minted is written into it, and `link` takes no source: it outlives every mission.
+ */
+export function openProfileScratch(pluginId: string, profileId: string): ProviderScratchDir {
+  return createScratchDir({
+    root: profileScratchPath(pluginId, profileId),
+    swap: (text) => {
+      if (holdsSealReference(text)) throw new ProfileScratchReferenceError();
+      return text;
+    },
+  });
 }
 
 /** The mission is explicitly done with: every plugin's folder for it goes, with the CLI's session store inside. */

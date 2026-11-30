@@ -2,9 +2,7 @@
   "apps": {
     "title": "Oficjalne konektory",
     "subtitle": "Serwery MCP usług, z którymi pracują twoi agenci, połączone jednym kliknięciem.",
-    "count": "połączone: {connected} · konektory: {total}",
     "loadFailed": "Nie udało się wczytać konektorów. Sprawdź, czy Timon działa, i odśwież stronę.",
-    "noMatch": "Żaden konektor nie pasuje do wyszukiwania.",
     "footer": "Każdy konektor to zdalny serwer MCP hostowany przez jego wydawcę, który otrzymuje to, co wysyłają mu twoi agenci. Połączenie konektora nie udostępnia go jeszcze agentowi: dodaj go w serwerach MCP agenta. Agenci na backendzie, który wczytuje tylko lokalne serwery MCP, pomijają zdalne konektory.",
     "category": {
       "code": "Kod",
@@ -20,8 +18,7 @@
     "action": {
       "connect": "Połącz",
       "finishSignIn": "Dokończ logowanie",
-      "disconnect": "Rozłącz",
-      "close": "Zamknij"
+      "disconnect": "Rozłącz"
     },
     "card": {
       "open": "Otwórz {name}"
@@ -62,8 +59,6 @@
     "toast": {
       "connected": "Połączono {name}",
       "consentOpened": "{name}: dokończ logowanie na otwartej stronie.",
-      "authorized": "Konektor autoryzowany",
-      "oauthFailed": "Logowanie nie powiodło się: {error}",
       "connectFailed": "Nie udało się połączyć {name}: {error}",
       "disconnected": "Rozłączono {name}",
       "disconnectFailed": "Nie udało się rozłączyć {name}: {error}"
@@ -261,14 +256,10 @@
     "search": "Szukaj",
     "clearSearch": "Wyczyść wyszukiwanie",
     "noTeam": "Bez zespołu",
-    "noTeamHint": "Ten TIM nie należy do żadnego zespołu.",
-    "memberOf": "Zespół: {team}",
-    "teams": "Zespoły",
     "newTeam": "Nowy zespół",
     "renameTeam": "Zmień nazwę zespołu",
     "deleteTeam": "Usuń zespół",
     "teamName": "Nazwa",
-    "teamColor": "Kolor",
     "create": "Utwórz",
     "save": "Zapisz",
     "teamCreated": "Utworzono zespół",
@@ -285,7 +276,6 @@
     "talksWithTeam": "{bot} jest w zespole {team}: rozmawia tylko z TIM-ami tego zespołu.",
     "talksWithAll": "{bot} nie należy do zespołu: może rozmawiać z każdym TIM-em.",
     "crossTeamRefused": "Odmówiono: {from} i {to} nie są w tym samym zespole.",
-    "openRail": "TIMs",
     "emptyTitle": "Wybierz TIM-a po lewej, aby z nim rozmawiać.",
     "showRail": "Pokaż listę TIM-ów"
   },
@@ -392,7 +382,6 @@
     "createError": "Nie udało się utworzyć przepływu.",
     "notFound": "Ten przepływ nie istnieje.",
     "backToList": "Wróć do przepływów",
-    "version": "v{n}",
     "emptyTitle": "Brak przepływów",
     "emptyHint": "Przepływ to graf wyzwalaczy, agentów i warunków. Narysuj go, opublikuj, a każde uruchomienie pokaże, co zrobił każdy agent.",
     "neverRun": "Nigdy nie uruchomiono",
@@ -402,10 +391,8 @@
     "disabled": "Wyłączony",
     "add": "Dodaj",
     "nodeCount": "{n} {n, plural, one {węzeł} few {węzły} many {węzłów} other {węzła}}",
-    "nodeSettings": "Ustawienia węzła",
     "label": "Etykieta",
     "deleteNode": "Usuń węzeł",
-    "identity": "Tożsamość",
     "identityRef": "Istniejący agent",
     "identityInline": "Tożsamość wbudowana",
     "agentRef": "Agent",
@@ -425,11 +412,6 @@
     "allowedToolsHint": "Nazwy narzędzi lub wzorce oddzielone przecinkami, łączone z własną listą agenta.",
     "noCatalogue": "Katalog jest jeszcze pusty.",
     "filter": "Filtruj…",
-    "memory": "Pamięć",
-    "timeoutMs": "Limit czasu (ms)",
-    "retries": "Ponowienia",
-    "completion": "Zakończenie",
-    "routes": "Trasy wyjściowe",
     "execution": "Wykonanie",
     "inputHint": "Instrukcja wysyłana do agenta. Szablony: '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
     "routesHint": "Dodatkowe porty wyjściowe, które agent może wybrać blokiem ```json timon:output ('{ \"route\": \"…\" }').",
@@ -490,8 +472,6 @@
     "openChat": "Otwórz czat",
     "openTrace": "Otwórz ślad",
     "openRun": "Otwórz uruchomienie",
-    "running": "W toku",
-    "completed": "Zakończone",
     "wholeRun": "Całe uruchomienie",
     "loadOlder": "Wczytaj starsze odcinki (jeszcze {count})",
     "spansTruncated": "Pokazano najnowsze odcinki: {shown} z {total}. Wybierz misję, aby przeglądać wszystkie jej odcinki.",
@@ -600,7 +580,6 @@
     "resizeChat": "Zmień rozmiar czatu przepływu",
     "chatAgentError": "Nie udało się wczytać agenta przepływu.",
     "retryChatAgent": "Ponów",
-    "buildWithAiHint": "Poproś orkiestratora o zaprojektowanie grafu. On proponuje, ty przeglądasz różnice, zanim cokolwiek się zmieni.",
     "architectError": "Nie udało się połączyć z architektem.",
     "proposal": "Propozycja",
     "accept": "Akceptuj",
@@ -778,8 +757,7 @@
         "desc": "Zakończ uruchomienie wyjściem z szablonu."
       }
     },
-    "noMission": "Brak otwartej misji.",
-    "chatAgent": "Agent"
+    "noMission": "Brak otwartej misji."
   },
   "session": {
     "logout": "Wyloguj się",
@@ -866,17 +844,6 @@
     "doneTitle": "Adres potwierdzony",
     "doneBody": "Logujesz się teraz jako {email}.",
     "signIn": "Zaloguj się"
-  },
-  "license": {
-    "pastDue": "Zaległa płatność — odnów subskrypcję",
-    "pastDueUntil": "Zaległa płatność — subskrypcja kończy się {date}",
-    "notActivated": "Aktywny jest Free — dodatkowe konta wymagają licencji",
-    "activate": "Aktywuj",
-    "offlineSince": "Serwer licencji nieosiągalny od {date} — płatne uprawnienia pozostają dostępne w okresie tolerancji offline, potem Timon wraca do Free.",
-    "buildEndsSoon": "Ta kompilacja beta przestanie działać {date}. Zainstaluj wcześniej najnowszą wersję.",
-    "buildEndsUrgent": "Ta kompilacja beta przestanie działać {date}. Zainstaluj teraz najnowszą wersję.",
-    "licenseEndsSoon": "Twoja licencja kończy się {date}. Wpisz wcześniej nowy klucz.",
-    "licenseEndsUrgent": "Twoja licencja kończy się {date}. Wpisz teraz nowy klucz."
   },
   "betaLock": {
     "eyebrow": "Beta",
@@ -1002,51 +969,51 @@
       }
     }
   },
-  "agents": {
-    "viewToggle": {
-      "groupLabel": "Układ strony agentów",
-      "title": "Widok: {label}"
-    }
-  },
   "settings": {
     "title": "Ustawienia",
-    "description": "Ustawienia orkiestratora. Kolejność rozstrzygania: zmienna środowiskowa, potem wartość zapisana tutaj, potem wartość domyślna z kodu.",
-    "pushNotifications": "Powiadomienia push"
+    "description": "Ustawienia orkiestratora. Kolejność rozstrzygania: zmienna środowiskowa, potem wartość zapisana tutaj, potem wartość domyślna z kodu."
   },
   "appearance": {
     "title": "Wygląd",
+    "dockIconRow": "Ikona podczas działania Timona",
+    "themeLayoutTitle": "Motyw i układ",
+    "tintNative": "Natywne szarości",
+    "tintLightTitle": "Odcień trybu jasnego",
+    "tintDarkTitle": "Odcień trybu ciemnego",
+    "primaryDefault": "Kolor stylu",
+    "primaryTitle": "Kolor akcentu",
+    "styleRow": "Styl",
+    "zoomRow": "Tekst i elementy sterujące",
+    "done": "Gotowe",
+    "change": "Zmień",
+    "zoomTitle": "Rozmiar interfejsu",
+    "zoomIn": "Większy",
+    "zoomOut": "Mniejszy",
+    "zoomReset": "Przywróć",
+    "zoomError": "Nie udało się zmienić rozmiaru interfejsu.",
     "theme": "Motyw",
     "layout": "Układ",
-    "themeHint": "Tokeny kolorów stosowane dla tego konta.",
-    "layoutHint": "Obudowa aplikacji dla tego konta.",
     "emptyThemes": "Brak dostępnych motywów na tym koncie.",
     "emptyLayouts": "Brak dostępnych układów na tym koncie.",
     "saveError": "Nie udało się zapisać wyglądu",
     "styleTitle": "Styl i kolor",
-    "styleHint": "Pięć natywnych stylów. Kolory, narożniki i obramowania obowiązują w całym interfejsie, w trybie jasnym i ciemnym.",
     "primaryColor": "Własny kolor akcentu",
     "primaryShades": "Akcent w trybie ciemnym i jasnym",
     "primaryReset": "Użyj koloru stylu",
-    "primaryHint": "Zastępuje akcent stylu. W razie potrzeby jego jasność jest dostosowywana do trybu, by tekst na nim pozostał czytelny.",
-    "tintTitle": "Odcień otoczenia",
-    "tintHint": "Jeden kolor na tryb wyznacza tło; podąża za nim każdy poziom tła, obramowanie i tekst drugorzędny. Wybierz niebieskoszary, fioletowy lub ciepły beż; kolor akcentu powyżej się nie zmienia.",
-    "tintDark": "Tryb ciemny",
-    "tintLight": "Tryb jasny",
     "tintLevels": "Poziomy tła wyprowadzone z tego koloru",
-    "tintReset": "Natywne szarości",
+    "tintReset": "Użyj natywnych szarości",
     "glassTitle": "Matowe szkło",
-    "glassHint": "Półprzezroczyste, rozmyte powierzchnie, przez które prześwituje tło obszaru roboczego.",
     "glassChrome": "Widżety, górny pasek i nawigacja",
-    "glassChromeHint": "Rozmywa to, co leży za widżetami, górnym paskiem i menu bocznym.",
     "glassBubbles": "Dymki czatu",
-    "glassBubblesHint": "Rozmywane są tylko dymki widoczne na ekranie, więc długie rozmowy nie obciążają GPU.",
     "glassBlur": "Rozmycie",
     "glassTransparency": "Przezroczystość",
     "glassTint": "Kolor szkła",
     "glassTintReset": "Kolor powierzchni",
     "glassTuningReset": "Domyślne rozmycie i przezroczystość",
     "glassTuningTitle": "Dostrajanie szkła",
-    "glassTuningHint": "Rozmycie, przezroczystość i kolor szkła — dla wszystkiego naraz lub strefa po strefie.",
+    "glassTuningAdjust": "Dostosuj",
+    "glassTuningClose": "Gotowe",
+    "glassTuningStatus": "Rozmycie {blur} px · przezroczystość {transparency} %",
     "glassZones": {
       "general": "Ogólne",
       "chrome": "Ramka",
@@ -1054,59 +1021,51 @@
       "widgets": "Widżety",
       "bubbles": "Dymki"
     },
-    "glassZoneOwn": "Dostrojone osobno",
-    "glassZoneHints": {
-      "general": "Czego używa każda strefa, jeśli nie jest dostrojona osobno.",
-      "chrome": "Górny pasek, menu boczne i odstępy między wyspami.",
-      "islands": "Matowa płyta każdej wyspy, rozmyta niezależnie od ramki.",
-      "widgets": "Karty widżetów, kolumna czytania czatu i okna wyskakujące.",
-      "bubbles": "Wiadomości czatu."
-    },
     "glassZoneFollow": "Podążaj za ustawieniem ogólnym",
+    "glassZoneFollows": "Zgodnie z ustawieniem ogólnym",
     "glassFloor": "Próg czytelności",
     "glassFloorOff": "Wył.",
-    "glassFloorHint": "Minimalna nieprzezroczystość wysp, widżetów i dymków, niezależnie od ich przezroczystości, by tekst pozostał czytelny na jasnej tapecie.",
     "glassProfiles": {
+      "full": "Osiągnięto maksymalną liczbę profili",
+      "current": "Bieżące szkło",
+      "more": "Więcej działań dla {name}",
+      "applyShort": "Zastosuj",
+      "active": "W użyciu",
+      "overwriteMenu": "Zastąp bieżącym szkłem",
+      "renameMenu": "Zmień nazwę",
+      "deleteMenu": "Usuń",
+      "deleteAction": "Usuń",
+      "saveConfirm": "Zapisz",
+      "saveTitle": "Zapisz bieżące szkło",
+      "saveAs": "Zapisz jako profil",
       "title": "Profile szkła",
-      "hint": "Cały wygląd szkła pod jedną nazwą: przełączniki, zakres, dostrojenie każdej strefy i próg czytelności. Zapisane profile są też dostępne w menu Dostosuj interfejs.",
-      "empty": "Brak zapisanych profili.",
       "namePlaceholder": "Nazwa profilu",
-      "save": "Zapisz bieżące szkło",
       "rename": "Zmień nazwę",
       "renameOne": "Zmień nazwę {name}",
-      "overwrite": "Nadpisz {name} bieżącym szkłem",
       "overwritten": "Zaktualizowano {name}",
-      "delete": "Usuń {name}",
       "deleteConfirm": "Usunąć {name}?",
       "apply": "Zastosuj {name}",
       "cancel": "Anuluj",
       "saveError": "Nie udało się zapisać profili szkła"
     },
     "glassScope": "Gdzie jest szkło",
-    "glassScopeHint": "Wyspa może wybrać inaczej w swoim menu (prawy klik na jej karcie).",
     "glassScopeIsland": "Cała wyspa",
-    "glassScopeIslandHint": "Każda wyspa to jedna matowa płyta; jej widżety wyróżniają się jaśniejszą powierzchnią.",
     "glassScopeWidgets": "Widżety",
-    "glassScopeWidgetsHint": "Wyspy są przezroczyste i pokazują tapetę; każdy widżet i czat to matowe karty.",
     "glassScopeBoth": "Oba",
-    "glassScopeBothHint": "Każda wyspa to matowa płyta, a każdy widżet jest na niej dodatkowo zmatowiony, z własnym rozmyciem.",
     "widgetsTitle": "Styl widżetów",
-    "widgetsHint": "Zmiana jednej z tych opcji zmienia styl wszystkich widżetów naraz, także tych stylizowanych pojedynczo. Wybór dokonany później w menu danego widżetu zostaje zachowany.",
     "widgetsBorderless": "Bez obramowań",
-    "widgetsBorderlessHint": "Widżety są rysowane bez konturu i cienia.",
     "widgetsTransparent": "Przezroczyste tło",
-    "widgetsTransparentHint": "Przez widżety prześwituje tapeta; połącz z matowym szkłem, by uzyskać efekt szkła.",
     "mascotsTitle": "Maskotki",
-    "mascotsHint": "Agent, którego głową jest maskotka, pokazuje, co robi: śpi, myśli, pracuje, szuka, czeka na ciebie, cieszy się, gdy skończy zadanie.",
     "mascotsAnimate": "Animuj maskotki",
-    "mascotsAnimateHint": "Po wyłączeniu maskotka nadal pokazuje swój stan oczami, ale się nie porusza. Systemowe ustawienie ograniczenia ruchu zawsze ma pierwszeństwo.",
     "mascotsStyle": "Styl maskotek",
     "mascotsStyle3d": "3D",
-    "mascotsStyle3dHint": "Wymodelowana pluszowa głowa, oświetlona i trójwymiarowa.",
     "mascotsStyle2d": "2D",
-    "mascotsStyle2dHint": "Płaski rysunek, lżejszy dla starszych komputerów.",
     "mascotsStyleNoWebgl": "Ta przeglądarka nie potrafi rysować w 3D (WebGL2 jest wyłączony lub niedostępny): maskotki są rysowane w 2D.",
     "mascotsStyleShared": "Dotyczy wszystkich maskotek. Możesz to później zmienić w {settingsPath}.",
+    "dockIconTitle": "Ikona w Docku",
+    "dockIconClassic": "Klasyczna",
+    "dockIconDark": "Ciemna",
+    "dockIconError": "Nie udało się zmienić ikony w Docku.",
     "variants": {
       "coral": {
         "name": "Koral",
@@ -1130,8 +1089,10 @@
       }
     },
     "background": {
+      "useThemeColor": "Użyj koloru motywu",
+      "photoStatus": "Nakładka {veil} %",
+      "patternStatus": "{pattern} · intensywność {intensity} %",
       "title": "Tło obszaru roboczego",
-      "hint": "Jedno tło we wszystkich widokach, widoczne przez przezroczyste obszary. Zmiany działają i zapisują się od razu.",
       "pattern": "Wzór",
       "photo": "Zdjęcie",
       "intensity": "Intensywność wzoru",
@@ -1236,11 +1197,7 @@
       }
     }
   },
-  "plugins": {
-    "unsignedAllowed": "Tryb dewelopera — niepodpisane wtyczki dozwolone"
-  },
   "orchestratorSelf": {
-    "title": "Orkiestrator",
     "state": "stan",
     "rebuilding": "przebudowa…",
     "since": "od",
@@ -1322,25 +1279,18 @@
     "error": "Nie udało się zastosować ani ponownie wczytać profilu. Sprawdź ustawienia i spróbuj ponownie."
   },
   "settingsPage": {
-    "forbiddenTitle": "Ustawienia",
-    "forbidden": "Ta strona jest zarezerwowana dla superadministratora.",
     "loadError": "Nie udało się wczytać ustawień",
     "saveError": "Nie udało się zapisać",
     "resetToDefault": "Przywróć domyślne",
     "saved": "Zapisano",
-    "count": "{count} {count, plural, one {ustawienie} few {ustawienia} many {ustawień} other {ustawienia}}",
-    "overriddenCount": "nadpisane: {count}",
-    "forcedCount": "wymuszone (env / config): {count}",
     "notificationsDescription": "To urządzenie. Subskrypcja istnieje w tej przeglądarce, a nie jako ustawienie globalne.",
     "categories": "Kategorie",
     "selectCategory": "Kategoria",
     "modified": "zmienione",
+    "defaultValue": "Domyślnie: {value}",
     "definedInConfig": "zdefiniowane w timon.config.json",
     "forcedByEnv": "wymuszone przez środowisko",
-    "default": "domyślne",
     "empty": "(puste)",
-    "enabled": "Włączone",
-    "disabled": "Wyłączone",
     "save": "Zapisz",
     "defaultBtn": "Domyślne",
     "outOfRange": "Od {min} do {max}",
@@ -1581,6 +1531,10 @@
   },
   "settingsDialog": {
     "backToSettings": "Wróć do ustawień",
+    "navGroup": {
+      "agents": "Agenci",
+      "machine": "Ten komputer"
+    },
     "close": "Zamknij",
     "unsavedKept": "Twoja ostatnia zmiana nie jest jeszcze zapisana. Zapisz ją lub zamknij przez × albo Escape, aby ją odrzucić.",
     "category": {
@@ -1639,8 +1593,9 @@
       },
       "system": {
         "installation": "Instalacja",
+        "updates": "Aktualizacje",
         "backup": "Kopie zapasowe i kosz",
-        "diagnostics": "Diagnostyka",
+        "diagnostics": "Logi i przechowywanie",
         "desktop": "Aplikacja desktopowa",
         "privacy": "Prywatność"
       },
@@ -1657,8 +1612,7 @@
     "sections": "Sekcje",
     "settings": "Ustawienia",
     "empty": "Żadne ustawienie nie pasuje do „{query}”.",
-    "countOne": "{count} wynik",
-    "countOther": "{count} {count, plural, one {wynik} few {wyniki} many {wyników} other {wyniku}}",
+    "count": "{count} {count, plural, one {wynik} few {wyniki} many {wyników} other {wyniku}}",
     "tabKeywords": {
       "interface": {
         "appearance": "motyw ciemny jasny tryb kolory paleta wygląd skórka theme dark light",
@@ -1703,8 +1657,9 @@
       },
       "system": {
         "installation": "wersja informacje instalacja usługa demon zadanie launchagent systemd ścieżka dane folder log port eksport import kopia aktualizacja",
+        "updates": "aktualizacja zaktualizuj nowa wersja sprawdź pobierz instalator informacje o wydaniu automatyczne",
         "backup": "kopia zapasowa kopie archiwum nocna przywracanie przechowywanie retencja dni kosz usunięty agent odzyskaj cofnij wyczyść",
-        "diagnostics": "logi debugowanie różne infrastruktura rozwiązywanie problemów",
+        "diagnostics": "diagnostyka logi debugowanie różne infrastruktura rozwiązywanie problemów",
         "desktop": "odinstaluj usuń skasuj electron aplikacja",
         "privacy": "prywatność telemetria analityka statystyki użycia anonimowe śledzenie rezygnacja"
       },
@@ -1815,8 +1770,12 @@
     "interruptionUnknown": "misja zabita: nieustalona przyczyna (brak użytecznego sygnału)",
     "interruptionDefault": "misja przerwana",
     "runBy": {
-      "label": "wykonuje {agent}",
+      "assigned": "przypisane do {named}",
       "title": "Przypisane do {named}, wykonuje {agent}: {reason}",
+      "titlePlanned": "Przypisane do {named}, wykona {agent}: {reason}",
+      "detail": "Wykonuje {agent}",
+      "detailPlanned": "Wykona {agent}",
+      "on": "{agent} na {model}",
       "reasonPinned": "projekt przypina tę rolę do {agent} (roles.json)",
       "reasonMissing": "{named} nie istnieje",
       "reasonOtherProject": "{named} nie należy do projektu zadania",
@@ -1824,10 +1783,7 @@
       "reasonOtherRole": "{named} pełni inną rolę",
       "reasonUnknown": "dyspozytor wybrał agenta pełniącego tę rolę"
     },
-    "depsBadge": "zależy od: {count}",
     "depsTitle": "Zależy od:",
-    "dependentsBadge": "potrzebne dla: {count}",
-    "chainBadge": "łańcuch: {count}",
     "dependentsTitle": "Zadania zależne od tego (blokują jego usunięcie):",
     "chainLink": "łańcuch weryfikacji",
     "notOnBoard": "nie ma na tablicy",
@@ -1844,7 +1800,7 @@
     "modelSaveFailed": "Nie udało się zmienić modelu: {error}",
     "title": "Kanban",
     "newTask": "Nowe zadanie",
-    "moreTasks": "Jeszcze {count} {count, plural, one {zadanie} few {zadania} many {zadań} other {zadania}}",
+    "moreTasks": "Jeszcze {count, plural, one {# zadanie} few {# zadania} many {# zadań} other {# zadania}}",
     "moveFailed": "Nie udało się przenieść zadania ({status})",
     "inProgressManaged": "IN_PROGRESS zarządza dyspozytor.",
     "columns": {
@@ -1869,25 +1825,28 @@
       "modelInheritedHint": "Dziedziczony z roli projektu lub z agenta",
       "todoLink": "Pomysł TO DO realizowany przez to zadanie",
       "scheduled": "Zaplanowane",
-      "waitsOne": "Czeka na {count} zadanie",
-      "waitsMany": "Czeka na {count} {count, plural, one {zadanie} few {zadania} many {zadań} other {zadania}}",
-      "unblocksOne": "Odblokowuje {count} zadanie",
-      "unblocksMany": "Odblokowuje {count} {count, plural, one {zadanie} few {zadania} many {zadań} other {zadania}}",
+      "waits": "Czeka na {count} {count, plural, one {zadanie} few {zadania} many {zadań} other {zadania}}",
+      "unblocks": "Odblokowuje {count} {count, plural, one {zadanie} few {zadania} many {zadań} other {zadania}}",
       "attachments": "{count} {count, plural, one {załącznik} few {załączniki} many {załączników} other {załącznika}}",
       "priority": "Priorytet {priority}",
       "openMission": "Otwórz misję",
       "stop": "Zatrzymaj misję",
       "stopConfirm": "Zatrzymać misję tego zadania?",
-      "stopFailed": "Nie udało się zatrzymać misji (HTTP {status})."
+      "stopFailed": "Nie udało się zatrzymać misji (HTTP {status}).",
+      "underMinute": "< 1 min",
+      "pendingPermission": "Czeka na uprawnienie ({tool}) od {age}",
+      "pendingQuestion": "Czeka na odpowiedź od {age}",
+      "pendingDeadline": "automatyczna odmowa za {left}",
+      "pendingOthers": "{count, plural, one {jeszcze # karta czeka} few {jeszcze # karty czekają} many {jeszcze # kart czeka} other {jeszcze # karty czeka}}"
     }
   },
   "agentsPage": {
     "renameTriggersToCheck": "{old} nazywa się teraz {name}. Sprawdź wyzwalacze, których filtr pasuje do starej nazwy przez wzorzec lub fragment ({count}): {names}",
     "renameOpenTriggers": "Otwórz wyzwalacze",
+    "invalidName": "Nieprawidłowa nazwa. Użyj liter i cyfr w dowolnym języku oraz . _ -, bez spacji i emoji, zaczynając od litery lub cyfry (maksymalnie 80 bajtów, około 26 znaków chińskich).",
     "autoFitView": "Automatyczne dopasowanie widoku",
     "poleProjects": "{count} {count, plural, one {projekt} few {projekty} many {projektów} other {projektu}}",
     "newPole": "Nowy biegun",
-    "editPole": "Edytuj biegun",
     "editPoleNamed": "Edytuj biegun {name}",
     "poleName": "Nazwa",
     "poleColor": "Kolor",
@@ -1931,7 +1890,7 @@
     "orgActions": "Akcje dla {name}",
     "orgRootDrop": "Upuść tutaj, aby przywrócić agenta pod domyślnego przełożonego",
     "mainSeatEmpty": "Brak głównego orkiestratora",
-    "mainSeatEmptyHint": "Agenci bez przełożonego pozostają na najwyższym poziomie, dopóki żaden agent nie obejmie tej roli.",
+    "mainSeatEmptyHint": "Agenci bez przełożonego pozostają na najwyższym poziomie, dopóki żaden agent nie obejmie tej roli. Z terminala: `timon agent set-main <name>`.",
     "mainSeatNoCandidate": "Żaden agent nie może objąć tej roli: nadaj rolę orkiestratora agentowi bez projektu.",
     "mainSeatSet": "Ustaw {name} jako głównego orkiestratora"
   },
@@ -2029,6 +1988,9 @@
     "contextTailOnly": "podsumowanie nie powiodło się — przeszedł tylko KONIEC transkrypcji{reason}",
     "backendNotice": "backend {from}{target} — {ctx}",
     "backendSwitchFailed": "Nie udało się przełączyć z {from} na {target}: {reason}. Rozmowa zostaje na {from}, możesz spróbować ponownie.",
+    "modelNotApplied": "{backend} nie przyjął modelu {model}: {reason}. Ta misja działa na {active}.",
+    "modelNotAppliedDefault": "{backend} nie przyjął modelu {model}: {reason}. Ta misja działa na domyślnym modelu agenta.",
+    "effortNotApplied": "{backend} nie przyjął poziomu rozumowania {effort}: {reason}. Obowiązuje domyślny poziom modelu.",
     "sessionlessTurn": "{backend} nie przechowuje sesji: każda wiadomość zaczyna się bez wcześniejszych tur.",
     "askUserUnrenderable": "Nie udało się wyświetlić formularza pytań agenta — {defect}",
     "invalidPayload": "nieprawidłowe dane",
@@ -2037,7 +1999,6 @@
     "providerRetrying": "Brak połączenia z serwerami {provider} — ponawianie ({attempt}/{max})…",
     "providerRetryingNoCount": "Brak połączenia z serwerami {provider} — ponawianie…",
     "providerRecovered": "Połączono ponownie po {count} {count, plural, one {próbie} few {próbach} many {próbach} other {próbach}}",
-    "providerRecoveredOne": "Połączono ponownie po 1 próbie",
     "providerExhausted": "Serwery {provider} nieosiągalne po {count} {count, plural, one {próbie} few {próbach} many {próbach} other {próbach}}",
     "providerExhaustedWithTimon": "Serwery {provider} nieosiągalne po próbach dostawcy: {count} i próbach Timon: {timon}",
     "timonRetryIn": "Ponowienie Timon {attempt}/{max} za {seconds} s…",
@@ -2102,7 +2063,6 @@
     "backendModelOfConv": "Backend + model tej rozmowy",
     "currentlyRunning": "obecnie: {model}",
     "perMissionOverride": "Nadpisanie dla misji; nie zmienia konfiguracji agenta",
-    "currentLlm": "Bieżący LLM",
     "thinkingLevelIcon": "Poziom rozumowania",
     "composerProject": "Projekt {name}",
     "copyMarkdown": "Kopiuj jako Markdown",
@@ -2144,8 +2104,6 @@
       }
     },
     "reasoningLevelTitle": "Poziom rozumowania: im wyższy, tym więcej obliczeń model poświęca na odpowiedź",
-    "default": "domyślny",
-    "modelDefault": "Domyślny modelu",
     "contextWindowUsed": "okno kontekstu użyte przez ostatnią turę ({used} z {limit} tokenów, {pct}%)",
     "contextWindowUsedUnknown": "okno kontekstu użyte przez ostatnią turę ({used} tokenów — nieznane okno modelu)",
     "leftRail": "Lewa kolumna czatu",
@@ -2186,7 +2144,6 @@
     "cannotOpen": "nie udało się otworzyć {path}",
     "dirtyWorkingTreeConfirm": "Niezatwierdzone zmiany w drzewie roboczym ({count} {count, plural, one {plik} few {pliki} many {plików} other {pliku}}). Mimo to przełączyć na „{branch}”?",
     "checkoutFailed": "checkout nie powiódł się",
-    "noProjectForAgent": "Brak projektu powiązanego z tym agentem",
     "refresh": "Odśwież",
     "clean": "Czysto",
     "occupiedByWorktree": "zajęta przez worktree",
@@ -2336,7 +2293,6 @@
     "revokeFailed": "Nie udało się odwołać zgody."
   },
   "orchestration": {
-    "tab": "Orkiestracja",
     "intro": "Komu ten agent może przekazywać pracę: misje, które uruchamia, i zadania Kanban, które przydziela. Nie dotyczy wiadomości.",
     "saveFirst": "Najpierw zapisz agenta, a potem wybierz, kogo orkiestruje.",
     "unavailable": "Lista delegowania nie jest dostępna dla twojego konta.",
@@ -2364,7 +2320,6 @@
     "nobodyYet": "Jeszcze nikt. Wyszukaj agenta powyżej, aby go dodać.",
     "everyoneNote": "Wszyscy agenci, także utworzeni później. Wybierz Nikt, aby wybierać pojedynczo.",
     "remove": "Usuń {name}",
-    "filter": "Filtruj agentów",
     "count": "Agenci: {count} z {total}",
     "empty": "Nie ma innych agentów.",
     "noMatch": "Żaden agent nie pasuje.",
@@ -2389,7 +2344,6 @@
     "switch": "Mimo to przełącz",
     "convert": "Zamień",
     "renew": "Odnów",
-    "rebuild": "Przebuduj",
     "detach": "Odłącz",
     "cut": "Mimo to przerwij",
     "discardChanges": "Odrzucić niezapisane zmiany?",
@@ -2397,8 +2351,7 @@
     "deleteDoc": "Usunąć {name}?",
     "deleteFile": "Usunąć „{path}”?",
     "moveFile": "Przenieść „{from}” do „{to}”?",
-    "moveFileToRoot": "Przenieść „{from}” do folderu głównego?",
-    "rebuildGrepai": "Usunąć cały indeks grepai i zbudować go od zera?"
+    "moveFileToRoot": "Przenieść „{from}” do folderu głównego?"
   },
   "directoryBrowser": {
     "title": "Wybierz folder",
@@ -2447,11 +2400,8 @@
     "directoryPickerUnavailable": "Aby przeglądać foldery, użyj aktualnej aplikacji desktopowej Timon. Możesz też wpisać ścieżkę bezpośrednio.",
     "directoryPickerFailed": "Nie udało się otworzyć wyboru folderu. Możesz wpisać ścieżkę bezpośrednio.",
     "imageInvalid": "oczekiwano pliku obrazu (png, jpg, webp, gif)",
-    "imageTooLarge": "obraz za duży (maks. 8 MB)",
-    "uploadInvalidResponse": "nieprawidłowa odpowiedź przesyłania",
     "avatarUploaded": "awatar przesłany — Zapisz, aby zastosować",
     "changeAvatar": "Zmień awatar",
-    "removeAvatar": "Usuń awatar (powrót do logo projektu / ikony roli)",
     "colorHint": "obramowanie węzła na płótnie; jeśli puste, automatycznie z nazwy",
     "colorTitle": "Kolor agenta",
     "colorAutoTitle": "Kolor automatyczny (z nazwy)",
@@ -2613,9 +2563,17 @@
       "title": "Pliki",
       "description": "Przeglądaj i edytuj pliki folderu roboczego projektu."
     },
-    "git": {
-      "title": "Git",
-      "description": "Gałęzie projektu, graf commitów i publikacja: przełączaj gałęzie, przeglądaj historię i worktree, wypychaj."
+    "gitBranches": {
+      "title": "Gałęzie",
+      "description": "Drzewo robocze i gałęzie repozytorium: zobacz zmiany, przełącz gałąź."
+    },
+    "gitGraph": {
+      "title": "Graf",
+      "description": "Graf commitów repozytorium wraz z gałęziami i worktree."
+    },
+    "gitPublish": {
+      "title": "Publikuj",
+      "description": "Stan publikacji repozytorium: zdalne, commity do wypchnięcia, push i fetch."
     },
     "agentTasks": {
       "title": "Lista zadań agenta",
@@ -2661,13 +2619,10 @@
     "remove": "Usuń {title} z interfejsu",
     "palette": {
       "title": "Dostępne widżety",
-      "open": "Dodaj widżety ({count})",
       "close": "Zamknij katalog widżetów",
       "hint": "Przeciągnij widżet do strefy.",
       "move": "Przeciągnij, aby przenieść katalog",
       "drag": "Przeciągnij {title} do strefy",
-      "restore": "Dodaj {title}",
-      "noZone": "Żadna strefa na tej stronie nie może pomieścić {title}",
       "search": "Szukaj widżetu…",
       "noMatch": "Żaden widżet nie pasuje.",
       "empty": "Wszystkie widżety są już na ekranie.",
@@ -2698,7 +2653,6 @@
       "cancelled": "Anulowano przenoszenie {title}."
     },
     "style": "Wygląd widżetu",
-    "styleFor": "Wygląd {title}",
     "followSiteStyle": "Zgodnie ze stylem witryny",
     "settings": "Ustawienia widżetu",
     "settingsFor": "Ustawienia {title}",
@@ -2720,8 +2674,7 @@
     "saveError": "Nie udało się zapisać układu. Spróbuj ponownie.",
     "resizeEdge": "Zmień rozmiar {above} i {below} (przeciągnij; Shift pomija punkty przyciągania)",
     "changedElsewhere": "Ten układ zmieniono w innym oknie. Został wczytany ponownie; twoja ostatnia zmiana nie została zapisana.",
-    "replayedElsewhere": "Ten układ zmieniono w innym oknie. Twoja zmiana została nałożona na niego.",
-    "clock": "Zegar"
+    "replayedElsewhere": "Ten układ zmieniono w innym oknie. Twoja zmiana została nałożona na niego."
   },
   "seriesGraph": {
     "title": "Graf serii",
@@ -2731,7 +2684,6 @@
     "origin": "start",
     "iteration": "iter. {n}",
     "openGraph": "Graf serii",
-    "openGraphOf": "Graf serii {series}",
     "cycleWarning": "Cykl zależności: nie udało się uporządkować zadań ({count}), zgrupowano je w ostatniej kolumnie.",
     "ignoredDeps": "Zignorowano zależności wskazujące poza serię: {count}.",
     "legendHeld": "wstrzymane przez zablokowane zadanie",
@@ -2859,19 +2811,16 @@
     "eyebrow": "Lokalna galeria",
     "title": "Wtyczki zainstalowane na tej maszynie",
     "subtitle": "Wszystko, co tu zainstalowano, podłączone czy nie. Wyłączenie wtyczki zostawia ją na dysku wraz z ustawieniami.",
-    "empty": "Nie zainstalowano jeszcze żadnej wtyczki. Dodaj ją poleceniem `timon plugin add <package>`.",
     "inserts": "Podłącza się do",
     "insertsNone": "nic (tylko połowa hosta)",
     "modifies": "Zmienia",
     "contains": "Instaluje",
     "enable": "Włącz {name}",
     "disable": "Wyłącz {name}",
-    "bundled": "Dołączone do Timon",
-    "bundledSubtitle": "Moduły produktu. Wyłączenie modułu zostawia go zainstalowanym i działa od razu.",
-    "thirdParty": "Zainstalowane tutaj",
     "notInLicence": "Nie obejmuje tego twoja licencja",
     "coreLocked": "Moduł rdzenia — demon bez niego nie działa.",
     "themeLocked": "Zawiera wszystkie tokeny kolorów — wyłączenie go zostawiłoby aplikację bez palety. Zmień motyw w sekcji Wygląd.",
+    "layoutLocked": "Rysuje cały interfejs — wyłączenie go zostawiłoby pustą aplikację. Zmień układ w sekcji Wygląd.",
     "toggleFailed": "Nie udało się zmienić „{plugin}”",
     "toggleFailedStatus": "Demon odrzucił zmianę (HTTP {status}).",
     "toggleForbidden": "Twoje konto nie może zmieniać tej wtyczki.",
@@ -2882,7 +2831,6 @@
     "toggleSyncFailed": "Nie udało się odświeżyć tej karty — odśwież stronę, aby zobaczyć wynik."
   },
   "inboxPage": {
-    "title": "Skrzynka odbiorcza",
     "inboxOf": "Skrzynka:",
     "allAgents": "Wszyscy agenci",
     "pickAgent": "Wybierz agenta",
@@ -2910,7 +2858,6 @@
     "parentMissing": "Oryginalna wiadomość niedostępna.",
     "openMission": "Otwórz misję nadawcy",
     "toMission": "Adresowana do misji {id}",
-    "kind": "Rodzaj",
     "kindMsg": "wiadomość",
     "kindRequest": "prośba",
     "kindResponse": "odpowiedź",
@@ -2951,7 +2898,6 @@
     "byOrigin": "Tokeny według pochodzenia",
     "dialogDescription": "Tekst tego wstrzyknięcia i jego pochodzenie.",
     "copyPath": "Kopiuj ścieżkę",
-    "tab": "Wstrzyknięcia",
     "notCreated": "Najpierw zapisz agenta: jego wstrzyknięcia istnieją, gdy zostanie utworzony.",
     "timelineLabel": "Kroki wstrzykiwania w kolejności wysyłania",
     "pickStep": "Wybierz krok, aby go przeczytać.",
@@ -2968,7 +2914,6 @@
       "skills": "umiejętności",
       "project": "projekt"
     },
-    "chars": "{n} zn.",
     "edit": "Edytuj",
     "save": "Zapisz",
     "cancel": "Anuluj",
@@ -2983,7 +2928,6 @@
       "project": "projekt",
       "role": "rola",
       "agent": "ten agent",
-      "config": "zaznaczona",
       "code": "dodana przez Timon"
     },
     "skillReads": {
@@ -3020,7 +2964,6 @@
     "tasks": "Zadania",
     "leftRail": "Lewy panel agentów",
     "rightRail": "Prawy panel agentów",
-    "companyUnavailable": "Włącz wtyczkę Firma, aby uporządkować agentów w schemacie organizacyjnym.",
     "managePlugins": "Zarządzaj wtyczkami",
     "runningCount": "{count, plural, other {w toku · #}}",
     "queuedCount": "{count, plural, other {w kolejce · #}}",
@@ -3152,14 +3095,11 @@
   },
   "freeLicense": {
     "restrictedAccounts": "Zawieszono dodatkowe konta: {count}. Pierwszy aktywny superadministrator zachowuje dostęp; żadne konto ani dane nie zostały usunięte.",
-    "retainedData": "Po powrocie do Free dodatkowe konta pozostają zapisane, ale niedostępne. Wszystkie funkcje i wtyczki pozostają dostępne. Ważna licencja przywraca konta, które obejmuje.",
-    "local_free": "Free jest lokalny i nie ma aktywacji maszyny do zarządzania.",
-    "free_unavailable": "Rejestracja Free nie jest jeszcze otwarta dla tej wersji. Spróbuj później lub użyj istniejącego klucza licencji.",
+    "local_free": "Na tej maszynie nie ma licencji do zarządzania.",
     "client_upgrade_required": "Zaktualizuj Timon do obsługiwanej wersji i spróbuj ponownie.",
-    "summary": "Free działa lokalnie bez klucza i odnawiania: wszystkie funkcje i wtyczki dla jednego aktywnego superadministratora.",
     "plugin_composition_fixed": "Ta oferta ma stały zestaw wtyczek. Skonfiguruj dołączone wtyczki lub przejdź na wyższy plan, aby go zmienić.",
-    "single_superadmin_required": "Free pozwala na jedno aktywne konto, które musi być superadministratorem.",
-    "free_incompatible": "Aktywacja Free została odrzucona. Zostaw jednego aktywnego superadministratora i wyłącz pozostałe konta, a potem spróbuj ponownie. Twoje dane i obecna licencja zostały zachowane.",
+    "single_superadmin_required": "Ta licencja pozwala na jedno aktywne konto, które musi być superadministratorem.",
+    "free_incompatible": "Tej licencji nie można zastosować do obecnej instalacji. Zostaw jednego aktywnego superadministratora i wyłącz pozostałe konta, a potem spróbuj ponownie. Twoje dane i obecna licencja zostały zachowane.",
     "license_changed": "Licencja zmieniła się w trakcie tego żądania. Odśwież i spróbuj ponownie.",
     "activation_key_missing": "Na tym urządzeniu nie zapisano klucza aktywacyjnego. Użyj konta licencyjnego lub skontaktuj się ze wsparciem, aby go zwolnić.",
     "deactivate": "Dezaktywuj tę maszynę",
@@ -3466,7 +3406,6 @@
     "hint": "Język systemu podąża za językiem przeglądarki lub komputera. Zmiana przeładowuje stronę."
   },
   "voiceSettings": {
-    "category": "Głos",
     "title": "Dyktowanie głosowe",
     "graceHint": "Dyktowanie pozostaje otwarte mimo zawahania: kończy się samo po {seconds} s ciszy albo gdy tylko je zatrzymasz.",
     "pushToTalk": "Przytrzymaj klawisz, aby mówić",
@@ -3657,6 +3596,9 @@
     "cron": "Wyrażenie cron *",
     "project": "Projekt (slug, opcjonalnie)",
     "enabled": "Włączona",
+    "mcpServers": "Serwery MCP dla każdego zadania",
+    "mcpServersHint": "Zadanie startuje bez serwera MCP: wybierz te, których agent potrzebuje przy każdym uruchomieniu.",
+    "noMcpServers": "Brak skonfigurowanego serwera MCP",
     "cancel": "Anuluj",
     "saving": "Zapisywanie…",
     "creating": "Tworzenie…",
@@ -3672,8 +3614,7 @@
     "conversionFailed": "Konwersja nie powiodła się",
     "workflowCreated": "Przepływ utworzony",
     "newButton": "+ Nowa rutyna",
-    "countOne": "{count} rutyna",
-    "countOther": "{count} {count, plural, one {rutyna} few {rutyny} many {rutyn} other {rutyny}}",
+    "count": "{count} {count, plural, one {rutyna} few {rutyny} many {rutyn} other {rutyny}}",
     "empty": "Brak skonfigurowanych rutyn. Utwórz rutynę, aby cron regularnie wrzucał zadanie do Kanbana.",
     "disable": "Kliknij, aby wyłączyć",
     "enable": "Kliknij, aby włączyć",
@@ -3713,8 +3654,7 @@
     "loading": "Wczytywanie…",
     "forbidden": "Twoje konto nie może zarządzać wyzwalaczami (uprawnienie triggers:manage).",
     "loadFailed": "Nie udało się wczytać wyzwalaczy: {error}",
-    "countOne": "{count} wyzwalacz",
-    "countOther": "{count} {count, plural, one {wyzwalacz} few {wyzwalacze} many {wyzwalaczy} other {wyzwalacza}}",
+    "count": "{count} {count, plural, one {wyzwalacz} few {wyzwalacze} many {wyzwalaczy} other {wyzwalacza}}",
     "empty": {
       "schedule": "Brak wyzwalaczy harmonogramu.",
       "webhook": "Brak webhooków. Utwórz webhook, aby usługa (GitHub, GitLab, bot…) mogła wrzucać pracę do Timon.",
@@ -3769,6 +3709,13 @@
     "rotateFailed": "Demon nie zwrócił sekretu",
     "rotateOutbound": "nowy sekret podpisu",
     "rotateOutboundConfirm": "Nadać „{name}” nowy sekret podpisu? Odbiorca będzie odrzucał jego wywołania, dopóki nie dostanie nowego.",
+    "scriptApproval": {
+      "unapproved": "Skrypt niezatwierdzony",
+      "changed": "Skrypt zmieniony od zatwierdzenia",
+      "reapprove": "Zatwierdź ponownie",
+      "confirm": "Zatwierdzić skrypt „{name}” w obecnej postaci? Kolejne uruchomienia użyją tych plików.",
+      "done": "Skrypt zatwierdzony"
+    },
     "secret": {
       "title": "Sekret webhooka",
       "outboundTitle": "Sekret podpisu wysyłanych wywołań",
@@ -4103,6 +4050,7 @@
     "groupByOrchestrator": "Grupuj według orkiestratora",
     "expandSubagents": "Rozwiń podagentów",
     "avatar": "Awatar",
+    "open": "Otwórz",
     "newMission": "Nowa misja",
     "working": "Pracuje",
     "expandGroup": "Pokaż jego misje ({count})",
@@ -4416,44 +4364,18 @@
   "telemetrySettings": {
     "tab": "Prywatność",
     "title": "Anonimowe statystyki użycia",
-    "description": "Timon może informować swój zespół, jak aplikacja jest używana — które funkcje, jak często tury się udają, gdzie zatrzymuje się konfiguracja — abyśmy wiedzieli, co naprawić najpierw. To anonimowe: losowy identyfikator wygenerowany na tym komputerze, nigdy twoje konto ani maszyna.",
     "share": "Udostępniaj anonimowe statystyki użycia",
-    "shareDescription": "Domyślnie włączone. Wyłączenie natychmiast zatrzymuje wysyłanie; ostatnia wiadomość odnotowuje, że to wyłączyłeś.",
     "lockedEnv": "Ustawione przez zmienną środowiskową TIMON_TELEMETRY: zmień je tam.",
     "lockedEnvMalformed": "TIMON_TELEMETRY ma wartość, która nie jest ani yes, ani no: udostępnianie jest wyłączone.",
     "lockedConfig": "Ustawione przez telemetry.enabled w timon.config.json: zmień je tam.",
     "lockedConfigMalformed": "telemetry.enabled w timon.config.json nie jest ani true, ani false: udostępnianie jest wyłączone.",
     "inactiveBuild": "Ta kompilacja Timon niczego nie wysyła, niezależnie od tego ustawienia.",
     "sentTitle": "Co jest wysyłane",
-    "sent": "Wersja aplikacji, system operacyjny, poziom licencji; uruchomienia i aktualizacje aplikacji; kroki konfiguracji; tury, ich czas trwania, wynik i liczby tokenów; używane wbudowane narzędzia i dostawcy; działania na zadaniach, wtyczkach, licencji i przeglądarce jako liczniki.",
     "neverTitle": "Co nigdy nie jest wysyłane",
-    "never": "Twoje prompty, odpowiedzi i pliki; nazwy twoich projektów, agentów, umiejętności, rutyn i serwerów MCP; ścieżki, URL-e i polecenia; komunikaty błędów; twój e-mail, nazwa użytkownika, nazwa komputera ani adres.",
     "learnMore": "Przeczytaj informację o prywatności",
     "loadFailed": "Nie udało się odczytać tego ustawienia.",
     "saveFailed": "Nie udało się zapisać tego ustawienia.",
     "forbidden": "Tylko administrator tego Timon może zmienić to ustawienie."
-  },
-  "grepaiPanel": {
-    "project": "projekt",
-    "index": "indeks",
-    "missing": "brak",
-    "noIndex": "Brak indeksu semantycznego w tym projekcie — agent będzie przeszukiwał zwykły tekst. Inicjalizacja uruchamia też obserwatora: pierwsze skanowanie może potrwać kilka minut.",
-    "initialize": "Inicjalizuj",
-    "initializing": "Inicjalizowanie…",
-    "watcher": "obserwator",
-    "running": "działa",
-    "stopped": "zatrzymany",
-    "neverIndexed": "nigdy nie indeksowano",
-    "pid": "pid",
-    "indexed": "zindeksowano",
-    "age": "wiek",
-    "stale": "nieaktualny",
-    "size": "rozmiar",
-    "frozen": "Zamrożony indeks — agent może czytać kod, który już nie istnieje.",
-    "start": "Uruchom",
-    "stop": "Zatrzymaj",
-    "rebuild": "Przebuduj",
-    "rebuildTitle": "Usuń indeks i zbuduj go od zera"
   },
   "dockerPanel": {
     "unreachable": "Demon Docker nieosiągalny — nie można odczytać stanu kontenerów.",
@@ -4481,6 +4403,65 @@
     "search": "Szukaj agenta…",
     "clear": "Wyczyść",
     "empty": "Brak agentów"
+  },
+  "updates": {
+    "notice": {
+      "available": "Timon {version} jest dostępny",
+      "update": "Zaktualizuj",
+      "buildEnds": "Ta wersja przestanie działać {date}."
+    },
+    "download": {
+      "start": "Pobierz i zweryfikuj",
+      "progress": "Pobieranie… {percent} ({received} z {total})",
+      "cancel": "Anuluj",
+      "verifying": "Weryfikowanie instalatora…",
+      "ready": "{name} został pobrany i zweryfikowany.",
+      "readyWindows": "{name} został pobrany i zweryfikowany. Instalacja potrwa kilka minut: Timon zamknie się, a potem sam otworzy ponownie.",
+      "openFolder": "Pokaż w folderze",
+      "openFailed": "System nie mógł go otworzyć. Użyj opcji Pokaż w folderze.",
+      "retry": "Spróbuj ponownie",
+      "resume": "Wznów",
+      "install": "Zainstaluj",
+      "installRestart": "Zainstaluj i uruchom ponownie",
+      "missions": "{count, plural, one {Trwa # misja} few {Trwają # misje} many {Trwa # misji} other {Trwa # misji}}. Instalacja teraz {count, plural, one {ją zatrzyma} other {je zatrzyma}}.",
+      "wait": "Poczekaj",
+      "installAnyway": "Zainstaluj mimo to",
+      "installing": "Instalowanie…",
+      "installingWindows": "Zaakceptuj monit systemu Windows. Timon zamknie się na kilka minut i sam otworzy ponownie.",
+      "restarting": "Timon uruchamia się ponownie w nowej wersji…",
+      "restartingWindows": "Timon zamyka się na czas instalacji i sam otworzy się ponownie za kilka minut.",
+      "closing": "Instalator jest otwarty. Timon zamyka się, aby można go było zastąpić.",
+      "pkgOpened": "Postępuj zgodnie z instalatorem, a następnie zamknij i ponownie otwórz Timon.",
+      "debGuided": "Menedżer oprogramowania otworzy pakiet. Jeśli go nie zainstaluje, uruchom to polecenie w terminalu, a następnie ponownie otwórz Timon:",
+      "debNotOpened": "Uruchom to polecenie w terminalu, aby zainstalować pakiet, a następnie ponownie otwórz Timon:",
+      "copyCommand": "Kopiuj",
+      "copied": "Skopiowano",
+      "notWritable": "Nie można zapisywać w folderze Twojego AppImage. Nowy AppImage jest w folderze danych Timon: zastąp nim swój.",
+      "installFailed": "Instalacja się nie rozpoczęła. Twoja obecna wersja się nie zmieniła.",
+      "installNone": "Zweryfikowanego instalatora nie ma już na tym komputerze. Pobierz go ponownie, aby go zainstalować.",
+      "downloadAgain": "Pobierz ponownie",
+      "error": {
+        "noOffer": "Dla tego komputera nie opublikowano instalatora.",
+        "daemon": "Usługa Timon nie odpowiedziała. Spróbuj ponownie za chwilę.",
+        "network": "Pobieranie zostało przerwane.",
+        "http": "Serwer pobierania odrzucił żądanie.",
+        "insecure": "Pobieranie zostało przekierowane na niebezpieczny adres i zatrzymane.",
+        "integrity": "Plik nie odpowiada opublikowanemu instalatorowi i został usunięty.",
+        "diskFull": "Za mało miejsca na dysku, aby pobrać instalator.",
+        "filesystem": "Nie udało się zapisać instalatora w folderze danych Timon."
+      }
+    },
+    "dialog": {
+      "title": "Timon {version}",
+      "changelog": "Zobacz pełną listę zmian",
+      "download": "Pobierz",
+      "install": "Uruchom ponownie i zainstaluj",
+      "verified": "Pobrano i zweryfikowano",
+      "verifiedWindows": "Pobrano i zweryfikowano. Instalacja potrwa kilka minut: Timon zamknie się, a potem sam otworzy ponownie.",
+      "installer": "Pobierz instalator",
+      "allInstallers": "Wszystkie instalatory",
+      "progress": "Postęp pobierania"
+    }
   },
   "mcpTab": {
     "yourServers": "Twoje serwery MCP"

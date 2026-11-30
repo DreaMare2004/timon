@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 await import('../tests/helpers/paid-license.js');
 const { desktopBundled, PROVIDER_CLI_NAMES, runInstallBackend, setupBackends } = await import('./onboarding.js');
-const { installBackendPlanFor } = await import('./host/machine.js');
+const { installBackendPlanFor, RESOLVED_BIN_ENV } = await import('./host/machine.js');
 
 const NO_VERSION = () => ({ version: null, latest: null, updateAvailable: false, unsupportedVersion: false });
 
@@ -19,7 +19,7 @@ test('the official installers: per user, no Node, one line that works in CMD too
   const win = installBackendPlanFor('claude', 'win32')!;
   assert.equal(win.argv[0], 'powershell');
   assert.equal(win.argv.at(-1), 'irm https://claude.ai/install.ps1 | iex');
-  assert.equal(win.display, 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"');
+  assert.equal(win.display, 'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"');
   for (const name of ['claude', 'codex', 'grok', 'copilot'] as const) {
     for (const platform of ['linux', 'darwin', 'win32'] as const) assert.equal(installBackendPlanFor(name, platform)?.elevated, false);
   }
@@ -29,15 +29,18 @@ test('more vendors, each with its own documented line, and none made up', () => 
   assert.equal(installBackendPlanFor('grok', 'linux')?.display, 'curl -fsSL https://x.ai/cli/install.sh | bash');
   assert.equal(installBackendPlanFor('grok', 'win32')?.argv.at(-1), 'irm https://x.ai/cli/install.ps1 | iex');
   // A CLI already there updates itself, none yet gets the vendor's script (TODO #789): `tests/copilot-update-line.test.ts`.
-  assert.match(installBackendPlanFor('copilot', 'darwin')?.display ?? '', /then copilot update;else curl -fsSL https:\/\/gh\.io\/copilot-install\|bash;fi$/);
+  // The copy the daemon resolved comes first, when it hands one over (TODO #799).
+  assert.match(installBackendPlanFor('copilot', 'darwin')?.display ?? '', /^c=\$\{TIMON_RESOLVED_BIN:-copilot\};.*then "\$c" update;else curl -fsSL https:\/\/gh\.io\/copilot-install\|bash;fi$/);
   // A fresh Windows: winget with the flags without which it stops on the source's terms (TIM-0022).
   // A CLI already there: its own `copilot update`, since winget's record drifts from it (TIM-0138).
   const copilotWin = installBackendPlanFor('copilot', 'win32')?.argv.at(-1) ?? '';
   // After the update, an explicit exit with the CLI's own code: a failed update is a failed job.
   assert.match(copilotWin, /if \(Get-Command copilot -ErrorAction SilentlyContinue\) \{ copilot update; exit \(Get-Variable LASTEXITCODE -ValueOnly\) \} else \{ winget install .*--accept-source-agreements .*--id GitHub\.Copilot \}$/);
+  // The copy the daemon resolved first (TODO #799), read without a `$` so the line still pastes into CMD.
+  assert.match(copilotWin, /; if \(\[Environment\]::GetEnvironmentVariable\('TIMON_RESOLVED_BIN'\)\) \{ & \(\[Environment\]::GetEnvironmentVariable\('TIMON_RESOLVED_BIN'\)\) update; exit \(Get-Variable LASTEXITCODE -ValueOnly\) \} elseif \(Get-Command copilot /);
   assert.match(copilotWin, /GetEnvironmentVariable\('Path', 'User'\)/);
   assert.match(copilotWin, /GetEnvironmentVariable\('Path', 'Machine'\)/);
-  assert.ok(copilotWin.length <= 500, `${copilotWin.length} characters`);
+  assert.ok(copilotWin.length <= 1000, `${copilotWin.length} characters`);
   // Shown inside `-Command "…"` for pasting into PowerShell or CMD. A `"` ends the quoting; a `$`
   // is expanded by a PowerShell paste, and the backtick escaping it there reaches the inner shell
   // intact from a CMD paste: no escape works for both, hence `Get-Variable` over `$LASTEXITCODE`.
@@ -52,7 +55,7 @@ test('more vendors, each with its own documented line, and none made up', () => 
   // pi.dev gives both sides; the installer writes `pi` itself, the CLI the provider drives over RPC.
   assert.equal(installBackendPlanFor('pi', 'linux')?.display, 'curl -fsSL https://pi.dev/install.sh | sh');
   assert.equal(installBackendPlanFor('pi', 'darwin')?.display, 'curl -fsSL https://pi.dev/install.sh | sh');
-  assert.deepEqual(installBackendPlanFor('pi', 'win32')?.argv, ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://pi.dev/install.ps1 | iex']);
+  assert.deepEqual(installBackendPlanFor('pi', 'win32')?.argv, ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://pi.dev/install.ps1 | iex']);
   for (const platform of ['linux', 'darwin', 'win32'] as const) assert.equal(installBackendPlanFor('pi', platform)?.elevated, false);
 });
 
@@ -68,7 +71,7 @@ test('opencode 2 found: the card offers neither Install nor Update, which would 
 });
 
 test('a provider without an installer is a card with its vendor\'s page, never a command', () => {
-  assert.deepEqual([...PROVIDER_CLI_NAMES], ['claude', 'codex', 'grok', 'copilot', 'opencode', 'hermes-acp', 'pi', 'agy']);
+  assert.deepEqual([...PROVIDER_CLI_NAMES], ['claude', 'codex', 'grok', 'copilot', 'opencode', 'hermes-acp', 'qwen', 'pi', 'agy']);
   for (const card of setupBackends('linux', () => null, () => null, NO_VERSION)) {
     if (card.installable) assert.ok(card.installCommand, card.name);
     else assert.ok(card.installDocs?.startsWith('https://'), card.name);
@@ -78,7 +81,7 @@ test('a provider without an installer is a card with its vendor\'s page, never a
 });
 
 test('Antigravity: Google\'s own installer on each system, and its sign-in on the resolved path', () => {
-  for (const [platform, installer] of [['linux', 'curl -fsSL https://antigravity.google/cli/install.sh | bash'], ['win32', 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://antigravity.google/cli/install.ps1 | iex"']] as const) {
+  for (const [platform, installer] of [['linux', 'curl -fsSL https://antigravity.google/cli/install.sh | bash'], ['win32', 'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "irm https://antigravity.google/cli/install.ps1 | iex"']] as const) {
     const card = setupBackends(platform, () => null, () => null, NO_VERSION).find((b) => b.name === 'agy')!;
     assert.equal(card.installable, true, platform);
     assert.equal(card.installCommand, installer, platform);
@@ -100,6 +103,24 @@ test('sign-in lines are built on the resolved path, quoted for the shell that wi
   const posix = setupBackends('linux', () => '/home/ann/.local/bin/claude', () => true, NO_VERSION);
   assert.equal(posix[0]!.signInCommand, '/home/ann/.local/bin/claude');
   assert.equal(posix[1]!.signInCommand, '/home/ann/.local/bin/claude login');
+});
+
+test('a sign-in line naming another program than the card\'s binary is built on that program\'s path (TIM-0159)', () => {
+  // `hermes-acp` is the stdio server Timon starts; `hermes setup` is what signs in.
+  const located: Record<string, string> = {
+    'hermes-acp': '/home/ann/.local/bin/hermes-acp',
+    hermes: '/home/ann/.local/bin/hermes',
+  };
+  const posix = setupBackends('linux', (name) => located[name] ?? null, () => null, NO_VERSION).find((b) => b.name === 'hermes-acp')!;
+  assert.equal(posix.path, '/home/ann/.local/bin/hermes-acp');
+  assert.equal(posix.signInCommand, '/home/ann/.local/bin/hermes setup');
+  const dir = 'C:\\Users\\Ann Lee\\AppData\\Local\\hermes\\bin';
+  const win = setupBackends('win32', (name) => (name === 'hermes-acp' ? `${dir}\\hermes-acp.exe` : name === 'hermes' ? `${dir}\\hermes.exe` : null), () => null, NO_VERSION)
+    .find((b) => b.name === 'hermes-acp')!;
+  assert.equal(win.signInCommand, `& "${dir}\\hermes.exe" setup`);
+  // Its program not found: the bare name, never the card's binary.
+  const missing = setupBackends('linux', (name) => (name === 'hermes-acp' ? '/opt/hermes-acp' : null), () => null, NO_VERSION).find((b) => b.name === 'hermes-acp')!;
+  assert.equal(missing.signInCommand, 'hermes setup');
 });
 
 test('an install is a success only once the daemon finds the binary', async () => {
@@ -129,6 +150,18 @@ test('a failed Copilot update on Windows is a failed job, though the CLI is stil
   assert.equal(failed.ok, false);
   assert.match(failed.reason ?? '', /network unreachable \(exit 1\)/);
   assert.match(failed.lines[0] ?? '', / → 1$/);
+});
+
+test('the installer is told the copy the daemon resolved, unless it is a desktop app\'s own', async () => {
+  const envs: NodeJS.ProcessEnv[] = [];
+  const ok = async (_command: string, _args: string[], env: NodeJS.ProcessEnv) => { envs.push(env); return { code: 0, stdout: '', stderr: '' }; };
+  await runInstallBackend('copilot', 'linux', ok, () => '/home/ann/.nvm/versions/node/v21.0.0-rc.1/bin/copilot');
+  assert.equal(envs[0]![RESOLVED_BIN_ENV], '/home/ann/.nvm/versions/node/v21.0.0-rc.1/bin/copilot');
+  // Install on such a card is for a standalone copy: the line must not update the app's.
+  await runInstallBackend('codex', 'darwin', ok, () => '/Applications/Codex.app/Contents/Resources/codex');
+  assert.equal(RESOLVED_BIN_ENV in envs[1]!, false);
+  await runInstallBackend('claude', 'linux', ok, () => null);
+  assert.equal(RESOLVED_BIN_ENV in envs[2]!, false);
 });
 
 test('a CLI shipped inside a desktop app is flagged, so Install stays offered', () => {

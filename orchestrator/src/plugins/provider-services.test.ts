@@ -24,6 +24,8 @@ const { getHost } = await import('../host/index.js');
 const { readOsCredential, resetOsCredentialMisses } = await import('../host/os-credentials.js');
 const { ProviderBinaryError } = await import('../backends/provider-binary.js');
 const { TIMON_HOME } = await import('../paths.js');
+const { pluginPatternAlertsSettled } = await import('../bounded-regex.js');
+const { dbApi } = await import('../db.js');
 
 const posix = process.platform !== 'win32';
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -53,6 +55,10 @@ if (posix) {
   ].join('\n'));
   writeFileSync(join(dir, 'acme-talk'), '#!/bin/sh\nexec node "$(dirname "$0")/acme-talk.mjs"\n');
   chmodSync(join(dir, 'acme-talk'), 0o755);
+  // Prints exactly what it is given, no line break, then stays up: the ready line a test chooses.
+  writeFileSync(join(dir, 'acme-say.mjs'), "process.stdout.write(process.env.ACME_SAY ?? ''); setInterval(() => {}, 1000);");
+  writeFileSync(join(dir, 'acme-say'), '#!/bin/sh\nexec node "$(dirname "$0")/acme-say.mjs"\n');
+  chmodSync(join(dir, 'acme-say'), 0o755);
   writeFileSync(join(dir, 'acme-env'), '#!/bin/sh\nenv\n');
   chmodSync(join(dir, 'acme-env'), 0o755);
 }
@@ -122,8 +128,9 @@ test('REFUSAL: a plugin cannot reach claude or codex; one shipped in the release
     const official = pluginContext('acme-bin-d', ['claude'], {}, true);
     assert.equal(await official.provider.binary.version('claude'), '9.9.9');
     // Not even the release's own plugin gets a launcher, and none gets what it did not declare.
-    const launcher = pluginContext('acme-bin-e', ['sh'], {}, true);
-    await assert.rejects(launcher.provider.binary.probe('sh', ['-c', 'true']), PluginPolicyError);
+    // `node`, a launcher on the list that every machine running this test has (`sh` is not on Windows).
+    const launcher = pluginContext('acme-bin-e', ['node'], {}, true);
+    await assert.rejects(launcher.provider.binary.probe('node', ['-e', '0']), PluginPolicyError);
     await assert.rejects(official.provider.binary.probe('codex', []), ProviderBinaryError);
   } finally {
     restore();
@@ -188,7 +195,61 @@ test('S4: a server that never says it is ready, or exits first, is an error that
     await assert.rejects(ctx.provider.binary.serve('acme-serve', [], { ready: 'never printed', readyTimeoutMs: 300 }), /was not ready after 300 ms/);
     await assert.rejects(ctx.provider.binary.serve('acme-failing', [], { ready: 'never printed' }), /exited before it was ready: nope/);
     await assert.rejects(ctx.provider.binary.serve('acme-serve', [], { ready: 'x'.repeat(300) }), /over 200 characters/);
-    await assert.rejects(ctx.provider.binary.serve('acme-serve', [], { ready: '(' }), /not a regular expression/);
+  } finally {
+    restore();
+  }
+});
+
+const patternAlerts = (pluginId: string) => dbApi.listActiveNotifications('alert').filter((n) => n.source === `plugin:${pluginId}`);
+
+test('S4: a ready pattern that backtracks out of control is skipped: the server is handed back, one alert, not run again (TODO #1003)', { skip: !posix }, async () => {
+  const restore = allowExec('acme-serve', 'acme-say');
+  const ctx = pluginContext('acme-bin-slow', ['acme-serve', 'acme-say']);
+  const started: Array<{ stop(): Promise<void> }> = [];
+  try {
+    // Backtracks for minutes on the server's output: the wait ends, the server is kept as if no `ready` was declared.
+    for (let i = 0; i < 2; i++) {
+      const server = await ctx.provider.binary.serve('acme-serve', [], { ready: '(.*.*)*!$' });
+      started.push(server);
+      assert.equal(server.match, null);
+      assert.equal(alive(server.pid!), true, 'handed back running');
+    }
+    // Proof the pattern is not run again: `aaaa` matches `^(a+)+$` at once, yet the second server gets no match.
+    const timedOut = await ctx.provider.binary.serve('acme-say', [], { ready: '^(a+)+$', env: { ACME_SAY: 'a'.repeat(40) + '!' } });
+    started.push(timedOut);
+    assert.equal(timedOut.match, null);
+    const skipped = await ctx.provider.binary.serve('acme-say', [], { ready: '^(a+)+$', env: { ACME_SAY: 'aaaa' }, readyTimeoutMs: 300 });
+    started.push(skipped);
+    assert.equal(skipped.match, null, 'off for this plugin: not evaluated on the new output');
+    await pluginPatternAlertsSettled();
+    const alerts = patternAlerts('acme-bin-slow');
+    assert.equal(alerts.length, 2, 'one alert per pattern, not per server');
+    assert.ok(alerts.every((n) => n.urgent === 0));
+    assert.ok(alerts.some((n) => /ready pattern for `acme-serve`/.test(n.title) && /ran past 250 ms/.test(n.body ?? '')));
+    // Another plugin with the same pattern still runs it.
+    const fresh = pluginContext('acme-bin-fresh', ['acme-say']);
+    const matched = await fresh.provider.binary.serve('acme-say', [], { ready: '^(a+)+$', env: { ACME_SAY: 'aaaa' } });
+    started.push(matched);
+    assert.equal(matched.match, 'aaaa');
+  } finally {
+    await Promise.all(started.map((server) => server.stop()));
+    restore();
+  }
+});
+
+test('S4: a ready pattern that is not a regular expression is skipped and alerted once', { skip: !posix }, async () => {
+  const restore = allowExec('acme-serve');
+  const ctx = pluginContext('acme-bin-broken', ['acme-serve']);
+  try {
+    for (let i = 0; i < 2; i++) {
+      const server = await ctx.provider.binary.serve('acme-serve', [], { ready: '(' });
+      assert.equal(server.match, null);
+      await server.stop();
+    }
+    await pluginPatternAlertsSettled();
+    const alerts = patternAlerts('acme-bin-broken');
+    assert.equal(alerts.length, 1);
+    assert.match(alerts[0]?.body ?? '', /not a valid regular expression/);
   } finally {
     restore();
   }
@@ -342,13 +403,13 @@ test('S8: the manifest refuses an entry that is not a printable name', () => {
 
 test('S3 bis: ctx.provider.git.writableRoots answers for a repository, and for nothing else', async () => {
   const { execFileSync } = await import('node:child_process');
-  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'timon-provider-git-')));
+  const repo = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-provider-git-')));
   execFileSync('git', ['init', '-q'], { cwd: repo, stdio: 'ignore' });
   const ctx = pluginContext('acme-git', []);
   assert.deepEqual(ctx.provider.git.writableRoots(repo), [join(repo, '.git')]);
   assert.deepEqual(ctx.provider.git.writableRoots(join(repo, 'missing')), [], 'a folder that does not exist');
   assert.deepEqual(ctx.provider.git.writableRoots('relative/path'), [], 'a relative path is not a working directory');
-  assert.deepEqual(ctx.provider.git.writableRoots(realpathSync(mkdtempSync(join(tmpdir(), 'timon-provider-nogit-')))), [], 'outside a repository');
+  assert.deepEqual(ctx.provider.git.writableRoots(realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-provider-nogit-')))), [], 'outside a repository');
 });
 
 test('registerProductProfile: a plugin shipped in the release registers a profile that names a vault entry, inactive until its dialect is there; anyone else is refused', async () => {

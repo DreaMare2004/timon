@@ -19,9 +19,10 @@ The `timon` field in `package.json` declares the plugin contract. The npm packag
 | `client.external` | External module declarations; default `[]` |
 | `client.mode` | `esm` by default; schema also accepts `iframe` |
 | `declares` | Slots opened for other components, mapped to `single`, `list` or `keyed` |
-| `route` | Page route; required for a page, forbidden otherwise. Agents find it with their `ui_routes` tool, titled with your `label`, for the users who can open your plugin |
+| `route` | Page route; required for a page, forbidden otherwise. A route of the product, or a path below one, is refused (see [Page](page.md)). Agents find it with their `ui_routes` tool, titled with your `label`, for the users who can open your plugin |
 | `modifies` | Informational list of affected surfaces; default `[]` |
 | `contains` | Child manifest IDs for bundles only |
+| `team.manifest` | Package-relative path of the `timon-agent-import` document of a [team pack](team.md); required for `kind: team`, refused otherwise. Needs `apiVersion: 21` |
 | `settings` | Declarative fields: `key`, `type`, `label`, optional `default` |
 | `webhooks` | Incoming webhooks: `name` (lowercase slug) and `auth`, the sender's signature format — `standard` (default), `github`, `gitea`, `forgejo`, `gitlab`, `stripe`, `slack`, `shopify`, `linear`, `discord` or `meta`. Any value other than `standard` needs `apiVersion: 8`. Needs `webhooks:receive` ([Receiving webhooks](webhooks.md)) |
 | `migrations` | Package-relative folder of the migrations of the plugin's own database: `001-name.sql`, `002-name.sql`… Needs `storage:sql` and `apiVersion: 15` ([below](#database-and-migrations)) |
@@ -123,6 +124,15 @@ react-dom
 ```
 
 For esbuild, use `format: 'esm'`, `bundle: true` and an `external` array containing those exact specifiers. Do not embed another React instance. Include the built browser file in the published package: installation does not run lifecycle scripts.
+
+### React 19, shared with Timon
+
+Your browser half runs on Timon's own React, version 19: `react` and `react-dom` resolve to the copy the interface uses, so your elements are created by the same React that renders them. A plugin that keeps these modules external has nothing to change. Two things stop working:
+
+- **A bundled React.** A browser bundle that embeds its own `react`, `react-dom` or the automatic JSX runtime (`react/jsx-runtime`) puts a second React in the page, and its hooks fail. Timon does not serve `react/jsx-runtime`: write `React.createElement`, as the [examples](examples.md) do, or compile JSX in classic mode (esbuild `jsx: 'transform'`, `jsxFactory: 'React.createElement'`, `jsxFragment: 'React.Fragment'`).
+- **APIs React 19 removed.** `defaultProps` on a function component (use default values in the destructured props), `propTypes`, string refs (`ref="name"`), legacy context (`contextTypes`, `getChildContext`) and `element.ref` (read `element.props.ref`).
+
+From `apiVersion: 20`, the `react` module also exports React 19's APIs by name: `use`, `useActionState`, `useOptimistic`, `useTransition`, `useDeferredValue`, `startTransition`, `forwardRef`, `useImperativeHandle`, `Children` and `isValidElement`. Declare 20 when you import one of them by name: an older Timon then refuses the plugin instead of loading a browser half that fails on the missing import. Reaching them through the default export (`React.useTransition`) also works on Timon 0.1.8 to 0.1.11, which already run React 19.
 
 ## Host entry
 

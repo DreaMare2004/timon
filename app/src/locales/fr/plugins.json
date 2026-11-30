@@ -6,7 +6,8 @@
     "turnedOn": "Mode développeur activé : les plugins non signés se chargent.",
     "turnedOff": "Mode développeur désactivé : les plugins non signés ne se chargent plus.",
     "blocked": {
-      "fixed": "Votre licence fixe la composition des plugins : le mode développeur ne peut pas être activé."
+      "fixed": "Votre licence fixe la composition des plugins : le mode développeur ne peut pas être activé.",
+      "licenseRequired": "Cette installation n'a aucune licence en vigueur : le mode développeur ne peut pas être activé."
     },
     "forbidden": "Seul le superadmin peut changer le mode développeur.",
     "loadError": "Impossible de lire le mode développeur. Réessayez.",
@@ -28,7 +29,8 @@
       "behavior": "Backend",
       "provider": "Fournisseur",
       "dictation": "Dictée",
-      "bundle": "Bundle"
+      "bundle": "Bundle",
+      "team": "Équipe"
     },
     "tier": {
       "core": "Noyau",
@@ -189,6 +191,10 @@
         "label": "Annotations du navigateur",
         "description": "Désignez un élément du navigateur intégré, dites quoi changer et envoyez-le à un agent."
       },
+      "@timon/computer-use": {
+        "label": "Contrôle de l'ordinateur",
+        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
+      },
       "@timon/terminal-native": {
         "label": "Terminal hôte",
         "description": "Ouvre le terminal ou le gestionnaire de fichiers de la machine dans une fenêtre du bureau. Demande une session graphique."
@@ -335,6 +341,7 @@
         "broker": "Appelle des API sous des identités du coffre sans voir leurs clés, seulement celles qui lui sont accordées nommément.",
         "brokerNoHttp": "Il ne déclare pas http:outbound : ses appels d'API par le courtier seront refusés.",
         "network": "Son accès réseau se limite aux hôtes ouverts dans timon.config.json, à tous les plugins (pluginPolicy.http.allow) ou à lui seul (pluginPolicy.http.byPlugin), et aux adresses des connexions approuvées.",
+        "publicImages": "Il peut récupérer des images sur n'importe quel hôte public sans entrée dans timon.config.json : seules des images vérifiées reviennent, jamais depuis votre réseau local ni cette machine. pluginPolicy.publicImages permet de le couper.",
         "secretsLead": "Secrets qu'il nomme. Un secret coché est accordé à ce seul plugin ; décocher ne retire jamais un accord (cela se fait depuis Secrets).",
         "hostsLead": "Hôtes qu'il joint. Un hôte coché est ouvert à ce seul plugin.",
         "hostOwn": "Déjà ouvert à ce plugin. Décochez pour le fermer : ses hôtes sont remplacés par ceux cochés ici.",
@@ -378,7 +385,8 @@
         "compression": "Ce .zip utilise une méthode de compression que Timon ne lit pas. Recompressez le plugin avec la compression standard.",
         "not-a-plugin": "Ce n'est pas un plugin Timon : aucun package.json avec un manifeste `timon`.",
         "invalid-path": "Ce chemin n'est pas utilisable.",
-        "forbidden-path": "On ne peut pas installer de plugin depuis ce dossier.",
+        "forbidden-path": "Un plugin ne peut pas s'installer depuis les fichiers internes de Timon (le dossier ~/.timon). Déplacez le dossier du plugin ailleurs, par exemple dans Documents, puis choisissez-le à nouveau. Un dossier de plugin placé directement dans ~/.timon/plugins est aussi accepté.",
+        "forbidden-path-folder": "Dossier refusé : {path}",
         "not-found": "Plus rien n'existe à cet endroit.",
         "expired": "Cet aperçu a expiré. Choisissez à nouveau le plugin.",
         "tampered": "Le paquet a été modifié après sa signature. Il ne peut pas être installé.",
@@ -386,6 +394,7 @@
         "npm-missing": "npm n'est pas disponible sur la machine qui fait tourner Timon. Installez Node.js, puis réessayez.",
         "install-failed": "L'installation a échoué. Le journal de Timon donne le détail.",
         "name-taken": "Un autre paquet utilise déjà ce nom dans le dossier des plugins.",
+        "already-installed": "Cette version du plugin est déjà installée. Pour la réinstaller, supprimez-la d'abord.",
         "generic": "Le daemon a refusé (HTTP {status}).",
         "unreadable": "Timon n'a pas le droit de lire cet emplacement. Sur macOS, autorisez-le dans Réglages Système › Confidentialité et sécurité, ou déplacez le plugin.",
         "mismatch": "Ce que demande ce plugin (un programme, un secret ou un hôte) a changé depuis son affichage.",
@@ -398,6 +407,46 @@
       "pickArchiveRemote": "Choisir une archive de plugin sur la machine connectée…",
       "uploadArchive": "Envoyer une archive depuis cet ordinateur…",
       "hintRemote": "Un dossier de plugin ou son archive .tgz ou .zip sur la machine à laquelle cette fenêtre est connectée, ou une archive envoyée depuis cet ordinateur. Vous verrez sa fiche avant que quoi que ce soit ne soit installé."
+    },
+    "team": {
+      "unsigned": "Non signé",
+      "unsignedNote": "Ce pack n'est pas signé : son auteur n'est pas vérifié. Il ne contient aucun code ; lisez les textes des agents avant de l'installer.",
+      "section": "Équipe · {count, plural, one {# agent} other {# agents}}",
+      "nothingYet": "Rien n'est créé avant l'étape suivante",
+      "skills": "{count, plural, one {# skill} other {# skills}}",
+      "mcpServers": "{count, plural, one {# serveur MCP} other {# serveurs MCP}}",
+      "routines": "{count, plural, one {# routine} other {# routines}}",
+      "off": "désactivé",
+      "toProvide": "À fournir",
+      "toProvideHint": "après l'installation, dans le coffre",
+      "startsWith": "Démarre avec",
+      "startsWithValue": "serveurs MCP et routines désactivés, mode de permission par défaut, aucun backend imposé, aucun dossier en plus",
+      "installations": "Installations · {count}",
+      "installAnother": "Installer dans un autre projet",
+      "installFirst": "Installer dans un projet",
+      "notSetUp": "Installé dans aucun projet pour l'instant.",
+      "installationLine": "{count, plural, one {# agent} other {# agents}} · {date}",
+      "show": "Afficher",
+      "remove": "Retirer…",
+      "removeTitle": "Retirer {name} de {project} ?",
+      "removeBody": "L'installation est retirée. Les agents qu'elle a créés restent, avec leurs mémoires et leurs conversations.",
+      "removeAgents": "Retirer aussi {count, plural, one {l'agent créé} other {les # agents créés}} par ce pack",
+      "removeAgentsHint": "{names} vont dans la corbeille des agents, d'où vous pouvez les restaurer.",
+      "removeConfirm": "Retirer",
+      "removed": "{name} retiré de {project}",
+      "removeFailed": "L'installation n'a pas pu être retirée : {reason}",
+      "trashFailed": "{count, plural, one {Cet agent n'a pas pu aller} other {Ces agents n'ont pas pu aller}} dans la corbeille : {names}",
+      "members": "Équipe",
+      "insertsNone": "rien : un pack d'équipe ne fait que créer des agents",
+      "cardLine": "{names} · {count, plural, =0 {pas encore installé} one {dans # projet} other {dans # projets}}",
+      "from": "Issu de {name} {version}",
+      "fromDetail": "par {name} · installé le {date}",
+      "more": "+{count} de plus",
+      "pickTitle": "Équipes déjà installées",
+      "pickDescription": "Choisissez un pack d'équipe activé. Rien n'est installé avant la dernière étape de l'assistant.",
+      "pickEmpty": "Aucun pack d'équipe n'est activé.",
+      "pickBrowse": "En trouver un dans Plugins",
+      "pickLine": "{count, plural, one {# agent} other {# agents}} · {installed, plural, =0 {pas encore installé} one {dans # projet} other {dans # projets}}"
     }
   },
   "providersSettings": {
@@ -411,7 +460,7 @@
       "osCredentialAccount": "Lit l'entrée « {service} » ({account}) du magasin d'identifiants de votre système (trousseau macOS). Lecture seule."
     },
     "install": {
-      "allow": "Autoriser Timon à lancer le ou les programmes listés ci-dessus.",
+      "allow": "Autoriser Timon à lancer {count, plural, one {le programme listé} other {les programmes listés}} ci-dessus.",
       "allowHint": "Sans cela, le fournisseur est installé mais reste inactif tant que vous ne l'autorisez pas dans {settingsPath}."
     },
     "plugins": {
@@ -493,6 +542,7 @@
       "archive": "L'archive a été refusée comme dangereuse.",
       "command-missing": "Le programme nommé par le registre n'est pas dans l'archive.",
       "definition-refused": "Timon a refusé cet agent : sa description se contredit.",
+      "withReason": "{sentence} ({reason})",
       "authorize-failed": "Le programme n'a pas pu être autorisé. Le journal de Timon donne le détail.",
       "failed": "L'opération a échoué. Le journal de Timon donne le détail.",
       "not-ready": "Cet agent n'est pas prêt : réinstallez-le d'abord.",
@@ -502,7 +552,7 @@
   "binariesSettings": {
     "brokenPin": "Le chemin épinglé ne peut pas être lancé : {path}",
     "pathLabel": "Chemin du binaire {name}",
-    "placeholder": "Chemin complet, par exemple /usr/local/bin/claude ou C:\\Users\\vous\\AppData\\Roaming\\npm\\claude.cmd",
+    "placeholder": "Chemin complet, par exemple {example}",
     "browse": "Parcourir…",
     "save": "Enregistrer le chemin",
     "clear": "Retirer l'épingle",
@@ -515,8 +565,13 @@
       "path_missing": "Rien n'existe à ce chemin.",
       "path_not_file": "C'est un dossier. Choisissez le fichier du programme lui-même.",
       "path_not_executable": "Ce fichier ne peut pas être lancé : il n'est pas exécutable.",
+      "wrong_program": "Ce fichier n'est pas le CLI {name}.",
+      "no_answer": "Ce programme n'a pas répondu à `--version` : il a échoué, a mis trop longtemps ou a trop écrit.",
+      "unsupported_program": "Sous Windows, choisissez le .exe du programme, ou le fichier .cmd que npm a installé pour lui.",
       "no_config": "Terminez d'abord la configuration initiale.",
       "config_unreadable": "timon.config.json est illisible. Corrigez-le ou restaurez-le, puis vérifiez à nouveau.",
+      "pin_write_failed": "timon.config.json n'a pas pu être écrit. Vérifiez que Timon peut écrire dans son dossier, puis réessayez.",
+      "probe_setup_failed": "Ce fichier n'a pas pu être vérifié : le dossier où se fait la vérification n'a pas pu être préparé. Réessayez.",
       "invalid_body": "Ce chemin ne peut pas être enregistré.",
       "browse": "Le sélecteur de fichier n'a pas pu s'ouvrir.",
       "generic": "La modification a échoué (erreur {status})."
@@ -617,8 +672,8 @@
         "unsupported": "La version {version} n'est pas prise en charge"
       },
       "pin": {
-        "title": "Chemin imposé",
-        "description": "Si le programme se trouve là où Timon ne cherche pas, donnez son chemin complet. Il s'applique dès la prochaine mission, sans redémarrer Timon."
+        "title": "Chemin du CLI {name}",
+        "description": "Si le CLI {name} se trouve là où Timon ne cherche pas, donnez son chemin complet. Il s'applique dès la prochaine mission, sans redémarrer Timon."
       },
       "authorization": {
         "title": "Autorisation de sécurité",

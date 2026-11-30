@@ -3,10 +3,10 @@
  * registry document and the archives; the profile registry is the real one.
  */
 import '../../test-home.js';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildTarGzWithModes, buildZip } from './archive-fixtures.js';
@@ -136,21 +136,44 @@ test('the longest id the registry schema accepts (64 characters) is still instal
   } finally { service.dispose(); }
 });
 
-test('a sha256 that does not match refuses the install and leaves no file', { skip: !posix }, async () => {
+/** The warnings written while `run` runs. */
+async function warningsOf(t: TestContext, run: () => Promise<unknown>): Promise<string[]> {
+  const warn = t.mock.method(console, 'warn', () => {});
+  try {
+    await run();
+    return warn.mock.calls.map((call) => call.arguments.join(' '));
+  } finally { warn.mock.restore(); }
+}
+
+test('a sha256 that does not match refuses the install, logs why and leaves no file', { skip: !posix }, async (t) => {
   const archive = tarOf('#!/bin/sh\n');
   const served: Served = new Map([
     [REGISTRY_URL, registryDoc([agentEntry({ id: 'bad-hash', archive: 'https://downloads.example.com/bad.tar.gz', sha256: 'a'.repeat(64) })])],
     ['https://downloads.example.com/bad.tar.gz', archive],
   ]);
   const { service, home } = newService(served);
-  await assert.rejects(() => service.install('bad-hash'), (e: unknown) => e instanceof AcpRegistryError && e.code === 'checksum');
+  const warnings = await warningsOf(t, () => assert.rejects(() => service.install('bad-hash'), (e: unknown) => e instanceof AcpRegistryError && e.code === 'checksum'));
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0]!, /^\[acp-registry\] install bad-hash@1\.0\.0 failed \(checksum\): .*sha256/);
+  assert.equal(warnings[0]!.includes(home), false, 'no path of this machine');
   assert.equal(isBackendName(profileIdOf('bad-hash')), false);
   const agents = join(home, 'providers', 'acp-registry', 'agents');
   assert.equal(existsSync(agents) ? readdirSync(agents).length : 0, 0);
   assert.deepEqual(existsSync(join(home, 'providers', 'acp-registry', 'tmp')) ? readdirSync(join(home, 'providers', 'acp-registry', 'tmp')) : [], []);
 });
 
-test('a hostile archive is refused after the hash passed, and a registry cmd cannot leave the folder', { skip: !posix }, async () => {
+test('a download that fails is logged with its code', { skip: !posix }, async (t) => {
+  const served: Served = new Map([
+    [REGISTRY_URL, registryDoc([agentEntry({ id: 'gone', archive: 'https://downloads.example.com/gone.tar.gz', sha256: 'a'.repeat(64) })])],
+  ]);
+  const { service, home } = newService(served);
+  const warnings = await warningsOf(t, () => assert.rejects(() => service.install('gone'), (e: unknown) => e instanceof AcpRegistryError && e.code === 'download-failed'));
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0]!.startsWith('[acp-registry] install gone@1.0.0 failed (download-failed): '), warnings[0]);
+  assert.equal(warnings[0]!.includes(home), false, 'no path of this machine');
+});
+
+test('a hostile archive is refused after the hash passed, and a registry cmd cannot leave the folder', { skip: !posix }, async (t) => {
   const evil = buildTarGzWithModes([{ path: '../escape', data: 'x' }]);
   const noCmd = tarOf('#!/bin/sh\n');
   const served: Served = new Map([
@@ -162,10 +185,16 @@ test('a hostile archive is refused after the hash passed, and a registry cmd can
     ['https://downloads.example.com/evil.tar.gz', evil],
     ['https://downloads.example.com/ok.tar.gz', noCmd],
   ]);
-  const { service } = newService(served);
-  await assert.rejects(() => service.install('evil'), (e: unknown) => e instanceof AcpRegistryError && e.code === 'archive');
-  await assert.rejects(() => service.install('wrong-cmd'), (e: unknown) => e instanceof AcpRegistryError && e.code === 'command-missing');
-  await assert.rejects(() => service.install('absent-cmd'), (e: unknown) => e instanceof AcpRegistryError && e.code === 'command-missing');
+  const { service, home } = newService(served);
+  const refusals = [['evil', 'archive'], ['wrong-cmd', 'command-missing'], ['absent-cmd', 'command-missing']] as const;
+  for (const [id, code] of refusals) {
+    const warnings = await warningsOf(t, () => assert.rejects(() => service.install(id), (e: unknown) => e instanceof AcpRegistryError && e.code === code));
+    assert.equal(warnings.length, 1);
+    assert.ok(warnings[0]!.startsWith(`[acp-registry] install ${id}@1.0.0 failed (${code}): `), warnings[0]);
+    assert.equal(warnings[0]!.includes(home), false, 'no path of this machine');
+  }
+  const expected = await warningsOf(t, () => assert.rejects(() => service.install('nobody'), (e: unknown) => e instanceof AcpRegistryError && e.code === 'unknown-agent'));
+  assert.deepEqual(expected, [], 'an expected refusal is not logged');
   for (const id of ['evil', 'wrong-cmd', 'absent-cmd']) assert.equal(isBackendName(profileIdOf(id)), false);
 });
 
@@ -222,6 +251,78 @@ test('a failed update leaves the working version registered', { skip: !posix }, 
   } finally { service.dispose(); }
 });
 
+test('an install whose state cannot be written is never live, and a failed update keeps the version before it', { skip: !posix || process.getuid?.() === 0 }, async () => {
+  const v1 = tarOf('#!/bin/sh\necho one\n');
+  const v2 = tarOf('#!/bin/sh\necho two\n');
+  const served: Served = new Map([
+    [REGISTRY_URL, registryDoc([agentEntry({ id: 'unsaved', archive: 'https://downloads.example.com/s1.tar.gz', sha256: sha(v1) })])],
+    ['https://downloads.example.com/s1.tar.gz', v1],
+    ['https://downloads.example.com/s2.tar.gz', v2],
+  ]);
+  const live = new Map<string, string>();
+  let clock = 0;
+  const { service, home } = newService(served, {
+    now: () => (clock += 11 * 60_000),
+    register: (agent, command) => { live.set(agent.id, command); return () => { live.delete(agent.id); }; },
+  });
+  const root = join(home, 'providers', 'acp-registry');
+  const base = join(root, 'agents', 'unsaved');
+  const state = () => JSON.parse(readFileSync(join(root, 'state.json'), 'utf8')) as { agents: Record<string, { version: string }> };
+  // A folder the daemon cannot write in: the state file cannot be replaced, everything else can.
+  mkdirSync(join(root, 'tmp'), { recursive: true, mode: 0o700 });
+  mkdirSync(join(root, 'agents'), { recursive: true, mode: 0o700 });
+  mkdirSync(join(root, 'icons'), { recursive: true, mode: 0o700 });
+  try {
+    chmodSync(root, 0o500);
+    await assert.rejects(() => service.install('unsaved'));
+    chmodSync(root, 0o700);
+    assert.equal(live.has('unsaved'), false, 'never registered without a record');
+    assert.equal(existsSync(join(base, '1.0.0')), false, 'no folder left behind');
+    assert.equal(existsSync(join(root, 'state.json')), false);
+
+    await service.install('unsaved');
+    assert.match(live.get('unsaved') ?? '', /1\.0\.0/);
+
+    served.set(REGISTRY_URL, registryDoc([agentEntry({ id: 'unsaved', version: '2.0.0', archive: 'https://downloads.example.com/s2.tar.gz', sha256: sha(v2) })]));
+    chmodSync(root, 0o500);
+    await assert.rejects(() => service.install('unsaved'));
+    chmodSync(root, 0o700);
+    assert.match(live.get('unsaved') ?? '', /1\.0\.0/, 'the working version stays live');
+    assert.equal(state().agents.unsaved?.version, '1.0.0');
+    assert.deepEqual(readdirSync(base), ['1.0.0'], 'the new folder is removed');
+    assert.equal((await service.list()).agents.find((a) => a.id === 'unsaved')?.installed?.version, '1.0.0');
+  } finally {
+    chmodSync(root, 0o700);
+    service.dispose();
+  }
+});
+
+test('a registration that fails after the record is written puts the previous record back', { skip: !posix }, async () => {
+  const v1 = tarOf('#!/bin/sh\necho one\n');
+  const v2 = tarOf('#!/bin/sh\necho two\n');
+  const served: Served = new Map([
+    [REGISTRY_URL, registryDoc([agentEntry({ id: 'refused', archive: 'https://downloads.example.com/r1.tar.gz', sha256: sha(v1) })])],
+    ['https://downloads.example.com/r1.tar.gz', v1],
+    ['https://downloads.example.com/r2.tar.gz', v2],
+  ]);
+  let refuse = false;
+  let clock = 0;
+  const { service, home } = newService(served, {
+    now: () => (clock += 11 * 60_000),
+    register: () => { if (refuse) throw new Error('refused by the registry of providers'); return () => {}; },
+  });
+  const root = join(home, 'providers', 'acp-registry');
+  const state = () => JSON.parse(readFileSync(join(root, 'state.json'), 'utf8')) as { agents: Record<string, { version: string }> };
+  try {
+    await service.install('refused');
+    served.set(REGISTRY_URL, registryDoc([agentEntry({ id: 'refused', version: '2.0.0', archive: 'https://downloads.example.com/r2.tar.gz', sha256: sha(v2) })]));
+    refuse = true;
+    await assert.rejects(() => service.install('refused'), /refused by the registry/);
+    assert.equal(state().agents.refused?.version, '1.0.0');
+    assert.deepEqual(readdirSync(join(root, 'agents', 'refused')), ['1.0.0']);
+  } finally { service.dispose(); }
+});
+
 test('restore registers an intact install and refuses one whose files changed', { skip: !posix }, async () => {
   const v1 = tarOf('#!/bin/sh\necho one\n');
   const served: Served = new Map([
@@ -250,6 +351,56 @@ test('restore registers an intact install and refuses one whose files changed', 
   assert.equal(isBackendName(profileIdOf('rest')), true);
   assert.equal(readFileSync(join(home, 'providers', 'acp-registry', 'agents', 'rest', '1.0.0', 'dist', 'agent'), 'utf8'), '#!/bin/sh\necho one\n');
   tampered.dispose();
+});
+
+test('a bundle with internal links installs, is restored, and a re-pointed link counts as tampering', { skip: !posix }, async () => {
+  const bundle = buildTarGzWithModes([
+    { path: 'vibe-acp', data: '#!/bin/sh\necho vibe\n', mode: 0o755 },
+    { path: '_internal/Python.framework/Versions/3.12/Python', data: 'libpython', mode: 0o755 },
+    { path: '_internal/Python.framework/Versions/3.13/Python', data: 'other', mode: 0o755 },
+    { path: '_internal/Python', type: '2', link: 'Python.framework/Versions/Current/Python' },
+    { path: '_internal/Python.framework/Versions/Current', type: '2', link: '3.12' },
+    // Launched through a link: allowed, the file it reaches is inside.
+    { path: 'bin/vibe', type: '2', link: '../vibe-acp' },
+  ]);
+  const served: Served = new Map([
+    [REGISTRY_URL, registryDoc([agentEntry({ id: 'vibe', archive: 'https://downloads.example.com/v.tar.gz', sha256: sha(bundle), cmd: './bin/vibe' })])],
+    ['https://downloads.example.com/v.tar.gz', bundle],
+  ]);
+  const { service, home } = newService(served);
+  const view = await service.install('vibe');
+  assert.equal(view.installed?.state, 'ok');
+  service.dispose();
+
+  const again = new AcpRegistryService({ home, fetchFn: fakeFetch(served), platform: 'linux', arch: 'x64' });
+  await again.restore();
+  assert.equal(isBackendName(profileIdOf('vibe')), true, 'links hash the same at boot');
+  again.dispose();
+
+  // Same files, one link aimed elsewhere inside the bundle: still a change.
+  const current = join(home, 'providers', 'acp-registry', 'agents', 'vibe', '1.0.0', '_internal', 'Python.framework', 'Versions', 'Current');
+  rmSync(current);
+  symlinkSync('3.13', current);
+  const tampered = new AcpRegistryService({ home, fetchFn: fakeFetch(served), platform: 'linux', arch: 'x64' });
+  await tampered.restore();
+  assert.equal(isBackendName(profileIdOf('vibe')), false, 'a re-pointed link is never registered');
+  tampered.dispose();
+});
+
+test('a registry cmd that is a link, or sits below one, reaching outside the folder is refused', { skip: !posix }, async () => {
+  // Built by hand on disk: the extractor itself never lets such a link in, this is the second fence.
+  const { service } = newService(new Map());
+  const commandWithin = (service as unknown as { commandWithin(dir: string, cmd: string): unknown }).commandWithin.bind(service);
+  const outside = mkdtempSync(join(tmpdir(), 'timon-acp-outside-'));
+  writeFileSync(join(outside, 'agent'), '#!/bin/sh\n');
+  const dir = mkdtempSync(join(tmpdir(), 'timon-acp-cmd-'));
+  symlinkSync(join(outside, 'agent'), join(dir, 'agent'));
+  symlinkSync(outside, join(dir, 'up'));
+  mkdirSync(join(dir, 'folder'));
+  for (const cmd of ['./agent', './up/agent', './folder']) {
+    assert.throws(() => commandWithin(dir, cmd), (e: unknown) => e instanceof AcpRegistryError && e.code === 'command-missing', cmd);
+  }
+  service.dispose();
 });
 
 test('remove unregisters and deletes; an unreachable registry keeps what is installed usable', { skip: !posix }, async () => {
@@ -430,5 +581,243 @@ test('sign-in: an agent that does not answer at install is still installed, with
   try {
     const view = await service.install('mute');
     assert.equal(view.installed?.state, 'ok');
+  } finally { service.dispose(); }
+});
+
+/* ── the registry logo ─────────────────────────────────────────────────────── */
+
+const ICON_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/logo-agent.svg';
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M0 0h24v24H0z"/></svg>';
+
+/** A Windows zip build: installable on every runner, the program is never launched. */
+function iconAgent(id: string, icon: unknown, zip: Buffer, version = '1.0.0') {
+  return {
+    id, name: 'Logo Agent', version, ...(icon === undefined ? {} : { icon }),
+    distribution: { binary: { 'windows-x86_64': { archive: `https://downloads.example.com/${id}.zip`, cmd: 'agent.cmd', args: ['acp'], sha256: sha(zip) } } },
+  };
+}
+
+function iconSetup(id: string, icon: unknown, served: Served = new Map()) {
+  const zip = buildZip([{ path: 'agent.cmd', data: '@echo off' }]);
+  served.set(REGISTRY_URL, registryDoc([iconAgent(id, icon, zip)]));
+  served.set(`https://downloads.example.com/${id}.zip`, zip);
+  const seen: string[] = [];
+  const icons: Array<string | null> = [];
+  const home = mkdtempSync(join(tmpdir(), 'timon-acp-icon-'));
+  const make = (fetched: Served = served) => new AcpRegistryService({
+    home, fetchFn: fakeFetch(fetched, seen), platform: 'win32', arch: 'x64', inspect: async () => [],
+    register: (_agent, _command, svg) => { icons.push(svg); return () => {}; },
+  });
+  return { home, seen, icons, served, make, iconFile: join(home, 'providers', 'acp-registry', 'icons', `${id}.svg`) };
+}
+
+test('logo: a registry icon on its CDN is downloaded once, declared as the brand, and the catalogue serves it as a data URL', async () => {
+  const zip = buildZip([{ path: 'agent.cmd', data: '@echo off' }]);
+  const served: Served = new Map([
+    [REGISTRY_URL, registryDoc([iconAgent('logo-agent', ICON_URL, zip)])],
+    ['https://downloads.example.com/logo-agent.zip', zip],
+    [ICON_URL, Buffer.from(LOGO)],
+  ]);
+  const { service } = newService(served, { platform: 'win32', arch: 'x64' });
+  const { catalogBackend } = await import('../../backends/catalog.js');
+  try {
+    await service.install('logo-agent');
+    const entry = catalogBackend(profileIdOf('logo-agent'));
+    assert.equal(entry?.icon, `data:image/svg+xml;base64,${Buffer.from(LOGO).toString('base64')}`, 'served inline: the browser fetches no third-party address');
+  } finally { service.dispose(); }
+});
+
+test('logo: kept on disk, and a restore brings it back without a single network call', async () => {
+  const setup = iconSetup('kept-logo', ICON_URL);
+  setup.served.set(ICON_URL, Buffer.from(`<?xml version="1.0" standalone="no" ?>\n${LOGO}`));
+  const first = setup.make();
+  await first.install('kept-logo');
+  first.dispose();
+  assert.equal(setup.icons[0], LOGO, 'an XML prolog is not part of the picture');
+  assert.equal(setup.seen.filter((url) => url === ICON_URL).length, 1, 'downloaded once');
+  assert.equal(readFileSync(setup.iconFile, 'utf8'), LOGO);
+
+  setup.seen.length = 0;
+  const booted = setup.make(new Map());
+  await booted.restore();
+  booted.dispose();
+  assert.deepEqual(setup.seen, [], 'zero network calls at restore');
+  assert.equal(setup.icons[1], LOGO);
+
+  // A kept file edited by hand is checked again when read: dropped, never registered.
+  writeFileSync(setup.iconFile, '<svg onload="alert(1)"></svg>');
+  const edited = setup.make(new Map());
+  await edited.restore();
+  edited.dispose();
+  assert.equal(setup.icons[2], null);
+});
+
+test('logo: an unsafe or oversized SVG is refused and the agent still installs, without a logo', async () => {
+  const unsafe = [
+    '<svg><script>alert(1)</script></svg>',
+    '<svg onload="alert(1)"><path/></svg>',
+    '<svg><image href="https://tracker.example/p.png"/></svg>',
+    `<svg>${' '.repeat(17 * 1024)}</svg>`,
+    '<html><svg/></html>',
+  ];
+  for (const [index, body] of unsafe.entries()) {
+    const id = `unsafe-${index}`;
+    const setup = iconSetup(id, ICON_URL);
+    setup.served.set(ICON_URL, Buffer.from(body));
+    const service = setup.make();
+    const view = await service.install(id);
+    service.dispose();
+    assert.equal(view.installed?.state, 'ok', `installed despite icon #${index}`);
+    assert.deepEqual(setup.icons, [null], `icon #${index} refused`);
+    assert.equal(existsSync(setup.iconFile), false);
+  }
+});
+
+test('logo: an unreachable icon does not fail the install', async () => {
+  const setup = iconSetup('offline-logo', ICON_URL);
+  setup.served.set(ICON_URL, { status: 503 });
+  const service = setup.make();
+  const view = await service.install('offline-logo');
+  service.dispose();
+  assert.equal(view.installed?.state, 'ok');
+  assert.deepEqual(setup.icons, [null]);
+});
+
+test('logo: an icon off the registry CDN is ignored and never requested; no icon changes nothing', async () => {
+  for (const [id, icon] of [
+    ['off-host', 'https://evil.example/logo.svg'],
+    ['look-alike', 'https://cdn.agentclientprotocol.com.evil.example/logo.svg'],
+    ['plain-http', 'http://cdn.agentclientprotocol.com/registry/v1/latest/x.svg'],
+    ['not-a-string', 42],
+    ['no-icon', undefined],
+  ] as const) {
+    const setup = iconSetup(id, icon);
+    const service = setup.make();
+    const listed = await service.list();
+    assert.equal(listed.dropped, 0, `${id}: a bad icon never drops the entry`);
+    const view = await service.install(id);
+    service.dispose();
+    assert.equal(view.installed?.state, 'ok');
+    assert.deepEqual(setup.seen, [REGISTRY_URL, `https://downloads.example.com/${id}.zip`], `${id}: no icon request`);
+    assert.deepEqual(setup.icons, [null]);
+  }
+});
+
+test('logo: removing the agent removes its logo', async () => {
+  const setup = iconSetup('gone-logo', ICON_URL);
+  setup.served.set(ICON_URL, Buffer.from(LOGO));
+  const service = setup.make();
+  await service.install('gone-logo');
+  assert.equal(existsSync(setup.iconFile), true);
+  await service.remove('gone-logo');
+  assert.equal(existsSync(setup.iconFile), false);
+});
+
+/** Installs v1.0.0 with a valid logo, then publishes v2.0.0 as `next` says and installs it with a fresh service. */
+async function upgradeFrom(id: string, next: { icon: unknown; body?: Buffer | { status: number } }) {
+  const setup = iconSetup(id, ICON_URL);
+  setup.served.set(ICON_URL, Buffer.from(LOGO));
+  const first = setup.make();
+  await first.install(id);
+  first.dispose();
+  assert.equal(readFileSync(setup.iconFile, 'utf8'), LOGO, 'v1 logo kept');
+
+  const zip = buildZip([{ path: 'agent.cmd', data: '@echo off' }]);
+  setup.served.set(REGISTRY_URL, registryDoc([iconAgent(id, next.icon, zip, '2.0.0')]));
+  if (next.body) setup.served.set(ICON_URL, next.body);
+  else setup.served.delete(ICON_URL);
+  const second = setup.make();
+  const view = await second.install(id);
+  second.dispose();
+  assert.equal(view.installed?.version, '2.0.0');
+  assert.equal(view.installed?.state, 'ok');
+  return setup;
+}
+
+test('logo upgrade: a new release whose icon is unsafe drops the kept logo', async () => {
+  const setup = await upgradeFrom('upgrade-unsafe', { icon: ICON_URL, body: Buffer.from('<svg onload="alert(1)"><path/></svg>') });
+  assert.deepEqual(setup.icons, [LOGO, null], 'v2 registered without a logo');
+  assert.equal(existsSync(setup.iconFile), false, 'the old logo is not kept for an unsafe release');
+});
+
+test('logo upgrade: a new release whose icon is unreachable keeps the logo already kept', async () => {
+  const setup = await upgradeFrom('upgrade-offline', { icon: ICON_URL, body: { status: 503 } });
+  assert.deepEqual(setup.icons, [LOGO, LOGO], 'v2 registered with the kept logo');
+  assert.equal(readFileSync(setup.iconFile, 'utf8'), LOGO);
+});
+
+test('logo upgrade: a new release with no icon, or an off-host one, drops the kept logo', async () => {
+  for (const [id, icon] of [['upgrade-none', undefined], ['upgrade-off-host', 'https://evil.example/logo.svg']] as const) {
+    const setup = await upgradeFrom(id, { icon });
+    assert.deepEqual(setup.icons, [LOGO, null], id);
+    assert.equal(existsSync(setup.iconFile), false, id);
+  }
+});
+
+test('logo: a logo that cannot be kept on disk never fails the install', async () => {
+  const setup = iconSetup('unwritable-logo', ICON_URL);
+  setup.served.set(ICON_URL, Buffer.from(LOGO));
+  // A folder where the file should go: the write fails, the install must not.
+  mkdirSync(setup.iconFile, { recursive: true });
+  const service = setup.make();
+  const view = await service.install('unwritable-logo');
+  service.dispose();
+  assert.equal(view.installed?.state, 'ok');
+  assert.deepEqual(setup.icons, [LOGO]);
+});
+
+test('logo backfill: an agent installed without a logo gets it at the next read of the registry, once', async () => {
+  const { parseRegistry } = await import('./schema.js');
+  // Installed while the daemon carried no registry logo: nothing kept on disk.
+  const setup = iconSetup('late-logo', ICON_URL);
+  setup.served.set(ICON_URL, { status: 503 });
+  const first = setup.make();
+  await first.install('late-logo');
+  first.dispose();
+  assert.equal(existsSync(setup.iconFile), false);
+
+  setup.served.set(ICON_URL, Buffer.from(LOGO));
+  const booted = setup.make();
+  try {
+    await booted.restore();
+    assert.deepEqual(setup.icons, [null, null], 'restored without a logo');
+    setup.seen.length = 0;
+    const listed = await booted.list({ refresh: true });
+    assert.equal(listed.agents.find((agent) => agent.id === 'late-logo')?.installed?.state, 'ok');
+    // Queued behind the backfill the read started: resolves once it is done.
+    const doc = parseRegistry(JSON.parse(setup.served.get(REGISTRY_URL)!.toString()));
+    await booted.backfillIcons(doc);
+    assert.deepEqual(setup.icons, [null, null, LOGO], 're-registered with the logo');
+    assert.equal(readFileSync(setup.iconFile, 'utf8'), LOGO, 'kept for the next restore');
+    assert.equal(setup.seen.filter((url) => url === ICON_URL).length, 1, 'downloaded once');
+
+    await booted.list({ refresh: true });
+    await booted.backfillIcons(doc);
+    assert.equal(setup.seen.filter((url) => url === ICON_URL).length, 1, 'a kept logo is never asked again');
+    assert.equal(setup.icons.length, 3);
+  } finally { booted.dispose(); }
+});
+
+test('logo backfill: a refused logo is asked once per run, an unreachable one again at the next read', async () => {
+  const { parseRegistry } = await import('./schema.js');
+  const setup = iconSetup('shy-logo', ICON_URL);
+  setup.served.set(ICON_URL, { status: 503 });
+  const service = setup.make();
+  try {
+    await service.install('shy-logo');
+    const doc = parseRegistry(JSON.parse(setup.served.get(REGISTRY_URL)!.toString()));
+    const asked = () => setup.seen.filter((url) => url === ICON_URL).length;
+    // The install read the registry, which queued a backfill already: queued behind it, this one waits for it.
+    await service.backfillIcons(doc);
+    const before = asked();
+    await service.backfillIcons(doc);
+    assert.equal(asked(), before + 1, 'unreachable: asked again');
+
+    setup.served.set(ICON_URL, Buffer.from('<svg onload="alert(1)"><path/></svg>'));
+    await service.backfillIcons(doc);
+    await service.backfillIcons(doc);
+    assert.equal(asked(), before + 2, 'refused: asked once');
+    assert.equal(existsSync(setup.iconFile), false);
+    assert.deepEqual(setup.icons, [null], 'never re-registered without a logo to show');
   } finally { service.dispose(); }
 });

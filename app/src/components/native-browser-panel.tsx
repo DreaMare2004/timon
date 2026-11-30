@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, AppWindow, ArrowLeft, ArrowRight, ClipboardPaste, Copy, Download, Globe, Settings2, KeyRound, Loader2, LogIn, Monitor, MousePointer2, Plus, Power, RotateCw, Send, Smartphone, Volume2, VolumeX, X } from 'lucide-react';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { useChatConversation } from '@/lib/browser-panel-bus';
@@ -10,6 +10,7 @@ import { activeMachineId } from '@/lib/machines/machine-storage';
 import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
 import { addressBarTarget, browserPanelBounds, nativeBrowserCommand, nativeBrowserRequest, shouldAutoClaim, type BrowserCommand, type BrowserProfile, type BrowserShot, type NativeBrowserStatus } from '@/lib/native-browser';
 import { getLocale, t } from '@/lib/i18n';
+import { cachedUiZoom, readUiZoom, subscribeUiZoom } from '@/lib/ui-zoom';
 import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
 import { cn } from '@/lib/utils';
 import { browserInputQueue, type RemoteInput } from '@/lib/native-browser-input';
@@ -26,7 +27,7 @@ import { useIslandGesture } from '@/lib/island-drag';
 import { useNativeViewsCovered } from '@/lib/native-view-cover';
 
 export { BROWSER_ISLAND_KEY, BROWSER_ISLAND_TYPE, NativeBrowserPanel } from './native-browser-opener';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, apiErrorMessageOrNull } from '@/lib/api-error';
 
 const button = 'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40';
 const menuButton = 'flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs hover:bg-muted disabled:opacity-40';
@@ -40,11 +41,12 @@ export function useNativeBrowserCapability(): { available: boolean; error: strin
   useEffect(() => {
     const controller = new AbortController();
     setError(null);
-    void nativeBrowserRequest<{ available: boolean; reason?: string }>('capabilities', undefined, controller.signal)
+    void nativeBrowserRequest<{ available: boolean; reason?: string; refusal?: unknown }>('capabilities', undefined, controller.signal)
       .then((value) => {
         if (controller.signal.aborted) return;
         if (value.available) setProvider('native');
-        else { setProvider('checking'); setError(value.reason || t('browserPanel.native.unavailable')); }
+        // The coded refusal says who should run the browser here (the app, or a server's browser host) in the reader's language.
+        else { setProvider('checking'); setError(apiErrorMessageOrNull(value.refusal) || value.reason || t('browserPanel.native.unavailable')); }
       })
       .catch((err) => { if (!controller.signal.aborted) setError((err as Error).message); });
     return () => controller.abort();
@@ -104,10 +106,12 @@ export function NativeBrowserView({ agent, mission, visible, available, capabili
   const [creating, setCreating] = useState(false);
   const [area, setArea] = useState({ x: 0, y: 0, width: 0, height: 0 });
   const surface = useRef<HTMLDivElement>(null);
+  // The native view is placed in window DIPs: under the desktop's interface size a CSS pixel is `zoom` of them.
+  const nativeViewRef = useRef(false);
   const measureSurface = useCallback(() => {
     const rect = surface.current?.getBoundingClientRect();
     if (!rect) return null;
-    const next = browserPanelBounds(rect, { width: window.innerWidth, height: window.innerHeight });
+    const next = browserPanelBounds(rect, { width: window.innerWidth, height: window.innerHeight }, nativeViewRef.current ? cachedUiZoom() : 1);
     setArea((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
     return next;
   }, []);
@@ -159,6 +163,15 @@ export function NativeBrowserView({ agent, mission, visible, available, capabili
   const controlled = status?.control?.holder === 'you';
   // A remote daemon owns different tabs, even if its profile ids match the local ones.
   const electron = !!desktopBridge()?.browser && activeMachineId() === LOCAL_MACHINE_ID && failedNativeBinding !== bindingKey;
+  // Synced after render, before any effect measures: a layout effect runs ahead of every passive one.
+  useLayoutEffect(() => { nativeViewRef.current = electron; }, [electron]);
+  // A new interface size moves the panel in DIPs even when nothing moves in CSS pixels.
+  useEffect(() => {
+    measureSurface();
+    if (!electron) return;
+    void readUiZoom().then(() => { measureSurface(); });
+    return subscribeUiZoom(() => { measureSurface(); });
+  }, [electron, measureSurface]);
   const mobileViewport = display === 'mobile' || (display === 'auto' && narrow && !electron);
   const viewport = display === 'desktop' ? DESKTOP_RES : { width: Math.min(display === 'mobile' ? 430 : 3840, Math.max(240, area.width)), height: Math.min(2160, Math.max(240, area.height)) };
   // The native view is painted above the DOM: no drop layer can cover it. While
@@ -470,7 +483,7 @@ export function NativeBrowserView({ agent, mission, visible, available, capabili
       <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('browserPanel.native.back')} title={t('browserPanel.native.back')} onClick={() => void command('back')}><ArrowLeft className="size-3.5" /></button>
       <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('browserPanel.native.forward')} title={t('browserPanel.native.forward')} onClick={() => void command('forward')}><ArrowRight className="size-3.5" /></button>
       <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('browserPanel.native.reload')} title={t('browserPanel.native.reload')} onClick={() => void command('reload')}><RotateCw className="size-3.5" /></button>
-      <input className={cn(field, 'h-7 flex-1')} disabled={!status?.running || !controlled} value={url} onChange={(event) => setUrl(event.target.value)} aria-label={t('browserPanel.native.address')} placeholder="https://" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+      <input className={cn(field, 'h-7 flex-1')} disabled={!status?.running || !controlled} value={url} onChange={(event) => setUrl(event.target.value)} aria-label={t('browserPanel.native.address')} placeholder="https://" /* i18n-exempt: URL scheme */ autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       <BrowserToolbarSlot />
       <button ref={optionsTrigger} type="button" className={cn(button, 'relative flex shrink-0 items-center gap-1', drawer === 'options' && 'bg-muted text-foreground')} aria-label={t('browserPanel.native.options')} title={`${t('browserPanel.native.options')} · ${profile?.name ?? t('browserPanel.native.noAccess')}`} aria-haspopup="dialog" aria-expanded={drawer === 'options'} onClick={() => setDrawer(drawer === 'options' ? null : 'options')}>
         <Settings2 className="size-4" />
@@ -530,7 +543,7 @@ export function NativeBrowserView({ agent, mission, visible, available, capabili
       <input value={textInput} onChange={(event) => setTextInput(event.target.value)} disabled={!status?.running || !controlled} className={cn(field, 'flex-1')} aria-label={t('browserPanel.native.typeText')} placeholder={t('browserPanel.native.typeText')} />
       <button type="submit" disabled={!textInput || !status?.running || !controlled} className={button} aria-label={t('browserPanel.native.sendText')}><Send className="size-4" /></button>
       <button type="button" disabled={!status?.running || !controlled} className={cn(button, 'text-xs')} onClick={() => { if (textInput) { sendInput({ type: 'text', text: textInput }); setTextInput(''); setDrawer(null); } sendInput({ type: 'key', key: 'Enter' }); }}>↵</button>
-      <button type="button" disabled={!status?.running || !controlled} className={cn(button, 'text-xs')} aria-label="Backspace" onClick={() => sendInput({ type: 'key', key: 'Backspace' })}>⌫</button>
+      <button type="button" disabled={!status?.running || !controlled} className={cn(button, 'text-xs')} aria-label={t('browserPanel.native.backspace')} onClick={() => sendInput({ type: 'key', key: 'Backspace' })}>⌫</button>
     </form>
             <div className="rounded bg-muted/30 py-1">
               {!controlled && <p className="px-2 py-1 text-[10px] text-muted-foreground">{holder === 'other' ? t('browserPanel.native.otherControl') : t('browserPanel.native.viewer')}</p>}
@@ -547,7 +560,7 @@ export function NativeBrowserView({ agent, mission, visible, available, capabili
       {drawer === 'downloads' && profile && <section role="dialog" aria-modal="true" aria-label={t('browserPanel.native.downloads')} className="absolute inset-0 z-20 space-y-3 overflow-y-auto bg-card p-3">
         <div className="flex items-center justify-between"><h2 className="text-sm font-medium">{t('browserPanel.native.downloads')}</h2><button type="button" className={button} aria-label={t('browserPanel.native.close')} onClick={() => setDrawer(null)}><X className="size-4" /></button></div>
         {!status?.downloads?.length && <p className="text-xs text-muted-foreground">{t('browserPanel.native.noDownloads')}</p>}
-        {status?.downloads?.map((download) => <div key={download.id} className="space-y-1 rounded border border-border p-2 text-xs"><p className="break-all font-medium">{download.name}</p><p className="text-muted-foreground">{download.state} · {Math.round(download.receivedBytes / 1024)} / {Math.round(download.size / 1024)} KiB</p><div className="flex gap-2">
+        {status?.downloads?.map((download) => <div key={download.id} className="space-y-1 rounded border border-border p-2 text-xs"><p className="break-all font-medium">{download.name}</p><p className="text-muted-foreground">{download.state} · {Math.round(download.receivedBytes / 1024)} / {Math.round(download.size / 1024)} KiB{/* i18n-exempt: unit symbol */}</p><div className="flex gap-2">
           {download.state === 'completed' && <a className="rounded border border-border px-2 py-1" download href={`/api/ui/native-browser/${encodeURIComponent(profile.id)}/downloads/${encodeURIComponent(download.id)}?clientId=${encodeURIComponent(clientId)}`}>{t('browserPanel.native.downloadToDevice')}</a>}
           {download.state === 'progressing' ? <button type="button" className={button} disabled={!controlled} onClick={() => void command('downloadCancel', { downloadId: download.id })}>{t('browserPanel.native.cancel')}</button> : <button type="button" className={button} disabled={!controlled} onClick={() => void command('downloadDelete', { downloadId: download.id })}>{t('browserPanel.native.delete')}</button>}
         </div></div>)}

@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const { AGENTS_DIR, TIMON_HOME, DB_PATH, agentDir } = await import('./paths.js');
+const { AGENTS_DIR, TIMON_HOME, DB_PATH, WORKSPACE_DIR, ONBOARDING_WORKSPACE_DIR, agentDir } = await import('./paths.js');
 await import('../tests/helpers/claude-provider.js');
 
 const { CONFIG_FILE } = await import('./config/load.js');
@@ -74,8 +74,9 @@ test('step 3 seeds the cockpit card with the agent that was just named', () => {
 test('a typed display name becomes a valid agent name', () => {
   assert.equal(toAgentName('Nova'), 'Nova');
   assert.equal(toAgentName('Nova, mon assistante'), 'Nova-mon-assistante');
-  assert.equal(toAgentName('  Éléa  '), 'Elea');
-  assert.equal(toAgentName('***'), '', 'nothing usable left is an empty name, not a bad one');
+  assert.equal(toAgentName('  Éléa  '), 'Éléa', 'accents stay'); // french-ok: an accented agent name
+  assert.equal(toAgentName('马斯克'), '马斯克', 'every script stays');
+  assert.equal(toAgentName('***'), 'agent', 'nothing usable left falls back to a name, never an empty one');
 });
 
 test('the step renames the orchestrator, writes SOUL.md and keeps the system prompt', () => {
@@ -119,7 +120,7 @@ test('an avatar must come from this daemon, and a taken name is refused', () => 
 
   upsertAgent({ name: 'Taken', system_prompt: 'x', config: {} });
   assert.throws(() => applyMainAgent({ name: 'Taken' }), /name_taken/);
-  assert.throws(() => applyMainAgent({ name: '***' }), /invalid_name/);
+  assert.throws(() => applyMainAgent({ name: '   ' }), /invalid_name/);
   assert.equal(mainAgentName(), '_main', 'nothing moved');
 });
 
@@ -132,7 +133,7 @@ test('skipping keeps the seeded agent and closes the step', () => {
 });
 
 /**
- * « Skip » is now on every screen of the step, so the route behind it is worth
+ * "Skip" is now on every screen of the step, so the route behind it is worth
  * a refusal test: an anonymous caller or a restricted token must not be able to
  * close someone else's onboarding — and the refusal must leave the step open.
  */
@@ -271,12 +272,15 @@ test('setup creates the saved workspace and preserves an existing cwd', () => {
   assert.equal(getAgent('Nova')?.cwd, custom);
 });
 
-test('without a workspacesRoot the agent works in the Timon home, never the user home', () => {
+test('without a workspacesRoot the agent works in a folder inside the workspace folder, never the user home', () => {
   reset();
   writeFileSync(CONFIG_FILE, JSON.stringify({}));
   applyMainAgent({ name: 'Nova' });
   const cwd = getAgent('Nova')?.cwd;
-  assert.equal(cwd, fs.realpathSync(join(TIMON_HOME, 'workspace')));
+  // The workspace folder itself lists every agent's folder: the fence never hands it over.
+  assert.equal(cwd, fs.realpathSync(ONBOARDING_WORKSPACE_DIR));
+  assert.notEqual(cwd, fs.realpathSync(WORKSPACE_DIR));
+  assert.equal(ONBOARDING_WORKSPACE_DIR, join(WORKSPACE_DIR, 'home'));
   assert.notEqual(cwd, os.homedir());
 });
 

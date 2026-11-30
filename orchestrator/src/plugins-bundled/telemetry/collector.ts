@@ -135,13 +135,24 @@ export class TelemetryCollector {
         return;
       case 'plugins_changed': return this.onPlugins(ev.plugins);
       case 'license_changed': return this.onLicense(ev.status, ev.reason);
+      // Mapped like every backend sent: an account instance is its provider, a custom provider is `other`.
+      case 'backend_fallback':
+        return this.emit('fallback_used', { from_backend: backendValue(ev.fromBackend), to_backend: backendValue(ev.toBackend) });
       case 'browser_recording': return this.emit('browser_action', { kind: 'recording', action: ev.event });
       case 'browser_annotation': return this.emit('browser_action', { kind: 'annotation', action: ev.event });
       case 'onboarding_step': {
         const usage = this.deps.usageKind?.() ?? null;
-        return this.emit('onboarding_step', { step: ev.step, action: ev.action, ...(usage ? { usage_kind: usage } : {}) });
+        return this.emit('onboarding_step', {
+          step: ev.step, action: ev.action,
+          ...(ev.resend !== undefined ? { resend: ev.resend } : {}),
+          ...(ev.reason ? { reason: ev.reason } : {}),
+          ...(ev.via ? { via: ev.via } : {}),
+          ...(usage ? { usage_kind: usage } : {}),
+        });
       }
       case 'usage_kind_set': return this.emit('usage_kind_set', { usage_kind: ev.usageKind }, { userId: ev.userId });
+      case 'account_limit_reached':
+        return this.emit('upgrade_action', { action: 'account_limit_reached', entry_point: 'users' }, { userId: ev.userId });
       default: return;
     }
   }

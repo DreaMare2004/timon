@@ -5,7 +5,7 @@ import test from 'node:test';
 /**
  * The Kanban card as rendered by the real `KanbanClient`: the agent's own
  * avatar and role, the running dot and time, the model logo, the linked
- * idea's tags, the « Scheduled » line and the footer counts. `kanban-card.test.ts`
+ * idea's tags, the "Scheduled" line and the footer counts. `kanban-card.test.ts`
  * covers the arithmetic; this checks each piece lands on the right card.
  *
  * Same harness and teardown as `kanban-client-graph.test.ts` — see its header
@@ -69,7 +69,7 @@ test('a card shows its agent, model, idea tags, schedule and dependency counts',
   resetSlotsForTests();
   const { KanbanClient } = await import('../plugins-client/kanban/kanban-page');
 
-  const router = { back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
+  const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
   const root = createRoot(document.getElementById('root')!);
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
   const card = (id: string) => document.querySelector(`[data-task-card="${id}"]`);
@@ -88,7 +88,7 @@ test('a card shows its agent, model, idea tags, schedule and dependency counts',
     assert.ok(running.querySelector('[aria-label="Running"]'), 'the running dot');
     assert.ok(!card('next-bbbbbb')!.querySelector('[aria-label="Running"]'), 'no dot on a queued task');
 
-    // Model: the backend's logo drawn, « inherited » when nothing is known.
+    // Model: the backend's logo drawn, "inherited" when nothing is known.
     await until(() => !!running.querySelector('[data-task-params] svg'), 'the model logo');
     assert.match(running.querySelector('[data-task-params]')?.textContent ?? '', /opus/);
     assert.match(card('old-dddddd')!.querySelector('[data-task-params]')?.textContent ?? '', /nobody$/, 'no model: the backend name, no dropdown mark once the task is done');
@@ -114,7 +114,7 @@ test('a card shows its agent, model, idea tags, schedule and dependency counts',
     assert.match(followUp, /#42/);
     assert.match(followUp, /Partially done|Partial/i);
     assert.match(followUp, /Scheduled/);
-    assert.ok(card('next-bbbbbb')!.querySelector('[aria-label="2 attachment(s)"]'), 'the attachment count');
+    assert.ok(card('next-bbbbbb')!.querySelector('[aria-label="2 attachments"]'), 'the attachment count');
     assert.match(card('next-bbbbbb')!.querySelector('[title="Priority 4"]')?.className ?? '', /text-warning/, 'P4 stands out');
     assert.doesNotMatch(text('base-aaaaaa'), /Scheduled/, 'no schedule line without a date');
 

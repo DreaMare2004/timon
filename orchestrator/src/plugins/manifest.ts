@@ -25,6 +25,7 @@ import { BRAND } from '../brand.js';
 import { WEBHOOK_FORMAT_IDS, WEBHOOK_FORMATS_API_VERSION } from './webhook-format-ids.js';
 import { PLUGIN_HOOK_NAME_RE, RESERVED_PLUGIN_ID } from './webhook-path.js';
 import { SECRET_NAME_RE } from '../secrets/resolve.js';
+import { reservedRouteSegment } from './reserved-routes.js';
 
 /**
  * Version of the `PluginContext` contract (§10.4) this daemon implements.
@@ -89,8 +90,97 @@ import { SECRET_NAME_RE } from '../secrets/resolve.js';
  * provider in Settings › AI models › Providers. API 15 shipped in 0.1.7, so a
  * new export opens a new wave. No member of `PluginContext` changes
  * (docs/SDK-COMPAT.md §112).
+ *
+ * 17 — the bottom-left notice cards, in the browser only: `ctx.notices`
+ * (`push`, `remove`), the `notices` and `notices.card` slots, `useNotices`
+ * and `useNotice` (docs/SDK-COMPAT.md §114). API 16 shipped in 0.1.8, so a
+ * new export opens a new wave. Same wave: `updates.banner` and
+ * `useUpdateStatus` deprecated (§115); the `updates.dialog` slot and
+ * `useUpdateDialog`, the update window (§116). A manifest naming one of the
+ * new slots must declare 17 (`SLOT_API_VERSIONS`). No member of the host's
+ * `PluginContext` changes.
+ *
+ * 18 — `ctx.provider.scratch.profile(profile)`: the private folder a provider
+ * keeps for one profile it launches, across its missions (the CLI's sessions
+ * and settings), which only that profile's missions reach through the fence.
+ * API 17 shipped in 0.1.9, so a new member opens a new wave
+ * (docs/SDK-COMPAT.md §121).
+ *
+ * 19 — the Kanban to pull request wave. The `kanban.todo.landing` slot: the
+ * badge that says where the branch of a TO DO idea's jobs stands (pull
+ * request not created, open, merged, closed), read from
+ * `useTodoItem().landing`; `PluginTodo.landing` and the `landing` filter of
+ * `ctx.kanban.todos.list`. The `kanban.job.dialog` slot (a job's window,
+ * `useJobDialog`) and the `forge.publish.dialog` slot (the "Publish on
+ * GitHub" window, `usePublishDialog`, whose gestures go through the
+ * signed-in person's session). `ctx.forge`, the GitHub repository of a
+ * project whose integration opens pull requests, for a plugin that has
+ * neither `gh` nor the project's account: `forge:read` reads its issues, open
+ * pull requests and checks; `forge:propose` stores a proposed comment that a
+ * signed-in person publishes or discards in the "Publish on GitHub" window,
+ * never a write. Both sensitive. A manifest declaring either must declare 19.
+ * The same wave opens the `project.settings` slot (a plugin's row in a
+ * project's settings, `useProjectSettings`), gives a widget of the "Git"
+ * stack its project (`useGitStackProject`) and the way to a TO DO idea
+ * (`useTodoOpener`), which the browser half of the built-in `github-issues`
+ * plugin reads, and a stacked widget its tab name, count, dot and menu.
+ * These were numbered 18 and 19 while unreleased; `main` took 18 for the
+ * provider profile folder first, so they all moved to 19
+ * (docs/SDK-COMPAT.md §118-§120, §129).
+ *
+ * 20 — the platform `react` module re-exports React 19's named APIs (`use`,
+ * `useActionState`, `useOptimistic`, `useTransition`, `useDeferredValue`,
+ * `startTransition`, `forwardRef`, `useImperativeHandle`, `Children`,
+ * `isValidElement`), in the browser only. API 19 shipped in 0.1.10, so a new
+ * export opens a new wave: a plugin importing one of them declares 20, and a
+ * host 19 refuses it instead of loading a browser half that dies on the
+ * missing import (docs/SDK-COMPAT.md §131). The same wave adds
+ * `ctx.fetchPublicImage`, an image from any public host for a plugin that
+ * cannot know its hosts in advance (a mail's images and avatars), under the
+ * sensitive `http:public-images` permission and the operator's
+ * `pluginPolicy.publicImages`; a manifest declaring the permission must
+ * declare 20. It also opens the `agent.folders` slot, an agent's or a
+ * project's extra folders (`useAgentFolders`, docs/SDK-COMPAT.md §139): a
+ * manifest naming it must declare 20. And a provider manifest may list up to
+ * 16 `provider.credentialDirs` instead of 4; more than 4 must declare 20
+ * (docs/SDK-COMPAT.md §140). The `kanban.pull.dialog` slot, a pull request's
+ * detail window (`usePullRequestDialog`, docs/SDK-COMPAT.md §141), joins it:
+ * a manifest naming it must declare 20.
+ *
+ * 21 — the `team` kind: a package that ships a team of agents as a
+ * `timon-agent-import` document (`timon.team.manifest`), created through the
+ * agent import, with no new member of the host's `PluginContext`. API 20
+ * shipped in 0.1.12, so a new kind opens a new wave: a manifest declaring
+ * `team` must declare 21, so a host 20 refuses it instead of installing a
+ * plugin that does nothing.
  */
-export const PLUGIN_API_VERSION = 16;
+export const PLUGIN_API_VERSION = 21;
+
+/** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
+export const PUBLIC_IMAGES_API_VERSION = 20;
+
+/** First contract that knows the `team` kind and the `timon.team` block. */
+export const TEAM_API_VERSION = 21;
+
+/** First contract that knows `ctx.forge` and the `forge:read` / `forge:propose` permissions. */
+export const FORGE_API_VERSION = 19;
+
+/**
+ * Bound on a provider manifest's `provider.credentialDirs`, for the WHOLE plugin. Every folder listed is
+ * linked, writable, into the missions of the plugin's backends and is shown to the operator on the install
+ * screen: the bound keeps that list short enough to be read before accepting it. 16 is four backends with
+ * the four folders the product grants one of its own (`backends/builtin-declarations.ts`): a plugin
+ * launches at most four programs (`provider.binaries`). The former bound, 4 for the whole plugin, stopped
+ * a multi-backend plugin at its first folders (`provider-acp`, TODO #1164); a manifest listing more than
+ * {@link PROVIDER_CREDENTIAL_DIRS_LEGACY_MAX} declares {@link PROVIDER_CREDENTIAL_DIRS_API_VERSION}.
+ */
+export const PROVIDER_CREDENTIAL_DIRS_MAX = 16;
+
+/** What a manifest could list before {@link PROVIDER_CREDENTIAL_DIRS_API_VERSION}; an older daemon refuses more. */
+export const PROVIDER_CREDENTIAL_DIRS_LEGACY_MAX = 4;
+
+/** First contract that admits more than {@link PROVIDER_CREDENTIAL_DIRS_LEGACY_MAX} `provider.credentialDirs`. */
+export const PROVIDER_CREDENTIAL_DIRS_API_VERSION = 20;
 
 /** First contract that knows `kind: dictation` and its manifest block. */
 export const DICTATION_API_VERSION = 14;
@@ -100,6 +190,25 @@ export const MASCOT_PACK_API_VERSION = 15;
 
 /** The slot a mascot pack's browser half registers the drawing of each part in. */
 export const MASCOT_PARTS_SLOT = 'mascot.parts';
+
+/**
+ * Slots younger than the first contract, with the contract that opened them.
+ * The browser half of a plugin that names one reads hooks an older client does
+ * not export: declaring less would let a host that predates the slot load the
+ * plugin, then its bundle dies on a missing import nobody sees.
+ */
+export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze({
+  notices: 17,
+  'notices.card': 17,
+  'updates.dialog': 17,
+  'kanban.todo.landing': 19,
+  'kanban.job.dialog': 19,
+  'forge.publish.dialog': 19,
+  'project.settings': 19,
+  'chat.fence': 19,
+  'agent.folders': 20,
+  'kanban.pull.dialog': 20,
+});
 
 /** A public path relative to the plugin prefix: lowercase segments or `:name` parameters, never a wildcard. */
 export const PLUGIN_PUBLIC_PATH_RE = /^(\/([a-z0-9][a-z0-9-]{0,62}|:[a-zA-Z][a-zA-Z0-9]{0,30})){1,6}\/?$/;
@@ -238,6 +347,11 @@ export const PLUGIN_PERMISSIONS = [
   'onboarding:read',
   // API 14 — a dictation engine hears the user's voice (TODO #484). Sensitive.
   'dictation:engine',
+  // API 19 — the GitHub repository of a project (`ctx.forge`). Both sensitive.
+  'forge:read',
+  'forge:propose',
+  // API 20 — images from any public host (`ctx.fetchPublicImage`). Sensitive.
+  'http:public-images',
 ] as const;
 export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
 
@@ -310,6 +424,9 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'browser:annotations:read', // what the user pointed at in their browser, what they said about it and what the page showed
   'browser:annotations:write', // resolves, links and deletes those annotations
   'dictation:engine', // hears the user's voice and turns it into text, which may leave the window
+  'forge:read', // a project's issues and pull requests, read with the project's GitHub account, private repositories included
+  'forge:propose', // puts a public comment, to be published under the project's GitHub account, before a person
+  'http:public-images', // GETs any public host with no allowlist: the URL it asks for is seen by that host
 ] as const satisfies readonly PluginPermission[]);
 
 /**
@@ -398,6 +515,8 @@ const SlotNameSchema = z
  * `bundle` is the odd one out — it occupies nothing and installs `contains`.
  * `island` (client API 8) is a content type of the island workspace, opened
  * in a tab or a split by the user or an agent (`docs/ISLAND-WORKSPACE.md` §5).
+ * `team` (API 21) occupies nothing either: it ships a team of agents as data
+ * (`timon.team`), and combines with any other kind but `bundle`.
  */
 export const PLUGIN_KINDS = [
   'widget',
@@ -411,6 +530,7 @@ export const PLUGIN_KINDS = [
   'provider',
   'dictation',
   'bundle',
+  'team',
 ] as const;
 export type PluginKind = (typeof PLUGIN_KINDS)[number];
 
@@ -436,6 +556,7 @@ const KIND_SLOT: Readonly<Record<PluginKind, string | null>> = Object.freeze({
   provider: null,
   dictation: 'dictation.engine',
   bundle: null,
+  team: null,
 });
 
 /**
@@ -474,6 +595,20 @@ const IconSchema = z
     /^(?!\/)(?!.*\.\.)[\w./-]+\.svg$/,
     'invalid icon (expected: an SVG of the package, e.g. `icon.svg`)',
   );
+
+/**
+ * The `team` block of a team pack: its `timon-agent-import` document, a JSON
+ * file of the package with the containment of `cover` (no absolute or drive
+ * path, no `..`).
+ */
+const TeamSchema = z.object({
+  manifest: z
+    .string()
+    .regex(
+      /^(?!\/)(?!.*\.\.)[\w./-]+\.json$/,
+      'invalid team manifest (expected: a JSON file of the package, e.g. `team.json`)',
+    ),
+});
 
 const PluginSettingSchema = z.object({
   key: z.string().min(1),
@@ -544,7 +679,7 @@ const PluginProviderSchema = z.object({
     // Everything else (shape, the user's own key stores, a bare container) is refused at install.
     const why = credentialDirProblem(dir, Object.keys(BACKEND_HOME_DIRS));
     if (why) ctx.addIssue({ code: 'custom', message: why });
-  })).max(4).default([]),
+  })).max(PROVIDER_CREDENTIAL_DIRS_MAX, `at most ${PROVIDER_CREDENTIAL_DIRS_MAX} credential folders per plugin: the operator reads each one before accepting it`).default([]),
   /**
    * The backend ids a provider SHIPPED IN THE RELEASE brings, and what the product reads of each
    * before the plugin runs: the binary to look for, its sign-in folders, the first-run card, the
@@ -739,6 +874,8 @@ export const PluginManifestSchema = z.object({
   dictation: PluginDictationSchema.optional(),
   /** The parts of a mascot pack (API 15); see `PluginMascotSchema`. */
   mascot: PluginMascotSchema.optional(),
+  /** Read for `kind: team` only (API 21); see `TeamSchema`. */
+  team: TeamSchema.optional(),
   /**
    * The vault entries and the hosts the plugin will ask for, by name, so the
    * install sheet can show them (TODO #599). Optional and not defaulted: a
@@ -816,9 +953,16 @@ function kindMismatch(manifest: PluginManifest): string | null {
     return '`contains` is only read for `kind: bundle` — use a bundle, or remove `contains`.';
   }
 
+  const team = teamMismatch(manifest);
+  if (team) return team;
+
   if (kinds.includes('provider')) {
     if (!manifest.permissions.includes('backends:register')) {
       return '`kind: provider` needs the permission `backends:register` — a provider that cannot register a backend is not one.';
+    }
+    const dirs = manifest.provider?.credentialDirs.length ?? 0;
+    if (dirs > PROVIDER_CREDENTIAL_DIRS_LEGACY_MAX && manifest.apiVersion < PROVIDER_CREDENTIAL_DIRS_API_VERSION) {
+      return `\`provider.credentialDirs\` lists ${dirs} folders; more than ${PROVIDER_CREDENTIAL_DIRS_LEGACY_MAX} needs \`apiVersion: ${PROVIDER_CREDENTIAL_DIRS_API_VERSION}\` or later.`;
     }
   } else if (manifest.provider) {
     return '`provider` is read only for `kind: provider`.';
@@ -830,6 +974,9 @@ function kindMismatch(manifest: PluginManifest): string | null {
   const mascot = mascotMismatch(manifest);
   if (mascot) return mascot;
 
+  const young = slots.find((slot) => (SLOT_API_VERSIONS[slot] ?? 1) > manifest.apiVersion);
+  if (young) return `\`client.slots\` names \`${young}\`, which needs \`apiVersion: ${SLOT_API_VERSIONS[young]}\` or later.`;
+
   // The reverse of `KIND_SLOT.layout`: `root` is the whole interface, and only
   // a layout may ask for it. Without this rule a `behavior` or a `page` naming
   // `root` would replace the shell for everyone, with no choice in the
@@ -840,6 +987,8 @@ function kindMismatch(manifest: PluginManifest): string | null {
 
   if (kinds.includes('page')) {
     if (!manifest.route) return '`kind: page` without `route` — a page is mounted by its route.';
+    const reserved = reservedRouteSegment(manifest.route);
+    if (reserved) return `\`route: ${manifest.route}\` is under \`${reserved}\`, a route of the product — a page takes a path of its own, such as one named after the plugin.`;
   } else if (manifest.route) {
     return '`route` is only read for `kind: page`.';
   }
@@ -858,6 +1007,33 @@ function kindMismatch(manifest: PluginManifest): string | null {
   }
 
   return null;
+}
+
+/**
+ * A team pack is data: its agents come from the `team` document and are
+ * created through the agent import, so a pure one (no other kind) carries no
+ * code and asks for nothing. Combined with another kind, the plugin part
+ * follows the rules of that kind; with `bundle` it is refused above, as every
+ * mix with a bundle is (a bundle may list a team pack in `contains`). `main`
+ * and `exports` live outside the manifest: `pureTeamCode` checks them.
+ */
+function teamMismatch(manifest: PluginManifest): string | null {
+  const kinds = manifest.kind;
+  if (!kinds.includes('team')) return manifest.team ? '`team` is read only for `kind: team`.' : null;
+  if (manifest.apiVersion < TEAM_API_VERSION) return `\`kind: team\` needs \`apiVersion: ${TEAM_API_VERSION}\` or later.`;
+  if (!manifest.team) return '`kind: team` without a `team` block — `team.manifest` names the document of its agents.';
+  if (kinds.length > 1) return null;
+  if (manifest.client) return 'a pure `kind: team` pack has no `client` — it ships no code; combine it with another kind to ship one.';
+  if (manifest.permissions.length) return 'a pure `kind: team` pack declares no `permissions` — it ships no code that could use them.';
+  return null;
+}
+
+/** `main` or `exports` in the package of a pure team pack: code it may not ship. */
+function pureTeamCode(manifest: PluginManifest, packageJson: unknown): string | null {
+  if (manifest.kind.length !== 1 || manifest.kind[0] !== 'team') return null;
+  if (typeof packageJson !== 'object' || packageJson === null) return null;
+  const field = (['main', 'exports'] as const).find((key) => key in packageJson);
+  return field ? `a pure \`kind: team\` pack has no \`${field}\` — it ships no code; combine it with another kind to ship one.` : null;
 }
 
 /**
@@ -1041,6 +1217,15 @@ export function readManifest(
   if (manifest.webhooks?.length && !manifest.permissions.includes('webhooks:receive')) {
     return fail('manifest', '`webhooks` requires permission `webhooks:receive`');
   }
+  // `ctx.forge` is contract 19: a manifest written for an older one cannot know it.
+  const forge = manifest.permissions.find((permission) => permission === 'forge:read' || permission === 'forge:propose');
+  if (forge && manifest.apiVersion < FORGE_API_VERSION) {
+    return fail('manifest', `permission \`${forge}\` needs \`apiVersion: ${FORGE_API_VERSION}\` or later`);
+  }
+  // `ctx.fetchPublicImage` is contract 20: a manifest written for an older one cannot know it.
+  if (manifest.permissions.includes('http:public-images') && manifest.apiVersion < PUBLIC_IMAGES_API_VERSION) {
+    return fail('manifest', `permission \`http:public-images\` needs \`apiVersion: ${PUBLIC_IMAGES_API_VERSION}\` or later`);
+  }
   // A format other than `standard` is contract 8: a daemon that predates it
   // refuses the manifest on its apiVersion, with a message naming the cause.
   const formatted = manifest.webhooks?.find((w) => w.auth !== 'standard');
@@ -1048,7 +1233,7 @@ export function readManifest(
     return fail('manifest', `webhook \`${formatted.name}\`: \`auth: ${formatted.auth}\` needs \`apiVersion: ${WEBHOOK_FORMATS_API_VERSION}\` or later`);
   }
 
-  const mismatch = kindMismatch(manifest);
+  const mismatch = kindMismatch(manifest) ?? pureTeamCode(manifest, packageJson);
   if (mismatch) return fail('manifest', `plugin \`${manifest.id}\`: ${mismatch}`);
   const declared = secretsHttpMismatch(manifest);
   if (declared) return fail('manifest', `plugin \`${manifest.id}\`: ${declared}`);

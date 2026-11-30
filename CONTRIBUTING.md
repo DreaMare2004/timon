@@ -58,6 +58,12 @@ Run the whole suite (`npm test` with no file) once before you open the pull
 request. Tests always use a temporary home: never point `TIMON_HOME` at your
 real one. If your shell sets `NODE_ENV=production`, unset it for the tests.
 
+A pull request that only changes pages or images of `public-docs/docs/`,
+`changes/` fragments or Markdown at the root skips the daemon and app suites in
+CI: the required checks still run the tests that read those paths, and pass in
+a few minutes. One file elsewhere, a workflow, the docs site's config or
+plugins, a link or a submodule, and every suite runs (`scripts/ci-changes.mjs`).
+
 A test killed by a limit (time, memory) is a bug to fix, not a command to
 retry.
 
@@ -105,7 +111,8 @@ licence and its attack surface: justify it in the pull request.
   `changes/README.md`). Do not edit `CHANGELOG.md`: the release writes it from
   the fragments, and two pull requests then never conflict on it. A change that
   alters what users do also updates `public-docs/`.
-- Do not bump versions: releases are cut by the maintainers.
+- Do not bump versions: releases are cut by the maintainers, as described in
+  [`RELEASING.md`](RELEASING.md).
 - Every change reaches `main` through a pull request, the maintainers' own
   included: nobody pushes to `main`. Start your branch from an up-to-date
   `main`; a pull request is merged once the required checks are green.

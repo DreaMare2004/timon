@@ -12,7 +12,10 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { AGENTS_DIR, agentConfig, agentDir, agentSystemPrompt } from './paths.js';
+import { agentNameKey, isValidAgentName } from './agent-name.js';
 import type { BackendName } from './backends/types.js';
+import { baseBackendId } from './backends/instance-id.js';
+import { implicitBackendName } from './backends/index.js';
 import type { AgentRoleId } from './agent-roles.js';
 import type { AgentAvatarMode, AgentLook } from './agent-look.js';
 
@@ -34,12 +37,32 @@ export type AgentConfig = {
   /** undefined inherits; null disables browsing; a profile id is an explicit,
    * owner-checked assignment frozen when each mission starts. */
   browser_profile_id?: string | null;
+  /** The agent may drive the host's mouse and keyboard through the computer-use
+   *  tools (`timon-computer`). Absent = off. Turning it on is a person's act: an
+   *  agent's token cannot (`agentWideningRefusal`). */
+  computer_use?: boolean;
+  /** The only applications the agent may type or click in (bundle id, displayed name or
+   *  executable name, case ignored). Empty or absent = no keyboard or mouse action at all.
+   *  Widening it is a person's act, like `computer_use`. */
+  computer_use_apps?: ComputerUseAppEntry[];
+  /** How the agent drives the screen: `background` = accessibility only, never the user's screen,
+   *  mouse or keyboard. Absent = `foreground`. Changing it is a person's act, like `computer_use_apps`. */
+  computer_use_mode?: ComputerUseMode;
+  /** Every application is allowed, the unlisted ones in `computer_use_mode`, minus `computer_use_excluded_apps`.
+   *  Absent = off. Only a person at the screen (a session or a paired device) turns it on: an agent's,
+   *  a mission's and the daemon's token cannot (`personOnlyComputerRefusal`). */
+  computer_use_all_apps?: boolean;
+  /** The applications never driven while `computer_use_all_apps` is on, an explicit entry included.
+   *  Absent or null = `DEFAULT_COMPUTER_USE_EXCLUDED_APPS` (null is how a save restores them, since an absent key keeps
+   *  the stored list). Removing an entry is a person's act, like turning the switch on. */
+  computer_use_excluded_apps?: string[] | null;
   /** DEFAULT LLM backend of the agent. 'claude' (default) = long-lived Claude
    *  CLI; 'codex' = one-shot OpenAI Codex CLI on the ChatGPT subscription.
    *  The agent is AGNOSTIC: this field is only a default, overridable per
    *  mission AND per task. Single resolution chain (symmetrical with model):
    *    backend = task.backend_override ?? roleSpec.backend ?? cfg.backend ?? 'claude'
-   *    model   = task.model_override   ?? roleSpec.model   ?? cfg.model   ?? default(backend)
+   *    model   = task.model_override   ?? roleSpec.model   ?? agentModelOn(cfg, backend) ?? default(backend)
+   *  where the agent's own `model` only counts on the agent's own backend.
    *  → an Opus mission and a GPT-5.5 mission can run on the SAME agent
    *  in parallel (through mission.backend_override / fork) without touching this config. */
   backend?: BackendName;
@@ -170,6 +193,21 @@ export type AgentConfig = {
    * made, and only those, and its uninstall can name them.
    */
   created_by?: string;
+  /**
+   * Stable identity of the agent, kept across renames: the folder (and this
+   * file) moves with the name, the id does not change. Minted on first need
+   * (`ensureAgentUid`, the agent export), never taken from a request, so a
+   * copy made through the API never inherits another agent's id.
+   */
+  uid?: string;
+  /**
+   * Folders outside `cwd` the agent's missions may read (`read`) or read and
+   * write (`write`), set by a person (`agent-extra-dirs.ts`). Protected key:
+   * written only by `setAgentExtraDirs`, behind the routes that take a person
+   * or `agents:privileged-config`, never by an agent write, an import or a
+   * prompt rewrite.
+   */
+  extra_dirs?: Array<{ path: string; mode: 'read' | 'write' }>;
 };
 
 /**
@@ -182,8 +220,40 @@ export type AgentConfig = {
  * Set internally by `createEphemeralAgent` (ephemeral) or by manual
  * editing of the config.json on disk (orchestrator for a custom agent).
  */
-const PROTECTED_CONFIG_KEYS = ['ephemeral', 'orchestrator', 'orchestrates', 'created_by'] as const;
+const PROTECTED_CONFIG_KEYS = ['ephemeral', 'orchestrator', 'orchestrates', 'created_by', 'uid', 'extra_dirs'] as const;
 
+
+/**
+ * The agent's configured model, for a mission or a task running on `backend`.
+ *
+ * An agent's `model` belongs to the backend of its config: once an override
+ * moves the run elsewhere, sending it along would hand `opus` to Codex, whose
+ * CLI then refuses to start (TODO #1259). The arriving backend's default takes
+ * its place (null). The comparison is on the base backend, so an account
+ * instance (`claude@<id>`) of the agent's own backend keeps the model. An agent
+ * that names no backend runs on the default one, so its model is compared with
+ * that default; with no active provider there is nothing to compare, and the
+ * model is kept.
+ */
+export function agentModelOn(
+  cfg: Pick<AgentConfig, 'backend' | 'model'>,
+  backend: string | null | undefined,
+): string | null {
+  if (!cfg.model) return null;
+  if (!backend) return cfg.model;
+  const own = cfg.backend || implicitBackendName();
+  if (!own) return cfg.model;
+  return baseBackendId(backend) === baseBackendId(own) ? cfg.model : null;
+}
+
+/** A mission's model: its own override, else the agent's model when the
+ *  mission still runs on the agent's backend (`agentModelOn`). */
+export function missionModel(
+  cfg: Pick<AgentConfig, 'backend' | 'model'>,
+  mission: { backend_override?: string | null; model_override?: string | null },
+): string | null {
+  return mission.model_override || agentModelOn(cfg, mission.backend_override);
+}
 
 export function stripProtectedKeys(cfg: AgentConfig): AgentConfig {
   const out: AgentConfig = { ...cfg };
@@ -194,28 +264,70 @@ export function stripProtectedKeys(cfg: AgentConfig): AgentConfig {
 }
 
 /** Resolves an agent name to the EXACT name of its on-disk folder,
- *  CASE-INSENSITIVELY. On Linux the FS is case-sensitive, so a task
- *  created for `timon.main` did not find the real agent `TIMON.main` → spawn
- *  failing with "Missing system prompt" → BLOCKED in a loop. We canonicalise at the
- *  resolution point: if the folder exists as is → fast path; otherwise AGENTS_DIR
- *  is scanned for a case-insensitive match and the real name is returned; otherwise the
- *  name is returned unchanged (lets the clear error come up for a real unknown,
- *  and keeps the literal name for the CREATION of a new agent). */
+ *  CASE-INSENSITIVELY and whatever its Unicode normalisation. On Linux the FS
+ *  is case-sensitive, so a task created for `timon.main` did not find the real
+ *  agent `TIMON.main` → spawn failing with "Missing system prompt" → BLOCKED in
+ *  a loop. We canonicalise at the resolution point by reading the real entries
+ *  of AGENTS_DIR: an `existsSync` shortcut would answer yes for `foo` when the
+ *  folder is `Foo` on Windows or macOS (and for a decomposed name on APFS),
+ *  and hand back a name that matches no entry. Unknown → the name in NFC
+ *  (lets the clear error come up for a real unknown, and keeps the literal
+ *  name for the CREATION of a new agent). */
 export function canonicalAgentName(name: string): string {
-  if (existsSync(agentDir(name))) return name; // already the right case
-  const lower = name.toLowerCase();
+  agentDir(name); // a path, not a name, still throws here as it always did
+  return resolveAgentFolder(name, agentFolderEntries()) ?? name.normalize('NFC');
+}
+
+/**
+ * The existing agent folder `name` designates once case and Unicode
+ * normalisation are set aside (`Foo` for `foo`, an accented letter typed
+ * decomposed for the composed one), or null. A case-insensitive disk would merge the two
+ * folders, and a case-sensitive one would hold two agents nobody can tell
+ * apart: a creation under such a name is refused.
+ */
+export function findAgentFolder(name: string): string | null {
+  return resolveAgentFolder(name, agentFolderEntries());
+}
+
+/**
+ * The entry of `entries` that `name` designates: the exact entry first (two
+ * legacy folders differing only by case on a case-sensitive disk each keep
+ * their own name), otherwise the one equal in NFC and lower case, otherwise
+ * null. Pure, so the rule is tested without depending on the test machine's
+ * file system.
+ */
+export function resolveAgentFolder(name: string, entries: readonly string[]): string | null {
+  if (entries.includes(name)) return name;
+  const key = agentNameKey(name);
+  return entries.find((entry) => agentNameKey(entry) === key) ?? null;
+}
+
+function agentFolderEntries(): string[] {
   try {
-    for (const entry of readdirSync(AGENTS_DIR)) {
-      if (entry.toLowerCase() === lower) return entry;
-    }
-  } catch { /* AGENTS_DIR missing: nothing to canonicalise */ }
-  return name;
+    return readdirSync(AGENTS_DIR);
+  } catch {
+    return []; // AGENTS_DIR missing: nothing to find
+  }
 }
 
 export function loadConfig(agentName: string): AgentConfig {
   const path = agentConfig(canonicalAgentName(agentName));
   if (!existsSync(path)) return {};
   return JSON.parse(readFileSync(path, 'utf8')) as AgentConfig;
+}
+
+/**
+ * The working directory the agent's config file holds, read fresh: never a
+ * task's worktree a mission switched to. Undefined when the file holds none or
+ * cannot be read. The fence trusts it for one thing only (`FenceTarget.agentCwd`).
+ */
+export function configuredAgentCwd(agentName: string): string | undefined {
+  try {
+    const cwd = loadConfig(agentName).cwd;
+    return typeof cwd === 'string' && cwd !== '' ? cwd : undefined;
+  } catch {
+    return undefined; // an unreadable config: no exception, the depth rule applies
+  }
 }
 
 export function loadSystemPrompt(agentName: string): string {
@@ -272,8 +384,147 @@ export function loadIdentityDocs(agentName: string): { name: string; content: st
   } catch { return []; }
 }
 
-const NAME_RE = /^[A-Za-z0-9._-]+$/;
+// The rule lives in `agent-name.ts`, shared with the web and desktop clients.
+// No leading dot: `.` and `..` are path segments, not folders of `agents/`,
+// and a hidden folder is not an agent. `_` stays a valid first character
+// (`_main`, the ephemeral `_eph-…` agents).
+export { isValidAgentName };
 
 export function validName(name: string): void {
-  if (!NAME_RE.test(name)) throw new Error(`invalid agent name: ${name}`);
+  if (!isValidAgentName(name)) throw new Error(`invalid agent name: ${name}`);
+}
+
+export type ComputerUseMode = 'foreground' | 'background';
+
+/** The mode as stored, read defensively: anything but 'background' is the foreground. */
+export function storedComputerUseMode(cfg: Pick<AgentConfig, 'computer_use_mode'>): ComputerUseMode {
+  return cfg.computer_use_mode === 'background' ? 'background' : 'foreground';
+}
+
+/** Why a `computer_use_mode` value is not acceptable, or null. */
+export function computerUseModeRefusal(value: unknown): string | null {
+  return value === 'foreground' || value === 'background' ? null : "computer_use_mode must be 'foreground' or 'background'";
+}
+
+export const COMPUTER_USE_APPS_MAX = 100;
+export const COMPUTER_USE_APP_MAX_LENGTH = 200;
+
+/** One entry of `computer_use_apps`: a bare name keeps the agent's default mode, an object carries its own. */
+export type ComputerUseAppEntry = string | { app: string; mode: ComputerUseMode };
+
+/** An allowed application with the mode it is driven in (the normalised form). */
+export type ComputerUseApp = { app: string; mode: ComputerUseMode };
+
+/**
+ * The allowed applications as stored, read defensively and normalised: a bare name takes the
+ * agent's default mode (`computer_use_mode`), an object keeps its own. Only non-empty names
+ * survive; a repeated name keeps its first entry.
+ */
+export function storedComputerUseApps(cfg: Pick<AgentConfig, 'computer_use_apps' | 'computer_use_mode'>): ComputerUseApp[] {
+  const raw: unknown = cfg.computer_use_apps;
+  if (!Array.isArray(raw)) return [];
+  const fallback = storedComputerUseMode(cfg);
+  const seen = new Set<string>();
+  const out: ComputerUseApp[] = [];
+  for (const entry of raw) {
+    let app: string;
+    let mode: ComputerUseMode = fallback;
+    if (typeof entry === 'string') app = entry.trim();
+    else if (entry && typeof entry === 'object' && typeof (entry as { app?: unknown }).app === 'string') {
+      app = (entry as { app: string }).app.trim();
+      const own = (entry as { mode?: unknown }).mode;
+      if (own === 'foreground' || own === 'background') mode = own;
+    } else continue;
+    if (!app || seen.has(app.toLowerCase())) continue;
+    seen.add(app.toLowerCase());
+    out.push({ app, mode });
+    if (out.length >= COMPUTER_USE_APPS_MAX) break;
+  }
+  return out;
+}
+
+export const COMPUTER_USE_EXCLUDED_APPS_MAX = 200;
+
+/**
+ * What "All applications" leaves out until a person edits the list: password managers, the usual
+ * terminals of the three systems (a shell runs anything), and Timon itself (an agent would reach its
+ * own permissions). Each application is named by every spelling the desktop may read for it: the
+ * macOS bundle id, the displayed name, the executable name or the X11 window class.
+ */
+export const DEFAULT_COMPUTER_USE_EXCLUDED_APPS: readonly string[] = Object.freeze([
+  // Password managers and key stores.
+  'KeePassXC', 'org.keepassxc.keepassxc', 'KeePass', 'KeeWeb',
+  '1Password', 'com.1password.1password', 'com.agilebits.onepassword7',
+  'Bitwarden', 'com.bitwarden.desktop',
+  'Dashlane', 'LastPass', 'Enpass', 'Proton Pass', 'ProtonPass', 'NordPass', 'RoboForm', 'Keeper Password Manager',
+  'Keychain Access', 'com.apple.keychainaccess', 'Passwords', 'com.apple.Passwords',
+  'Seahorse', 'org.gnome.seahorse.Application', 'kwalletmanager5', 'KWalletManager',
+  // Terminals.
+  'Terminal', 'com.apple.Terminal', 'iTerm2', 'com.googlecode.iterm2', 'Warp', 'dev.warp.Warp-Stable',
+  'Ghostty', 'com.mitchellh.ghostty', 'Alacritty', 'kitty', 'WezTerm', 'wezterm-gui', 'org.wezfurlong.wezterm',
+  'Hyper', 'Tabby',
+  'gnome-terminal', 'gnome-terminal-server', 'org.gnome.Terminal', 'kgx', 'org.gnome.Console', 'ptyxis', 'org.gnome.Ptyxis',
+  'konsole', 'xterm', 'uxterm', 'urxvt', 'rxvt', 'xfce4-terminal', 'tilix', 'terminator', 'mate-terminal', 'lxterminal',
+  'qterminal', 'foot', 'terminology', 'deepin-terminal', 'guake', 'yakuake', 'tilda', 'st',
+  'WindowsTerminal', 'Windows Terminal', 'wt', 'cmd', 'powershell', 'pwsh', 'Windows PowerShell', 'conhost', 'OpenConsole', 'mintty',
+  // Timon itself, packaged and run from the sources.
+  'Timon', 'com.timon.desktop', 'timon-desktop', 'timon-dev',
+]);
+
+/** The switch as stored, read defensively: only `true` turns it on. */
+export function storedComputerUseAllApps(cfg: Pick<AgentConfig, 'computer_use_all_apps'>): boolean {
+  return cfg.computer_use_all_apps === true;
+}
+
+/**
+ * The excluded applications as stored, read defensively: the defaults when the field is absent or
+ * not a list, the stored names otherwise (trimmed, non-empty, a repeated name once, case apart).
+ */
+export function storedComputerUseExcludedApps(cfg: Pick<AgentConfig, 'computer_use_excluded_apps'>): string[] {
+  const raw: unknown = cfg.computer_use_excluded_apps;
+  if (!Array.isArray(raw)) return [...DEFAULT_COMPUTER_USE_EXCLUDED_APPS];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue;
+    const app = entry.trim();
+    if (!app || seen.has(app.toLowerCase())) continue;
+    seen.add(app.toLowerCase());
+    out.push(app);
+    if (out.length >= COMPUTER_USE_EXCLUDED_APPS_MAX) break;
+  }
+  return out;
+}
+
+/** Why a `computer_use_all_apps` value is not acceptable, or null. */
+export function computerUseAllAppsRefusal(value: unknown): string | null {
+  return typeof value === 'boolean' ? null : 'computer_use_all_apps must be a boolean';
+}
+
+/** Why a `computer_use_excluded_apps` value is not acceptable, or null. `null` restores the default list. */
+export function computerUseExcludedAppsRefusal(value: unknown): string | null {
+  if (value === null) return null;
+  const shape = `computer_use_excluded_apps must be null (the default list) or an array of non-empty names of at most ${COMPUTER_USE_APP_MAX_LENGTH} characters`;
+  if (!Array.isArray(value)) return shape;
+  if (value.some((entry) => typeof entry !== 'string' || entry.trim() === '' || entry.length > COMPUTER_USE_APP_MAX_LENGTH)) return shape;
+  if (value.length > COMPUTER_USE_EXCLUDED_APPS_MAX) return `computer_use_excluded_apps holds at most ${COMPUTER_USE_EXCLUDED_APPS_MAX} applications`;
+  return null;
+}
+
+/** Why a `computer_use_apps` value is not acceptable, or null. */
+export function computerUseAppsRefusal(value: unknown): string | null {
+  const shape = `computer_use_apps must be an array of non-empty names of at most ${COMPUTER_USE_APP_MAX_LENGTH} characters, `
+    + "each a string or an object { app, mode: 'foreground' | 'background' }";
+  if (!Array.isArray(value)) return shape;
+  for (const entry of value) {
+    if (typeof entry === 'string') {
+      if (entry.trim() === '' || entry.length > COMPUTER_USE_APP_MAX_LENGTH) return shape;
+    } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      const { app, mode } = entry as { app?: unknown; mode?: unknown };
+      if (typeof app !== 'string' || app.trim() === '' || app.length > COMPUTER_USE_APP_MAX_LENGTH) return shape;
+      if (mode !== 'foreground' && mode !== 'background') return shape;
+    } else return shape;
+  }
+  if (value.length > COMPUTER_USE_APPS_MAX) return `computer_use_apps holds at most ${COMPUTER_USE_APPS_MAX} applications`;
+  return null;
 }

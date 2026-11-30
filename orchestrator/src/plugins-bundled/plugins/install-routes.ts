@@ -7,6 +7,7 @@
  *   POST   /api/plugins/-/install/upload          raw .tgz or .zip bytes → preview (sniffed, never the name/MIME)
  *   POST   /api/plugins/-/install/confirm         { token, confirm: true, authorizeExec?, authorizeExecChildren?, vault?, vaultChildren? } → `addPlugin`
  *   DELETE /api/plugins/-/install/staged/:token   drop a preview
+ *   POST   /api/plugins/-/install/error-context   the masked context packet of a failed step, for "Ask an agent to fix this" (#236)
  *
  * Every route is for a superadmin SIGNED IN TO THE APP, and nobody else: an
  * installed plugin runs inside the daemon with the operator's rights
@@ -20,10 +21,12 @@ import { z } from 'zod';
 import { LicenseCapabilityError } from '../../license/capabilities.js';
 import { PLUGIN_INSTALL_PREFIX, PLUGIN_UPLOAD_MAX_BYTES } from '../../plugins/install-path.js';
 import { MAX_BUNDLE_CHILDREN, PluginInstallSources, PluginSourceError } from '../../plugins/install-sources.js';
-import { PluginEngineError, heldForWhiteLabel } from '../../plugins/install.js';
+import { PluginAlreadyInstalledError, PluginEngineError, heldForWhiteLabel } from '../../plugins/install.js';
 import { whiteLabelAllowed } from '../../license/capabilities.js';
 import { licenseState } from '../../license/runtime.js';
 import { forbidden, isPersonAuth } from '../../users/identity.js';
+import { buildErrorContext, errorContextInput, errorContextPrompt } from '../../error-context.js';
+import { TIMON_HOME } from '../../paths.js';
 
 const KEY = 'timon.pluginInstallSources';
 
@@ -122,6 +125,11 @@ function sendError(res: Response, err: unknown, context: string): void {
     res.status(422).json({ error: 'node-engine', message: err.message });
     return;
   }
+  // Names the package and its version, nothing of the machine's folders.
+  if (err instanceof PluginAlreadyInstalledError) {
+    res.status(409).json({ error: 'already-installed', message: err.message });
+    return;
+  }
   // npm's stderr names folders of this machine: logged, never sent back.
   const message = (err as Error).message ?? String(err);
   console.warn(`[plugins] ${context}: ${message}`);
@@ -207,6 +215,23 @@ export function registerInstallRoutes(router: Router): void {
         authorizeExecChildren: result.authorizeExecChildren,
       });
     } catch (err) { sendError(res, err, 'install'); }
+  });
+
+  /**
+   * The packet an agent is given about a failed install step. It reads the
+   * daemon log, so it is built here and masked here; it is returned to the
+   * screen and goes nowhere else. Same door as the install itself: a person,
+   * superadmin, signed in to the app.
+   */
+  router.post(`${PLUGIN_INSTALL_PREFIX}/error-context`, (req, res) => {
+    if (!requireAppSuperadmin(req, res)) return;
+    const body = errorContextInput.safeParse(req.body ?? {});
+    if (!body.success) return void res.status(400).json({ error: 'invalid-body', message: 'expected `{ surface, code, message, operation, inputs }`' });
+    try {
+      const packet = buildErrorContext(body.data, { home: TIMON_HOME });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ packet, prompt: errorContextPrompt(packet) });
+    } catch (err) { sendError(res, err, 'error-context'); }
   });
 
   router.delete(`${PLUGIN_INSTALL_PREFIX}/staged/:token`, (req, res) => {

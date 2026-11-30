@@ -44,6 +44,434 @@ ask for it. Electron builds are made far more often than that — one is
 regularly produced just to check that everything holds — and those carry no
 bump. Until a release is called, everything accumulates in `changes/`.
 
+## [0.1.12] — 2026-11-28
+
+### Highlights
+- **Computer use:** let an agent control the desktop applications you allow. It reads windows through accessibility first, can work in the background, and you can watch its pointer glide to each click and stop it at any moment.
+- **The built-in browser now works on a Linux server with no screen**, with nothing more to install.
+- **New built-in providers:** GLM (Z.ai) and Qwen Code. Codex now signs in from its page in the app, without a terminal.
+- **Pull requests, inside Timon:** labels, force-pushes, reactions and review comments in the pull request window, and a notification card as soon as your agents open one.
+
+### Added
+- An agent's extra folders can also be listed and changed with `timon agent extra-dirs` and the `agent_extra_dirs` agent tool, under the same rules as the Workspace tab.
+- `timon job branch` gives a sequential job its branch and a working folder on it in any project, and the planner names it for a project that merges locally; `timon pr branch` still works.
+- Codex can be signed in from its page in the app, through the browser with a one-time code, without opening a terminal; a computer already signed in from a terminal keeps using that session.
+- Each agent's page now shows an Action journal for Computer use: its last actions with time and result, and a Refresh button. Typed text is never recorded.
+- An agent can now be allowed to control your computer: switch on Computer use in its Permissions settings (off by default) and a setup card checks what your system needs, then the agent sees your screen and drives the mouse and keyboard on macOS, Windows and Linux (X11), until you stop it with the banner's Stop button or Control+Option+Command+Esc (Ctrl+Alt+Shift+Esc on Windows and Linux). It can only click and type in the applications you list under Allowed applications (an empty list allows nothing), and it can list the open windows and bring one to the front. It reads windows through the system's accessibility first (macOS, Windows UI Automation, Linux AT-SPI) and presses buttons or fills fields by element, without moving your pointer; screenshots and clicks by position remain the fallback. An agent can also ask you to allow an application, and you validate it with one click on a card in the conversation, without opening the settings; only you can press Allow. Each allowed application has its own Foreground or Background mode (the agent's setting is the default for new ones): in the background it works through accessibility only, without screenshots, mouse, keyboard or focus, so you can keep using your computer while it works, and games or canvas applications, which have no accessibility tree, stay in the foreground. When you add an open application, Timon reads its accessibility tree and tells you whether the background is possible.
+- Computer use can now allow every application at once: turn on All applications in the agent's Permissions, pick the mode of the applications you did not list, and edit the excluded applications, which are always refused (password managers, terminals and Timon itself by default); only you can turn it on, never an agent.
+- With Computer use, the mouse pointer now glides to each click instead of jumping, and Timon draws the agent's pointer over the screen with its name, its path, a ring on each click and a frame on the element it touches in the background.
+- Computer use: an agent can capture a single window instead of the whole screen, which keeps text readable on a wide screen, and its next clicks land in that window's pixels.
+- A project can be given extra folders that every agent of the project reaches, from its settings or with **Allow for the project** on the chat card of a refused folder; allowing a folder for a Kanban task the fence stopped puts the task back in the queue.
+- GitHub issues: a declined, duplicate or needs-info idea prepares an answer and the issue's closing for you to publish, a contributor's merged pull request closes the imported idea, and the Issues tab gains "Import and plan", a per-project switch and a review of hidden issues.
+- GLM (Z.ai) is a new built-in provider: save a `ZAI_API_KEY` in the Secret Vault and run agents on GLM-5.4, GLM-5.3 or GLM-5.3-Flash through Claude Code, with your GLM Coding Plan or your Z.ai API key.
+- The built-in browser now works on a Linux server with no screen, with nothing more to install: agents browse there and you follow them from the interface on your computer. When it does not answer, `timon doctor --browser` says why and gives the command that repairs it.
+- When a job's pull request opens, a card in the notifications gives its link and the conversation that planned the job is told, unless the job's own final task opened it.
+- A new Mistral Vibe page in the documentation explains how to install it from the provider catalog, sign it in with its own setup, and which Mistral sign-ins are a subscription or billed by the token.
+- For plugin authors: `onAccountChange` from `@timon/ui` tells a plugin's interface that another account signed in on the page, so it can drop what it read for the previous one (plugin API 20).
+- For plugin authors: a plugin can redraw an agent's extra folders, on the agent's page and in a project's settings at once, through the `agent.folders` slot and `useAgentFolders()` (plugin API 20).
+- For plugin authors: `ctx.caller()` tells a plugin route whether a person signed in at a screen, an agent's mission or a service such as the CLI made the request, so a plugin can keep a gesture for a person (plugin API 20).
+- For plugin authors: a plugin that redraws the chat card of a refused folder can now offer **Allow for the project** too, with `allowProject` from `useFenceGrant()` (plugin API 20).
+- Plugins can show images from any public site, such as the images and sender avatars of a mail, without you opening each site in `pluginPolicy.http`: they declare the `http:public-images` permission (plugin API 20), Timon fetches only verified images and never from your local network, and `pluginPolicy.publicImages` turns it off for every plugin or for one.
+- For plugin authors: a plugin can redraw a pull request's detail window, opened from the Pull requests widget, through the `kanban.pull.dialog` slot and `usePullRequestDialog()` (plugin API 20).
+- The pull request window now shows the labels added or removed and the force-pushes among the comments, the reactions under each text, and up to 300 review threads with up to 100 replies each.
+- Qwen Code is a new built-in provider: install it from its card, sign in with `/auth` inside `qwen`, and run agents on the Qwen OAuth or Coding Plan account it holds, with Timon's Allow / Deny cards and tools.
+- A running task's detail now shows the same "waiting for a permission" line as its Kanban card, and both change as soon as the request is raised, answered or refused, instead of a few seconds later.
+- A running task whose agent waits on a permission or a question now says so on its Kanban card, with the tool, how long it has waited and when it is refused automatically; `timon task get`, `timon status`, `kanban_get` and `mission_status` report the same.
+
+### Fixed
+- An agent from the ACP catalogue whose install could not be saved on disk no longer stays usable until the next restart and then disappears: the install fails cleanly and the previous version stays in use.
+- Saving an agent whose `Bash` pre-allow Claude Code ignores now shows the warning on the Permissions tab of the agent editor, and the warning also covers an agent that sets no permission mode, which Claude Code can start in auto mode from its own settings.
+- When an agent shows a file with `chat_show_media` or `ui_render` and the file sits in a hidden folder or outside its working folder, the agent is now told so instead of receiving a bare "not found", so it no longer reports the tool as broken.
+- On Windows, the built-in browser no longer stays unavailable for a whole session when the antivirus scans the app as it starts.
+- When installing or updating an agent from the provider catalog is refused, the message now says why, and the Timon log records it.
+- Chat: a tool the previous turn left unfinished now shows as interrupted, instead of still running with its old duration while the next turn is prepared.
+- On macOS with mission isolation turned off, the usage gauge of a Claude subscription account shows its figures after a mission instead of staying on "This sign-in is still in the macOS keychain".
+- Compacting a long Codex conversation on the same model now uses Codex's native in-place compaction (`thread/compact/start`) instead of summarizing the full transcript. Cross-model and cross-provider compaction now splits oversized transcripts into bounded sections summarized in parallel so long conversations no longer fail input-size limits or time out.
+- Codex installed with npm no longer needs Node.js: Timon starts the native Codex program its npm package ships, so missions, sign-in, the version check and `timon doctor` work on a machine with no trusted Node.js.
+- Codex (or another CLI) installed with npm now starts when Node.js was installed with fnm, mise or asdf, or is not installed at all, instead of failing with `env: node: No such file or directory`; a Node.js in a folder other accounts can write is never used, and with no other Node.js the mission stops on `no trusted Node.js to run codex` instead of using the first `node` on its PATH.
+- An agent running on GitHub Copilot now reaches its read and write extra folders, and its read-only ones in Plan mode.
+- The desktop app now runs on a supported Electron release (Electron 45, Chromium 156), with more than a year of Chromium security fixes, including for the built-in browser.
+- Desktop app: a right click in a text field now opens Cut, Copy, Paste and Select All (Paste and Select All only in a password field), with spelling suggestions where the system offers them.
+- Timon no longer fills the disk on its own: tasks wait with an alert when free space runs low instead of crashing the daemon, finished worktrees whose work is already in the remote's main branch and their `.next` build caches are removed, and each agent's event archive is capped.
+- `timon doctor --browser` now says when the browser host of a server crashes at every start, with its exit status and the command that shows its log, instead of saying it is starting.
+- `timon doctor` no longer reports `node not found` as blocking on a machine where Timon was installed from its package: the Node the package ships is enough.
+- `timon doctor` and the daemon log now show the profile of your operating system (`macos` or `windows`) instead of `linux-desktop` when the configuration file names none, and no longer list Traefik on macOS, on Windows or without Docker.
+- When the desktop app runs its own built-in daemon, Timon now asks you to quit and reopen the app to restart it, instead of suggesting a `systemctl`, `launchctl` or `schtasks` command that restarts another service.
+- Checking a provider's program version and creating a task's worktree no longer leave background processes running when the program started one that detached itself, and such a call no longer runs past its time limit while cleaning up.
+- On Linux, a mission whose Timon home sits inside a crowded temporary folder (`/tmp` with tens of thousands of entries) is no longer refused with "the fence needs more than 50000 rules".
+- The chat now says when the fence refused a path to a command in the middle of a turn that went on, and when a tool stopped on "Operation not permitted" without naming a path; `timon doctor` checks the command line each active backend would really get against the fence.
+- The count on a Pull requests or Issues tab of the Git stack left behind another tab is now read again every minute or so, instead of only when the tab comes forward.
+- The Pull requests and Jobs tabs of the Git stack now say that a project merges its jobs locally to every account that sees the project, not only to accounts allowed to manage projects.
+- After another account signs in on the same page, the Issues widget of the Git stack no longer shows the previous account's issues, and the LLM quota monitor no longer shows the previous account's quotas.
+- MCP servers you add over HTTP now reach opencode agents.
+- On a server, the install script now keeps Timon running after the SSH session ends, and an account without sudo is told to run it as root before anything is downloaded.
+- A job's preview left open now follows its pull request as it opens, merges or gets new check results, and the idea tags on the Kanban's task cards change as soon as the job lands.
+- In the Jobs tab, the last merge of a job kept on its branch updates within a minute, instead of waiting for the next change of a pull request.
+- A Kanban card now shows the agent and the model that really run the task when the project's roles hand it to another agent than the one it was assigned to, instead of the assigned agent's model; the task form says who will run it, and creating such a task answers with a warning naming that agent.
+- An agent listing Kanban tasks now gets a short list of its own project instead of every task of every project with their full texts, which some backends refused as too large; it can still ask for another project, a status or a higher limit.
+- The Linux `.deb` package now starts on Ubuntu 23.10 and later (24.04 included) without any manual setting: it installs an AppArmor profile that lets Timon's sandbox work. When the sandbox is still unusable, the built-in browser of a server stops with the cause and its repair instead of restarting in a loop.
+- The Linux `.deb` package now installs every library it needs on a server with no desktop: the built-in browser no longer restarts in a loop on a bare Ubuntu Server for lack of the sound library.
+- **TIM-0162** — On Linux, the built-in terminal starts again on Debian 13 and older systems. The diagnostic report now lists what `timon doctor` reports as blocking, a terminal that cannot start and unfenced missions, instead of "none detected".
+- macOS: the usage of a Claude subscription account, and of a Claude sign-in made in Timon, is shown in the LLM quotas widget and under the chat composer once a mission has run on it.
+- On macOS, Timon's icon in the Dock, classic or dark, is now the same size as the other apps instead of standing larger.
+- **TIM-0163** — On macOS, Mistral Vibe and other agents of the catalog whose archive holds internal links now install instead of being refused as a dangerous archive.
+- Connecting an MCP server that signs in with OAuth now completes even if Timon restarted between **Connect** and the publisher's authorization page.
+- A path under your user folder in an MCP server's variable now follows a `timon export` restored on another machine or under another user folder, like the server's command and arguments.
+- The notice saying an MCP server was left out of a mission now shows in the interface's language.
+- An MCP server saved while the system keyring was still locked gets its keys moved into the secrets vault as soon as the keyring opens, instead of staying unavailable to agents until Timon restarts.
+- In every "…" and right-click menu, hovering an entry that removes something (**Remove**, **Delete**, **Delete team**, **Empty the grid**…) now shows it on a faint red highlight instead of red text on the accent colour, which was unreadable in light and dark.
+- A new installation no longer shows a `timon` project with no folder in the Projects list and the Agents chart.
+- Timon stays responsive during the nightly backup and can finish recording a verified backup after a restart without exporting it again.
+- The nightly backup routine is now named “Nightly backup” instead of a French name, on existing installations too unless you renamed it.
+- A message sent to a Pi agent that is still finishing a run is now queued and answered, instead of ending the turn with "Agent is already processing" and being lost.
+- A provider's pinned path now names the CLI it expects (Ollama Cloud asks for the Codex CLI) and refuses a file that is another program, such as `ollama`, instead of saving it and failing every mission; `timon doctor` marks such a path as failed.
+- A plugin installed from a local folder now runs all of its files in the new version after an update, instead of mixing old and new files until Timon restarts.
+- **TIM-0168** — Skills of a Claude Code plugin that files them by category, such as mattpocock-skills, now appear on the Skills page, in `/` commands and in the import, and `/handoff` reaches `mattpocock-skills:handoff` when no other plugin has a skill of that name.
+- Installing a newer `.tgz` of a plugin you already have now updates it and keeps the hosts you ticked on the install sheet, instead of failing with "no new package detected"; picking the very version already installed says so.
+- Switching off the Layout module on the Plugins page no longer leaves the app on a blank page reading "No layout mounted": its switch is locked like the theme's, and an installation already stuck that way shows its interface again after the update.
+- In Settings › AI models › Providers, a provider that runs on an API key (Z.ai, Kimi, Ollama Cloud, an endpoint you added) no longer shows "Account connected" when its key is missing just because Claude Code or Codex is signed in on this computer.
+- Signing in to a provider whose command-line tool runs on Node now uses the same Node as its missions, instead of whichever `node` comes first on the machine.
+- A row of the Pull requests widget is now a single button for screen readers and the keyboard, its "to approve" chip reachable on its own instead of nested inside it.
+- The pull request window no longer reads GitHub when `gh` signs in as another account than the project's: it says the account differs and shows nothing.
+- **TIM-0167** — Replying in a conversation Timon had just closed for inactivity continues that same conversation instead of opening a second one on the same session, which used to split the agent's replies and Kanban updates between the two.
+- Merger, researcher and librarian agents shown as a mascot now get a look that matches their job instead of the plain default head.
+- The Tasks widget, the series graph and the tasks linked to a TO DO idea now name the agent and the model that really run each task, as its Kanban card does, instead of the agent the task was assigned to.
+- **TIM-0165** — A connector sign-in that fails, expires or is opened twice now shows the reason on a Timon page with a link back to the app, instead of a page that cannot be reached.
+- On Linux, a Node.js installed by fnm, mise, asdf or Volta is no longer skipped when its folders are writable by your own private group, as a `002` umask leaves them on Ubuntu.
+- Windows: installing or updating an agent from the ACP catalogue no longer fails now and then with "EPERM: operation not permitted, rename".
+- Windows: an update now lets the background service stop on its own before the installer replaces its files, instead of ending it by force; the installer only ends it if it has not stopped after a few seconds.
+- Creating or renaming a pole no longer pulls another pole's projects into it: a name that would designate an existing pole is refused, with the reason.
+- Renaming a workspace a second time no longer creates an extra workspace under its previous name that takes some of its projects away.
+- **TIM-0164** — A Kanban task on a large repository is no longer blocked after 30 seconds while git is still checking out its worktree: Timon waits as long as git reports progress, and a checkout that stalls is stopped and cleaned up instead of being left half-made.
+- A finished task's worktree is no longer removed while it holds uncommitted changes, untracked files or a commit that was never merged, and `timon worktree dispose` refuses a task that is not done.
+
+### Changed
+- When Timon runs on macOS as a service that keeps running after you log out, Claude's page and Claude's row in setup offer **Create a token** instead of **Sign in**, since no sign-in can be read there.
+- The background service of the desktop app, its web app and the `timon` command now run on the Node.js 24 the app ships, so plugins that require Node.js 24 install and run.
+- Resolving a contributor's conflict refuses at once a repository or fork GitHub reports larger than 512 MB, instead of downloading it first, and reads both sizes again when the resolution is published.
+- Publishing a comment, a branch update or a conflict resolution on GitHub now takes the new "Publish proposed writes on GitHub" right in Administration › Roles; an account with "Create, update and delete projects" alone can still prepare and discard them, and sees a greyed Publish button that names the missing right. A paired device cannot publish, even for an administrator's account.
+- Asking Timon to address the review comments of a job's pull request now also passes the text the reviewers wrote in their reviews, not only the unresolved line comments.
+- In the Jobs tab, the button of a job kept on its branch in a pull request project opens the pull request after a confirmation, under a title made from the branch, and a job whose pull request was closed offers to open a new one.
+- Landing a kept job whose pull request was closed without being merged now opens a new pull request, from the Jobs tab, `timon pr land` or the `pr_land` tool, instead of being refused.
+- On macOS, the desktop app now requires macOS 13.5 Ventura or later: the installer refuses macOS 13.4 or older.
+- A key passed to an MCP server on its command line, such as `--api-key …` or `--header "Authorization: Bearer …"`, is now kept in the secrets vault, shows as `***`, and is never written into the agent's configuration.
+- The environment variables of a local MCP server are no longer written into the agent's configuration: Timon keeps them in its secrets vault, starts the server itself and relays the agent's calls to it.
+- **TIM-0161** — `GET /api/missions` no longer stops at 1000 missions in silence: an out-of-range `limit` is refused, each page says whether more follow and gives the cursor to read them, and `task_id` keeps the missions of one task.
+- With several accounts, only a superadmin signed in to the app can set or remove the path of a provider's program; Timon also refuses a program that does not answer its version check properly, and the diagnostic no longer holds Timon while a pinned program is checked.
+- For plugin authors: a mascot pack that draws its own head now declares `apiVersion: 19`, like its template, so Timon 0.1.9 refuses it with "needs a newer Timon" instead of installing it and showing its own mascot; the plugin documentation now gives API 19 for the other capabilities that arrived in 0.1.10 (`reportsTo` on `ctx.agents`, several statuses in `ctx.kanban.list`, a `get` result written back with `ctx.mcpServers.put`).
+- Plugins run on Timon's own React 19: a plugin that bundles its own React or uses an API React 19 removed stops working, and the shared `react` module now also exports `use`, `useActionState`, `useOptimistic`, `useTransition`, `forwardRef`, `Children` and the other React 19 APIs by name (plugin API 20).
+- For plugin authors: a provider plugin's manifest may now list up to 16 sign-in folders in `provider.credentialDirs` instead of 4, so a plugin that runs several agents can declare each one's folders; more than 4 needs plugin API 20, and every folder is still checked and shown on the install sheet.
+- The AI tool cards of the "cannot start" screen no longer show where each tool is installed in permanence: **Show where it is installed** in the card's **…** menu reveals it, and the desktop app card's install item now reads **Install the standalone CLI**.
+- When no AI tool answers, the troubleshooting cards (including **Desktop app — sign in**) sign Claude in from a dialog in the app, like setup, with one button per card: the terminal command now waits in the card's **…** menu.
+
+### Known issues
+- A Kanban task that depends on a `code` task which never gets a merge (no changes to review, or no reviewer) waits indefinitely; remove that dependency to release it.
+- An agent's island card applied to a page other than the one on screen removes the tabs it replaces, but a replaced terminal keeps running: end it from the Terminal page.
+- Chat: pressing Escape to close a dialog while dictating also cancels the dictation and puts the message back as it was before you clicked the mic.
+- Linux: a Hermes agent stops with "Gateway could not start" in a fenced mission; an exception that allows Unix sockets for its agent lets it answer, but then opens every Unix socket of your session to that mission.
+- MCP servers you add over HTTP are not passed to Hermes and Antigravity agents; Timon's own tools and stdio servers are.
+- If your organisation disables third-party MCP servers in Copilot, agents on Copilot cannot use Timon's tools and fall back to the `timon` command.
+- macOS: while Timon runs with no session open, Git over HTTPS and `gh` fail in missions; Git over SSH works.
+- Onboarding form details are still in English outside English, French and Simplified Chinese; the step titles are translated.
+- opencode and Hermes have not yet been tried on a tester's own account, so a first mission (Hermes especially) may still fail.
+- opencode decides its own tool permissions: Timon shows no Allow/Deny card for it and cannot restrict what it does. The agent editor says so.
+- Opening the model list of opencode or Hermes leaves one empty session per agent in that agent's own history.
+- Pi has not been tried with a tester's own model provider yet, so a first mission may fail.
+- **Sign in with Chrome** copies cookies only: a site that keeps its sign-in in the page's own storage (many apps built on Firebase) is not signed in by it.
+- **Sign in with Chrome** copies the sign-in into the built-in browser; whether Google keeps it valid there over time has not been verified, and a password or 2FA step has not been tried. Run it again if the session is lost.
+- **TIM-0034** — The installers are not code-signed: Windows SmartScreen or Smart App Control and macOS Gatekeeper warn about them or block them. On Windows, choose **More info → Run anyway** (turn Smart App Control off in Windows Security if it blocks); on macOS, allow the app in **System Settings → Privacy & Security**.
+- Windows: a CLI installed with pnpm or yarn can keep running after Timon stops or crashes; end it from Task Manager, or install it with npm.
+- Windows: a Codex agent in auto or acceptEdits mode cannot `git commit` (Codex keeps `.git` read-only); give its code and merge tasks the bypassPermissions mode, or run them on another backend.
+- Windows: where your organisation blocks Windows PowerShell, the installer cannot update or reinstall Timon and stops on "The check that Timon is stopped in the background did not run"; it stops a new installation the same way when an earlier Timon left its background service on the computer.
+- Windows: installing a new version of the app closes the built-in terminal's shells.
+- Windows, and Linux without Landlock: missions are not fenced and can read Timon's private files; on an installation with several accounts, set the mission isolation to Required, or give the Spawn missions permission only to people you trust with the whole installation.
+- Windows: on a work or school account of a PC joined to Microsoft Entra ID, Windows may refuse to run Timon's background task; Timon then runs only while its window is open.
+- With Pi as the only backend, conversations keep their default title.
+
+## [0.1.11] — 2026-11-24
+
+### Highlights
+- **Windows:** installing an update now asks for permission while Timon is still open, so it no longer closes and then seems to do nothing; saying No keeps Timon open.
+
+### Fixed
+- Windows: installing an update from the app now asks for permission in front of Timon before it closes, so the update no longer closes Timon and then seems to do nothing; refusing keeps Timon open.
+
+### Known issues
+- A Kanban task that depends on a `code` task which never gets a merge (no changes to review, or no reviewer) waits indefinitely; remove that dependency to release it.
+- An agent's island card applied to a page other than the one on screen removes the tabs it replaces, but a replaced terminal keeps running: end it from the Terminal page.
+- Chat: pressing Escape to close a dialog while dictating also cancels the dictation and puts the message back as it was before you clicked the mic.
+- Chat: while a turn is being prepared, a tool the previous turn left unfinished can show as still running, with its old duration, until the new turn starts.
+- The desktop app still embeds Electron 33, which no longer receives security updates; the move to a supported Electron release is planned for the next version.
+- Linux: a Hermes agent stops with "Gateway could not start" in a fenced mission; an exception that allows Unix sockets for its agent lets it answer, but then opens every Unix socket of your session to that mission.
+- If your organisation disables third-party MCP servers in Copilot, agents on Copilot cannot use Timon's tools and fall back to the `timon` command.
+- macOS: the usage of a Claude subscription account is not shown in the LLM quotas widget nor under the chat composer; Codex accounts are.
+- macOS: while Timon runs with no session open, Git over HTTPS and `gh` fail in missions; Git over SSH works.
+- MCP servers you add over HTTP are not passed to opencode and Hermes agents; Timon's own tools and stdio servers are.
+- Onboarding form details are still in English outside English, French and Simplified Chinese; the step titles are translated.
+- opencode and Hermes have not yet been tried on a tester's own account, so a first mission (Hermes especially) may still fail.
+- opencode decides its own tool permissions: Timon shows no Allow/Deny card for it and cannot restrict what it does. The agent editor says so.
+- Opening the model list of opencode or Hermes leaves one empty session per agent in that agent's own history.
+- Pi has not been tried with a tester's own model provider yet, so a first mission may fail.
+- **Sign in with Chrome** copies cookies only: a site that keeps its sign-in in the page's own storage (many apps built on Firebase) is not signed in by it.
+- **Sign in with Chrome** copies the sign-in into the built-in browser; whether Google keeps it valid there over time has not been verified, and a password or 2FA step has not been tried. Run it again if the session is lost.
+- **TIM-0034** — The installers are not code-signed: Windows SmartScreen or Smart App Control and macOS Gatekeeper warn about them or block them. On Windows, choose **More info → Run anyway** (turn Smart App Control off in Windows Security if it blocks); on macOS, allow the app in **System Settings → Privacy & Security**.
+- Windows: a CLI installed with pnpm or yarn can keep running after Timon stops or crashes; end it from Task Manager, or install it with npm.
+- Windows: a Codex agent in auto or acceptEdits mode cannot `git commit` (Codex keeps `.git` read-only); give its code and merge tasks the bypassPermissions mode, or run them on another backend.
+- Windows: installing a new version of the app closes the built-in terminal's shells.
+- Windows, and Linux without Landlock: missions are not fenced and can read Timon's private files; on an installation with several accounts, set the mission isolation to Required, or give the Spawn missions permission only to people you trust with the whole installation.
+- Windows: on a work or school account of a PC joined to Microsoft Entra ID, Windows may refuse to run Timon's background task; Timon then runs only while its window is open.
+- With Pi as the only backend, conversations keep their default title.
+
+## [0.1.10] — 2026-11-24
+
+### Highlights
+- When the mission fence blocks an agent, the chat names the folder and offers **Allow for this agent**, which opens it and restarts the mission; an agent can also be given extra folders, read-only or writable, from its page.
+- The Git stack gains Pull requests and Issues tabs: open a pull request in a window as GitHub shows it, update or resolve a contributor's branch, and import labelled issues as TO DO ideas.
+- Kanban jobs can land through a GitHub pull request: one branch per job, a Jobs widget that follows its checks, and one-click **Fix the checks** or **Resolve the conflict**.
+- Claude signs in from the app with no terminal, and Claude's page creates a long-lived token so missions never have to renew the sign-in.
+- The built-in terminal keeps its shells when Timon's service restarts or updates.
+
+### Added
+- Agents installed from the ACP registry now show their own logo in the provider list and the model picker, readable in the light and the dark theme.
+- An agent can be given extra folders outside its working folder, read-only or read-write, from the Workspace tab of its page; a project's settings list those of all its agents, and Timon's own folder and folders of credentials are refused.
+- Claude signs in from the app, with no terminal: **Sign in** on the setup screen or on Claude's page in Settings › AI models › Providers opens the sign-in page and takes back its code, and that page creates a long-lived token the same way.
+- From a pull request's menu, a contributor's branch that is behind or in conflict can be updated on GitHub, its author asked to resolve the conflict, or, if you allow it in the project's window, its conflict resolved in Timon file by file without its code ever running on your machine; every one of these waits in **Publish on GitHub** until you publish it, and a branch its author does not let you change says so on its row.
+- When the mission fence refuses a folder an agent may be given, the chat now offers it in a card: **Allow for this agent** adds it to the agent's extra folders and starts the mission again with it open, **Refuse** closes the card.
+- When the mission fence keeps a mission from a file its command-line tool needs, the chat, the Kanban task and `timon doctor` now name the fence, the path and the setting to change, instead of a bare "Operation not permitted", and a mission that would fail this way is not started.
+- A built-in GitHub issues plugin lists the open issues of a project's repository that carry its label (`accepted` by default) and imports the one you pick as a TO DO idea, once, with the issue's text kept as outside data.
+- The Git stack gains an Issues tab: the project's labelled GitHub issues, each imported as a TO DO idea on a click, with its text shown as outside data before you import it, "+" to import one by its number, and the label set per project under Integrations in the project's window.
+- The desktop app can make its text and controls larger or smaller in every window at once, from Settings › Interface › Appearance › Interface size, with Ctrl and +, − or 0 (Cmd and +, − or 0 on macOS), or, on Windows and Linux, with Ctrl and the mouse wheel.
+- A job's window now lists its links (the TO DO ideas it carries, their GitHub issues, the mission that pilots it, its branch and target), the menus of the Jobs and Pull requests widgets lead back to the idea and the mission, and a TO DO idea shows its GitHub issue number and an "external" mark when a connector wrote it.
+- A Kanban job can start from a branch the repository already has and stay on its branch instead of being merged, and a project that merges locally can run a job on a branch of its own, merged into `main` by a final task (`timon task create --landing local`). A branch kept this way shows in the **Jobs** widget and lands later from its row (**Merge into main**, after a confirmation with its commit count) or with `timon pr land`: merged into the local target, or its pull request opened.
+- A job whose pull request has a failing check, a conflict or review comments offers **Fix the checks**, **Resolve the conflict** or **Address the comments**: one click hands it back to the job's agent, Timon pushes the result to the pull request, and the job's window counts the repairs, three at most.
+- In a project set to land through pull requests, the Kanban planner now gives every task of a job one integration branch cut from the remote, and ends the job on a task that opens its pull request.
+- In every project, the Kanban planner shows the job's branch under Advanced: a new one, renamed before launch with an immediate check of the name, or one the repository already has, picked from its branches; and where it ends: merged into the target (through the pull request in a pull request project) or kept on the branch.
+- When a Kanban job's pull request is merged, or closed without a merge, a notification says so and the conversation that planned the job gets one message about it.
+- A Jobs widget lists the Kanban jobs that land through a pull request, grouped by what they wait for (needs action, in review, in progress, landed this week), with each pull request's checks and conflicts, and previews a job's commits, diff and pre-checks before anything is pushed.
+- On macOS, Settings › Interface › Appearance › Dock icon chooses between the classic icon and a black-and-white one for Timon in the Dock.
+- **Plugins**: a mascot pack can draw its own heads: an agent that wears one is drawn by the pack, every other agent stays Timon's mascot, several packs can be installed side by side, and a head that fails or whose pack is removed gives way to Timon's (template `examples/plugin-mascot-head`).
+- Plugins can read the issues, pull requests and checks of a project's GitHub repository and propose a comment, which you read and publish or discard in **Publish on GitHub**; they never get the project's account (plugin API 19, permissions `forge:read` and `forge:propose`).
+- A plugin can now list Kanban tasks of several statuses in one call, for example `ctx.kanban.list({ status: ['PENDING', 'BLOCKED'] })`.
+- Plugins can replace a job's window and the "Publish on GitHub" window through the `kanban.job.dialog` and `forge.publish.dialog` slots; publishing still takes your click and goes through your own session.
+- Plugins can now read and set which agent one of their agents reports to, for example to attach a project's agents to its orchestrator.
+- A plugin's widget stacked with others can give its tab a short name, a count and a dot while something waits for the user, and move its header actions to the widget's menu, as Timon's own Git stack tabs do.
+- A project's window has a Pull requests row, under Integrations, that turns on landing its Kanban jobs through a GitHub pull request (remote, target branch, account, gh folder, branch prefix), checks which account gh signs in as, and goes back to the local merge.
+- A project's settings open from a chat, through the project's name above the message box, and the Git stack's Pull requests and Jobs tabs offer to set up pull requests while the project merges its jobs locally.
+- A comment Timon would post on GitHub now waits in a "Publish on GitHub" window that shows the exact text, where it goes and the account it would be posted as, and posts nothing until you click Publish; rows of the Jobs and Pull requests widgets and TO DO ideas say "to approve" when one waits, with a dot on the PR or Jobs tab, its notification opens it, and a pull request's menu lets you propose a comment of your own.
+- A click on a row of the Pull requests widget opens the pull request in a window of the app, read only, with its conversation, commits, checks and files, as GitHub shows them, and beside them a card that says where it stands with the gestures its state calls for, always in view.
+- A job's pull request now ends with `Fixes` (or `Refs`, when other jobs carry the same idea) for each GitHub issue of its ideas, and once it is merged Timon prepares a resolution comment for each fixed issue, which you publish from the Publish on GitHub window.
+- A Pull requests widget lists the pull requests open on a project's repository and, for each one, its **Review brief** button shows its diff and a brief to paste into a review mission, without ever running its code on your machine; nothing is started.
+- A routine can give MCP servers, skills and pre-allowed tools to every task it opens, so an agent outside any project role keeps its tools at each run instead of needing each task edited by hand.
+- In a project set to land through pull requests, a job the Kanban planner runs sequentially now also works on its own integration branch and ends on a task that opens its pull request, instead of merging locally.
+- Ctrl+, (Cmd+, on macOS) opens Settings from any page, in the browser and in the desktop app.
+- A TO DO idea whose job lands through a pull request shows its state beside its progress (not created, open, merged, closed); a click on it opens the job's preview, and the TO DO widgets can filter on an open or a missing pull request.
+
+### Fixed
+- Codex agents running on a third-party provider, such as Ollama Cloud, no longer show an "unrecognized configuration setting" error above every answer.
+- **TIM-0159** — When missions are fenced (Linux with Landlock, macOS), a mission running on a provider you added yourself (or one from a provider pack) no longer fails with a permission error on its system prompt.
+- **TIM-0159** — Kimi and custom backends on the Claude dialect no longer fail with a permission error under mission isolation.
+- When missions are fenced (Linux with Landlock, macOS), the agent can read the first file you attach to a conversation without the mission being restarted.
+- **TIM-0162** — On Linux, missions are fenced again on processors without AVX2, and a fence launcher that cannot run on the processor now says so instead of reporting an altered package.
+- **TIM-0159** — The Hermes card's **Sign in** now copies `hermes setup` instead of `hermes-acp`, and a mission waiting for a Hermes sign-in names `hermes setup`, or `hermes portal` for Nous, instead of `hermes --setup`, which Hermes refuses.
+- On macOS, a Claude subscription account added in Timon no longer stops working a few hours after it was signed in, with a "can't save to the Keychain" error, when missions are isolated.
+- In a fenced mission, opencode can install a provider it has not used yet and refresh its models list: it keeps its cache and state in Timon's data folder instead of your read-only home folder.
+- A backend that reports its exhausted quota as the plain answer of a turn, without failing it (Antigravity's "Individual quota reached… Resets in 29m"), is now recognised as out of quota: the task waits for the announced reopening or leaves on its fallback backend, instead of stalling and closing with no work done.
+- On a Linux install from a package, the restart command Timon suggests now names the app's own service instead of `timon-orchestrator`, and the restart from the setup wizard reaches that service.
+- A scheduled trigger that runs a workflow and was missed while the computer was off now runs once when Timon starts, instead of being skipped; a scheduled run that fails sends you a notification.
+- **TIM-0158** — At the end of setup, a background service that is slow to start on Windows no longer triggers "The Timon background service did not answer": the window waits for it, then hands over to it by itself once it is ready, with no need to quit and reopen Timon.
+- An agent that pre-allows every shell command (`Bash`) while it runs in auto mode, where Claude Code ignores that rule, now gets a warning when it is saved and a notification when one of its missions starts, or when its task runs on another agent, instead of permission cards that an unattended task loses after five minutes.
+- The built-in terminal's own settings (turning it on or off, its shell, closing a detached terminal) now appear in Settings › Interface › Terminal, where the "terminal unavailable" message sends you, instead of under Plugins.
+- Restarting or updating Timon's service no longer closes the shells open in its terminal: the window reconnects to them once the service is back, and a command typed before the restart runs to the end.
+- On Windows, an antivirus such as Avast or AVG no longer flags the Timon background task and moves it to quarantine; the first launch after the update rewrites the task once, with one permission prompt.
+- **TIM-0160** — On Windows, the one-line install now works from an administrator PowerShell as well as from a normal one: File Explorer opens the installer, as a double-click would, instead of it failing with code -1073741819.
+- On Windows, a console window no longer opens every few minutes when the Timon background task was changed in Task Scheduler: Timon repairs the task at launch with one permission prompt, and asks again only after the next update if you decline. On a work or school account where Windows does not keep the task running after sign-out, Timon now registers it for your session instead of falling back to the app window.
+- On Windows, finishing or removing a Kanban task's worktree no longer empties the `node_modules` folders of your project's main checkout.
+- A scheduled, webhook or event run of a workflow no longer also starts its Manual trigger, so a pause after the schedule is no longer skipped; a node wired from two triggers now runs from either one.
+
+### Changed
+- Antigravity is now off by default, because Google's terms forbid using it through an orchestrator and accounts have been suspended; you can switch it on from its provider page at your own risk, ideally only for chats you drive yourself.
+- The chat's Git card is now a Git stack of separate widgets, Branches, Graph, Publish, Pull requests and Jobs, each of which can be moved out of the stack or removed on its own; a Git card you had placed becomes the stack, at the same place and height. Its tabs fit a 300 px column, the Issues, PR and Jobs tabs carry their count, and Publish no longer runs past the card.
+- A plugin can now write back an MCP server it read with `ctx.mcpServers.get`: the fields Timon fills in itself are ignored instead of refused, and a misspelt field is still refused.
+- The Settings categories are grouped under Agents and This computer, and on a phone your account comes at the end of the page instead of staying under every tab.
+- The Chrome used to sign in is now set in Settings › Access & network › Browser and the dispatcher interval in Settings › Missions › Execution; System › Diagnostics, which keeps only the log and retention settings, is now called Logs & retention.
+- Settings › Memory opens on Injection, where memory is switched on or off, with the Obsidian vault as its last tab, and Settings › Instructions opens on your global instructions.
+- Settings rows are easier to read: on/off settings are switches, a setting shows its default only once you change it, and its key appears when you hover over its name instead of under every row.
+- Anonymous usage statistics now also say which setup screen people stop on, whether the confirmation code for the first account was sent (or why not), and how the account was made, all from fixed lists: never the address, the code or a key ([Privacy](https://docs.timon-ai.com/usage/privacy)).
+
+### Known issues
+- A Kanban task that depends on a `code` task which never gets a merge (no changes to review, or no reviewer) waits indefinitely; remove that dependency to release it.
+- An agent's island card applied to a page other than the one on screen removes the tabs it replaces, but a replaced terminal keeps running: end it from the Terminal page.
+- Chat: pressing Escape to close a dialog while dictating also cancels the dictation and puts the message back as it was before you clicked the mic.
+- Chat: while a turn is being prepared, a tool the previous turn left unfinished can show as still running, with its old duration, until the new turn starts.
+- The desktop app still embeds Electron 33, which no longer receives security updates; the move to a supported Electron release is planned for the next version.
+- Linux: a Hermes agent stops with "Gateway could not start" in a fenced mission; an exception that allows Unix sockets for its agent lets it answer, but then opens every Unix socket of your session to that mission.
+- If your organisation disables third-party MCP servers in Copilot, agents on Copilot cannot use Timon's tools and fall back to the `timon` command.
+- macOS: the usage of a Claude subscription account is not shown in the LLM quotas widget nor under the chat composer; Codex accounts are.
+- macOS: while Timon runs with no session open, Git over HTTPS and `gh` fail in missions; Git over SSH works.
+- MCP servers you add over HTTP are not passed to opencode and Hermes agents; Timon's own tools and stdio servers are.
+- Onboarding form details are still in English outside English, French and Simplified Chinese; the step titles are translated.
+- opencode and Hermes have not yet been tried on a tester's own account, so a first mission (Hermes especially) may still fail.
+- opencode decides its own tool permissions: Timon shows no Allow/Deny card for it and cannot restrict what it does. The agent editor says so.
+- Opening the model list of opencode or Hermes leaves one empty session per agent in that agent's own history.
+- Pi has not been tried with a tester's own model provider yet, so a first mission may fail.
+- **Sign in with Chrome** copies cookies only: a site that keeps its sign-in in the page's own storage (many apps built on Firebase) is not signed in by it.
+- **Sign in with Chrome** copies the sign-in into the built-in browser; whether Google keeps it valid there over time has not been verified, and a password or 2FA step has not been tried. Run it again if the session is lost.
+- **TIM-0034** — The installers are not code-signed: Windows SmartScreen or Smart App Control and macOS Gatekeeper warn about them or block them. On Windows, choose **More info → Run anyway** (turn Smart App Control off in Windows Security if it blocks); on macOS, allow the app in **System Settings → Privacy & Security**.
+- Windows: a CLI installed with pnpm or yarn can keep running after Timon stops or crashes; end it from Task Manager, or install it with npm.
+- Windows: a Codex agent in auto or acceptEdits mode cannot `git commit` (Codex keeps `.git` read-only); give its code and merge tasks the bypassPermissions mode, or run them on another backend.
+- Windows: installing a new version of the app closes the built-in terminal's shells.
+- Windows, and Linux without Landlock: missions are not fenced and can read Timon's private files; on an installation with several accounts, set the mission isolation to Required, or give the Spawn missions permission only to people you trust with the whole installation.
+- Windows: on a work or school account of a PC joined to Microsoft Entra ID, Windows may refuse to run Timon's background task; Timon then runs only while its window is open.
+- With Pi as the only backend, conversations keep their default title.
+
+## [0.1.9] — 2026-11-18
+
+### Highlights
+- A new version now shows as a card at the bottom left, and Update installs it without leaving Timon.
+- Without a licence Timon is simply Free, and a briefly unreachable licensing service no longer shows anything.
+- Errors and Timon's own messages now read in your language.
+- New Settings › System › Privacy: mission history is cleaned after 180 days, and usage statistics turn off in one click.
+- Windows: many fixes to updates, the background service, worktrees and exports.
+
+### Added
+- On Linux, when you refuse the approval screen of an AppImage the app updated itself, **Go back to x.y.z** puts the previous version back and opens it.
+- A task created from the board or by a raw API call can be attached to an orchestrator's series with `timon task attach` (or the `kanban_attach_series` agent tool), with its reviews, merge and documentation tasks, so their returns reach that orchestrator.
+- A browser recording now shows a manual step when you act inside an embedded frame (a payment form, a captcha, a sign-in widget), and the learned skill pauses there and asks you to do that part yourself.
+- `timon agent import` can keep on the routines that run at the source, with `--keep-routines` for every agent or `--keep-routines-for` for some, and its preview counts them for each agent.
+- `timon agent set-main <name>` designates the main orchestrator from a terminal, and `timon doctor` and the **No main orchestrator** notice now name it when the seat is empty.
+- An account whose email address is not confirmed gets a card at the bottom left that opens the confirmation in Profile.
+- Without an internet connection, or when Timon's email service does not answer, the account screen now shows `timon user create-admin`, which creates the first account from a terminal without the email code.
+- Frosted glass: a page shown alone can now choose where its glass sits from **Customize interface** in the top bar (**Glass of this page**), and on a narrow screen the menu of each tab offers **Glass** for its island.
+- Deleting a memory rule now removes its text from the memory journal too, and two new settings delete mission history and raw memory facts older than a number of days; the privacy page lists what Timon keeps on your computer.
+- **Show closed cards again**, in the **…** menu of Settings › System › Updates, brings back the cards you closed at the bottom left, on all your devices.
+- After a few days of use, a card at the bottom left, with the GitHub logo, asks whether you would star Timon on GitHub; close it and it never comes back, on any of your devices.
+- The Sheet that creates your main agent during setup now sets its reasoning effort under the model, when that model offers levels.
+- The whole onboarding, from the account form to the agent creation and the preparation screen, is now translated into German, Spanish, Italian, Japanese, Korean, Dutch, Polish and Brazilian Portuguese.
+- **Plugins**: `ctx.notices`, the `notices` and `notices.card` slots, `useNotices()` and `useNotice()` let a plugin show cards at the bottom left, with a brand logo if it names one (`icon`), or paint them its own way (API 17).
+- `timon pr open` and the `pr_open` agent tool open the pull request of a job whose project lands through pull requests, after checks that push nothing when one fails; `set-integration --remote-url` names the push URL the project's remote must have.
+- `timon project set-integration` and `get-integration` record whether a project's Kanban jobs should land through a pull request, with the remote, target branch, GitHub account and gh config folder to use, and `--check` confirms which account gh signs in as.
+- Settings › System › Updates shows the version you run and whether it is up to date, with a button to check now or to update, and a menu for the release notes, the installer, the automatic check and the announcements.
+- Timon announcements now appear as cards at the bottom left, read from a signed list on timon-ai.com; the **Announcements** switch of Settings › System › Updates turns them off.
+- **Update**, on the update card or in Settings › System › Updates, opens an update window: the version and its date, the release's highlights, a link to the full changelog, then the download's progress, the running missions and **Restart and install**.
+- In the welcome conversation on the TIMs page, choosing **Create another TIM** now has your main agent create the new TIM itself once you agree to the name and job it proposes.
+
+### Fixed
+- **TIM-0145** — opencode missions now run on the model you chose instead of opencode's default one, and the thread says so when an agent refuses a model or thinking level.
+- The agent editor now shows `default` as the permission mode of an agent that never had one set, instead of `auto`, matching the shield and how the agent really runs.
+- Importing a new export from another Timon now updates the copy of an agent renamed there since the previous export, instead of adding a second agent.
+- Agent names can now be written in any language, Chinese, Arabic, Hebrew, Cyrillic and accented letters included; a name that differs from an existing agent's only by case is refused instead of replacing it.
+- Deleting, creating or renaming an agent now refuses a name made of dots or starting with a dot, so these actions can no longer reach files outside the agent's own folder.
+- A blocked task is reported to the orchestrator once instead of again after every restart, and a task you block yourself from the Kanban board no longer wakes it.
+- **TIM-0149** — A task left blocked in the last 24 hours because its agent kept being stopped by the system is retried once Timon restarts, up to its crash limit.
+- On a view other than TIMs, picking one TIM after another in the TIMs list now switches the chat it opened instead of piling up a new chat for each TIM.
+- On the Bots view, moving a bot to another team from the rail now updates the chat's banner at once, without waiting for the next refresh.
+- When Google refuses to sign an agent in from the built-in browser, the agent now asks you to run **Sign in with Chrome** in the browser panel instead of retrying on its own.
+- Agents running on Claude Code no longer list or message the other Claude Code sessions on your computer that are not part of Timon.
+- A Kanban code or merge task whose base branch is missing, or whose worktree cannot be created, now stays blocked with the reason instead of starting in the project's own folder.
+- Copilot CLI: **Update** on its card now updates the copy the card shows, including a path set under **Program › Advanced** and a CLI installed under an nvm pre-release of Node (such as `v21.0.0-rc.1`).
+- **TIM-0154** — When the background service is not running at startup, Timon now starts it once more and, if it stays down, says so with the folder of its logs instead of blaming the web app.
+- An agent that launched a mission now receives its result even when the delegated agent wrote its report as a plain message instead of waiting for the end of its turn.
+- In light mode, the desktop app's first-launch window now uses the current colours of the Timon theme.
+- The desktop app no longer reopens a window on the onboarding page when it restarts.
+- On a beta build with no licence, the developer mode switch now says the installation has no licence instead of mentioning a fixed plugin composition, and turning developer mode off by hand in `timon.config.json` now stops unsigned plugins without a restart.
+- In English, ages read "3 min ago" and "just now" again, instead of "3 min. ago" and "now".
+- **TIM-0147** — A paid licence that expired while the computer was off comes back on its own once Timon can renew it, instead of staying on Free until its key is entered again.
+- With the frosted glass on, the right widget rail and the chat's widget drawer now follow the glass scope like the other islands, instead of keeping a solid background.
+- Timon's export skill, run from a named Hermes profile, now lists every profile and keeps each one's name, so importing that profile again updates the same agent instead of the default one.
+- Counts in the interface read "1 file" and "3 files" instead of "file(s)", with the plural forms of each language.
+- **TIM-0149** — A task whose agent finished its turn but ignored both requests to close it is now closed as done when the agent goes idle, instead of being run again from the start; a review closed this way has no verdict and waits for a decision.
+- **TIM-0147** — After a hard reboot, Timon no longer falls back to a limited edition, turns modules back on by itself once the licence is read again, retries the renewal a few times in its first minutes when the network comes up after Timon, and alerts you when it cannot renew the licence.
+- A licensing service that is briefly unreachable no longer shows anything; license messages now appear as a card at the bottom left, only when paid features are actually paused.
+- **TIM-0150** — Linux: the app fills the window again when it is maximized or full screen.
+- Git: a local remote in a folder agents can write (the Timon data folder, the project's own folder) is now refused when you save it, with the reason, instead of being saved and then failing at every push and fetch.
+- The headers of a remote MCP server, such as an API key, are now kept in the secrets vault instead of in the server's file, and the server form shows a saved value as `***`; a server that waits for the vault to be switched on says so on its card.
+- The headers of a remote MCP server, such as an API key, and the key of a key connector are no longer written into the agents' MCP configuration: Timon adds them itself when it relays the agent's calls. With the secrets vault switched off, a remote MCP server with headers is no longer given to agents.
+- Invited members, accounts created by an administrator and changed sign-in emails can now confirm their address from the profile with an emailed code, so **Forgot password** can send them a reset code.
+- **TIM-0148** — A mission whose working directory no longer exists now says which folder is missing, and its Kanban task is blocked with that reason instead of being retried as a crash and switched to another provider.
+- **TIM-0151** — The mission details card now shows the provider and model the conversation will use, the same as the composer, instead of the agent's default model.
+- On a phone, the agent list of the Agents page now shows the project's logo and colour for an agent without a picture of its own, as the other views do.
+- A nightly backup that fails, for example on a full disk, no longer leaves a broken archive that replaces a valid one, old backups are still deleted, and Timon alerts you when the disk is too full or after three failed nights.
+- In the onboarding's developer sheet, choosing the main agent's project folder now offers that project's own skills too.
+- 3D mascots are fully opaque again: on the welcome screen's avalanche, and wherever heads overlap, one no longer shows through another.
+- **TIM-0156** — In the desktop app on macOS and Linux, Claude and Codex missions no longer lose Timon's own tools (Kanban, questions, the built-in browser), and Claude missions no longer stop at once with exit code 1: these tools start again inside the mission fence.
+- A third-party page plugin can no longer declare or take a route of the app, such as `/chat`, `/kanban` or a path under `/workflows`, even when the module serving it is switched off; its install is refused with the reason.
+- A plugin's webhook secret pattern or server `ready` pattern can no longer freeze Timon: a pattern that runs too long or is invalid is skipped, and one alert in the notification centre names the plugin.
+- `timon plugin sign` now signs the files `npm pack` ships, so it works in a plugin's working folder and the package installed from its archive passes verification; `timon plugin check` verifies the signature over the same files.
+- A file of the backends folder whose id is already taken, or whose name is not a valid id, is now listed in Providers as Blocked with the reason, and its page opens.
+- A mission whose history was deleted by the retention now says so in the chat, and the mission list no longer counts its deleted messages.
+- Agents created during setup without a project folder no longer stop at once with "Operation not permitted" on macOS and on Linux with Landlock; new ones now work in `~/.timon/workspace/home`.
+- On an installation with several accounts, **Assign** on a subscription account lists the installation's users again instead of an empty list.
+- The sign-in, invitation and email confirmation pages now wear the installation's theme, Timon included, instead of the blue product palette.
+- Lists of agents, projects, teams, bots, secrets and plugins are sorted the way the interface language sorts text, for example by pinyin in Chinese.
+- In the task form, a file that cannot be sent or removed is now explained in your language, next to the files, instead of showing the server's raw error text.
+- **TIM-0149** — A Kanban task left Blocked after its automatic retries now says in its reason that Timon will not retry it again, and how to restart it, instead of only "This is NOT a business block".
+- **TIM-0152** — Text fields accept typing again after the desktop window is restored.
+- Coming back to the TIMs page after the welcome reopens the conversation your main TIM had with you, instead of an empty chat.
+- The TO DO widget and the board's TO DO column now show the real number of open and done ideas past 200, instead of stopping at 200 open and 0 done.
+- The built-in browser's refusals, the setup wizard's errors, the alerts raised when Telegram or the web app stop starting, layout proposal cards and the message shown to an account waiting for a licence now follow the interface language.
+- Task and notification messages are now translated: the blocked-task alert, the reasons and returns of a task, and the notifications Timon raises itself (memory, licence, backup, plugins, backends, triggers, accounts) follow the interface language, push notifications excepted.
+- A failed check for a new version is tried again after 15 minutes instead of 6 hours, and opening the desktop app checks again when the last successful check is more than 30 minutes old.
+- On Windows, files attached together to a task or an idea now list in the order they were added.
+- On Windows, installing an AI CLI from its provider card no longer waits silently forever when the vendor's installer asks a question: the install now stops with an error instead.
+- On Windows, **Detach the worktree** on a Kanban task removes its folder instead of failing with "Permission denied", and the cleanup of finished tasks no longer stops on the same error.
+- A Timon export made on Windows (`timon export`) now imports on macOS and Linux: the folders of agents, projects and MCP servers under the user folder are written with `/`.
+- On Windows, a Pi agent whose MCP server program is missing now says the server could not start, instead of "exited (code 1): operable program or batch file.".
+- Windows: installing a plugin or a bundle from a folder works again.
+- Windows: when the installer is closed or ends abruptly, the Timon background service starts again instead of staying disabled.
+- Windows: updating Timon now stops the previous background service, which could keep running and block the new version.
+- A draft test run no longer replaces the published version of a workflow.
+
+### Changed
+- In the agent import preview, an agent's project is now picked from the list of this Timon's projects instead of typed by hand.
+- For scripts that call the daemon's HTTP API: an error's machine-readable code is now always snake_case in the `code` field, with the English sentence in `error` — backend and custom route codes (`duplicate` became `backend_duplicate`, `not-loaded` `backend_not_loaded`, `foreign-shape` `backend_foreign_shape`, `vault-<reason>` `backend_key_not_stored`, `query-refused` `query_refused`), GPT-Live codes (`no-key` became `gpt_live_no_key`…), secrets vault codes (`not-found` became `secret_unknown`…), and the fleet, connector, web terminal, notification sound and secret request routes, which used to put their code in `error`.
+- The app window now runs only the inline scripts Timon itself writes, each tied to a value that changes on every page load, so markup injected into a page can no longer start a script.
+- **TIM-0153** — When Hermes needs you to sign in, the mission now says to run `hermes --setup` in a terminal, and not to start `hermes-acp` yourself, which opens nothing and only waits.
+- The MCP servers page, the agent editor, the pipelines page, the remote sessions page, the chat's usage strip and many smaller labels now follow the interface language, where parts of them stayed in English or French whatever language you had picked.
+- A merge task can no longer be marked done while the branch it integrates is not in its base branch, or with a merge commit already recorded on another task.
+- Mission history idle for more than 180 days is now cleaned up; change it in Settings › Privacy.
+- **TIM-0147** — Without a licence, Timon is Free and says nothing about it: no banner after a licence ends, no alert when Timon starts with an ended licence, and a Free licence stored by an earlier version reads as no licence.
+- The onboarding now says that anonymous usage statistics are sent, with a one-click opt-out.
+- The one-line installers now refuse to install when they cannot check the signature of the release list: on Linux they need `openssl`, and on Windows .NET Framework 4.7 or later, instead of carrying on unchecked.
+- In Settings › System › Privacy, usage statistics are one row with a single Turn off or Turn on button, and a change blocked by the environment or the configuration file says where to make it.
+- The anonymous usage statistics now count an agent moving to its backup AI provider, with only the provider it left and the one it moved to; the privacy page lists it.
+- The reasons Timon itself gives for a blocked task (a mission cut by a quota, a failing backend or a killed process, a review with no verdict, a merge without its sha) and its backend outage alerts now show in French when the interface is in French, on the board, in the notification centre and on the Messages page.
+- Errors from your account, preferences, plugins, settings, AI providers and projects now read in your language instead of English.
+- Errors about agents, skills, MCP servers, conversations, agent messages and permission requests now read in your language instead of English.
+- Error messages from Git, workflows, the built-in browser, the secrets vault, the web terminal, notifications, connectors, dreams, GPT-Live and your machines now read in your language; a technical detail they quote stays in English.
+- Error messages from Timon now read in your language on more screens: agent editor and deletion, Git panels, workflows, triggers, routines, secrets vault, connectors, memory, built-in browser and task actions.
+- Error messages from tasks, the TO DO notebook, pipelines, memory, triggers and routines now read in your language; a technical detail they quote stays in English.
+- More of Timon's own messages now show in French when the interface is in French: a merge held by its review, a task blocked because git is missing, and the alerts about an agent that cannot be woken or a task that keeps getting blocked.
+- In the desktop app, **Install** on a downloaded update now approves it too: the new version backs up your data, migrates them and opens, showing only its progress, instead of asking you to approve the update again.
+- In the desktop app, **Install** on a downloaded update now installs it without leaving Timon: Windows runs the setup program silently and reopens Timon, macOS and Linux (`.deb`) ask for your administrator password, install, then restart Timon; the installer opens as before when that is not possible.
+- A new version is announced by a card at the bottom left with one Update button instead of the banner at the top of the app, and a build about to end is a warning card there too.
+- For plugin authors: a widget with its own frame now receives the host's layout controls as `handle` (API 17), which replaces `poignee`; `poignee` keeps working.
+
+### Known issues
+- A Kanban task that depends on a `code` task which never gets a merge (no changes to review, or no reviewer) waits indefinitely; remove that dependency to release it.
+- An agent's island card applied to a page other than the one on screen removes the tabs it replaces, but a replaced terminal keeps running: end it from the Terminal page.
+- Chat: pressing Escape to close a dialog while dictating also cancels the dictation and puts the message back as it was before you clicked the mic.
+- Chat: while a turn is being prepared, a tool the previous turn left unfinished can show as still running, with its old duration, until the new turn starts.
+- The desktop app still embeds Electron 33, which no longer receives security updates; the move to a supported Electron release is planned for the next version.
+- Linux: a Hermes agent stops with "Gateway could not start" in a fenced mission; an exception that allows Unix sockets for its agent lets it answer, but then opens every Unix socket of your session to that mission.
+- If your organisation disables third-party MCP servers in Copilot, agents on Copilot cannot use Timon's tools and fall back to the `timon` command.
+- macOS: the usage of a Claude subscription account is not shown in the LLM quotas widget nor under the chat composer; Codex accounts are.
+- macOS: while Timon runs with no session open, Git over HTTPS and `gh` fail in missions; Git over SSH works.
+- MCP servers you add over HTTP are not passed to opencode and Hermes agents; Timon's own tools and stdio servers are.
+- Onboarding form details are still in English outside English, French and Simplified Chinese; the step titles are translated.
+- opencode and Hermes have not yet been tried on a tester's own account, so a first mission (Hermes especially) may still fail.
+- opencode decides its own tool permissions: Timon shows no Allow/Deny card for it and cannot restrict what it does. The agent editor says so.
+- Opening the model list of opencode or Hermes leaves one empty session per agent in that agent's own history.
+- Pi has not been tried with a tester's own model provider yet, so a first mission may fail.
+- **Sign in with Chrome** copies cookies only: a site that keeps its sign-in in the page's own storage (many apps built on Firebase) is not signed in by it.
+- **Sign in with Chrome** copies the sign-in into the built-in browser; whether Google keeps it valid there over time has not been verified, and a password or 2FA step has not been tried. Run it again if the session is lost.
+- **TIM-0034** — The installers are not code-signed: Windows SmartScreen or Smart App Control and macOS Gatekeeper warn about them or block them. On Windows, choose **More info → Run anyway** (turn Smart App Control off in Windows Security if it blocks); on macOS, allow the app in **System Settings → Privacy & Security**.
+- Windows: a CLI installed with pnpm or yarn can keep running after Timon stops or crashes; end it from Task Manager, or install it with npm.
+- Windows: a Codex agent in auto or acceptEdits mode cannot `git commit` (Codex keeps `.git` read-only); give its code and merge tasks the bypassPermissions mode, or run them on another backend.
+- Windows: installing a new version of the app closes the built-in terminal's shells.
+- Windows, and Linux without Landlock: missions are not fenced and can read Timon's private files; on an installation with several accounts, set the mission isolation to Required, or give the Spawn missions permission only to people you trust with the whole installation.
+- Windows: on a work or school account of a PC joined to Microsoft Entra ID, Windows may refuse to run Timon's background task; Timon then runs only while its window is open.
+- With Pi as the only backend, conversations keep their default title.
+
 ## [0.1.8] — 2026-11-15
 
 ### Added

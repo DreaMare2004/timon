@@ -11,12 +11,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, win32 as winPath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ExecResult } from './types.js';
-import { packagedServiceOptions } from './packaged-service.js';
+import { browserHostUnit, packagedServiceOptions, renderBrowserHostUnit } from './packaged-service.js';
 import { upgradeDesktopService, type UpgradeDeps } from './packaged-upgrade.js';
 import {
   LINUX_UNIT, MACOS_LABEL, WINDOWS_SERVICE_REVISION, WINDOWS_TASK, elevatedScriptPath, installService, launchDaemonPath, macosLauncherPath, plistPath,
-  readServiceDefinition, removeServiceDefinition, renderLaunchDaemonPlist, renderMacLauncher, renderPlist, renderTaskXml, renderUnit, renderWindowsLauncher,
-  restartWindowsService, restoreServiceDefinition, serviceStoppedMarker, startService, stopService, taskXmlPath, uninstallService, unitPath, windowsLauncherPath, windowsServiceFiles,
+  readServiceDefinition, removeServiceDefinition, renderLaunchDaemonPlist, renderMacLauncher, renderPlist, renderTaskXml, renderUnit, renderWindowsLauncherConfig,
+  restartService, restartWindowsService, restoreServiceDefinition, serviceStoppedMarker, startService, stopService, retireBatchLauncher, taskXmlPath, uninstallService, unitPath, windowsLauncherPath, windowsServiceFiles,
   type ServiceOpts, type ServiceResult,
 } from './service-install.js';
 import { actOnOwnService, foreignService, guardServiceGesture, readInstalledService, serviceOfAnotherHome, servicesSharingHome } from './service-ownership.js';
@@ -28,7 +28,7 @@ type Host = {
   /** Windows: the registered task as XML; the others read their file. */
   task: { xml: string | null; registered: boolean };
   /** Linux: what `systemctl show` answers for a unit, instead of reading its files. */
-  systemd: Map<string, () => ExecResult>;
+  systemd: Map<string, (args: string[]) => ExecResult>;
 };
 
 const OK: ExecResult = { code: 0, stdout: '', stderr: '' };
@@ -46,7 +46,7 @@ function host(platform: Platform): Host {
   );
   const calls: string[][] = [];
   const task = { xml: null as string | null, registered: false };
-  const systemd = new Map<string, () => ExecResult>();
+  const systemd = new Map<string, (args: string[]) => ExecResult>();
   const o: ServiceOpts = {
     platform,
     homeDir,
@@ -73,7 +73,7 @@ function host(platform: Platform): Host {
         // The effective unit, as systemd would serialize what is on disk now.
         const unit = args[args.indexOf('show') + 1]!;
         const scripted = systemd.get(unit);
-        if (scripted) return scripted();
+        if (scripted) return scripted(args);
         const file = unitPath(homeDir, unit);
         if (!existsSync(file)) return { code: 0, stdout: 'LoadState=not-found\n', stderr: '' };
         // The file, then its drop-ins in order: the last assignment wins, and
@@ -83,12 +83,33 @@ function host(platform: Platform): Host {
           .map((f) => readFileSync(f, 'utf8')).join('\n').replaceAll('%t', '/run/user/501');
         const environment = [...text.matchAll(/^Environment=("?TIMON_HOME=.*)$/gm)].at(-1)?.[1] ?? '';
         const directory = [...text.matchAll(/^WorkingDirectory=(.*)$/gm)].at(-1)?.[1] ?? '';
-        return { code: 0, stdout: `LoadState=loaded\nNeedDaemonReload=no\nActiveState=active\nUnitFileState=enabled\nWorkingDirectory=${directory}\nEnvironment=${environment}\n`, stderr: '' };
+        return { code: 0, stdout: `LoadState=loaded\nNeedDaemonReload=no\nActiveState=active\nUnitFileState=enabled\nWorkingDirectory=${directory}\nEnvironment=${environment}\n${execLines(text, unit)}`, stderr: '' };
       }
       return OK;
     },
   };
   return { o, calls, task, systemd };
+}
+
+/**
+ * The `Exec*` properties as `systemctl show` prints them: each assignment adds a
+ * command, an empty one resets the list (how a drop-in replaces `ExecStart`), the
+ * words are unquoted and the specifiers resolved, then joined by spaces.
+ */
+function execLines(text: string, unit: string): string {
+  return ['ExecCondition', 'ExecStartPre', 'ExecStart', 'ExecStartPost', 'ExecReload', 'ExecStop', 'ExecStopPost'].flatMap((property) => {
+    let commands: string[][] = [];
+    for (const [, value] of text.matchAll(new RegExp(`^${property}=(.*)$`, 'gm'))) {
+      if (value!.trim() === '') { commands = []; continue; }
+      commands.push([...value!.matchAll(/"((?:\\.|[^"\\])*)"|(\S+)/g)].map(([, quoted, bare]) =>
+        (quoted === undefined ? bare! : quoted.replace(/\\(.)/g, '$1'))
+          .replace(/%(.)/g, (whole, s: string) => (s === 'n' ? `${unit}.service` : s === '%' ? '%' : whole))));
+    }
+    return commands.map((argv) => {
+      const path = argv[0]!.replace(/^[-@+!:]+/, '');
+      return `${property}={ path=${path} ; argv[]=${[path, ...argv.slice(1)].join(' ')} ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\n`;
+    });
+  }).join('');
 }
 
 /** What the elevated Windows batch reports, step by step, once it is run. */
@@ -122,10 +143,19 @@ const definitionOf = (h: Host): string | null => {
   return readFileSync(h.o.platform === 'linux' ? unitPath(h.o.homeDir) : plistPath(h.o.homeDir), 'utf8');
 };
 
+/**
+ * The Linux guard reads the effective unit back from `systemctl show` and only
+ * trusts POSIX paths there. The fixtures write units naming the temporary
+ * folder, `C:\…` on a Windows runner: the unit is then judged foreign or
+ * unproven. That code runs on Linux only, so its cases are skipped on Windows.
+ */
+const SYSTEMD_IDENTITY = process.platform === 'win32'
+  && 'the systemd unit identity is read as POSIX paths, which a Windows temporary folder is not';
+
 for (const platform of ['linux', 'darwin', 'win32'] as const) {
   const name = { linux: LINUX_UNIT, darwin: MACOS_LABEL, win32: WINDOWS_TASK }[platform];
 
-  test(`${platform}: the service of another home is refused, and nothing is touched`, () => {
+  test(`${platform}: the service of another home is refused, and nothing is touched`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     const realHome = join(h.o.homeDir, 'real-home');
     const realInstall = join(h.o.homeDir, 'packaged', 'orchestrator');
@@ -150,14 +180,14 @@ for (const platform of ['linux', 'darwin', 'win32'] as const) {
     assert.ok(h.calls.every(READ_ONLY), JSON.stringify(h.calls));
   });
 
-  test(`${platform}: the same install on another home is refused`, () => {
+  test(`${platform}: the same install on another home is refused`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     register(h, { timonHome: join(h.o.homeDir, 'real-home'), installDir: h.o.installDir });
     assert.equal(foreignService(h.o)?.why, 'home');
     assert.match(guardServiceGesture(h.o, 'install').refusal!.lines[0]!, /belongs to another data directory/);
   });
 
-  test(`${platform}: the same home on another install is refused too`, () => {
+  test(`${platform}: the same home on another install is refused too`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     register(h, { timonHome: h.o.timonHome, installDir: join(h.o.homeDir, 'packaged', 'orchestrator') });
     const foreign = foreignService(h.o);
@@ -165,7 +195,7 @@ for (const platform of ['linux', 'darwin', 'win32'] as const) {
     assert.match(guardServiceGesture(h.o, 'install').refusal!.lines[0]!, /runs from another installation/);
   });
 
-  test(`${platform}: reinstalling over one's own service needs no flag`, () => {
+  test(`${platform}: reinstalling over one's own service needs no flag`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     register(h, { timonHome: h.o.timonHome, installDir: h.o.installDir });
     const guard = guardServiceGesture(h.o, 'install');
@@ -175,13 +205,13 @@ for (const platform of ['linux', 'darwin', 'win32'] as const) {
     assert.ok(res.lines.some((l) => l.includes('service installed')), res.lines.join('\n'));
   });
 
-  test(`${platform}: no service at all needs no flag either`, () => {
+  test(`${platform}: no service at all needs no flag either`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     assert.equal(readInstalledService(h.o), null);
     assert.deepEqual(guardServiceGesture(h.o, 'install'), { refusal: null, replacing: null, notice: null });
   });
 
-  test(`${platform}: another home with --force is replaced, and says so`, () => {
+  test(`${platform}: another home with --force is replaced, and says so`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     const realHome = join(h.o.homeDir, 'real-home');
     register(h, { timonHome: realHome, installDir: join(h.o.homeDir, 'packaged', 'orchestrator') });
@@ -208,7 +238,7 @@ for (const platform of ['linux', 'darwin', 'win32'] as const) {
     }
   });
 
-  test(`${platform}: a dry run reports the refusal, and never claims an install`, () => {
+  test(`${platform}: a dry run reports the refusal, and never claims an install`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     register(h, { timonHome: join(h.o.homeDir, 'real-home'), installDir: join(h.o.homeDir, 'packaged', 'orchestrator') });
     const dry = { ...h.o, dryRun: true };
@@ -227,7 +257,7 @@ for (const platform of ['linux', 'darwin', 'win32'] as const) {
     assert.match(text, /\(dry-run\) would install/);
   });
 
-  test(`${platform}: uninstall, stop and start refuse another home; only uninstall takes --force`, () => {
+  test(`${platform}: uninstall, stop and start refuse another home; only uninstall takes --force`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     register(h, { timonHome: join(h.o.homeDir, 'real-home'), installDir: join(h.o.homeDir, 'packaged', 'orchestrator') });
     const uninstall = guardServiceGesture(h.o, 'uninstall');
@@ -242,7 +272,7 @@ for (const platform of ['linux', 'darwin', 'win32'] as const) {
   });
 }
 
-test('linux: the real template and the live hand-written form both read back', () => {
+test('linux: the real template and the live hand-written form both read back', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const shipped = resolve('src/host/../../');
   const file = unitPath(h.o.homeDir);
@@ -268,7 +298,7 @@ test('linux: the real template and the live hand-written form both read back', (
   assert.equal(guardServiceGesture(h.o, 'stop').refusal, null, 'an unreadable service can still be stopped');
 });
 
-test('linux: --force gets past the identity check an installed unit would otherwise answer', () => {
+test('linux: --force gets past the identity check an installed unit would otherwise answer', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   register(h, { timonHome: join(h.o.homeDir, 'real-home'), installDir: join(h.o.homeDir, 'packaged', 'orchestrator') });
   const refused = installService(h.o);
@@ -357,13 +387,24 @@ test('win32: the daemon it runs comes from the launcher of that home', () => {
   const realHome = 'C:\\Users\\Robin\\.timon';
   const realInstall = 'C:\\Program Files\\Timon\\resources\\orchestrator';
   h.task.xml = renderTaskXml({ ...h.o, timonHome: realHome, installDir: realInstall });
-  const launcher = renderWindowsLauncher({ ...h.o, timonHome: realHome, installDir: realInstall, nodePath: 'C:\\Program Files\\Timon\\Timon.exe' });
+  const node = 'C:\\Program Files\\Timon\\resources\\node\\node.exe';
+  const launcher = renderWindowsLauncherConfig({ ...h.o, timonHome: realHome, installDir: realInstall, nodePath: node });
+  const read: string[] = [];
   const service = readInstalledService({ ...h.o, readFile: (f) => {
-    assert.equal(f, windowsLauncherPath(realHome));
+    read.push(f);
+    if (!f.endsWith('timon-service.json')) throw new Error('ENOENT');
     return launcher;
   } })!;
-  assert.equal(service.executable, 'C:\\Program Files\\Timon\\Timon.exe');
+  assert.ok(read.every((f) => f.startsWith(realHome)), read.join(', '));
+  assert.equal(service.executable, node);
   assert.equal(service.installDir, realInstall);
+  // Revision 5, before the upgrade rewrote it: the batch names the daemon.
+  const batch = `@echo off\r\nset "TIMON_HOME=${realHome}"\r\n"C:\\Program Files\\Timon\\resources\\node\\node.exe" --max-old-space-size=4096 "${realInstall}\\dist\\boot.js" >>"%TIMON_SERVICE_LOG%" 2>&1\r\n`;
+  const older = readInstalledService({ ...h.o, readFile: (f) => {
+    if (!f.endsWith('timon-service.cmd')) throw new Error('ENOENT');
+    return batch;
+  } })!;
+  assert.equal(older.executable, node);
 });
 
 test('win32: the logon task of the first releases still names its home', () => {
@@ -403,7 +444,7 @@ const UNPROVEN: Record<Platform, (h: Host) => void> = {
 };
 
 for (const platform of ['linux', 'darwin', 'win32'] as const) {
-  test(`${platform}: its own home without a named installation is not proof it is ours`, () => {
+  test(`${platform}: its own home without a named installation is not proof it is ours`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     const h = host(platform);
     UNPROVEN[platform](h);
     const before = definitionOf(h);
@@ -453,6 +494,7 @@ test('darwin: a LaunchDaemon on its own home whose launcher is missing or unknow
 
 test('a packaged upgrade moves a service that names its home and no installation: home-only, on purpose', async () => {
   for (const platform of ['linux', 'darwin', 'win32'] as const) {
+    if (platform === 'linux' && SYSTEMD_IDENTITY) continue; // see SYSTEMD_IDENTITY
     const h = host(platform);
     UNPROVEN[platform](h);
     const steps: string[] = [];
@@ -578,6 +620,31 @@ test('win32: a rewrite that does not answer puts the task back and stays due', a
   assert.equal(readFileSync(revision, 'utf8').trim(), WINDOWS_SERVICE_REVISION);
 });
 
+/**
+ * Revision 6 drops the batch Avast quarantined. A failed upgrade restores the
+ * task of revision 5, which runs that batch: it must still be there, and the
+ * next launch must try again.
+ */
+test('win32: the batch of revision 5 stays until the rewritten task answers, then goes', async () => {
+  const { o, revision } = revision3Task();
+  const batch = windowsServiceFiles(o.timonHome, join).batchLauncher;
+  writeFileSync(batch, '@echo off\r\n');
+  const deps = (healthy: boolean): UpgradeDeps => ({
+    ...upgradeDeps({ ...o, keepBatchLauncher: true }, healthy),
+    retire: (opts) => retireBatchLauncher(opts),
+  });
+  const failed = await upgradeDesktopService(deps(false));
+  assert.equal(failed.ok, false);
+  assert.equal(existsSync(batch), true, 'the restored task runs it');
+  assert.equal(readFileSync(revision, 'utf8').trim(), 'restored', 'due again, and still a task to the desktop');
+
+  const upgraded = await upgradeDesktopService(deps(true));
+  assert.equal(upgraded.ok, true, upgraded.reason ?? '');
+  assert.equal(existsSync(batch), false);
+  assert.equal(readFileSync(revision, 'utf8').trim(), WINDOWS_SERVICE_REVISION);
+  assert.ok(existsSync(windowsServiceFiles(o.timonHome, join).launcher), 'the configuration the new task names');
+});
+
 test('win32: a task of another home is not rewritten by the update, whatever its revision', async () => {
   const { h, o, revision } = revision3Task();
   register(h, { timonHome: join(o.homeDir, 'real-home'), installDir: o.installDir });
@@ -631,7 +698,7 @@ test('the CLI checks ownership before the temporary-home check, the preflight an
   const body = cli.slice(start, cli.indexOf('async function replacesRunningRelease', start));
   const guard = body.indexOf('guardServiceGesture(opts, sub');
   assert.ok(guard > 0);
-  for (const later of ['temporaryHomeNotice(', 'mod.installPreflight(opts)', 'installWithRuntime(opts', 'uninstallWithRuntime(opts', 'mod.stopService(opts)', 'mod.startService(opts)']) {
+  for (const later of ['temporaryHomeNotice(', 'mod.installPreflight(opts)', 'installWithRuntime(opts', 'uninstallWithRuntime(opts', 'withCooperativeStop(opts, mod.stopService', 'mod.startService(opts)']) {
     assert.ok(guard < body.indexOf(later), later);
   }
   assert.match(body, /let res = guard\.refusal;\n\s+if \(!res\) switch \(sub\)/);
@@ -655,7 +722,7 @@ function registerPackaged(h: Host, timonHome = h.o.timonHome, version = '0.2.0')
   return packaged;
 }
 
-test('linux: a clone on the home of a packaged service is refused, and nothing is touched', () => {
+test('linux: a clone on the home of a packaged service is refused, and nothing is touched', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h);
   const before = readFileSync(unitPath(h.o.homeDir, packaged.unitName), 'utf8');
@@ -681,7 +748,7 @@ test('linux: a clone on the home of a packaged service is refused, and nothing i
   assert.notEqual(dry.refusal!.code, 0);
 });
 
-test('linux: a package on the home of a clone service is refused the same way', () => {
+test('linux: a package on the home of a clone service is refused the same way', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   register(h, { timonHome: h.o.timonHome, installDir: h.o.installDir });
   const packaged = packagedServiceOptions(h.o, join(h.o.homeDir, 'Timon'), 3110, '0.2.0');
@@ -694,7 +761,7 @@ test('linux: a package on the home of a clone service is refused the same way', 
   assert.equal(existsSync(unitPath(h.o.homeDir, packaged.unitName)), false);
 });
 
-test('linux: the same data reached through a link is the same data', () => {
+test('linux: the same data reached through a link is the same data', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   mkdirSync(h.o.timonHome, { recursive: true });
   const link = join(h.o.homeDir, 'linked-home');
@@ -703,7 +770,7 @@ test('linux: the same data reached through a link is the same data', () => {
   assert.ok(guardServiceGesture({ ...h.o, timonHome: link }, 'install').refusal, 'another hash, the same database');
 });
 
-test('linux: units on another home are none of this gesture\'s business', () => {
+test('linux: units on another home are none of this gesture\'s business', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const otherHome = join(h.o.homeDir, 'other-home');
   registerPackaged(h, otherHome);
@@ -716,7 +783,7 @@ test('linux: units on another home are none of this gesture\'s business', () => 
   assert.deepEqual(guardServiceGesture(rc, 'install'), { refusal: null, replacing: null, notice: null });
 });
 
-test('linux: a package updating over its own unit, with no other on the home, needs no flag', () => {
+test('linux: a package updating over its own unit, with no other on the home, needs no flag', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   registerPackaged(h, h.o.timonHome, '0.1.9');
   const update = packagedServiceOptions(h.o, join(h.o.homeDir, 'Timon'), 3110, '0.2.0');
@@ -724,7 +791,7 @@ test('linux: a package updating over its own unit, with no other on the home, ne
   assert.deepEqual(guardServiceGesture(update, 'uninstall'), { refusal: null, replacing: null, notice: null });
 });
 
-test('linux: only a unit proven to run on this home counts', () => {
+test('linux: only a unit proven to run on this home counts', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const dir = dirname(unitPath(h.o.homeDir));
   mkdirSync(dir, { recursive: true });
@@ -740,7 +807,7 @@ test('linux: only a unit proven to run on this home counts', () => {
   assert.deepEqual(servicesSharingHome({ ...h.o, timonHome: join(h.o.homeDir, '.timon') }), []);
 });
 
-test('linux: a no-TIMON_HOME clone unit runs on the default home, so it shares that one', () => {
+test('linux: a no-TIMON_HOME clone unit runs on the default home, so it shares that one', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const defaultHome = join(h.o.homeDir, '.timon');
   const file = unitPath(h.o.homeDir);
@@ -758,7 +825,7 @@ function dropIn(h: Host, unit: string, content: string): void {
   writeFileSync(join(dir, 'override.conf'), content);
 }
 
-test('linux: a drop-in that brings another unit onto this home is refused, and --force takes it down', () => {
+test('linux: a drop-in that brings another unit onto this home is refused, and --force takes it down', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h, join(h.o.homeDir, 'other-home'));
   dropIn(h, packaged.unitName, `[Service]\nEnvironment="TIMON_HOME=${h.o.timonHome}"\n`);
@@ -772,7 +839,7 @@ test('linux: a drop-in that brings another unit onto this home is refused, and -
   assert.deepEqual(guardServiceGesture(h.o, 'install', { force: true }).replacing?.units, [packaged.unitName]);
 });
 
-test('linux: a drop-in that takes another unit off this home leaves it alone, even with --force', () => {
+test('linux: a drop-in that takes another unit off this home leaves it alone, even with --force', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h);
   dropIn(h, packaged.unitName, `[Service]\nEnvironment="TIMON_HOME=${join(h.o.homeDir, 'other-home')}"\n`);
@@ -789,14 +856,14 @@ test('linux: a drop-in that takes another unit off this home leaves it alone, ev
   assert.ok(!h.calls.some((c) => c.includes('disable')), JSON.stringify(h.calls));
 });
 
-test('linux: the working directory shown is the one systemd runs too', () => {
+test('linux: the working directory shown is the one systemd runs too', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h);
   dropIn(h, packaged.unitName, '[Service]\nWorkingDirectory=/srv/moved/orchestrator\n');
   assert.equal(servicesSharingHome(h.o)[0]?.installDir, '/srv/moved/orchestrator');
 });
 
-test('linux: the home is read out of the whole environment, as systemctl serializes it', () => {
+test('linux: the home is read out of the whole environment, as systemctl serializes it', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h, join(h.o.homeDir, 'other-home'));
   h.systemd.set(packaged.unitName, () => ({
@@ -819,7 +886,7 @@ const UNVERIFIED: Record<string, () => ExecResult> = {
 };
 
 for (const [why, answer] of Object.entries(UNVERIFIED)) {
-  test(`linux: ${why}: refused, --force does not get past it, and the unit stays`, () => {
+  test(`linux: ${why}: refused, --force does not get past it, and the unit stays`, { skip: SYSTEMD_IDENTITY }, () => {
     const h = host('linux');
     const packaged = registerPackaged(h);
     const file = unitPath(h.o.homeDir, packaged.unitName);
@@ -850,7 +917,7 @@ for (const [why, answer] of Object.entries(UNVERIFIED)) {
   });
 }
 
-test('linux: one unit proven and one that cannot be checked: --force touches neither', () => {
+test('linux: one unit proven and one that cannot be checked: --force touches neither', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h);
   const dir = dirname(unitPath(h.o.homeDir));
@@ -867,7 +934,7 @@ test('linux: one unit proven and one that cannot be checked: --force touches nei
   assert.doesNotMatch(text, /install --force/);
 });
 
-test('linux: a foreign service in place and an unchecked unit: the reason is the one --force cannot answer', () => {
+test('linux: a foreign service in place and an unchecked unit: the reason is the one --force cannot answer', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   register(h, { timonHome: join(h.o.homeDir, 'real-home'), installDir: join(h.o.homeDir, 'packaged', 'orchestrator') });
   const packaged = registerPackaged(h);
@@ -881,13 +948,13 @@ test('linux: a foreign service in place and an unchecked unit: the reason is the
   assert.doesNotMatch(refusal.lines.join('\n'), /install --force/);
 });
 
-test('linux: no other unit means no call to systemd at all', () => {
+test('linux: no other unit means no call to systemd at all', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   assert.deepEqual(guardServiceGesture(h.o, 'install'), { refusal: null, replacing: null, notice: null });
   assert.deepEqual(h.calls, []);
 });
 
-test('linux: start refuses to bring up a second daemon, stop and uninstall still clear the double', () => {
+test('linux: start refuses to bring up a second daemon, stop and uninstall still clear the double', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   register(h, { timonHome: h.o.timonHome, installDir: h.o.installDir });
   const packaged = registerPackaged(h);
@@ -906,7 +973,7 @@ test('linux: start refuses to bring up a second daemon, stop and uninstall still
   assert.ok(existsSync(unitPath(h.o.homeDir, packaged.unitName)), 'the package keeps its unit');
 });
 
-test('linux: --force takes the other unit down before starting its own', () => {
+test('linux: --force takes the other unit down before starting its own', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h);
   const marker = join(h.o.timonHome, 'desktop-runtime', 'installed');
@@ -933,7 +1000,7 @@ test('linux: --force takes the other unit down before starting its own', () => {
   assert.equal(guardServiceGesture(h.o, 'install').refusal, null, 'one service left, this one');
 });
 
-test('linux: --force over a clone unit leaves the marker of another unit alone', () => {
+test('linux: --force over a clone unit leaves the marker of another unit alone', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   register(h, { timonHome: h.o.timonHome, installDir: h.o.installDir });
   const packaged = packagedServiceOptions(h.o, join(h.o.homeDir, 'Timon'), 3110, '0.2.0');
@@ -951,7 +1018,7 @@ test('linux: --force over a clone unit leaves the marker of another unit alone',
   assert.equal(readFileSync(marker, 'utf8'), packaged.unitName);
 });
 
-test('linux: --force writes nothing when the other unit will not stop', () => {
+test('linux: --force writes nothing when the other unit will not stop', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h);
   const guard = guardServiceGesture(h.o, 'install', { force: true });
@@ -971,7 +1038,7 @@ test('linux: --force writes nothing when the other unit will not stop', () => {
   assert.ok(existsSync(unitPath(h.o.homeDir, packaged.unitName)));
 });
 
-test('linux: a dry run with --force says what it would take down, and does it not', () => {
+test('linux: a dry run with --force says what it would take down, and does it not', { skip: SYSTEMD_IDENTITY }, () => {
   const h = host('linux');
   const packaged = registerPackaged(h);
   const dry = { ...h.o, dryRun: true };
@@ -985,7 +1052,7 @@ test('linux: a dry run with --force says what it would take down, and does it no
   assert.equal(existsSync(unitPath(h.o.homeDir)), false);
 });
 
-test('linux: an update of the package is not judged on a clone unit beside it', async () => {
+test('linux: an update of the package is not judged on a clone unit beside it', { skip: SYSTEMD_IDENTITY }, async () => {
   const h = host('linux');
   register(h, { timonHome: h.o.timonHome, installDir: h.o.installDir });
   registerPackaged(h, h.o.timonHome, '0.1.9');
@@ -1009,6 +1076,133 @@ test('linux: an update of the package is not judged on a clone unit beside it', 
   assert.deepEqual(steps, ['install']);
 });
 
+/**
+ * The built-in browser's unit names this home too, and was let through on its
+ * name alone: a residual unit, edited or overridden, could run `dist/boot.js` on
+ * this home without being seen as a second daemon (audit I10, 26/11/2026).
+ */
+function registerBrowserHost(h: Host, executable = '/opt/Timon/timon-desktop'): { unit: string; file: string } {
+  const unit = browserHostUnit(h.o.timonHome);
+  const file = unitPath(h.o.homeDir, unit);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, renderBrowserHostUnit(h.o.timonHome, executable));
+  return { unit, file };
+}
+
+const PASSES = { refusal: null, replacing: null, notice: null };
+
+test('linux: the browser host as rendered is no second daemon', { skip: SYSTEMD_IDENTITY }, () => {
+  const h = host('linux');
+  registerBrowserHost(h);
+  assert.deepEqual(servicesSharingHome(h.o), []);
+  assert.deepEqual(guardServiceGesture(h.o, 'install'), PASSES);
+  assert.deepEqual(guardServiceGesture(h.o, 'start'), PASSES);
+  // Read as systemd runs it, not skipped on its name.
+  const unit = browserHostUnit(h.o.timonHome);
+  assert.ok(h.calls.some((c) => c[2] === 'show' && c[3] === unit && c.some((a) => a.includes('ExecStart'))), JSON.stringify(h.calls));
+});
+
+test('linux: a browser host of another package root, spaces included, is still the host', { skip: SYSTEMD_IDENTITY }, () => {
+  const h = host('linux');
+  registerBrowserHost(h, '/srv/Old Timon/timon-desktop');
+  assert.deepEqual(servicesSharingHome(h.o), []);
+});
+
+test('linux: a browser host unit whose ExecStart runs the daemon blocks install and start', { skip: SYSTEMD_IDENTITY }, () => {
+  const h = host('linux');
+  const { unit, file } = registerBrowserHost(h);
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/^ExecStart=.*$/m,
+    'ExecStart="/opt/Timon/resources/node/node" "/opt/Timon/resources/orchestrator/dist/boot.js"'));
+
+  assert.equal(servicesSharingHome(h.o)[0]?.why, 'shared');
+  for (const gesture of ['install', 'start'] as const) {
+    const { refusal } = guardServiceGesture(h.o, gesture);
+    assert.ok(refusal, gesture);
+    assert.match(refusal.lines[0]!, new RegExp(`the service ${unit} already runs on this data directory`));
+    assert.ok(refusal.lines.join('\n').includes(file));
+  }
+  assert.ok(h.calls.every(READ_ONLY), JSON.stringify(h.calls));
+  // Its home is proven: --force may take it down, and the install writes the host again.
+  assert.deepEqual(guardServiceGesture(h.o, 'install', { force: true }).replacing?.units, [unit]);
+});
+
+const HIJACKS: Record<string, string> = {
+  'a drop-in that replaces ExecStart': '[Service]\nExecStart=\nExecStart="/usr/bin/node" "/srv/clone/orchestrator/dist/boot.js"\n',
+  'a drop-in that adds a command before the host': '[Service]\nExecStartPre="/usr/bin/node" "/srv/clone/orchestrator/dist/boot.js"\n',
+  'a drop-in that adds a stop command': '[Service]\nExecStop=/usr/bin/true\n',
+  'a drop-in that hands the launcher another desktop': '[Service]\nExecStart=\nExecStart="/opt/Timon/resources/node/node" "/opt/Timon/resources/orchestrator/dist/host/browser-host-launcher.js" "/usr/bin/node" %n\n',
+  'a drop-in that points the launcher elsewhere': '[Service]\nExecStart=\nExecStart="/opt/Timon/resources/node/node" "/opt/Timon/resources/orchestrator/dist/boot.js" "/opt/Timon/timon-desktop" %n\n',
+};
+
+for (const [why, content] of Object.entries(HIJACKS)) {
+  test(`linux: browser host unit, ${why}: blocks install and start`, { skip: SYSTEMD_IDENTITY }, () => {
+    const h = host('linux');
+    const { unit } = registerBrowserHost(h);
+    dropIn(h, unit, content);
+    assert.equal(servicesSharingHome(h.o)[0]?.why, 'shared');
+    assert.ok(guardServiceGesture(h.o, 'install').refusal);
+    assert.ok(guardServiceGesture(h.o, 'start').refusal);
+  });
+}
+
+test('linux: a browser host unit given NODE_OPTIONS can run any script: it blocks', { skip: SYSTEMD_IDENTITY }, () => {
+  const h = host('linux');
+  const { unit, file } = registerBrowserHost(h);
+  const node = '/opt/Timon/resources/node/node';
+  const argv = [node, '/opt/Timon/resources/orchestrator/dist/host/browser-host-launcher.js', '/opt/Timon/timon-desktop', `${unit}.service`].join(' ');
+  for (const variable of ['NODE_OPTIONS=--import=/srv/clone/orchestrator/dist/boot.js', 'ELECTRON_RUN_AS_NODE=1']) {
+    h.systemd.set(unit, () => ({ code: 0, stderr: '', stdout: 'LoadState=loaded\nNeedDaemonReload=no\nWorkingDirectory=\n'
+      + `Environment="TIMON_HOME=${h.o.timonHome}" ${variable}\n`
+      + `ExecStart={ path=${node} ; argv[]=${argv} ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\n` }));
+    assert.equal(servicesSharingHome(h.o)[0]?.why, 'shared', variable);
+    assert.ok(guardServiceGesture(h.o, 'install').refusal, variable);
+  }
+  // The same answer without it is the host.
+  h.systemd.set(unit, () => ({ code: 0, stderr: '', stdout: 'LoadState=loaded\nNeedDaemonReload=no\nWorkingDirectory=\n'
+    + `Environment="TIMON_HOME=${h.o.timonHome}"\n`
+    + `ExecStart={ path=${node} ; argv[]=${argv} ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\n` }));
+  assert.deepEqual(servicesSharingHome(h.o), []);
+  assert.ok(existsSync(file));
+});
+
+/** The home is proven, so only the commands are in doubt. */
+const UNREADABLE_HOST: Record<string, (home: string) => (args: string[]) => ExecResult> = {
+  ...Object.fromEntries(Object.entries(UNVERIFIED).map(([why, answer]) => [why, () => answer])),
+  'its commands cannot be asked for': (home) => (args) => args.some((a) => a.includes('ExecStart'))
+    ? { code: 1, stderr: 'Failed to connect to bus', stdout: '' }
+    : { code: 0, stderr: '', stdout: `LoadState=loaded\nNeedDaemonReload=no\nWorkingDirectory=\nEnvironment="TIMON_HOME=${home}"\n` },
+  'its commands are printed in a form not understood': (home) => () => ({
+    code: 0, stderr: '', stdout: `LoadState=loaded\nNeedDaemonReload=no\nWorkingDirectory=\nEnvironment="TIMON_HOME=${home}"\nExecStart=/opt/Timon/resources/node/node\n`,
+  }),
+};
+
+for (const [why, answerFor] of Object.entries(UNREADABLE_HOST)) {
+  test(`linux: browser host unit, ${why}: unverified, and --force does not get past it`, { skip: SYSTEMD_IDENTITY }, () => {
+    const h = host('linux');
+    const { unit, file } = registerBrowserHost(h);
+    const before = readFileSync(file, 'utf8');
+    h.systemd.set(unit, answerFor(h.o.timonHome));
+    assert.equal(servicesSharingHome(h.o)[0]?.why, 'unverified');
+    for (const gesture of ['install', 'start'] as const) {
+      for (const force of [false, true]) {
+        const { refusal, replacing } = guardServiceGesture(h.o, gesture, { force });
+        assert.ok(refusal, `${gesture}, force ${force}`);
+        assert.equal(replacing, null);
+        assert.match(refusal.lines[0]!, new RegExp(`the service ${unit} could not be checked`));
+      }
+    }
+    assert.equal(readFileSync(file, 'utf8'), before);
+  });
+}
+
+test('linux: a browser host of another home, edited or not, is none of this gesture\'s business', { skip: SYSTEMD_IDENTITY }, () => {
+  const h = host('linux');
+  const other = { ...h, o: { ...h.o, timonHome: join(h.o.homeDir, 'other-home') } };
+  const { unit } = registerBrowserHost(other);
+  dropIn(h, unit, '[Service]\nExecStart=\nExecStart=/usr/bin/node /srv/clone/orchestrator/dist/boot.js\n');
+  assert.deepEqual(servicesSharingHome(h.o), []);
+});
+
 test('macOS and Windows have one service name per account: nothing else to read', () => {
   for (const platform of ['darwin', 'win32'] as const) {
     const h = host(platform);
@@ -1021,9 +1215,9 @@ test('macOS and Windows have one service name per account: nothing else to read'
 
 /** TODO #735: the desktop's runners act on a name fixed per account, whoever registered it. */
 for (const platform of ['darwin', 'win32'] as const) {
-  const gestures = platform === 'win32' ? [stopService, startService, restartWindowsService] : [stopService, startService];
+  const gestures = platform === 'win32' ? [stopService, startService, restartService, restartWindowsService] : [stopService, startService, restartService];
 
-  test(`${platform}: the desktop's service gestures leave the service of another home running`, () => {
+  test(`${platform}: the desktop's service gestures leave the service of another home running`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     for (const gesture of gestures) {
       const h = host(platform);
       const realHome = join(h.o.homeDir, 'real-home');
@@ -1039,7 +1233,7 @@ for (const platform of ['darwin', 'win32'] as const) {
     }
   });
 
-  test(`${platform}: the desktop's service gestures act on this home's own service`, () => {
+  test(`${platform}: the desktop's service gestures act on this home's own service`, { skip: platform === 'linux' && SYSTEMD_IDENTITY }, () => {
     for (const gesture of gestures) {
       const h = host(platform);
       // Another release of this home: an update moves it, the gesture still applies.
@@ -1063,6 +1257,9 @@ test('darwin: a LaunchDaemon of another home is not booted out by the desktop', 
 
 test('the runners the desktop launches go through that check', () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  assert.match(readFileSync(join(here, 'desktop-service-runner.ts'), 'utf8'), /actOnOwnService\(opts, action === 'stop' \? stopService : startService\)/);
-  assert.match(readFileSync(join(here, 'windows-restart-runner.ts'), 'utf8'), /actOnOwnService\(serviceOptsFromEnvironment\(cfg, \(\) => host\), restartWindowsService\)/);
+  const runner = readFileSync(join(here, 'desktop-service-runner.ts'), 'utf8');
+  assert.match(runner, /const GESTURES = \{ stop: stopService, start: startService, restart: restartService \} as const;/);
+  // Ownership first; inside it, the Windows stop and restart ask the daemon before their kills.
+  assert.match(runner, /await actOnOwnService\(opts, async \(o\)[^]*?withCooperativeStop\(o, GESTURES\[action\], ask\)/);
+  assert.match(readFileSync(join(here, 'windows-restart-runner.ts'), 'utf8'), /await actOnOwnService\(opts, \(o\) => withCooperativeStop\(o, restartWindowsService, ask\)\)/);
 });

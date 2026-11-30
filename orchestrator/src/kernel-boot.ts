@@ -62,16 +62,20 @@ import {
   ensureDaemonToken,
 } from './plugins-bundled/http/auth.js';
 import { createHost } from './host/index.js';
+import { stopSignalsFor } from './host/stop-signals.js';
+import { stopRequestPath, stopRequestWatched, watchStopRequest } from './host/stop-request.js';
+import { installDaemonShutdown, onDaemonShutdown, requestDaemonShutdown } from './daemon-shutdown.js';
 import { inspectListenPort } from './host/listen-port.js';
 import { endRecordedMissionProcesses, missionProcessDir, sweepOpsFor } from './host/mission-processes.js';
 import { bus } from './bus.js';
-import { backendNames, onBackendsChanged, primeModelDiscovery } from './backends/index.js';
+import { backendNames, onBackendsChanged, onCatalogModelsChanged, primeModelDiscovery } from './backends/index.js';
 import { onProviderSignInChanged, primeProviderSignIn, setSignInEnv } from './backends/sign-in-state.js';
 import { mainAgentAuthEnv } from './doctor.js';
 import { reportBackendBinaries } from './backends/binary-check.js';
 import { expectProviders, providersLoaded } from './backends/registry.js';
 import { dbApi } from './db.js';
 import { noticeSuspendedAccounts } from './users/suspended-accounts.js';
+import { upgradeAuth } from './users/upgrade-auth.js';
 import { liveMissionBackends, reattachRemoteMissions, startReaper, sweepZombieMissions } from './agent.js';
 import { startReconcile } from './reconcile.js';
 import { createHttpPlugin } from './kernel/http-service.js';
@@ -89,6 +93,7 @@ import { closePluginSecretCards } from './secrets/plugins.js';
 import { attachBundledReconciler, createBundledReconciler } from './kernel/bundled-reload.js';
 import { PluginLoader } from './plugins/loader.js';
 import { closePluginSpawnCards, narrowLivePluginGrants } from './plugins/policy.js';
+import { narrowLiveDeveloperMode } from './plugins/install.js';
 import { settlePluginPackage } from './plugins/package-binding.js';
 import { closePluginLaunchCard } from './backends/launch-card.js';
 import { unsignedPluginsAllowed } from './plugins/pubkey.js';
@@ -104,7 +109,8 @@ import { licenseState, setLicenseState } from './license/runtime.js';
 import { whiteLabelAllowed } from './license/capabilities.js';
 import { createBetaGate } from './license/beta-gate.js';
 import { createMcpRelayMiddleware } from './mcp-relay-server.js';
-import { kernelBootSummary, pluginFailureNotification } from './kernel/boot-report.js';
+import { builtInBrowserBootLines, kernelBootSummary, pluginFailureNotification } from './kernel/boot-report.js';
+import { refreshBuiltInBrowser } from './built-in-browser.js';
 
 
 /**
@@ -197,7 +203,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   ctx.baseUrl = new URL('./', import.meta.url).href;
 
   await ctx.plugin(Timer);
-  await ctx.plugin(createHttpPlugin(app));
+  await ctx.plugin(createHttpPlugin(app, { upgradeAuth }));
   await ctx.plugin(createHostPlugin(host));
   await ctx.plugin({ name: 'timon-bus-bridge', apply: applyBusBridge });
   await ctx.plugin(Loader);
@@ -223,6 +229,8 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   onBackendsChanged(() => bus.publish({ kind: 'backends_changed' }));
   // The catalogue and the providers overview carry each provider's sign-in: a flip is a change too.
   onProviderSignInChanged(() => bus.publish({ kind: 'backends_changed' }));
+  // A model list that moved with the registry still: a discovery that landed, an account cache the CLI rewrote.
+  onCatalogModelsChanged(() => bus.publish({ kind: 'backends_changed' }));
 
   try {
     const loader = new PluginLoader(ctx, {
@@ -242,8 +250,9 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       // A provider's update waits until no mission is running on its backends.
       backendsInFlight: () => liveMissionBackends(),
       onFailure: (id, message) => notifyPluginFailure(id, message),
-      // `timon plugin remove` edits the file from another process (TODO #663).
-      beforePass: () => narrowLivePluginGrants(),
+      // `timon plugin remove` edits the file from another process (TODO #663),
+      // and so does an operator who closes developer mode by hand.
+      beforePass: () => { narrowLivePluginGrants(); narrowLiveDeveloperMode(); },
       // A package gone without `timon plugin remove` leaves its grants behind (TODO #671).
       settlePackage: (id, pkg) => { settlePluginPackage(id, pkg); },
       // The remover already closed them in the database; only the daemon can
@@ -352,6 +361,13 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
         server.on('upgrade', (req, socket, head) => ctx.http.handleUpgrade(req, socket, head));
       }
       console.log(`[timon] orchestrator (kernel) listening on http://localhost:${port}`);
+      // The app and the browser host start beside the daemon: give them time to offer the browser.
+      setTimeout(() => {
+        void refreshBuiltInBrowser().then((report) => {
+          if (!report) { console.warn('[browser] the built-in browser could not be checked'); return; }
+          for (const line of builtInBrowserBootLines(report)) console.log(line);
+        }).catch((e: unknown) => console.warn(`[browser] the built-in browser could not be checked: ${(e as Error).message}`));
+      }, BROWSER_BOOT_REPORT_DELAY_MS).unref();
     }, (error: NodeJS.ErrnoException) => {
       // Say who holds the port: a service crash-looping on EADDRINUSE is otherwise undiagnosable.
       void (error.code === 'EADDRINUSE' ? inspectListenPort(host, listenHostsFor(listenHost)[0]!, port) : Promise.resolve(undefined))
@@ -364,6 +380,9 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   }
   return ctx;
 }
+
+/** How long after the listen the start-up log says who provides the built-in browser. */
+const BROWSER_BOOT_REPORT_DELAY_MS = 30_000;
 
 /**
  * A failing third-party plugin must show: the daemon carries on, but the human
@@ -404,12 +423,30 @@ function startMissionSearchBackfill(): () => void {
 }
 
 // Direct execution (`node dist/boot.js`, or `index.ts` in kernel mode).
+// The stop signals are caught before the boot: one arriving mid-boot still
+// exits through `process.exit`, with whatever tree exists by then.
+let root: Context | null = null;
+installDaemonShutdown({
+  signals: stopSignalsFor(process.platform),
+  release: async () => { await root?.fiber.dispose(); },
+});
 try {
-  await boot();
+  root = await boot();
 } catch (err) {
   if (err instanceof ConfigError) {
     console.error(`[timon] ${err.message}`);
     process.exit(2);
   }
   throw err;
+}
+
+// The Windows installer asks the service's daemon to stop through a file,
+// with no credential (`host/stop-request.ts`). Watched once booted, so the
+// stop releases a whole tree; a request written during the boot still counts.
+if (stopRequestWatched(process.env, process.platform)) {
+  onDaemonShutdown(watchStopRequest({
+    file: stopRequestPath(TIMON_HOME),
+    startedAt: performance.timeOrigin,
+    request: requestDaemonShutdown,
+  }));
 }

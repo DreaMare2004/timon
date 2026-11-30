@@ -11,6 +11,7 @@
  * holds it until it is unloaded.
  */
 import type { Response } from 'express';
+import { bus } from '../bus.js';
 import { dbApi } from '../db.js';
 import { DuplicateEmailError } from '../users/errors.js';
 import { assertAccountWrite, LicenseCapabilityError } from '../license/capabilities.js';
@@ -19,9 +20,12 @@ import type { UserRow } from '../db.js';
 import { hashPasswordSync } from '../users/password.js';
 import { setSession } from '../users/session-open.js';
 import { onAccountChange } from '../users/account-changes.js';
-import { claimAccountProvider, releaseAccountProvider } from '../users/account-provider-state.js';
+import {
+  claimAccountProvider, clearAccountDirectory, releaseAccountProvider, setAccountDirectory, type DirectoryServerFn,
+} from '../users/account-provider-state.js';
 import type {
-  PluginAccountChange, PluginAccountProvider, PluginAuditEntry, PluginLegacyAccountTable, PluginProviderAccount,
+  PluginAccountChange, PluginAccountProvider, PluginAuditEntry, PluginDirectoryEntry, PluginDirectoryViewer,
+  PluginLegacyAccountTable, PluginProviderAccount,
   PluginProviderAccountPatch, PluginProvisionedAccount, PluginProvisionInput, PluginSessionRequest, PluginSessionResponse,
 } from './contract/accounts.js';
 import { LEGACY_ACCOUNT_TABLES } from '../db.js';
@@ -115,9 +119,19 @@ export function createAccountProviderFacade(opts: {
         });
       } catch (err) {
         if (err instanceof DuplicateEmailError) throw new AccountProviderError('duplicate', 'an account already uses this e-mail');
+        // The licence funnel counts it here, where every account provider's
+        // creation is refused, whatever route of the plugin asked.
+        if (err instanceof LicenseCapabilityError && (err.code === 'user_limit' || err.code === 'single_superadmin_required')) {
+          bus.publish({ kind: 'account_limit_reached', userId: opts.callerUserId?.() ?? null });
+        }
         // The licence quota and the composition refusals carry their own message.
         throw new AccountProviderError('refused', (err as Error).message);
       }
+      // Nobody proved they read this address: an admin typed it, or an
+      // invitation link was handed over by hand. The relay mails a reset code
+      // only to an address it saw confirmed, so the owner is offered the
+      // mailed code from their profile (`docs/EMAIL-CODES.md`).
+      dbApi.setUserEmailUnverified(user.id, true);
       dbApi.insertAuditLog({ userId: null, actor: `plugin:${pluginId}`, action: 'user.create', target: `user:${user.id}`, ip: null });
       return { id: user.id, email: user.email, name: user.name, status };
     },
@@ -232,6 +246,15 @@ export function createAccountProviderFacade(opts: {
       const off = onAccountChange((change) => fn({ userId: change.userId, status: change.status, previous: change.previous }));
       unsubscribes.add(off);
       return () => { off(); unsubscribes.delete(off); };
+    },
+
+    serveDirectory(fn: (viewer: PluginDirectoryViewer) => readonly PluginDirectoryEntry[]): () => void {
+      enter();
+      if (typeof fn !== 'function') throw new AccountProviderError('invalid', 'serveDirectory takes a function');
+      // A fresh wrapper per call: the handle of an earlier call never drops a later one.
+      const server: DirectoryServerFn = (viewer) => fn({ userId: viewer.userId });
+      setAccountDirectory(pluginId, server);
+      return () => { clearAccountDirectory(pluginId, server); };
     },
   };
 }

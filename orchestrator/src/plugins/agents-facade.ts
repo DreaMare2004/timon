@@ -30,7 +30,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { z } from 'zod';
-import { canonicalAgentName, loadConfig, validName, type AgentConfig } from '../agent-config.js';
+import { canonicalAgentName, isValidAgentName, loadConfig, validName, type AgentConfig } from '../agent-config.js';
+import { agentNameKey, normalizeAgentName } from '../agent-name.js';
 import { getRole } from '../agent-roles.js';
 import { isBackendName } from '../backends/index.js';
 import { dbApi } from '../db.js';
@@ -41,6 +42,7 @@ import { isSkillId, setAgentSkills } from '../skill-attachments.js';
 import { declaresAllowedTools } from '../users/skills-mcp-guard.js';
 import { agentAvatarSchema, applyAgentAvatar } from '../agent-avatar.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, type AgentAvatarMode, type AgentLook } from '../agent-look.js';
+import { checkReportsTo } from '../reports-to.js';
 import { mainSeatRemovalRefusal, renameAgentKeepingSeat } from '../main-agent.js';
 import { agentConfigRefusal, RESTRICTED } from '../users/privileged-overrides.js';
 import { withWriteOrigin } from '../write-origin.js';
@@ -92,7 +94,8 @@ export type ScopedAgents = {
 
 /** Agents created by plugins never take a name starting with `_` or `.`:
  *  `_main` and the `_eph-*` agents are the daemon's own. */
-const NameSchema = z.string().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'invalid agent name');
+const NameSchema = z.string().min(1).max(100).transform(normalizeAgentName)
+  .refine((name) => isValidAgentName(name) && !name.startsWith('_'), 'invalid agent name');
 
 const FieldsSchema = z.object({
   systemPrompt: z.string().max(200_000),
@@ -106,6 +109,7 @@ const FieldsSchema = z.object({
   skills: z.array(z.string().min(1).max(100)).max(200).optional(),
   mcpServers: z.array(z.string().min(1).max(200)).max(64).optional(),
   team: z.string().min(1).max(200).nullable().optional(),
+  reportsTo: z.string().min(1).max(100).nullable().optional(),
   // Checked by `parseAgentLook`, whose refusal names the accepted values.
   look: z.unknown().optional(),
   // Same for `parseAgentAvatar`.
@@ -138,7 +142,9 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 
 /** An agent name a plugin may address, canonical, or `null`. */
 export function addressableAgentName(name: unknown): string | null {
-  return typeof name === 'string' && NameSchema.safeParse(name).success ? canonicalAgentName(name) : null;
+  if (typeof name !== 'string') return null;
+  const parsed = NameSchema.safeParse(name);
+  return parsed.success ? canonicalAgentName(parsed.data) : null;
 }
 
 /**
@@ -168,7 +174,7 @@ const teamView = (t: { id: string; name: string; color: string | null; created_a
 export function agentsFor(scope: AgentCallerScope): ScopedAgents {
   const origin = pluginAgentOrigin(scope.pluginId);
 
-  const view = (a: { name: string; backend: string; model: string | null; project: string | null; role: string | null; has_system_prompt: boolean; created_by: string | null; look: AgentLook | null; avatar: AgentAvatarMode | null }): PluginAgent => ({
+  const view = (a: { name: string; backend: string; model: string | null; project: string | null; role: string | null; has_system_prompt: boolean; created_by: string | null; look: AgentLook | null; avatar: AgentAvatarMode | null; reports_to?: string | null }): PluginAgent => ({
     name: a.name,
     backend: a.backend,
     model: a.model,
@@ -179,10 +185,11 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
     mine: a.created_by === origin,
     look: a.look,
     avatar: a.avatar,
+    reportsTo: a.reports_to ?? null,
   });
 
   /** Config fields of an input, checked; `current` is the agent being edited. */
-  const configOf = (fields: z.infer<typeof PatchSchema>, current: AgentConfig | null): Partial<AgentConfig> => {
+  const configOf = (fields: z.infer<typeof PatchSchema>, current: AgentConfig | null, selfName: string): Partial<AgentConfig> => {
     const cfg: Record<string, unknown> = {};
     if (fields.role !== undefined) {
       if (!getRole(fields.role)) throw new PluginAgentError('invalid', `unknown role: ${fields.role}`);
@@ -238,7 +245,25 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
       }
       cfg.team = fields.team;
     }
+    if (fields.reportsTo !== undefined) cfg.reports_to = reportsToOf(fields.reportsTo, selfName);
     return cfg as Partial<AgentConfig>;
+  };
+
+  /** The manager, canonical, or `null` for the derived default. The same check
+   *  as the agents routes (existing agent, not itself, no cycle). A job sees
+   *  only its own agents, so it may name only those: another's answers like a
+   *  missing one, and a plugin cannot hand its agent a manager it cannot see. */
+  const reportsToOf = (value: string | null, self: string): string | null => {
+    let manager: string | null;
+    try {
+      manager = checkReportsTo(self, value);
+    } catch (err) {
+      throw new PluginAgentError('invalid', (err as Error).message);
+    }
+    if (manager && scope.job && loadConfig(manager).created_by !== origin) {
+      throw new PluginAgentError('invalid', `reports_to: unknown agent "${value}"`);
+    }
+    return manager;
   };
 
   /** A request: the account's teams. A job acts for no account: only the
@@ -293,7 +318,7 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
         throw new PluginAgentError('conflict', `agent already exists: ${fields.name}`);
       }
       if (fields.skills) checkSkills(fields.skills);
-      const cfg = configOf(fields, null) as AgentConfig;
+      const cfg = configOf(fields, null, fields.name) as AgentConfig;
       const { getAgent, upsertAgent } = await import('../agent.js');
       const { defaultExcludedMcpIds } = await import('../mcp.js');
       // Same default as `POST /api/agents`: external MCP connectors start off,
@@ -310,7 +335,7 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
       const fields = parse(PatchSchema, patch);
       const { name: target, config: current } = resolveOwnAgent(scope, name);
       if (fields.skills) checkSkills(fields.skills);
-      const cfg = configOf(fields, current);
+      const cfg = configOf(fields, current, target);
       const { getAgent, killRunningForAgent, patchAgentConfig, upsertAgent } = await import('../agent.js');
       if (fields.systemPrompt !== undefined) {
         upsertAgent({ name: target, system_prompt: fields.systemPrompt, config: { ...current, ...cfg } });
@@ -345,7 +370,7 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
       // Names are resolved case-insensitively (`create` refuses `Foo` next to
       // `foo`), whatever the file system says; the agent itself may change case.
       const clash = canonicalAgentName(fresh);
-      if (clash.toLowerCase() !== target.toLowerCase() && existsSync(agentDir(clash))) {
+      if (agentNameKey(clash) !== agentNameKey(target) && existsSync(agentDir(clash))) {
         throw new PluginAgentError('conflict', `agent already exists: ${fresh}`);
       }
       const result = renameAgentKeepingSeat(target, fresh);

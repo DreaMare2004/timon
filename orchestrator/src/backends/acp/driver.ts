@@ -25,7 +25,7 @@ import type {
 } from '../types.js';
 import {
   AcpRpcError, AcpTransport, AcpTransportError,
-  type AcpContentBlock, type AcpMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
+  type AcpContentBlock, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
@@ -60,11 +60,19 @@ export type AcpDriverOptions = {
   /** Thinking level to select once the model is, or null/absent for the
    *  model's own default. */
   reasoningEffort?: string | null;
+  /**
+   * The agent's own session mode to select once the session opens, as the
+   * provider's table maps the mission's `permission_mode`
+   * (`AcpAgentSpec.sessionModes`). Selected only when the session announces it;
+   * null/absent = the session keeps the mode the agent opened it in.
+   */
+  sessionMode?: string | null;
   /** Session to reopen, or null for a fresh one. */
   resumeSession: string | null;
   /** MCP servers of the session, resolved lazily: building them reads the
-   *  user's configuration and may refresh a token. */
-  mcpServers: () => Promise<AcpMcpServer[]>;
+   *  user's configuration and may refresh a token. Called after `initialize`,
+   *  with what the agent announced it takes (`AcpAgentMcp`). */
+  mcpServers: (agent: AcpAgentMcp) => Promise<AcpSessionMcpServer[]>;
   /** This agent never asks (cf. `SessionCapabilities.permissionsByAgent`). */
   permissionsByAgent: boolean;
   /** Only for the messages and the init event: which profile this is. */
@@ -139,6 +147,23 @@ function parseCapabilities(init: AcpRecord, permissionsByAgent: boolean): Sessio
   };
 }
 
+/** The MCP transports an agent announced at `initialize`, beyond stdio. */
+export type AcpAgentMcp = {
+  /** `agentCapabilities.mcpCapabilities.http`: an `McpServerHttp` may be declared to it. */
+  readonly http: boolean;
+};
+
+/**
+ * Read as announced, never assumed: an HTTP entry handed to an agent that does not take it fails the
+ * whole `session/new`, not that server alone. opencode announces it; Hermes and agy announce no
+ * `mcpCapabilities` at all, and are declared HTTP servers only because their provider affirms they
+ * take them (`AcpAgentSpec.mcpHttp: 'always'`).
+ */
+export function announcedMcp(init: AcpRecord): AcpAgentMcp {
+  const mcp = asRecord(asRecord(init.agentCapabilities)?.mcpCapabilities);
+  return { http: mcp?.http === true };
+}
+
 function authHint(init: AcpRecord): string {
   const methods = Array.isArray(init.authMethods) ? init.authMethods : [];
   const names: string[] = [];
@@ -163,6 +188,62 @@ export function currentModel(result: AcpRecord): string | null {
   }
   return null;
 }
+
+/** Id of the session's model config option, null when the agent has none
+ *  (Hermes: `session/set_model` is its only way). */
+export function modelConfigId(result: AcpRecord): string | null {
+  if (!Array.isArray(result.configOptions)) return null;
+  for (const o of result.configOptions) {
+    const r = asRecord(o);
+    if (r && (r.id === 'model' || r.category === 'model')) return str(r.id);
+  }
+  return null;
+}
+
+/** The session modes an agent announced, in either shape: `modes` (applied
+ *  through `session/set_mode`) or a `mode` config option. `null` = none. */
+export type AnnouncedModes = {
+  readonly current: string | null;
+  readonly ids: readonly string[];
+  /** `modes` listed them: `session/set_mode` is the way. */
+  readonly setMode: boolean;
+  /** Id of the `mode` config option, when the agent has one. */
+  readonly configId: string | null;
+};
+
+export function announcedModes(result: AcpRecord): AnnouncedModes | null {
+  const ids: string[] = [];
+  let current: string | null = null;
+  let setMode = false;
+  const modes = asRecord(result.modes);
+  if (modes && Array.isArray(modes.availableModes)) {
+    for (const m of modes.availableModes) {
+      const id = str(asRecord(m)?.id);
+      if (id) ids.push(id);
+    }
+    setMode = ids.length > 0;
+    current = str(modes.currentModeId);
+  }
+  let configId: string | null = null;
+  if (Array.isArray(result.configOptions)) {
+    for (const o of result.configOptions) {
+      const r = asRecord(o);
+      if (!r || !(r.category === 'mode' || r.id === 'mode')) continue;
+      const values = optionValues(r.options);
+      if (values.length === 0) continue;
+      configId = str(r.id);
+      ids.push(...values);
+      current ??= str(r.currentValue);
+      break;
+    }
+  }
+  if (ids.length === 0) return null;
+  return { current, ids: [...new Set(ids)], setMode, configId };
+}
+
+/** Normalized event a driver emits when the session does not run the model or
+ *  thinking level the mission asked for. Persisted: the chat says it. */
+export const MODEL_NOT_APPLIED = 'model_not_applied';
 
 /** The agent's own word for "no level chosen": it is not a level to offer. */
 const DEFAULT_LEVEL = 'default';
@@ -219,7 +300,7 @@ function optionFor(options: readonly AcpPermissionOption[], allow: boolean): Acp
  * surfaces as itself. Shared by the session driver and the model probe, so both sign in the same way.
  */
 export async function newSessionAuthenticating(
-  transport: AcpTransport, init: AcpRecord, params: { cwd: string; mcpServers: AcpMcpServer[] }, authenticateWith: string | undefined,
+  transport: AcpTransport, init: AcpRecord, params: { cwd: string; mcpServers: AcpSessionMcpServer[] }, authenticateWith: string | undefined,
 ): Promise<{ sessionId: string; result: AcpRecord }> {
   try {
     return await transport.newSession(params);
@@ -244,6 +325,10 @@ export class AcpSessionDriver implements SessionDriver {
 
   private sessionInfo: SessionInfo | null = null;
   private sessionId: string | null = null;
+  /** The session's config options as they last stood (session/new, then each
+   *  `session/set_config_option` reply): the way to select a model, and the
+   *  thinking levels of the one running. */
+  private options: AcpRecord = {};
   private replaying = false;
   private systemSent = false;
   private turn: Turn | null = null;
@@ -279,7 +364,7 @@ export class AcpSessionDriver implements SessionDriver {
     try {
       const init = await this.transport.initialize();
       const capabilities = parseCapabilities(init, this.opts.permissionsByAgent);
-      const servers = await this.opts.mcpServers();
+      const servers = await this.opts.mcpServers(announcedMcp(init));
 
       let sessionId: string | null = null;
       let result: AcpRecord = {};
@@ -306,15 +391,41 @@ export class AcpSessionDriver implements SessionDriver {
         }
       }
       this.sessionId = sessionId;
-      await this.applyModel(sessionId, result);
-      await this.applyEffort(sessionId, result);
+      this.options = result;
+      // Read before the model: a `set_config_option` reply replaces the options,
+      // and with them the `modes` the session opened with.
+      const mode = await this.applySessionMode(sessionId, announcedModes(result));
+      const model = await this.applyModel(sessionId);
+      const effort = await this.applyEffort(sessionId);
 
       this.sessionInfo = { sessionId, capabilities, resumed };
       this.systemSent = resumed;
       const init0 = acpInitEvent(sessionId, this.opts.profileId);
-      this.emit([capabilities.permissionsByAgent
-        ? { ...init0, payload: { ...(init0.payload as AcpRecord), permissions_by_agent: true } }
-        : init0]);
+      this.emit([{
+        ...init0,
+        payload: {
+          ...(init0.payload as AcpRecord),
+          // What the session runs, as the agent reports it: the chat's model
+          // gauge reads it, and the stored row keeps it next to what was asked.
+          ...(model.active ? { model: model.active } : {}),
+          ...(model.requested ? { requested_model: model.requested } : {}),
+          ...(capabilities.permissionsByAgent ? { permissions_by_agent: true } : {}),
+          ...(mode !== null ? { session_mode: mode } : {}),
+        },
+      }]);
+      if (model.refused !== null || effort.refused !== null) {
+        this.emit([{
+          type: MODEL_NOT_APPLIED,
+          payload: {
+            type: MODEL_NOT_APPLIED,
+            backend: this.opts.profileId,
+            ...(model.refused !== null
+              ? { requested_model: model.requested, active_model: model.active, model_reason: model.refused }
+              : {}),
+            ...(effort.refused !== null ? { requested_effort: effort.requested, effort_reason: effort.refused } : {}),
+          },
+        }]);
+      }
       return this.sessionInfo;
     } catch (err) {
       this.close();
@@ -324,7 +435,7 @@ export class AcpSessionDriver implements SessionDriver {
 
   /** Reopens a stored session. `null` = the agent cannot or will not, and the
    *  caller starts a fresh one: losing history must not lose the mission. */
-  private async reopen(sessionId: string, caps: SessionCapabilities, servers: AcpMcpServer[]): Promise<AcpRecord | null> {
+  private async reopen(sessionId: string, caps: SessionCapabilities, servers: AcpSessionMcpServer[]): Promise<AcpRecord | null> {
     const params = { sessionId, cwd: this.opts.cwd, mcpServers: servers };
     const ways: Array<() => Promise<AcpRecord>> = [];
     if (caps.resume) ways.push(() => this.transport.resumeSession(params));
@@ -344,31 +455,103 @@ export class AcpSessionDriver implements SessionDriver {
     return null;
   }
 
-  private async applyModel(sessionId: string, result: AcpRecord): Promise<void> {
-    const want = this.opts.model?.trim();
-    if (!want || currentModel(result) === want) return;
+  /** A reply without the options (an agent that answers `{}`) must not erase
+   *  the way to select a model next time. */
+  private keepOptions(reply: AcpRecord): void {
+    if (Array.isArray(reply.configOptions)) this.options = reply;
+  }
+
+  /**
+   * Selects `model`: `session/set_model` first (Hermes), then the session's
+   * `model` config option (opencode answers -32601 to `set_model`). Returns the
+   * agent's reason when neither way took it. Never during a turn.
+   */
+  private async selectModel(sessionId: string, model: string): Promise<string | null> {
     try {
-      await this.transport.setModel(sessionId, want);
+      await this.transport.setModel(sessionId, model);
+      return null;
     } catch (err) {
       if (!(err instanceof AcpRpcError)) throw err;
-      // The agent keeps the model it has; the mission goes on with it rather
-      // than dying on a model id it does not know.
-      console.warn(`[acp] ${this.opts.profileId}: model ${want} not applied (${clip(err.message)})`);
+      const id = modelConfigId(this.options);
+      if (!id) return clip(err.message);
+      try {
+        this.keepOptions(await this.transport.setConfigOption(sessionId, id, model));
+        return null;
+      } catch (err2) {
+        if (!(err2 instanceof AcpRpcError)) throw err2;
+        return clip(err2.message);
+      }
     }
+  }
+
+  private async applyModel(sessionId: string): Promise<{ requested: string | null; active: string | null; refused: string | null }> {
+    const want = this.opts.model?.trim() || null;
+    const before = currentModel(this.options);
+    if (!want || before === want) return { requested: want, active: before, refused: null };
+    const refused = await this.selectModel(sessionId, want);
+    if (refused === null) {
+      // `set_model` answers nothing to read: the agent took the id it was given.
+      const active = currentModel(this.options);
+      return { requested: want, active: active === before ? want : (active ?? want), refused: null };
+    }
+    // The agent keeps the model it has; the mission goes on with it rather
+    // than dying on a model id it does not know, and says so in the chat.
+    console.warn(`[acp] ${this.opts.profileId}: model ${want} not applied (${refused})`);
+    return { requested: want, active: before, refused };
+  }
+
+  /**
+   * Selects the session mode the provider mapped the mission's permission mode
+   * to, when the session announced it. Fail-closed: a mode the agent did not
+   * announce is never replaced by another one, and a refusal leaves the agent's
+   * own mode (it still asks through the card). Returns the mode the session
+   * runs, as far as it is known; null when the agent announced none.
+   */
+  private async applySessionMode(sessionId: string, announced: AnnouncedModes | null): Promise<string | null> {
+    if (!announced) return null;
+    const want = this.opts.sessionMode?.trim() || null;
+    if (!want || want === announced.current) return announced.current;
+    if (!announced.ids.includes(want)) {
+      console.warn(`[acp] ${this.opts.profileId}: session mode ${want} not announced by the agent, kept ${announced.current ?? 'its own'}`);
+      return announced.current;
+    }
+    let reason: string | null = null;
+    if (announced.setMode) {
+      try {
+        await this.transport.setMode(sessionId, want);
+        return want;
+      } catch (err) {
+        if (!(err instanceof AcpRpcError)) throw err;
+        reason = clip(err.message);
+      }
+    }
+    if (announced.configId !== null) {
+      try {
+        this.keepOptions(await this.transport.setConfigOption(sessionId, announced.configId, want));
+        return want;
+      } catch (err) {
+        if (!(err instanceof AcpRpcError)) throw err;
+        reason = clip(err.message);
+      }
+    }
+    console.warn(`[acp] ${this.opts.profileId}: session mode ${want} not applied (${reason ?? 'refused'})`);
+    return announced.current;
   }
 
   /** After the model: a level belongs to the model that declares it, and the
    *  agent refuses one the model does not know. */
-  private async applyEffort(sessionId: string, result: AcpRecord): Promise<void> {
-    const want = this.opts.reasoningEffort?.trim();
-    if (!want) return;
-    const id = thoughtLevels(result)?.id ?? EFFORT_CONFIG_ID;
+  private async applyEffort(sessionId: string): Promise<{ requested: string | null; refused: string | null }> {
+    const want = this.opts.reasoningEffort?.trim() || null;
+    if (!want) return { requested: null, refused: null };
+    const id = thoughtLevels(this.options)?.id ?? EFFORT_CONFIG_ID;
     try {
-      await this.transport.setConfigOption(sessionId, id, want);
+      this.keepOptions(await this.transport.setConfigOption(sessionId, id, want));
+      return { requested: want, refused: null };
     } catch (err) {
       if (!(err instanceof AcpRpcError)) throw err;
       // The agent keeps the model's default level; the mission goes on with it.
       console.warn(`[acp] ${this.opts.profileId}: thinking level ${want} not applied (${clip(err.message)})`);
+      return { requested: want, refused: clip(err.message) };
     }
   }
 
@@ -486,8 +669,7 @@ export class AcpSessionDriver implements SessionDriver {
   async setModel(model: string): Promise<boolean> {
     if (this.turn || this.sessionId === null || this.closed) return false;
     try {
-      await this.transport.setModel(this.sessionId, model);
-      return true;
+      return (await this.selectModel(this.sessionId, model)) === null;
     } catch {
       return false;
     }

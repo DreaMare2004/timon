@@ -33,6 +33,9 @@ async function mount(ctx: TestContext, listed: CommandRequestView[] = []) {
   install('fetch', async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push({ method, url, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
+    if (method === 'POST' && url.endsWith('/done')) {
+      return new Response(JSON.stringify({ ok: true, request: request({ status: 'done', resolvedAt: 2 }) }), { status: 200 });
+    }
     if (method === 'POST') {
       const { decision } = JSON.parse(String(init!.body)) as { decision: CommandRequestView['status'] };
       return new Response(JSON.stringify({ ok: true, request: request({ status: decision, resolvedAt: 2 }) }), { status: 200 });
@@ -64,7 +67,16 @@ async function mount(ctx: TestContext, listed: CommandRequestView[] = []) {
     await act(() => { document.querySelector<HTMLButtonElement>(`button[data-decision="${decision}"]`)!.click(); });
     await until(() => buttons().length === 0 && (decision !== 'paste' || opened.length > 0), `the "${decision}" decision to land`);
   };
-  return { render, buttons, click, until, calls, opened, refuse: () => { accept = false; } };
+  const ran = () => document.querySelector<HTMLButtonElement>('button[data-action="ran"]');
+  const typeOutput = async (text: string) => {
+    const box = document.querySelector<HTMLTextAreaElement>('[data-report-form] textarea')!;
+    const setter = Object.getOwnPropertyDescriptor(Reflect.get(window, 'HTMLTextAreaElement').prototype, 'value')!.set!;
+    await act(() => {
+      setter.call(box, text);
+      box.dispatchEvent(new (Reflect.get(window, 'Event'))('input', { bubbles: true }));
+    });
+  };
+  return { ran, typeOutput, act, render, buttons, click, until, calls, opened, refuse: () => { accept = false; } };
 }
 
 test('three choices where the agent can run the command itself, two on a sandboxed backend', async (t) => {
@@ -125,4 +137,35 @@ test('reloaded, a decided card shows its outcome and asks nothing of the daemon'
   assert.deepEqual(w.buttons(), []);
   assert.match(document.body.textContent ?? '', /Pasted into a terminal/);
   assert.equal(w.calls.length, 0, 'no reconciliation for a decided card');
+});
+
+test('"I ran it" on a pending card reports the pasted output and settles the card as done', async (t) => {
+  const w = await mount(t);
+  await w.render(request());
+  assert.ok(w.ran(), 'offered while the card is pending');
+  await w.act(() => { w.ran()!.click(); });
+  await w.typeOutput('built in 12s');
+  await w.act(() => { document.querySelector<HTMLButtonElement>('button[data-action="send-ran"]')!.click(); });
+  await w.until(() => /the agent was told/.test(document.body.textContent ?? ''), 'the done state');
+  const post = w.calls.find((c) => c.method === 'POST')!;
+  assert.equal(post.url, '/api/ui/terminal/web/proposals/r1/done');
+  assert.deepEqual(post.body, { output: 'built in 12s', origin: 'ui_card_done' });
+  assert.equal(w.ran(), null, 'reported once');
+});
+
+test('after paste the report is still offered, and an empty output sends none', async (t) => {
+  const w = await mount(t);
+  await w.render(request({ status: 'paste', resolvedAt: 2 }));
+  await w.act(() => { w.ran()!.click(); });
+  await w.act(() => { document.querySelector<HTMLButtonElement>('button[data-action="send-ran"]')!.click(); });
+  await w.until(() => /the agent was told/.test(document.body.textContent ?? ''), 'the done state');
+  assert.deepEqual(w.calls.find((c) => c.method === 'POST')!.body, { origin: 'ui_card_done' });
+});
+
+test('a dismissed, allowed or reported card has no "I ran it"', async (t) => {
+  const w = await mount(t);
+  for (const status of ['deny', 'allow', 'done'] as const) {
+    await w.render(request({ id: `r-${status}`, status, resolvedAt: 2 }));
+    assert.equal(w.ran(), null, status);
+  }
 });

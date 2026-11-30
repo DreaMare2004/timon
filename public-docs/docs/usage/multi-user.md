@@ -10,6 +10,8 @@ Once your pro licence is active and Multi-user is installed and on, its **Team**
 
 Each person keeps their own missions, projects and settings; what they may see beyond their own work is what their groups allow.
 
+The address of an account invited or created from the Team page is not confirmed: nobody proved they read it. Its owner confirms it from **Profile**, under **Sign-in email**, with **Confirm your address** › **Send the code** (it needs an internet connection; a card at the bottom left of the app reminds them); until then, **Forgot password** cannot send them a code, and an administrator resets their password from the Team page. The same applies after anyone changes their sign-in email.
+
 ### What permissions do not cover
 
 Every mission runs under the same operating-system account as Timon itself, whoever started it. Permissions decide what a person may do through Timon's screens, commands and tools; against the files of the machine, what protects Timon is the [mission isolation](mission-isolation.md), and it depends on the system:
@@ -27,7 +29,7 @@ Even fenced, a mission writes the projects it works on: what it leaves there run
 
 | Level | What the account sees and does |
 |---|---|
-| **Full access** | Like the superadmin: every section of a provider's page (Connection, API key, Models, Program, its own settings), adding and removing providers, switching them on and off. The Program section decides which program Timon runs on this machine: give this level only to people you would let do that. |
+| **Full access** | Like the superadmin: every section of a provider's page (Connection, API key, Models, Program, its own settings), adding and removing providers, switching them on and off. The Program section decides which program Timon runs on this machine: give this level only to people you would let do that. Setting or removing the program's path stays the superadmin's, signed in to the app. |
 | **Own accounts only** | The list of providers, read only, and on a provider's page the **Connection** section with **its own** [subscription accounts](./subscription-accounts.md): add one, sign it in, rename it, delete it. Nothing else: no program, API key, settings, models, on/off switch or new provider. |
 | **Hidden** | The screen does not appear: no tab, no settings search result, no link from a notification. |
 

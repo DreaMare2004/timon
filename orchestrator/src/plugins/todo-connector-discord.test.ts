@@ -13,7 +13,7 @@ import '../../tests/helpers/paid-license.js';
 process.env.TIMON_TODO_OUTCOME_ENABLED = '1';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
@@ -57,8 +57,8 @@ const { resetPluginPolicyState, spawnCardsSettled } = await import('./policy.js'
 // The investigation a ticket opens is a mission: the operator approved the connector (TODO #562).
 const POLICY = { http: { allow: ['cdn.discordapp.com', 'media.discordapp.net'] }, spawn: { approved: ['todo-connector-discord'], max: 1000 } };
 setConfig(TimonConfigSchema.parse({ pluginPolicy: POLICY }));
-const { apply } = await import(join(EXAMPLE, 'lib/index.js')) as { apply(ctx: unknown): void };
-const { DEFAULT_PROMPT } = await import(join(EXAMPLE, 'lib/core.js')) as { DEFAULT_PROMPT: string };
+const { apply } = await import(pathToFileURL(join(EXAMPLE, 'lib/index.js')).href) as { apply(ctx: unknown): void };
+const { DEFAULT_PROMPT } = await import(pathToFileURL(join(EXAMPLE, 'lib/core.js')).href) as { DEFAULT_PROMPT: string };
 dbApi.upsertProject('timon', {});
 ensureOutcomeTable();
 registerTodoExtension(outcomeExtension);
@@ -372,7 +372,7 @@ test('a ticket\'s images and logs are attached to its idea and announced to the 
   assert.ok(task.description!.includes(`project_todo_attachments_list (id ${idea.id})`));
   assert.match(task.description!, /4 file\(s\) not retrieved/);
   // The notes no longer carry a files section: the idea shows its files.
-  assert.doesNotMatch(idea.notes!, /Pièces jointes|Attachments|file\(s\)|uploads/);
+  assert.doesNotMatch(idea.notes!, /Pièces jointes|Attachments|file\(s\)|uploads/); // french-ok: the French label that must not leak
   for (const text of [idea.notes!, task.description!]) {
     assert.ok(!text.includes('cdn.discordapp.com'), 'expiring links are not kept');
     assert.ok(!text.includes(files[0]!.path), 'no path of the host in a text');

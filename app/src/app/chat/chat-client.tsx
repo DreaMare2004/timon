@@ -6,6 +6,7 @@ import { useChatChrome, WithoutChatChrome } from './chat-chrome';
 import { IslandRoutePrimary, useIslandRouteFocused } from '@/components/islands/island-workspace';
 import { chatPin, fetchAgentDetails, missionOwnerAgent, requestedChatMission } from '@/lib/chat-entry';
 import { missionDetailUrl, takePreloadedChatMission } from '@/lib/chat-mission-preload';
+import { parseHistoryPurgedDays, purgeNotice } from '@/lib/mission-history-purge';
 import {
   chatCacheEpoch, forgetChatMission, getCachedChatMission, historyDeltaUrl, newestEventId, parseHistoryDelta, putCachedChatMission,
 } from '@/lib/chat-mission-cache';
@@ -69,6 +70,7 @@ import { useWidgetHost } from '@/components/widget-host/widget-host';
 import { BROWSER_ANNOTATIONS_POSTED, BROWSER_PANEL_CONTEXT, BROWSER_PANEL_CONTEXT_QUERY, useBrowserPanelOpen, type BrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 import { resultErrorText, isRateLimitMessage } from '@/lib/result-error';
 import { streamIsClosed, watchdogAction } from '@/lib/stream-watchdog';
+import { SEND_RETRY_DELAY_MS, missionGone } from '@/lib/mission-gone';
 import { agentRoleKey, resolveRole } from '@/lib/roles';
 import {
   useBackendCatalog,
@@ -101,6 +103,8 @@ import {
 } from '@/lib/command-requests';
 import { scriptChangedOf, scriptPreviewsOf, type ScriptPreview } from '@/lib/script-preview';
 import { ScriptChangedNotice, ScriptPreviewList } from '@/components/chat/script-preview-list';
+import { CrossProjectNotice } from '@/components/chat/cross-project-notice';
+import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/lib/cross-project-writes';
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
 import { ChatSecretRequestSlot } from '@/components/chat/secret-request-card';
@@ -143,13 +147,17 @@ import type { WorkingEnterMode } from '@/components/chat/chat-appearance';
 import { endsStreamingBubble, routeStreamDelta } from '@/lib/stream-delta';
 import { spawnFailureNotice, type SpawnFailedPayload } from '@/lib/spawn-failure-notice';
 import { turnInterruptedNotice, type TurnInterruptedPayload } from '@/lib/turn-interrupted-notice';
-import { chatTroubleSignal, type SetupChatSignal } from '@/app/setup/agent/setup-trouble';
+import { chatTroubleSignal, type SetupChatSignal } from '@/components/onboarding/setup-trouble';
 import {
   lineOnAbandoned, lineOnOutput, lineOnProviderRetry, lineOnReplayStarted, lineOnResult, retryLineOpen, type RetryLine,
 } from '@/lib/provider-retry-line';
 import { ProviderRetryNotice } from '@/components/chat/provider-retry-notice';
 import { backendFailureNotice, type BackendFailedPayload } from '@/lib/backend-failure-notice';
+import { fenceRefusalEndsTurn, fenceRefusalNotice, fenceSuspicionNotice, type FenceRefusedPayload, type FenceSuspectedPayload } from '@/lib/fence-refusal-notice';
+import { applyFenceGrantResolution, FENCE_GRANT_RESOLVED_EVENT, parseFenceGrant, parseFenceGrantResolution, type FenceGrantView } from '@/lib/fence-grant';
+import { ChatFenceGrantSlot } from '@/components/chat/fence-grant-card';
 import { backendSwitchFailureNotice, type BackendSwitchFailedPayload } from '@/lib/backend-switch-failure-notice';
+import { modelNotAppliedNotice, type ModelNotAppliedPayload } from '@/lib/model-not-applied-notice';
 import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessionless-turn-notice';
 import { createStreamPresentation } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
@@ -176,13 +184,13 @@ import {
   PUSH_TO_TALK_DEFAUT,
 } from '@/lib/push-to-talk';
 import {
-  DICTEE_GRACE_MS,
-  DICTEE_RESTART_DELAY_MS,
-  composerDictee,
-  doitRelancerDictee,
-  erreurDicteeFatale,
-  texteSession,
-} from '@/lib/stt-dictee';
+  DICTATION_GRACE_MS,
+  DICTATION_RESTART_DELAY_MS,
+  composeDictation,
+  shouldRestartDictation,
+  isFatalDictationError,
+  sessionText,
+} from '@/lib/stt-dictation';
 import { choiceFailure, createRecognition, dictationLang, useDictationRoute } from '@/lib/dictation/recognition';
 import { presentEngineConsent } from '@/components/dictation/engine-consent-card';
 import { openSettingsFromAnywhere } from '@/lib/settings-navigation';
@@ -247,13 +255,13 @@ import {
   ChatRailWidgets,
   ChatWidgetRail,
   MISSIONS_WIDGET_ID,
-  PanneauTiroir,
+  DrawerPanel,
   useChatColumns,
   useChatRailsLayout,
-  PoigneesFil,
+  ThreadHandles,
   type ChatRailValue,
 } from '@/components/chat/chat-rails';
-import { estMasquee } from '@/components/chat/chat-columns';
+import { isCollapsed } from '@/components/chat/chat-columns';
 import {
   contextLimitFor,
   contextNudgePct,
@@ -267,7 +275,6 @@ import { ChatComposerSlot } from '@/components/chat/composer';
 import { ChatRewindProvider, ComposerReplyProvider, MessageActionBar, RewindMarker, mountMessageActionSlot, type ChatRewindApi, type ComposerReply } from '@/components/chat/message-actions';
 import { ReplyQuote } from '@/components/chat/reply-quote';
 import type { SetupAvatarRequest } from '@/components/chat/setup-avatar-card';
-import type { AgentActivity } from '@/components/mascot/agent-activity';
 import { DelegationsBar } from '@/components/chat/delegations-bar';
 import { ComposerTrays, composerTrayClass } from '@/components/chat/composer-trays';
 import { useDelegations } from '@/hooks/use-delegations';
@@ -376,7 +383,32 @@ type ToolUse = {
     text: string;
     isError: boolean;
   };
+  /** The turn that made this call ended before its result came: killed,
+   *  cut, restarted. Client-side only, set where a turn ends
+   *  (`interruptUnfinishedTools`); a result that arrives later wins. */
+  interrupted?: boolean;
 };
+
+/** A call over without an answer: shown cut short, never as running. */
+function isCutShort(tool: ToolUse): boolean {
+  return tool.interrupted === true && !tool.result;
+}
+
+/** `messages` with every call still waiting for its result marked as cut
+ *  short. Called where a turn ends: nothing of it is in flight after that,
+ *  and a call it left unanswered would otherwise read as running — with a
+ *  timer counting from its old start — as soon as the next turn raises the
+ *  indicator (TODO #748). A message from the person is NOT such a point: it
+ *  can be sent while a call runs. Same array when nothing changes. */
+function interruptUnfinishedTools(messages: Msg[]): Msg[] {
+  let changed = false;
+  const next = messages.map((m) => {
+    if (m.role !== 'agent' || !m.tools?.some((t) => !t.result && !t.interrupted)) return m;
+    changed = true;
+    return { ...m, tools: m.tools.map((t) => (t.result || t.interrupted ? t : { ...t, interrupted: true })) };
+  });
+  return changed ? next : messages;
+}
 
 /** Who pushed a `user` event when it was not the human — daemon field
  *  `payload.origin` (orchestrator/src/user-origin.ts). Absent = typed in
@@ -458,7 +490,7 @@ type CommittedChat = {
 
 type Msg = {
   id: string;
-  role: 'user' | 'agent' | 'permission' | 'command' | 'proposal' | 'notice' | 'avatar' | 'ui' | 'secret';
+  role: 'user' | 'agent' | 'permission' | 'command' | 'proposal' | 'notice' | 'avatar' | 'ui' | 'secret' | 'fence';
   tag?: 'mission' | 'routine';
   /** Set when the `user` turn was injected by an agent or the daemon: the
    *  bubble then shows that sender, on the agent side, not "you". */
@@ -530,6 +562,8 @@ type Msg = {
     script_previews?: ScriptPreview[];
     /** Files that changed between the card and the Allow, which was refused for it. */
     script_changed?: string[];
+    /** The other projects' files this call would write: the card says so before its buttons. */
+    cross_project?: CrossProjectTarget[];
   };
   /** A command the agent asks the user to decide (role === 'command'). */
   cmd?: CommandRequestView;
@@ -539,6 +573,8 @@ type Msg = {
   uiDocument?: UiDocumentBlock;
   /** A secret the agent asks the user for (role === 'secret'). Never a value. */
   secretRequest?: SecretRequestView;
+  /** A path the mission fence refused, with a folder the daemon offers to open (role === 'fence'). */
+  fenceGrant?: FenceGrantView;
   /** The picture the main agent asks for in its setup conversation (role === 'avatar'). */
   avatarRequest?: SetupAvatarRequest;
   /** Out-of-conversation info line (role === 'notice'): a model change
@@ -1178,7 +1214,6 @@ export function ChatClient({
   keepInView,
   onAgentSpoke,
   onSetupTrouble,
-  onAgentActivity,
   routeParams,
 }: {
   /** Override URL ?agent= param. Used by /multichat to pin a slot to a
@@ -1240,9 +1275,6 @@ export function ChatClient({
    *  alone (a refused tool, a cut turn, the mission ending) — the wizard then
    *  puts its "Skip" forward. */
   onSetupTrouble?: (signal: SetupChatSignal) => void;
-  /** What the agent is doing, at every change: a face that shows it (the
-   *  onboarding chat's mascot, `components/mascot/agent-activity.ts`). */
-  onAgentActivity?: (activity: AgentActivity) => void;
   /** The address this conversation was keyed on, from `ChatRoute`: the live
    *  one moves first, while the previous conversation is still on screen. */
   routeParams?: URLSearchParams;
@@ -1571,6 +1603,9 @@ export function ChatClient({
   // Keyed by mission: a fresh conversation, or one whose detail is still in
   // flight, must not wear the previous mission's owner.
   const [missionOwner, setMissionOwner] = useState<{ missionId: string; owner: MissionOwner | null } | null>(null);
+  // The retention emptied this mission's history: keyed by mission, so a
+  // switch never shows the previous conversation's notice.
+  const [historyPurge, setHistoryPurge] = useState<{ missionId: string; days: number | null } | null>(null);
   const shownOwner = missionOwner && missionOwner.missionId === currentMissionId ? missionOwner.owner : null;
   /** The bound mission is a chat a person started (not a task, a routine or a
    *  sub-mission): the only kind a rewind is offered on. */
@@ -1715,11 +1750,20 @@ export function ChatClient({
   });
   // Missions list for this agent — drives the left rail.
   const [missions, setMissions] = useState<MissionSummary[]>([]);
+  // The parents those missions name outside the list (`?ancestors=1`): kept
+  // apart, so the bind and the ungrouped rail never pick one of them.
+  const [missionAncestors, setMissionAncestors] = useState<MissionSummary[]>([]);
+  // The person's pins older than the list (`?pinned=1`): kept apart too, for
+  // the same reason — the bind picks by activity, never a pin of long ago.
+  const [missionPins, setMissionPins] = useState<MissionSummary[]>([]);
   // A title the daemon writes (generated at the end of a first turn, renamed
   // from another tab) lands in the rail at once, without waiting for the poll.
   useEffect(() => sseOn('mission_title_changed', (ev) => {
     const change = parseMissionTitleChange(String(ev.data));
-    if (change) setMissions((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
+    if (!change) return;
+    setMissions((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
+    setMissionAncestors((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
+    setMissionPins((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
   }), []);
   useEffect(() => {
     if (forcedAgent || compact) return;
@@ -1793,7 +1837,7 @@ export function ChatClient({
 
   /** request_id of a permission card we should scroll into view + highlight
    *  once the conversation is bound and rendered. Set when the user clicks
-   *  a mission card flagged "action requise"; consumed (and cleared) by the
+   *  a mission card flagged "action required"; consumed (and cleared) by the
    *  effect that watches `messages` length below. */
   // A notification's link (`&highlight=<card id>`) is a deep-link too.
   const pendingDeepLinkPermId = useRef<string | null>(params.get('highlight'));
@@ -2225,17 +2269,17 @@ export function ChatClient({
   // that undoes itself on reload, or does not follow from one machine to the
   // next, is useless.
   const {
-    colonnes,
-    inverser: inverserColonnes,
-    basculer: basculerColonne,
-    ajouterOnglet: ajouterOngletColonne,
-    choisirOnglet: choisirOngletColonne,
-    fermerOnglet: fermerOngletColonne,
-    poserLargeur: poserLargeurColonne,
-    poserLargeurs: poserLargeursColonnes,
-    poserFil,
-    ajouterSeconde: ajouterSecondeColonne,
-    retirerSeconde: retirerSecondeColonne,
+    columns: colonnes,
+    swap: swapColumns,
+    toggle: basculerColonne,
+    addTab: ajouterOngletColonne,
+    selectTab: choisirOngletColonne,
+    closeTab: fermerOngletColonne,
+    setWidth: poserLargeurColonne,
+    setWidths: poserLargeursColonnes,
+    setThreadWidth,
+    addSecond: ajouterSecondeColonne,
+    removeSecond: retirerSecondeColonne,
   } = useChatColumns();
   // Lock during the header's CSS transition (max-h + opacity). Without
   // this lock, the reflow triggered by the collapse generates its own
@@ -2706,7 +2750,7 @@ export function ChatClient({
       // of a lightly-active cross-cutting agent (e.g. alice.main) don't
       // even show up to be filtered anymore, they disappear from the
       // rail.
-      const qs = new URLSearchParams({ limit: '300' });
+      const qs = new URLSearchParams({ limit: '300', ancestors: '1', pinned: '1' });
       if (projectSlug) qs.set('project', projectSlug);
       else qs.set('agent', agentId);
       // Shared while in flight: the bind, the poll and the project switch
@@ -2717,7 +2761,9 @@ export function ChatClient({
       const list: MissionSummary[] = j.missions || [];
       // Pure recency sort: the mission whose last message (any event) is the
       // most recent floats to the top, regardless of agent, role or whether
-      // it's a Kanban task or a direct chat. No pinning.
+      // it's a Kanban task or a direct chat. The person's pins are put first
+      // by the rail alone (`lib/mission-rail-groups.ts`), not here: the bind
+      // reads this order to pick the latest mission.
       list.sort((a, b) => {
         const ta = a.last_event_at ?? a.started_at;
         const tb = b.last_event_at ?? b.started_at;
@@ -2736,6 +2782,8 @@ export function ChatClient({
       if ((projectSlug || agentReadyRef.current) && fresh && !shrinks) {
         if (projectSlug) missionsProjectScoped.current = true;
         setMissions(list);
+        setMissionAncestors(Array.isArray(j.ancestors) ? j.ancestors : []);
+        setMissionPins(Array.isArray(j.pinned_missions) ? j.pinned_missions : []);
       }
       return list;
     } catch {
@@ -2745,6 +2793,8 @@ export function ChatClient({
 
   const refreshMissionsRef = useRef(refreshMissions);
   refreshMissionsRef.current = refreshMissions;
+  /** The rail's "read the list again", stable across renders. */
+  const reloadMissions = useCallback(() => { void refreshMissionsRef.current(); }, []);
   /** True while `bindMission` replays a mission's history through `ingest`. */
   const replaying = useRef(false);
 
@@ -2831,6 +2881,7 @@ export function ChatClient({
     // a chat this misses gets a 403 toast from the route.
     const started = (key: string) => detail[key] !== null && detail[key] !== undefined;
     setInteractiveMission(started('task_id') || started('routine_id') || started('parent_mission_id') ? null : missionId);
+    setHistoryPurge({ missionId, days: parseHistoryPurgedDays(detail) });
     return owner;
   }
 
@@ -2932,6 +2983,9 @@ export function ChatClient({
         // authoritative.
         const preparing = detail.turn_preparing === true;
         setThinking(Boolean(detail.turn_active) || preparing);
+        // No turn running, even one being prepared: nothing the replay left
+        // unanswered is in flight. Queued after the replay's own updates.
+        if (!detail.turn_active) setMessages(interruptUnfinishedTools);
         activeMissionId.current = missionId;
         pinMissionInUrl(missionId, owner);
         freshStart.current = false;
@@ -3181,7 +3235,7 @@ export function ChatClient({
     if (!target) return;
     // A card older than the mounted window has no node to scroll to yet:
     // widen the window first, this effect runs again once it is mounted.
-    const index = messages.findIndex((m) => m.perm?.request_id === target || m.cmd?.id === target || m.proposal?.id === target || m.secretRequest?.id === target);
+    const index = messages.findIndex((m) => m.perm?.request_id === target || m.cmd?.id === target || m.proposal?.id === target || m.secretRequest?.id === target || m.fenceGrant?.id === target);
     // Older than the loaded history: read back until it is in, page by page
     // (each page lands in `messages`, which runs this effect again).
     if (index < 0 && hasOlderHistory) {
@@ -3310,11 +3364,6 @@ export function ChatClient({
   // composer's queue when the agent is mid-turn. Documents themselves are not
   // counted: a pending one is precisely what may be shown in full screen.
   const awaitingUser = useMemo(() => messages.some(isPendingCard), [messages]);
-  const activityRef = useRef(onAgentActivity);
-  activityRef.current = onAgentActivity;
-  useEffect(() => {
-    activityRef.current?.({ busy: thinking, tool: thinking ? thinkingHint : null, awaitingUser });
-  }, [thinking, thinkingHint, awaitingUser]);
   // The latest `openStream`: the callback below lives across renders.
   const openStreamLatest = useRef(openStream);
   openStreamLatest.current = openStream;
@@ -3608,6 +3657,7 @@ export function ChatClient({
     if (meta.type === 'turn_retry_abandoned' || payload.type === 'turn_retry_abandoned') {
       showRetryLine(lineOnAbandoned(retryLineRef.current?.line ?? null, payload, providerNameRef.current), meta.timestamp);
       turnSeq.current += 1;
+      setMessages(interruptUnfinishedTools);
       setThinking(false);
       setThinkingHint(null);
       return;
@@ -3627,6 +3677,8 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
+      // Steered included: the calls in flight were cut with the turn.
+      setMessages(interruptUnfinishedTools);
       // A steered turn is cut to go on at once: the agent is still at work.
       if ((payload as TurnInterruptedPayload).reason === 'steered') return;
       setThinking(false);
@@ -3651,6 +3703,44 @@ export function ChatClient({
       turnSeq.current += 1;
       setThinking(false);
       setThinkingHint(null);
+      return;
+    }
+    // The mission fence refused a path the CLI needed: name the fence, the path and the
+    // setting. Refused at launch, the mission never started and the turn ends here.
+    if (meta.type === 'fence_refused') {
+      const refusal = payload as FenceRefusedPayload;
+      // A folder the daemon offers to open (TODO #1162): a card that answers it, in place
+      // of the notice. Never for the Timon home or a credential folder: those keep the notice.
+      const grant = parseFenceGrant(payload);
+      setMessages((m) => {
+        if (grant && m.some((x) => x.fenceGrant?.id === grant.id)) return m;
+        return [
+          ...m,
+          grant
+            ? { id: 'fence:' + grant.id, role: 'fence', t: fmtTimeAt(meta.timestamp), content: '', fenceGrant: grant }
+            : { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), content: '', notice: fenceRefusalNotice(refusal) },
+        ];
+      });
+      if (fenceRefusalEndsTurn(refusal)) {
+        turnSeq.current += 1;
+        setMessages(interruptUnfinishedTools);
+        setThinking(false);
+        setThinkingHint(null);
+      }
+      return;
+    }
+    // A fenced CLI stopped on a refusal that names no path: the fence is the likely cause, said
+    // with its setting. The turn's own end (`result`, `backend_failed`) closes it, not this.
+    if (meta.type === 'fence_suspected') {
+      const notice = fenceSuspicionNotice(payload as FenceSuspectedPayload);
+      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), content: '', notice }]);
+      return;
+    }
+    // The person's answer to a fence card, here or in another window: the card shows it.
+    if (meta.type === FENCE_GRANT_RESOLVED_EVENT) {
+      const resolution = parseFenceGrantResolution(payload);
+      if (!resolution) return;
+      setMessages((m) => m.map((x) => (x.fenceGrant?.id === resolution.id ? { ...x, fenceGrant: applyFenceGrantResolution(x.fenceGrant, resolution) } : x)));
       return;
     }
     // The backend started, then ended its turn without a word (TIM-0049): say so, with what it wrote.
@@ -3688,6 +3778,18 @@ export function ChatClient({
       turnSeq.current += 1;
       setThinking(false);
       setThinkingHint(null);
+      return;
+    }
+    // The agent kept another model or thinking level than the one asked for.
+    // Emitted as the session opens, before the turn runs: the turn goes on, so
+    // neither the bubble nor the thinking indicator is closed here.
+    if (meta.type === 'model_not_applied') {
+      const notice = modelNotAppliedNotice(payload as ModelNotAppliedPayload);
+      if (!notice) return;
+      setMessages((m) => [
+        ...m,
+        { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), content: '', notice },
+      ]);
       return;
     }
     // Model change mid-mission (POST /api/missions/:id/model). Persisted
@@ -3846,12 +3948,13 @@ export function ChatClient({
     // Permission prompt: orchestrator emits these out-of-band when claude's
     // permission-prompt-tool MCP is invoked. We render a card with Allow/Deny.
     if (meta.type === 'permission_request') {
-      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown };
+      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown; cross_project?: unknown };
       if (!p.id || !p.tool_name) return;
       const scopes = approvalScopesOf(p.scopes);
       const motif = scopes.length && typeof p.approval_motif === 'string' ? p.approval_motif : null;
       const shell = shellCardOf(p);
       const scripts = scriptPreviewsOf(p.script_previews);
+      const crossProject = crossProjectTargetsOf(p.cross_project);
       setMessages((m) => {
         // Replay-safe: don't duplicate if we already have this card.
         if (m.some((x) => x.perm?.request_id === p.id)) return m;
@@ -3869,6 +3972,7 @@ export function ChatClient({
               ...(shell ?? {}),
               ...(typeof p.expires_at === 'number' ? { expires_at: p.expires_at } : {}),
               ...(scripts.length ? { script_previews: scripts } : {}),
+              ...(crossProject.length ? { cross_project: crossProject } : {}),
             },
           },
         ];
@@ -4022,6 +4126,24 @@ export function ChatClient({
       ]);
       return;
     }
+    // A mission nobody watches tried to write into another project's folder: refused with no
+    // card, so the thread says it, or the person would never learn it happened.
+    if (meta.type === 'cross_project_write_refused') {
+      const projects = projectsOf(crossProjectTargetsOf((payload as { writes?: unknown }).writes));
+      if (projects.length === 0) return;
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice: i18n('chatSurface.crossProject.refused', { count: projects.length, projects: projects.join(', ') }),
+          noticeTone: 'alert',
+        },
+      ]);
+      return;
+    }
     // A Web Push reached a phone: the card's deadline moved further out.
     if (meta.type === 'permission_timeout_adapted') {
       const p = payload as { id?: string; expires_at?: unknown };
@@ -4124,6 +4246,8 @@ export function ChatClient({
       if (typeof replay === 'number') {
         showRetryLine(lineOnReplayStarted(retryLineRef.current?.line ?? null, replay, providerNameRef.current), meta.timestamp);
         turnSeq.current += 1;
+        // The dropped attempt is over: its calls start again from scratch.
+        setMessages(interruptUnfinishedTools);
         setThinking(true);
         return;
       }
@@ -4374,8 +4498,10 @@ export function ChatClient({
       const retryLine = lineOnResult(retryLineRef.current?.line ?? null, payload, providerNameRef.current);
       if (retryLine) showRetryLine(retryLine, meta.timestamp);
       const replaying = retryLine?.state === 'replaying';
-      // The turn is over: it closes the bubble it was filling.
+      // The turn is over: it closes the bubble it was filling, and the calls
+      // it left unanswered.
       turnSeq.current += 1;
+      setMessages(interruptUnfinishedTools);
       // A turn Timon replays is not over: the agent will speak again.
       setThinking(replaying);
       setThinkingHint(null);
@@ -4626,6 +4752,9 @@ export function ChatClient({
     // provisional bubble orphaned at the bottom of the thread.
     es.addEventListener('turn_complete', () => {
       resetStream();
+      // The process is done with this turn: whatever it left unanswered is
+      // over, even when its `result` never reached the stream.
+      setMessages(interruptUnfinishedTools);
       // The agent may have committed, switched branch or merged: every Git
       // read on screen catches up now, not at the next stray event.
       invalidateGit();
@@ -4649,6 +4778,7 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
+      setMessages(interruptUnfinishedTools);
       setThinking(false);
       setThinkingHint(null);
       // Mission closed but still resumable in place (/send → respawn with
@@ -4713,6 +4843,7 @@ export function ChatClient({
         // behind this indicator must not wait for a `turn_complete` to come. On a
         // mission gone it fails and says so, and the next send starts a new one.
         turnSeq.current += 1;
+        setMessages(interruptUnfinishedTools);
         setThinking(false);
         setThinkingHint(null);
         void flushQueuedTurn();
@@ -4758,6 +4889,7 @@ export function ChatClient({
         // A turn that ends here closes its bubble just like `result` does:
         // without the bump, the next one would keep writing into it.
         turnSeq.current += 1;
+        setMessages(interruptUnfinishedTools);
         setThinking(false);
         setThinkingHint(null);
       }
@@ -4768,6 +4900,7 @@ export function ChatClient({
       // A turn that ends here closes its bubble just like `result` does:
       // without the bump, the next one would keep writing into it.
       turnSeq.current += 1;
+      setMessages(interruptUnfinishedTools);
       setThinking(false);
       setThinkingHint(null);
     } finally {
@@ -4988,7 +5121,7 @@ export function ChatClient({
         refreshMissions();
       } else {
         const mid = activeMissionId.current;
-        const res = await fetch(
+        const postSend = () => fetch(
           '/api/ui/missions/' + mid + '/send',
           {
             method: 'POST',
@@ -4996,6 +5129,14 @@ export function ChatClient({
             body: JSON.stringify(sendBody()),
           },
         );
+        let res = await postSend();
+        // Only `mission_not_found` means the conversation is gone. Any other
+        // 404 is a mission that still exists, caught while its process was
+        // being replaced: try once more before saying so (TIM-0167).
+        if (res.status === 404 && !(await missionGone(res))) {
+          await new Promise((resolve) => setTimeout(resolve, SEND_RETRY_DELAY_MS));
+          res = await postSend();
+        }
         if (res.ok) {
           contextSent.current = true;
           // The mission may have died (restart / crash) and was just
@@ -5069,9 +5210,14 @@ export function ChatClient({
           const j = await res.clone().json().catch(() => ({}) as Record<string, unknown>);
           if (isReplyRefusal(j)) throw new Error(i18n('chatPage.replyRefused'));
         }
-        // Resume impossible (mission not found). We fall back to a fresh
-        // spawn — keeping the session_id so the CLI resumes where the
-        // previous process left off.
+        // The mission still exists: a fresh spawn would run a twin of it on
+        // the same session and split the thread (TIM-0167). Say what failed.
+        if (!res.ok && !(await missionGone(res))) {
+          const j: unknown = await res.clone().json().catch(() => null);
+          throw new Error(apiErrorMessage(j, { status: res.status }));
+        }
+        // The mission is gone. We fall back to a fresh spawn — keeping the
+        // session_id so the CLI resumes where the previous process left off.
         if (!res.ok) {
           activeStream.current?.close();
           activeStream.current = null;
@@ -5212,7 +5358,7 @@ export function ChatClient({
         silenceTimerRef.current = null;
         manualStopRef.current = true;
         recognition.stop();
-      }, DICTEE_GRACE_MS);
+      }, DICTATION_GRACE_MS);
     };
     armSilenceTimer();
     // The silence window counts from when the engine listens: the desktop's
@@ -5229,14 +5375,14 @@ export function ChatClient({
       // The whole `results` array, never from `event.resultIndex`: in
       // continuous listening the index points at the only segment that just
       // changed, and composing from it would drop everything said before the
-      // pause (cf. lib/stt-dictee).
-      const text = texteSession(
+      // pause (cf. lib/stt-dictation).
+      const text = sessionText(
         Array.from({ length: event.results.length }, (_, i) => ({
           isFinal: event.results[i]!.isFinal,
           transcript: event.results[i]![0].transcript,
         })),
       );
-      const next = composerDictee(dictationBaseRef.current, text);
+      const next = composeDictation(dictationBaseRef.current, text);
       const draft = dictationDraftRef.current;
       const written = draft
         ? writeDictationDraft(draft, { owner: draftOwnerRef.current, text: liveInputRef.current }, next)
@@ -5277,7 +5423,7 @@ export function ChatClient({
         relanceApresConflitRef.current = true;
         return;
       }
-      if (erreurDicteeFatale(event.error)) {
+      if (isFatalDictationError(event.error)) {
         dicteeFataleRef.current = true;
         toast.error(i18n('chatPage.dictationUnavailable', { error: event.error }));
         return;
@@ -5295,10 +5441,10 @@ export function ChatClient({
       if (recognitionRef.current !== recognition) return;
       if (
         !relanceApresConflitRef.current &&
-        doitRelancerDictee({
-          arretManuel: manualStopRef.current,
-          erreurFatale: dicteeFataleRef.current,
-          depuisDerniereActivite: Date.now() - derniereActiviteRef.current,
+        shouldRestartDictation({
+          stoppedByUser: manualStopRef.current,
+          fatalError: dicteeFataleRef.current,
+          sinceLastActivity: Date.now() - derniereActiviteRef.current,
         })
       ) {
         // Still within the grace window: the speaker is looking for their
@@ -5306,7 +5452,7 @@ export function ChatClient({
         // the new session starts from an empty `event.results` and its first
         // `onresult` would otherwise wipe everything said so far. `recording`
         // stays true, the button doesn't blink.
-        dictationBaseRef.current = composerDictee(dictationBaseRef.current, texteSessionRef.current);
+        dictationBaseRef.current = composeDictation(dictationBaseRef.current, texteSessionRef.current);
         texteSessionRef.current = '';
         if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
         restartTimerRef.current = window.setTimeout(() => {
@@ -5319,7 +5465,7 @@ export function ChatClient({
             // The engine still holds the previous instance: its own `onend`
             // will come back through here.
           }
-        }, DICTEE_RESTART_DELAY_MS);
+        }, DICTATION_RESTART_DELAY_MS);
         return;
       }
       manualStopRef.current = false;
@@ -5611,7 +5757,9 @@ export function ChatClient({
       const m = messages[i]!;
       if (m.role !== 'agent') continue;
       if (!m.tools?.length) return [];
-      return m.tools.filter((t) => !t.result);
+      // A call a finished turn left unanswered is not running, whatever
+      // the indicator says about the turn after it (TODO #748).
+      return m.tools.filter((t) => !t.result && !t.interrupted);
     }
     return [];
   }, [messages, thinking]);
@@ -5629,7 +5777,10 @@ export function ChatClient({
     // tool_result and the model's next token nothing is running, and the
     // stricter test would hand the wait back to the "thinking" bubble for
     // those seconds — the extra bubble, blinking once per round-trip.
-    return last?.role === 'agent' && (last.tools?.length ?? 0) > 0 ? last.id : null;
+    // A bubble holding a cut call belongs to a turn that is over: the one
+    // being prepared or starting will write its own.
+    if (last?.role !== 'agent' || !last.tools?.length) return null;
+    return last.tools.some(isCutShort) ? null : last.id;
   }, [messages, thinking]);
 
   /** Stacked shows the running call INSIDE the bubble, with its own timer.
@@ -5731,6 +5882,8 @@ export function ChatClient({
       projectColor,
       projectIcon,
       missions: railMissions,
+      missionAncestors,
+      missionPins,
       delegations,
       currentMissionId,
       thinking,
@@ -5738,8 +5891,9 @@ export function ChatClient({
       onNew: nouvelleConversation,
       newMission,
       onKill: killMission,
+      onMissionsChanged: reloadMissions,
     }),
-    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission],
+    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, missionAncestors, missionPins, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission, reloadMissions],
   );
 
   // What only the mission sheet reads: a separate memo so the cost and tokens,
@@ -5748,13 +5902,15 @@ export function ChatClient({
     () => ({
       currentSessionId,
       stats,
+      backend: effBackend,
+      model: effModel,
       agentTodos,
       allSkills,
       onToggleSkill: toggleSkill,
       allMcp,
       onToggleMcp: toggleMcp,
     }),
-    [currentSessionId, stats, agentTodos, allSkills, toggleSkill, allMcp, toggleMcp],
+    [currentSessionId, stats, effBackend, effModel, agentTodos, allSkills, toggleSkill, allMcp, toggleMcp],
   );
   useLayoutEffect(() => {
     if (!chrome) return;
@@ -5773,12 +5929,12 @@ export function ChatClient({
   // A column only exists if it holds something: the thread's gutter follows,
   // otherwise a rail emptied of its cards would leave a 300 px blank.
   // Across all tabs: an empty shown tab does not take the column away. Widths
-  // come from the layout, then from the room the chat has (`planifierRails`).
+  // come from the layout, then from the room the chat has (`planRails`).
   const rails = useChatRailsLayout(colonnes, { compact });
-  const zoneGauche = rails.gauche.colonne;
-  const zoneDroite = rails.droite.colonne;
-  const colonneGaucheOccupee = rails.gauche.occupee;
-  const colonneDroiteOccupee = rails.droite.occupee;
+  const zoneGauche = rails.left.column;
+  const zoneDroite = rails.right.column;
+  const colonneGaucheOccupee = rails.left.occupied;
+  const colonneDroiteOccupee = rails.right.occupied;
   // Focus mode sits ON TOP of the collapse, it does not write it: leaving it
   // gives the screen back exactly as it was on entry, collapsed column
   // included. It gives way to layout editing and to a drag in progress — cards
@@ -5786,13 +5942,13 @@ export function ChatClient({
   const focus = appearance.focusMode && widgetDragging === null && !layoutEditing;
   // A narrow chat shows its columns as panels of the island, one open at a
   // time; widening the chat closes whatever was open.
-  useEffect(() => { if (!rails.tiroir) setPanneauOuvert(null); }, [rails.tiroir]);
+  useEffect(() => { if (!rails.drawer) setPanneauOuvert(null); }, [rails.drawer]);
   const missionsAutorisees = useChatMissionsAllowed();
   // The missions list keeps a way in when the user took its card out of both
   // columns (moved it elsewhere, or removed it). Not when the role has no right
   // to the card: that is why it is in no column.
-  const missionsEnColonne = [rails.gauche, rails.droite].some((c) =>
-    c.visible && c.rails.some((r) => r.onglets.some((z) => widgetsOf(z).some((w) => w.id === MISSIONS_WIDGET_ID))));
+  const missionsEnColonne = [rails.left, rails.right].some((c) =>
+    c.visible && c.rails.some((r) => r.tabs.some((z) => widgetsOf(z).some((w) => w.id === MISSIONS_WIDGET_ID))));
   /**
    * What the columns look like, given whether this chat holds the zones (Q10).
    * Computed where the page's own flag is read synchronously: a chat that
@@ -5802,12 +5958,12 @@ export function ChatClient({
   const disposition = (holdsZones: boolean) => {
     // Not the primary chat: its columns are triggers only, as on a narrow chat.
     const passif = !compact && !holdsZones;
-    const tiroir = rails.tiroir || passif;
+    const tiroir = rails.drawer || passif;
     return {
       passif,
       tiroir,
-      railGaucheVisible: rails.gauche.visible && !tiroir,
-      railDroitVisible: rails.droite.visible && !tiroir,
+      railGaucheVisible: rails.left.visible && !tiroir,
+      railDroitVisible: rails.right.visible && !tiroir,
       panneau: tiroir && !compact && !passif ? panneauOuvert : null,
       accesMissions: tiroir && !compact && !missionsEnColonne && missionsAutorisees,
     };
@@ -5816,7 +5972,7 @@ export function ChatClient({
   // makes it primary. The panel opens only if that chat is narrow; wide, its
   // columns simply come back beside the thread.
   const ouvrirPanneau = (cible: 'left' | 'right' | 'missions') => {
-    if (!rails.tiroir) return;
+    if (!rails.drawer) return;
     setPanneauOuvert((p) => (p === cible ? null : cible));
   };
 
@@ -5830,6 +5986,11 @@ export function ChatClient({
   // The bubble being written, or the "thinking" bubble that stands for it; an
   // inline turn writes into its last message instead.
   const writing = Boolean(streamText) || (thinking && !inlineRunning);
+  const purge = purgeNotice(
+    historyPurge && historyPurge.missionId === currentMissionId ? historyPurge.days : null,
+    messages.length,
+    threadStart > 0 || hasOlderHistory,
+  );
   const liveBubble = useMemo(() => liveBubbleOf(messages, writing), [messages, writing]);
   const faceState = bubbleState(activityState({ busy: thinking, tool: thinking ? thinkingHint : null, awaitingUser }), storedFace);
   const bubbleFace = useMemo<BubbleFace>(
@@ -5910,7 +6071,7 @@ export function ChatClient({
       {/* Single column on mobile (chat only); the left/right rails float
           `fixed` over the central column from lg onward (like on
           /agents), the central column just reserves their width as
-          padding. Narrower, each one is a panel of the island (`PanneauTiroir`).
+          padding. Narrower, each one is a panel of the island (`DrawerPanel`).
           In compact mode, only the central column is rendered. */}
       <ChatRailProvider value={railValue} info={railInfo}>
       <ChatIslandHost embedded={compact || inIsland || !!chrome}>
@@ -5921,14 +6082,14 @@ export function ChatClient({
       // columns are out of the way or the room beside them is slim, then the
       // whole of it. Measured from the island, not the viewport: a chat in a
       // half-screen island is as tight as a phone.
-      const largeurFil = rails.disponible
-        - (railGaucheVisible ? rails.gauche.gouttiere : 0)
-        - (railDroitVisible ? rails.droite.gouttiere : 0);
+      const largeurFil = rails.available
+        - (railGaucheVisible ? rails.left.gutter : 0)
+        - (railDroitVisible ? rails.right.gutter : 0);
       // The setup conversation has no columns: its text keeps the setup composer's width.
       // A reading width chosen by the user keeps the thread centred and capped
       // whatever the columns do; only a phone-narrow chat still takes it all.
       const filChoisi = setup || dense ? undefined : colonnes.fil;
-      const larg = !setup && (narrow || (!dense && filChoisi === undefined && rails.disponible > 0
+      const larg = !setup && (narrow || (!dense && filChoisi === undefined && rails.available > 0
         && ((!railGaucheVisible && !railDroitVisible) || largeurFil < LARGEUR_FIL_PLEINE)));
       // A thread as slim as a phone, whatever the window: the `md:`/`lg:`
       // gutters and the avatar grid read the viewport, so a narrow island on
@@ -5936,7 +6097,7 @@ export function ChatClient({
       // means not narrow, or every first paint would flicker compact. The
       // island's width, not `largeurFil`: floating columns keep the thread at
       // 480px minimum, and a laptop with both open must stay a desktop chat.
-      const etroit = !dense && rails.disponible > 0 && rails.disponible < FIL_ETROIT;
+      const etroit = !dense && rails.available > 0 && rails.available < FIL_ETROIT;
       // The side margin follows the same measure. Once the columns fold into
       // panels for want of room (`rails.tiroir`), the thread and the composer
       // take the island's whole width: no margin left, the scrollbar on the
@@ -5945,8 +6106,8 @@ export function ChatClient({
       // (a 24px gutter there only eats text), the viewport's steps beyond.
       // Unmeasured (0), the viewport decides alone. 24px from
       // LARGEUR_FIL_PLEINE exactly: the capped thread's `+48px` below assumes it.
-      const margeChat = dense || rails.disponible === 0 ? MARGE_VIEWPORT
-        : rails.tiroir ? MARGE_NULLE
+      const margeChat = dense || rails.available === 0 ? MARGE_VIEWPORT
+        : rails.drawer ? MARGE_NULLE
           : largeurFil < LARGEUR_FIL_PLEINE ? MARGE_MOYENNE
             : MARGE_VIEWPORT;
       // Room to spare: the column grows with the thread, keeping a margin
@@ -5963,15 +6124,15 @@ export function ChatClient({
           page, the chat zones do not exist. Only the
           primary chat of the view registers them (Q10). */}
       {!compact && !passif && <ChatRailWidgets />}
-      <div ref={rails.mesurer} className="relative min-h-0 flex-1 overflow-hidden">
+      <div ref={rails.measure} className="relative min-h-0 flex-1 overflow-hidden">
         {!compact && !inIsland && <ChatIslandUnderlay />}
         {/* The columns on each side, from the edge towards the thread. The
             right one takes the place of the mission sheet, whose blocks it now
             carries — one per card. Emptied of everything, a column paints
             nothing and the thread gets the width back. */}
-        {!passif && ([rails.gauche, rails.droite] as const).map((cote) => cote.visible && cote.rails.map((rail) => {
-          const colonne = i18n(cote.cote === 'left' ? 'chatPage.leftRail' : 'chatPage.rightRail');
-          const label = rail.seconde ? i18n('chatPage.secondColumn', { column: colonne }) : colonne;
+        {!passif && ([rails.left, rails.right] as const).map((cote) => cote.visible && cote.rails.map((rail) => {
+          const colonne = i18n(cote.side === 'left' ? 'chatPage.leftRail' : 'chatPage.rightRail');
+          const label = rail.second ? i18n('chatPage.secondColumn', { column: colonne }) : colonne;
           if (tiroir) {
             // A panel: the column's real tabs and cards, none of the wide
             // screen's chrome (collapse, width, second column).
@@ -5980,20 +6141,20 @@ export function ChatClient({
                 key={rail.zone}
                 zone={rail.zone}
                 slot={rail.slot}
-                onglets={rail.onglets}
-                actif={rail.actif}
-                noms={rail.noms}
-                cote={cote.cote}
+                tabs={rail.tabs}
+                active={rail.active}
+                names={rail.names}
+                side={cote.side}
                 label={label}
-                onSwap={inverserColonnes}
-                onSelectTab={(z: string) => choisirOngletColonne(cote.colonne, z)}
-                onAddTab={() => ajouterOngletColonne(cote.colonne)}
-                onCloseTab={(z: string) => fermerOngletColonne(cote.colonne, z)}
-                tiroir={{
-                  id: `chat-panel-${cote.cote}`,
-                  ouvert: panneau === cote.cote,
-                  onFermer: fermerPanneau,
-                  largeur: rail.largeur,
+                onSwap={swapColumns}
+                onSelectTab={(z: string) => choisirOngletColonne(cote.column, z)}
+                onAddTab={() => ajouterOngletColonne(cote.column)}
+                onCloseTab={(z: string) => fermerOngletColonne(cote.column, z)}
+                drawer={{
+                  id: `chat-panel-${cote.side}`,
+                  open: panneau === cote.side,
+                  onClose: fermerPanneau,
+                  width: rail.width,
                 }}
               />
             );
@@ -6005,33 +6166,33 @@ export function ChatClient({
               key={rail.zone}
               zone={rail.zone}
               slot={rail.slot}
-              onglets={rail.onglets}
-              actif={rail.actif}
-              noms={rail.noms}
-              cote={cote.cote}
+              tabs={rail.tabs}
+              active={rail.active}
+              names={rail.names}
+              side={cote.side}
               label={label}
-              {...(rail.seconde ? {
-                onRemoveColumn: () => retirerSecondeColonne(cote.colonne),
+              {...(rail.second ? {
+                onRemoveColumn: () => retirerSecondeColonne(cote.column),
               } : {
-                onCollapse: () => basculerColonne(cote.colonne),
-                onSwap: inverserColonnes,
-                onSelectTab: (z: string) => choisirOngletColonne(cote.colonne, z),
-                onAddTab: () => ajouterOngletColonne(cote.colonne),
-                onCloseTab: (z: string) => fermerOngletColonne(cote.colonne, z),
-                onAddColumn: cote.aSeconde ? undefined : () => ajouterSecondeColonne(cote.colonne),
+                onCollapse: () => basculerColonne(cote.column),
+                onSwap: swapColumns,
+                onSelectTab: (z: string) => choisirOngletColonne(cote.column, z),
+                onAddTab: () => ajouterOngletColonne(cote.column),
+                onCloseTab: (z: string) => fermerOngletColonne(cote.column, z),
+                onAddColumn: cote.hasSecond ? undefined : () => ajouterSecondeColonne(cote.column),
               })}
-              ecartee={focus}
-              decalage={rail.decalage}
-              redimension={(() => {
+              pushedAside={focus}
+              offset={rail.offset}
+              resize={(() => {
                 // The same rank on the other side — a column mirrors a column,
                 // a second column a second column — so the screen stays
-                // symmetrical. Ctrl resizes this one alone (`PoigneeLargeur`).
-                const autre = cote.cote === 'left' ? rails.droite : rails.gauche;
-                const jumelle = autre.visible ? autre.rails.find((r) => r.seconde === rail.seconde) : undefined;
+                // symmetrical. Ctrl resizes this one alone (`WidthHandle`).
+                const autre = cote.side === 'left' ? rails.right : rails.left;
+                const jumelle = autre.visible ? autre.rails.find((r) => r.second === rail.second) : undefined;
                 return {
-                  largeur: rail.largeur,
+                  width: rail.width,
                   max: rail.max,
-                  ...(jumelle ? { jumelle: { largeur: jumelle.largeur, max: jumelle.max } } : {}),
+                  ...(jumelle ? { twin: { width: jumelle.width, max: jumelle.max } } : {}),
                   onChange: (largeur: number, persist: boolean, miroir: number | null) => poserLargeursColonnes(
                     jumelle && miroir !== null ? [[rail.zone, largeur], [jumelle.zone, miroir]] : [[rail.zone, largeur]],
                     persist,
@@ -6041,9 +6202,9 @@ export function ChatClient({
               })()}
               className="top-[calc(var(--timon-topbar-h)+16px)] bottom-4"
               // The pinned browser already shrinks the containing shell.
-              style={cote.cote === 'left'
-                ? { left: `calc(var(--timon-nav-w) + ${16 + rail.decalage}px)`, width: rail.largeur }
-                : { right: 16 + rail.decalage, width: rail.largeur }}
+              style={cote.side === 'left'
+                ? { left: `calc(var(--timon-nav-w) + ${16 + rail.offset}px)`, width: rail.width }
+                : { right: 16 + rail.offset, width: rail.width }}
             />
           );
         }))}
@@ -6054,7 +6215,7 @@ export function ChatClient({
             had something to show: expanding an empty column would render
             nothing. Desktop only — on mobile the rail already lives in a
             drawer, there is nothing to collapse. */}
-        {!compact && !tiroir && !focus && estMasquee(colonnes, zoneGauche) && colonneGaucheOccupee && (
+        {!compact && !tiroir && !focus && isCollapsed(colonnes, zoneGauche) && colonneGaucheOccupee && (
           <button
             type="button"
             onClick={() => basculerColonne(zoneGauche)}
@@ -6070,7 +6231,7 @@ export function ChatClient({
           </button>
         )}
 
-        {!compact && !tiroir && !focus && estMasquee(colonnes, zoneDroite) && colonneDroiteOccupee && (
+        {!compact && !tiroir && !focus && isCollapsed(colonnes, zoneDroite) && colonneDroiteOccupee && (
           <button
             type="button"
             onClick={() => basculerColonne(zoneDroite)}
@@ -6083,16 +6244,16 @@ export function ChatClient({
         )}
 
         {accesMissions && (
-          <PanneauTiroir
+          <DrawerPanel
             id="chat-panel-missions"
-            cote="left"
+            side="left"
             label={i18n('chatPage.missionsPanel')}
-            ouvert={panneau === 'missions'}
-            onFermer={fermerPanneau}
-            largeur={340}
+            open={panneau === 'missions'}
+            onClose={fermerPanneau}
+            width={340}
           >
             <ChatMissionsList />
-          </PanneauTiroir>
+          </DrawerPanel>
         )}
 
         {/* Under an open panel, the rest of the island: a tap there closes it.
@@ -6133,8 +6294,8 @@ export function ChatClient({
           railDroitVisible && !focus && "lg:pr-[var(--chat-gutter-right)]",
         )}
         style={{
-          '--chat-gutter-left': `${rails.gauche.gouttiere}px`,
-          '--chat-gutter-right': `${rails.droite.gouttiere}px`,
+          '--chat-gutter-left': `${rails.left.gutter}px`,
+          '--chat-gutter-right': `${rails.right.gutter}px`,
           '--chat-col': `${colonneMax}px`,
         } as CSSProperties}
         // Read by the widget card's CSS (globals.css): a chat in a widget
@@ -6156,7 +6317,7 @@ export function ChatClient({
                 left: `calc(var(--timon-nav-w, 0px) + ${railGaucheVisible && !focus ? 'var(--chat-gutter-left)' : '0px'})`,
                 right: railDroitVisible && !focus ? 'var(--chat-gutter-right)' : '0px',
               }}>
-              <PoigneesFil onChange={(largeur, persist) => poserFil(largeur, persist)} onReset={() => poserFil(null)} />
+              <ThreadHandles onChange={(largeur, persist) => setThreadWidth(largeur, persist)} onReset={() => setThreadWidth(null)} />
             </div>
           )}
           <div ref={scrollRef} className={cn(
@@ -6203,7 +6364,15 @@ export function ChatClient({
               "flex w-full min-w-0 flex-col gap-4",
               dense ? "px-1" : !larg && "mx-auto max-w-[var(--chat-col,780px)]",
             )}>
-              {messages.length === 0 && !thinking && (
+              {purge && (messages.length > 0 || !thinking) && (
+                <p className={cn(
+                  "text-center text-[12.5px] text-muted-foreground/70",
+                  messages.length === 0 ? "my-12" : "mt-2",
+                )}>
+                  {i18n(purge.key, { days: purge.days })}
+                </p>
+              )}
+              {!purge && messages.length === 0 && !thinking && (
                 <p className="my-12 text-center text-[12.5px] text-muted-foreground/70">
                   {freshStart.current
                     ? i18n('chatSurface.newConversationEmpty')
@@ -6230,7 +6399,7 @@ export function ChatClient({
                   agentName={agent.name}
                   accent={accentColor}
                   highlighted={Boolean(
-                    highlightedPermId && (m.perm?.request_id ?? m.cmd?.id ?? m.proposal?.id ?? m.secretRequest?.id) === highlightedPermId,
+                    highlightedPermId && (m.perm?.request_id ?? m.cmd?.id ?? m.proposal?.id ?? m.secretRequest?.id ?? m.fenceGrant?.id) === highlightedPermId,
                   )}
                   terminalScope={terminalScope}
                   iconUrl={avatarIconUrl}
@@ -6288,11 +6457,11 @@ export function ChatClient({
               last line clear of them. */}
           {tiroir && !compact && (
             <div className="relative z-20 h-0">
-              {(rails.gauche.visible || accesMissions) && (
+              {(rails.left.visible || accesMissions) && (
                 // This strip sits in the column's flow, past its nav padding:
                 // adding `--timon-nav-w` again pushed the buttons 56px in on desktop.
                 <div className="absolute bottom-1 left-1.5 flex gap-1">
-                  {rails.gauche.visible && (
+                  {rails.left.visible && (
                     <DeclencheurPanneau
                       cible="chat-panel-left"
                       label={i18n('chatPage.openLeftColumn')}
@@ -6314,7 +6483,7 @@ export function ChatClient({
                   )}
                 </div>
               )}
-              {rails.droite.visible && (
+              {rails.right.visible && (
                 <div className="absolute bottom-1 right-1.5 md:right-[calc(var(--timon-island-gap)+6px)]">
                   <DeclencheurPanneau
                     cible="chat-panel-right"
@@ -6399,7 +6568,7 @@ export function ChatClient({
               toggleDictation,
               dictationUnavailable,
               audioLevels,
-              visualiseurActif,
+              visualizerActive: visualiseurActif,
               missionCwd,
               gptLive: composerGptLive,
               thinking,
@@ -6671,6 +6840,9 @@ export function ChatClient({
           transform: scale(1.12);
           z-index: 1;
         }
+        /* Cut short: the outline breaks, the colour stays, so hover still
+           lights it like any other chip. */
+        .chat-bubble .tool-chip-interrupted { border-style: dashed; }
         .chat-bubble .tool-chip-bad { color: hsl(var(--destructive)); }
         .chat-bubble .tool-chip-error {
           border-color: hsl(var(--destructive) / 0.6);
@@ -6887,6 +7059,17 @@ export function ChatClient({
           text-transform: uppercase;
           letter-spacing: 0.04em;
         }
+        /* Not an error: the turn ended first. A quiet tag, not the red one. */
+        .chat-bubble .tool-interrupted-badge {
+          display: inline-block;
+          padding: 1px 6px;
+          border-radius: calc(var(--radius) * 0.4);
+          background: hsl(var(--muted));
+          color: hsl(var(--muted-foreground));
+          font: 600 10px var(--font-sans), system-ui, sans-serif;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
         .chat-bubble .tool-result-empty {
           color: hsl(var(--muted-foreground));
           font-style: italic;
@@ -7008,7 +7191,7 @@ function MessageBody({
   // field, not an intent, so the name stands alone there.
   const runningInline: RunningTool[] = live && msg.tools?.length
     ? msg.tools
-        .filter((tool) => !tool.result)
+        .filter((tool) => !tool.result && !tool.interrupted)
         .map((tool) => ({
           id: tool.id,
           name: toolLabel(tool.name, tool.title),
@@ -7092,6 +7275,21 @@ function MessageBody({
         {compact ? null : <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}
         <div className="flex min-w-0 flex-col gap-1">
           <ChatSecretRequestSlot request={msg.secretRequest} highlighted={highlighted} />
+          <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{msg.t}</span>
+        </div>
+      </div>
+    );
+  }
+  if (msg.role === 'fence' && msg.fenceGrant) {
+    return (
+      <div
+        // Same columns as the bubbles above and below; the card is Timon's, not the agent's: no avatar.
+        className={cn('grid w-full min-w-0 grid-cols-1 items-start gap-3 scroll-mt-24', !compact && 'sm:grid-cols-[34px_minmax(0,1fr)_34px]')}
+        data-perm-id={msg.fenceGrant.id}
+      >
+        {compact ? null : <span aria-hidden />}
+        <div className="flex min-w-0 flex-col gap-1">
+          <ChatFenceGrantSlot grant={msg.fenceGrant} highlighted={highlighted} />
           <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{msg.t}</span>
         </div>
       </div>
@@ -7707,6 +7905,7 @@ function PermissionCard({
                   {request.rawName}
                 </code>
               )}
+              {perm.cross_project && <CrossProjectNotice targets={perm.cross_project} />}
               {inputPreview && inputPreview !== '{}' && (
                 // code-font: the call input, JSON
                 <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/30 p-2 font-mono text-[11px] leading-relaxed text-foreground/85">

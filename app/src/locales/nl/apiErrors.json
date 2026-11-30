@@ -18,6 +18,7 @@
     "user_not_found": "Gebruiker niet gevonden.",
     "team_not_found": "Team niet gevonden.",
     "agent_not_found": "Agent niet gevonden.",
+    "agent_name_taken": "Er bestaat al een agent met de naam {name}. Namen die alleen in hoofdletters of in de codering van accenten verschillen, zijn dezelfde agent.",
     "mission_not_found": "Deze missie bestaat niet meer.",
     "mission_not_running": "Er draait geen agent voor deze missie.",
     "todo_not_found": "Dit idee bestaat niet meer.",
@@ -31,6 +32,7 @@
     "already_dismissed": "Niet gevonden, of al gesloten.",
     "mcp_not_found": "MCP-server niet gevonden.",
     "plugin_unknown": "Onbekende plug-in.",
+    "team_document_invalid": "Het document van dit teampakket is niet leesbaar.",
     "backend_unknown": "Onbekende backend.",
     "backend_file_write_failed": "Het backendbestand kon niet worden geschreven.",
     "account_unknown": "Onbekend account.",
@@ -59,6 +61,20 @@
     "invalid_event_id": "De bericht-ID is ongeldig.",
     "message_not_found": "Geen bericht met die ID in dit gesprek.",
     "steer_unsupported": "Deze agent kan nu niet worden bijgestuurd: zet het bericht in de wachtrij.",
-    "no_turn_to_steer": "Er loopt geen beurt: stuur een gewoon bericht."
+    "no_turn_to_steer": "Er loopt geen beurt: stuur een gewoon bericht.",
+    "setup_main_agent_unavailable": "Er is geen hoofdagent gevonden op deze installatie. Ga door — je kunt er later een aanmaken.",
+    "setup_main_agent_invalid_name": "Deze naam bevat geen letter of cijfer die Timon kan gebruiken. Probeer een andere.",
+    "setup_main_agent_name_taken": "Er is al een agent met deze naam. Kies een andere.",
+    "setup_workspace_unavailable": "De werkmap is niet beschikbaar. Controleer de locatie en toegangsrechten en probeer het opnieuw.",
+    "setup_main_agent_rename_failed": "De agent kon niet worden hernoemd. Probeer het zo opnieuw.",
+    "setup_main_agent_invalid_avatar": "Deze foto is niet door Timon opgeslagen. Upload haar opnieuw.",
+    "setup_main_agent_failed": "Je agent kon niet worden opgeslagen. Probeer het opnieuw.",
+    "setup_invalid_identity": "Controleer de naam en probeer het opnieuw.",
+    "setup_team_backend_unavailable": "Er is geen agenttool beschikbaar. Installeer of koppel er een en probeer het opnieuw, of begin van nul.",
+    "setup_team_agent_conflict": "Een startagent is gewijzigd sinds het aanmaken begon. Je wijzigingen zijn behouden; los het conflict op voordat je het opnieuw probeert.",
+    "setup_team_unavailable": "Teamconfiguratie is niet beschikbaar op deze installatie.",
+    "setup_team_preset_locked": "Het aanmaken van het team is al begonnen. Hervat het gekozen team.",
+    "setup_team_instance_not_empty": "Timon bevat al eigen agents of werk. Kies Van nul beginnen om alles te laten zoals het is en de configuratie af te ronden.",
+    "setup_team_failed": "Je team kon niet volledig worden aangemaakt. Probeer het opnieuw om verder te gaan waar het stopte."
   }
 }

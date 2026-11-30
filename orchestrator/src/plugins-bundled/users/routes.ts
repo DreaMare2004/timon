@@ -3,8 +3,10 @@
  * preferences, and the operator's account recovery. Administering accounts
  * belongs to the plugin that serves them (`ctx.accountProvider`).
  */
+import { daemonMessage, type DaemonMessage } from '../../daemon-message.js';
 import { writeAppearance } from '../../appearance.js';
 import type { Router, Request, RequestHandler, Response } from 'express';
+import { z } from 'zod';
 import { freeAccountAllowed, FREE_ACCOUNT_RESTRICTED_MESSAGE } from '../../users/free-access.js';
 import { config } from '../../config/load.js';
 import { setupPolicy, type SetupPolicy } from '../../users/setup-policy.js';
@@ -39,6 +41,8 @@ import {
   forbidden,
   requireAuth,
   requestHasPermission,
+  sessionHoldsPermission,
+  requireSuperadmin,
   toPublicUser,
   viewerFromRequest,
   type PublicUser,
@@ -46,9 +50,11 @@ import {
 import { assertLicenseCompatible } from '../../license/compliance.js';
 import { LicenseCapabilityError } from '../../license/capabilities.js';
 import { resolveChromeChoice } from '../../users/surfaces.js';
+import { installationTheme } from '../../users/public-theme.js';
 import { MODEL_FAVORITES_MAX, ModelFavoritesBodySchema } from '../../users/model-favorites.js';
 import { onboardingStep } from '../../onboarding-events.js';
 import { PLAN_PRESET_NAME_MAX, PLAN_PRESETS_MAX, PlanPresetsBodySchema } from '../../users/plan-presets.js';
+import { DismissNoticeBodySchema } from '../../users/dismissed-notices.js';
 import {
   SESSION_COOKIE,
   clearSessionCookie,
@@ -58,6 +64,7 @@ import {
 } from '../../users/session.js';
 import { cookieOpts, cookieSecure, setSession } from '../../users/session-open.js';
 import { accountProviderHolder } from '../../users/account-provider-state.js';
+import { resolveDirectory } from '../../users/directory.js';
 import { apiError } from '../../api-error.js';
 import type { EmailCodeStore } from '../../users/email-code.js';
 import type { MailRelayOptions } from '../../users/mail-relay.js';
@@ -94,6 +101,12 @@ type AuthBody = {
   challengeId?: unknown;
   code?: unknown;
 };
+
+const FirstAdminBody = z.object({
+  email: z.string().trim().toLowerCase().max(254).regex(EMAIL_RE),
+  name: z.string().trim().min(1).max(200),
+  password: z.string().min(MIN_PASSWORD).max(1024),
+});
 
 function parseEmail(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
@@ -137,10 +150,10 @@ function parseAvatarUrl(raw: unknown): string | null | undefined {
  * to a person; a single unowned notification would be an announcement to the
  * whole instance, which is not what an identity move deserves.
  */
-function notifySuperadmins(title: string, body: string): void {
+function notifySuperadmins(title: string, body: string, message: DaemonMessage): void {
   for (const admin of dbApi.listUsers()) {
     if (!admin.is_superadmin || admin.status !== 'active') continue;
-    createNotification({ type: 'alert', title, body, ownerUserId: admin.id });
+    createNotification({ type: 'alert', title, body, ownerUserId: admin.id, message });
   }
 }
 
@@ -155,15 +168,25 @@ function notifySuperadmins(title: string, body: string): void {
  * (skill-attachment-routes.ts, TODO #620, #693).
  * `providers:manage` / `providers:accounts` give the level of the Providers
  * screen (`users/provider-access.ts`): which of it the app paints at all.
+ * `settings:write` hides "Check now" and the automatic-check switch of
+ * Settings › System › Updates from a member who would only get a 403.
  */
 export const ME_CAN_PERMISSIONS = [
   'projects:manage', 'agents:manage', 'agents:privileged-config', 'providers:manage', 'providers:accounts',
+  'settings:write', 'forge:publish',
 ] as const;
 export type MeCan = Record<(typeof ME_CAN_PERMISSIONS)[number], boolean>;
+/**
+ * Rights its route grants a session of its own only (`forge-proposal-routes.ts`):
+ * a paired device or a token gets `false` here, as it gets 403 there.
+ */
+const SESSION_ONLY: ReadonlySet<string> = new Set(['forge:publish']);
 
 function meCan(req: Request): MeCan {
   const can = {} as MeCan;
-  for (const permission of ME_CAN_PERMISSIONS) can[permission] = requestHasPermission(req, permission);
+  for (const permission of ME_CAN_PERMISSIONS) {
+    can[permission] = SESSION_ONLY.has(permission) ? sessionHoldsPermission(req, permission) : requestHasPermission(req, permission);
+  }
   return can;
 }
 
@@ -188,6 +211,8 @@ function mePayload(req: Request, signedOut = false): {
   prefs: UserPrefs;
   can: MeCan;
   welcome: MeWelcome;
+  /** The address was made without its mailed code: the app offers to confirm it. */
+  emailUnverified: boolean;
 } {
   const needsSetup = dbApi.countUsers() === 0;
   const user = signedOut ? null : req.auth?.user ?? null;
@@ -201,6 +226,7 @@ function mePayload(req: Request, signedOut = false): {
     prefs: dbApi.userPrefsGet(user?.id),
     can,
     welcome: meWelcome(user?.id ?? null),
+    emailUnverified: user ? dbApi.userEmailUnverified(user.id) : false,
   };
 }
 
@@ -269,6 +295,15 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
   });
 
   /**
+   * The installation's palette, for the pages shown before a session exists
+   * (sign-in, invitation). Public, and only ever the built-in Timon theme or
+   * the product's: no account, no third-party id (`users/public-theme.ts`).
+   */
+  app.get('/api/auth/theme', (req, res) => {
+    res.json({ theme: installationTheme(galleryPlugins(loaderFromApp(req.app))) });
+  });
+
+  /**
    * Chrome preferences (T.2 scheme, T.7 theme / layout). Identity is
    * `req.auth.user.id`; there is no `?user=` query. Partial merge: each
    * present key is validated on its own. A daemon-token with no attached
@@ -288,7 +323,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     const patch: Partial<UserPrefs> = {};
     if (body.scheme !== undefined) {
       if (!isColorScheme(body.scheme)) {
-        res.status(400).json({ error: 'scheme must be light or dark' });
+        res.status(400).json(apiError('scheme_invalid', 'scheme must be light or dark'));
         return;
       }
       patch.scheme = body.scheme;
@@ -312,7 +347,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       patch.layout = chosen.id;
     }
     if (patch.theme === undefined && patch.layout === undefined && patch.scheme === undefined) {
-      res.status(400).json({ error: 'theme, layout or scheme required' });
+      res.status(400).json(apiError('prefs_empty', 'theme, layout or scheme required'));
       return;
     }
     const prefs = dbApi.userPrefsSet(userId, patch);
@@ -344,7 +379,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     }
     const parsed = ModelFavoritesBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: `favorites must be at most ${MODEL_FAVORITES_MAX} { backend, model } pairs` });
+      res.status(400).json(apiError('model_favorites_invalid', `favorites must be at most ${MODEL_FAVORITES_MAX} { backend, model } pairs`, { max: MODEL_FAVORITES_MAX }));
       return;
     }
     res.json({ favorites: dbApi.userModelFavoritesSet(userId, parsed.data.favorites) });
@@ -373,12 +408,64 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     }
     const parsed = PlanPresetsBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({
-        error: `presets must be at most ${PLAN_PRESETS_MAX} { id, name (1-${PLAN_PRESET_NAME_MAX} characters), roles } entries, each setting at least one role`,
-      });
+      res.status(400).json(apiError(
+        'plan_presets_invalid',
+        `presets must be at most ${PLAN_PRESETS_MAX} { id, name (1-${PLAN_PRESET_NAME_MAX} characters), roles } entries, each setting at least one role`,
+        { max: PLAN_PRESETS_MAX, nameMax: PLAN_PRESET_NAME_MAX },
+      ));
       return;
     }
     res.json({ presets: dbApi.userPlanPresetsSet(userId, parsed.data.presets) });
+  });
+
+  /**
+   * The notices the caller closed for good (the bottom-left cards,
+   * `docs/NOTICES.md`): kept per account so a card closed on the desktop does
+   * not come back in a browser. Same authentication as the favourites:
+   * `requireAuth`, identity from `req.auth.user` only, a daemon-token with no
+   * account reads `[]` and cannot write.
+   */
+  app.get('/api/prefs/dismissed-notices', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    res.json({ dismissed: dbApi.userDismissedNoticesGet(auth.user?.id) });
+  });
+
+  /**
+   * Closes one notice for good: `{ id: '<pluginId>:<noticeId>' }`, zod-strict.
+   * One key per call rather than the whole list: two clients closing two cards
+   * at once must not overwrite each other.
+   */
+  app.post('/api/prefs/dismissed-notices', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    const parsed = DismissNoticeBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'id must be a notice key: <pluginId>:<noticeId>, up to 200 characters' });
+      return;
+    }
+    res.json({ dismissed: dbApi.userDismissedNoticeAdd(userId, parsed.data.id) });
+  });
+
+  /**
+   * Shows the closed cards again: forgets the caller's list, never another
+   * account's (the identity comes from the session alone, the request has no
+   * body). Same authentication as the write above.
+   */
+  app.delete('/api/prefs/dismissed-notices', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    res.json({ dismissed: dbApi.userDismissedNoticesClear(userId) });
   });
 
   /**
@@ -387,7 +474,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
    */
   app.post('/api/auth/setup-token', (req, res) => {
     if (req.auth?.kind !== 'daemon-token') {
-      res.status(403).json({ error: 'daemon token required' });
+      res.status(403).json(apiError('daemon_token_required', 'daemon token required'));
       return;
     }
     if (dbApi.countUsers() > 0) {
@@ -428,13 +515,11 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     const name = parseName(body.name);
     const password = parsePassword(body.password);
     if (!email || !name || !password) {
-      res.status(400).json({
-        error: 'email, name and password (min 8 characters) required',
-      });
+      res.status(400).json(apiError('setup_fields_required', `email, name and password (min ${MIN_PASSWORD} characters) required`, { min: MIN_PASSWORD }));
       return;
     }
     if (body.scheme !== undefined && !isColorScheme(body.scheme)) {
-      res.status(400).json({ error: 'scheme must be light or dark' });
+      res.status(400).json(apiError('scheme_invalid', 'scheme must be light or dark'));
       return;
     }
     // A browser confirms the address before the account exists; the operator
@@ -522,6 +607,9 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       dbApi.assignUnownedOwnedTo(user.id);
       consumeSetupToken();
       if (emailChallenge) confirmSetupEmail(emailDeps, emailChallenge, email);
+      // The operator's path (`timon init`) skipped the code: the address waits
+      // for it, asked again from the owner's first signed-in session.
+      else if (emailVerification) dbApi.setUserEmailUnverified(user.id, true);
       // Without a row the account falls back on the product default (dark),
       // and the app flipped away from the scheme the onboarding had shown.
       if (isColorScheme(body.scheme)) {
@@ -530,7 +618,9 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       }
       audit(req, 'user.create', `user:${user.id}`);
       setSession(res, user.id, req.header('user-agent') ?? undefined);
-      onboardingStep('account', 'completed');
+      onboardingStep('account', 'completed', {
+        via: emailChallenge ? 'code' : req.auth?.kind === 'daemon-token' ? 'operator' : 'no_code',
+      });
       res.status(201).json({ user: toPublicUser(user) });
       // Recomposition must not hold up admission or turn a successful account
       // creation into an HTTP error. The helper already reports surface failures.
@@ -564,7 +654,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       return;
     }
     if (!email || password.length === 0) {
-      res.status(400).json({ error: 'email and password required' });
+      res.status(400).json(apiError('credentials_required', 'email and password required'));
       return;
     }
     const user = dbApi.getUserByEmail(email);
@@ -581,7 +671,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       return;
     }
     if (!freeAccountAllowed(user.id)) {
-      res.status(403).json({ error: 'free_account_restricted', message: FREE_ACCOUNT_RESTRICTED_MESSAGE });
+      res.status(403).json(apiError('free_account_restricted', FREE_ACCOUNT_RESTRICTED_MESSAGE));
       return;
     }
     clearThrottle(keys);
@@ -654,7 +744,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       return;
     }
     if (!next) {
-      res.status(400).json({ error: `password must be at least ${MIN_PASSWORD} characters` });
+      res.status(400).json(apiError('password_too_short', `password must be at least ${MIN_PASSWORD} characters`, { min: MIN_PASSWORD }));
       return;
     }
     const user = dbApi.getUserById(session.id);
@@ -668,7 +758,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       return;
     }
     if (verdicts.sameAsCurrent) {
-      res.status(400).json({ error: 'the new password must differ from the current one' });
+      res.status(400).json(apiError('password_unchanged', 'the new password must differ from the current one'));
       return;
     }
     clearThrottle(keys);
@@ -697,7 +787,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     }
     const body = (req.body ?? {}) as { name?: unknown; avatar_url?: unknown };
     if (body.name === undefined && body.avatar_url === undefined) {
-      res.status(400).json({ error: 'name or avatar_url required' });
+      res.status(400).json(apiError('profile_empty', 'name or avatar_url required'));
       return;
     }
     let user = dbApi.getUserById(session.id);
@@ -716,7 +806,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     if (body.avatar_url !== undefined) {
       const avatar = parseAvatarUrl(body.avatar_url);
       if (avatar === undefined) {
-        res.status(400).json({ error: `avatar_url must be null or start with ${AVATAR_URL_PREFIX}` });
+        res.status(400).json(apiError('avatar_url_invalid', `avatar_url must be null or start with ${AVATAR_URL_PREFIX}`));
         return;
       }
       user = dbApi.setUserAvatar(user.id, avatar);
@@ -755,7 +845,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       return;
     }
     if (!email) {
-      res.status(400).json({ error: 'a valid email is required' });
+      res.status(400).json(apiError('email_invalid', 'a valid email is required'));
       return;
     }
     const user = dbApi.getUserById(session.id);
@@ -766,7 +856,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     }
     clearThrottle(keys);
     if (email === user.email) {
-      res.status(400).json({ error: 'the new email must differ from the current one' });
+      res.status(400).json(apiError('email_unchanged', 'the new email must differ from the current one'));
       return;
     }
     if (dbApi.getUserByEmail(email)) {
@@ -785,6 +875,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     notifySuperadmins(
       'Email change requested',
       `${user.name} (${user.email}) asked to move their login to ${email}. Pending confirmation.`,
+      daemonMessage('email_change_requested', { name: user.name, email: user.email, newEmail: email }),
     );
     res.status(201).json({ token, email, expires_at: expiresAt });
   });
@@ -803,18 +894,18 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
   app.post('/api/auth/email/confirm', (req, res) => {
     const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
     if (!token) {
-      res.status(400).json({ error: 'token required' });
+      res.status(400).json(apiError('token_required', 'token required'));
       return;
     }
     const tokenHash = hashSessionToken(token);
     const pending = dbApi.getPendingEmailChange(tokenHash);
     if (!pending) {
-      res.status(400).json({ error: 'invalid or expired token' });
+      res.status(400).json(apiError('token_invalid', 'invalid or expired token'));
       return;
     }
     const user = dbApi.getUserById(pending.user_id);
     if (!user || user.status !== 'active') {
-      res.status(400).json({ error: 'invalid or expired token' });
+      res.status(400).json(apiError('token_invalid', 'invalid or expired token'));
       return;
     }
     const taken = dbApi.getUserByEmail(pending.new_email);
@@ -834,10 +925,15 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       throw err;
     }
     dbApi.markEmailChangeConfirmed(tokenHash);
+    // The link proves a session asked for the move, not that anyone reads the
+    // new address (it is handed over by hand): the owner confirms it with a
+    // mailed code from their profile, or a reset by email stays refused.
+    if (emailVerification) dbApi.setUserEmailUnverified(user.id, true);
     audit(req, 'user.change_email', `user:${user.id}`);
     notifySuperadmins(
       'Email change confirmed',
       `${user.name} moved their login from ${previous} to ${pending.new_email}.`,
+      daemonMessage('email_change_confirmed', { name: user.name, previous, newEmail: pending.new_email }),
     );
     res.json({ ok: true, email: pending.new_email });
   });
@@ -861,7 +957,7 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       res.json(saveAvatar(body));
     } catch (err) {
       if (err instanceof LicenseCapabilityError) { res.status(409).json({ error: err.code, message: err.message }); return; }
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('avatar_invalid', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -876,7 +972,8 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     } catch (err) {
       if (err instanceof LicenseCapabilityError) { res.status(409).json({ error: err.code, message: err.message }); return; }
       const msg = (err as Error).message;
-      res.status(msg === 'not found' ? 404 : 400).json({ error: msg });
+      if (msg === 'not found') { res.status(404).json(apiError('not_found', msg)); return; }
+      res.status(400).json(apiError('avatar_invalid', msg, { detail: msg }));
     }
   });
 
@@ -885,6 +982,21 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
   // provider. Administering accounts belongs to that provider plugin, not to the core.
   app.get('/api/users', operatorOnly, (_req, res) => {
     res.json({ users: dbApi.listUsers().map(toPublicUser) });
+  });
+
+  /**
+   * Who a superadmin can name on a shared subscription account (owner, people it
+   * is shared with): a signed-in superadmin, or the daemon token. Id and display
+   * name only, never an e-mail, a status or a date: the core owns the accounts
+   * table whatever plugin serves the accounts, and a Free install lists its one
+   * account without needing that plugin. The account provider may serve it
+   * (`accountProvider.serveDirectory`, API 20): the access check stays here, and
+   * `resolveDirectory` keeps only existing accounts, as `{ id, name }`.
+   */
+  app.get('/api/users/directory', (req, res) => {
+    const auth = requireSuperadmin(req, res);
+    if (!auth) return;
+    res.json({ users: resolveDirectory(auth.user?.id ?? null) });
   });
 
   app.post('/api/users/:id/reset-password', operatorOnly, async (req, res) => {
@@ -898,5 +1010,62 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     dbApi.revokeUserAccess(user.id);
     audit(req, 'user.reset_password', `user:${user.id}`);
     res.json({ user: toPublicUser(dbApi.getUserById(user.id)!), password });
+  });
+
+  /**
+   * The first account, from the operator's terminal (`timon user create-admin`):
+   * the way in for a machine that cannot reach the mail relay, so no code is
+   * asked. The same admission as `POST /api/auth/setup` otherwise — nobody set
+   * up yet, a build still in date, one creation at a time — and one superadmin,
+   * the only account the core ever creates. No session is opened: the owner
+   * signs in from the app. The address is kept unconfirmed until the owner
+   * confirms it from a signed-in session.
+   */
+  app.post('/api/users/first-admin', operatorOnly, async (req, res) => {
+    if (dbApi.countUsers() > 0) {
+      res.status(409).json(apiError('already_set_up', 'an account already exists: use `timon user reset-password` to recover it'));
+      return;
+    }
+    if (licenseState().reason === 'build_expired') {
+      res.status(403).json({ error: 'build_expired' });
+      return;
+    }
+    // A closed beta asks for a key with the first account: that path is the
+    // setup form or `timon init`, which carry one.
+    if (requiresLicense) {
+      res.status(409).json(apiError('license_required', 'this build needs a licence key with the first account: run `timon init`'));
+      return;
+    }
+    const parsed = FirstAdminBody.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('setup_fields_required', `email, name and password (min ${MIN_PASSWORD} characters) required`, { min: MIN_PASSWORD }));
+      return;
+    }
+    if (setupInProgress) {
+      res.status(409).json({ error: 'setup_in_progress' });
+      return;
+    }
+    setupInProgress = true;
+    try {
+      const { email, name, password } = parsed.data;
+      const passwordHash = await hashPassword(password);
+      // Another account-creation path may have run while the hash was computed.
+      if (dbApi.countUsers() > 0) {
+        res.status(409).json(apiError('already_set_up', 'an account already exists: use `timon user reset-password` to recover it'));
+        return;
+      }
+      const user = dbApi.createUser({ email, name, passwordHash, isSuperadmin: true, status: 'active', source: 'setup' });
+      dbApi.assignUnownedOwnedTo(user.id);
+      consumeSetupToken();
+      if (emailVerification) dbApi.setUserEmailUnverified(user.id, true);
+      audit(req, 'user.create', `user:${user.id}`);
+      onboardingStep('account', 'completed', { via: 'operator' });
+      res.status(201).json({ user: toPublicUser(user), emailUnverified: emailVerification });
+    } catch (err: unknown) {
+      if (err instanceof LicenseCapabilityError) { res.status(409).json({ error: err.code, message: err.message }); return; }
+      res.status(500).json({ error: 'setup_failed' });
+    } finally {
+      setupInProgress = false;
+    }
   });
 }

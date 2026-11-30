@@ -24,7 +24,9 @@ import { readMeta } from '../../projects.js';
 import { isKnownCwd } from '../../terminal.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { trackDeviceConnection } from '../../users/device-connections.js';
-import { decideAccess, denialStatus, isSameOriginUpgrade, upgradeAuth } from './access.js';
+import { decideAccess, denialBody, denialStatus, isSameOriginUpgrade } from './access.js';
+import type { RequestAuth } from '../../users/identity.js';
+import type { UpgradeRoute } from '../../kernel/http-service.js';
 import { TerminalLimitError, type ServerMessage } from '../../terminal-host/sessions.js';
 import { loadNodePty } from '../../terminal-host/pty.js';
 import { defaultCwd, resolveShell, shellEnv } from './shell.js';
@@ -81,13 +83,13 @@ export function registerRoutes(app: Router, sessions: SessionStore): void {
       res.json({ enabled: true, persistence, sessions: await sessions.list(access.user.id) });
     } catch (err) {
       console.warn('[terminal-web] status failed:', (err as Error).message);
-      res.status(500).json({ error: 'terminal status unavailable' });
+      res.status(500).json(apiError('terminal_status_failed', 'terminal status unavailable'));
     }
   });
 
   app.post('/api/terminal/web/sessions', async (req, res) => {
     const access = decideAccess(req.auth);
-    if ('denied' in access) { res.status(denialStatus(access.denied)).json({ error: access.denied }); return; }
+    if ('denied' in access) { res.status(denialStatus(access.denied)).json(denialBody(access.denied)); return; }
     const parsed = CreateBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('invalid_request', 'invalid body')); return; }
     const requested = parsed.data.cwd?.trim();
@@ -110,15 +112,16 @@ export function registerRoutes(app: Router, sessions: SessionStore): void {
       auditRequest(req, 'terminal.open', session.id);
       res.status(201).json({ session });
     } catch (err) {
-      if (err instanceof TerminalLimitError) { res.status(429).json({ error: err.message }); return; }
+      if (err instanceof TerminalLimitError) { res.status(429).json(apiError('terminal_limit', err.message, { detail: err.message })); return; }
       const message = (err as Error).message;
-      res.status(message === 'pty_unavailable' ? 501 : 500).json({ error: message === 'pty_unavailable' ? message : 'could not start the shell' });
+      if (message === 'pty_unavailable') res.status(501).json(apiError('pty_unavailable', message));
+      else res.status(500).json(apiError('terminal_start_failed', 'could not start the shell'));
     }
   });
 
   app.delete('/api/terminal/web/sessions/:id', async (req: Request<{ id: string }>, res) => {
     const access = decideAccess(req.auth);
-    if ('denied' in access) { res.status(denialStatus(access.denied)).json({ error: access.denied }); return; }
+    if ('denied' in access) { res.status(denialStatus(access.denied)).json(denialBody(access.denied)); return; }
     if (!(await sessions.kill(access.user.id, req.params.id))) { res.status(404).json(apiError('not_found', 'not found')); return; }
     auditRequest(req, 'terminal.close', req.params.id);
     res.json({ ok: true });
@@ -158,25 +161,24 @@ function peerIp(req: IncomingMessage): string | null {
 }
 
 /**
- * The upgrade handler for `@timon/http`. Every check happens BEFORE the
- * WebSocket handshake completes: a refused client gets a plain HTTP status
- * and never a socket.
+ * The upgrade route for `@timon/http`. The kernel resolved the identity and
+ * refused an anonymous upgrade already (`auth: 'required'`); every other
+ * check happens here, BEFORE the WebSocket handshake completes: a refused
+ * client gets a plain HTTP status and never a socket.
  */
-export function createUpgradeHandler(sessions: SessionStore): {
-  handle: (req: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
-  close: () => void;
-} {
+export function createUpgradeHandler(sessions: SessionStore): UpgradeRoute & { close: () => void } {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
 
-  const handle = (req: IncomingMessage, socket: Duplex, head: Buffer): boolean => {
+  const handle = (req: IncomingMessage, socket: Duplex, head: Buffer, auth: RequestAuth | undefined): void => {
     const id = matchTerminalWsPath(req.url);
-    if (!id) return false;
-    if (!isSameOriginUpgrade(req)) { refuse(socket, 403, 'Forbidden'); return true; }
-    const auth = upgradeAuth(req);
+    if (!id) { socket.destroy(); return; }
+    if (!isSameOriginUpgrade(req)) { refuse(socket, 403, 'Forbidden'); return; }
+    // Any identity is not enough for a shell: a person, with the permission,
+    // and the setting on (`access.ts`).
     const access = decideAccess(auth);
     if ('denied' in access) {
       refuse(socket, denialStatus(access.denied), access.denied === 'unauthorized' ? 'Unauthorized' : 'Forbidden');
-      return true;
+      return;
     }
     const ownerId = access.user.id;
     const deviceId = auth?.kind === 'device' ? auth.deviceId : undefined;
@@ -194,10 +196,11 @@ export function createUpgradeHandler(sessions: SessionStore): {
         dbApi.insertAuditLog({ userId: ownerId, actor: null, action: 'terminal.attach', target: id, ip: peerIp(req) });
       });
     }, () => refuse(socket, 503, 'Service Unavailable'));
-    return true;
   };
 
   return {
+    match: (req) => matchTerminalWsPath(req.url) !== null,
+    auth: 'required',
     handle,
     close: () => {
       for (const ws of wss.clients) ws.terminate();

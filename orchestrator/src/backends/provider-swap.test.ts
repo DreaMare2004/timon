@@ -5,13 +5,14 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { removeHomeOnExit } from '../../tests/helpers/test-home.js';
 
 const TMP_HOME = mkdtempSync(join(tmpdir(), 'timon-provider-swap-'));
 process.env.TIMON_HOME = TMP_HOME;
-process.on('exit', () => rmSync(TMP_HOME, { recursive: true, force: true }));
+removeHomeOnExit(TMP_HOME);
 
 const { registerDialect, registerProfile, beginProviderSwap, registeredBackendOwners } = await import('./registry.js');
 const { backendMetadata, backendNames, getBackend, isBackendName } = await import('./index.js');
@@ -107,7 +108,7 @@ test('a new version that fails to apply leaves nothing behind', () => {
 
 test('outside a swap, a duplicate registration is still refused', () => {
   const off = registerDialect('dup-plugin', 'dup-echo', dialect('v1'));
-  assert.throws(() => registerDialect('dup-plugin', 'dup-echo', dialect('v2')), /already|déjà/);
+  assert.throws(() => registerDialect('dup-plugin', 'dup-echo', dialect('v2')), /already|déjà/); // french-ok: the older French wording of the error
   off();
 });
 

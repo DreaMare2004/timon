@@ -16,9 +16,10 @@ export function bundledNodeOf(resourcesPath: string, platform: NodeJS.Platform =
 /**
  * Who runs the daemon, its app, its CLI and the runners the shell starts.
  *
- * A package runs them on the Node it ships: Electron 33's own Node (20) has no
- * `node:sqlite`, which third-party plugins need, and the package's Electron no
- * longer runs as Node at all (`RunAsNode` fuse off, TODO #764). A package
+ * A package runs them on the Node it ships: the package's Electron no longer
+ * runs as Node at all (`RunAsNode` fuse off, TODO #764), and the natives are
+ * built for that Node's ABI, not Electron's. (The first reason, `node:sqlite`
+ * missing from Electron 33's Node 20, is gone: Electron 45's Node 24 has it.) A package
  * without its Node therefore has nothing to start the daemon with: it says so
  * (the shell turns the error into its startup dialog) rather than launching a
  * second window in place of a daemon. From the sources, Electron runs them as

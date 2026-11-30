@@ -7,9 +7,7 @@
   "apps": {
     "title": "官方连接器",
     "subtitle": "一键连接智能体所用服务的 MCP 服务器。",
-    "count": "已连接 {connected} 个 · 共 {total} 个连接器",
     "loadFailed": "无法加载连接器。请确认 Timon 正在运行，然后重新加载页面。",
-    "noMatch": "没有符合搜索条件的连接器。",
     "footer": "每个连接器都是由发布者托管的远程 MCP 服务器，会接收智能体发送的数据。建立连接后，还需在智能体的 MCP 服务器设置中添加该连接器。仅加载本地 MCP 服务器的后端会跳过远程连接器。",
     "category": {
       "code": "代码",
@@ -25,8 +23,7 @@
     "action": {
       "connect": "连接",
       "finishSignIn": "完成登录",
-      "disconnect": "断开连接",
-      "close": "关闭"
+      "disconnect": "断开连接"
     },
     "card": {
       "open": "打开 {name}"
@@ -67,8 +64,6 @@
     "toast": {
       "connected": "已连接 {name}",
       "consentOpened": "{name}：请在打开的页面上完成登录。",
-      "authorized": "连接器已获授权",
-      "oauthFailed": "登录失败：{error}",
       "connectFailed": "无法连接 {name}：{error}",
       "disconnected": "已断开与 {name} 的连接",
       "disconnectFailed": "无法断开与 {name} 的连接：{error}"
@@ -273,14 +268,10 @@
     "search": "搜索",
     "clearSearch": "清除搜索",
     "noTeam": "无团队",
-    "noTeamHint": "此 TIM 不属于任何团队。",
-    "memberOf": "团队：{team}",
-    "teams": "团队",
     "newTeam": "新建团队",
     "renameTeam": "重命名团队",
     "deleteTeam": "删除团队",
     "teamName": "名称",
-    "teamColor": "颜色",
     "create": "创建",
     "save": "保存",
     "teamCreated": "团队已创建",
@@ -299,7 +290,6 @@
     "talksWithTeam": "{bot} 属于团队 {team}，只能与该团队的 TIM 对话。",
     "talksWithAll": "{bot} 不属于任何团队，可以与所有 TIM 对话。",
     "crossTeamRefused": "请求被拒绝：{from} 和 {to} 不在同一团队。",
-    "openRail": "TIM 列表",
     "emptyTitle": "从左侧选择一个 TIM 开始对话。",
     "showRail": "显示 TIM 列表"
   },
@@ -406,7 +396,6 @@
     "createError": "无法创建工作流。",
     "notFound": "此工作流不存在。",
     "backToList": "返回工作流列表",
-    "version": "v{n}",
     "emptyTitle": "暂无工作流",
     "emptyHint": "工作流是由触发器、智能体和条件组成的流程图。绘制并发布后，即可在每次运行中查看各智能体的操作。",
     "neverRun": "尚未运行",
@@ -416,10 +405,8 @@
     "disabled": "已禁用",
     "add": "添加",
     "nodeCount": "{n} 个节点",
-    "nodeSettings": "节点设置",
     "label": "标签",
     "deleteNode": "删除节点",
-    "identity": "身份",
     "identityRef": "现有智能体",
     "identityInline": "内联身份",
     "agentRef": "智能体",
@@ -439,11 +426,6 @@
     "allowedToolsHint": "用逗号分隔工具名称或匹配模式。这些工具将与智能体自身的工具列表合并。",
     "noCatalogue": "目录中暂无内容。",
     "filter": "筛选…",
-    "memory": "记忆",
-    "timeoutMs": "超时（毫秒）",
-    "retries": "重试次数",
-    "completion": "完成方式",
-    "routes": "输出路由",
     "execution": "执行",
     "inputHint": "发送给智能体的任务说明。模板：'{{input.x}}'、'{{vars.x}}'、'{{nodes.<id>.output}}'。",
     "routesHint": "额外的输出端口，智能体可通过 ```json timon:output 代码块（'{ \"route\": \"…\" }'）选择。",
@@ -504,8 +486,6 @@
     "openChat": "打开聊天",
     "openTrace": "打开追踪",
     "openRun": "查看运行",
-    "running": "运行中",
-    "completed": "已完成",
     "wholeRun": "整次运行",
     "loadOlder": "加载更早的跨度（还有 {count} 条）",
     "spansTruncated": "共 {total} 条跨度，当前显示最近的 {shown} 条。选择一个任务会话即可查看其中的所有跨度。",
@@ -614,7 +594,6 @@
     "resizeChat": "调整工作流聊天区域大小",
     "chatAgentError": "无法加载工作流智能体。",
     "retryChatAgent": "重试",
-    "buildWithAiHint": "让协调器设计流程图。它会提出方案，你可以先查看改动，再决定是否应用。",
     "architectError": "无法连接到工作流设计智能体。",
     "proposal": "提案",
     "accept": "接受",
@@ -792,8 +771,7 @@
         "desc": "根据模板生成输出并结束本次运行。"
       }
     },
-    "noMission": "未打开任务会话。",
-    "chatAgent": "智能体"
+    "noMission": "未打开任务会话。"
   },
   "session": {
     "logout": "退出登录",
@@ -896,17 +874,6 @@
     "doneTitle": "邮箱已确认",
     "doneBody": "现在请使用 {email} 登录。",
     "signIn": "登录"
-  },
-  "license": {
-    "pastDue": "付款已逾期，请续订",
-    "pastDueUntil": "付款已逾期，订阅将于 {date} 到期",
-    "notActivated": "当前使用免费版，添加账号需要许可证",
-    "activate": "激活",
-    "offlineSince": "自 {date} 起无法连接许可证服务器。离线宽限期内仍可使用付费权益，宽限期结束后 Timon 将恢复为免费版。",
-    "buildEndsSoon": "此测试版本将于 {date} 停止运行。请在此之前安装最新版本。",
-    "buildEndsUrgent": "此测试版本将于 {date} 停止运行。请立即安装最新版本。",
-    "licenseEndsSoon": "你的许可证将于 {date} 到期。请在此之前输入新密钥。",
-    "licenseEndsUrgent": "你的许可证将于 {date} 到期。请立即输入新密钥。"
   },
   "betaLock": {
     "eyebrow": "测试版",
@@ -1032,51 +999,51 @@
       }
     }
   },
-  "agents": {
-    "viewToggle": {
-      "groupLabel": "智能体页面布局",
-      "title": "{label}视图"
-    }
-  },
   "settings": {
     "title": "设置",
-    "description": "协调器设置。优先使用环境变量，其次使用此处保存的值，最后使用代码中的默认值。",
-    "pushNotifications": "推送通知"
+    "description": "协调器设置。优先使用环境变量，其次使用此处保存的值，最后使用代码中的默认值。"
   },
   "appearance": {
     "title": "外观",
+    "dockIconRow": "Timon 运行时的图标",
+    "themeLayoutTitle": "主题和布局",
+    "tintNative": "原生灰色",
+    "tintLightTitle": "浅色模式色调",
+    "tintDarkTitle": "深色模式色调",
+    "primaryDefault": "风格颜色",
+    "primaryTitle": "强调色",
+    "styleRow": "风格",
+    "zoomRow": "文字和控件",
+    "done": "完成",
+    "change": "更改",
+    "zoomTitle": "界面大小",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "zoomReset": "重置",
+    "zoomError": "无法更改界面大小。",
     "theme": "主题",
     "layout": "布局",
-    "themeHint": "此账号使用的界面配色。",
-    "layoutHint": "此账号使用的应用界面框架。",
     "emptyThemes": "此账号没有可用的主题。",
     "emptyLayouts": "此账号没有可用的布局。",
     "saveError": "无法保存外观设置",
     "styleTitle": "样式与配色",
-    "styleHint": "五种内置样式。配色、圆角和边框会应用于整个界面，同时适用于浅色和深色模式。",
     "primaryColor": "自定义强调色",
     "primaryShades": "深色和浅色模式下的强调色",
     "primaryReset": "使用样式配色",
-    "primaryHint": "替换样式的强调色。必要时会根据模式调整明度，确保强调色背景上的文字清晰可读。",
-    "tintTitle": "背景色调",
-    "tintHint": "每种模式各选一种底色，各层背景、边框和次要文字都会随之调整。可以选蓝灰色、紫罗兰色或暖米色；上方的强调色不会改变。",
-    "tintDark": "深色模式",
-    "tintLight": "浅色模式",
     "tintLevels": "由此颜色生成的各层背景色",
-    "tintReset": "恢复默认灰阶",
+    "tintReset": "使用原生灰色",
     "glassTitle": "磨砂玻璃",
-    "glassHint": "半透明的模糊效果，让工作区背景若隐若现。",
     "glassChrome": "小组件、顶部栏和导航",
-    "glassChromeHint": "模糊小组件、顶部栏和侧边菜单背后的内容。",
     "glassBubbles": "聊天气泡",
-    "glassBubblesHint": "只对屏幕上可见的气泡应用模糊效果，减少长对话的 GPU 开销。",
     "glassBlur": "模糊度",
     "glassTransparency": "透明度",
     "glassTint": "玻璃颜色",
     "glassTintReset": "使用界面底色",
     "glassTuningReset": "恢复默认模糊度和透明度",
     "glassTuningTitle": "玻璃效果调节",
-    "glassTuningHint": "可统一设置或按区域分别调整玻璃的模糊度、透明度和颜色。",
+    "glassTuningAdjust": "调整",
+    "glassTuningClose": "完成",
+    "glassTuningStatus": "模糊 {blur} px · 透明度 {transparency} %",
     "glassZones": {
       "general": "全局",
       "chrome": "界面框架",
@@ -1084,59 +1051,51 @@
       "widgets": "小组件",
       "bubbles": "聊天气泡"
     },
-    "glassZoneOwn": "单独设置",
-    "glassZoneHints": {
-      "general": "未单独设置的区域使用此处的设置。",
-      "chrome": "顶部栏、侧边菜单以及面板之间的空隙。",
-      "islands": "各面板的磨砂底板，与界面框架分开模糊。",
-      "widgets": "小组件卡片、聊天阅读区和弹出窗口。",
-      "bubbles": "聊天消息。"
-    },
     "glassZoneFollow": "沿用全局设置",
+    "glassZoneFollows": "跟随常规设置",
     "glassFloor": "最低不透明度",
     "glassFloorOff": "关闭",
-    "glassFloorHint": "无论透明度如何设置，面板、小组件和气泡的不透明度都不会低于此值，确保亮色壁纸上的文字清晰可读。",
     "glassProfiles": {
+      "full": "已达到配置数量上限",
+      "current": "当前玻璃效果",
+      "more": "{name} 的更多操作",
+      "applyShort": "应用",
+      "active": "使用中",
+      "overwriteMenu": "用当前玻璃效果覆盖",
+      "renameMenu": "重命名",
+      "deleteMenu": "删除",
+      "deleteAction": "删除",
+      "saveConfirm": "保存",
+      "saveTitle": "保存当前玻璃效果",
+      "saveAs": "另存为配置",
       "title": "玻璃效果预设",
-      "hint": "为整套玻璃效果命名并保存，包括开关、应用范围、各区域设置和最低不透明度。也可从“自定义界面”菜单应用已保存的预设。",
-      "empty": "尚未保存任何预设。",
       "namePlaceholder": "预设名称",
-      "save": "保存当前玻璃效果",
       "rename": "重命名",
       "renameOne": "重命名 {name}",
-      "overwrite": "用当前玻璃效果覆盖 {name}",
       "overwritten": "已更新 {name}",
-      "delete": "删除 {name}",
       "deleteConfirm": "确定删除 {name}？",
       "apply": "应用 {name}",
       "cancel": "取消",
       "saveError": "无法保存玻璃效果预设"
     },
     "glassScope": "玻璃效果应用范围",
-    "glassScopeHint": "右键点击面板的标签页，可在菜单中为该面板单独设置应用范围。",
     "glassScopeIsland": "整个面板",
-    "glassScopeIslandHint": "整个面板使用一块磨砂底板，小组件使用较浅的底色以便区分。",
     "glassScopeWidgets": "小组件",
-    "glassScopeWidgetsHint": "面板透明，可直接看到壁纸；各小组件和聊天区使用磨砂卡片。",
     "glassScopeBoth": "面板和小组件",
-    "glassScopeBothHint": "面板使用磨砂底板，各小组件在其上叠加自己的磨砂模糊效果。",
     "widgetsTitle": "小组件样式",
-    "widgetsHint": "更改以下任一选项都会统一调整所有小组件的样式，包括已单独设置过的。此后在小组件菜单中所做的单独设置会保留。",
     "widgetsBorderless": "无边框",
-    "widgetsBorderlessHint": "小组件不显示边框或阴影。",
     "widgetsTransparent": "透明背景",
-    "widgetsTransparentHint": "可透过小组件看到壁纸；搭配磨砂玻璃可呈现玻璃效果。",
     "mascotsTitle": "吉祥物",
-    "mascotsHint": "使用吉祥物头像的智能体会通过它显示当前状态：休息、思考、工作、搜索、等待你的操作，或完成任务后的喜悦。",
     "mascotsAnimate": "启用吉祥物动画",
-    "mascotsAnimateHint": "关闭后，吉祥物不会动，但仍会通过眼神显示状态。系统的减少动态效果设置始终优先。",
     "mascotsStyle": "吉祥物样式",
     "mascotsStyle3d": "3D",
-    "mascotsStyle3dHint": "立体建模的毛绒头像，带光影效果。",
     "mascotsStyle2d": "2D",
-    "mascotsStyle2dHint": "平面绘制，对较旧的电脑更轻量。",
     "mascotsStyleNoWebgl": "此浏览器无法进行 3D 绘制（WebGL2 已关闭或不可用）：吉祥物将以 2D 显示。",
     "mascotsStyleShared": "适用于所有吉祥物。之后可以在“{settingsPath}”中更改。",
+    "dockIconTitle": "程序坞图标",
+    "dockIconClassic": "经典",
+    "dockIconDark": "深色",
+    "dockIconError": "无法更改程序坞图标。",
     "variants": {
       "coral": {
         "name": "珊瑚色",
@@ -1160,8 +1119,10 @@
       }
     },
     "background": {
+      "useThemeColor": "使用主题颜色",
+      "photoStatus": "遮罩 {veil} %",
+      "patternStatus": "{pattern} · 强度 {intensity} %",
       "title": "工作区背景",
-      "hint": "所有视图共用一个背景，可透过透明区域看到。更改会立即生效并保存。",
       "pattern": "图案",
       "photo": "照片",
       "intensity": "图案强度",
@@ -1266,11 +1227,7 @@
       }
     }
   },
-  "plugins": {
-    "unsignedAllowed": "开发者模式：允许使用未签名的插件"
-  },
   "orchestratorSelf": {
-    "title": "协调器",
     "state": "状态",
     "rebuilding": "正在重新构建…",
     "since": "启动时间",
@@ -1352,25 +1309,18 @@
     "error": "无法应用或重新加载预设。请检查设置后重试。"
   },
   "settingsPage": {
-    "forbiddenTitle": "设置",
-    "forbidden": "仅超级管理员可访问此页面。",
     "loadError": "无法加载设置",
     "saveError": "无法保存",
     "resetToDefault": "恢复默认值",
     "saved": "已保存",
-    "count": "{count} 项设置",
-    "overriddenCount": "{count} 项已覆盖",
-    "forcedCount": "{count} 项已强制指定（环境变量／配置文件）",
     "notificationsDescription": "仅适用于此设备。订阅保存在此浏览器中，不属于全局设置。",
     "categories": "类别",
     "selectCategory": "类别",
     "modified": "已修改",
+    "defaultValue": "默认值：{value}",
     "definedInConfig": "由 timon.config.json 指定",
     "forcedByEnv": "由环境变量强制指定",
-    "default": "默认值",
     "empty": "（空）",
-    "enabled": "已启用",
-    "disabled": "已停用",
     "save": "保存",
     "defaultBtn": "默认值",
     "outOfRange": "应介于 {min} 和 {max} 之间",
@@ -1611,6 +1561,10 @@
   },
   "settingsDialog": {
     "backToSettings": "返回设置",
+    "navGroup": {
+      "agents": "智能体",
+      "machine": "这台电脑"
+    },
     "close": "关闭",
     "unsavedKept": "上次更改尚未保存。请保存，或点击 × 或按 Esc 关闭并放弃更改。",
     "category": {
@@ -1669,8 +1623,9 @@
       },
       "system": {
         "installation": "安装",
+        "updates": "更新",
         "backup": "备份与回收站",
-        "diagnostics": "诊断",
+        "diagnostics": "日志与保留",
         "desktop": "桌面应用",
         "privacy": "隐私"
       },
@@ -1687,8 +1642,7 @@
     "sections": "分类",
     "settings": "设置项",
     "empty": "没有与「{query}」匹配的设置。",
-    "countOne": "{count} 项结果",
-    "countOther": "{count} 项结果",
+    "count": "{count} 项结果",
     "tabKeywords": {
       "interface": {
         "appearance": "主题 深色 浅色 模式 颜色 调色板 外观 皮肤",
@@ -1733,8 +1687,9 @@
       },
       "system": {
         "installation": "版本 关于 安装 服务 守护进程 任务 launchagent systemd 路径 数据 文件夹 日志 端口 导出 导入 备份 更新",
+        "updates": "更新 升级 新版本 检查 下载 安装程序 发行说明 自动 update",
         "backup": "备份 归档 每晚 恢复 保留 保留期 天数 回收站 已删除 智能体 找回 撤销 彻底删除",
-        "diagnostics": "日志 调试 杂项 基础设施 故障排查",
+        "diagnostics": "诊断 日志 调试 杂项 基础设施 故障排查",
         "desktop": "卸载 移除 删除 electron 应用",
         "privacy": "隐私 遥测 分析 用量 统计 匿名 跟踪 退出"
       },
@@ -1845,8 +1800,12 @@
     "interruptionUnknown": "任务会话已终止：原因不明（无可用信号）",
     "interruptionDefault": "任务会话已中断",
     "runBy": {
-      "label": "由 {agent} 执行",
+      "assigned": "分配给 {named}",
       "title": "分配给 {named}，由 {agent} 执行：{reason}",
+      "titlePlanned": "分配给 {named}，将由 {agent} 执行：{reason}",
+      "detail": "由 {agent} 执行",
+      "detailPlanned": "将由 {agent} 执行",
+      "on": "{agent}（{model}）",
       "reasonPinned": "项目已将此角色固定分配给 {agent}（roles.json）",
       "reasonMissing": "{named} 不存在",
       "reasonOtherProject": "{named} 不属于此任务所在的项目",
@@ -1854,10 +1813,7 @@
       "reasonOtherRole": "{named} 担任其他角色",
       "reasonUnknown": "调度器选择了担任该角色的智能体"
     },
-    "depsBadge": "依赖 {count} 项任务",
     "depsTitle": "依赖的任务：",
-    "dependentsBadge": "有 {count} 项任务依赖此项",
-    "chainBadge": "任务链共 {count} 项",
     "dependentsTitle": "依赖此任务的任务（存在依赖时无法删除此任务）：",
     "chainLink": "验证链",
     "notOnBoard": "不在看板上",
@@ -1899,25 +1855,28 @@
       "modelInheritedHint": "继承自项目角色或智能体",
       "todoLink": "此任务对应的待办想法",
       "scheduled": "已安排",
-      "waitsOne": "等待 {count} 项任务完成",
-      "waitsMany": "等待 {count} 项任务完成",
-      "unblocksOne": "完成后可解除 {count} 项任务的阻塞",
-      "unblocksMany": "完成后可解除 {count} 项任务的阻塞",
+      "waits": "等待 {count} 项任务完成",
+      "unblocks": "完成后可解除 {count} 项任务的阻塞",
       "attachments": "{count} 个附件",
       "priority": "优先级：{priority}",
       "openMission": "打开任务会话",
       "stop": "停止任务会话",
       "stopConfirm": "停止此任务的会话吗？",
-      "stopFailed": "无法停止任务会话（HTTP {status}）。"
+      "stopFailed": "无法停止任务会话（HTTP {status}）。",
+      "underMinute": "< 1 分钟",
+      "pendingPermission": "已等待权限 ({tool}) {age}",
+      "pendingQuestion": "已等待回答 {age}",
+      "pendingDeadline": "{left}后自动拒绝",
+      "pendingOthers": "{count, plural, other {另有 # 张卡片在等待}}"
     }
   },
   "agentsPage": {
     "renameTriggersToCheck": "{old} 已更名为 {name}。有 {count} 个触发器的筛选条件通过模式或子字符串匹配旧名称，请检查：{names}",
     "renameOpenTriggers": "打开触发器",
+    "invalidName": "名称无效。请使用任意语言的字母和数字，以及 . _ -，不含空格或表情符号，并以字母或数字开头（最多 80 字节，约 26 个汉字）。",
     "autoFitView": "自动适应视图",
     "poleProjects": "{count} 个项目",
     "newPole": "新建项目组",
-    "editPole": "编辑项目组",
     "editPoleNamed": "编辑项目组 {name}",
     "poleName": "名称",
     "poleColor": "颜色",
@@ -1961,7 +1920,7 @@
     "orgActions": "{name} 的操作",
     "orgRootDrop": "拖到此处可恢复智能体的默认直属上级",
     "mainSeatEmpty": "未设置主协调器",
-    "mainSeatEmptyHint": "未设置主协调器时，没有直属上级的智能体会留在顶层。",
+    "mainSeatEmptyHint": "未设置主协调器时，没有直属上级的智能体会留在顶层。也可在终端运行 `timon agent set-main <name>`。",
     "mainSeatNoCandidate": "没有符合条件的智能体。请为一个不属于任何项目的智能体分配协调器角色。",
     "mainSeatSet": "将 {name} 设为主协调器"
   },
@@ -2059,6 +2018,9 @@
     "contextTailOnly": "生成摘要失败，仅传递了对话记录的末尾{reason}",
     "backendNotice": "后端 {from}{target} — {ctx}",
     "backendSwitchFailed": "无法从 {from} 切换到 {target}：{reason}。对话仍使用 {from}，你可以重试。",
+    "modelNotApplied": "{backend} 未采用模型 {model}：{reason}。此任务正在使用 {active} 运行。",
+    "modelNotAppliedDefault": "{backend} 未采用模型 {model}：{reason}。此任务正在使用代理的默认模型运行。",
+    "effortNotApplied": "{backend} 未采用思考级别 {effort}：{reason}。将使用模型的默认级别。",
     "sessionlessTurn": "{backend} 不保留会话，每条消息都不会沿用之前轮次的上下文。",
     "askUserUnrenderable": "无法显示智能体的提问表单 — {defect}",
     "invalidPayload": "数据无效",
@@ -2067,7 +2029,6 @@
     "providerRetrying": "无法连接 {provider} 的服务器，正在重试（{attempt}/{max}）…",
     "providerRetryingNoCount": "无法连接 {provider} 的服务器，正在重试…",
     "providerRecovered": "重试 {count} 次后已重新连接",
-    "providerRecoveredOne": "重试 1 次后已重新连接",
     "providerExhausted": "重试 {count} 次后仍无法连接 {provider} 的服务器",
     "providerExhaustedWithTimon": "提供商重试 {count} 次、Timon 重试 {timon} 次后，仍无法连接 {provider} 的服务器",
     "timonRetryIn": "Timon 将在 {seconds} 秒后重试（{attempt}/{max}）…",
@@ -2132,7 +2093,6 @@
     "backendModelOfConv": "此对话的后端和模型",
     "currentlyRunning": "当前：{model}",
     "perMissionOverride": "仅覆盖当前任务会话的设置，不影响智能体配置",
-    "currentLlm": "当前大语言模型",
     "thinkingLevelIcon": "推理级别",
     "composerProject": "项目 {name}",
     "copyMarkdown": "复制为 Markdown",
@@ -2174,8 +2134,6 @@
       }
     },
     "reasoningLevelTitle": "推理级别：级别越高，模型生成回答时使用的算力越多",
-    "default": "默认",
-    "modelDefault": "模型默认值",
     "contextWindowUsed": "上一轮使用的上下文窗口大小（{used}/{limit} 个 token，{pct}%）",
     "contextWindowUsedUnknown": "上一轮使用了 {used} 个 token（模型上下文窗口大小未知）",
     "leftRail": "聊天左栏",
@@ -2216,7 +2174,6 @@
     "cannotOpen": "无法打开 {path}",
     "dirtyWorkingTreeConfirm": "工作树中有 {count} 个文件存在未提交的更改。仍要切换到“{branch}”吗？",
     "checkoutFailed": "切换分支失败",
-    "noProjectForAgent": "此智能体未关联任何项目",
     "refresh": "刷新",
     "clean": "无未提交的更改",
     "occupiedByWorktree": "已被工作树占用",
@@ -2366,7 +2323,6 @@
     "revokeFailed": "无法撤销授权。"
   },
   "orchestration": {
-    "tab": "协调",
     "intro": "设置此智能体可以委派工作给哪些智能体，包括发起任务会话和分配看板任务。不影响消息发送。",
     "saveFirst": "请先保存智能体，再选择它可协调的智能体。",
     "unavailable": "你的账号无法访问委派名单。",
@@ -2394,7 +2350,6 @@
     "nobodyYet": "尚未选择。请在上方搜索并添加智能体。",
     "everyoneNote": "包括以后创建的所有智能体。选择「无」即可逐个添加。",
     "remove": "移除 {name}",
-    "filter": "筛选智能体",
     "count": "{count} / {total} 个智能体",
     "empty": "没有其他智能体。",
     "noMatch": "没有匹配的智能体。",
@@ -2419,7 +2374,6 @@
     "switch": "仍要切换",
     "convert": "转换",
     "renew": "续期",
-    "rebuild": "重建",
     "detach": "分离",
     "cut": "仍要剪切",
     "discardChanges": "放弃未保存的更改？",
@@ -2427,8 +2381,7 @@
     "deleteDoc": "删除 {name}？",
     "deleteFile": "删除「{path}」？",
     "moveFile": "将「{from}」移动到「{to}」？",
-    "moveFileToRoot": "将「{from}」移动到根文件夹？",
-    "rebuildGrepai": "删除整个 grepai 索引并从头重建？"
+    "moveFileToRoot": "将「{from}」移动到根文件夹？"
   },
   "directoryBrowser": {
     "title": "选择文件夹",
@@ -2509,11 +2462,8 @@
     "directoryPickerUnavailable": "请使用最新版 Timon 桌面应用浏览文件夹，也可以直接输入路径。",
     "directoryPickerFailed": "无法打开文件夹选择器。你可以直接输入路径。",
     "imageInvalid": "请选择图片文件（png、jpg、webp、gif）",
-    "imageTooLarge": "图片过大（最大 8 MB）",
-    "uploadInvalidResponse": "上传返回的响应无效",
     "avatarUploaded": "头像已上传，点击「保存」即可应用",
     "changeAvatar": "更换头像",
-    "removeAvatar": "移除头像（恢复使用项目徽标或角色图标）",
     "colorHint": "画布中节点边框的颜色；留空则根据名称自动生成",
     "colorTitle": "智能体颜色",
     "colorAutoTitle": "自动配色（根据名称生成）",
@@ -2675,9 +2625,17 @@
       "title": "文件",
       "description": "浏览和编辑项目工作目录中的文件。"
     },
-    "git": {
-      "title": "Git",
-      "description": "查看项目的分支、提交关系图和发布状态；可切换分支、查看历史和工作树，以及推送更改。"
+    "gitBranches": {
+      "title": "分支",
+      "description": "仓库的工作区和分支：查看更改，切换分支。"
+    },
+    "gitGraph": {
+      "title": "提交图",
+      "description": "仓库的提交关系图，以及其分支和工作树。"
+    },
+    "gitPublish": {
+      "title": "发布",
+      "description": "仓库的发布状态：远程、待推送的提交、推送和拉取。"
     },
     "agentTasks": {
       "title": "智能体任务清单",
@@ -2723,13 +2681,10 @@
     "remove": "从界面移除 {title}",
     "palette": {
       "title": "可用小组件",
-      "open": "添加小组件（{count}）",
       "close": "关闭小组件目录",
       "hint": "将小组件拖到一个区域中。",
       "move": "拖动以移动目录",
       "drag": "将 {title} 拖到一个区域中",
-      "restore": "添加 {title}",
-      "noZone": "此页面没有可放置 {title} 的区域",
       "search": "搜索小组件…",
       "noMatch": "没有匹配的小组件。",
       "empty": "所有小组件都已显示。",
@@ -2760,7 +2715,6 @@
       "cancelled": "已取消移动 {title}。"
     },
     "style": "小组件外观",
-    "styleFor": "{title} 的外观",
     "followSiteStyle": "跟随站点样式",
     "settings": "小组件设置",
     "settingsFor": "{title} 的设置",
@@ -2782,8 +2736,7 @@
     "saveError": "无法保存布局，请重试。",
     "resizeEdge": "拖动以调整 {above} 和 {below} 的大小；按住 Shift 可跳过吸附点。",
     "changedElsewhere": "此布局已在另一窗口中更改。已重新加载布局，你上一次的更改未保存。",
-    "replayedElsewhere": "此布局已在另一窗口中更改。你的更改已应用到新版布局。",
-    "clock": "时钟"
+    "replayedElsewhere": "此布局已在另一窗口中更改。你的更改已应用到新版布局。"
   },
   "seriesGraph": {
     "title": "任务系列依赖图",
@@ -2793,7 +2746,6 @@
     "origin": "开始",
     "iteration": "第 {n} 轮",
     "openGraph": "任务系列依赖图",
-    "openGraphOf": "系列 {series} 的依赖图",
     "cycleWarning": "存在循环依赖：{count} 个任务无法排序，已归到最后一列。",
     "ignoredDeps": "已忽略 {count} 条指向系列外的依赖。",
     "legendHeld": "受阻于某个被阻塞的任务",
@@ -2921,19 +2873,16 @@
     "eyebrow": "本地插件库",
     "title": "此设备上安装的插件",
     "subtitle": "查看此设备上安装的所有插件，包括未启用的插件。停用插件不会删除本地文件或设置。",
-    "empty": "尚未安装插件。请使用 `timon plugin add <package>` 添加插件。",
     "inserts": "接入位置",
     "insertsNone": "无（仅主机端）",
     "modifies": "修改项",
     "contains": "安装内容",
     "enable": "启用 {name}",
     "disable": "停用 {name}",
-    "bundled": "Timon 自带",
-    "bundledSubtitle": "Timon 自带的模块。停用后仍保留安装，且立即生效。",
-    "thirdParty": "本机安装",
     "notInLicence": "不在你的许可证范围内",
     "coreLocked": "核心模块，守护进程必须依赖它才能运行。",
     "themeLocked": "此模块提供所有颜色变量，停用后应用将没有配色。请在「外观」中更换主题。",
+    "layoutLocked": "此模块绘制整个界面，停用后应用将一片空白。请在「外观」中更换布局。",
     "toggleFailed": "无法更改「{plugin}」",
     "toggleFailedStatus": "守护进程拒绝了更改（HTTP {status}）。",
     "toggleForbidden": "你的账户无权更改此插件。",
@@ -2944,7 +2893,6 @@
     "toggleSyncFailed": "无法刷新此标签页，请重新加载页面查看结果。"
   },
   "inboxPage": {
-    "title": "收件箱",
     "inboxOf": "收件箱所属智能体",
     "allAgents": "所有智能体",
     "pickAgent": "选择智能体",
@@ -2972,7 +2920,6 @@
     "parentMissing": "原始消息不可用。",
     "openMission": "打开发送此消息的任务会话",
     "toMission": "发往任务会话 {id}",
-    "kind": "类型",
     "kindMsg": "消息",
     "kindRequest": "请求",
     "kindResponse": "响应",
@@ -3013,7 +2960,6 @@
     "byOrigin": "按来源统计词元数",
     "dialogDescription": "此注入项的文本及其来源。",
     "copyPath": "复制路径",
-    "tab": "注入内容",
     "notCreated": "请先保存智能体，创建后才会生成其注入内容。",
     "timelineLabel": "注入步骤，按发送顺序排列",
     "pickStep": "选择一个步骤查看内容。",
@@ -3030,7 +2976,6 @@
       "skills": "技能",
       "project": "项目"
     },
-    "chars": "{n} 个字符",
     "edit": "编辑",
     "save": "保存",
     "cancel": "取消",
@@ -3045,7 +2990,6 @@
       "project": "项目",
       "role": "角色",
       "agent": "此智能体",
-      "config": "已勾选",
       "code": "由 Timon 添加"
     },
     "skillReads": {
@@ -3082,7 +3026,6 @@
     "tasks": "任务",
     "leftRail": "智能体左侧边栏",
     "rightRail": "智能体右侧边栏",
-    "companyUnavailable": "启用 Company 插件，即可在组织架构图中管理智能体。",
     "managePlugins": "管理插件",
     "runningCount": "{count, plural, other {进行中 · #}}",
     "queuedCount": "{count, plural, other {排队中 · #}}",
@@ -3214,14 +3157,11 @@
   },
   "freeLicense": {
     "restrictedAccounts": "已暂停 {count} 个额外账号。首个处于启用状态的超级管理员账号仍可访问；未删除任何账号或数据。",
-    "retainedData": "切回免费版后，额外账号仍会保留，但无法使用。所有功能和插件仍可使用。有效的许可证可恢复其涵盖的账号。",
-    "local_free": "免费版在本地运行，无需管理设备激活。",
-    "free_unavailable": "此版本尚未开放免费注册。请稍后重试，或使用现有的许可证密钥。",
+    "local_free": "此设备上没有需要管理的许可证。",
     "client_upgrade_required": "请将 Timon 更新到受支持的版本后重试。",
-    "summary": "免费版在本地运行，无需密钥或续期。一名处于启用状态的超级管理员可使用所有功能和插件。",
     "plugin_composition_fixed": "此方案的插件组合是固定的。你可以配置其中的插件，或升级方案以更改组合。",
-    "single_superadmin_required": "免费版仅允许启用一个账号，且该账号必须是超级管理员。",
-    "free_incompatible": "无法激活免费版。请仅保留一个处于启用状态的超级管理员账号，停用其他账号后重试。你的数据和当前许可证已保留。",
+    "single_superadmin_required": "此许可证仅允许启用一个账号，且该账号必须是超级管理员。",
+    "free_incompatible": "此许可证无法应用于当前安装。请仅保留一个处于启用状态的超级管理员账号，停用其他账号后重试。你的数据和当前许可证已保留。",
     "license_changed": "处理此请求期间，许可证发生了变化。请重新加载后重试。",
     "activation_key_missing": "此设备未保存激活密钥。请使用你的许可证账号，或联系技术支持释放设备名额。",
     "deactivate": "停用此设备",
@@ -3533,7 +3473,6 @@
     "hint": "跟随浏览器或电脑的语言设置。更改后会重新加载页面。"
   },
   "voiceSettings": {
-    "category": "语音",
     "title": "语音听写",
     "graceHint": "短暂停顿不会打断听写。连续静默 {seconds} 秒后会自动结束，也可以随时手动停止。",
     "pushToTalk": "按住按键说话",
@@ -3724,6 +3663,9 @@
     "cron": "Cron 表达式 *",
     "project": "项目（标识符，可选）",
     "enabled": "已启用",
+    "mcpServers": "每个任务的 MCP 服务器",
+    "mcpServersHint": "任务启动时没有 MCP 服务器：请选择智能体每次运行所需的服务器。",
+    "noMcpServers": "未配置 MCP 服务器",
     "cancel": "取消",
     "saving": "正在保存…",
     "creating": "正在创建…",
@@ -3739,8 +3681,7 @@
     "conversionFailed": "转换失败",
     "workflowCreated": "工作流已创建",
     "newButton": "+ 新建例行任务",
-    "countOne": "{count} 个例行任务",
-    "countOther": "{count} 个例行任务",
+    "count": "{count} 个例行任务",
     "empty": "尚未配置例行任务。创建后可通过 Cron 定期向看板添加任务。",
     "disable": "点击禁用",
     "enable": "点击启用",
@@ -3780,8 +3721,7 @@
     "loading": "正在加载…",
     "forbidden": "你的账号没有管理触发器所需的 triggers:manage 权限。",
     "loadFailed": "无法加载触发器：{error}",
-    "countOne": "{count} 个触发器",
-    "countOther": "{count} 个触发器",
+    "count": "{count} 个触发器",
     "empty": {
       "schedule": "暂无定时触发器。",
       "webhook": "暂无 Webhook。创建一个，让 GitHub、GitLab 或机器人等服务向 Timon 提交工作。",
@@ -3836,6 +3776,13 @@
     "rotateFailed": "守护进程未返回密钥",
     "rotateOutbound": "更换签名密钥",
     "rotateOutboundConfirm": "要为「{name}」更换签名密钥吗？接收方在配置新密钥前会拒绝它的请求。",
+    "scriptApproval": {
+      "unapproved": "脚本未批准",
+      "changed": "脚本在批准后已更改",
+      "reapprove": "重新批准",
+      "confirm": "按当前状态批准“{name}”的脚本？之后的运行将使用这些文件。",
+      "done": "脚本已批准"
+    },
     "secret": {
       "title": "Webhook 密钥",
       "outboundTitle": "出站请求签名密钥",
@@ -4170,6 +4117,7 @@
     "groupByOrchestrator": "按协调器分组",
     "expandSubagents": "展开子智能体",
     "avatar": "头像",
+    "open": "打开",
     "newMission": "新建任务会话",
     "working": "正在处理",
     "expandGroup": "显示此组的 {count} 个会话",
@@ -4483,44 +4431,18 @@
   "telemetrySettings": {
     "tab": "隐私",
     "title": "匿名使用统计",
-    "description": "Timon 可以向开发团队报告应用的使用情况，包括使用了哪些功能、对话轮次的成功率，以及设置流程在哪一步中断，帮助我们确定优先改进的事项。统计数据是匿名的，仅使用在本机随机生成的标识符，不会标识你的账户或设备。",
     "share": "共享匿名使用统计",
-    "shareDescription": "默认开启。关闭后会立即停止发送统计数据，仅会再发送一条消息记录关闭操作。",
     "lockedEnv": "此设置由 TIMON_TELEMETRY 环境变量控制，请修改该变量。",
     "lockedEnvMalformed": "TIMON_TELEMETRY 的值不是 yes 或 no，已关闭共享。",
     "lockedConfig": "此设置由 timon.config.json 中的 telemetry.enabled 控制，请在该文件中修改。",
     "lockedConfigMalformed": "timon.config.json 中 telemetry.enabled 的值不是 true 或 false，已关闭共享。",
     "inactiveBuild": "无论此设置如何，当前 Timon 构建均不会发送统计数据。",
     "sentTitle": "会发送哪些信息",
-    "sent": "应用版本、操作系统和许可证级别；应用启动和更新事件；设置步骤；对话轮次及其耗时、结果和词元数；使用了哪些内置工具和提供商；以及任务、插件、许可证和浏览器相关操作的次数。",
     "neverTitle": "绝不会发送哪些信息",
-    "never": "你的提示词、回答或文件；项目、智能体、技能、例行任务或 MCP 服务器的名称；路径、URL 和命令；错误消息；你的电子邮件地址、用户名、计算机名或地址。",
     "learnMore": "阅读隐私声明",
     "loadFailed": "无法读取此设置。",
     "saveFailed": "无法保存此设置。",
     "forbidden": "只有此 Timon 实例的管理员才能更改此设置。"
-  },
-  "grepaiPanel": {
-    "project": "项目",
-    "index": "索引",
-    "missing": "缺失",
-    "noIndex": "此项目没有语义索引，智能体将使用纯文本搜索。初始化时也会启动监视器，首次扫描可能需要几分钟。",
-    "initialize": "初始化",
-    "initializing": "正在初始化…",
-    "watcher": "监视器",
-    "running": "运行中",
-    "stopped": "已停止",
-    "neverIndexed": "从未建立索引",
-    "pid": "进程 ID",
-    "indexed": "已建立索引",
-    "age": "距上次更新",
-    "stale": "已过时",
-    "size": "大小",
-    "frozen": "索引已停止更新，智能体可能会读取已不存在的代码。",
-    "start": "启动",
-    "stop": "停止",
-    "rebuild": "重建",
-    "rebuildTitle": "删除索引并从头重建"
   },
   "dockerPanel": {
     "unreachable": "无法连接 Docker 守护进程，不能读取容器状态。",
@@ -4550,18 +4472,10 @@
     "empty": "没有智能体"
   },
   "updates": {
-    "banner": {
-      "available": "Timon {version} 已发布，当前版本为 {installed}。",
-      "buildEnds": "此构建将于 {date} 停止运行。",
-      "downloadLinux": "下载 Linux 版（{format}）",
-      "downloadMac": "下载 macOS 版（{format}）",
-      "downloadWindows": "下载 Windows 版（{format}）",
-      "downloadPage": "下载页面",
-      "notes": "更新内容",
-      "hideNotes": "隐藏更新说明",
-      "noNotes": "此版本未发布更新说明。",
-      "fullNotes": "完整更新日志",
-      "later": "稍后再说"
+    "notice": {
+      "available": "Timon {version} 已发布",
+      "update": "更新",
+      "buildEnds": "此构建将于 {date} 停止运行。"
     },
     "download": {
       "start": "下载并验证",
@@ -4569,7 +4483,7 @@
       "cancel": "取消",
       "verifying": "正在验证安装程序…",
       "ready": "{name} 已下载并通过验证。",
-      "openInstaller": "打开安装程序",
+      "readyWindows": "{name} 已下载并通过验证。安装需要几分钟：Timon 会先关闭，然后自动重新打开。",
       "openFolder": "在文件夹中显示",
       "openFailed": "系统无法打开该文件。请使用「在文件夹中显示」。",
       "retry": "重试",
@@ -4579,7 +4493,10 @@
       "missions": "{count, plural, other {有 # 个任务会话正在运行}}。{count, plural, other {现在安装会停止这些会话}}。",
       "wait": "等待",
       "installAnyway": "仍然安装",
+      "installing": "正在安装…",
+      "installingWindows": "请允许 Windows 的提示。Timon 随后会关闭几分钟，并自动重新打开。",
       "restarting": "Timon 正在重启并切换到新版本…",
+      "restartingWindows": "Timon 将关闭以进行安装，几分钟后会自动重新打开。",
       "closing": "安装程序已打开。Timon 将退出，以便安装新版本。",
       "pkgOpened": "请按照安装程序的提示操作，然后退出并重新打开 Timon。",
       "debGuided": "软件管理器会打开安装包。如果未能安装，请在终端中运行以下命令，再重新打开 Timon：",
@@ -4600,6 +4517,17 @@
         "diskFull": "磁盘空间不足，无法下载安装程序。",
         "filesystem": "无法将安装程序保存到 Timon 的数据文件夹。"
       }
+    },
+    "dialog": {
+      "title": "Timon {version}",
+      "changelog": "查看完整更新日志",
+      "download": "下载",
+      "install": "重启并安装",
+      "verified": "已下载并验证",
+      "verifiedWindows": "已下载并验证。安装需要几分钟：Timon 会先关闭，然后自动重新打开。",
+      "installer": "下载安装程序",
+      "allInstallers": "所有安装程序",
+      "progress": "下载进度"
     }
   }
 }

@@ -6,14 +6,19 @@ import {
   isSelfMergePipeline,
   MAX_BLIND_QUOTA_DEATHS,
   MAX_SYSTEM_REQUEUES,
+  type MissionRow,
   type TaskInterruptionOutcome,
+  type SeriesPlanLandingRecord,
   type TaskRow,
   type TaskType,
 } from './db.js';
 import { BackendExhaustedError, spawnAgent, canSpawnMission } from './agent.js';
+import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
 import { bus } from './bus.js';
 import { loadConfig, type AgentConfig } from './agent.js';
+import { agentModelOn, missionModel } from './agent-config.js';
+import { reportReroutedShellPreallow } from './auto-mode-preallow.js';
 import { readRoles, type RoleSpec, type TaskRole } from './projects.js';
 import {
   asBackendName, assertBackendEnabled, defaultBackendName, isBackendName, backendCapabilities, backendForModel, catalogClaimsModel,
@@ -22,17 +27,21 @@ import {
 import { whenProvidersLoaded } from './backends/registry.js';
 import {
   createWorktree, isGitRepo, currentBranch, refreshWorktreeBase, prepareWorktreeDependencies,
-  refreshMergeMessage, integrateMergeMessage,
+  refreshMergeMessage, integrateMergeMessage, branchExists, worktreeDiskGate,
   type WorktreeInfo, type RefreshOutcome,
 } from './worktree.js';
+import { DiskPause, diskGateMessage, type DiskGate } from './disk-gate.js';
+import { formatBytes } from './storage-failure.js';
 import { agentDir } from './paths.js';
 import { notifyUser } from './notify.js';
+import { daemonMessage, type DaemonMessage } from './daemon-message.js';
 import { orchestratorForProject } from './main-agent.js';
 import { messageTime } from './message-dates.js';
-import { CONVENTION_ROLES, inheritedLlm, resolveRoleAgentPreview, roleForTaskType, type RoleAgentPreview } from './agent-seed.js';
+import { CONVENTION_ROLES, inheritedLlm, previewRoleAgent, resolveRoleAgentPreview, roleForTaskType, type RoleAgentPreview } from './agent-seed.js';
 import { evaluateDeps, repairWaitStall, type DepGate } from './merge-gate.js';
 import {
   describeInterruption,
+  interruptionMessage,
   QUOTA_REOPEN_MARGIN_MS,
   requeueBackoffMs,
   toInterruptionReason,
@@ -40,10 +49,19 @@ import {
   type InterruptionDetail,
   type InterruptionReason,
 } from './interruption.js';
-import { MissionFenceRefusedError, profileLimits } from './resources.js';
-import { gitTaskRefusal } from './task-git.js';
+import { MissionFenceBlockedError, MissionFenceRefusedError, profileLimits } from './resources.js';
+import { fenceMechanismName } from './fence-refusal.js';
+import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
+import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, gitTaskRefusal } from './task-git.js';
+import {
+  ensureIntegrationBranch, integrationBranchName, integrationBranchRefusal, isIntegrationMode, localBaseRef,
+  localTargetOf, usesIntegrationBranch, type IntegrationMode,
+} from './git-integration.js';
+import { integrationBaseRef, readProjectIntegration } from './project-integration.js';
+import { chainLanding } from './chain-landing.js';
 import { spawnWideningRefusal } from './users/privileged-overrides.js';
 import { isMirrorTask } from './task-mirror.js';
+import { liveTaskHolder } from './task-launch-guard.js';
 import {
   backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
@@ -141,6 +159,20 @@ export type TaskRouting = {
 };
 
 export function resolveTaskRouting(task: TaskRow): TaskRouting {
+  return routeTask(task, true);
+}
+
+/**
+ * Who the dispatcher WILL hand the task to, read without seeding anything: the
+ * board and the creation warning ask it of tasks no mission ran yet (#1109). A
+ * role agent that does not exist yet is named all the same when the dispatcher
+ * could seed it (the project has a folder).
+ */
+export function previewTaskRouting(task: TaskRow): TaskRouting {
+  return routeTask(task, false);
+}
+
+function routeTask(task: TaskRow, seed: boolean): TaskRouting {
   const asNamed: TaskRouting = { agent: task.agent_name, source: 'as_named' };
   const cfg = loadConfig(task.agent_name);
   const slug = taskProjectSlug(task, cfg);
@@ -150,18 +182,18 @@ export function resolveTaskRouting(task: TaskRow): TaskRouting {
 
   const spec = readRoleSpec(slug, task.type);
   const creator = task.creator_mission_id ? dbApi.getMission(task.creator_mission_id) : undefined;
-  const canonical = resolveRoleAgentPreview(slug, role, {
-    // The named agent may not exist (nothing to read a cwd from): the project's
-    // own root is where the seeded role agent works then.
-    cwd: cfg.cwd ?? dbApi.getProjectRow(slug.toLowerCase())?.cwd ?? null,
-    spec,
-    named: task.agent_name,
-    // The pilot that assigns work to ITSELF is the case the role system
-    // catches, not a choice of agent.
-    avoid: [creator?.agent_name],
-    inherit: inheritedLlm(task.creator_mission_id),
-  });
-  if (!canonical || !existsSync(agentDir(canonical.agent))) return asNamed;
+  // The named agent may not exist (nothing to read a cwd from): the project's
+  // own root is where the seeded role agent works then.
+  const cwd = cfg.cwd ?? dbApi.getProjectRow(slug.toLowerCase())?.cwd ?? null;
+  // The pilot that assigns work to ITSELF is the case the role system
+  // catches, not a choice of agent.
+  const avoid = [creator?.agent_name];
+  const canonical = seed
+    ? resolveRoleAgentPreview(slug, role, { cwd, spec, named: task.agent_name, avoid, inherit: inheritedLlm(task.creator_mission_id) })
+    : previewRoleAgent(slug, role, spec, { named: task.agent_name, avoid });
+  if (!canonical) return asNamed;
+  // Seeding needs a folder: without one the dispatcher falls back on the named agent.
+  if (seed ? !existsSync(agentDir(canonical.agent)) : !canonical.exists && !cwd) return asNamed;
   return {
     agent: canonical.agent,
     source: canonical.source,
@@ -253,19 +285,26 @@ function fallbackOrchestratorMission(orchestratorName: string | null): string | 
 /** Evaluates a task's deps (all DONE, + `pass` verdict required on a
  *  `merge` task's `review` deps, agreement across the WHOLE verification
  *  chain, and a `code` dep of a `full` pipeline only counts once its chain's
- *  merge is DONE). Logic lives in merge-gate.ts. */
+ *  merge is DONE, and one integrated into another base only once that base
+ *  landed). Logic lives in merge-gate.ts. */
 function depsGate(task: TaskRow): DepGate {
   return evaluateDeps(
     task,
     (id) => dbApi.getTask(id),
     (rootId) => dbApi.listTasksByVerificationRoot(rootId),
     (rootId) => dbApi.listVerificationChain(rootId),
+    (dep) => {
+      const row = dbApi.getTask(dep.id);
+      return row ? chainLanding(row) : 'local';
+    },
   );
 }
 
 /** Last wait reason logged per task: the dispatcher ticks every few seconds,
  *  so a reason is logged once, and again only when it changes. */
 const lastWaitLogged = new Map<string, string>();
+/** The live mission a waiting task was last logged as held by. */
+const heldLogged = new Map<string, string>();
 
 /**
  * Resolves the worktree to use for a task at spawn time.
@@ -322,6 +361,156 @@ function recordRefresh(taskId: string, base: string, outcome: RefreshOutcome): v
 }
 
 /**
+ * How a task moves its base to `source` (the merger's branch, or `HEAD` of a
+ * `code-self` coder's worktree) without writing to the shared checkout.
+ *
+ * By reference (`push .`) unless the main repo stands ON the base: `push .`
+ * only accepts a fast-forward and git refuses it for a branch checked out
+ * anywhere, so it can never move another worktree's files. A detached or
+ * unreadable HEAD is no exception: a `merge --ff-only` there moves the user's
+ * own position and leaves the base where it was (#1018). Only when the user's
+ * checkout IS the base does the fast-forward go through it, the working
+ * directory following its branch. Either way the agent reads the base back
+ * and compares it with its own tip before reporting a sha.
+ */
+export function baseAdvanceInstructions(
+  repo: string,
+  base: string,
+  source: string,
+  activeBranch: string | null,
+): string {
+  // `HEAD` named in `git -C <repo>` would be the MAIN repo's HEAD: resolve it in
+  // the agent's worktree first, and give the destination as a full ref (git
+  // needs one when the source is a bare sha).
+  const from = source === 'HEAD' ? '$(git rev-parse HEAD)' : source;
+  const to = source === 'HEAD' ? `refs/heads/${base}` : base;
+  const check =
+    `Check the move before reporting anything — both shas must be equal:\n\n` +
+    `\`\`\`bash\ngit -C ${repo} rev-parse ${base}\ngit rev-parse ${source}\n\`\`\`\n\n` +
+    `If they differ, the base did not move: do not close as merged.`;
+  if (activeBranch != null && activeBranch === base) {
+    return (
+      `The main repo is checked out ON \`${base}\`: the fast-forward goes through ` +
+      `the user's checkout, which follows its branch. ONE command, and only one:\n\n` +
+      `\`\`\`bash\ngit -C ${repo} merge --ff-only ${from}\n\`\`\`\n\n` +
+      `If it refuses (\`${base}\` moved while you were working), bring it into ` +
+      `YOUR worktree (\`git merge --no-edit -m "${refreshMergeMessage(base)}" ${base}\`), ` +
+      `resolve, then retry. Never force.\n\n${check}`
+    );
+  }
+  const where = activeBranch
+    ? `The main repo is on \`${activeBranch}\`, NOT on the base \`${base}\``
+    : `The main repo has a detached HEAD (or its branch could not be read)`;
+  return (
+    `${where}: a fast-forward done IN that repo would move the user's position, ` +
+    `not the base. Move the base **by reference**, without touching the ` +
+    `working directory, with ONE command:\n\n` +
+    `\`\`\`bash\ngit -C ${repo} push . ${from}:${to}\n\`\`\`\n\n` +
+    `\`push .\` only accepts a fast-forward. If it refuses (\`${base}\` moved ` +
+    `while you were working), go back to YOUR worktree, ` +
+    `\`git merge --no-edit -m "${refreshMergeMessage(base)}" ${base}\`, ` +
+    `resolve, then try again. If it refuses because \`${base}\` is checked out ` +
+    `in another worktree, do not work around it: \`timon task block\` with the reason. ` +
+    `Never force, never \`git checkout ${base}\` or \`git merge\` in the main ` +
+    `repo.\n\n${check}`
+  );
+}
+
+/**
+ * The brief of the task that opens a job's pull request (`landing = 'pr'`,
+ * `docs/KANBAN-PR-PIPELINE.md` §2.4). It merges no task branch: it brings the
+ * target in if it moved, moves the integration branch by reference, writes the
+ * title and the description, and hands the rest to the daemon (`timon pr
+ * open`), whose checks an agent cannot skip. The agent never pushes and never
+ * runs `gh`.
+ */
+export function pullRequestDirective(task: TaskRow, wt: WorktreeInfo, activeBranch: string | null): string {
+  const baseRef = task.base_ref ?? '<remote>/<target>';
+  const slash = baseRef.indexOf('/');
+  const remote = slash > 0 ? baseRef.slice(0, slash) : '<remote>';
+  const target = slash > 0 ? baseRef.slice(slash + 1) : '<target>';
+  const repo = wt.sourceRepo;
+  const branch = wt.base;
+  const move = baseAdvanceInstructions(repo, branch, wt.branch, activeBranch);
+  return (
+    `\n\n## Your task: open the job's pull request\n\n` +
+    `This \`merge\` task merges no task branch. The job's work is already in its ` +
+    `integration branch \`${branch}\`, which reaches \`${baseRef}\` through a pull ` +
+    `request. The daemon pushes the branch and opens the pull request; you never ` +
+    `\`git push\`, never run \`gh\`, never merge into \`${target}\`, never force.\n\n` +
+    `You have YOUR worktree: \`${wt.path}\` (branch \`${wt.branch}\`, on \`${branch}\`). ` +
+    `The main repo (\`${repo}\`) has ONE working directory shared by every agent: ` +
+    `run no command that writes there except the single move of step 2.\n\n` +
+    `1. **Bring the target in**, if it moved, in your worktree:\n\n` +
+    `\`\`\`bash\ngit fetch --no-tags ${remote} ${target}\n` +
+    `git merge --no-edit -m "${refreshMergeMessage(baseRef)}" ${baseRef}\n\`\`\`\n\n` +
+    `   If the fetch fails, go on with the ref as it is: the daemon fetches it again ` +
+    `before opening. Resolve a conflict here (\`git commit --no-edit\` keeps the ` +
+    `message), then run the checks of the packages the job touched.\n\n` +
+    `2. **If step 1 created a commit**, move \`${branch}\` to it. ${move}\n\n` +
+    `3. **Write the pull request**: a title and a description in English, for a ` +
+    `reviewer who knows the project but not this job (what changes, why, how it was ` +
+    `checked). No task or mission id, no TODO number, no attribution line ` +
+    `(\`Co-Authored-By\`, "Generated with"), and no closing keyword (\`Fixes #n\`) ` +
+    `for now. Put the description in a file.\n\n` +
+    `4. **Open it** (MCP tool \`pr_open\` with \`id\` = your TASK_ID does the same):\n\n` +
+    `\`\`\`bash\ntimon pr open <TASK_ID> --title "<title>" --body-file <file>\n\`\`\`\n\n` +
+    `   The daemon checks the account, the remote, the identity and the messages of ` +
+    `every commit, the private paths and the public tree, then pushes \`${branch}\` ` +
+    `and opens the pull request. A refusal lists the failed checks: fix what your ` +
+    `worktree can fix with NEW commits (a commit is never rewritten), repeat step 2, ` +
+    `retry. A check you cannot fix (an earlier commit's identity or message, the ` +
+    `account) → \`timon task block <TASK_ID> --reason "<the failed checks>"\`.\n\n` +
+    `5. **Close** with the tip you published and the pull request's address. The daemon ` +
+    `refuses DONE (\`pr_not_opened\`) until step 4 opened the pull request:\n\n` +
+    `\`\`\`bash\ntimon task done <TASK_ID> --merged-sha "$(git -C ${repo} rev-parse ${branch})" ` +
+    `--comment "pull request <url> opened for ${branch}"\n\`\`\`\n\n` +
+    `A person merges the pull request on the forge; Timon notices it afterwards.`
+  );
+}
+
+/**
+ * The brief of the task that merges a job's branch into its local target
+ * (`landing = 'local'`, `local-landing.ts`). Like a `code-self` coder, it merges
+ * on a detached copy of the target in its own worktree (first parent = the
+ * target), then moves the target the way every merger does
+ * (`baseAdvanceInstructions`): by reference, or through the user's checkout
+ * when it stands on the target. Its DONE lands the whole job, so the daemon
+ * proves the sha with git before accepting it.
+ */
+export function localLandingDirective(task: TaskRow, wt: WorktreeInfo, activeBranch: string | null): string {
+  const branch = wt.base;
+  const target = localTargetOf(task.base_ref) ?? '<target>';
+  const repo = wt.sourceRepo;
+  const move = baseAdvanceInstructions(repo, target, 'HEAD', activeBranch);
+  return (
+    `\n\n## Your task: merge the job's branch into ${target}\n\n` +
+    `This \`merge\` task merges no task branch. The job's work is already in its ` +
+    `branch \`${branch}\`; you merge that branch into \`${target}\`, on this machine. ` +
+    `Never push, never force, never rewrite a commit.\n\n` +
+    `You have YOUR worktree: \`${wt.path}\` (branch \`${wt.branch}\`, on \`${branch}\`). ` +
+    `The main repo (\`${repo}\`) has ONE working directory shared by every agent: ` +
+    `run no command that writes there except the single move of step 3.\n\n` +
+    `1. **Merge**, in your worktree, on a detached copy of the target:\n\n` +
+    `\`\`\`bash\ngit checkout --detach ${target}\n` +
+    // The branch name is public-safe (`integrationBranchRefusal` refused ids).
+    `git merge --no-ff -m "merge: integrate ${branch} into ${target}" ${branch}\n\`\`\`\n\n` +
+    `   Resolve a conflict here (\`git commit --no-edit\` keeps the message), then run ` +
+    `the checks of the packages the job touched.\n\n` +
+    `2. **Check** that the merge carries the branch: ` +
+    `\`git merge-base --is-ancestor ${branch} HEAD\` must succeed.\n\n` +
+    `3. **Move \`${target}\`** to your merge. ${move}\n\n` +
+    `4. **Close** with the target's FULL sha. The daemon checks that it is in ` +
+    `\`${target}\` and carries \`${branch}\`, then lands the job: its TO DO ideas ` +
+    `close and its doc task is created.\n\n` +
+    `\`\`\`bash\ntimon task done <TASK_ID> --merged-sha "$(git -C ${repo} rev-parse ${target})" ` +
+    `--comment "${branch} merged into ${target}"\n\`\`\`\n\n` +
+    `Then \`git checkout ${wt.branch}\` to leave your worktree on its branch. A conflict you ` +
+    `cannot resolve cleanly → \`timon task block <TASK_ID> --reason "<the conflict>"\`.`
+  );
+}
+
+/**
  * What the agent needs to know about ITS worktree when it starts.
  *
  * Two things it can't guess: that its base was refreshed under its feet
@@ -332,7 +521,8 @@ function recordRefresh(taskId: string, base: string, outcome: RefreshOutcome): v
 export function worktreeDirective(
   task: TaskRow,
   wt: WorktreeInfo | null,
-  /** Branch checked out in `wt.sourceRepo`, read by the caller (merge only). */
+  /** Branch checked out in `wt.sourceRepo`, read by the caller (merge only);
+   *  null for a detached HEAD, which never takes the fast-forward. */
   activeBranch?: string | null,
 ): string {
   if (!wt) return '';
@@ -344,8 +534,10 @@ export function worktreeDirective(
     `Do NOT run \`npm ci\`, \`npm install\`, \`npm rebuild\` or \`electron-rebuild\` ` +
     `in this worktree: they can erase or overwrite the live repository's dependencies ` +
     `and stop the daemon and running missions. This overrides generic installation advice. ` +
-    `Run typechecks and tests directly from each package with its local tsc/tsx ` +
-    `(\`npx tsc --noEmit\`); never use a global TypeScript compiler. ` +
+    `Run typechecks and tests from each package with its local tools: its own ` +
+    `\`typecheck\` and \`test\` scripts when it has them (\`npm run typecheck\`, \`npm test\`), ` +
+    `because their pre-steps generate files git ignores, which a fresh worktree does not have; ` +
+    `otherwise its local tsc (\`npx tsc --noEmit\`). Never use a global TypeScript compiler. ` +
     `If dependencies are missing, report the missing prerequisite instead of installing them.`,
   ];
   const refresh = lastRefresh.get(task.id);
@@ -379,29 +571,12 @@ export function worktreeDirective(
       `state._`,
     );
   }
-  if (task.type === 'merge') {
-    // Base ≠ active branch: the final fast-forward must not move the branch the
-    // user is standing on. `activeBranch` unknown (detached HEAD, git error) is
-    // treated like "same": the historical ff-only.
-    const offActive = activeBranch != null && activeBranch !== wt.base && wt.base !== 'HEAD';
-    const finish = offActive
-      ? `The main repo is on \`${activeBranch}\`, NOT on the base \`${wt.base}\` of ` +
-        `this task: a fast-forward done IN that repo would move the user's branch and ` +
-        `pour the work into it. Move the base **by reference**, without touching the ` +
-        `working directory, with ONE command:\n\n` +
-        `\`\`\`bash\n` +
-        `git -C ${wt.sourceRepo} push . ${wt.branch}:${wt.base}\n` +
-        `\`\`\`\n\n` +
-        `\`push .\` only accepts a fast-forward. If it refuses (\`${wt.base}\` moved ` +
-        `while you were working), go back to YOUR worktree, ` +
-        `\`git merge --no-edit -m "${refreshMergeMessage(wt.base)}" ${wt.base}\`, ` +
-        `resolve, then try again. If it refuses because \`${wt.base}\` is checked out ` +
-        `in another worktree, do not work around it: \`timon task block\` with the reason. ` +
-        `Never force, and do NOT run \`git checkout ${wt.base}\` in the main ` +
-        `repo.\n\n` +
-        `Then get the FULL sha with \`git -C ${wt.sourceRepo} rev-parse ${wt.base}\` ` +
-        `(40 hex) for \`timon task done --merged-sha\`.`
-      : `git -C ${wt.sourceRepo} merge --ff-only ${wt.branch}`;
+  if (task.type === 'merge' && task.landing === 'pr') {
+    parts.push(pullRequestDirective(task, wt, activeBranch ?? null));
+  } else if (task.type === 'merge' && task.landing === 'local') {
+    parts.push(localLandingDirective(task, wt, activeBranch ?? null));
+  } else if (task.type === 'merge') {
+    const finish = baseAdvanceInstructions(wt.sourceRepo, wt.base, wt.branch, activeBranch ?? null);
     parts.push(
       `\n\n## Where you merge — hard rule\n\n` +
       `You have YOUR worktree: \`${wt.path}\` (branch \`${wt.branch}\`). Do all ` +
@@ -421,19 +596,10 @@ export function worktreeDirective(
       `internal ids otherwise. Integrate each source branch with:\n\n` +
       `\`\`\`bash\ngit merge --no-ff -m "${integrateMergeMessage(wt.base)}" <source-branch>\n\`\`\`\n\n` +
       `After resolving a conflict, conclude with \`git commit --no-edit\`: the ` +
-      `message given with \`-m\` is kept. The final fast-forward below creates ` +
+      `message given with \`-m\` is kept. Moving the base below creates ` +
       `no commit.\n\n` +
-      (offActive
-        ? `When your worktree is green, the final merge:\n\n${finish}`
-        : `When your worktree is green, the final merge is ONE command, and only ` +
-          `one:\n\n` +
-          `\`\`\`bash\n${finish}\n\`\`\`\n\n` +
-          `If it refuses (\`${wt.base}\` moved while you were working), go back to ` +
-          `YOUR worktree, \`git merge --no-edit -m "${refreshMergeMessage(wt.base)}" ${wt.base}\`, ` +
-          `resolve, then retry the fast-forward. ` +
-          `Never force.\n\n` +
-          `Then get the FULL sha (\`git -C ${wt.sourceRepo} rev-parse HEAD\`, ` +
-          `40 hex) for \`timon task done --merged-sha\`.`),
+      `When your worktree is green, the final move:\n\n${finish}\n\n` +
+      `Then use that FULL sha (40 hex) for \`timon task done --merged-sha\`.`,
     );
   }
   return parts.join('');
@@ -465,6 +631,14 @@ export function inheritedBase(task: TaskRow): string | null {
     level = next;
   }
   return null;
+}
+
+/** Why the last worktree creation of a task failed, for its blocked reason. */
+const worktreeFailures = new Map<string, string>();
+
+function worktreeFailure(err: unknown): string {
+  const e = err as Error & { stderr?: string };
+  return ((e.stderr ?? '').trim() || e.message || 'git worktree add failed').slice(-300);
 }
 
 export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | null> {
@@ -515,6 +689,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
       return info;
     } catch (err) {
       console.warn(`[dispatcher] worktree create failed for ${task.id}: ${(err as Error).message}`);
+      worktreeFailures.set(task.id, worktreeFailure(err));
       return null;
     }
   }
@@ -546,6 +721,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
       return info;
     } catch (err) {
       console.warn(`[dispatcher] worktree merge failed for ${task.id}: ${(err as Error).message}`);
+      worktreeFailures.set(task.id, worktreeFailure(err));
       return null;
     }
   }
@@ -652,6 +828,37 @@ export function resolveRoleSpec(
   };
 }
 
+export type TaskLlmCache = {
+  cfg: Map<string, AgentConfig>;
+  roles: Map<string, RoleSpec | undefined>;
+  series?: Map<string, SeriesLlmChoice | undefined>;
+  modelBackend?: Map<string, string | null>;
+  defaultBackend?: BackendName;
+};
+
+function cachedConfig(name: string, cache?: TaskLlmCache): AgentConfig {
+  let cfg = cache?.cfg.get(name);
+  if (!cfg) {
+    cfg = loadConfig(name);
+    cache?.cfg.set(name, cfg);
+  }
+  return cfg;
+}
+
+/** `model`, or null when it belongs to another backend than `backend`. Same
+ *  rule as resolveRoleSpec: a model served by several backends is not a
+ *  mismatch (cf. catalogClaimsModel). */
+function modelOnBackend(backend: string, model: string | null, cache?: TaskLlmCache): string | null {
+  if (!model) return null;
+  const modelKey = `${backend}\u0000${model}`;
+  let modelBackend = cache?.modelBackend?.get(modelKey);
+  if (modelBackend === undefined) {
+    modelBackend = catalogClaimsModel(backend, model) ? backend : backendForModel(model);
+    cache?.modelBackend?.set(modelKey, modelBackend);
+  }
+  return modelBackend && modelBackend !== backend ? null : model;
+}
+
 /**
  * Backend + model ACTUALLY assigned to a task, for display (UI badge).
  * Faithfully reproduces the spawn resolution chain (agent.ts:32-33):
@@ -668,23 +875,21 @@ export function resolveRoleSpec(
  * `modelBackend` memoize the backend registry and the catalogue: both are
  * rebuilt on every call (overlay query, secret vault, zod parses), and on
  * 2,571 tasks that cost ~20× the SQL and the JSON together (26/09/2026).
+ *
+ * `runner` is the agent the dispatcher hands the task to (`previewTaskRouting`),
+ * when it is not the one the task names: its config is what the spawn falls back
+ * on, so the badge must read it too (#1109: a `research` task named after a
+ * codex reviewer showed codex while the claude researcher ran it). The project
+ * and its role are still read through the named agent, as `resolveRoleSpec` does.
  */
 export function resolveTaskLlm(
   task: TaskRow,
-  cache?: {
-    cfg: Map<string, AgentConfig>;
-    roles: Map<string, RoleSpec | undefined>;
-    series?: Map<string, SeriesLlmChoice | undefined>;
-    modelBackend?: Map<string, string | null>;
-    defaultBackend?: BackendName;
-  },
+  cache?: TaskLlmCache,
+  runner?: string,
 ): { backend: BackendName; model: string | null } {
-  let cfg = cache?.cfg.get(task.agent_name);
-  if (!cfg) {
-    cfg = loadConfig(task.agent_name);
-    cache?.cfg.set(task.agent_name, cfg);
-  }
-  const slug = taskProjectSlug(task, cfg);
+  const named = cachedConfig(task.agent_name, cache);
+  const cfg = runner && runner !== task.agent_name ? cachedConfig(runner, cache) : named;
+  const slug = taskProjectSlug(task, named);
   const roleKey = `${slug ?? ''}:${task.type}`;
   let spec: RoleSpec | undefined;
   if (cache?.roles.has(roleKey)) {
@@ -707,18 +912,40 @@ export function resolveTaskLlm(
     spec?.backend ??
     cfg.backend ??
     (cache ? (cache.defaultBackend ??= defaultBackendName()) : defaultBackendName());
-  let model = task.model_override ?? series?.model ?? spec?.model ?? cfg.model ?? null;
-  // Same rule as resolveRoleSpec: a model served by several backends is
-  // not a mismatch (cf. catalogClaimsModel).
-  if (!model) return { backend, model };
-  const modelKey = `${backend}\u0000${model}`;
-  let modelBackend = cache?.modelBackend?.get(modelKey);
-  if (modelBackend === undefined) {
-    modelBackend = catalogClaimsModel(backend, model) ? backend : backendForModel(model);
-    cache?.modelBackend?.set(modelKey, modelBackend);
-  }
-  if (modelBackend && modelBackend !== backend) model = null;
-  return { backend, model };
+  const model = task.model_override ?? series?.model ?? spec?.model ?? agentModelOn(cfg, backend);
+  return { backend, model: modelOnBackend(backend, model, cache) };
+}
+
+/**
+ * Backend + model a mission ran on: what the dispatcher froze on it (or a quota
+ * switch, a model change, the account check wrote since), else its own agent's
+ * config. The task's board reads this once a mission exists, never the agent
+ * the task names.
+ */
+export function missionLlm(
+  mission: Pick<MissionRow, 'agent_name' | 'backend_override' | 'model_override'>,
+  cache?: TaskLlmCache,
+): { backend: BackendName; model: string | null } {
+  const cfg = cachedConfig(mission.agent_name, cache);
+  const backend = mission.backend_override ??
+    cfg.backend ??
+    (cache ? (cache.defaultBackend ??= defaultBackendName()) : defaultBackendName());
+  return { backend, model: modelOnBackend(backend, missionModel(cfg, mission), cache) };
+}
+
+/**
+ * What the dispatcher writes on a task's mission so it keeps the backend and
+ * the model it really runs on (#1109): the resolved pair, completed from the
+ * running agent's config when nothing above it decided. The agent's model only
+ * goes with the agent's own backend: on another one it would not be served.
+ */
+export function frozenTaskLlm(
+  resolved: { backend: BackendName | null; model: string | null },
+  runnerCfg: Pick<AgentConfig, 'backend' | 'model'>,
+): { backend: BackendName | null; model: string | null } {
+  const backend = resolved.backend ?? asBackendName(runnerCfg.backend) ?? null;
+  if (resolved.model || !backend) return { backend, model: resolved.model };
+  return { backend, model: agentModelOn(runnerCfg, backend) };
 }
 
 /** Task types that run IN Timon's working tree: a `code` task writes in its
@@ -736,30 +963,43 @@ export function capabilityRefusal(task: Pick<TaskRow, 'type'>, backend: BackendN
   // Attached files are announced by their path on this host's disk, which an
   // agent without the `attachments` capability (a remote one) cannot open:
   // running anyway would let the task pass for done without its mockups.
+  return capabilityRefusalMessage(task, backend, attachmentCount)?.text ?? null;
+}
+
+/** `capabilityRefusal` with the code the webview translates (TODO #845). */
+function capabilityRefusalMessage(
+  task: Pick<TaskRow, 'type'>,
+  backend: BackendName,
+  attachmentCount: number,
+): { text: string; code: DaemonMessage } | null {
   if (attachmentCount > 0 && !backendCapabilities(backend).attachments) {
-    return (
-      `Backend \`${backend}\` cannot read files on this host (no \`attachments\` capability), ` +
-      `and this task has ${attachmentCount} attached file(s). Assign the task to an agent on a local backend, ` +
-      `set a local backend on the task (backend override), or remove the attachments.`
-    );
+    return {
+      text:
+        `Backend \`${backend}\` cannot read files on this host (no \`attachments\` capability), ` +
+        `and this task has ${attachmentCount} attached file(s). Assign the task to an agent on a local backend, ` +
+        `set a local backend on the task (backend override), or remove the attachments.`,
+      code: daemonMessage('backend_cannot_read_attachments', { backend, count: attachmentCount }),
+    };
   }
   if (!WORKTREE_TASK_TYPES.has(task.type)) return null;
   if (backendCapabilities(backend).worktree) return null;
-  return (
-    `Backend \`${backend}\` does not work in Timon's folder (no \`worktree\` capability), ` +
-    `so a \`${task.type}\` task cannot run on it. Assign the task to an agent on a local backend, ` +
-    `or set a local backend on the task (backend override) or on the project's role.`
-  );
+  return {
+    text:
+      `Backend \`${backend}\` does not work in Timon's folder (no \`worktree\` capability), ` +
+      `so a \`${task.type}\` task cannot run on it. Assign the task to an agent on a local backend, ` +
+      `or set a local backend on the task (backend override) or on the project's role.`,
+    code: daemonMessage('backend_cannot_use_worktree', { backend, type: task.type }),
+  };
 }
 
 /** Blocks `task` with a readable reason when its backend cannot run it.
  *  Blocked, not dropped: the reason wakes the series and the task waits for a
  *  human or its orchestrator to reassign it. */
 export function blockIfBackendCannot(task: TaskRow, backend: BackendName, attachmentCount = 0): boolean {
-  const reason = capabilityRefusal(task, backend, attachmentCount);
-  if (!reason) return false;
-  console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
-  dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: reason });
+  const refusal = capabilityRefusalMessage(task, backend, attachmentCount);
+  if (!refusal) return false;
+  console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${refusal.text}`);
+  dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: refusal.text, blockedReasonCode: refusal.code });
   return true;
 }
 
@@ -769,8 +1009,320 @@ export function blockIfGitMissing(task: TaskRow, capabilities?: readonly string[
   const reason = gitTaskRefusal(task.type, { cwd, ...(capabilities ? { capabilities } : {}) });
   if (!reason) return false;
   console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
-  dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: reason });
+  dbApi.updateTaskStatus(task.id, 'BLOCKED', {
+    blockedReason: reason,
+    blockedReasonCode: reason === GIT_MISSING_REASON ? GIT_MISSING_MESSAGE : null,
+  });
   return true;
+}
+
+function agentCwd(agentName: string): string | null {
+  try { return loadConfig(agentName).cwd ?? null; } catch { return null; }
+}
+
+function blockTask(task: TaskRow, reason: string, message: DaemonMessage): void {
+  console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
+  dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: reason, blockedReasonCode: message });
+}
+
+/**
+ * How the chain lands, read up the `deps` like `inheritedBase`: the first task
+ * that carries an `integration_mode` or a `base_ref`. A `code-group` final merge
+ * finds it on its volets, a review or a merge on the code task of its chain.
+ */
+export function inheritedIntegration(task: TaskRow): { mode: string | null; baseRef: string | null } | null {
+  const seen = new Set<string>([task.id]);
+  let level: TaskRow[] = [task];
+  for (let depth = 0; depth < 6 && level.length > 0; depth++) {
+    const next: TaskRow[] = [];
+    for (const t of level) {
+      let ids: unknown;
+      try { ids = JSON.parse(t.deps); } catch { continue; }
+      if (!Array.isArray(ids)) continue;
+      for (const id of ids) {
+        if (typeof id !== 'string' || seen.has(id)) continue;
+        seen.add(id);
+        const dep = dbApi.getTask(id);
+        if (!dep) continue;
+        if (dep.integration_mode || dep.base_ref) {
+          return { mode: dep.integration_mode ?? null, baseRef: dep.base_ref ?? null };
+        }
+        next.push(dep);
+      }
+    }
+    level = next;
+  }
+  return null;
+}
+
+/** How a root task lands, read from its project's setting. */
+export type ProjectLanding =
+  | { kind: 'local' }
+  | { kind: 'integration'; mode: Extract<IntegrationMode, 'branch' | 'pr'>; baseRef: string; branch: string }
+  | { kind: 'refused'; branch: string; baseRef: string; detail: string };
+
+/**
+ * The project's integration setting (`project-integration.ts`) applied to a
+ * task that starts a chain. No setting, a project Timon does not know or mode
+ * `local`: `local`, and nothing is written, as before the setting existed.
+ *
+ * Mode `pr`: the chain is cut from `<remote>/<target>` on the task's own base
+ * when it names one (the series plan gives every volet the branch of the job),
+ * else on `<prefix><slug of its title>`. A base under embargo (`sec/`) lands by
+ * hand (`branch`), never through a pull request. Refused, never guessed: a
+ * setting that no longer validates, a base that is the target itself, a name
+ * that is not a valid public branch.
+ */
+export function projectLanding(
+  task: Pick<TaskRow, 'project' | 'agent_name' | 'base_branch' | 'title'> & Partial<Pick<TaskRow, 'series_id'>>,
+): ProjectLanding {
+  // The branch the Kanban planner chose for the job comes first: it may give a
+  // job of a project that merges locally a branch of its own, or start a job
+  // of either kind from a branch the repository already has.
+  const planned = plannedLanding(task);
+  if (planned) {
+    const mode: Extract<IntegrationMode, 'branch' | 'pr'> = planned.mode === 'pr' ? 'pr' : 'branch';
+    return { kind: 'integration', mode, baseRef: planned.base_ref, branch: planned.branch };
+  }
+  let cfg: AgentConfig | null = null;
+  try { cfg = loadConfig(task.agent_name); } catch { /* unknown agent: no project from it */ }
+  const slug = taskProjectSlug(task, cfg);
+  if (!slug) return { kind: 'local' };
+  let read: ReturnType<typeof readProjectIntegration>;
+  try { read = readProjectIntegration(slug); } catch { return { kind: 'local' }; }
+  const branchShown = task.base_branch ?? 'none';
+  if (read.invalid) {
+    return {
+      kind: 'refused', branch: branchShown, baseRef: 'none',
+      detail: `the integration setting of project ${slug} is invalid (${read.invalid}); fix it with \`timon project set-integration\``,
+    };
+  }
+  const setting = read.integration;
+  if (setting.mode !== 'pr') {
+    // A task on the branch of a job this project runs on a branch of its own
+    // (a task created outside the plan's series, a sequential job's last task
+    // created by another mission) carries on in that job's mode.
+    const row = task.base_branch && cfg?.cwd ? dbApi.getIntegration(cfg.cwd, task.base_branch) : undefined;
+    if (row && row.remote === '' && row.state === 'branch') {
+      return { kind: 'integration', mode: 'branch', baseRef: localBaseRef(row.target), branch: row.branch };
+    }
+    return { kind: 'local' };
+  }
+  const baseRef = integrationBaseRef(setting);
+  const branch = task.base_branch ?? integrationBranchName(task.title, { prefix: setting.branch_prefix });
+  if (!branch) {
+    return {
+      kind: 'refused', branch: 'none', baseRef,
+      detail: 'no branch name can be drawn from the task title; give the task a base (--base <prefix><topic>)',
+    };
+  }
+  if (branch === setting.target || branch === baseRef) {
+    return {
+      kind: 'refused', branch, baseRef,
+      detail: `project ${slug} lands through a pull request into ${setting.target}, so its jobs start from an ` +
+        `integration branch, never from ${setting.target} itself; remove the base or name a topic branch`,
+    };
+  }
+  const refusal = integrationBranchRefusal(branch);
+  if (refusal) return { kind: 'refused', branch, baseRef, detail: refusal };
+  return { kind: 'integration', mode: branch.startsWith('sec/') ? 'branch' : 'pr', baseRef, branch };
+}
+
+/**
+ * What the Kanban planner chose for the job of `task`'s series, when the task
+ * starts from that branch (or names none). A task on another base was created
+ * outside the plan: the plan does not decide for it.
+ */
+export function plannedLanding(
+  task: Pick<TaskRow, 'base_branch'> & Partial<Pick<TaskRow, 'series_id'>>,
+): SeriesPlanLandingRecord | null {
+  if (!task.series_id) return null;
+  const planned = dbApi.getSeriesPlanLanding(task.series_id);
+  if (!planned || !isIntegrationMode(planned.mode) || planned.mode === 'local') return null;
+  if (task.base_branch && task.base_branch !== planned.branch) return null;
+  return planned;
+}
+
+/**
+ * Makes sure the base a `code` or `merge` task starts from exists, and BLOCKS
+ * the task when it cannot (true = blocked). Before this, a missing base made
+ * `createWorktree` fail, `resolveWorktree` return null, and the mission start
+ * in the shared checkout (`docs/KANBAN-PR-PIPELINE.md` §3.4).
+ *
+ * - The chain's `integration_mode` / `base_ref` are frozen on the task first,
+ *   from the task itself or the chain it belongs to. A task that starts a chain
+ *   (no ancestor carries a base) takes them from its project's setting
+ *   (`projectLanding`); a project in `local` mode writes nothing.
+ * - An integration branch (`branch`, `pr`) is created from the remote ref,
+ *   without a checkout; no remote, an unreachable one or a missing target
+ *   blocks the task with the reason — never a fallback on the local base.
+ * - Any other named base must resolve in the repository.
+ *
+ * What it freezes is written to the row and to `task`, which the caller goes on
+ * using for the worktree.
+ */
+export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
+  if (task.type !== 'code' && task.type !== 'merge') return false;
+  const cwd = agentCwd(task.agent_name);
+  if (!cwd || !(await isGitRepo(cwd))) return false;
+  if (!task.integration_mode && !task.base_ref) {
+    const inherited = inheritedIntegration(task);
+    if (inherited) {
+      dbApi.setTaskIntegration(task.id, inherited.mode, inherited.baseRef);
+      task.integration_mode = inherited.mode;
+      task.base_ref = inherited.baseRef;
+    } else if (!inheritedBase(task)) {
+      // A chain already under way (an ancestor has a base) keeps the mode it
+      // started with: a setting changed mid-way never splits a chain.
+      const landing = projectLanding(task);
+      if (landing.kind === 'refused') {
+        const reason =
+          `Integration branch ${landing.branch} is unavailable: ${landing.detail}. The task was not started, ` +
+          `and the branch is never cut from the local base instead of ${landing.baseRef}. Fix the remote or ` +
+          `the branch name, then retry the task.`;
+        blockTask(task, reason, daemonMessage('integration_branch_unavailable', {
+          branch: landing.branch, baseRef: landing.baseRef, detail: landing.detail,
+        }));
+        return true;
+      }
+      if (landing.kind === 'integration') {
+        dbApi.setTaskIntegration(task.id, landing.mode, landing.baseRef);
+        task.integration_mode = landing.mode;
+        task.base_ref = landing.baseRef;
+        if (!task.base_branch) {
+          dbApi.setTaskBaseBranch(task.id, landing.branch);
+          task.base_branch = landing.branch;
+        }
+      }
+    }
+  }
+  const base = task.base_branch ?? inheritedBase(task);
+  // The task that opens a pull request has nothing to publish in a job that
+  // merges locally, or that lands by hand under embargo.
+  if (task.landing === 'pr' && task.integration_mode !== 'pr') {
+    const detail =
+      `this task opens the job's pull request, but the job does not land through one ` +
+      `(integration mode "${task.integration_mode ?? 'local'}"); set the project to mode pr or delete the task`;
+    const reason =
+      `Integration branch ${base ?? 'none'} is unavailable: ${detail}. The task was not started, and the ` +
+      `branch is never cut from the local base instead of ${task.base_ref ?? 'none'}. Fix the remote or the ` +
+      `branch name, then retry the task.`;
+    blockTask(task, reason, daemonMessage('integration_branch_unavailable', {
+      branch: base ?? 'none', baseRef: task.base_ref ?? 'none', detail,
+    }));
+    return true;
+  }
+  // The task that merges a job's branch into its local target has nothing to
+  // merge in a job without a branch of its own, or one that lands remotely.
+  if (task.landing === 'local' && (task.integration_mode !== 'branch' || !localTargetOf(task.base_ref))) {
+    const detail =
+      `this task merges the job's branch into its local target, but the job has no branch of its own in a project ` +
+      `that merges locally (integration mode "${task.integration_mode ?? 'local'}"); plan the job on a branch, or delete the task`;
+    const reason =
+      `Integration branch ${base ?? 'none'} is unavailable: ${detail}. The task was not started, and the ` +
+      `branch is never cut from the local base instead of ${task.base_ref ?? 'none'}. Fix the remote or the ` +
+      `branch name, then retry the task.`;
+    blockTask(task, reason, daemonMessage('integration_branch_unavailable', {
+      branch: base ?? 'none', baseRef: task.base_ref ?? 'none', detail,
+    }));
+    return true;
+  }
+  if (usesIntegrationBranch(task.integration_mode)) {
+    const baseRef = task.base_ref ?? null;
+    if (!base || !baseRef) {
+      const reason =
+        `Integration mode "${task.integration_mode}" needs an integration branch and the remote ref to ` +
+        `cut it from (base "${base ?? 'none'}", remote ref "${baseRef ?? 'none'}"). The task was not ` +
+        `started: set both on the task, then retry it.`;
+      blockTask(task, reason, daemonMessage('integration_branch_unset', {
+        mode: task.integration_mode ?? '', branch: base ?? 'none', baseRef: baseRef ?? 'none',
+      }));
+      return true;
+    }
+    // A branch the planner chose as existing is never cut; one chosen as new
+    // is never an unrelated branch the repository happens to have already.
+    const planned = plannedLanding({ base_branch: base, series_id: task.series_id });
+    const known = dbApi.getIntegration(cwd, base);
+    const out = await ensureIntegrationBranch(cwd, { branch: base, baseRef, mustExist: planned?.branch_kind === 'existing' });
+    if (out.ok && !out.created && !known && planned?.branch_kind === 'new') {
+      const detail = `${base} already exists in the repository, and the job was planned on a new branch; ` +
+        `plan it again on that existing branch or on another name`;
+      const reason =
+        `Integration branch ${base} is unavailable: ${detail}. The task was not started. Fix the branch name, ` +
+        `then retry the task.`;
+      blockTask(task, reason, daemonMessage('integration_branch_unavailable', { branch: base, baseRef, detail }));
+      return true;
+    }
+    if (!out.ok) {
+      const reason =
+        `Integration branch ${base} is unavailable: ${out.reason}. The task was not started, and the ` +
+        `branch is never cut from the local base instead of ${baseRef}. Fix the remote or the branch ` +
+        `name, then retry the task.`;
+      blockTask(task, reason, daemonMessage('integration_branch_unavailable', {
+        branch: base, baseRef, detail: out.reason,
+      }));
+      return true;
+    }
+    dbApi.recordIntegration({
+      repo: cwd,
+      branch: base,
+      remote: out.remote,
+      target: out.target,
+      mode: task.integration_mode ?? 'branch',
+      project: task.project,
+      seriesId: task.series_id,
+      baseSha: out.created ? out.sha : null,
+    });
+    if (out.created) console.log(`[dispatcher] integration branch ${base} created from ${baseRef} for task ${task.id}`);
+    if (!task.base_branch) {
+      dbApi.setTaskBaseBranch(task.id, base);
+      task.base_branch = base;
+    }
+    return false;
+  }
+  if (!base || (await branchExists(cwd, base))) return false;
+  const reason =
+    `Base ${base} does not exist in the repository. The task was not started: a ${task.type} task ` +
+    `never runs without its base. Create the branch or change the task's base, then retry it.`;
+  blockTask(task, reason, daemonMessage('task_base_missing', { base, type: task.type }));
+  return true;
+}
+
+/**
+ * A `code` or `merge` task of a git repository that got no worktree is BLOCKED
+ * (true), never spawned: without `cwdOverride` its mission would run in the
+ * agent's folder, the checkout every other agent shares. Both the assigned
+ * agent's folder and the one of the agent that will really run it count.
+ */
+export async function blockIfSharedCheckout(
+  task: TaskRow,
+  wt: WorktreeInfo | null,
+  runningAgent: string,
+): Promise<boolean> {
+  if (wt || (task.type !== 'code' && task.type !== 'merge')) return false;
+  const cwds = [...new Set([agentCwd(task.agent_name), agentCwd(runningAgent)])];
+  let inRepository = false;
+  for (const cwd of cwds) if (cwd && (await isGitRepo(cwd))) inRepository = true;
+  if (!inRepository) return false;
+  const cause = worktreeFailures.get(task.id) ?? 'no worktree could be prepared';
+  worktreeFailures.delete(task.id);
+  const reason =
+    `No worktree for this ${task.type} task (${cause}). It was not started: in the agent's own ` +
+    `folder it would write to the checkout every agent shares. Fix the cause, then retry the task.`;
+  blockTask(task, reason, daemonMessage('task_worktree_unavailable', { type: task.type, cause }));
+  return true;
+}
+
+/**
+ * The MCP servers a task's mission gets: zero by default from the task. Only
+ * the MCPs listed in the role's config and in the task's own extras are
+ * enabled; the union replaces the agent's `mcp_servers`. A malformed stored
+ * list is read as none.
+ */
+export function taskMcpServers(roleMcpServers: readonly string[], task: Pick<TaskRow, 'extra_mcp_servers'>): string[] {
+  let taskExtraMcp: string[] = [];
+  try { if (task.extra_mcp_servers) taskExtraMcp = JSON.parse(task.extra_mcp_servers); } catch { /* */ }
+  return [...new Set([...roleMcpServers, ...taskExtraMcp])];
 }
 
 /** The dispatcher gives every task this skill itself: naming it in the extras grants nothing. */
@@ -835,7 +1387,10 @@ export function blockIfExtrasWiden(task: TaskRow, agentName: string): boolean {
     action: 'task.override_denied',
     target: `task:${task.id} agent:${agentName} — ${refusal}`,
   });
-  dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: reason });
+  dbApi.updateTaskStatus(task.id, 'BLOCKED', {
+    blockedReason: reason,
+    blockedReasonCode: daemonMessage('task_extras_widen', { agent: agentName, refusal }),
+  });
   return true;
 }
 
@@ -866,17 +1421,34 @@ export function composeTaskPrompt(
  * auto review) lives in verification-loop; this one just prevents the
  * agent from creating the tasks by hand out of habit.
  */
-export function pipelineDirective(task: TaskRow): string {
+export function pipelineDirective(
+  task: TaskRow,
+  /** The main repo and the branch it stands on, read by the caller at spawn. */
+  place?: { sourceRepo: string; activeBranch: string | null },
+): string {
   if (task.type !== 'code') return '';
   if (task.pipeline === 'code-self') {
+    const base = task.base_branch ?? '<base>';
+    const branch = task.branch_name ?? '<your-branch>';
+    const repo = place?.sourceRepo ?? '<main-repository>';
+    // The integration happens on a DETACHED copy of the base inside the
+    // coder's own worktree: the merge commit has the base as first parent, as
+    // a merger's has, and neither the base branch nor the shared checkout is
+    // ever checked out or written.
     return (
       `\n\n---\nPIPELINE: \`code-self\`. Create NO \`review\` or \`merge\` task — ` +
-      `the user chose the fast mode. When your code is ready: merge your ` +
-      `branch into its base YOURSELF with an explicit message that carries no ` +
-      `task id (\`git merge --no-ff -m "${integrateMergeMessage(task.base_branch ?? '<base>')}" ` +
-      `${task.branch_name ?? '<your-branch>'}\`; git's default message names ` +
-      `the task id, which a public repository's hook refuses), then close with ` +
-      `\`timon task done <TASK_ID> --comment "..." --merged-sha <SHA of the merge commit>\`. ` +
+      `the user chose the fast mode. When your code is ready and committed, ` +
+      `integrate your branch into its base YOURSELF, from YOUR worktree only:\n\n` +
+      `\`\`\`bash\n` +
+      `git checkout --detach ${base}\n` +
+      `git merge --no-ff -m "${integrateMergeMessage(base)}" ${branch}\n` +
+      `\`\`\`\n\n` +
+      `The message is explicit and carries no task id: git's default names the ` +
+      `task id, which a public repository's hook refuses. After resolving a ` +
+      `conflict, conclude with \`git commit --no-edit\`. Then move the base:\n\n` +
+      `${baseAdvanceInstructions(repo, base, 'HEAD', place?.activeBranch ?? null)}\n\n` +
+      `Finally \`git checkout ${branch}\` to leave your worktree on its branch, and ` +
+      `close with \`timon task done <TASK_ID> --comment "..." --merged-sha <the base's FULL sha>\`. ` +
       `The sha is REQUIRED: without it the task goes back to BLOCKED (guard against ` +
       `never-merged branches). On a conflict you cannot resolve cleanly, ` +
       `do not force: \`timon task block\` with the reason.`
@@ -899,6 +1471,40 @@ function isNightSchedule(scheduledAt: number): boolean {
   return h >= 22 || h < 8;
 }
 
+const diskPause = new DiskPause();
+
+/**
+ * False while free space is under `TIMON_DISK_MIN_FREE_MB`: the tick starts
+ * nothing, the tasks wait as PENDING, and the user hears it once when the
+ * pause starts and once when it ends. Exported for its test.
+ */
+export function diskAllowsDispatch(gate: DiskGate = worktreeDiskGate()): boolean {
+  const change = diskPause.update(gate);
+  if (change === 'paused' && !gate.ok) {
+    const detail = diskGateMessage(gate);
+    console.warn(`[dispatcher] paused: ${detail}`);
+    notifyUser(
+      'Tasks paused: the disk is almost full',
+      `No task starts while ${detail}. Each task adds a worktree and writes to the database; ` +
+        'a full disk stops Timon itself. Free some space: dispatching resumes on its own.',
+      {
+        type: 'alert',
+        message: daemonMessage('dispatcher_disk_paused', {
+          free: formatBytes(gate.free), min: formatBytes(gate.min), dir: gate.dir,
+        }),
+      },
+    );
+  } else if (change === 'resumed') {
+    console.log('[dispatcher] resumed: free space is back above the floor');
+    notifyUser(
+      'Tasks resumed: free space is back',
+      'Free space is back above the floor (TIMON_DISK_MIN_FREE_MB): waiting tasks start again.',
+      { type: 'report', message: daemonMessage('dispatcher_disk_resumed') },
+    );
+  }
+  return gate.ok;
+}
+
 async function dispatch(): Promise<void> {
   // Before the back-pressure below: a requeue spawns nothing, and a task that
   // waits for its quota must not wait one more tick because the machine is busy.
@@ -917,6 +1523,7 @@ async function dispatch(): Promise<void> {
     console.log(`[dispatcher] dispatch deferred: ${adm.reason}`);
     return;
   }
+  if (!diskAllowsDispatch()) return;
 
   const inProgress = dbApi.countInProgress();
   if (inProgress >= MAX_PARALLEL()) return;
@@ -934,8 +1541,13 @@ async function dispatch(): Promise<void> {
       .map((t) => mergeLockKey(t)),
   );
 
-  for (const task of candidates) {
+  for (const listed of candidates) {
     if (spawned >= slots) break;
+    // The list is read once, and the loop awaits git and launches between two
+    // tasks: by the time it reaches this one, a person, an agent or another
+    // pass may have moved it. Only the row as it is now decides (TODO #1263).
+    const task = dbApi.getTask(listed.id);
+    if (!task || task.status !== 'PENDING') continue;
     // A mirror task is the image of an external ticket, never work. The query
     // already leaves it out (`listPendingReady`); this is the guard that holds
     // if another source of candidates ever feeds the loop.
@@ -965,10 +1577,14 @@ async function dispatch(): Promise<void> {
       // orchestrator.
       // Same for a wait that never ends: a review asked for changes and no
       // repair iteration exists past the limit (TODO #322).
-      const blockedReason = gate.blockedReason ?? repairWaitStall(gate, Date.now());
+      const stall = gate.blockedReason ? null : repairWaitStall(gate, Date.now());
+      const blockedReason = gate.blockedReason ?? stall?.reason ?? null;
       if (blockedReason) {
         console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${blockedReason}`);
-        dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason });
+        dbApi.updateTaskStatus(task.id, 'BLOCKED', {
+          blockedReason,
+          blockedReasonCode: gate.blockedReason ? gate.blockedReasonCode ?? null : stall?.code ?? null,
+        });
         lastWaitLogged.delete(task.id);
       } else if (gate.waitingFor && lastWaitLogged.get(task.id) !== gate.waitingFor) {
         lastWaitLogged.set(task.id, gate.waitingFor);
@@ -991,14 +1607,21 @@ async function dispatch(): Promise<void> {
     const routing = resolveTaskRouting(task);
     const effectiveAgentName = routing.agent;
     const rerouted = effectiveAgentName !== task.agent_name;
+    let claimed: TaskRow | null = null;
 
     try {
       let taskExtraSkills: string[] = [];
-      let taskExtraMcp: string[] = [];
       let taskExtraAllowed: string[] = [];
       try { if (task.extra_skills) taskExtraSkills = JSON.parse(task.extra_skills); } catch { /* */ }
-      try { if (task.extra_mcp_servers) taskExtraMcp = JSON.parse(task.extra_mcp_servers); } catch { /* */ }
       try { if (task.extra_allowed_tools) taskExtraAllowed = JSON.parse(task.extra_allowed_tools); } catch { /* */ }
+      // The card a rerouted task raises would read as the named agent's own rule failing.
+      if (rerouted) {
+        const allowedOf = (name: string): string[] => { try { return loadConfig(name).allowed_tools ?? []; } catch { return []; } };
+        reportReroutedShellPreallow({
+          taskId, named: task.agent_name, routed: effectiveAgentName, why: describeRouting(task.agent_name, routing),
+          namedAllowed: allowedOf(task.agent_name), routedAllowed: [...allowedOf(effectiveAgentName), ...taskExtraAllowed],
+        });
+      }
       // Before the worktree is created: a refusal after it would leave the
       // worktree and its branch behind.
       if (blockIfExtrasWiden(task, effectiveAgentName)) continue;
@@ -1027,8 +1650,12 @@ async function dispatch(): Promise<void> {
         // fallbackFor).
         { backend: task.fallback_backend_override, model: task.fallback_model_override },
       );
-      const backend = redirect?.backend ?? spec.backend;
-      const model = redirect ? redirect.model : spec.model;
+      // Frozen on the mission with the running agent's own pair when nothing
+      // above it decided: the board reads what ran from there (#1109).
+      const { backend, model } = frozenTaskLlm(
+        { backend: redirect?.backend ?? spec.backend, model: redirect ? redirect.model : spec.model },
+        loadConfig(effectiveAgentName),
+      );
       if (redirect) {
         console.warn(
           `[dispatcher] task ${taskId} redirected to ${redirect.backend} ` +
@@ -1045,12 +1672,35 @@ async function dispatch(): Promise<void> {
       // Same moment, same reason: without git, `resolveWorktree` finds no
       // repository and the mission would start in the shared checkout.
       if (blockIfGitMissing(task)) continue;
+      // The base a code or merge task starts from must exist before its
+      // worktree does: an integration branch is created from the remote here,
+      // fail closed, and a missing base is a refusal, not the shared checkout.
+      if (await blockIfBaseUnavailable(task)) continue;
 
       // Worktree handling: before the spawn, for code/review/merge
       // types, we resolve the worktree to use. If the agent runs in a
       // worktree, we also inject the timon-worktree skill so it knows
       // where it is and how to commit/cleanup properly.
       const wt = await resolveWorktree(task);
+      // A git task the dispatcher could not give a worktree would start in the
+      // agent's own folder: the shared checkout every other agent writes to.
+      if (await blockIfSharedCheckout(task, wt, effectiveAgentName)) continue;
+      // A mission still in its turn on this task, or in its worktree: a second
+      // one would write the same files. Not a block: the task waits for it.
+      const holder = liveTaskHolder(task, wt?.path ?? null);
+      if (holder) {
+        const why = `mission ${holder.missionId.slice(0, 8)} is still working ${holder.via === 'task' ? 'on this task' : `in its worktree ${wt?.path ?? ''}`}`;
+        if (heldLogged.get(taskId) !== holder.missionId) {
+          heldLogged.set(taskId, holder.missionId);
+          console.log(`[dispatcher] task ${taskId} waiting: ${why}`);
+        }
+        continue;
+      }
+      heldLogged.delete(taskId);
+      // Only the tasks that move a base read it: a detached HEAD reads as null.
+      const activeBranch = wt && (task.type === 'merge' || (task.type === 'code' && task.pipeline === 'code-self'))
+        ? await currentBranch(wt.sourceRepo)
+        : null;
       const baseSkills = ['timon-task', ...taskExtraSkills];
       if (wt) baseSkills.push('timon-worktree');
 
@@ -1071,21 +1721,23 @@ async function dispatch(): Promise<void> {
         );
       }
 
-      // MCP override: zero MCP by default from the task. Only the MCPs
-      // listed in the role's config (roleMcpServers) AND in the task
-      // (taskExtraMcp) are enabled — the union replaces cfg.mcp_servers.
-      const mcpServersOverride = [...new Set([...roleMcpServers, ...taskExtraMcp])];
+      const mcpServersOverride = taskMcpServers(roleMcpServers, task);
 
       const prompt = composeTaskPrompt(
         taskId,
         brief,
         attachments,
-        pipelineDirective(task) + worktreeDirective(
-          task,
-          wt,
-          wt && task.type === 'merge' ? await currentBranch(wt.sourceRepo) : null,
-        ),
+        pipelineDirective(task, wt ? { sourceRepo: wt.sourceRepo, activeBranch } : undefined) +
+          worktreeDirective(task, wt, activeBranch),
       );
+      // The reservation comes last, right before the mission: every refusal
+      // above leaves the task PENDING or BLOCKED by its own path, and a second
+      // pass that read the same queue finds the task taken and launches nothing.
+      claimed = dbApi.claimTaskForDispatch(taskId);
+      if (!claimed) {
+        console.log(`[dispatcher] task ${taskId} skipped: no longer PENDING when its launch was due`);
+        continue;
+      }
       const missionId = await spawnAgent(
         effectiveAgentName,
         prompt.text,
@@ -1122,7 +1774,11 @@ async function dispatch(): Promise<void> {
           title: task.title,
         },
       );
-      dbApi.assignTaskMission(taskId, missionId);
+      // From here the mission exists: whatever fails next, the task is not
+      // handed back to the queue, or the next tick would launch a twin.
+      const reserved = claimed;
+      claimed = null;
+      dbApi.assignTaskMission(taskId, missionId, reserved);
       // Sets task_id + parent_agent + parent_mission_id on the mission
       // for the lineage graph. Both come from the mission that created the
       // task (creator_mission_id, set at kanban_add) — the one the
@@ -1149,12 +1805,30 @@ async function dispatch(): Promise<void> {
       spawned++;
     } catch (err) {
       const msg = (err as Error).message;
+      // The mission never got the task: back to PENDING before the paths below
+      // block it or leave it for the next tick.
+      if (claimed) dbApi.releaseTaskClaim(claimed);
       // Refused before spawn: nothing failed, and no spawn would do better until
       // the backend reopens. Counted below, three refusals made a `crash` that ate
       // the task's requeue budget and ended in a block nothing lifts (TIM-0134).
       if (err instanceof BackendExhaustedError) {
         spawnFailures.delete(taskId);
         blockOnRefusedSpawn(task, err.backend);
+        continue;
+      }
+      // The agent's folder is gone (TIM-0148): every replay and every backend would
+      // meet the same missing folder. A plain block that names it, for a person to
+      // restore the folder or move the agent: no requeue budget, no fallback.
+      if (err instanceof CwdUnusableError) {
+        spawnFailures.delete(taskId);
+        blockOnUnusableCwd(task, err);
+        continue;
+      }
+      // The fence refuses a path the CLI is told to use: no replay and no backend does
+      // better until Timon or the setting changes. A plain block that names the path.
+      if (err instanceof MissionFenceBlockedError) {
+        spawnFailures.delete(taskId);
+        blockOnFenceRefusal(task, err);
         continue;
       }
       // `enforce` without a fence refuses every launch the same way until
@@ -1174,11 +1848,48 @@ async function dispatch(): Promise<void> {
           taskId,
           'crash',
           `Spawn failed (${MAX_SPAWN_FAILURES}×): ${msg}. The mission never started — this is not a business block.`,
+          null,
+          daemonMessage('task_spawn_failed', { attempts: MAX_SPAWN_FAILURES, error: msg, exhausted: 0, taskId: '' }),
         );
         reportInterruptionOutcome(task, 'crash', outcome, `spawn failed: ${msg}`);
       }
     }
   }
+}
+
+/** The block a launch refused for its working directory leads to. No
+ *  `interrupted_reason`: that column says the system failed and drives the
+ *  automatic replays; this one waits for a person. */
+export function blockOnUnusableCwd(task: TaskRow, err: CwdUnusableError): void {
+  const reason = `${err.message[0]!.toUpperCase()}${err.message.slice(1)}. The mission was not started: `
+    + `restore this folder, or change the working directory of the agent or its project, then retry the task.`;
+  console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
+  dbApi.updateTaskStatus(task.id, 'BLOCKED', {
+    blockedReason: reason,
+    blockedReasonCode: daemonMessage('task_cwd_unusable', {
+      // snake_case: an ICU select key cannot hold a hyphen.
+      cause: err.error.replaceAll('-', '_'),
+      path: err.path,
+      errno: err.code,
+    }),
+  });
+}
+
+/** The block a launch the fence refused leads to (`fencePreflight`): like a missing
+ *  working directory, it waits for a person, never for an automatic replay. */
+export function blockOnFenceRefusal(task: TaskRow, err: MissionFenceBlockedError): void {
+  const { refusal } = err;
+  console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${err.message}`);
+  dbApi.updateTaskStatus(task.id, 'BLOCKED', {
+    blockedReason: `${err.message} Then retry the task.`,
+    blockedReasonCode: daemonMessage('task_fence_refused', {
+      access: refusal.access,
+      path: refusal.display,
+      mechanism: fenceMechanismName(refusal.mechanism),
+      // ICU select keys: `timon_home` is a defect of Timon, `grantable` an exception to add.
+      kind: refusal.timonHome ? 'timon_home' : refusal.grantable ? 'grantable' : 'protected',
+    }),
+  });
 }
 
 /** The block a spawn refused by the quota guard leads to. Leaves the same way as a
@@ -1192,6 +1903,7 @@ function blockOnRefusedSpawn(task: TaskRow, backend: string): void {
     reason,
     `${describeInterruption(reason, Date.now(), detail)} The turn was refused before spawn.`,
     exact?.until ?? null,
+    interruptionMessage(reason, Date.now(), detail, { context: 'spawn_refused' }),
   );
   reportInterruptionOutcome(task, reason, outcome, `spawn refused on ${backend}`);
   if (task.series_id) {
@@ -1271,7 +1983,14 @@ function reportInterruptionOutcome(
       `${MAX_SYSTEM_REQUEUES} automatic requeues. It stays BLOCKED: ` +
       `retrying once more would give the same result.` +
       (after?.blocked_reason ? `\n\n${after.blocked_reason}` : ''),
-    { taskId: task.id },
+    {
+      taskId: task.id,
+      // The stored reason stays in English here: its own code lives on the task.
+      message: daemonMessage('task_system_deaths', {
+        deaths, title: task.title, taskId: task.id, reason, requeues: MAX_SYSTEM_REQUEUES,
+        detail: after?.blocked_reason || 'none',
+      }),
+    },
   );
 }
 
@@ -1294,12 +2013,22 @@ export function lastMissionError(missionId: string): string | null {
   const events = dbApi.listEventsTail(missionId, 50);
   for (let i = events.length - 1; i >= 0; i--) {
     const ev = events[i]!;
-    if (ev.type !== 'backend_failed' && ev.type !== 'spawn_failed' && ev.type !== 'assistant') continue;
+    if (ev.type !== 'backend_failed' && ev.type !== 'spawn_failed' && ev.type !== 'fence_refused'
+      && ev.type !== 'fence_suspected' && ev.type !== 'assistant') continue;
     let p: {
-      binary?: unknown; cause?: unknown; exitCode?: unknown; stderr?: unknown; error?: unknown;
-      message?: { content?: unknown };
+      binary?: unknown; cause?: unknown; cwd?: unknown; exitCode?: unknown; stderr?: unknown; error?: unknown;
+      message?: { content?: unknown }; access?: unknown; display?: unknown; mechanism?: unknown; said?: unknown;
     };
     try { p = JSON.parse(ev.payload) as typeof p; } catch { continue; }
+    // Recorded after the CLI's own words when both exist: the cause, rather than its symptom.
+    if (ev.type === 'fence_refused') {
+      const verb = p.access === 'write' ? 'write to' : 'read';
+      return `the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) did not let it ${verb} ${String(p.display ?? '?')}; see Settings › System › Security.`;
+    }
+    // No path to name: the CLI's words, and the fence as the likely cause.
+    if (ev.type === 'fence_suspected') {
+      return `the backend stopped on "${clip(String(p.said ?? '?'))}" without naming a path; the mission fence (${fenceMechanismName(String(p.mechanism ?? '?'))}) may have refused it, see Settings › System › Security.`;
+    }
     if (ev.type === 'assistant') {
       // Only the CLI's own error-coded message, never what the model wrote.
       if (typeof p.error !== 'string') continue;
@@ -1307,6 +2036,7 @@ export function lastMissionError(missionId: string): string | null {
       const text = parts.map((c) => (typeof c?.text === 'string' ? c.text : '')).join(' ').trim();
       return text ? `the backend reported ${p.error}: ${clip(text)}` : `the backend reported ${p.error}.`;
     }
+    if (ev.type === 'spawn_failed' && typeof p.cwd === 'string') return `the working directory ${p.cwd} could not be used (${String(p.cause ?? 'unknown')}).`;
     if (ev.type === 'spawn_failed') return `the ${String(p.binary ?? 'backend')} CLI could not start (${String(p.cause ?? 'unknown')}).`;
     const stderr = typeof p.stderr === 'string' ? p.stderr.trim() : '';
     const code = p.exitCode === null || p.exitCode === undefined ? 'none' : String(p.exitCode);
@@ -1321,6 +2051,16 @@ function interruptionText(missionId: string, reason: InterruptionReason, detail?
   const base = describeInterruption(reason, Date.now(), detail);
   const last = lastMissionError(missionId);
   return last ? `${base} Last error: ${last}` : base;
+}
+
+/** The code of `interruptionText`, plus the sentence a caller adds after it. */
+function interruptionCode(
+  missionId: string,
+  reason: InterruptionReason,
+  detail?: InterruptionDetail,
+  context?: 'boot_orphan',
+): DaemonMessage {
+  return interruptionMessage(reason, Date.now(), detail, { context, lastError: lastMissionError(missionId) });
 }
 
 type QualifiedDeath = {
@@ -1448,6 +2188,49 @@ function autoCloseComment(task: { type?: string | null; agent_name: string }, mi
   return `[closed from the agent's last reply: its backend has no Timon tools to close the task]\n\n${body}`;
 }
 
+/**
+ * The DONE of a task whose mission ended without the agent closing it, unless
+ * the checks every close route applies refuse it (TODO #1053): a `merge` must
+ * prove its source branches in the base, a `full` code task already in its base
+ * must still be reviewable, the task that opens a job's pull request must have
+ * opened it. A refused close goes BLOCKED with the reason, so the chain never
+ * starts on a merge that did not happen or a review of nothing.
+ */
+function autoCloseTask(task: TaskRow, missionId: string): 'DONE' | 'BLOCKED' {
+  const refusal = pullRequestCloseRefusal(task)
+    ?? mergeCloseRefusal(task, effectiveMergeSha(task, null, null)) ?? codeCloseRefusal(task);
+  if (refusal) {
+    dbApi.updateTaskStatus(task.id, 'BLOCKED', {
+      blockedReason: `The mission ended without closing its task, and the automatic close was refused. ${refusal}`,
+      blockedReasonCode: daemonMessage('task_auto_close_refused', { refusal }),
+      // Kept as the agent left it: updateTaskStatus writes the column whole.
+      doneComment: task.done_comment,
+    });
+    return 'BLOCKED';
+  }
+  dbApi.setTaskStatusOnly(task.id, 'DONE', autoCloseComment(task, missionId));
+  return 'DONE';
+}
+
+/**
+ * The idle reap of a task mission that had already finished (TIM-0149): its
+ * last turn ended cleanly, every closure question reached it and it still left
+ * its task open (`missions.closure_ignored`, set by the wake loop), then the
+ * reaper killed the idle process. Nothing failed there: replaying the task
+ * would only run the same work again (6 reviews for 4 requeues at a tester's).
+ * The task is closed like a mission that exited cleanly — `AUTO_CLOSED_COMMENT`,
+ * so a review parses as `unknown` and escalates — and `requeue_count` is left
+ * alone. Any other cause (crash, OOM, a turn cut short, a reap with no clean
+ * turn) stays a system death, and so does any other `killed`: a manual kill, a
+ * scope stop, a plugin's `missions.kill` or a config reload stop the work
+ * someone may still want, so only the mark the reaper confirms (2) counts.
+ * The agent's prose is never read for a verdict.
+ */
+function endedAfterIgnoredClosure(missionId: string, reason: InterruptionReason | null | undefined): boolean {
+  if (reason !== 'killed') return false;
+  return dbApi.getMission(missionId)?.closure_ignored === 2;
+}
+
 /** Wire the mission_complete bus event → task status update. Exported so
  *  tests can wire the watcher without starting the dispatch loop. */
 export function watchMissionComplete(): () => void {
@@ -1474,6 +2257,11 @@ export function watchMissionComplete(): () => void {
     // If it died passively, we qualify the cause instead of posting a
     // silent BLOCKED (indistinguishable from a business block — incident
     // of 2026-07-30, cf. interruption.ts).
+    if (newStatus === 'BLOCKED' && endedAfterIgnoredClosure(ev.missionId, ev.reason)) {
+      const closed = autoCloseTask(task, ev.missionId);
+      console.log(`[dispatcher] task ${task.id} → ${closed}: mission ${ev.missionId} reaped idle after ignoring its closure questions`);
+      return;
+    }
     if (newStatus === 'BLOCKED') {
       // `crash` by default: a failed/terminated mission_complete with no
       // qualified cause remains a system death, never an agent decision.
@@ -1487,6 +2275,7 @@ export function watchMissionComplete(): () => void {
         reason,
         interruptionText(ev.missionId, reason, detail),
         quotaResetsAt,
+        interruptionCode(ev.missionId, reason, detail),
       );
       reportInterruptionOutcome(task, reason, outcome, `mission ${ev.missionId}`);
       if (reason === 'overloaded' && outcome === 'requeued') moveOverloadedTask(task);
@@ -1516,8 +2305,8 @@ export function watchMissionComplete(): () => void {
     // carries NO comment at all, a sentence qualifying this automatic
     // closure. Without it the pilot received a mute `task_closed`,
     // indistinguishable from an agent who simply had nothing to say.
-    dbApi.setTaskStatusOnly(task.id, newStatus, autoCloseComment(task, ev.missionId));
-    console.log(`[dispatcher] task ${task.id} → ${newStatus} (mission ${ev.missionId})`);
+    const closed = autoCloseTask(task, ev.missionId);
+    console.log(`[dispatcher] task ${task.id} → ${closed} (mission ${ev.missionId})`);
   };
   bus.on('event', onBusEvent);
   return () => void bus.off('event', onBusEvent);
@@ -1566,7 +2355,13 @@ export async function reconcileOrphanedTasks(graceMs = 0): Promise<void> {
     // blocks it (`ev.reason`), so must this one — DONE would lie.
     const diedCompleted = m.status === 'completed'
       && (toInterruptionReason(m.interrupted_reason) ?? dbApi.detectMissionDeathSignal(t.mission_id)?.reason) != null;
-    if (m.status === 'failed' || m.status === 'terminated' || diedCompleted) {
+    if (m.status === 'terminated' && !dbApi.detectMissionDeathSignal(t.mission_id)
+      && endedAfterIgnoredClosure(t.mission_id, toInterruptionReason(m.interrupted_reason))) {
+      // Same reading as the live path, for a reap whose event died with the daemon.
+      const closed = autoCloseTask(t, t.mission_id);
+      console.log(`[dispatcher] reconcile: task ${t.id} IN_PROGRESS→${closed} (mission ${t.mission_id.slice(0, 8)} reaped idle after ignoring its closure questions)`);
+      fixed++;
+    } else if (m.status === 'failed' || m.status === 'terminated' || diedCompleted) {
       // `failed` = a real problem; `terminated` = mission interrupted
       // (reaper / restart) BEFORE the agent closed its task. Either way
       // the task stayed IN_PROGRESS → we BLOCK it to resurface it
@@ -1591,6 +2386,7 @@ export async function reconcileOrphanedTasks(graceMs = 0): Promise<void> {
         reason,
         `${interruptionText(t.mission_id, reason, detail)} Orphan reconciled at boot: the mission finished without transitioning the task.`,
         quotaResetsAt,
+        interruptionCode(t.mission_id, reason, detail, 'boot_orphan'),
       );
       reportInterruptionOutcome(t, reason, outcome, `reconcile, mission ${t.mission_id.slice(0, 8)} ${m.status}`);
       // Same conclusion as the live path (`watchMissionComplete`): the work did
@@ -1609,8 +2405,8 @@ export async function reconcileOrphanedTasks(graceMs = 0): Promise<void> {
     } else if (m.status === 'completed') {
       // Same qualified sentence as the live path: without it the pilot got a
       // mute `task_closed` for every orphan caught at boot (TODO #522).
-      dbApi.setTaskStatusOnly(t.id, 'DONE', autoCloseComment(t, t.mission_id));
-      console.log(`[dispatcher] reconcile: task ${t.id} IN_PROGRESS→DONE (mission ${t.mission_id.slice(0, 8)} completed)`);
+      const closed = autoCloseTask(t, t.mission_id);
+      console.log(`[dispatcher] reconcile: task ${t.id} IN_PROGRESS→${closed} (mission ${t.mission_id.slice(0, 8)} completed)`);
       fixed++;
     }
   }
@@ -1668,6 +2464,7 @@ export function auditMergedTasksWithoutSha(): void {
     `Some merge-type tasks are marked DONE but have no merged_commit_sha — ` +
       `their branch was probably never integrated onto the base (2026-05-25 incident).\n\n` +
       `${list}\n\nCheck whether the changes actually shipped; otherwise replay the merge.`,
+    { message: daemonMessage('merge_audit_missing_sha', { count: offenders.length, list }) },
   );
 }
 

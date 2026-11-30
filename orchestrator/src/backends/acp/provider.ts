@@ -23,6 +23,7 @@
 
 import type { NativeProviderDefinition } from '../engine/definition.js';
 import { serializeAcpMcpServers } from '../mcp-serialize.js';
+import { markStdioOnlyMcpCodec } from './stdio-only-mcp.js';
 import type { ProviderDeclarations, ProviderBinaryDeclaration } from '../provider-declarations.js';
 import type { ProviderMcpOptions, ProviderMcpPlan } from '../provider-services.js';
 import type { BuildSpawnOpts } from '../types.js';
@@ -33,6 +34,7 @@ import type { AcpConversation } from './conversation-transport.js';
 import { extractAcpSessionId } from './events.js';
 import type { AcpSignIn } from './auth.js';
 import { acpExtensionMethodProblem, type AcpExtensionHandler } from './extensions.js';
+import { PERMISSION_MODES, resolveSupportedPermissionMode, type PermissionMode } from '../permission-models.js';
 
 /** What a plugin writes for an ACP agent. */
 export type AcpAgentSpec = {
@@ -79,12 +81,30 @@ export type AcpAgentSpec = {
    */
   readonly oneShotEnv?: Readonly<Record<string, string>>;
   /**
+   * Which of the agent's own session modes each Timon permission mode selects, by the ids the agent
+   * announces in `session/new` (`modes.availableModes`, or a `mode` config option): `{ plan: 'plan',
+   * default: 'default', acceptEdits: 'accept-edits' }`. The session switches to the mapped mode when
+   * the agent announced it, through `session/set_mode` (or the config option). A permission mode left
+   * out, a mode the agent did not announce, or no table at all: the session keeps the mode the agent
+   * opened it in, and every request it does send still reaches the card and the classifier.
+   */
+  readonly sessionModes?: Readonly<Partial<Record<PermissionMode, string>>>;
+  /**
    * The agent's own blocking requests this provider answers, by method (`cursor/ask_question`): each handler
    * translates the request into a card the daemon lends (`cards.ask`, `cards.approvePlan`) and the answer into
    * the reply the agent expects. A method not listed keeps "method not found". The protocol's own methods
    * (`session/*`, `fs/*`, `terminal/*`, `initialize`, `authenticate`) are refused here.
    */
   readonly extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+  /**
+   * API 20 — when the agent is declared the session's HTTP MCP servers (ACP's `McpServerHttp`). `'announced'`, the
+   * default: only once it announced `agentCapabilities.mcpCapabilities.http` at `initialize`, since an entry an agent
+   * refuses fails the whole `session/new`; the daemon then never runs a stdio server behind its relay for this
+   * provider, as it cannot know beforehand what the agent will announce. `'always'`: the provider affirms its agent
+   * takes them whatever it announces (Hermes and agy announce nothing, yet connect), so they are always declared and
+   * the daemon may hand it a stdio server with variables through its relay, the variables kept in the daemon.
+   */
+  readonly mcpHttp?: 'announced' | 'always';
 };
 
 /** What the session needs: the MCP servers of the mission, and for a `'session-new'` model probe the declared program's pipes. */
@@ -130,14 +150,53 @@ function modelsOf(services: AcpProviderServices, spec: AcpAgentSpec): ModelsStra
   };
 }
 
+function checkedSessionModes(spec: AcpAgentSpec): Readonly<Partial<Record<PermissionMode, string>>> | undefined {
+  if (spec.sessionModes === undefined) return undefined;
+  const table: unknown = spec.sessionModes;
+  if (table === null || typeof table !== 'object' || Array.isArray(table)) {
+    throw new Error(`provider \`${spec.id}\`: \`sessionModes\` must map permission modes to the agent's mode ids`);
+  }
+  const known: readonly string[] = PERMISSION_MODES;
+  for (const [mode, id] of Object.entries(table)) {
+    if (!known.includes(mode)) {
+      throw new Error(`provider \`${spec.id}\`: \`sessionModes\` names the unknown permission mode ${JSON.stringify(mode)}; known: ${PERMISSION_MODES.join(', ')}`);
+    }
+    if (typeof id !== 'string' || id.trim().length === 0) {
+      throw new Error(`provider \`${spec.id}\`: \`sessionModes.${mode}\` must be the id of one of the agent's modes`);
+    }
+  }
+  return { ...spec.sessionModes };
+}
+
+/**
+ * The agent mode the mission's permission mode maps to. A sandbox name counts as the mode it means, and a
+ * value Timon does not know as `plan`, as everywhere a mode is resolved. No permission mode set = none:
+ * the session keeps the agent's own.
+ */
+function sessionModeFor(table: Readonly<Partial<Record<PermissionMode, string>>> | undefined, mode: string | undefined): string | null {
+  if (!table || !mode) return null;
+  const canonical = resolveSupportedPermissionMode(mode, PERMISSION_MODES);
+  const entry = Object.entries(table).find(([m]) => m === canonical)?.[1];
+  return entry?.trim() || null;
+}
+
+function checkedMcpHttp(spec: AcpAgentSpec): 'announced' | 'always' {
+  const value: unknown = spec.mcpHttp;
+  if (value === undefined || value === 'announced') return 'announced';
+  if (value === 'always') return 'always';
+  throw new Error(`provider \`${spec.id}\`: \`mcpHttp\` must be 'announced' or 'always', not ${JSON.stringify(value)}`);
+}
+
 export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec): NativeProviderDefinition {
   const permissionsByAgent = spec.permissionsByAgent ?? false;
+  const mcpHttpAlways = checkedMcpHttp(spec) === 'always';
   const extensionRequests = spec.extensionRequests ? { ...spec.extensionRequests } : undefined;
   for (const [method, handler] of Object.entries(extensionRequests ?? {})) {
     const problem = acpExtensionMethodProblem(method);
     if (problem) throw new Error(`provider \`${spec.id}\`: extension request ${problem}`);
     if (typeof handler !== 'function') throw new Error(`provider \`${spec.id}\`: extension request \`${method}\` has no handler`);
   }
+  const sessionModes = checkedSessionModes(spec);
   const models = modelsOf(services, spec);
   // Open sessions by mission, so that killing a mission lets go of its pipes.
   const sessions = new Map<string, AcpSessionDriver>();
@@ -145,7 +204,9 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     id: spec.id,
     // The agent is one process for the whole conversation; its exit ends the chat.
     transport: { kind: 'stdio-persistent' },
-    codec: {
+    // Marked unless the provider affirms its agent takes HTTP servers: the registry then knows the daemon cannot
+    // count on this provider taking one (`stdio-only-mcp.ts`).
+    codec: markStdioOnlyMcpCodec({
       kind: 'driver',
       extractSessionId: extractAcpSessionId,
       openSession: ({ io, spawn, host, profileId }: Parameters<ProcessDriverCodec['openSession']>[0]) => {
@@ -157,10 +218,18 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           systemPrompt: spawn.systemPrompt,
           model: spawn.cfg.model ?? null,
           reasoningEffort: spawn.cfg.reasoningEffort ?? null,
+          sessionMode: sessionModeFor(sessionModes, spawn.cfg.permission_mode),
           resumeSession: spawn.resumeSession,
-          // Only the stdio servers are declared: the HTTP shape of ACP was not verified on any agent, and a wrong one
-          // fails the whole `session/new`, not that server alone.
-          mcpServers: async () => serializeAcpMcpServers((await services.mcp(spawn)).servers).servers,
+          // The HTTP servers only to an agent that announced it takes them, or whose provider affirms it does:
+          // a wrong entry fails the whole `session/new`.
+          mcpServers: async (agent) => {
+            const http = mcpHttpAlways || agent.http;
+            const { servers, skipped } = serializeAcpMcpServers((await services.mcp(spawn)).servers, { http });
+            if (skipped.length) {
+              console.warn(`[timon] mcp: ${profileId ?? spec.id} announces no HTTP MCP support, left out of the session: ${skipped.join(', ')}`);
+            }
+            return servers;
+          },
           permissionsByAgent,
           profileId: profileId ?? spec.id,
           ...(spec.signIn ? { signIn: spec.signIn } : {}),
@@ -174,7 +243,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
         sessions.set(spawn.missionId, driver);
         return driver;
       },
-    },
+    }, !mcpHttpAlways),
     launch: async (spawn, profile) => ({
       cmd: profile.cmd,
       args: [...spec.args],

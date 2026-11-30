@@ -82,6 +82,19 @@ export type WidgetOptions = {
    */
   formerIds?: readonly string[];
   /**
+   * The name on the widget's tab when it is stacked, where `title` would not
+   * fit ("PR" for "Pull requests"). The widget window and a card alone keep
+   * `title`; the tab's tooltip still shows it.
+   */
+  tabTitle?: string;
+  /**
+   * The widget publishes a count (`useWidgetCount`) or a dot
+   * (`useWidgetAttention`) for its tab. In a stack the host keeps it mounted,
+   * hidden, behind the tab in front, so its tab stays true; it must then keep
+   * quiet until it comes to the front (`useWidgetInFront`).
+   */
+  liveCount?: boolean;
+  /**
    * One sentence on what the widget does, shown under its name in the widget
    * window. Say what it shows or lets you do, not how it is built.
    */
@@ -380,6 +393,7 @@ export function register(options: RegisterOptions, Component: ComponentType = NO
   if (!slot) throw new Error(`Slot not declared: ${options.slot}`);
   const refusal = dictationRefusal(options, slot) ?? mascotPartRefusal(options);
   if (refusal) throw new Error(refusal);
+  warnDeprecatedSlot(options);
   const id = `${options.pluginId}:${++sequence}`;
   // Two packs may both call a part `cap`: the id a look stores is namespaced.
   const entryKey = options.slot === MASCOT_PARTS_SLOT
@@ -574,6 +588,17 @@ export const APP_CARD_SLOT = 'apps.card';
 export const CHAT_SECRET_REQUEST_SLOT = 'chat.secret';
 
 /**
+ * Slot of the "Allow for this agent" card (TODO #1162): a path the mission
+ * fence refused, and the folder the daemon offers to open to the agent. A
+ * boot slot like `chat.secret`: a replacement registers when the plugins load,
+ * before any refusal is in a thread. The occupant reads `useFenceGrant()` and
+ * answers through it; the host sends the answer from the person's session,
+ * and the daemon checks the folder again before it opens anything. No card is
+ * drawn for the Timon home or a credential folder: the daemon offers none.
+ */
+export const CHAT_FENCE_GRANT_SLOT = 'chat.fence';
+
+/**
  * Slot of a Kanban item's tile (TODO #837): one TO DO idea or one task, in a
  * board column (`card`) or a TO DO widget's list (`row`). One slot for both
  * natures — the occupant reads `useKanbanCard()`, a union on `kind`. A boot
@@ -592,6 +617,84 @@ export const KANBAN_CARD_SLOT = 'kanban.card';
 export const TODO_FORM_SLOT = 'todo.form';
 
 /**
+ * Slot of the landing badge of a TO DO idea (client API 19): where the branch
+ * of its jobs stands — pull request not created, open, merged, closed — in
+ * every place the idea's badges show. The occupant reads the idea, its
+ * `landing` included, from `useTodoItem()`. A boot slot like `kanban.card`: a
+ * replacement registers when the plugins load, and the product's badge comes
+ * back when it leaves.
+ */
+export const TODO_LANDING_SLOT = 'kanban.todo.landing';
+
+/**
+ * Slot of a Kanban job's dialog: what the job brings (diff, commits,
+ * pre-checks) and its links — the ideas it carries, their issues, the mission
+ * that pilots it, its branch and target. Opened from the Jobs widget, the
+ * landing badge of a TO DO idea and the Pull requests widget. The occupant
+ * reads `useJobDialog()` (client API 19) and draws the whole window, closing
+ * it through `close()`. A boot slot like `todo.form`: the product's dialog is
+ * the fallback and comes back when a replacement leaves.
+ */
+export const JOB_DIALOG_SLOT = 'kanban.job.dialog';
+
+/**
+ * Slot of the "Publish on GitHub" dialog, the one way a text reaches the
+ * forge (`docs/FORGE-FLOW-PLAN.md` §3.3): the exact text, editable, where it
+ * goes and as which account, then Publish or Do not publish. Opened from a
+ * job's row, a pull request's row and the notification card of a proposal.
+ * The occupant reads `usePublishDialog()` (client API 19) and draws the
+ * window; the host keeps the calls to the daemon, which publishes only for a
+ * signed-in person. A boot slot like `todo.form`.
+ */
+export const PUBLISH_DIALOG_SLOT = 'forge.publish.dialog';
+
+/**
+ * Slot of the "Resolve the conflict" dialog of a contributor's pull request
+ * (`docs/FORGE-FLOW-PLAN.md` §6): the files in conflict, their resolution,
+ * the commit's preview, then its publication. The occupant reads
+ * `useConflictDialog()` and paints; the host (`kanban/conflict-dialog.tsx`)
+ * keeps every call to the daemon. Declared at boot with the product's dialog
+ * as its fallback, but not yet in the plugin contract: no API version names
+ * it and `@timon/ui` does not export its hook until API 20 publishes both.
+ */
+export const CONFLICT_DIALOG_SLOT = 'forge.conflict.dialog';
+
+/**
+ * Slot of a pull request's detail window, opened by a click on its row in the
+ * Pull requests widget: GitHub's page read only (conversation, commits,
+ * checks, files), where it stands and its gestures, and Timon's links. The
+ * occupant reads `usePullRequestDialog()` and draws the whole window, closing
+ * it through `close()`; the reads and the gestures stay the host's. A boot
+ * slot like `kanban.job.dialog`: the product's window is the fallback and
+ * comes back when a replacement leaves.
+ *
+ * Its hook joined the plugin contract at client API 20: 0.1.10 and 0.1.11
+ * shipped the slot without it, when only a bundled occupant could take it
+ * (docs/SDK-COMPAT.md §141).
+ */
+export const PULL_REQUEST_DIALOG_SLOT = 'kanban.pull.dialog';
+
+/**
+ * Slot of the rows plugins add to a project's settings (client API 19), in the
+ * project's window under "Integrations": one row each, a title and a status on
+ * the left, one action on the right, the rest in a "…" menu. The occupant reads
+ * the project from `useProjectSettings()`. A list: every plugin brings its own
+ * row, and nothing is painted while none does.
+ */
+export const PROJECT_SETTINGS_SLOT = 'project.settings';
+
+/**
+ * Reserved name of the slot of a project's window (create, edit, delete),
+ * opened from the agents grid, a project's card and the chat's project menu.
+ * NOT declared yet: a slot declared at boot without its contract version in
+ * `SLOT_API_VERSIONS` would let a plugin written against the released API
+ * claim it. The next client API declares it, with the product's window as its
+ * fallback and `useProjectEditDialog()` in `@timon/ui`; until then
+ * `ProjectEditDialog` paints the product's window directly.
+ */
+export const PROJECT_EDIT_DIALOG_SLOT = 'project.edit.dialog';
+
+/**
  * Slot of the table of contents of a long list page (the Skills and MCP tabs
  * of Capabilities): the sticky column on the left that jumps to a section.
  * Every page that has one paints its occupant, which reads `usePageToc()`. A
@@ -601,13 +704,57 @@ export const TODO_FORM_SLOT = 'todo.form';
 export const PAGE_TOC_SLOT = 'page.toc';
 
 /**
- * Slot of the "new version" banner (docs/AUTO-UPDATE.md §6): a newer Timon,
- * verified by the daemon, shown at the top of the page. A boot slot: a
- * replacement registers when the plugins load, before any version is known.
- * The occupant reads `useUpdateStatus()`; the host decides whether there is
- * anything to show.
+ * Deprecated since client API 17 (docs/SDK-COMPAT.md §115): the slot of the
+ * former "new version" banner at the top of the page. A newer Timon is now a
+ * notice card of `@timon/updates` (`notices`). Still declared, so a plugin
+ * that registers here loads, but nothing paints it any more: its author is
+ * told so once, in the console.
  */
 export const UPDATES_BANNER_SLOT = 'updates.banner';
+
+/** Slots still declared but no longer painted, with where their occupants went. */
+const DEPRECATED_SLOTS: Readonly<Record<string, string>> = {
+  [UPDATES_BANNER_SLOT]: 'a newer Timon is a notice card now: push your own with `ctx.notices`, or restyle every card through `notices.card`',
+};
+const deprecationTold = new Set<string>();
+
+function warnDeprecatedSlot(options: RegisterOptions): void {
+  const instead = DEPRECATED_SLOTS[options.slot];
+  const told = `${options.pluginId}:${options.slot}`;
+  if (!instead || deprecationTold.has(told)) return;
+  deprecationTold.add(told);
+  console.warn(`plugin \`${options.pluginId}\`: the \`${options.slot}\` slot is deprecated and no longer painted — ${instead}`);
+}
+
+/**
+ * Slot of the notice sources (docs/NOTICES.md): the bottom-left cards of the
+ * product — a new version, a build about to end, a GitHub star. Each entry is
+ * mounted once by `NoticesHost`, paints nothing, and pushes its cards with
+ * `useNotices()`; a rule that needs React state lives there. A plugin with
+ * nothing to watch pushes from `apply` with `ctx.notices.push` instead. A
+ * boot slot: a source registers when the plugins load.
+ */
+export const NOTICES_SLOT = 'notices';
+
+/**
+ * Slot of ONE notice card, painted by `NoticesHost` once per visible notice.
+ * The occupant reads `useNotice()` — the notice, its gestures — and only
+ * paints; the host decides which cards show, how many, and remembers the
+ * closed ones. A boot slot like `confirm.dialog`: the product's card is the
+ * fallback and comes back when a replacement leaves.
+ */
+export const NOTICE_CARD_SLOT = 'notices.card';
+
+/**
+ * Slot of the update window (docs/AUTO-UPDATE.md §10): "Timon x.y.z", the
+ * release's highlights, the changelog link, the download and "Restart and
+ * install". Opened by `openUpdateDialog()` — the update card, Settings ›
+ * System › Updates. The occupant reads `useUpdateDialog()` and only paints;
+ * the host keeps the dialog and the update flow. A boot slot like
+ * `confirm.dialog`: the product's window (client half of `@timon/updates`)
+ * is the fallback and comes back when a replacement leaves.
+ */
+export const UPDATE_DIALOG_SLOT = 'updates.dialog';
 
 /**
  * Slot of the agent's mascot (docs/AGENT-MASCOT.md): the plush meerkat head
@@ -643,6 +790,18 @@ export const EMAIL_CODE_SLOT = 'email.code';
 export const AGENT_LOOK_STYLER_SLOT = 'agent.lookstyler';
 
 /**
+ * Slot of an agent's extra folders (TODO #505, #1168): the folders outside the
+ * working directory its missions may read, or read and write. Painted by every
+ * `AgentFoldersSection` host — the Workspace tab of the agent's page, and the
+ * project's settings, which list the project's own folders and every agent's —
+ * so a plugin that takes it changes both at once. The occupant reads
+ * `useAgentFolders()` (client API 20) and paints; the host keeps the reads,
+ * the writes, which the daemon checks again, and the folder browser. A boot
+ * slot like `agent.lookstyler`.
+ */
+export const AGENT_FOLDERS_SLOT = 'agent.folders';
+
+/**
  * Slot of the parts mascot packs add (docs/AGENT-MASCOT.md, "Mascot packs"):
  * skulls, furs, eyes and accessories, as data, keyed `<pluginId>:<slug>`. Not
  * painted: the mascot and its configurator read it. A boot slot: a pack
@@ -667,12 +826,24 @@ function declareBootSlots(): void {
   declareSlot(APP_CARD_SLOT, 'single');
   declareSlot(KANBAN_CARD_SLOT, 'single');
   declareSlot(TODO_FORM_SLOT, 'single');
+  declareSlot(TODO_LANDING_SLOT, 'single');
+  declareSlot(JOB_DIALOG_SLOT, 'single');
+  declareSlot(PUBLISH_DIALOG_SLOT, 'single');
+  declareSlot(CONFLICT_DIALOG_SLOT, 'single');
+  declareSlot(PULL_REQUEST_DIALOG_SLOT, 'single');
   declareSlot(PAGE_TOC_SLOT, 'single');
+  declareSlot(PROJECT_SETTINGS_SLOT, 'list');
   declareSlot(CHAT_SECRET_REQUEST_SLOT, 'single');
+  declareSlot(CHAT_FENCE_GRANT_SLOT, 'single');
+  // Deprecated, never painted: declared so that its former occupants still load.
   declareSlot(UPDATES_BANNER_SLOT, 'single');
+  declareSlot(NOTICES_SLOT, 'list');
+  declareSlot(NOTICE_CARD_SLOT, 'single');
+  declareSlot(UPDATE_DIALOG_SLOT, 'single');
   declareSlot(AGENT_MASCOT_SLOT, 'single');
   declareSlot(EMAIL_CODE_SLOT, 'single');
   declareSlot(AGENT_LOOK_STYLER_SLOT, 'single');
+  declareSlot(AGENT_FOLDERS_SLOT, 'single');
   declareSlot(MASCOT_PARTS_SLOT, 'keyed');
   // Also listed in `UI_LAYOUT_CHILD_SLOTS`, which is the daemon's contract
   // (`bundled-identity.ts`); declared here as well so that dictation does not

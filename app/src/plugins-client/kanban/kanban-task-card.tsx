@@ -1,11 +1,12 @@
 'use client';
 
-import { Clock, GitMerge, Network, Paperclip, Square, SquareArrowOutUpRight } from 'lucide-react';
+import { Clock, GitMerge, Network, Paperclip, ShieldAlert, Square, SquareArrowOutUpRight } from 'lucide-react';
 import { BoardCard } from '@/components/board-card';
 import { ChatLink } from '@/components/chat/chat-link';
 import { RoleBadge } from '@/components/role-badge';
 import { StatusLabel } from '@/components/task-form/task-form-parts';
 import { ActiveAgentAvatar, AgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
+import { daemonMessageText } from '@/lib/api-error';
 import { chatHref } from '@/lib/chat-island-params';
 import { t as i18n } from '@/lib/i18n';
 import { INTERRUPTION_LABEL_KEYS } from '@/lib/interruption-labels';
@@ -13,6 +14,7 @@ import {
   formatRunningFor,
   formatScheduled,
   parseDeps,
+  pendingPermissionLine,
   priorityTone,
   unblocksCount,
   waitingOnCount,
@@ -93,19 +95,23 @@ export function KanbanTaskCard({
   // The mission is reached from its button; a click anywhere else opens the task.
   const showsMission = !!t.mission_id && (running || t.status === 'DONE');
 
+  // The daemon's summary says what the mission waits on and for how long; the
+  // agent state alone only knows that it waits.
+  const waiting = running && t.pending_permission ? pendingPermissionLine(t.pending_permission, now) : null;
+
   const identity = (
     <>
       {running ? (
         <ActiveAgentAvatar
           identity={agent}
-          state={needsAction ? 'needs_action' : 'thinking'}
+          state={needsAction || waiting ? 'needs_action' : 'thinking'}
           label={i18n('kanbanPage.card.running')}
         />
       ) : (
         <AgentAvatar identity={agent} />
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px] font-semibold">{t.agent_name}</span>
+        <span className="truncate text-[13px] font-semibold">{taskRunAgent(t)}</span>
         {subtitle && <span className="truncate text-[12px] tabular-nums text-muted-foreground">{subtitle}</span>}
       </span>
       <TaskParamsBadge task={t} onSaved={onSaved} target={modelTarget} />
@@ -131,9 +137,23 @@ export function KanbanTaskCard({
     </>
   );
 
-  const validation = running && needsAction;
-  const context = (validation || t.interrupted_reason || t.blocked_reason) ? (
+  const validation = running && needsAction && !waiting;
+  const context = (waiting || validation || t.interrupted_reason || t.blocked_reason) ? (
     <>
+      {waiting && (
+        <div
+          data-pending-permission={t.pending_permission?.tool_name}
+          title={waiting.title}
+          className="flex min-w-0 items-start gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-[11px] text-warning"
+        >
+          <ShieldAlert className="mt-px size-3.5 flex-none animate-pulse" aria-hidden />
+          {/* Wraps rather than truncates: in a narrow column the tool name is the point. */}
+          <span className="min-w-0 tabular-nums">
+            <span className="font-semibold">{waiting.label}</span>
+            {waiting.deadline && <span className="whitespace-nowrap text-muted-foreground"> · {waiting.deadline}</span>}
+          </span>
+        </div>
+      )}
       {validation && (
         <div className="flex animate-pulse items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-[11px] font-semibold text-warning">
           <span aria-hidden>⚠</span>
@@ -149,7 +169,7 @@ export function KanbanTaskCard({
         </div>
       )}
       {t.blocked_reason && (
-        <div className="rounded bg-destructive/10 px-2 py-1 text-[11.5px] text-destructive">{t.blocked_reason}</div>
+        <div className="rounded bg-destructive/10 px-2 py-1 text-[11.5px] text-destructive">{daemonMessageText(t.blocked_reason_code, t.blocked_reason)}</div>
       )}
     </>
   ) : null;
@@ -166,7 +186,7 @@ export function KanbanTaskCard({
       {waits > 0 && (
         <TaskLinksBadge
           tone="plain"
-          label={i18n(waits === 1 ? 'kanbanPage.card.waitsOne' : 'kanbanPage.card.waitsMany', { count: waits })}
+          label={i18n('kanbanPage.card.waits', { count: waits })}
           header={i18n('kanbanPage.depsTitle')}
           links={deps.map((id) => ({ id }))}
           byId={byId}
@@ -175,7 +195,7 @@ export function KanbanTaskCard({
       {unblocks > 0 && (
         <TaskLinksBadge
           tone={chain > 0 ? 'chain' : 'plain'}
-          label={i18n(unblocks === 1 ? 'kanbanPage.card.unblocksOne' : 'kanbanPage.card.unblocksMany', { count: unblocks })}
+          label={i18n('kanbanPage.card.unblocks', { count: unblocks })}
           header={i18n('kanbanPage.dependentsTitle')}
           links={dependents}
           byId={byId}

@@ -165,3 +165,57 @@ test('a stale target nobody reads is forgotten without a request', async () => {
     globalThis.fetch = original;
   }
 });
+
+test('backends_changed re-reads the inventory and every target with a selector on screen', async () => {
+  invalidateBackendCatalog();
+  const globals = globalThis as Record<string, unknown>;
+  const sources: EventTarget[] = [];
+  // The tab's one stream, held by hand: the daemon announces a model list that moved.
+  class Source extends EventTarget {
+    static CLOSED = 2;
+    readyState = 1;
+    constructor() { super(); sources.push(this); }
+    close() { this.readyState = Source.CLOSED; }
+  }
+  globals.window = globalThis;
+  globals.EventSource = Source;
+  let models = ['gpt-6'];
+  const urls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = ((input: string) => {
+    urls.push(String(input));
+    return Promise.resolve(Response.json({
+      defaultBackend: 'codex',
+      backends: [{ id: 'codex', label: 'Codex', defaultModel: models[0], models: models.map((slug) => ({ slug, label: slug })) }],
+    }));
+  }) as typeof fetch;
+  const slugs = (cat: BackendCatalog) => cat.backends.flatMap((b) => b.models.map((m) => m.slug)).join(',');
+  try {
+    const inventory: string[] = [];
+    const scoped: string[] = [];
+    const stops = [
+      subscribeBackendCatalog((cat) => inventory.push(slugs(cat))),
+      subscribeBackendCatalog((cat) => scoped.push(slugs(cat)), { project: 'alpha', agent: 'alpha.coder' }),
+    ];
+    refreshBackendCatalog();
+    await settle();
+    await settle();
+    assert.equal(sources.length, 1, 'one stream for the whole tab');
+    models = ['gpt-7', 'gpt-6'];
+    urls.length = 0;
+    sources[0]!.dispatchEvent(new Event('backends_changed'));
+    await settle();
+    await settle();
+    assert.deepEqual(urls.sort(), [
+      '/api/ui/backends/catalog',
+      '/api/ui/backends/catalog?project=alpha&agent=alpha.coder',
+    ]);
+    assert.deepEqual(inventory, ['gpt-6', 'gpt-7,gpt-6']);
+    assert.deepEqual(scoped, ['gpt-6', 'gpt-7,gpt-6']);
+    for (const stop of stops) stop();
+  } finally {
+    globalThis.fetch = original;
+    delete globals.window;
+    delete globals.EventSource;
+  }
+});

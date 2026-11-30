@@ -80,8 +80,9 @@ test('closing the window without a tray quits even with hidden browser sessions'
           let quits = 0;
           const removed: number[] = [];
           const detached: number[] = [];
+          const machineNames = new Map([[7, 'Office VPS']]);
           const context = {
-            id: 7, tray: hasTray ? {} : null, uninstalling, quittingAfterProblem,
+            id: 7, tray: hasTray ? {} : null, uninstalling, quittingAfterProblem, machineNames,
             windows: { remove: (id: number) => { removed.push(id); }, get size() { return others; } },
             layoutKeeper: null,
             browserOwners: new Map([[7, 70]]),
@@ -93,6 +94,7 @@ test('closing the window without a tray quits even with hidden browser sessions'
           };
           runInNewContext(closedHandler(), context);
           assert.deepEqual(removed, [7], 'the closed window is forgotten');
+          assert.equal(machineNames.has(7), false, 'and the machine name its top bar showed');
           assert.deepEqual(detached, [70], 'its presented tab returns to the browser host before the window is forgotten');
           assert.equal(quits, others === 0 && !hasTray && !uninstalling && !quittingAfterProblem ? 1 : 0);
         }
@@ -107,15 +109,21 @@ test('macOS dock icon failure cannot abort startup before tray construction', ()
   const dock = main.body.statements.find((node) => ts.isIfStatement(node)
     && node.expression.getText(parsed) === "process.platform === 'darwin'");
   assert.ok(dock);
-  const code = ts.transpileModule(dock.getText(parsed), {
+  assert.match(dock.getText(parsed), /applyDockIcon\(readDockIcon\(desktopHome\)\)/);
+  const apply = parsed.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'applyDockIcon');
+  assert.ok(apply);
+  const code = ts.transpileModule(`${apply.getText(parsed)}\n${dock.getText(parsed)}`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
   for (const state of ['empty', 'readable', 'throws'] as const) {
     let setIcons = 0;
     let continued = false;
+    const paths: string[] = [];
     runInNewContext(`${code}\ncontinueStartup();`, {
-      process: { platform: 'darwin' }, APP_ICON_PATH: 'app.png',
-      nativeImage: { createFromPath: () => ({ isEmpty: () => state === 'empty' }) },
+      process: { platform: 'darwin' }, APP_ICON_PATH: 'app.png', desktopHome: 'home',
+      readDockIcon: () => 'dark',
+      dockIconPath: (classic: string, icon: string) => `${classic}:${icon}`,
+      nativeImage: { createFromPath: (path: string) => { paths.push(path); return { isEmpty: () => state === 'empty' }; } },
       app: { dock: { setIcon: () => {
         if (state === 'throws') throw new Error('Invalid dock icon');
         setIcons++;
@@ -124,6 +132,7 @@ test('macOS dock icon failure cannot abort startup before tray construction', ()
       continueStartup: () => { continued = true; },
     });
     assert.equal(continued, true);
+    assert.deepEqual(paths, ['app.png:dark'], 'the chosen icon is the one loaded');
     assert.equal(setIcons, state === 'readable' ? 1 : 0);
   }
 });

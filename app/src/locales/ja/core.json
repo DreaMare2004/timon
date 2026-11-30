@@ -2,9 +2,7 @@
   "apps": {
     "title": "公式コネクタ",
     "subtitle": "エージェントが使うサービスの MCP サーバーを、ワンクリックで接続します。",
-    "count": "接続済み {connected} · コネクタ {total} 個",
     "loadFailed": "コネクタを読み込めませんでした。Timon が実行中か確認してから、ページを再読み込みしてください。",
-    "noMatch": "この検索に一致するコネクタはありません。",
     "footer": "各コネクタは提供元がホストするリモート MCP サーバーで、エージェントが送信した内容を受け取ります。接続しただけではエージェントには渡されません。エージェントの MCP サーバーから追加してください。ローカル MCP サーバーしか読み込まないバックエンドのエージェントは、リモートコネクタを使用しません。",
     "category": {
       "code": "コード",
@@ -20,8 +18,7 @@
     "action": {
       "connect": "接続",
       "finishSignIn": "サインインを完了",
-      "disconnect": "切断",
-      "close": "閉じる"
+      "disconnect": "切断"
     },
     "card": {
       "open": "{name} を開く"
@@ -62,8 +59,6 @@
     "toast": {
       "connected": "{name} を接続しました",
       "consentOpened": "{name}: 開いたページでサインインを完了してください。",
-      "authorized": "コネクタを承認しました",
-      "oauthFailed": "サインインに失敗しました: {error}",
       "connectFailed": "{name} を接続できませんでした: {error}",
       "disconnected": "{name} を切断しました",
       "disconnectFailed": "{name} を切断できませんでした: {error}"
@@ -261,14 +256,10 @@
     "search": "検索",
     "clearSearch": "検索をクリア",
     "noTeam": "チームなし",
-    "noTeamHint": "このTIMはどのチームにも属していません。",
-    "memberOf": "チーム: {team}",
-    "teams": "チーム",
     "newTeam": "新しいチーム",
     "renameTeam": "チーム名を変更",
     "deleteTeam": "チームを削除",
     "teamName": "名前",
-    "teamColor": "色",
     "create": "作成",
     "save": "保存",
     "teamCreated": "チームを作成しました",
@@ -285,7 +276,6 @@
     "talksWithTeam": "{bot} はチーム {team} に属しています。そのチームのTIMとだけ会話します。",
     "talksWithAll": "{bot} はどのチームにも属していません。すべてのTIMと会話できます。",
     "crossTeamRefused": "拒否: {from} と {to} は同じチームではありません。",
-    "openRail": "TIMs",
     "emptyTitle": "会話するTIMを左から選んでください。",
     "showRail": "TIM一覧を表示"
   },
@@ -392,7 +382,6 @@
     "createError": "ワークフローを作成できませんでした。",
     "notFound": "このワークフローは存在しません。",
     "backToList": "ワークフロー一覧に戻る",
-    "version": "v{n}",
     "emptyTitle": "ワークフローはまだありません",
     "emptyHint": "ワークフローは、トリガー、エージェント、条件からなるグラフです。描いて公開すれば、実行ごとに各エージェントが何をしたかが表示されます。",
     "neverRun": "未実行",
@@ -402,10 +391,8 @@
     "disabled": "無効",
     "add": "追加",
     "nodeCount": "ノード {n} 個",
-    "nodeSettings": "ノードの設定",
     "label": "ラベル",
     "deleteNode": "ノードを削除",
-    "identity": "アイデンティティ",
     "identityRef": "既存のエージェント",
     "identityInline": "インラインのアイデンティティ",
     "agentRef": "エージェント",
@@ -425,11 +412,6 @@
     "allowedToolsHint": "ツール名またはパターンをカンマ区切りで指定します。エージェント自身のリストと統合されます。",
     "noCatalogue": "カタログにはまだ何もありません。",
     "filter": "絞り込み…",
-    "memory": "メモリ",
-    "timeoutMs": "タイムアウト (ms)",
-    "retries": "再試行",
-    "completion": "完了条件",
-    "routes": "出力ルート",
     "execution": "実行",
     "inputHint": "エージェントに送る指示。テンプレート: '{{input.x}}'、'{{vars.x}}'、'{{nodes.<id>.output}}'。",
     "routesHint": "エージェントが ```json timon:output ブロック ('{ \"route\": \"…\" }') で選べる追加の出力ポート。",
@@ -490,8 +472,6 @@
     "openChat": "チャットを開く",
     "openTrace": "トレースを開く",
     "openRun": "実行を開く",
-    "running": "実行中",
-    "completed": "完了",
     "wholeRun": "実行全体",
     "loadOlder": "古いスパンを読み込む (残り {count})",
     "spansTruncated": "{total} 個のスパンのうち最新の {shown} 個を表示しています。ミッションを選ぶと、そのすべてのスパンを閲覧できます。",
@@ -600,7 +580,6 @@
     "resizeChat": "ワークフローチャットのサイズを変更",
     "chatAgentError": "ワークフローエージェントを読み込めませんでした。",
     "retryChatAgent": "再試行",
-    "buildWithAiHint": "オーケストレーターにグラフの設計を依頼しましょう。オーケストレーターが提案し、変更前にあなたが差分を確認します。",
     "architectError": "アーキテクトに接続できませんでした。",
     "proposal": "提案",
     "accept": "承認",
@@ -778,8 +757,7 @@
         "desc": "テンプレート化した出力で実行を終了します。"
       }
     },
-    "noMission": "開いているミッションはありません。",
-    "chatAgent": "エージェント"
+    "noMission": "開いているミッションはありません。"
   },
   "session": {
     "logout": "サインアウト",
@@ -866,17 +844,6 @@
     "doneTitle": "アドレスを確認しました",
     "doneBody": "今後は {email} でサインインします。",
     "signIn": "サインイン"
-  },
-  "license": {
-    "pastDue": "支払い期限超過 — サブスクリプションを更新してください",
-    "pastDueUntil": "支払い期限超過 — サブスクリプションは {date} に終了します",
-    "notActivated": "Free が有効です — アカウントを追加するにはライセンスが必要です",
-    "activate": "有効化",
-    "offlineSince": "{date} からライセンスサーバーに接続できません — オフライン猶予期間中は有料の権利を引き続き利用できますが、その後 Timon は Free に戻ります。",
-    "buildEndsSoon": "このベータ版ビルドは {date} に動作を停止します。それまでに最新バージョンをインストールしてください。",
-    "buildEndsUrgent": "このベータ版ビルドは {date} に動作を停止します。今すぐ最新バージョンをインストールしてください。",
-    "licenseEndsSoon": "ライセンスは {date} に終了します。それまでに新しいキーを入力してください。",
-    "licenseEndsUrgent": "ライセンスは {date} に終了します。今すぐ新しいキーを入力してください。"
   },
   "betaLock": {
     "eyebrow": "ベータ",
@@ -1002,51 +969,51 @@
       }
     }
   },
-  "agents": {
-    "viewToggle": {
-      "groupLabel": "エージェントページのレイアウト",
-      "title": "{label} 表示"
-    }
-  },
   "settings": {
     "title": "設定",
-    "description": "オーケストレーターの設定。優先順位: 環境変数、ここで保存した値、コードの既定値の順。",
-    "pushNotifications": "プッシュ通知"
+    "description": "オーケストレーターの設定。優先順位: 環境変数、ここで保存した値、コードの既定値の順。"
   },
   "appearance": {
     "title": "外観",
+    "dockIconRow": "Timon 実行中のアイコン",
+    "themeLayoutTitle": "テーマとレイアウト",
+    "tintNative": "標準のグレー",
+    "tintLightTitle": "ライトモードの色合い",
+    "tintDarkTitle": "ダークモードの色合い",
+    "primaryDefault": "スタイルの色",
+    "primaryTitle": "アクセントカラー",
+    "styleRow": "スタイル",
+    "zoomRow": "テキストとコントロール",
+    "done": "完了",
+    "change": "変更",
+    "zoomTitle": "インターフェースのサイズ",
+    "zoomIn": "大きく",
+    "zoomOut": "小さく",
+    "zoomReset": "リセット",
+    "zoomError": "インターフェースのサイズを変更できませんでした。",
     "theme": "テーマ",
     "layout": "レイアウト",
-    "themeHint": "このアカウントに適用する色トークン。",
-    "layoutHint": "このアカウントのアプリの外枠。",
     "emptyThemes": "このアカウントで利用できるテーマはありません。",
     "emptyLayouts": "このアカウントで利用できるレイアウトはありません。",
     "saveError": "外観を保存できませんでした",
     "styleTitle": "スタイルと色",
-    "styleHint": "5 つのネイティブスタイル。色、角、枠線はライトモードとダークモードの両方で、インターフェース全体に適用されます。",
     "primaryColor": "カスタムのアクセントカラー",
     "primaryShades": "ダークモードとライトモードで使うアクセント",
     "primaryReset": "スタイルの色を使う",
-    "primaryHint": "スタイルのアクセントを置き換えます。必要に応じてモードごとに明度を調整し、その上の文字が読みやすいようにします。",
-    "tintTitle": "アンビエントの色合い",
-    "tintHint": "モードごとに 1 色でキャンバスを決め、すべての背景レベル、枠線、補助テキストがそれに従います。ブルーグレー、バイオレット、暖かいベージュなどを選んでください。上のアクセントカラーはそのままです。",
-    "tintDark": "ダークモード",
-    "tintLight": "ライトモード",
     "tintLevels": "この色から生成した背景レベル",
-    "tintReset": "ネイティブのグレー",
+    "tintReset": "標準のグレーに戻す",
     "glassTitle": "すりガラス",
-    "glassHint": "ワークスペースの背景が透けて見える、半透明でぼかした表面。",
     "glassChrome": "ウィジェット、上部バー、ナビゲーション",
-    "glassChromeHint": "ウィジェット、上部バー、サイドメニューの背後をぼかします。",
     "glassBubbles": "チャットの吹き出し",
-    "glassBubblesHint": "画面上の吹き出しだけをぼかすため、長い会話でも GPU の負荷は軽いままです。",
     "glassBlur": "ぼかし",
     "glassTransparency": "透明度",
     "glassTint": "ガラスの色",
     "glassTintReset": "表面の色",
     "glassTuningReset": "既定のぼかしと透明度",
     "glassTuningTitle": "ガラスの調整",
-    "glassTuningHint": "ガラスのぼかし、透明度、色を、まとめて、またはゾーンごとに調整します。",
+    "glassTuningAdjust": "調整",
+    "glassTuningClose": "完了",
+    "glassTuningStatus": "ぼかし {blur} px · 透明度 {transparency} %",
     "glassZones": {
       "general": "全般",
       "chrome": "外枠",
@@ -1054,59 +1021,51 @@
       "widgets": "ウィジェット",
       "bubbles": "吹き出し"
     },
-    "glassZoneOwn": "個別に調整",
-    "glassZoneHints": {
-      "general": "個別に調整しない限り、すべてのゾーンで使われる設定。",
-      "chrome": "上部バー、サイドメニュー、アイランド間の隙間。",
-      "islands": "各アイランドのすりガラス面。外枠とは別にぼかします。",
-      "widgets": "ウィジェットカード、チャットの閲覧列、ポップアップ。",
-      "bubbles": "チャットのメッセージ。"
-    },
     "glassZoneFollow": "全般の調整に従う",
+    "glassZoneFollows": "全般の設定に従う",
     "glassFloor": "可読性の下限",
     "glassFloorOff": "オフ",
-    "glassFloorHint": "透明度にかかわらず、アイランド、ウィジェット、吹き出しの最小不透明度。明るい壁紙の上でも文字が読めるようにします。",
     "glassProfiles": {
+      "full": "プロファイル数が上限に達しました",
+      "current": "現在のガラス",
+      "more": "{name} のその他の操作",
+      "applyShort": "適用",
+      "active": "使用中",
+      "overwriteMenu": "現在のガラスで上書き",
+      "renameMenu": "名前を変更",
+      "deleteMenu": "削除",
+      "deleteAction": "削除",
+      "saveConfirm": "保存",
+      "saveTitle": "現在のガラスを保存",
+      "saveAs": "プロファイルとして保存",
       "title": "ガラスのプロファイル",
-      "hint": "ガラスの見た目全体を名前を付けて保存します: スイッチ、範囲、各ゾーンの調整、可読性の下限。保存したプロファイルは「インターフェースをカスタマイズ」メニューにも表示されます。",
-      "empty": "保存されたプロファイルはまだありません。",
       "namePlaceholder": "プロファイル名",
-      "save": "現在のガラスを保存",
       "rename": "名前を変更",
       "renameOne": "{name} の名前を変更",
-      "overwrite": "{name} を現在のガラスで上書き",
       "overwritten": "{name} を更新しました",
-      "delete": "{name} を削除",
       "deleteConfirm": "{name} を削除しますか？",
       "apply": "{name} を適用",
       "cancel": "キャンセル",
       "saveError": "ガラスのプロファイルを保存できませんでした"
     },
     "glassScope": "ガラスを適用する場所",
-    "glassScopeHint": "アイランドごとに、メニュー (タブを右クリック) から別の設定を選べます。",
     "glassScopeIsland": "アイランド全体",
-    "glassScopeIslandHint": "各アイランドが 1 枚のすりガラス面になり、ウィジェットは明るい表面で際立ちます。",
     "glassScopeWidgets": "ウィジェット",
-    "glassScopeWidgetsHint": "アイランドは透明で壁紙が見え、各ウィジェットとチャットがすりガラスのカードになります。",
     "glassScopeBoth": "両方",
-    "glassScopeBothHint": "各アイランドがすりガラス面になり、その上の各ウィジェットも独自のぼかしで再びすりガラスになります。",
     "widgetsTitle": "ウィジェットのスタイル",
-    "widgetsHint": "これらを切り替えると、個別にスタイルを設定したものも含め、すべてのウィジェットのスタイルが一度に変わります。その後にウィジェット自身のメニューで選んだ設定は保持されます。",
     "widgetsBorderless": "枠線なし",
-    "widgetsBorderlessHint": "ウィジェットを輪郭や影なしで描画します。",
     "widgetsTransparent": "透明な背景",
-    "widgetsTransparentHint": "ウィジェットから壁紙が透けて見えます。すりガラスと組み合わせるとガラスの見た目になります。",
     "mascotsTitle": "マスコット",
-    "mascotsHint": "頭がマスコットのエージェントは、何をしているかを表情で示します。眠っている、考えている、作業中、検索中、あなたを待っている、タスクが終わって嬉しい、など。",
     "mascotsAnimate": "マスコットをアニメーション",
-    "mascotsAnimateHint": "オフにすると、マスコットは動かずに目だけで状態を示します。システムの「視差効果を減らす」設定が常に優先されます。",
     "mascotsStyle": "マスコットのスタイル",
     "mascotsStyle3d": "3D",
-    "mascotsStyle3dHint": "ライティングと立体感のある、モデリングされたぬいぐるみの頭。",
     "mascotsStyle2d": "2D",
-    "mascotsStyle2dHint": "平面のイラスト。古いパソコンでも軽く動きます。",
     "mascotsStyleNoWebgl": "このブラウザーは 3D で描画できません（WebGL2 がオフか未対応）。マスコットは 2D で表示されます。",
     "mascotsStyleShared": "すべてのマスコットに適用されます。あとから「{settingsPath}」で変更できます。",
+    "dockIconTitle": "Dock のアイコン",
+    "dockIconClassic": "クラシック",
+    "dockIconDark": "ダーク",
+    "dockIconError": "Dock のアイコンを変更できませんでした。",
     "variants": {
       "coral": {
         "name": "コーラル",
@@ -1130,8 +1089,10 @@
       }
     },
     "background": {
+      "useThemeColor": "テーマの色を使う",
+      "photoStatus": "オーバーレイ {veil} %",
+      "patternStatus": "{pattern} · 強さ {intensity} %",
       "title": "ワークスペースの背景",
-      "hint": "すべての画面で共通の背景で、透明な部分から見えます。変更はすぐに適用・保存されます。",
       "pattern": "パターン",
       "photo": "写真",
       "intensity": "パターンの濃さ",
@@ -1236,11 +1197,7 @@
       }
     }
   },
-  "plugins": {
-    "unsignedAllowed": "開発者モード — 未署名のプラグインを許可"
-  },
   "orchestratorSelf": {
-    "title": "オーケストレーター",
     "state": "状態",
     "rebuilding": "再ビルド…",
     "since": "起動",
@@ -1322,25 +1279,18 @@
     "error": "プリセットを適用または再読み込みできませんでした。設定を確認して、もう一度お試しください。"
   },
   "settingsPage": {
-    "forbiddenTitle": "設定",
-    "forbidden": "このページはスーパー管理者専用です。",
     "loadError": "設定を読み込めませんでした",
     "saveError": "保存できませんでした",
     "resetToDefault": "既定値に戻す",
     "saved": "保存しました",
-    "count": "設定 {count} 件",
-    "overriddenCount": "上書き {count} 件",
-    "forcedCount": "強制 {count} 件 (環境変数 / 設定ファイル)",
     "notificationsDescription": "このデバイス。サブスクリプションはグローバル設定ではなく、このブラウザーに保存されます。",
     "categories": "カテゴリー",
     "selectCategory": "カテゴリー",
     "modified": "変更済み",
+    "defaultValue": "既定値: {value}",
     "definedInConfig": "timon.config.json で定義",
     "forcedByEnv": "環境変数で強制",
-    "default": "既定値",
     "empty": "(空)",
-    "enabled": "有効",
-    "disabled": "無効",
     "save": "保存",
     "defaultBtn": "既定値",
     "outOfRange": "{min}〜{max}",
@@ -1581,6 +1531,10 @@
   },
   "settingsDialog": {
     "backToSettings": "設定に戻る",
+    "navGroup": {
+      "agents": "エージェント",
+      "machine": "このコンピューター"
+    },
     "close": "閉じる",
     "unsavedKept": "最後の変更はまだ保存されていません。保存するか、× または Escape で閉じて破棄してください。",
     "category": {
@@ -1639,8 +1593,9 @@
       },
       "system": {
         "installation": "インストール",
+        "updates": "アップデート",
         "backup": "バックアップとごみ箱",
-        "diagnostics": "診断",
+        "diagnostics": "ログと保持期間",
         "desktop": "デスクトップアプリ",
         "privacy": "プライバシー"
       },
@@ -1657,8 +1612,7 @@
     "sections": "セクション",
     "settings": "設定",
     "empty": "「{query}」に一致する設定はありません。",
-    "countOne": "{count} 件の結果",
-    "countOther": "{count} 件の結果",
+    "count": "{count} 件の結果",
     "tabKeywords": {
       "interface": {
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
@@ -1703,8 +1657,9 @@
       },
       "system": {
         "installation": "バージョン 情報 インストール サービス デーモン タスク launchagent systemd パス データ フォルダー ログ ポート エクスポート インポート バックアップ 更新 version service daemon export import update",
+        "updates": "アップデート 更新 新しいバージョン 確認 ダウンロード インストーラー リリースノート 自動 update",
         "backup": "バックアップ アーカイブ 夜間 復元 保持 期間 日数 ごみ箱 削除 エージェント 回復 元に戻す 完全削除 backup restore trash",
-        "diagnostics": "ログ デバッグ その他 インフラ トラブルシューティング logs debug",
+        "diagnostics": "診断 ログ デバッグ その他 インフラ トラブルシューティング logs debug",
         "desktop": "アンインストール 削除 electron アプリ uninstall remove",
         "privacy": "プライバシー テレメトリー 分析 使用状況 統計 匿名 トラッキング オプトアウト privacy telemetry analytics"
       },
@@ -1815,8 +1770,12 @@
     "interruptionUnknown": "ミッション強制終了: 原因不明 (有効なシグナルなし)",
     "interruptionDefault": "ミッション中断",
     "runBy": {
-      "label": "実行: {agent}",
+      "assigned": "担当: {named}",
       "title": "担当 {named}、実行 {agent}: {reason}",
+      "titlePlanned": "担当 {named}、実行予定 {agent}: {reason}",
+      "detail": "実行: {agent}",
+      "detailPlanned": "実行予定: {agent}",
+      "on": "{agent}（{model}）",
       "reasonPinned": "プロジェクトがこのロールを {agent} に固定しています (roles.json)",
       "reasonMissing": "{named} は存在しません",
       "reasonOtherProject": "{named} はタスクのプロジェクトに属していません",
@@ -1824,10 +1783,7 @@
       "reasonOtherRole": "{named} は別のロールを担当しています",
       "reasonUnknown": "ディスパッチャーがそのロールのエージェントを選びました"
     },
-    "depsBadge": "依存 {count}",
     "depsTitle": "依存先:",
-    "dependentsBadge": "被依存 {count}",
-    "chainBadge": "チェーン {count}",
     "dependentsTitle": "このタスクに依存するタスク (削除をブロックします):",
     "chainLink": "検証チェーン",
     "notOnBoard": "ボードにありません",
@@ -1869,25 +1825,28 @@
       "modelInheritedHint": "プロジェクトのロールまたはエージェントから継承",
       "todoLink": "このタスクが実現する TO DO のアイデア",
       "scheduled": "予定",
-      "waitsOne": "{count} 件のタスク待ち",
-      "waitsMany": "{count} 件のタスク待ち",
-      "unblocksOne": "{count} 件のタスクのブロックを解除",
-      "unblocksMany": "{count} 件のタスクのブロックを解除",
+      "waits": "{count} 件のタスク待ち",
+      "unblocks": "{count} 件のタスクのブロックを解除",
       "attachments": "添付ファイル {count} 件",
       "priority": "優先度 {priority}",
       "openMission": "ミッションを開く",
       "stop": "ミッションを停止",
       "stopConfirm": "このタスクのミッションを停止しますか？",
-      "stopFailed": "ミッションを停止できません (HTTP {status})。"
+      "stopFailed": "ミッションを停止できません (HTTP {status})。",
+      "underMinute": "1分未満",
+      "pendingPermission": "{age}前から権限 ({tool}) を待っています",
+      "pendingQuestion": "{age}前から回答を待っています",
+      "pendingDeadline": "{left}後に自動拒否",
+      "pendingOthers": "{count, plural, other {ほかに#件のカードが待機中}}"
     }
   },
   "agentsPage": {
     "renameTriggersToCheck": "{old} は {name} になりました。古い名前にパターンまたは部分一致でマッチするフィルターを持つトリガー {count} 件を確認してください: {names}",
     "renameOpenTriggers": "トリガーを開く",
+    "invalidName": "名前が無効です。任意の言語の文字と数字、および . _ - を使い、空白や絵文字は使わず、文字か数字で始めてください（最大 80 バイト、漢字で約 26 文字）。",
     "autoFitView": "表示を自動調整",
     "poleProjects": "プロジェクト {count} 件",
     "newPole": "新しいポール",
-    "editPole": "ポールを編集",
     "editPoleNamed": "ポール {name} を編集",
     "poleName": "名前",
     "poleColor": "色",
@@ -1931,7 +1890,7 @@
     "orgActions": "{name} の操作",
     "orgRootDrop": "ここにドロップすると、エージェントを既定の上位エージェントの下に戻します",
     "mainSeatEmpty": "メインオーケストレーターがいません",
-    "mainSeatEmptyHint": "いずれかのエージェントがこの役割に就くまで、上位のいないエージェントは最上位に表示されます。",
+    "mainSeatEmptyHint": "いずれかのエージェントがこの役割に就くまで、上位のいないエージェントは最上位に表示されます。ターミナルからは `timon agent set-main <name>` を実行します。",
     "mainSeatNoCandidate": "この役割に就けるエージェントがいません。プロジェクトのないエージェントにオーケストレーターのロールを付与してください。",
     "mainSeatSet": "{name} をメインオーケストレーターに設定"
   },
@@ -2029,6 +1988,9 @@
     "contextTailOnly": "要約に失敗 — トランスクリプトの末尾だけが引き継がれました{reason}",
     "backendNotice": "バックエンド {from}{target} — {ctx}",
     "backendSwitchFailed": "{from} から {target} に切り替えられませんでした: {reason}。会話は {from} のままです。もう一度お試しください。",
+    "modelNotApplied": "{backend} はモデル {model} を受け付けませんでした: {reason}。このミッションは {active} で動作しています。",
+    "modelNotAppliedDefault": "{backend} はモデル {model} を受け付けませんでした: {reason}。このミッションはエージェントの既定モデルで動作しています。",
+    "effortNotApplied": "{backend} は思考レベル {effort} を受け付けませんでした: {reason}。モデルの既定レベルが適用されます。",
     "sessionlessTurn": "{backend} はセッションを保持しません。各メッセージは以前のターンなしで始まります。",
     "askUserUnrenderable": "エージェントの質問フォームを表示できませんでした — {defect}",
     "invalidPayload": "無効なペイロード",
@@ -2037,7 +1999,6 @@
     "providerRetrying": "{provider} のサーバーに接続できません — 再試行中 ({attempt}/{max})…",
     "providerRetryingNoCount": "{provider} のサーバーに接続できません — 再試行中…",
     "providerRecovered": "{count} 回の再試行後に再接続しました",
-    "providerRecoveredOne": "1 回の再試行後に再接続しました",
     "providerExhausted": "{count} 回再試行しましたが {provider} のサーバーに接続できません",
     "providerExhaustedWithTimon": "プロバイダーで {count} 回、Timon で {timon} 回再試行しましたが {provider} のサーバーに接続できません",
     "timonRetryIn": "Timon の再試行 {attempt}/{max}、{seconds} 秒後…",
@@ -2102,7 +2063,6 @@
     "backendModelOfConv": "この会話のバックエンドとモデル",
     "currentlyRunning": "現在: {model}",
     "perMissionOverride": "ミッション単位の上書きです。エージェントの設定には影響しません",
-    "currentLlm": "現在の LLM",
     "thinkingLevelIcon": "推論レベル",
     "composerProject": "プロジェクト {name}",
     "copyMarkdown": "Markdown としてコピー",
@@ -2144,8 +2104,6 @@
       }
     },
     "reasoningLevelTitle": "推論レベル: 高いほど、モデルは回答により多くの計算を費やします",
-    "default": "既定",
-    "modelDefault": "モデルの既定値",
     "contextWindowUsed": "直前のターンで使用したコンテキストウィンドウ ({limit} トークン中 {used}、{pct}%)",
     "contextWindowUsedUnknown": "直前のターンで使用したコンテキストウィンドウ ({used} トークン — モデルのウィンドウは不明)",
     "leftRail": "チャットの左列",
@@ -2186,7 +2144,6 @@
     "cannotOpen": "{path} を開けませんでした",
     "dirtyWorkingTreeConfirm": "作業ツリーに未コミットの変更があります (ファイル {count} 件)。それでも「{branch}」に切り替えますか？",
     "checkoutFailed": "チェックアウトに失敗しました",
-    "noProjectForAgent": "このエージェントに関連付けられたプロジェクトはありません",
     "refresh": "更新",
     "clean": "クリーン",
     "occupiedByWorktree": "ワークツリーで使用中",
@@ -2336,7 +2293,6 @@
     "revokeFailed": "承認を取り消せませんでした。"
   },
   "orchestration": {
-    "tab": "オーケストレーション",
     "intro": "このエージェントが作業を任せられる相手: 起動するミッションと割り当てる Kanban タスク。メッセージには影響しません。",
     "saveFirst": "先にエージェントを保存してから、オーケストレーションする相手を選んでください。",
     "unavailable": "委任リストはあなたのアカウントでは利用できません。",
@@ -2364,7 +2320,6 @@
     "nobodyYet": "まだ誰もいません。上でエージェントを検索して追加してください。",
     "everyoneNote": "後から作成されるものも含め、すべてのエージェント。個別に選ぶには「なし」を選んでください。",
     "remove": "{name} を削除",
-    "filter": "エージェントを絞り込む",
     "count": "{total} 体中 {count} 体のエージェント",
     "empty": "他のエージェントはいません。",
     "noMatch": "一致するエージェントはありません。",
@@ -2389,7 +2344,6 @@
     "switch": "それでも切り替える",
     "convert": "変換",
     "renew": "更新",
-    "rebuild": "再ビルド",
     "detach": "切り離す",
     "cut": "それでも中断",
     "discardChanges": "保存されていない変更を破棄しますか？",
@@ -2397,8 +2351,7 @@
     "deleteDoc": "{name} を削除しますか？",
     "deleteFile": "「{path}」を削除しますか？",
     "moveFile": "「{from}」を「{to}」に移動しますか？",
-    "moveFileToRoot": "「{from}」をルートフォルダーに移動しますか？",
-    "rebuildGrepai": "grepai インデックス全体を削除して、最初から再構築しますか？"
+    "moveFileToRoot": "「{from}」をルートフォルダーに移動しますか？"
   },
   "directoryBrowser": {
     "title": "フォルダーを選択",
@@ -2447,11 +2400,8 @@
     "directoryPickerUnavailable": "フォルダーを参照するには、最新の Timon デスクトップアプリを使用してください。パスを直接入力することもできます。",
     "directoryPickerFailed": "フォルダーの選択画面を開けませんでした。パスを直接入力できます。",
     "imageInvalid": "画像ファイル (png、jpg、webp、gif) が必要です",
-    "imageTooLarge": "画像が大きすぎます (最大 8 MB)",
-    "uploadInvalidResponse": "アップロードの応答が無効です",
     "avatarUploaded": "アバターをアップロードしました — 適用するには保存してください",
     "changeAvatar": "アバターを変更",
-    "removeAvatar": "アバターを削除 (プロジェクトのロゴ / ロールのアイコンに戻す)",
     "colorHint": "キャンバス上のノードの枠線。空欄の場合は名前から自動設定",
     "colorTitle": "エージェントの色",
     "colorAutoTitle": "自動の色 (名前から生成)",
@@ -2613,9 +2563,17 @@
       "title": "ファイル",
       "description": "プロジェクトの作業フォルダーのファイルを閲覧・編集します。"
     },
-    "git": {
-      "title": "Git",
-      "description": "プロジェクトのブランチ、コミットグラフ、公開: ブランチの切り替え、履歴とワークツリーの確認、プッシュ。"
+    "gitBranches": {
+      "title": "ブランチ",
+      "description": "リポジトリの作業ツリーとブランチ: 変更の確認、ブランチの切り替え。"
+    },
+    "gitGraph": {
+      "title": "グラフ",
+      "description": "リポジトリのコミットグラフとブランチ、ワークツリー。"
+    },
+    "gitPublish": {
+      "title": "公開",
+      "description": "リポジトリの公開状況: リモート、プッシュ待ちのコミット、プッシュとフェッチ。"
     },
     "agentTasks": {
       "title": "エージェントのタスクリスト",
@@ -2661,13 +2619,10 @@
     "remove": "{title} をインターフェースから削除",
     "palette": {
       "title": "利用可能なウィジェット",
-      "open": "ウィジェットを追加 ({count})",
       "close": "ウィジェットカタログを閉じる",
       "hint": "ウィジェットをゾーンにドラッグしてください。",
       "move": "ドラッグしてカタログを移動",
       "drag": "{title} をゾーンにドラッグ",
-      "restore": "{title} を追加",
-      "noZone": "このページには {title} を配置できるゾーンがありません",
       "search": "ウィジェットを検索…",
       "noMatch": "一致するウィジェットはありません。",
       "empty": "すべてのウィジェットがすでに画面上にあります。",
@@ -2698,7 +2653,6 @@
       "cancelled": "{title} の移動をキャンセルしました。"
     },
     "style": "ウィジェットの外観",
-    "styleFor": "{title} の外観",
     "followSiteStyle": "サイトのスタイルに従う",
     "settings": "ウィジェットの設定",
     "settingsFor": "{title} の設定",
@@ -2720,8 +2674,7 @@
     "saveError": "レイアウトを保存できませんでした。もう一度お試しください。",
     "resizeEdge": "{above} と {below} のサイズを変更 (ドラッグ。Shift でスナップを無視)",
     "changedElsewhere": "このレイアウトは別のウィンドウで変更されました。再読み込みしたため、直前の変更は保存されていません。",
-    "replayedElsewhere": "このレイアウトは別のウィンドウで変更されました。あなたの変更はその上に適用されました。",
-    "clock": "時計"
+    "replayedElsewhere": "このレイアウトは別のウィンドウで変更されました。あなたの変更はその上に適用されました。"
   },
   "seriesGraph": {
     "title": "シリーズのグラフ",
@@ -2731,7 +2684,6 @@
     "origin": "開始",
     "iteration": "反復 {n}",
     "openGraph": "シリーズのグラフ",
-    "openGraphOf": "シリーズ {series} のグラフ",
     "cycleWarning": "依存関係の循環: {count} 件のタスクを順序付けできなかったため、最後の列にまとめています。",
     "ignoredDeps": "シリーズ外を指す {count} 件の依存関係は無視されました。",
     "legendHeld": "ブロックされたタスクで停止中",
@@ -2859,19 +2811,16 @@
     "eyebrow": "ローカルギャラリー",
     "title": "このマシンにインストールされたプラグイン",
     "subtitle": "ここにインストールされたすべてのもの (接続の有無を問わず)。オフにしても、設定とともにディスクに残ります。",
-    "empty": "インストールされたプラグインはまだありません。`timon plugin add <package>` で追加してください。",
     "inserts": "接続先",
     "insertsNone": "なし (ホスト側のみ)",
     "modifies": "変更内容",
     "contains": "インストール内容",
     "enable": "{name} を有効にする",
     "disable": "{name} を無効にする",
-    "bundled": "Timon に同梱",
-    "bundledSubtitle": "製品のモジュール。オフにしてもインストールされたままで、すぐに反映されます。",
-    "thirdParty": "ここにインストール",
     "notInLicence": "ライセンスに含まれていません",
     "coreLocked": "コアモジュール — これがないとデーモンは動作しません。",
     "themeLocked": "すべての色トークンを持っています — オフにするとアプリにパレットがなくなります。テーマは「外観」で変更してください。",
+    "layoutLocked": "インターフェース全体を描画します — オフにするとアプリが空白になります。レイアウトは「外観」で変更してください。",
     "toggleFailed": "「{plugin}」を変更できませんでした",
     "toggleFailedStatus": "デーモンが変更を拒否しました (HTTP {status})。",
     "toggleForbidden": "あなたのアカウントではこのプラグインを変更できません。",
@@ -2882,7 +2831,6 @@
     "toggleSyncFailed": "このタブを更新できませんでした — 結果を見るにはページを再読み込みしてください。"
   },
   "inboxPage": {
-    "title": "受信箱",
     "inboxOf": "受信箱:",
     "allAgents": "すべてのエージェント",
     "pickAgent": "エージェントを選択",
@@ -2910,7 +2858,6 @@
     "parentMissing": "元のメッセージは利用できません。",
     "openMission": "送信元のミッションを開く",
     "toMission": "ミッション {id} 宛て",
-    "kind": "種類",
     "kindMsg": "メッセージ",
     "kindRequest": "リクエスト",
     "kindResponse": "応答",
@@ -2951,7 +2898,6 @@
     "byOrigin": "出所別のトークン",
     "dialogDescription": "この注入のテキストと、その出所。",
     "copyPath": "パスをコピー",
-    "tab": "注入",
     "notCreated": "先にエージェントを保存してください: 注入内容は作成後に存在します。",
     "timelineLabel": "送信される順の注入ステップ",
     "pickStep": "読むステップを選んでください。",
@@ -2968,7 +2914,6 @@
       "skills": "スキル",
       "project": "プロジェクト"
     },
-    "chars": "{n} 文字",
     "edit": "編集",
     "save": "保存",
     "cancel": "キャンセル",
@@ -2983,7 +2928,6 @@
       "project": "プロジェクト",
       "role": "ロール",
       "agent": "このエージェント",
-      "config": "チェック済み",
       "code": "Timon が追加"
     },
     "skillReads": {
@@ -3020,7 +2964,6 @@
     "tasks": "タスク",
     "leftRail": "エージェントの左サイドバー",
     "rightRail": "エージェントの右サイドバー",
-    "companyUnavailable": "エージェントを組織図に整理するには、Company プラグインを有効にしてください。",
     "managePlugins": "プラグインを管理",
     "runningCount": "{count, plural, other {実行中 · #}}",
     "queuedCount": "{count, plural, other {待機中 · #}}",
@@ -3152,14 +3095,11 @@
   },
   "freeLicense": {
     "restrictedAccounts": "追加アカウント {count} 件を停止しました。最初のアクティブなスーパー管理者はアクセスを維持します。アカウントやデータは削除されていません。",
-    "retainedData": "Free に戻ると、追加アカウントは保存されたまま利用できなくなります。すべての機能とプラグインは引き続き利用できます。有効なライセンスがあれば、その対象アカウントが復元されます。",
-    "local_free": "Free はローカルで動作し、管理するマシンのアクティベーションはありません。",
-    "free_unavailable": "このバージョンでは Free の登録はまだ受け付けていません。後でもう一度試すか、既存のライセンスキーを使用してください。",
+    "local_free": "このマシンには管理するライセンスがありません。",
     "client_upgrade_required": "Timon をサポート対象のリリースに更新してから、もう一度お試しください。",
-    "summary": "Free はキーも更新も不要でローカルで動作します: アクティブなスーパー管理者 1 名に、すべての機能とプラグイン。",
     "plugin_composition_fixed": "このプランのプラグイン構成は固定です。含まれるプラグインを設定するか、アップグレードして変更してください。",
-    "single_superadmin_required": "Free で使えるアクティブなアカウントは 1 つだけで、スーパー管理者である必要があります。",
-    "free_incompatible": "Free の有効化が拒否されました。アクティブなスーパー管理者を 1 人だけ残して他のアカウントを無効にしてから、再試行してください。データと現在のライセンスは保持されています。",
+    "single_superadmin_required": "このライセンスで使えるアクティブなアカウントは 1 つだけで、スーパー管理者である必要があります。",
+    "free_incompatible": "このライセンスは現在のインストールに適用できません。アクティブなスーパー管理者を 1 人だけ残して他のアカウントを無効にしてから、再試行してください。データと現在のライセンスは保持されています。",
     "license_changed": "このリクエスト中にライセンスが変わりました。再読み込みして再試行してください。",
     "activation_key_missing": "このデバイスにはアクティベーションキーが保存されていません。解除するにはライセンスアカウントを使うか、サポートに連絡してください。",
     "deactivate": "このマシンを無効化",
@@ -3466,7 +3406,6 @@
     "hint": "「システムの言語」は、ブラウザーまたはコンピューターの言語に従います。変更するとページが再読み込みされます。"
   },
   "voiceSettings": {
-    "category": "音声",
     "title": "音声入力",
     "graceHint": "言いよどんでも音声入力は続きます: {seconds} 秒間無音が続くか、停止するとすぐに終了します。",
     "pushToTalk": "キーを押している間だけ話す",
@@ -3657,6 +3596,9 @@
     "cron": "cron 式 *",
     "project": "プロジェクト (スラッグ、任意)",
     "enabled": "有効",
+    "mcpServers": "各タスクの MCP サーバー",
+    "mcpServersHint": "タスクは MCP サーバーなしで開始します。各実行でエージェントが必要とするものを選んでください。",
+    "noMcpServers": "MCP サーバーが設定されていません",
     "cancel": "キャンセル",
     "saving": "保存中…",
     "creating": "作成中…",
@@ -3672,8 +3614,7 @@
     "conversionFailed": "変換に失敗しました",
     "workflowCreated": "ワークフローを作成しました",
     "newButton": "+ 新しいルーティン",
-    "countOne": "ルーティン {count} 件",
-    "countOther": "ルーティン {count} 件",
+    "count": "ルーティン {count} 件",
     "empty": "ルーティンは設定されていません。作成すると、cron が定期的に Kanban にタスクを追加します。",
     "disable": "クリックで無効化",
     "enable": "クリックで有効化",
@@ -3713,8 +3654,7 @@
     "loading": "読み込み中…",
     "forbidden": "あなたのアカウントではトリガーを管理できません (権限 triggers:manage)。",
     "loadFailed": "トリガーを読み込めませんでした: {error}",
-    "countOne": "トリガー {count} 件",
-    "countOther": "トリガー {count} 件",
+    "count": "トリガー {count} 件",
     "empty": {
       "schedule": "スケジュールトリガーはまだありません。",
       "webhook": "Webhook はまだありません。作成すると、サービス (GitHub、GitLab、ボット…) が Timon に作業を投入できます。",
@@ -3769,6 +3709,13 @@
     "rotateFailed": "デーモンがシークレットを返しませんでした",
     "rotateOutbound": "新しい署名シークレット",
     "rotateOutboundConfirm": "「{name}」に新しい署名シークレットを設定しますか？受信側は新しいものを受け取るまで呼び出しを拒否します。",
+    "scriptApproval": {
+      "unapproved": "スクリプト未承認",
+      "changed": "承認後にスクリプトが変更されました",
+      "reapprove": "再承認",
+      "confirm": "「{name}」のスクリプトを現在の状態で承認しますか？次回以降の実行ではこれらのファイルが使われます。",
+      "done": "スクリプトを承認しました"
+    },
     "secret": {
       "title": "Webhook のシークレット",
       "outboundTitle": "送信する呼び出しの署名シークレット",
@@ -4103,6 +4050,7 @@
     "groupByOrchestrator": "オーケストレーターごとにグループ化",
     "expandSubagents": "サブエージェントを展開",
     "avatar": "アバター",
+    "open": "開く",
     "newMission": "新しいミッション",
     "working": "作業中",
     "expandGroup": "{count} 件のミッションを表示",
@@ -4416,44 +4364,18 @@
   "telemetrySettings": {
     "tab": "プライバシー",
     "title": "匿名の使用状況統計",
-    "description": "Timon はアプリの使われ方 (どの機能か、ターンの成功頻度、セットアップがどこで止まるか) をチームに伝え、何を優先して直すべきかを把握できます。匿名です: このコンピューターで生成したランダムな識別子を使い、あなたのアカウントやマシンは送りません。",
     "share": "匿名の使用状況統計を共有",
-    "shareDescription": "既定でオンです。オフにするとすべての送信がすぐに止まります。オフにしたことを記録する最後のメッセージが 1 件送信されます。",
     "lockedEnv": "環境変数 TIMON_TELEMETRY で設定されています: そちらで変更してください。",
     "lockedEnvMalformed": "TIMON_TELEMETRY の値が yes でも no でもないため、共有はオフです。",
     "lockedConfig": "timon.config.json の telemetry.enabled で設定されています: そちらで変更してください。",
     "lockedConfigMalformed": "timon.config.json の telemetry.enabled が true でも false でもないため、共有はオフです。",
     "inactiveBuild": "この Timon のビルドは、この設定にかかわらず何も送信しません。",
     "sentTitle": "送信されるもの",
-    "sent": "アプリのバージョン、OS、ライセンスの種類。アプリの起動と更新。セットアップの手順。ターン、その所要時間、結果、トークン数。使われた組み込みツールとプロバイダー。タスク、プラグイン、ライセンス、ブラウザーの操作 (件数として)。",
     "neverTitle": "送信されないもの",
-    "never": "プロンプト、回答、ファイル。プロジェクト、エージェント、スキル、ルーティン、MCP サーバーの名前。パス、URL、コマンド。エラーメッセージ。メールアドレス、ユーザー名、コンピューター名、住所。",
     "learnMore": "プライバシーに関する通知を読む",
     "loadFailed": "この設定を読み取れませんでした。",
     "saveFailed": "この設定を保存できませんでした。",
     "forbidden": "この設定を変更できるのは、この Timon の管理者だけです。"
-  },
-  "grepaiPanel": {
-    "project": "プロジェクト",
-    "index": "インデックス",
-    "missing": "なし",
-    "noIndex": "このプロジェクトにはセマンティックインデックスがありません — エージェントはプレーンテキストで検索します。初期化するとウォッチャーも開始されます: 最初のスキャンには数分かかることがあります。",
-    "initialize": "初期化",
-    "initializing": "初期化中…",
-    "watcher": "ウォッチャー",
-    "running": "実行中",
-    "stopped": "停止中",
-    "neverIndexed": "未インデックス",
-    "pid": "pid",
-    "indexed": "インデックス済み",
-    "age": "経過",
-    "stale": "古い",
-    "size": "サイズ",
-    "frozen": "インデックスが停止しています — エージェントはもう存在しないコードを読んでいる可能性があります。",
-    "start": "開始",
-    "stop": "停止",
-    "rebuild": "再構築",
-    "rebuildTitle": "インデックスを削除して最初から再構築"
   },
   "dockerPanel": {
     "unreachable": "Docker デーモンに接続できません — コンテナの状態を読み取れません。",
@@ -4481,6 +4403,65 @@
     "search": "エージェントを検索…",
     "clear": "クリア",
     "empty": "エージェントなし"
+  },
+  "updates": {
+    "notice": {
+      "available": "Timon {version} が利用可能です",
+      "update": "アップデート",
+      "buildEnds": "このビルドは {date} に動作を停止します。"
+    },
+    "download": {
+      "start": "ダウンロードして検証",
+      "progress": "ダウンロード中… {percent}（{received} / {total}）",
+      "cancel": "キャンセル",
+      "verifying": "インストーラーを検証中…",
+      "ready": "{name} はダウンロード済みで、検証されました。",
+      "readyWindows": "{name} はダウンロード済みで、検証されました。インストールには数分かかります。Timon はいったん閉じ、その後自動で再び開きます。",
+      "openFolder": "フォルダーに表示",
+      "openFailed": "システムで開けませんでした。「フォルダーに表示」を使ってください。",
+      "retry": "再試行",
+      "resume": "再開",
+      "install": "インストール",
+      "installRestart": "インストールして再起動",
+      "missions": "{count, plural, other {# 件のミッションが実行中です}}。今インストールすると{count, plural, other {停止します}}。",
+      "wait": "待つ",
+      "installAnyway": "それでもインストール",
+      "installing": "インストール中…",
+      "installingWindows": "Windows の確認を許可してください。Timon は数分間閉じ、自動で再び開きます。",
+      "restarting": "Timon を新しいバージョンで再起動しています…",
+      "restartingWindows": "インストールのため Timon を閉じます。数分後に自動で再び開きます。",
+      "closing": "インストーラーが開いています。置き換えられるよう Timon を終了します。",
+      "pkgOpened": "インストーラーの指示に従い、その後 Timon を終了して再度開いてください。",
+      "debGuided": "ソフトウェアマネージャーがパッケージを開きます。インストールされない場合は、ターミナルでこのコマンドを実行してから Timon を再度開いてください:",
+      "debNotOpened": "パッケージをインストールするには、ターミナルでこのコマンドを実行してから Timon を再度開いてください:",
+      "copyCommand": "コピー",
+      "copied": "コピーしました",
+      "notWritable": "AppImage のフォルダーに書き込めません。新しい AppImage は Timon のデータフォルダーにあります。お使いのものと置き換えてください。",
+      "installFailed": "インストールは開始されませんでした。現在のバージョンは変更されていません。",
+      "installNone": "検証済みのインストーラーはこのコンピューターにもうありません。インストールするには再度ダウンロードしてください。",
+      "downloadAgain": "再ダウンロード",
+      "error": {
+        "noOffer": "このコンピューター向けのインストーラーは公開されていません。",
+        "daemon": "Timon のサービスが応答しませんでした。しばらくしてから再試行してください。",
+        "network": "ダウンロードが中断されました。",
+        "http": "ダウンロードサーバーがリクエストを拒否しました。",
+        "insecure": "ダウンロードが安全でないアドレスにリダイレクトされたため停止しました。",
+        "integrity": "ファイルが公開されたインストーラーと一致しないため削除しました。",
+        "diskFull": "インストーラーをダウンロードするためのディスク容量が足りません。",
+        "filesystem": "インストーラーを Timon のデータフォルダーに保存できませんでした。"
+      }
+    },
+    "dialog": {
+      "title": "Timon {version}",
+      "changelog": "変更履歴をすべて見る",
+      "download": "ダウンロード",
+      "install": "再起動してインストール",
+      "verified": "ダウンロード済み・検証済み",
+      "verifiedWindows": "ダウンロード済み・検証済み。インストールには数分かかります。Timon はいったん閉じ、その後自動で再び開きます。",
+      "installer": "インストーラーをダウンロード",
+      "allInstallers": "すべてのインストーラー",
+      "progress": "ダウンロードの進行状況"
+    }
   },
   "mcpTab": {
     "yourServers": "自分の MCP サーバー"

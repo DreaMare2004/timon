@@ -4,22 +4,18 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
-import ts from 'typescript';
+import { writeEngine } from './native-browser-smoke.fixture.js';
 import { Script } from 'node:vm';
+import { smokeArgs, smokeElectron, smokeEnv } from './electron-binary.fixture.js';
 
 test('hidden Electron sends encoded tab video and audio with WebRTC, WebM and MP4, with scoped viewers', {
   skip: process.env.TIMON_ELECTRON_SMOKE !== '1', timeout: 60_000,
 }, async () => {
   const home = await mkdtemp(join(tmpdir(), 'timon-media-smoke-'));
-  const electron = createRequire(import.meta.url)('electron') as string;
+  const electron = smokeElectron();
   try {
-    await writeFile(join(home, 'package.json'), '{"type":"module"}');
-    for (const name of ['native-browser-media', 'native-browser-media-page', 'native-browser-protocol']) {
-      const source = await readFile(new URL(`./${name}.ts`, import.meta.url), 'utf8');
-      await writeFile(join(home, `${name}.js`), ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText);
-    }
+    await writeEngine(home, { entries: ['native-browser-media'], preloads: [] });
     await writeFile(join(home, 'fixture.html'), `<!doctype html><canvas width="640" height="480"></canvas><script>
       const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');let x=0;
       setInterval(()=>{ctx.fillStyle='rgb('+(x++%255)+',80,160)';ctx.fillRect(0,0,640,480)},33);
@@ -98,8 +94,8 @@ app.exit(0);
 })().catch(fail);
 `);
     new Script(await readFile(join(home, 'smoke.cjs'), 'utf8'), { filename: 'media-smoke.cjs' });
-    const result = await promisify(execFile)(electron, [join(home, 'smoke.cjs')], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '', TIMON_HOME: home }, timeout: 55_000, maxBuffer: 2 * 1024 * 1024,
+    const result = await promisify(execFile)(electron, smokeArgs(join(home, 'smoke.cjs')), {
+      env: smokeEnv({ ...process.env, ELECTRON_RUN_AS_NODE: '', TIMON_HOME: home }), timeout: 55_000, maxBuffer: 2 * 1024 * 1024,
     }).catch((error) => { throw new Error(`Media smoke failed (${error.code ?? error.signal}): ${error.stdout}\n${error.stderr}`); });
     assert.match(result.stdout, /NATIVE_BROWSER_MEDIA_SMOKE_OK/);
     console.log(result.stdout.trim());

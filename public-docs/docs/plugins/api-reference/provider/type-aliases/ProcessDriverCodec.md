@@ -37,7 +37,7 @@
 
 ##### args
 
-`Omit`\<[`SessionOpenArgs`](SessionOpenArgs.md), `"profileId"` \| `"launch"`\> & `Partial`\<`Pick`\<[`SessionOpenArgs`](SessionOpenArgs.md), `"profileId"` \| `"launch"`\>\>
+`Omit`\<[`SessionOpenArgs`](SessionOpenArgs.md), `"launch"` \| `"profileId"`\> & `Partial`\<`Pick`\<[`SessionOpenArgs`](SessionOpenArgs.md), `"launch"` \| `"profileId"`\>\>
 
 #### Returns
 

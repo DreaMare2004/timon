@@ -57,10 +57,10 @@ test('a paid licence with every plugin but without the string has no right', () 
   assert.equal(whiteLabelAllowed(paid(['WhiteLabel', 'white-label', 'whitelabel:trial'])), false);
 });
 
-test('a Free token carrying the string never grants the right', () => {
+test('a retired Free token carrying the string never grants the right', () => {
   const free = verifyLicenseToken(token({ ...claimsOf('free'), features: [WHITE_LABEL_FEATURE] }));
-  assert.equal(free.status, 'valid', 'Free accepts any features: the guard is not in the schema');
-  assert.equal(free.planId, 'free');
+  assert.equal(free.status, 'unlicensed', 'a Free token reads as no licence');
+  assert.equal(free.reason, 'missing');
   assert.equal(whiteLabelAllowed(free), false);
   setLicenseState(free);
   assert.equal(licenseState().localFree, true);
@@ -68,10 +68,27 @@ test('a Free token carrying the string never grants the right', () => {
   assert.equal(whiteLabelAllowed(unlicensed('missing')), false);
 });
 
-test('tokens issued for earlier daemons verify unchanged, without the right', () => {
+test('the issuer examples grant the right exactly when their features name it (contract v9)', () => {
+  let granted = 0;
   for (const example of fixture.examples) {
     if (example.name === 'free') continue;
+    const features = example.claims.features as string[];
     const state = verifyLicenseToken(token(example.claims));
+    assert.equal(state.status, 'valid', example.name);
+    assert.equal(whiteLabelAllowed(state), features.includes(WHITE_LABEL_FEATURE), example.name);
+    if (features.includes(WHITE_LABEL_FEATURE)) granted += 1;
+  }
+  // v9 gives it to the Developer plan only: a fixture where nobody holds it
+  // would leave the positive path untested against the issuer's own shape.
+  assert.equal(granted, 1);
+});
+
+test('tokens issued for earlier daemons verify unchanged, without the right', () => {
+  // Before v9 no plan carried the string: the same claims minus the right.
+  for (const example of fixture.examples) {
+    if (example.name === 'free') continue;
+    const features = (example.claims.features as string[]).filter((f) => f !== WHITE_LABEL_FEATURE);
+    const state = verifyLicenseToken(token({ ...example.claims, features }));
     assert.equal(state.status, 'valid', example.name);
     assert.equal(whiteLabelAllowed(state), false, example.name);
   }

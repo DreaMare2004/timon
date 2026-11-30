@@ -16,7 +16,8 @@ import { cn } from '@/lib/utils';
 import { mdToSafeHtml } from '@/lib/markdown';
 import { t } from '@/lib/i18n';
 import { formatDateTime, formatRelativeTime } from '@/lib/intl';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
+import { ACTION_CLASS, actionLabel, missingTextKey } from './audit-labels';
 
 /* ───────── types ───────── */
 type Kind = 'decision' | 'pitfall' | 'preference';
@@ -32,10 +33,10 @@ type GroupedFact = { hash: string; kind: Kind; text: string; count: number; last
 type Project = { slug: string; name?: string | null; color?: string | null };
 type Agent = { name: string; project?: string | null; role?: string | null };
 
-const KIND: Record<Kind, { icon: string; label: string; variant: 'default' | 'destructive' | 'secondary' }> = {
-  decision: { icon: '🧭', label: 'decision', variant: 'default' },
-  pitfall: { icon: '⚠️', label: 'pitfall', variant: 'destructive' },
-  preference: { icon: '💡', label: 'preference', variant: 'secondary' },
+const KIND: Record<Kind, { icon: string; variant: 'default' | 'destructive' | 'secondary' }> = {
+  decision: { icon: '🧭', variant: 'default' },
+  pitfall: { icon: '⚠️', variant: 'destructive' },
+  preference: { icon: '💡', variant: 'secondary' },
 };
 const CURATED = ['instructions.md', 'decisions.md'] as const;
 
@@ -47,23 +48,16 @@ type AuditRow = {
   scope: string;
   project: string | null;
   agent: string | null;
-  action: 'new' | 'merge' | 'supersede' | 'reject' | 'archive' | 'rescope' | 'retier';
+  action: 'new' | 'merge' | 'supersede' | 'reject' | 'archive' | 'rescope' | 'retier' | 'manual_delete';
   rule_id: number | null;
   target_rule_id: number | null;
   candidate_text: string | null;
   rationale: string | null;
   reverted: number;
+  /** 1 when the rule this row speaks of was deleted, its text with it. */
+  rule_deleted?: number;
 };
 
-const ACTION_META: Record<string, { label: string; className: string }> = {
-  new: { label: '+ added', className: 'text-emerald-500 border-emerald-500/40' },
-  merge: { label: '⧉ merged', className: 'text-sky-500 border-sky-500/40' },
-  supersede: { label: '↻ superseded', className: 'text-amber-500 border-amber-500/40' },
-  reject: { label: '✕ rejected', className: 'text-muted-foreground border-border' },
-  archive: { label: '⌁ archived', className: 'text-muted-foreground border-border' },
-  rescope: { label: '⇄ rescoped', className: 'text-violet-500 border-violet-500/40' },
-  retier: { label: '★ retiered', className: 'text-violet-500 border-violet-500/40' },
-};
 
 /**
  * What one curator pass decided, line by line. Opened from the
@@ -112,18 +106,18 @@ function CurationRunDialog({ runId, onClose }: { runId: string; onClose: () => v
           )}
           <ul className="flex flex-col gap-2">
             {(rows ?? []).map((r) => {
-              const meta = ACTION_META[r.action] ?? { label: r.action, className: 'border-border' };
+              const actionClass = ACTION_CLASS[r.action] ?? 'border-border';
               return (
                 <li
                   key={r.id}
                   className="rounded-md border border-border bg-card/40 p-2.5 text-[12px] leading-snug"
                 >
                   <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                    <span className={cn('rounded border px-1.5 py-0.5 text-[10px]', meta.className)}>
-                      {meta.label}
+                    <span className={cn('rounded border px-1.5 py-0.5 text-[10px]', actionClass)}>
+                      {actionLabel(r.action)}
                     </span>
                     <span className="text-[10px] text-muted-foreground/70">
-                      scope {r.scope}
+                      {t('memoryPage.scopeOf', { scope: r.scope })}
                       {r.agent ? ` · ${r.agent}` : ''}
                       {r.rule_id ? ` · #${r.rule_id}` : ''}
                       {r.target_rule_id ? ` → #${r.target_rule_id}` : ''}
@@ -135,7 +129,11 @@ function CurationRunDialog({ runId, onClose }: { runId: string; onClose: () => v
                     )}
                   </div>
                   <p className="whitespace-pre-wrap text-foreground/90">
-                    {r.candidate_text ?? <span className="italic text-muted-foreground">{t('memoryPage.noCandidateText')}</span>}
+                    {r.candidate_text ?? (
+                      <span className="italic text-muted-foreground">
+                        {t(missingTextKey(r))}
+                      </span>
+                    )}
                   </p>
                   {r.rationale && (
                     <p className="mt-1 text-[11px] italic text-muted-foreground">
@@ -342,9 +340,9 @@ function CurationRuns({ onOpenRun }: { onOpenRun: (runId: string) => void }) {
                     r.counts[a] ? (
                       <span
                         key={a}
-                        className={cn('rounded border px-1.5 py-0.5', ACTION_META[a]?.className)}
+                        className={cn('rounded border px-1.5 py-0.5', ACTION_CLASS[a])}
                       >
-                        {r.counts[a]} {ACTION_META[a]?.label.replace(/^\S+\s/, '')}
+                        {r.counts[a]} {actionLabel(a).replace(/^\S+\s/, '')}
                       </span>
                     ) : null,
                   )}
@@ -376,7 +374,7 @@ function ProposalRow({ p, onAccept, onReject }: { p: Proposal; onAccept: () => v
   return (
     <li className="rounded-lg border border-border bg-card/30 px-3.5 py-2.5">
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <Badge variant={k.variant} className="h-5 px-1.5 text-[10px]">{k.icon} {k.label}</Badge>
+        <Badge variant={k.variant} className="h-5 px-1.5 text-[10px]">{k.icon} {t(`memoryPage.kind.${p.kind}`)}</Badge>
         <span className="tabular-nums text-muted-foreground">×{p.count}</span>
         {p.slug && <span className="text-muted-foreground/70">{p.slug}</span>}
         {p.agent && <span className="text-muted-foreground/50">{p.agent}</span>}
@@ -537,7 +535,7 @@ function AgentView({ agent }: { agent: string }) {
       {(['pitfall', 'decision', 'preference'] as const).map((k) => byKind[k].length > 0 && (
         <section key={k}>
           <div className="mb-2 flex items-center gap-2">
-            <span className="text-[12px] font-semibold">{KIND[k].icon} {KIND[k].label}s</span>
+            <span className="text-[12px] font-semibold">{KIND[k].icon} {t(`memoryPage.kinds.${k}`)}</span>
             <span className="tabular-nums text-[11px] text-muted-foreground">{byKind[k].length}</span>
           </div>
           <div className="grid gap-2">
@@ -594,12 +592,12 @@ function MarkdownEditor({ title, getUrl, putUrl, placeholder }: {
     timer.current = setTimeout(async () => {
       try {
         const r = await fetch(putUrl, { method: 'PUT', headers: { 'content-type': 'text/plain; charset=utf-8' }, body: content });
-        if (!r.ok) throw new Error('save failed: ' + r.status);
+        if (!r.ok) throw new Error(t('memoryPage.saveError', { title, error: await responseErrorMessage(r) }));
         setOriginal(content); setSaved('saved');
       } catch (e) { setSaved('error'); toast.error(String((e as Error).message || e)); }
     }, 1200);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [content, original, putUrl]);
+  }, [content, original, putUrl, title]);
 
   return (
     <section>

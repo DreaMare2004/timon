@@ -56,6 +56,7 @@ import { readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import type { TimonConfig } from '../config/schema.js';
+import { isValidAgentName } from '../agent-name.js';
 import { PROTECTED_HOME_DIRS } from '../backends/credential-home-dirs.js';
 import { BACKEND_HOME_DIRS } from '../backends/builtin-declarations.js';
 
@@ -132,6 +133,10 @@ export const MISSION_TIMON_ZONES = Object.freeze({
    *  attachments, the code of a plugin's MCP server), never writable — except
    *  the mission's own agent memory. */
   readable: Object.freeze(['agents', 'skills', 'projects', 'uploads', 'plugins']),
+  /** Readable and executable, never writable, and only the one release a
+   *  packaged daemon runs from (`desktop-runtime/releases/<id>`): its Node and
+   *  its scripts start the mission's own Timon MCP servers. */
+  runtime: Object.freeze(['desktop-runtime']),
   /** Never granted, read or write: secrets, the database, the configuration
    *  the daemon executes, sessions and other tenants' state. */
   refused: Object.freeze([
@@ -357,6 +362,14 @@ export type FenceTarget = {
   /** Working directory of the mission: writable wherever it is, unless `workspace` is `ro`. */
   cwd?: string | undefined;
   /**
+   * The working directory the agent's own config file holds, read by the
+   * daemon at launch: never a task's worktree, a provider's choice or a path a
+   * mission hands over. Its one use: an agent whose folder is the Timon home's
+   * `workspace` itself, as the setup of 0.1.8 and earlier made them, keeps
+   * that folder (`sharedWorkspace` of the policy).
+   */
+  agentCwd?: string | undefined;
+  /**
    * `ro` when the level the mission runs at writes nothing (a CLI whose own
    * read-only sandbox the fence replaces): the working directory and its git
    * directories are granted read-only. The CLI's own state (its scratch
@@ -379,12 +392,40 @@ export type FenceTarget = {
   account?: string | undefined;
   /** Provider plugin holding the mission's scratch folder (`provider-runs/<plugin>/<mission>`). */
   providerPlugin?: string | undefined;
+  /**
+   * Profile the mission runs on, when it runs on no account: of the plugin's per-profile
+   * folders (`provider-cache/<plugin>/profiles/<profile>`), the only one the mission reaches.
+   */
+  providerProfile?: string | undefined;
   /** Git directories the worktree commits into (the main repository's `.git`). */
   gitDirs?: readonly string[] | undefined;
   /** Install folders of the plugins whose MCP servers the mission runs: readable and executable. */
   pluginDirs?: readonly string[] | undefined;
+  /**
+   * What the daemon itself runs from: its executable, its orchestrator folder,
+   * the Node it starts MCP servers with. A packaged install on macOS and Linux
+   * runs from a copy under `desktop-runtime/releases/<id>` of the Timon home;
+   * that release, and no other, is readable and executable, never writable.
+   * A path outside the Timon home needs nothing: the system is readable.
+   */
+  runtime?: readonly string[] | undefined;
+  /**
+   * The program the daemon itself installed for the mission's backend, as its
+   * launch provenance records it (`backends/launch-provenance.ts`): an agent of
+   * the ACP registry, under `providers/acp-registry/agents/<id>/<version>`.
+   * That version folder, and no other, is readable and executable, never
+   * writable. A program outside the Timon home needs nothing: the system is readable.
+   */
+  installedProgram?: string | undefined;
   /** Further paths under the Timon home the daemon hands the mission (chat attachments): readable. */
   timonRead?: readonly string[] | undefined;
+  /**
+   * The agent's own extra folders (`extra_dirs` of its config file), set by a
+   * person: `write` grants the folder read-write, `read` read-only, even below
+   * a writable folder. Checked like the configuration: never in the Timon home
+   * nor on one of its ancestors, never on a folder of credentials.
+   */
+  extraDirs?: ReadonlyArray<FenceExtraDir> | undefined;
   /** Top-level entries of the Timon home: refused copies get named. Listed from the folder when absent. */
   timonHomeEntries?: readonly string[] | undefined;
   /**
@@ -396,6 +437,9 @@ export type FenceTarget = {
    */
   realpath?: ((path: string) => string) | undefined;
 };
+
+/** One extra folder of an agent, as the fence reads it. */
+export type FenceExtraDir = { path: string; mode: 'read' | 'write' };
 
 export type FencePolicy = {
   mode: FenceMode;
@@ -412,8 +456,18 @@ export type FencePolicy = {
   /** The refused entries of the Timon home, named, for renderers that can only mask. */
   denyUnderTimonHome: readonly string[];
   unixSockets: 'deny' | 'allow';
-  /** Grants dropped because they would open what a mission never reaches, with the reason. */
-  ignored: ReadonlyArray<{ path: string; reason: string }>;
+  /**
+   * Grants dropped because they would open what a mission never reaches, or lead
+   * nowhere, with the reason. `config` marks a grant the configuration asked for
+   * (an exception, `allow`, `readOnly`): one a person wrote and may fix.
+   */
+  ignored: ReadonlyArray<{ path: string; reason: string; config?: true }>;
+  /**
+   * The Timon home's `workspace` folder when it was granted whole, because it
+   * is the agent's configured folder (`FenceTarget.agentCwd`): the agent then
+   * reaches every other folder of `workspace` too. Absent otherwise.
+   */
+  sharedWorkspace?: string | undefined;
 };
 
 /** Folders every program of the platform writes to (`/dev/null`, a temporary file). */
@@ -436,10 +490,25 @@ export function isFenceSegment(value: string): boolean {
   return FENCE_SEGMENT.test(value);
 }
 
+/**
+ * An agent name the fence may turn into a folder name: a plain segment, or
+ * any name the agent rule accepts (`马斯克`, `_main`, `_eph-…`). Both refuse a
+ * `.` first, so `.agents` stays out of any agent's reach, and a separator.
+ */
+export function isFenceAgent(value: string): boolean {
+  return isFenceSegment(value) || isValidAgentName(value);
+}
+
 /** The mission's own temporary folder, its `TMPDIR` once fenced; the caller checks `missionId` with `isFenceSegment`. */
 export function missionTmpDir(timonHome: string, missionId: string): string {
   return join(timonHome, 'tmp', 'missions', missionId);
 }
+
+/**
+ * Folder of `provider-cache/<plugin>/` holding one folder per profile the plugin launches
+ * (`ctx.provider.scratch.profile`). A mission reaches its own profile's folder only.
+ */
+export const PROVIDER_PROFILES = 'profiles';
 
 /**
  * Folder of `provider-cache/` holding one package cache per agent. Its name
@@ -455,7 +524,7 @@ const AGENT_CACHES = '.agents';
  * cannot plant a package that this agent's MCP servers then run, and the
  * user's own `~/.npm`, which programs outside Timon read, stays out of reach.
  * Under `provider-cache/` because it is a cache: never exported, rebuilt on
- * demand. The caller checks `agent` with `isFenceSegment`.
+ * demand. The caller checks `agent` with `isFenceAgent`.
  */
 export function agentPackageCacheDir(timonHome: string, agent: string): string {
   return join(timonHome, 'provider-cache', AGENT_CACHES, agent);
@@ -471,9 +540,58 @@ export function agentPackageCacheDir(timonHome: string, agent: string): string {
  *   directory, a file or a plugin folder), which a mission may have chosen:
  *   an agent's `cwd` is only checked for existence, and a mission holding
  *   `agents:manage` sets it;
- * - `config`: `host.isolation`, which grants nothing inside the Timon home.
+ * - `config`: `host.isolation`, which grants nothing inside the Timon home;
+ * - `runtime`: the release folder the daemon runs from, read-only, derived
+ *   from the daemon's own executable and code, never from a mission;
+ * - `install`: the version folder of the ACP registry agent the mission runs
+ *   on, read-only, derived from the launch provenance the daemon recorded
+ *   when it installed and verified that agent, never from a mission;
+ * - `agent-workspace`: the mission's working directory when it is the
+ *   `workspace` folder itself AND the agent's configured folder. Checked as a
+ *   `mission` grant, but for the depth of that one folder: agents set up by
+ *   0.1.8 and earlier were given it, and lost their own folder to the fence.
  */
-type GrantSource = 'own' | 'own-memory' | 'mission' | 'config';
+type GrantSource = 'own' | 'own-memory' | 'mission' | 'config' | 'runtime' | 'install' | 'agent-workspace';
+
+/** The Timon home's folder of shared working folders (`WORKSPACE_DIR` of `paths.ts`). */
+const WORKSPACE_ENTRY = 'workspace';
+
+/** Where a packaged install keeps its releases, below the Timon home (`host/packaged-service.ts`). */
+const RUNTIME_RELEASES = Object.freeze(['desktop-runtime', 'releases']);
+
+/**
+ * The release folder `path` sits in, `<timonHome>/desktop-runtime/releases/<id>`,
+ * or null when it sits in none. Pure path arithmetic on both arguments as given.
+ */
+export function runtimeReleaseOf(timonHome: string, path: string): string | null {
+  const releases = join(timonHome, ...RUNTIME_RELEASES);
+  if (!contains(releases, path) || path === releases) return null;
+  const id = relative(releases, path).split(sep)[0] ?? '';
+  return FENCE_SEGMENT.test(id) ? join(releases, id) : null;
+}
+
+/** Where the ACP registry provider extracts its agents, below the Timon home (`providers/acp-registry/store.ts`). */
+const ACP_REGISTRY_AGENTS = Object.freeze(['providers', 'acp-registry', 'agents']);
+/** An agent id and a version of the registry store (`InstalledAgentSchema`), a leading `.` refused. */
+const ACP_AGENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ACP_AGENT_VERSION = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
+
+/** `segments`, relative to the Timon home, name exactly one version folder of one registry agent. */
+function isAcpAgentInstall(segments: readonly string[]): boolean {
+  return segments.length === ACP_REGISTRY_AGENTS.length + 2
+    && ACP_REGISTRY_AGENTS.every((name, i) => segments[i] === name)
+    && ACP_AGENT_ID.test(segments[3] ?? '') && ACP_AGENT_VERSION.test(segments[4] ?? '');
+}
+
+/**
+ * The version folder `path` sits in, `<timonHome>/providers/acp-registry/agents/<id>/<version>`,
+ * or null when it sits in none. Pure path arithmetic on both arguments as given.
+ */
+export function acpAgentInstallOf(timonHome: string, path: string): string | null {
+  if (!contains(timonHome, path)) return null;
+  const segments = relative(timonHome, path).split(sep).slice(0, ACP_REGISTRY_AGENTS.length + 2);
+  return isAcpAgentInstall(segments) ? join(timonHome, ...segments) : null;
+}
 
 /**
  * Zones of the Timon home where a handed-over path never lands, by their
@@ -486,7 +604,7 @@ type GrantSource = 'own' | 'own-memory' | 'mission' | 'config';
 const OWNER_ZONES: readonly (readonly string[])[] = Object.freeze([
   ['backend-accounts'], // backend-accounts/<account>: a sign-in, credentials included
   ['provider-runs'], // provider-runs/<plugin>/<mission>: a mission's provider home
-  ['provider-cache'], // provider-cache/<plugin>: shared by every mission of that provider; .agents/<agent>: one agent's package cache
+  ['provider-cache'], // provider-cache/<plugin>: shared by every mission of that provider, but its profiles/<profile>; .agents/<agent>: one agent's package cache
   ['codex-runs'], // codex-runs/<mission>: CODEX_HOME of one mission
   ['grok-runs'], // grok-runs/<mission>: GROK_HOME of one mission
   ['tmp', 'missions'], // tmp/missions/<mission>: TMPDIR of one mission
@@ -518,19 +636,30 @@ function timonGrantProblem(timonHome: string, path: string, access: 'ro' | 'rw',
   const segments = relative(timonHome, path).split(sep);
   const first = segments[0] ?? '';
   if (isRefusedTimonEntry(first)) return `"${first}" holds private state a mission never reaches`;
+  if (source === 'runtime') {
+    const release = MISSION_TIMON_ZONES.runtime.includes(first) && segments[1] === RUNTIME_RELEASES[1]
+      && segments.length === 3 && FENCE_SEGMENT.test(segments[2] ?? '');
+    if (!release) return 'only one release folder of the desktop runtime is opened, to run the daemon\'s own code';
+    return access === 'ro' ? null : 'the release the daemon runs from is never writable';
+  }
+  if (source === 'install') {
+    if (!isAcpAgentInstall(segments)) return 'only the version folder of the ACP registry agent the mission runs on is opened';
+    return access === 'ro' ? null : 'the program the daemon installed is never writable';
+  }
   const writable = MISSION_TIMON_ZONES.writable.includes(first);
   if (access === 'rw' && !writable && source !== 'own-memory') return `"${first}" is never writable from a mission`;
   if (!writable && !MISSION_TIMON_ZONES.readable.includes(first)) return `"${first}" is not one of the mission zones`;
-  if (source !== 'mission') return null;
+  if (source !== 'mission' && source !== 'agent-workspace') return null;
   const owner = OWNER_ZONES.find((zone) => zone.every((name, i) => segments[i] === name));
   if (owner) return `"${owner.join('/')}" holds other accounts' or missions' folders; the fence grants the mission's own one`;
+  if (source === 'agent-workspace' && segments.length === 1 && first === WORKSPACE_ENTRY) return null;
   const depth = HANDED_DEPTH[first] ?? Number.POSITIVE_INFINITY;
   if (segments.length - 1 < depth) return `"${segments.join('/')}" lists other missions' folders; only a folder ${depth} level(s) inside "${first}" is handed over`;
   return null;
 }
 
 /** The global fence values, relaxed by the project's then the agent's exception. */
-function fenceExceptions(iso: TimonConfig['host']['isolation'], target: FenceTarget): {
+function fenceExceptions(iso: TimonConfig['host']['isolation'], target: Pick<FenceTarget, 'agent' | 'project'>): {
   unixSockets: 'deny' | 'allow';
   writable: readonly string[];
 } {
@@ -594,7 +723,7 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     : (path: string) => path;
   const foldedHome = fold(timonHome);
   const exceptions = fenceExceptions(iso, target);
-  const ignored: Array<{ path: string; reason: string }> = [];
+  const ignored: Array<{ path: string; reason: string; config?: true }> = [];
   const ro = new Set<string>([parse(home).root]);
   const rw = new Set<string>(SYSTEM_WRITABLE[platform] ?? []);
   const exec = new Set<string>([parse(home).root]);
@@ -612,21 +741,22 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     handed?: (folded: string) => string | null,
   ): string | null => {
     const resolved = resolveLinks(path);
+    const fromConfig = source === 'config' ? { config: true as const } : {};
     if (resolved === null) {
-      ignored.push({ path, reason: 'the path does not resolve to an existing file or folder' });
+      ignored.push({ path, reason: 'the path does not resolve to an existing file or folder', ...fromConfig });
       return null;
     }
     const folded = fold(resolved);
     // A folder the fence builds from the mission's identity is granted under
     // that name only: a link in it pointing elsewhere in the Timon home would
     // reopen what the identity checks closed.
-    const redirected = (source === 'own' || source === 'own-memory')
+    const redirected = (source === 'own' || source === 'own-memory' || source === 'runtime' || source === 'install')
       && contains(foldedHome, folded) && folded !== fold(path);
     const problem = redirected
       ? 'a link leads it elsewhere in the Timon home'
       : (handed?.(folded) ?? timonGrantProblem(foldedHome, folded, access, source));
     if (problem) {
-      ignored.push({ path, reason: resolved === path ? problem : `${problem} (resolves to ${resolved})` });
+      ignored.push({ path, reason: resolved === path ? problem : `${problem} (resolves to ${resolved})`, ...fromConfig });
       return null;
     }
     (access === 'rw' ? rw : ro).add(resolved);
@@ -643,18 +773,33 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
   const workspace = target.workspace === 'ro' ? 'ro' : 'rw';
   // A read-only level still runs the project's commands, as the CLI's own
   // read-only sandbox did: the workspace stays executable, every write refused.
-  const workspaceGrant = (path: string): void => {
-    const granted = grant(resolve(path), workspace, 'mission');
+  const workspaceGrant = (path: string, source: GrantSource = 'mission'): string | null => {
+    const granted = grant(resolve(path), workspace, source);
     if (granted && workspace === 'ro') exec.add(granted);
+    return granted;
   };
-  if (target.cwd) workspaceGrant(target.cwd);
+  // The `workspace` folder whole, only when the working directory AND the
+  // agent's configured folder both resolve to it: a task's worktree, a
+  // provider's own folder or any other handed path keeps the depth rule.
+  const sharedRoot = fold(join(timonHome, WORKSPACE_ENTRY));
+  const isSharedRoot = (path: string | undefined): boolean => {
+    if (!path) return false;
+    const resolved = resolveLinks(resolve(path));
+    return resolved !== null && fold(resolved) === sharedRoot;
+  };
+  const shared = isSharedRoot(target.cwd) && isSharedRoot(target.agentCwd);
+  const sharedWorkspace = target.cwd ? workspaceGrant(target.cwd, shared ? 'agent-workspace' : 'mission') : null;
   for (const dir of target.gitDirs ?? []) workspaceGrant(dir);
 
   const missionId = segment('mission id', target.missionId);
-  const agent = segment('agent name', target.agent);
+  const agent = target.agent !== undefined && target.agent !== '' && isFenceAgent(target.agent)
+    ? target.agent
+    : segment('agent name', target.agent);
   const project = segment('project slug', target.project);
   const account = segment('account id', target.account);
   const plugin = segment('provider plugin id', target.providerPlugin);
+  // An account's mission keeps its CLI's state in the account's folder, never in a profile's.
+  const profile = plugin && !account ? segment('provider profile id', target.providerProfile) : null;
 
   if (missionId) {
     // `tmp/missions/<id>` becomes the mission's TMPDIR: a `mktemp` must not
@@ -664,7 +809,13 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     grant(inTimon('grok-runs', missionId), 'rw', 'own');
     if (plugin) grant(inTimon('provider-runs', plugin, missionId), 'rw', 'own');
   }
+  // The plugin's cache is shared by its missions, but for the folder each profile keeps its
+  // CLI's sessions and settings in: a mission of one profile must neither read another's
+  // transcripts nor plant a hook its CLI would run. Refused whole, even before it exists
+  // (Landlock grants a folder's future entries), then the mission's own one is reopened.
+  const profiles = plugin ? inTimon('provider-cache', plugin, PROVIDER_PROFILES) : null;
   if (plugin) grant(inTimon('provider-cache', plugin), 'rw', 'own');
+  if (plugin && profile) grant(inTimon('provider-cache', plugin, PROVIDER_PROFILES, profile), 'rw', 'own');
   if (account) grant(inTimon('backend-accounts', account), 'rw', 'own');
   if (agent) {
     // Writable and executable: `npx` runs the package it installed there.
@@ -697,6 +848,33 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     const granted = grant(resolve(dir), 'ro', 'mission', pluginFolder);
     if (granted) exec.add(granted);
   }
+  // A packaged daemon runs from a release copied into the Timon home, and the
+  // mission's Timon MCP servers start with that release's Node and scripts:
+  // without it, every one of them fails to start (EACCES, EPERM). Only the
+  // release a path of the daemon resolves into is opened; the other releases,
+  // and `desktop-runtime` itself, stay refused with the rest of the home.
+  for (const raw of target.runtime ?? []) {
+    const resolved = resolveLinks(resolve(raw));
+    const release = resolved === null ? null : runtimeReleaseOf(timonHome, resolved);
+    if (release === null || ro.has(release)) continue;
+    const granted = grant(release, 'ro', 'runtime');
+    if (granted) exec.add(granted);
+  }
+  // An agent of the ACP registry runs from the folder the daemon extracted it
+  // to, under `providers/`, which no zone opens: without it, the launch is
+  // refused before the program starts. Only the version folder of the agent
+  // the mission runs on is opened; the other agents and versions, the
+  // registry's state, its downloads and the rest of `providers/` stay refused.
+  if (target.installedProgram) {
+    const resolved = resolveLinks(resolve(target.installedProgram));
+    const install = resolved === null ? null : acpAgentInstallOf(timonHome, resolved);
+    if (install !== null) {
+      const granted = grant(install, 'ro', 'install');
+      if (granted) exec.add(granted);
+    } else if (resolved !== null && contains(foldedHome, fold(resolved))) {
+      ignored.push({ path: target.installedProgram, reason: 'only the version folder of an ACP registry agent is opened to run an installed program' });
+    }
+  }
 
   // The backend's own state. With an account, the CLI is pointed at the
   // account's folder: the host's own sign-in stays read-only, so a mission
@@ -712,7 +890,28 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
   const ownDirs = [...ownBuiltIn.map((d) => expand(`~/${d}`, home)), ...ownDeclared];
   if (!account) for (const path of ownDirs) grant(path, 'rw', 'own');
 
+  const candidates = [
+    ...DEFAULT_DENY_HOME_DIRS.map((d) => expand(`~/${d}`, home)),
+    ...Object.values(declared).flat().map((d) => expand(`~/${d}`, home)),
+    ...iso.deny.map((p) => expand(p, home)),
+  ];
+
   for (const path of exceptions.writable) grant(expand(path, home), 'rw', 'config');
+  // An agent's extra folders: a grant on a refused folder would reopen it (the
+  // same-path rule below), so they never land on one, nor on the Timon home's
+  // ancestors, whatever the agent's config file says.
+  for (const dir of target.extraDirs ?? []) {
+    const lexical = resolve(dir.path);
+    const resolved = resolveLinks(lexical);
+    const problem = resolved === null
+      ? null
+      : extraDirRefusal([lexical, resolved].map(fold), foldedHome, fold(home), candidates.map(fold));
+    if (problem) {
+      ignored.push({ path: dir.path, reason: problem });
+      continue;
+    }
+    grant(lexical, dir.mode === 'write' ? 'rw' : 'ro', 'config');
+  }
   const allowed = iso.allow
     .map((p) => grant(expand(p, home), 'ro', 'config'))
     .filter((path): path is string => path !== null);
@@ -722,11 +921,6 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
   for (const path of ro) rw.delete(path);
 
   const deny = new Set<string>();
-  const candidates = [
-    ...DEFAULT_DENY_HOME_DIRS.map((d) => expand(`~/${d}`, home)),
-    ...Object.values(declared).flat().map((d) => expand(`~/${d}`, home)),
-    ...iso.deny.map((p) => expand(p, home)),
-  ];
   for (const path of candidates) {
     if (ownDirs.includes(path)) continue;
     if (allowed.some((a) => contains(a, path))) continue;
@@ -737,6 +931,7 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
   }
   deny.add(timonHome);
   deny.add(lexicalHome);
+  if (profiles) deny.add(profiles);
 
   for (const path of rw) exec.add(path);
 
@@ -750,7 +945,70 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     denyUnderTimonHome: timonRefusedPaths(timonHome, target.timonHomeEntries ?? listTimonHome(timonHome)),
     unixSockets: exceptions.unixSockets,
     ignored,
+    ...(shared && sharedWorkspace ? { sharedWorkspace } : {}),
   };
+}
+
+/**
+ * Why an extra folder may not be granted, from paths already resolved and
+ * folded: the Timon home, an ancestor of it, a whole home or disk, a folder
+ * of credentials. `null` when it may stand.
+ */
+function extraDirRefusal(paths: readonly string[], timonHome: string, home: string, refused: readonly string[]): string | null {
+  for (const path of paths) {
+    if (path === parse(path).root) return 'the root of a disk is too wide: choose a folder inside it';
+    if (path === home) return 'the whole home folder is too wide: choose a folder inside it';
+    if (contains(timonHome, path)) return 'it lies in the Timon home, which a mission never reaches';
+    if (contains(path, timonHome)) return `it holds the Timon home (${timonHome}), which a mission never reaches`;
+    const hit = refused.find((r) => contains(r, path));
+    if (hit) return `it lies in ${hit}, which holds credentials a mission never reaches`;
+  }
+  return null;
+}
+
+/**
+ * Why `path` may not become one of an agent's extra folders, or `null`. The
+ * check a write of `extra_dirs` runs before anything is stored, whatever the
+ * fence mode: a folder granted while the fence is off must not open the
+ * Timon home or a folder of credentials the day it is turned on. The verdict
+ * is `fenceAccess` on the fence a mission of no particular backend gets, so
+ * every backend's credential folder counts as refused.
+ */
+export function extraDirFenceProblem(
+  config: TimonConfig,
+  path: string,
+  options: Pick<FenceTarget, 'timonHome' | 'home' | 'platform' | 'realpath' | 'timonHomeEntries'>,
+): string | null {
+  if (!isAbsolute(path)) return 'the path must be absolute';
+  const platform = options.platform ?? process.platform;
+  const realpath = options.realpath ?? ((p: string) => realpathSync.native(p));
+  const lexical = resolve(path);
+  let resolved: string;
+  try {
+    resolved = realpath(lexical);
+  } catch {
+    return 'the folder does not exist';
+  }
+  const fold = platform === 'darwin' || platform === 'win32' ? (p: string) => p.toLowerCase() : (p: string) => p;
+  const home = resolve(options.home ?? homedir());
+  let timonHome = resolve(options.timonHome);
+  try { timonHome = realpath(timonHome); } catch { /* a Timon home not created yet is refused by its name */ }
+  const iso = config.host.isolation;
+  const candidates = [
+    ...DEFAULT_DENY_HOME_DIRS.map((d) => expand(`~/${d}`, home)),
+    ...Object.values(declaredDirsSource()).flat().map((d) => expand(`~/${d}`, home)),
+    ...iso.deny.map((p) => expand(p, home)),
+  ];
+  const wide = extraDirRefusal([lexical, resolved].map(fold), fold(timonHome), fold(home), candidates.map(fold));
+  if (wide) return wide;
+  const policy = resolveFence(
+    { ...config, host: { ...config.host, isolation: { ...iso, filesystem: 'auto' } } },
+    { timonHome: options.timonHome, home, platform, realpath, timonHomeEntries: options.timonHomeEntries },
+  );
+  for (const candidate of [lexical, resolved]) {
+    if (!fenceAccess(policy, candidate).read) return 'the mission fence keeps this folder out of every mission\'s reach';
+  }
+  return null;
 }
 
 /**
@@ -778,4 +1036,40 @@ export function fenceAccess(policy: FencePolicy, path: string): { read: boolean;
   const level = deepest<'none' | 'ro' | 'rw'>([[refused, 'none'], [policy.ro, 'ro'], [policy.rw, 'rw']], 'none');
   const executable = deepest<boolean>([[refused, false], [policy.exec, true]], false);
   return { read: level !== 'none', write: level === 'rw', exec: level !== 'none' && executable };
+}
+
+/**
+ * Whether a fenced mission may still write the OS credential store where a CLI
+ * keeps a subscription account's sign-in: on macOS the login keychain, a file
+ * the CLI's process rewrites itself, so a `writable` grant that reaches its
+ * folder lets the mission renew the entry in place. Such a mission writes the
+ * entry like an unfenced one (`mission-fence-state.ts`). No other platform keeps
+ * an account's sign-in there.
+ */
+export function fenceWritesCredentialStore(policy: FencePolicy, platform: NodeJS.Platform = process.platform, home: string = homedir()): boolean {
+  const folder = credentialStoreFolder(platform, home);
+  return folder !== null && [folder, join(folder, 'login.keychain-db')].some((path) => fenceAccess(policy, path).write);
+}
+
+/**
+ * The same question asked of the configuration, before the launch is built: whether a
+ * `writable` path (global, the project's exception, the agent's) reaches the login
+ * keychain's folder. `resolveFence` keeps such a grant when the path exists, so the
+ * two agree; a listed path that does not exist only makes this side the cautious one.
+ */
+export function fenceConfigWritesCredentialStore(
+  config: TimonConfig,
+  target: Pick<FenceTarget, 'agent' | 'project'>,
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+): boolean {
+  const folder = credentialStoreFolder(platform, home);
+  if (folder === null) return false;
+  return fenceExceptions(config.host.isolation, target).writable
+    .map((path) => expand(path, resolve(home)))
+    .some((path) => contains(path, folder) || contains(folder, path));
+}
+
+function credentialStoreFolder(platform: NodeJS.Platform, home: string): string | null {
+  return platform === 'darwin' ? join(resolve(home), 'Library', 'Keychains') : null;
 }

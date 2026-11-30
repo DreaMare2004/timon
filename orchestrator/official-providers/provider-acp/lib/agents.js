@@ -26,6 +26,9 @@ const OPENCODE = manifestBackend('opencode');
 const HERMES = manifestBackend('hermes');
 const ANTIGRAVITY = manifestBackend('antigravity');
 
+/** Said after Hermes' sign-in command: `hermes-acp` is not a way to sign in. */
+const HERMES_ACP_NOTE = 'do not start `hermes-acp` yourself: Timon starts it, and run by hand it opens nothing and only waits';
+
 /**
  * The sign-in Timon runs Antigravity on: a personal Google account (`oauth-personal`, the Free, Pro
  * and Ultra plans). The other methods `agy` announces are billed by the token (`gemini-api-key`,
@@ -188,13 +191,18 @@ export const ACP_AGENTS = Object.freeze([
     args: [],
     permissionsByAgent: false,
     modelProbe: 'session-new',
+    // `hermes-acp` is the stdio server Timon starts: run by hand it opens nothing and waits, which a
+    // tester took for a sign-in stuck on a browser (TIM-0153). The sentence names the command that does sign in.
     signIn: {
       byMethod: {
-        nous: 'sign in to Nous with `hermes --setup` in a terminal on this machine, then retry',
-        'hermes-setup': 'run `hermes --setup` in a terminal on this machine, then retry',
+        nous: `sign in to Nous with \`hermes portal\` in a terminal on this machine, then retry the mission (${HERMES_ACP_NOTE})`,
+        'hermes-setup': `run \`hermes setup\` in a terminal on this machine, then retry the mission (${HERMES_ACP_NOTE})`,
       },
-      fallback: 'run `hermes --setup` in a terminal on this machine, then retry',
+      fallback: `run \`hermes setup\` in a terminal on this machine, then retry the mission (${HERMES_ACP_NOTE})`,
     },
+    // `hermes-acp` announces no `mcpCapabilities`, yet takes an `McpServerHttp` and connects with its headers
+    // (hermes-agent 0.22.5, verified against a loopback HTTP server): it gets the user's remote servers.
+    mcpHttp: 'always',
     binary: HERMES.binary,
     declares: { credentialDirs: HERMES.credentialDirs },
   },
@@ -216,6 +224,8 @@ export const ACP_AGENTS = Object.freeze([
       byMethod: { [ANTIGRAVITY_AUTH_METHOD]: ANTIGRAVITY_SIGN_IN },
       fallback: ANTIGRAVITY_SIGN_IN,
     },
+    // Like Hermes, `agy` announces no `mcpCapabilities` yet takes an `McpServerHttp` with its headers.
+    mcpHttp: 'always',
     binary: ANTIGRAVITY.binary,
     declares: { credentialDirs: ANTIGRAVITY.credentialDirs },
   },

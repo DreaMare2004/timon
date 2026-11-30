@@ -26,6 +26,7 @@ import { listAgents, loadConfig } from './agent.js';
 import { taskProjectSlug } from './task-project.js';
 import { agentDir } from './paths.js';
 import { apiBaseUrl } from './api-url.js';
+import { pendingLanding } from './chain-landing.js';
 
 /** The name the librarian used to be REQUIRED to carry. Kept as a last
  *  resort for installs whose librarian predates roles. */
@@ -139,6 +140,12 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
   // hand-launched research (neither link) keeps its doc.
   if (task.type === 'research' && (task.todo_id != null || task.trigger_id != null)) return;
 
+  // A chore opened by a routine is the same job replayed on every tick (a
+  // nightly backup, a cleanup): there is nothing new to record, and the
+  // librarian closed every such doc empty, one wasted mission per run and a
+  // stray return to the pilot. A code or research routine keeps its doc.
+  if (task.type === 'chore' && task.routine_id != null) return;
+
   // "Code only" pipelines: day mode explicitly chosen by the user to
   // go fast, the doc does not have to slot in.
   if (isCodeOnlyPipeline(task.pipeline)) return;
@@ -146,6 +153,15 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
   // Only create a doc if the task is terminal: no non-doc task depends on it.
   // Covers every pipeline: code→review→merge, code→review (without git), code only, chore, research.
   if (hasDownstreamNonDocTask(task.id)) return;
+
+  // Integrated into an integration branch is not landed: a pull request can
+  // still be refused, and a refused one is not documented. The landing replay
+  // (`integration-landing.ts`) calls this again once the branch is merged.
+  const waits = pendingLanding(task);
+  if (waits) {
+    console.log(`[doc-task] skip ${task.id}: integrated into ${waits}, documented when it lands`);
+    return;
+  }
 
   // Idempotency: skip if a doc task already exists for this task.
   if (hasDocTask(task.id)) {
@@ -176,6 +192,8 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
     extraSkills: ['timon-task'],
     project: task.project,
     baseBranch: task.base_branch,
+    integrationMode: task.integration_mode ?? null,
+    baseRef: task.base_ref ?? null,
     // The doc belongs to the same work as the task it documents: without this
     // attachment, it escapes the series' fallback plan and its return
     // has no pilot to come back to.

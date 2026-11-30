@@ -22,6 +22,10 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['agent_doc_get', { name: 'a.b', file: 'SOUL.md' }, 'GET /api/agents/a.b/docs/SOUL.md?format=json'],
   ['agent_doc_put', { name: 'a.b', file: 'SOUL.md', content: '# me' }, 'PUT /api/agents/a.b/docs/SOUL.md', { content: '# me' }],
   ['agent_doc_rm', { name: 'a.b', file: 'SOUL.md' }, 'DELETE /api/agents/a.b/docs/SOUL.md'],
+  ['agent_extra_dirs', { name: 'a.b' }, 'GET /api/agents/a.b/extra-dirs'],
+  ['agent_extra_dirs', { name: 'a.b', action: 'add', path: '/srv/notes' }, 'POST /api/agents/a.b/extra-dirs', { path: '/srv/notes', mode: 'read' }],
+  ['agent_extra_dirs', { name: 'a.b', action: 'add', path: '/srv/notes', mode: 'write', restart: true }, 'POST /api/agents/a.b/extra-dirs', { path: '/srv/notes', mode: 'write', restart: true }],
+  ['agent_extra_dirs', { name: 'a.b', action: 'remove', path: '/srv/notes' }, 'DELETE /api/agents/a.b/extra-dirs', { path: '/srv/notes' }],
   ['backends_list', {}, 'GET /api/backends/catalog'],
   ['skill_list', {}, 'GET /api/skills'],
   ['skill_get', { id: 'x' }, 'GET /api/skills/x'],
@@ -54,6 +58,8 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['mission_reindex', {}, 'POST /api/missions/search/reindex'],
   ['trace_backfill', { days: 2 }, 'POST /api/trace/backfill', { days: 2 }],
   ['kanban_get', { id: 't' }, 'GET /api/tasks/t'],
+  ['kanban_attach_series', { id: 't' }, 'POST /api/tasks/t/attach-series', { series: 'current' }],
+  ['kanban_attach_series', { id: 't', series_id: 's1' }, 'POST /api/tasks/t/attach-series', { series: 's1' }],
   ['series_fallback_clear', { scope: 'code' }, 'DELETE /api/series/current/fallbacks/code'],
   ['series_role_clear', { scope: 'review', series_id: 's1' }, 'DELETE /api/series/s1/roles/review'],
   // A group rule is cleared by name, as a query (a label, never a path segment).
@@ -75,16 +81,16 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['project_list', {}, 'GET /api/projects'],
   ['project_roles', { slug: 'p' }, 'GET /api/projects/p/roles'],
   ['project_set_role', { slug: 'p', role: 'code', agent: 'a', model: 'm' }, 'PATCH /api/projects/p/roles/code', { agent: 'a', model: 'm' }],
+  ['project_integration_get', { slug: 'p' }, 'GET /api/projects/p/integration'],
+  ['project_integration_get', { slug: 'p', check: true }, 'POST /api/projects/p/integration/check'],
+  ['project_integration_set', { slug: 'p', mode: 'pr', account: 'bot', gh_config_dir: null }, 'PUT /api/projects/p/integration', { mode: 'pr', account: 'bot', gh_config_dir: null }],
+  ['project_integration_set', { slug: 'p', reset: true }, 'DELETE /api/projects/p/integration'],
   ['memory_rule_rm', { id: 4 }, 'DELETE /api/memory/rules/4'],
   ['memory_search', { query: 'a b' }, 'GET /api/memory/search?q=a%20b'],
   ['memory_overview', {}, 'GET /api/memory/overview'],
   ['memory_show', { scope: 'project', id: 'p' }, 'GET /api/projects/p/memory'],
   ['notify', { type: 'report', title: 'done' }, 'POST /api/notifications', { type: 'report', urgent: 0, title: 'done' }],
   ['agent_reply', { message_id: 'm9', payload: 'ok' }, 'POST /api/messages', { to_agent: 'sender', kind: 'response', in_reply_to: 'm9' }],
-  ['browser_status', { slug: 'p' }, 'GET /api/browser/p/status'],
-  ['browser_start', { slug: 'p' }, 'POST /api/browser/p/start'],
-  ['browser_stop', { slug: 'p' }, 'POST /api/browser/p/stop'],
-  ['browser_list', {}, 'GET /api/browser'],
   ['browser_recording_get', { id: 'br-1' }, 'GET /api/native-browser/recordings/br-1'],
   ['browser_annotations_get', {}, 'GET /api/native-browser/annotations'],
   ['browser_annotations_get', { batch: 'bab-1', status: 'resolved' }, 'GET /api/native-browser/annotations?batch=bab-1&status=resolved'],
@@ -117,21 +123,26 @@ test('setup: the main agent\'s tools and `timon setup` take the same routes, and
       { method: 'tools/call', params: { name: 'setup_set_soul', arguments: { soul: 'Direct.', objective: 'Keep me organised.' } } },
       { method: 'tools/call', params: { name: 'setup_request_avatar', arguments: {} } },
       { method: 'tools/call', params: { name: 'setup_recruit_team', arguments: { coder: 'Ada', reviewer: 'Linus' } } },
+      { method: 'tools/call', params: { name: 'setup_create_tim', arguments: { name: 'Iris', role: 'research', job: 'Sorts my emails.' } } },
       { method: 'tools/call', params: { name: 'setup_finish', arguments: { tour: false } } },
     ], true);
     assert.deepEqual(seen.find((x) => x.url === '/api/setup/agent/soul')?.body, { soul: 'Direct.', objective: 'Keep me organised.' });
     assert.deepEqual(seen.find((x) => x.url === '/api/setup/agent/team')?.body, { coder: 'Ada', reviewer: 'Linus' });
+    assert.deepEqual(seen.find((x) => x.url === '/api/setup/agent/tim')?.body, { name: 'Iris', role: 'research', job: 'Sorts my emails.' });
     assert.deepEqual(seen.find((x) => x.url === '/api/setup/agent/finish')?.body, { tour: false });
     assert.ok(seen.some((x) => x.method === 'POST' && x.url === '/api/setup/agent/avatar-request'));
     assert.ok(seen.some((x) => x.method === 'POST' && x.url === '/api/setup/agent/finish'));
     seen.length = 0;
     assert.equal((await cli(base, ['setup', 'avatar'])).code, 0);
     assert.equal((await cli(base, ['setup', 'team', '--coder', 'Ada', '--reviewer', 'Linus'])).code, 0);
+    assert.equal((await cli(base, ['setup', 'tim', '--name', 'Iris', '--role', 'research', '--job', 'Sorts my emails.'])).code, 0);
     assert.equal((await cli(base, ['setup', 'finish', '--no-tour'])).code, 0);
     assert.ok(seen.some((x) => x.url === '/api/setup/agent/avatar-request'));
+    assert.deepEqual(seen.find((x) => x.url === '/api/setup/agent/tim')?.body, { name: 'Iris', role: 'research', job: 'Sorts my emails.' });
     assert.deepEqual(seen.find((x) => x.url === '/api/setup/agent/team')?.body, { coder: 'Ada', reviewer: 'Linus' });
     assert.deepEqual(seen.find((x) => x.url === '/api/setup/agent/finish')?.body, { tour: false });
     assert.equal((await cli(base, ['setup', 'team', '--coder', 'Ada'])).code, 64);
+    assert.equal((await cli(base, ['setup', 'tim', '--name', 'Iris'])).code, 64);
     assert.equal((await cli(base, ['setup', 'nope'])).code, 64);
   });
 });
@@ -233,6 +244,132 @@ test('nav, onboarding profile, demo project: the MCP tools and the CLI take the 
     seen.length = 0;
     assert.equal((await cli(base, ['project', 'demo'])).code, 0);
     assert.ok(seen.some((x) => x.method === 'POST' && x.url === '/api/projects/demo'));
+  });
+});
+
+test('project get/set-integration: the CLI takes the routes of the MCP tools, with the same body', async () => {
+  await withDaemon(async (base, seen) => {
+    const path = '/api/projects/acme/integration';
+    await session(base, [{ method: 'tools/call', params: { name: 'project_integration_set', arguments: { slug: 'acme', mode: 'pr', account: 'bot', gh_config_dir: null, branch_prefix: 'sec/', remote_url: 'git@github.com:acme/app.git' } } }], true);
+    const viaMcp = seen.find((x) => x.method === 'PUT' && x.url === path);
+    seen.length = 0;
+    assert.equal((await cli(base, ['project', 'set-integration', 'acme', '--mode', 'pr', '--account', 'bot', '--gh-config-dir', '', '--branch-prefix', 'sec/', '--remote-url', 'git@github.com:acme/app.git'])).code, 0);
+    assert.deepEqual(seen.find((x) => x.method === 'PUT' && x.url === path)?.body, viaMcp?.body);
+    assert.deepEqual(viaMcp?.body, { mode: 'pr', account: 'bot', gh_config_dir: null, branch_prefix: 'sec/', remote_url: 'git@github.com:acme/app.git' });
+    seen.length = 0;
+    assert.equal((await cli(base, ['project', 'set-integration', 'acme', '--reset'])).code, 0);
+    assert.ok(seen.some((x) => x.method === 'DELETE' && x.url === path));
+    seen.length = 0;
+    assert.equal((await cli(base, ['project', 'get-integration', 'acme', '--check'])).code, 0);
+    assert.ok(seen.some((x) => x.method === 'GET' && x.url === path));
+    assert.ok(seen.some((x) => x.method === 'POST' && x.url === `${path}/check`));
+    seen.length = 0;
+    // No field, a field with --reset, or no slug: a usage error, never a request.
+    assert.equal((await cli(base, ['project', 'set-integration', 'acme'])).code, 64);
+    assert.equal((await cli(base, ['project', 'set-integration', 'acme', '--reset', '--mode', 'pr'])).code, 64);
+    assert.equal((await cli(base, ['project', 'get-integration'])).code, 64);
+    assert.equal(seen.length, 0);
+  });
+});
+
+test('pr open: the CLI takes the routes of the MCP tool, with the same body, a file body included', async () => {
+  await withDaemon(async (base, seen) => {
+    const body = 'Adds x.\n\nWhy: y needed it.\n';
+    await session(base, [{ method: 'tools/call', params: { name: 'pr_open', arguments: { id: 't1', title: 'Add x', body } } }], true);
+    const viaMcp = seen.filter((x) => x.method === 'POST' && x.url.endsWith('/pull-request'));
+    assert.ok(viaMcp.length >= 1);
+    assert.equal(viaMcp[0]?.url, '/api/tasks/t1/pull-request');
+    assert.deepEqual(viaMcp[0]?.body, { title: 'Add x', body });
+    seen.length = 0;
+    const file = join(mkdtempSync(join(tmpdir(), 'timon-pr-body-')), 'body.md');
+    writeFileSync(file, body);
+    await cli(base, ['pr', 'open', 't1', '--title', 'Add x', '--body-file', file]);
+    const viaCli = seen.filter((x) => x.method === 'POST' && x.url.endsWith('/pull-request'));
+    assert.deepEqual(viaCli.map((x) => x.url), viaMcp.map((x) => x.url));
+    assert.deepEqual(viaCli[0]?.body, viaMcp[0]?.body);
+    seen.length = 0;
+    // No title, two bodies, or no id: a usage error, never a request.
+    assert.equal((await cli(base, ['pr', 'open', 't1'])).code, 64);
+    assert.equal((await cli(base, ['pr', 'open', 't1', '--title', 'x', '--body', 'a', '--body-file', file])).code, 64);
+    assert.equal((await cli(base, ['pr', 'open', '--title', 'x'])).code, 64);
+    assert.equal(seen.length, 0);
+  });
+});
+
+test('pr open: the series is asked only when no task has the id, never after another refusal', async () => {
+  const urls = (seen: Seen[]) => seen.filter((x) => x.url.endsWith('/pull-request')).map((x) => x.url);
+  const notFound = { status: 404, body: { error: 'no task has this id', code: 'pr_target_not_found' } };
+  await withDaemon(async (base, seen) => {
+    await session(base, [{ method: 'tools/call', params: { name: 'pr_open', arguments: { id: 's1', title: 'x' } } }], true);
+    assert.deepEqual(urls(seen), ['/api/tasks/s1/pull-request', '/api/series/s1/pull-request']);
+    seen.length = 0;
+    assert.equal((await cli(base, ['pr', 'open', 's1', '--title', 'x'])).code, 2);
+    assert.deepEqual(urls(seen), ['/api/tasks/s1/pull-request', '/api/series/s1/pull-request']);
+  }, notFound);
+  const refused = { status: 409, body: { error: 'account: gh signs in as someone', code: 'pr_precheck_failed' } };
+  await withDaemon(async (base, seen) => {
+    await session(base, [{ method: 'tools/call', params: { name: 'pr_open', arguments: { id: 't1', title: 'x' } } }], true);
+    assert.deepEqual(urls(seen), ['/api/tasks/t1/pull-request']);
+    seen.length = 0;
+    const out = await cli(base, ['pr', 'open', 't1', '--title', 'x']);
+    assert.equal(out.code, 2);
+    assert.deepEqual(urls(seen), ['/api/tasks/t1/pull-request']);
+  }, refused);
+});
+
+test('pr land: the CLI takes the route of the MCP tool, with the same body', async () => {
+  await withDaemon(async (base, seen) => {
+    const posted = () => seen.filter((x) => x.method === 'POST' && x.url.endsWith('/land')).map((x) => [x.url, x.body]);
+    await session(base, [{ method: 'tools/call', params: { name: 'pr_land', arguments: { id: 'j1' } } }], true);
+    const bare = posted();
+    assert.deepEqual(bare, [['/api/kanban/landings/j1/land', {}]]);
+    seen.length = 0;
+    assert.equal((await cli(base, ['pr', 'land', 'j1'])).code, 0);
+    assert.deepEqual(posted(), bare);
+    seen.length = 0;
+    const body = 'Adds x.\n';
+    await session(base, [{ method: 'tools/call', params: { name: 'pr_land', arguments: { id: 'j1', title: 'Add x', body } } }], true);
+    const titled = posted();
+    assert.deepEqual(titled, [['/api/kanban/landings/j1/land', { title: 'Add x', body }]]);
+    seen.length = 0;
+    const file = join(mkdtempSync(join(tmpdir(), 'timon-pr-land-')), 'body.md');
+    writeFileSync(file, body);
+    assert.equal((await cli(base, ['pr', 'land', 'j1', '--title', 'Add x', '--body-file', file])).code, 0);
+    assert.deepEqual(posted(), titled);
+    seen.length = 0;
+    // No id, two ids, or two bodies: a usage error, never a request.
+    assert.equal((await cli(base, ['pr', 'land'])).code, 64);
+    assert.equal((await cli(base, ['pr', 'land', 'a', 'b'])).code, 64);
+    assert.equal((await cli(base, ['pr', 'land', 'j1', '--body', 'a', '--body-file', file])).code, 64);
+    assert.equal(seen.length, 0);
+  });
+});
+
+test('pr branch: the CLI takes the route of the MCP tool, THIS series by default', async () => {
+  await withDaemon(async (base, seen) => {
+    const posted = () => seen.filter((x) => x.method === 'POST' && x.url.endsWith('/integration-branch'));
+    await session(base, [{ method: 'tools/call', params: { name: 'pr_branch', arguments: { branch: 'feat/x' } } }], true);
+    const viaMcp = posted();
+    assert.deepEqual(viaMcp.map((x) => [x.url, x.body]), [['/api/series/current/integration-branch', { branch: 'feat/x' }]]);
+    seen.length = 0;
+    await cli(base, ['pr', 'branch', 'feat/x']);
+    assert.deepEqual(posted().map((x) => [x.url, x.body]), viaMcp.map((x) => [x.url, x.body]));
+    seen.length = 0;
+    await cli(base, ['pr', 'branch', 'feat/x', '--series', 's1']);
+    assert.deepEqual(posted().map((x) => x.url), ['/api/series/s1/integration-branch']);
+    seen.length = 0;
+    // No branch, or two: a usage error, never a request.
+    assert.equal((await cli(base, ['pr', 'branch'])).code, 64);
+    assert.equal((await cli(base, ['pr', 'branch', 'a', 'b'])).code, 64);
+    assert.equal(seen.length, 0);
+    // `job branch`, the neutral name for a project that merges locally: the same request.
+    await cli(base, ['job', 'branch', 'feat/x', '--series', 's1']);
+    assert.deepEqual(posted().map((x) => [x.url, x.body]), [['/api/series/s1/integration-branch', { branch: 'feat/x' }]]);
+    seen.length = 0;
+    const usage = await cli(base, ['job', 'branch']);
+    assert.equal(usage.code, 64);
+    assert.match(usage.out, /usage: timon job branch/);
+    assert.equal(seen.length, 0);
   });
 });
 
@@ -349,6 +486,22 @@ test('widgets: the MCP tools and `timon widgets` take the same routes; a proposa
   });
 });
 
+test('computer: computer_use_propose and `timon computer propose` take the same route with the same body; a proposal needs a mission', async () => {
+  await withDaemon(async (base, seen) => {
+    const wanted = { agent: 'a.b', addApps: ['Discord'], removeApps: ['Slack'], enable: true, note: 'why' };
+    const [outside] = await session(base, [{ method: 'tools/call', params: { name: 'computer_use_propose', arguments: wanted } }]);
+    assert.equal(outside!.result?.isError, true, 'outside a mission there is no conversation to show the card in');
+    seen.length = 0;
+    await session(base, [{ method: 'tools/call', params: { name: 'computer_use_propose', arguments: wanted } }], true);
+    assert.deepEqual(seen.find((s) => s.url === '/api/computer/proposals')?.body, wanted);
+    seen.length = 0;
+    const run = await cli(base, ['computer', 'propose', 'a.b', '--add', 'Discord', '--remove', 'Slack', '--enable', '--note', 'why']);
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(seen.find((s) => s.url === '/api/computer/proposals')?.body, wanted);
+    assert.equal((await cli(base, ['computer', 'propose'])).code, 64);
+  });
+});
+
 test('skill attachments: the MCP tools and `timon skill` take the same routes, with the same body', async () => {
   await withDaemon(async (base, seen) => {
     await session(base, [
@@ -413,6 +566,32 @@ test('every parity tool relays to the CLI\'s daemon route', async () => {
   });
 });
 
+test('agent_extra_dirs and `timon agent extra-dirs` take the same routes and bodies', async () => {
+  await withDaemon(async (base, seen) => {
+    const runs: Array<[string[], string, Record<string, unknown>?]> = [
+      [['agent', 'extra-dirs', 'list', 'a.b'], 'GET /api/agents/a.b/extra-dirs'],
+      [['agent', 'extra-dirs', 'add', 'a.b', '/srv/notes'], 'POST /api/agents/a.b/extra-dirs', { path: '/srv/notes', mode: 'read' }],
+      [['agent', 'extra-dirs', 'add', 'a.b', '/srv/notes', '--write', '--restart'], 'POST /api/agents/a.b/extra-dirs', { path: '/srv/notes', mode: 'write', restart: true }],
+      [['agent', 'extra-dirs', 'rm', 'a.b', '/srv/notes'], 'DELETE /api/agents/a.b/extra-dirs', { path: '/srv/notes' }],
+    ];
+    for (const [argv, route, body] of runs) {
+      seen.length = 0;
+      const run = await cli(base, argv);
+      assert.equal(run.code, 0, run.out);
+      assert.equal(`${seen[0]?.method} ${seen[0]?.url}`, route, argv.join(' '));
+      if (body) assert.deepEqual(seen[0]?.body, body, argv.join(' '));
+    }
+    seen.length = 0;
+    // A gesture without its folder is a usage error, never a request.
+    assert.equal((await cli(base, ['agent', 'extra-dirs', 'add', 'a.b'])).code, 64);
+    assert.equal((await cli(base, ['agent', 'extra-dirs', 'rm', 'a.b', '/srv/notes', '--write'])).code, 64);
+    assert.equal((await cli(base, ['agent', 'extra-dirs', 'grant', 'a.b'])).code, 64);
+    const [missing] = await session(base, [{ method: 'tools/call', params: { name: 'agent_extra_dirs', arguments: { name: 'a.b', action: 'remove' } } }]);
+    assert.equal(missing!.result?.isError, true);
+    assert.deepEqual(seen, []);
+  });
+});
+
 test('timon steer takes the route of mission_steer, and --json stays out of the instruction', async () => {
   await withDaemon(async (base, seen) => {
     const run = await cli(base, ['steer', 'm 1', 'go', 'left', '--json']);
@@ -453,5 +632,30 @@ test('timon mission permission-mode get|set take the routes of mission_permissio
     // A set without its mode is a usage error, never a request with an empty body.
     assert.equal((await cli(base, ['mission', 'permission-mode', 'set', 'm1'])).code, 64);
     assert.equal(seen.length, 0);
+  });
+});
+
+test('routine extras: the MCP tools and `timon routine` send the same lists, and an empty value clears', async () => {
+  await withDaemon(async (base, seen) => {
+    const extras = { extra_mcp_servers: ['mail', 'docs'], extra_skills: ['inbox-rules'], extra_allowed_tools: ['Read'] };
+    const flags = ['--extra-mcp', 'mail,docs', '--extra-skills', 'inbox-rules', '--allow', 'Read'];
+    const create = { name: 'n', agent_name: 'a', cron: '0 * * * *', prompt: 'p' };
+    await session(base, [{ method: 'tools/call', params: { name: 'routine_create', arguments: { ...create, ...extras } } }], true);
+    const viaMcp = seen.find((x) => x.method === 'POST' && x.url === '/api/routines');
+    assert.deepEqual(viaMcp?.body, { name: 'n', agent_name: 'a', prompt: 'p', cron_expr: '0 * * * *', enabled: true, ...extras });
+    seen.length = 0;
+    assert.equal((await cli(base, ['routine', 'create', '--name', 'n', '--agent', 'a', '--cron', '0 * * * *', '--prompt', 'p', ...flags])).code, 0);
+    assert.deepEqual(seen.find((x) => x.method === 'POST' && x.url === '/api/routines')?.body, viaMcp?.body);
+
+    seen.length = 0;
+    await session(base, [{ method: 'tools/call', params: { name: 'routine_update', arguments: { id: '7', ...extras } } }], true);
+    const updateViaMcp = seen.find((x) => x.method === 'PUT' && x.url === '/api/routines/7');
+    assert.deepEqual(updateViaMcp?.body, extras);
+    seen.length = 0;
+    assert.equal((await cli(base, ['routine', 'update', '7', ...flags])).code, 0);
+    assert.deepEqual(seen.find((x) => x.method === 'PUT' && x.url === '/api/routines/7')?.body, updateViaMcp?.body);
+    seen.length = 0;
+    assert.equal((await cli(base, ['routine', 'update', '7', '--extra-mcp', ''])).code, 0);
+    assert.deepEqual(seen.find((x) => x.url === '/api/routines/7')?.body, { extra_mcp_servers: [] }, 'an empty value clears');
   });
 });

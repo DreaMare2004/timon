@@ -32,11 +32,11 @@ signature and licence requirements apply; see [Testing](testing.md) and
 
 ## Providers shipped with Timon
 
-Claude, Codex, Grok, Copilot, opencode, Hermes, Antigravity, Pi, Kimi, Ollama Cloud
-and LLMTR are provided by official plugins shipped with the app. They appear in the Plugins
+Claude, Codex, Grok, Copilot, opencode, Hermes, Antigravity, Pi, Qwen Code, Kimi,
+GLM (Z.ai), Ollama Cloud and LLMTR are provided by official plugins shipped with the app. They appear in the Plugins
 gallery with a **Built-in** badge, and they are written on the same
 `ctx.provider` kit described below, so they are the reference for what a
-provider can do. Kimi is a profile on the Claude provider; Ollama Cloud is a
+provider can do. Kimi and GLM (Z.ai) are profiles on the Claude provider; Ollama Cloud is a
 profile on Codex's. LLMTR is its own remote provider: it calls Chat Completions
 at `https://llmtr.com/v1` with the vault secret `LLMTR_API_KEY`, through
 `ctx.fetch`, and only after the operator allows `llmtr.com` in
@@ -185,6 +185,14 @@ the definition's `declares` must stay inside: `binaries` (the programs),
 (the macOS keychain entries it reads). A `declares` entry or a keychain read that the
 manifest does not list is refused at registration.
 
+`credentialDirs` takes at most 16 folders for the whole plugin; listing more than 4
+needs `apiVersion: 20` (an older Timon accepts 4). The bound is there for the person
+installing it: every folder is shown on the install sheet and linked, writable, into
+the missions of your backends, so the list has to stay short enough to read. Sixteen
+leaves four folders to each of the four programs `binaries` can name. The size of the
+list changes no other check: each folder is relative to the home, written with `/`,
+without `..`, and never one of the user's own credential stores.
+
 To write a name or a folder once, your code can read it from its own manifest instead
 of repeating it: `package.json` ships with your package, so
 `JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).timon.provider`
@@ -249,6 +257,8 @@ Before a mission starts the program, and before `ctx.provider.binary` runs it
 against `pattern`, where `^` and `$` match a line. A program that does not match is
 refused, and the person reads which file it was, the first line it printed and your
 `expected` sentence. The answer is remembered per file until the file changes.
+The mission then starts the very file that answered: replaced, or reached through a
+link that moved, between the check and the launch, it is not started.
 Keep the pattern simple: a test that runs past 250 ms (nested repetitions such as
 `(a+)+` can backtrack without end) is stopped and the program refused, and a program
 still running after 5 seconds is killed.
@@ -279,6 +289,66 @@ four plain arguments, and an `expected` of one line.
 
 With an identity, a generic alias becomes safe to declare: a namesake that answers
 to it is refused on the click, and again before every launch.
+
+The same check runs on a path the person pins for your program (**Program →
+Advanced settings** on the provider page): a file that does not match is refused
+before it is saved, and `timon doctor` marks an existing pin that does not match as
+failed. Neither the refusal nor the report quotes what the program printed.
+
+Make sure your program answers the identity question on its own:
+
+- it must exit with code 0, within a few seconds, printing less than 64 KB. A
+  program that prints the expected line and then fails or hangs is refused;
+- it runs in an empty temporary folder, with only `PATH`, `HOME`, `USERPROFILE`,
+  `SystemRoot`, `TEMP`, `TMP` and `LANG` in its environment: no `NODE_*`, no
+  `npm_config_*`, no Timon variable;
+- on Windows, Timon starts a `.exe`, or an npm `.cmd` shim it can read, through the
+  runtime the shim names. Any other file (`.bat`, `.com`, another kind of `.cmd`)
+  is refused without being run;
+- whatever it starts is ended with it, on every system.
+
+### A CLI published on npm as a launcher of a native build
+
+Some CLIs are published on npm as a short Node.js script whose only job is to find
+the native program shipped in the package (or in a per-platform package installed
+as an optional dependency) and start it. Declare that build in
+`declares.binary.npmNative`, and Timon starts the native program itself: no
+Node.js is needed on the machine, and missions, sign-in, `ctx.provider.binary`
+(`version`, `probe`, `serve`, `converse`) and `timon doctor` all run the same file.
+
+```js
+binary: {
+  names: ['acme'],
+  npmNative: {
+    package: '@acme/cli',                     // the package whose `bin` is the launcher
+    platformPackage: '@acme/cli-${target}',   // optional: the package that carries the build
+    executable: {                             // per `<os>-<arch>`, the path inside that package
+      'linux-x64': ['vendor', 'x86_64-unknown-linux-musl', 'acme'],
+      'darwin-arm64': ['vendor', 'aarch64-apple-darwin', 'acme'],
+      'win32-x64': ['vendor', 'x86_64-pc-windows-msvc', 'acme.exe'],
+    },
+    extraPath: ['..', 'tools'],               // optional: put first on the build's PATH
+    env: { ACME_MANAGED_BY_NPM: '1', ACME_PACKAGE_ROOT: '${packageRoot}' },
+  },
+},
+```
+
+- The swap only happens when the program found for your name is a Node.js script
+  inside `node_modules/<package>` (on Windows, the npm `.cmd` shim of one) whose
+  `package.json` names `package`. The build is looked for in the platform package
+  nested in that package's `node_modules`, then beside it, then in the package
+  itself. A target you do not list, or a build that is missing, not executable or
+  in a folder a mission can write, keeps the launcher.
+- `executable` and `extraPath` are plain path segments (no `/`); only `extraPath`
+  may go up with `..`, and it must stay inside the package that carries the build.
+- `env` reproduces what the launcher sets: at most 8 upper-case names, each a plain
+  word or `${packageRoot}` (the real folder of `package`). The loader, Node.js,
+  `PATH`, the home and Timon's own variables are refused.
+- An operator who authorized your launcher by its path (`pluginPolicy.exec.allow`)
+  has authorized the build it starts: the launch check accepts it.
+- `npmNative` needs API 20 and is additive: a Timon that does not know it ignores
+  it and runs the launcher, as before. Its type is `ProviderNpmNative` in
+  `@timon-ai/sdk/provider`.
 
 ### Updating a provider
 
@@ -372,6 +442,13 @@ program for your operating system can be installed; those that need a package
 runner (`npx`, `uvx`) or an archive format Timon cannot open are listed with
 the reason.
 
+The installed agent carries the logo the registry publishes for it, in the list
+of providers and in the model picker. Timon downloads the logo once, at install,
+and checks it like any provider logo; a single-colour logo takes the colour of
+the surrounding text, so it stays readable in the light and the dark theme. An
+agent whose logo cannot be downloaded or is refused installs anyway, with its
+initial instead.
+
 Each agent of the catalog reads in one line: what is installed on this
 computer and what the registry offers, for example *Installed 1.4.1 without a
 published checksum · verified 1.5.0 available to replace it*.
@@ -380,9 +457,22 @@ published checksum · verified 1.5.0 available to replace it*.
   does, a file that does not match is deleted and nothing is installed. When it
   does not (the line says *no published checksum*), Timon asks you to confirm
   before downloading, and records the install as unverified.
-- **Checked on every start.** Timon keeps a digest of the installed files and
-  compares it each time it registers the agent. A file changed afterwards is
+- **Safe unpacking.** An archive that tries to write outside its folder, holds
+  a hard link or a device, or a symbolic link that points outside the agent's
+  folder (or through another link) or to a folder above it is refused with
+  nothing installed. So is, on every system, an archive holding two names for
+  the same path that differ only by case or accent form (many disks treat them
+  as one), or a link whose target the disk cannot identify. Symbolic
+  links that stay inside the agent's folder, such as those of a macOS framework,
+  are kept; on Windows, where creating one needs a privilege, Timon copies what
+  the link points to instead. A `.zip` holding a link is refused.
+- **Checked on every start.** Timon keeps a digest of the installed files, and of
+  where each link points, and compares it each time it registers the agent. A file changed afterwards is
   never launched; the line says its files changed and **Reinstall** repairs it.
+- **Refused installs.** When an install or an update is refused (download,
+  checksum, archive, program or description), the message says why in
+  parentheses, and the Timon log records it on a line starting with
+  `[acp-registry] install`.
 - **Updates.** A newer version appears on the line; installing it keeps the
   working version until the new one is verified, then swaps them. The previous
   version is kept until the next update.
@@ -723,10 +813,13 @@ only Timon holds:
 | `ctx.provider.mcp(spawn)` | Timon's MCP servers for the mission being launched (`timon`, the forms server, the project's `grepai` and browser, then the agent's own), neutral, plus the tools every agent may call without a card and the commands no agent may run. Serialize them with `runtime.mcp.*`. |
 | `ctx.provider.env(spawn)` | The base environment of the mission's process (system variables, identity pointers, the variables you declared `passthroughEnv`). |
 | `ctx.provider.scratch.mission(spawn)` | A private folder for this mission: `writeFile`, `link`, `resolve`, `has`, `remove`. Paths stay inside the folder; files are written 0600. It outlives a stopped or killed mission, which can still be resumed, so a CLI may keep its session store there; it is removed on a backend switch, or once the mission has been finished for the retention (30 days by default). |
+| `ctx.provider.scratch.profile(profile)` | API 18. A private folder for one profile your provider launches, the same for all its missions: for a CLI that keeps its sessions and settings in one folder per sign-in (a config directory you point it at), so that a new mission can resume another's session. It is never removed by Timon, and only the missions of that profile can reach it: a mission of another profile, even on your dialect, is refused. It holds nothing secret of one mission: a text carrying a reference from `mcp()` or `env()` is refused (write those in `scratch.mission`), and `link` takes no source. Only for a profile that runs on a dialect your provider registered, whoever registered the profile, and never for a launch on a subscription account, whose state goes in `account.of(profile).configDir`. |
 | `ctx.provider.binary` | `resolve`, `version`, `probe`, `serve` and `converse` for the programs your manifest declares (`provider.binaries`) — and only those. `converse` asks a question over the program's pipes (a JSON-RPC exchange on stdin / stdout, as a CLI's `--acp` mode does) with a deadline of 20 s by default, 60 s at most, and stops the process when it is over. |
 | `ctx.provider.media` | `adopt` the pictures your CLI wrote into a turn (`adoptSync` when you must answer at once, as the hook that completes a turn's result does); `allowShow` a folder to the agent. |
 | `ctx.provider.git.writableRoots(cwd)` | The folders a sandboxed CLI has to be allowed to write for `git commit` to work in `cwd` (the git directory, the common one, the main working tree of a linked worktree). Timon runs `git` for you. |
 | `ctx.provider.account.of(profile)` | The subscription account a launch runs on, for a provider that declared `accounts`. |
+| `ctx.provider.account.osCredential(profile, service, missionId)` | API 18. The macOS keychain entry your CLI keeps for the account a launch runs on (undefined without an account), for the launch of `missionId` your `buildSpawn` is building: `read()` it, then `remove(value)` it once you copied it into `account.of(profile).configDir`. Ask `held()` first: it answers null when the entry may move, or why it must stay where it is. `signing-in`: a sign-in flow runs on the account. `unfenced`: this launch runs outside the mission fence, so your CLI updates the keychain itself and nothing needs to move. `in-use`: another process Timon launched runs on the account outside the fence and may rewrite the entry at any moment. Leave the entry alone in all three cases. `remove` checks the same holds again, then deletes the entry only while it still holds `value`: it answers `removed`, `changed` (the CLI wrote a newer one meanwhile: copy that one and try again), one of the holds, or `refused` (a locked keychain). A fenced mission can read the keychain but not update it, so a CLI that renews its sign-in there needs it in its folder. `service` is an entry your manifest lists in `provider.osCredentials`, followed by `-` and the first 8 hex characters of the SHA-256 of `configDir` (NFC), as Claude Code names it: Timon computes that suffix from the account's own folder and refuses any other name, so you never reach the computer's own sign-in or another account's entry. Off macOS, `read` answers null and `remove` `removed` once nothing holds the entry. |
+| `ctx.provider.account.readOsCredential(profile, service, options?)` | API 20. The same account entry as `osCredential`, read outside any launch: what a usage gauge needs before the first mission on the account, or once the token a launch saw has expired. Read-only: there is nothing to hold or remove, and the entry stays where it is. Same name rule (a service your manifest lists in `provider.osCredentials` plus the suffix Timon computes from the account's folder). Answers null without an account, off macOS, for an absent entry, or when the keychain would not answer (locked, a prompt refused, a background service); such a miss is remembered for a minute, so a gauge that polls does not stack prompts. `{ fresh: true }` asks again at once: keep it for a person's explicit refresh. Keep the access token alone, never renew the sign-in from there: the CLI holds it. On an older Timon the member is missing: declare API 20, or test `typeof ctx.provider.account.readOsCredential === 'function'`. |
 | `ctx.provider.osCredentials.read(service, account?)` | One entry of the macOS keychain, read-only, **only** if your manifest lists it in `provider.osCredentials` (the install sheet says so). |
 | `ctx.provider.osCredentials.invalidate(service, account?)` | Forget a cached miss after a login or explicit usage refresh, for an entry the manifest declared. No credential is changed. |
 | `ctx.provider.modelReasoning(profile, model)` | The controls of a custom profile’s model, resolved by Timon’s catalogue. The profile must belong to this provider. |
@@ -762,10 +855,10 @@ strategies (`session`, `permission`, `limits`, `mcp`, `usage`, `models`, `reason
 
 | `declares.` | Read by |
 | --- | --- |
-| `binary` — names, install plan per OS (`none` is an honest blank), folders to search (`~`, `${VARIABLE}`; `A\|B` lists alternatives, the first one that can be expanded wins), desktop-app builds | the host adapter: finding the program, installing it. The providers shipped with Timon are declared the same way |
+| `binary` — names, install plan per OS (`none` is an honest blank), folders to search (`~`, `${VARIABLE}`; `A\|B` lists alternatives, the first one that can be expanded wins), desktop-app builds, the native build behind an npm launcher (`npmNative`, see below) | the host adapter: finding the program, installing it. The providers shipped with Timon are declared the same way |
 | `credentialDirs` — folders (relative to the home) holding the CLI's sign-in; also listed in your manifest as `provider.credentialDirs` | missions of **other** backends cannot read them; the install screen shows them. Never `.ssh`, `.aws`, `.config`… (the user's own credential stores, their parents, bare containers) nor another built-in backend's folder |
 | `passthroughEnv` — non-secret variables the CLI needs (its home or config folder) | copied into the process; a name that reads like a credential is refused |
-| `modelCache` — `{ slugs(), levels() }`, two synchronous readers of the models the CLI lists for the signed-in account | the model catalogue (the profile's own list serves when they return `null`) |
+| `modelCache` — `{ slugs(), levels(), models?() }`, synchronous readers of the models the CLI lists for the signed-in account. `models()` (optional, API 20; a Timon that does not know it calls `slugs()` only) returns `{ slug, label?, rank?, contextWindow?, isDefault? }` entries: that list then decides which models exist, their order (lowest `rank` first), the default (`isDefault`, else the lowest rank), the label and the context window, and the profile only adds its own metadata by slug. Without `models()`, `slugs()` only appends the slugs the profile does not name | the model catalogue (the profile's own list serves when they return `null`, or `models()` an empty list). The user's own changes still win: models they added by hand, their order, their default and the models they removed |
 | `protocols` — `'anthropic'`, `'openai-responses'` | the *Add a provider* form: an endpoint that speaks that protocol is reached through your CLI (only for a provider shipped with Timon) |
 | `oneShot`, `authStatus` | the daemon's own tasks (the first active provider that declares `oneShot` is also the default backend), the sign-in status |
 | `spans` — `'stream-json'` or a function | the trace |
@@ -820,6 +913,33 @@ reads when the agent asks to sign in. `authenticateWith` must name a method the
 agent announced, and is never tried ahead of time because a method can open a
 browser. `modelProbe` costs an empty session in the agent's own history; Timon
 caches the answer for 12 hours.
+
+An agent that announces session modes in `session/new` (`modes`, or a `mode`
+config option) can follow the agent's permission mode. `sessionModes` maps each
+Timon permission mode to the id of one of the agent's own modes:
+
+```js
+sessionModes: { plan: 'read-only', default: 'ask', acceptEdits: 'accept-edits' },
+```
+
+When the session opens, Timon switches it to the mapped mode with
+`session/set_mode`, or through the `mode` config option. Timon sends nothing in
+three cases: the agent announced no modes, the mapped id is not among the modes
+it announced, or the agent's permission mode is not in the table. The session
+then keeps the mode the agent gave it: on a reopened session, that can be the
+mode Timon selected last time. Map every permission mode you can to keep it in
+step. Every permission request the agent sends still reaches the card and the
+classifier.
+
+Timon declares the HTTP MCP servers of a session (ACP's `McpServerHttp`) only to
+an agent that announces `mcpCapabilities.http` when it starts, because an entry
+an agent refuses fails the whole `session/new`. Some agents announce nothing yet
+take them: `mcpHttp: 'always'` (API 20) says so, and the agent then gets the
+session's HTTP servers whatever it announces. Timon may then also run a stdio
+server with environment variables itself and hand it to the agent over HTTP,
+the variables kept out of the agent's configuration. Leave it unset
+(`'announced'`) unless you checked that your agent takes them: an older Timon
+ignores it and declares stdio servers only.
 
 An agent that decides its tool uses alone (`permissionsByAgent: true`) never
 asks Timon, so Timon cannot refuse anything to it. When Timon runs one of its
@@ -1319,7 +1439,8 @@ applies to any provider; the sections after it are what each CLI taught.
   `--resume`; the CLI's stderr says when the session is gone.
 - On macOS the sign-in is in the keychain: declare the entry in
   `provider.osCredentials`. A background service cannot read it, which is why a
-  long-lived token (`timon auth claude-token set`) exists.
+  long-lived token (`timon auth claude-token set`) exists. A subscription account's
+  gauge reads the account's own entry with `account.readOsCredential` (API 20).
 - A custom endpoint sets thinking by environment variables (budget or switch), not
   by `--effort`; declare `reasoning.controls` accordingly (`thinkingControls` on a dialect).
 
@@ -1355,12 +1476,17 @@ applies to any provider; the sections after it are what each CLI taught.
   on demand: use `ctx.provider.binary.converse` or `serve`, which stop the process
   and its children.
 
-### ACP agents (opencode, Hermes, Cursor)
+### ACP agents (opencode, Hermes, Qwen Code, Cursor)
 
 - **MCP servers go in `session/new`, and only stdio ones.** An agent may ignore
   them: then a mission has none of Timon's tools. Check on a real agent before
   you promise Timon's tools; the Cursor template says plainly that it is
   unverified.
+- **An agent may open its session in a mode that never asks.** Qwen Code starts
+  in its own `auto` mode, or in the `yolo` mode a user's settings name, and then
+  runs tools without a `session/request_permission`. Pin the mode that asks on
+  the command line (`args`), and map only the modes that do not widen what runs
+  (`sessionModes`, such as `plan`).
 - **The model probe is not free.** It opens a session that stays in the agent's
   own history. It is cached, and it runs only through the program your manifest
   declares.

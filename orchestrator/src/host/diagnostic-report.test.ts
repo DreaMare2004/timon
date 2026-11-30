@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TimonConfigSchema } from '../config/schema.js';
 import {
-  buildDiagnosticReport, diagnosticFindings, doctorSummary, knownSecretValues, probeFailureReason, redactReport, type DiagnosticFacts,
+  buildDiagnosticReport, diagnosticFindings, doctorOutcome, doctorSummary, knownSecretValues, probeFailureReason, redactReport, type DiagnosticFacts,
 } from './diagnostic-report.js';
 import { parseDsregcmd } from './machine.js';
 import { instanceId } from './packaged-service.js';
@@ -60,6 +60,13 @@ test('a Windows task that never ran is named, with the Entra ID join (#342)', ()
   assert.deepEqual(ids({ ...never, platform: 'darwin' }), ['daemon-down']);
 });
 
+test('a Windows task whose last start was refused because it already ran is not a finding (TIM-0158)', () => {
+  const running = facts({
+    service: { installed: true, running: true, lines: [], details: { marked: true, lastTaskResult: 0x800710e0, lines: [] } },
+  });
+  assert.deepEqual(ids(running), []);
+});
+
 test('a task Windows refused to start, then removed, is still named from its marker (#342)', () => {
   const removed = facts({ service: { installed: false, running: false, lines: [], details: null }, serviceRefused: '2026-10-13T22:00:00.000Z' });
   assert.deepEqual(ids(removed), ['windows-service-refused']);
@@ -69,6 +76,28 @@ test('a task Windows refused to start, then removed, is still named from its mar
   const neverRan = { ...kept, service: { installed: true, running: false, lines: [], details: { marked: true, lastTaskResult: 0x41303, lines: [] } } };
   assert.deepEqual(ids(neverRan), ['windows-task-never-ran'], 'one line for one cause');
   assert.deepEqual(ids({ ...removed, platform: 'darwin' }), []);
+});
+
+test('#116: a Windows task that opens a console in the session is named, with what to do', () => {
+  const shape = { logon: 'InteractiveToken' as const, program: 'cmd.exe', triggers: ['Boot' as const, 'Time' as const], consoleVisible: true };
+  const visible = facts({ service: { installed: true, running: true, lines: [], details: { marked: true, lastTaskResult: 0, lines: [], shape } } });
+  assert.deepEqual(ids(visible), ['windows-task-console']);
+  const text = diagnosticFindings(visible)[0]!.text;
+  assert.match(text, /starts cmd\.exe in your session/);
+  assert.match(text, /Run only when user is logged on/);
+  assert.match(text, /timon service install/);
+  // Not on another OS, nor for a task that is not there any more.
+  assert.deepEqual(ids({ ...visible, platform: 'darwin' }), []);
+  assert.deepEqual(ids({ ...visible, service: { ...visible.service, installed: false } }), []);
+  // Timon.exe in the session, or the boot task: nothing to say.
+  const quiet = (over: Partial<typeof shape>) => facts({ service: { installed: true, running: true, lines: [], details: { marked: true, lastTaskResult: 0, lines: [], shape: { ...shape, ...over } } } });
+  assert.deepEqual(ids(quiet({ program: 'timon.exe', consoleVisible: false })), []);
+  assert.deepEqual(ids(quiet({ logon: 'S4U', consoleVisible: false })), []);
+  assert.deepEqual(ids(facts({ service: { installed: true, running: true, lines: [], details: { marked: true, lastTaskResult: 0, lines: [], shape: null } } })), []);
+  // A source checkout's session task is a hidden PowerShell by design; the app's never is.
+  const powershell = quiet({ program: 'powershell.exe' });
+  assert.deepEqual(ids({ ...powershell, packagedRuntime: false }), []);
+  assert.deepEqual(ids(powershell), ['windows-task-console']);
 });
 
 test('data last opened by an older release are named', () => {
@@ -173,7 +202,7 @@ test('a full report: findings, newest log lines first, secrets masked, no databa
     const { text, findings } = await buildDiagnosticReport({
       source: 'cli', home, cfg, host: { platform: 'linux', execAsync: async () => ({ code: 1, stdout: '', stderr: '' }) },
       serviceOpts, appVersion: '0.1.5', daemonVersion: '0.1.5',
-      doctor: async () => ['ok        yes'],
+      doctor: async () => ({ lines: ['ok        yes'], facts: { blockers: [], terminal: { available: true, reason: null }, isolation: null, platform: 'linux' } }),
       now: new Date(2026, 9, 13, 12),
     });
     assert.deepEqual(findings.map((finding) => finding.id), ['data-version-behind']);
@@ -183,7 +212,47 @@ test('a full report: findings, newest log lines first, secrets masked, no databa
     assert.ok(daemonLog.indexOf('\nlatest uses ***') < daemonLog.indexOf('\nfirst\n'), 'newest first');
     assert.ok(daemonLog.indexOf('\nfirst\n') < daemonLog.indexOf('\nold line'));
     assert.match(text, /\[desktop\] window shown/);
+    assert.ok(!text.includes('Installer service pause'), 'a Windows installer journal, on Windows only');
     assert.ok(!text.includes('secret-daemon-token-value'));
+  } finally {
+    server.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('TIM-0162: what the doctor calls blocking is a finding, never "none detected"', { timeout: 20_000 }, async () => {
+  const home = mkdtempSync(join(tmpdir(), 'timon-diag-doctor-'));
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ ok: true, service: 'timon', instance: instanceId(home) }));
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  try {
+    // What the tester's daemon answered on /api/doctor: node off the service's PATH, the terminal addon refused.
+    const doctor = {
+      ok: false, platform: 'linux', supervisor: 'systemd', binaries: [{ name: 'node', ok: false }],
+      blockers: ['node not found'],
+      terminal: { available: false, reason: "pty.node: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.42' not found" },
+      missionIsolation: { configured: 'auto', enforced: false, launch: 'unfenced', message: 'NOT enforced — the launcher does not answer.' },
+    };
+    const cfg = TimonConfigSchema.parse({ daemon: { listen: { host: '127.0.0.1', port: address.port } } });
+    const exec = () => ({ code: 1, stdout: '', stderr: '' });
+    const serviceOpts: ServiceOpts = {
+      platform: 'linux', homeDir: home, timonHome: home, installDir: join(home, 'install'), userName: 't', uid: 1000,
+      heapMb: 1024, port: address.port, nodePath: process.execPath, exec,
+    };
+    const { text, findings } = await buildDiagnosticReport({
+      source: 'cli', home, cfg, host: { platform: 'linux', execAsync: async () => ({ code: 1, stdout: '', stderr: '' }) },
+      serviceOpts, appVersion: null, daemonVersion: '0.1.9', doctor: async () => doctorOutcome(doctor),
+    });
+    assert.deepEqual(findings.map((finding) => finding.id), ['doctor-blocking-node-not-found', 'terminal-unavailable', 'missions-unfenced']);
+    assert.match(text, /== Findings ==\n- BLOCKING \(timon doctor\): node not found\./);
+    assert.match(text, /GLIBC_2\.42' not found.*ldd --version/);
+    assert.match(text, /== Doctor ==[^]*BLOCKING  node not found/);
+    assert.match(text, /terminal  UNAVAILABLE — pty\.node/);
+    assert.doesNotMatch(text, /none detected/);
   } finally {
     server.close();
     rmSync(home, { recursive: true, force: true });
@@ -202,6 +271,9 @@ test('a Windows report reads the refused marker the host left (#342)', { timeout
   try {
     mkdirSync(join(home, 'run'), { recursive: true });
     writeFileSync(join(home, 'run', 'service-refused'), '2026-10-13T22:00:00.000Z\n');
+    mkdirSync(join(home, 'tmp'), { recursive: true });
+    // Written by the installer's pause script, with the BOM Windows PowerShell puts first.
+    writeFileSync(join(home, 'tmp', 'timon-service-pause.log'), '\uFEFF2026-11-17T10:00:00 pause: start, elevated: True\r\n2026-11-17T10:00:09 pause: exit 5, 1 process(es) of Timon still run: the installer must not go on\r\n');
     const cfg = TimonConfigSchema.parse({ daemon: { listen: { host: '127.0.0.1', port: address.port } } });
     const exec = () => ({ code: 1, stdout: '', stderr: '' });
     const serviceOpts: ServiceOpts = {
@@ -214,6 +286,9 @@ test('a Windows report reads the refused marker the host left (#342)', { timeout
     });
     assert.deepEqual(findings.map((finding) => finding.id), ['windows-service-refused']);
     assert.match(text, /refused {3}Windows never started the task for this account \(recorded 2026-10-13T22:00:00\.000Z\)/);
+    // The journal of the installer's service pause: what an update found running and left behind.
+    const pause = text.split('== Installer service pause timon-service-pause.log (newest first) ==')[1]!;
+    assert.ok(pause.indexOf('pause: exit 5') < pause.indexOf('pause: start'), 'newest first');
   } finally {
     server.close();
     rmSync(home, { recursive: true, force: true });
@@ -240,6 +315,17 @@ test('the service marker is read from the definition each supervisor runs', () =
     assert.equal(windows.marked, true);
     assert.equal(windows.lastTaskResult, 0x41303);
     assert.ok(windows.lines.includes('last result: 267011 (0x41303)'));
+    const refused = serviceDiagnostics({ ...win, exec: () => ({ code: 0, stdout: 'LastTaskResult=2147946720\nLastRunTime=2026-11-18T19:05:05\n', stderr: '' }) });
+    assert.equal(refused.lastTaskResult, 0x800710e0);
+    assert.ok(refused.lines.includes('last result: 2147946720 (0x800710e0: an instance was already running, not a failure)'), refused.lines.join('\n'));
+    // #116: the logon, the action and the verdict, read from the task XML.
+    const consoleTask = serviceDiagnostics({ ...win, exec: (_name: string, args: string[]) => (args.includes('/XML')
+      ? { code: 0, stdout: '<Task><Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals><Actions><Exec><Command>cmd.exe</Command></Exec></Actions></Task>', stderr: '' }
+      : { code: 0, stdout: 'LastTaskResult=0\nLogonType=Interactive\n', stderr: '' }) });
+    assert.equal(consoleTask.shape?.consoleVisible, true);
+    assert.ok(consoleTask.lines.includes('Action: cmd.exe'), consoleTask.lines.join('\n'));
+    assert.ok(consoleTask.lines.includes('ConsoleVisible: yes'));
+    assert.equal(windows.shape, null, 'a definition that cannot be read is no shape');
 
     const mac = { ...base, platform: 'darwin' as const };
     mkdirSync(join(home, 'Library', 'LaunchAgents'), { recursive: true });

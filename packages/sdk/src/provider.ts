@@ -44,9 +44,9 @@ export {
 export type {
   AccountUsage, AnyDialect, ApprovalScope, AssistantDeltaPayload, Backend, BackendCapabilities, BackendCapability,
   BackendLaunchContext, BackendName, BackendProfile, BuildSpawnOpts, Dialect, DiscoveredModel, EnvResolver,
-  EnvValue, ImageAttachment, LocalEnvPolicy, NormalizedEvent, OpenSpan, PermissionDecision, PermissionModel,
+  EnvValue, ImageAttachment, LocalEnvPolicy, NativeCompact, NativeCompactContext, NativeCompactResult, NormalizedEvent, OpenSpan, PermissionDecision, PermissionModel,
   PermissionRequest, PermissionWait, ProfileRuntime, ProviderConfig, ProviderRetryKind, ProviderRetryPayload, RateLimitReporting, RegisteredProfile, RemoteDialect,
-  RemoteResumeState, RemoteSessionHost, RemoteSessionOpenArgs, RemoteSessionResume, SecretRef, SessionCapabilities,
+  RemoteResumeState, RemoteSessionHost, RemoteSessionOpenArgs, RemoteSessionResume, RunNativeCompactOpts, SecretRef, SessionCapabilities,
   SessionAnswer, SessionAskOutcome, SessionAskRequest, SessionDriver, SessionEnd, SessionHost, SessionInfo, SessionOpenArgs,
   SessionQuestion, SessionQuestionOption, SessionStdio, SessionStore, SpanOp,
   SpanState, SpawnResult, TurnOutcome, UsageProbeOptions, UsageWindow,
@@ -61,7 +61,7 @@ export type {
 export type { ProviderRuntime } from '../../../orchestrator/src/backends/provider-runtime.js';
 export type {
   ProviderEnvPlan, ProviderMcpOptions, ProviderMcpPlan, ProviderMcpRole, ProviderMcpServer, ProviderRedact, ProviderScratch,
-  ProviderAccount, ProviderAccountContext, ProviderBinary, ProviderGeneratedMedia, ProviderMedia, ProviderOsCredentials, ProviderProbeOptions, ProviderProbeResult,
+  ProviderAccount, ProviderAccountContext, ProviderAccountOsCredential, ProviderAccountOsCredentialHold, ProviderAccountOsCredentialRemoval, ProviderBinary, ProviderGeneratedMedia, ProviderMedia, ProviderOsCredentials, ProviderProbeOptions, ProviderProbeResult,
   ProviderCredentialStore, ProviderConversation, ProviderConverseOptions, ProviderGit, ProviderServeOptions, ProviderServer,
 } from '../../../orchestrator/src/backends/provider-services.js';
 export type { CatalogModel } from '../../../orchestrator/src/backends/catalog-model.js';
@@ -85,11 +85,12 @@ export type {
 /* ── Vocabulary: the types and constants of what a codec produces and the daemon reads ── */
 export type {
   ProviderAuthStatus, ProviderBinaryDeclaration, ProviderBinaryIdentity, ProviderBrand, ProviderUnverified, UnverifiedSubject, ProviderDeclarations, ProviderDesktopBuild,
-  ProviderAccountsDeclaration, ProviderInstallPlan, ProviderLoginDriver, ProviderLoginIdentity, ProviderLoginPrompt,
+  ProviderAccountsDeclaration, ProviderHostSignInDeclaration, ProviderInstallPlan, ProviderLoginDriver, ProviderLoginIdentity, ProviderLoginPrompt,
+  ProviderTokenDriver, ProviderNpmNative, NpmNativeTarget, ProviderModelCache, ProviderCachedModel,
   ProviderLoginRun, ProviderServiceNeed, InstallPlatform, PackageManagerName, TemplateContext,
 } from '../../../orchestrator/src/backends/provider-declarations.js';
 export {
-  BINARY_IDENTITY_MAX_PATTERN, INSTALL_PLATFORMS, MAX_BRAND_SVG_BYTES, PACKAGE_MANAGERS, SERVICE_NEEDS, UNVERIFIED_NOTE_MAX_CHARS,
+  BINARY_IDENTITY_MAX_PATTERN, INSTALL_PLATFORMS, MAX_BRAND_SVG_BYTES, NPM_NATIVE_TARGETS, PACKAGE_MANAGERS, SERVICE_NEEDS, UNVERIFIED_NOTE_MAX_CHARS,
   UNVERIFIED_SUBJECTS,
 } from '../../../orchestrator/src/backends/provider-declarations.js';
 export { MODEL_TIERS } from '../../../orchestrator/src/backends/catalog-model.js';

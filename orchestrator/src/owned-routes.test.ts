@@ -20,12 +20,12 @@ const OWNED_READS = [
   'listTasks', 'getTask', 'listTasksByRoutine',
   'listNotifications', 'getNotification', 'countActiveNotifications',
   'countActiveByType', 'listActiveNotifications',
-  'listProjectTodo', 'getProjectTodo', 'countOpenProjectTodo',
+  'listProjectTodo', 'getProjectTodo', 'countOpenProjectTodo', 'countProjectTodo', 'listTodoIntegrations',
   'listInbox', 'listAllInbox', 'getMessage', 'listMessagesForMission', 'pickMessage',
   'listBrowserSessions', 'getBrowserSession',
   'listPendingProposals', 'getProposal',
   'listDreamProposals', 'listActiveDreams', 'getDreamProposal', 'countActiveDreams',
-  'listMissions', 'getMission', 'searchMissions', 'listChildMissions', 'listMissionsByTask',
+  'listMissions', 'getMission', 'searchMissions', 'findMissionsByIdPrefix', 'listChildMissions', 'listMissionsByTask',
   'getStats',
 ];
 

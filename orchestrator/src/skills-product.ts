@@ -6,13 +6,18 @@
  * They used to exist only in the home of the machine Timon was built on: a
  * fresh install spawned its tasks without the closing protocol and without the
  * `allowed_tools` these skills grant, with nothing but a `[skills] … not found`
- * warning in the daemon log. Shipped here, seeded like every bundled skill, and
- * never overwritten once present (no `version`): an operator who edited one
- * keeps their copy.
+ * warning in the daemon log. Shipped here, seeded like every bundled skill.
+ *
+ * `timon-task` and `timon-worktree` carry a `version`: their wording is the
+ * protocol of every task, so a change to it (the pull-request landing) must
+ * reach the installs that already seeded them. Raise it with every change to
+ * their text. A copy edited at the current version is kept; an older one is
+ * replaced (`seedBundledSkills`).
  */
 export const PRODUCT_SKILLS: ReadonlyArray<{ id: string; content: string; version?: number }> = [
   {
     id: 'timon-task',
+    version: 3,
     content: `---
 allowed_tools: ["Bash(timon:*)"]
 ---
@@ -175,7 +180,11 @@ timon task create --title "merge"  --type merge --agent <merger> --group-id "$GR
 - \`review\` — audit of the diff of a \`code\` task (put it in \`--deps\`).
   Inherits the same worktree. Read-only.
 - \`merge\` — integrates the approved branch into its base. Local only; a push
-  needs an explicit authorisation in the project's instructions.
+  needs an explicit authorisation in the project's instructions. With
+  \`--landing pr\`, the last task of a job that lands through a pull request:
+  it opens the pull request instead; with \`--landing local\`, the last task
+  of a job on a branch of its own: it merges that branch into its local
+  target (see below).
 - \`research\`, \`doc\` — no worktree, free work in the agent's cwd.
 - \`chore\` — miscellaneous ops and cleanup.
 
@@ -236,8 +245,9 @@ also cut the verification loop, so nothing goes BLOCKED automatically.
 
 **If your task is \`code-self\` or \`code-group\`, you create NO \`review\` or
 \`merge\` task** (your brief repeats it). In \`code-self\`, you integrate your
-branch yourself, with an explicit message (see "Merge messages" below), and
-close with:
+branch yourself from your own worktree, on a detached copy of the base, with
+an explicit message (see "Merge messages" below), then move the base by
+reference as your brief says, and close with:
 
 \`\`\`bash
 timon task done <TASK_ID> --comment "…" --merged-sha <sha of the merge commit>
@@ -266,17 +276,23 @@ message:
 git merge --no-ff -m "merge: integrate the task branch into <base>" <source-branch>
 \`\`\`
 
-The final integration is one command, repeated at the end of your brief:
+The final integration moves the base **by reference**, one command repeated
+at the end of your brief:
 
 \`\`\`bash
-git -C <main-repository> merge --ff-only timon/merge/<task-id>
+git -C <main-repository> push . timon/merge/<task-id>:<base>
 \`\`\`
 
-If it refuses, the base has moved: go back to your worktree,
+It only accepts a fast-forward, and git refuses it for a branch checked out
+anywhere. Never a \`--ff-only\` merge in the main repository: it moves
+whatever HEAD stands on, which, detached, is the user's own position and not
+the base. The one exception, when the main repository is checked out ON the
+base, is spelled out by your brief. Then read the base back
+(\`git -C <main-repository> rev-parse <base>\`): it must equal your tip.
+
+If the move refuses, the base has moved: go back to your worktree,
 \`git merge --no-edit -m "merge: bring <base> into the task branch" <base>\`,
-resolve, try again. Never \`--force\`. When the main repository is checked
-out on another branch than the base, your brief gives the reference-only
-command to use instead: follow it.
+resolve, try again. Never \`--force\`.
 
 ### Merge messages
 
@@ -286,7 +302,7 @@ with **no task or mission id**. Git's default, \`Merge branch
 hook, which leaves the merge unfinished; where no hook stops it, it publishes
 internal ids. After resolving a conflict, conclude with \`git commit
 --no-edit\`: the message given with \`-m\` is kept. A fast-forward
-(\`--ff-only\`, \`push .\`) creates no commit and needs no message.
+(\`push .\`, \`--ff-only\`) creates no commit and needs no message.
 
 **Never delete a file your branch does not ask to delete.** An automatic
 check compares what your merge deleted with what your branch deleted; on a
@@ -296,6 +312,75 @@ restore them.
 Your branch may have been **brought up to date** on its base before you
 started. If conflicts are open, your brief says so first: resolve and commit
 them BEFORE anything else.
+
+### Projects that land through a pull request
+
+A project can be set to land its jobs through pull requests
+(\`timon project set-integration <slug> --mode pr …\`). Its jobs then never
+merge into the target branch (\`main\`) on this machine:
+
+- every task of the job starts from the job's **integration branch**
+  (\`feat/<topic>\`), which the daemon cuts from the remote's target
+  (\`origin/main\`) at the first dispatch. The series planner (\`kanban_plan\`)
+  names it and gives it to every task with \`--base\` (plus \`--project <slug>\`
+  when you are not in the job's project: keep it); a task created without a
+  base gets one named after its title;
+- reviews and merges run as usual, into that branch;
+- the job ends on a \`merge\` task created with \`--landing pr\`, in deps on the
+  job's code tasks (or on the grouped merge in \`code-group\`). It opens the
+  pull request with \`timon pr open\` (MCP \`pr_open\`): the daemon checks the
+  account, the remote, the commits and the public tree, pushes the branch and
+  opens it. A person merges it on the forge; Timon notices it afterwards,
+  closes the job's TO DO ideas, and the job's pilot gets one message when the
+  pull request is merged, or closed without a merge;
+- a job the planner runs **sequentially** (coded in a mission, no task) gets
+  the same branch through \`timon pr branch <branch>\` (MCP \`pr_branch\`):
+  the daemon cuts it and returns a worktree detached on it. The pilot codes
+  and commits only there, moves the branch by reference after each commit
+  (\`git push . HEAD:refs/heads/<branch>\` from the worktree), then creates the
+  same \`--landing pr\` task, with no deps and with \`--todo <id>\` when the job
+  carries a TO DO idea, and removes the worktree.
+
+Never \`git push\`, never \`gh\`, never a merge into the target yourself. A
+task based on the target itself is refused at dispatch.
+
+### The branch the planner chose, and where it ends
+
+The person answering the planner may start the job from a branch the
+repository **already has**, and may **keep** the work on its branch: the
+plan's \`commands\` then have no last task, nothing is merged or pushed, and
+the job's TO DO ideas stay \`partial\` until the branch lands. Run the
+commands as given; never add the last task yourself.
+
+In a project that merges locally, a job the planner put on a branch of its own
+works the same way: every task starts from that branch (cut from the project's
+local target, or taken as it is), and the job ends on a \`merge\` task created
+with \`--landing local\` (or on nothing when the work is kept on the branch).
+That task merges the branch into the target on this machine and closes with the
+target's full sha; the daemon checks it with git, then closes the job's ideas.
+A sequential job of such a project gets its branch and its worktree through
+\`timon job branch <branch>\`, the same command as \`timon pr branch\` under a
+name that fits a project with no pull request.
+
+### Landing a job kept on its branch
+
+A job kept on its branch lands later, when a person decides it, with ONE
+gesture: the Jobs widget, or
+
+\`\`\`bash
+timon pr land <job-id|series-id>                                         # merges locally
+timon pr land <job-id|series-id> --title "…" --body-file <file>          # pull request project
+\`\`\`
+
+(MCP \`pr_land\`, which needs \`projects:manage\`). In a project that merges
+locally, the daemon merges the branch into the target on this machine
+(fast-forward, else a merge commit written without a working tree), refuses a
+conflict with its files, and closes the job's ideas. In a project that lands
+through pull requests, it opens the job's pull request with the checks of
+\`timon pr open\` (a title is required), or a new one when the previous one
+was closed without a merge. It is refused while a task of the job still waits
+or runs. **Run it only when your brief or a person asks for it**: keeping the
+work on its branch was their choice, never land it on your own.
 
 ### Series fallback plan (quota exhausted)
 
@@ -386,6 +471,7 @@ timon task update <TASK_ID> --priority 5 --title "New title"
   },
   {
     id: 'timon-worktree',
+    version: 1,
     content: `---
 allowed_tools: ["Bash(timon:*)", "Bash(git:*)"]
 ---
@@ -460,18 +546,22 @@ You have YOUR worktree (branch \`timon/merge/<TASK_ID>\`). You integrate
    into <base>" <source-branch>\`), resolve conflicts, build, test.
 3. **Never write to the main repository's working directory** (\`git add\`,
    \`commit\`, \`checkout\`, \`reset\`, \`update-ref\`): other agents share it. The
-   final integration is the single command your brief gives, usually:
+   final integration is the single command your brief gives, usually a move
+   by reference:
    \`\`\`bash
-   git -C <main-repository> merge --ff-only <your-branch>
+   git -C <main-repository> push . <your-branch>:<base>
    \`\`\`
-   If it refuses, the base has moved: \`git merge --no-edit -m "merge: bring
-   <base> into the task branch" <base>\` in your worktree, resolve, try
-   again. Never force.
+   Never a \`--ff-only\` merge in the main repository unless your brief says
+   it stands on the base. If the move refuses, the base has moved:
+   \`git merge --no-edit -m "merge: bring <base> into the task branch" <base>\`
+   in your worktree, resolve, try again. Never force.
 4. Get the COMPLETE sha (40 hex):
    \`\`\`bash
    MERGED_SHA=$(git -C <main-repository> rev-parse <base>)
+   test "$MERGED_SHA" = "$(git rev-parse HEAD)"   # the base really moved
    \`\`\`
 5. **Only if a push is authorised**: \`git push\`. Say so in the close comment.
+   A job that lands through a pull request never pushes from here: see below.
 6. Close with the sha:
    \`\`\`bash
    timon task done <TASK_ID> --merged-sha "$MERGED_SHA" --comment "merged into <base>, push=<yes|no>"
@@ -479,6 +569,26 @@ You have YOUR worktree (branch \`timon/merge/<TASK_ID>\`). You integrate
 7. Cleanup, last: \`timon worktree dispose <TASK_ID>\` removes the worktree and
    the local branch. Your \`cwd\` no longer exists afterwards: finish
    everything else before.
+
+### \`type=merge\` with \`landing: pr\` (the job's pull request)
+
+You merge no task branch: the job's work is already in its integration branch
+(your base, \`feat/<topic>\`), and it reaches the target through a pull
+request. Your brief gives the exact commands:
+
+1. In your worktree, bring the target in if it moved
+   (\`git fetch --no-tags <remote> <target>\`, then
+   \`git merge --no-edit -m "merge: bring <remote>/<target> into the task branch" <remote>/<target>\`),
+   resolve, run the checks of the packages the job touched.
+2. If that created a commit, move the integration branch by reference
+   (\`git -C <main-repository> push . <your-branch>:<base>\`).
+3. Write the title and the description in English: what changes, why, how it
+   was checked. No task or mission id, no TODO number, no attribution line, no
+   \`Fixes #n\` for now.
+4. \`timon pr open <TASK_ID> --title "…" --body-file <file>\`. The daemon checks,
+   pushes and opens; a refusal lists the failed checks. Fix what you can with
+   new commits (never rewrite one), or block the task with the checks.
+5. \`timon task done <TASK_ID> --merged-sha <full sha of the base> --comment "pull request <url> opened"\`.
 
 ## Hard rules
 

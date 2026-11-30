@@ -79,15 +79,23 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { cpus, homedir, loadavg } from 'node:os';
 import { basename, join } from 'node:path';
 import { config } from './config/load.js';
+import type { TimonConfig } from './config/schema.js';
 import { apiError } from './api-error.js';
+import { daemonMessage, type DaemonMessage } from './daemon-message.js';
+import { CwdUnusableError } from './cwd-check.js';
 import { getHost } from './host/index.js';
-import { FENCE_EXIT, fenceLaunchDecision, type FenceStatus } from './host/fence.js';
+import { nodeRuntime } from './host/node-runtime.js';
+import { daemonRuntimePaths } from './mission-fence-target.js';
+import { FENCE_EXIT, fenceLaunchDecision, launcherCpuIncompatible, type FenceStatus } from './host/fence.js';
 import {
-  agentPackageCacheDir, isFenceSegment, missionTmpDir, resolveFence, type FenceMode, type FenceTarget, type IsolationTarget,
+  agentPackageCacheDir, fenceConfigWritesCredentialStore, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir, resolveFence,
+  type FenceMode, type FencePolicy, type FenceTarget, type IsolationTarget,
 } from './host/isolation.js';
 import type { FenceMechanism, HostFence, HostFenceWitness } from './host/types.js';
+import { fenceMechanismName, fenceRefusalMessage, type FenceRefusal } from './fence-refusal.js';
 import { argsUnderFence, type NestedSandboxDeclaration } from './backends/permission-models.js';
 import { hasSystemd, systemctl, systemctlCallCount } from './host/systemd.js';
+import type { LaunchInterpreter } from './host/launch-path.js';
 import {
   instancePrefix,
   isLegacyMissionScope,
@@ -100,6 +108,7 @@ import { RETIRED_SETTINGS, resolve, retiredSettingsInUse, settingBool, settingNu
 import {
   diffScopeKills,
   formatKillNotice,
+  killNoticeMessage,
   missionPrefixOfScope,
   parseKernelOom,
   readScopeSnapshots,
@@ -428,6 +437,10 @@ export type MissionFenceOutcome =
     readonly workspace: 'rw' | 'ro';
     /** The agent's package cache (`agentPackageCacheDir`), for the package managers; null without one. */
     readonly packageCacheDir: string | null;
+    /** A `writable` grant reaches the macOS login keychain (`fenceWritesCredentialStore`): the CLI can renew its sign-in there. */
+    readonly credentialStoreWritable: boolean;
+    /** The policy the launcher applies: what a refusal is checked against (`fence-refusal.ts`). */
+    readonly policy: FencePolicy;
   }
   /** `warning` is null only when the configuration turned the fence off. */
   | { readonly state: 'unfenced'; readonly warning: string | null; readonly tampered: boolean };
@@ -443,6 +456,21 @@ export class MissionFenceRefusedError extends Error {
 }
 
 /**
+ * The fence applies, and refuses a path the launch hands the CLI
+ * (`fencePreflight`): the CLI would only fail on it, turn after turn. A
+ * refusal like `enforce`'s for whoever retries (no launch does better until
+ * the setting or Timon changes), with the path it is about.
+ */
+export class MissionFenceBlockedError extends MissionFenceRefusedError {
+  readonly refusal: FenceRefusal;
+  constructor(refusal: FenceRefusal) {
+    super(fenceRefusalMessage(refusal));
+    this.name = 'MissionFenceBlockedError';
+    this.refusal = refusal;
+  }
+}
+
+/**
  * The body a route answers for a launch that failed. A fence refusal keeps a
  * code the interface translates, so the person reads why Timon refused, in
  * their language, rather than a launch error like any other; anything else
@@ -454,11 +482,19 @@ export class MissionFenceRefusedError extends Error {
  * agent is still talking" and answers by queueing the message.
  */
 export function launchErrorStatus(err: unknown, otherwise: number): number {
-  return err instanceof MissionFenceRefusedError ? 503 : otherwise;
+  if (err instanceof MissionFenceRefusedError) return 503;
+  // The agent's folder is gone or closed: the request is fine, the setup is not (TIM-0148).
+  if (err instanceof CwdUnusableError) return 409;
+  return otherwise;
 }
 
 export function missionLaunchErrorBody(err: unknown): { error: string; code?: string } {
+  if (err instanceof MissionFenceBlockedError) {
+    const { display, access, mechanism } = err.refusal;
+    return { ...apiError('mission_fence_blocked', err.message, { path: display, access, mechanism: fenceMechanismName(mechanism) }) };
+  }
   if (err instanceof MissionFenceRefusedError) return { ...apiError('mission_fence_refused', err.message) };
+  if (err instanceof CwdUnusableError) return { ...apiError('cwd_unusable', err.message, { path: err.path }) };
   return { error: err instanceof Error ? err.message : String(err) };
 }
 
@@ -529,6 +565,10 @@ let reportedFence: string | null = null;
 
 /** Causes of an unfenced launch already told to the log in this daemon life. */
 const warnedUnfenced = new Set<string>();
+/** Configured fence grants already named in the log as leading nowhere: once per path. */
+const warnedMissingGrants = new Set<string>();
+/** Agents already named in the log as running in the whole `workspace` folder: once per agent. */
+const notedSharedWorkspace = new Set<string>();
 
 function reportFenceReady(mechanism: FenceMechanism, abi: number): void {
   const key = `${mechanism}:${abi}`;
@@ -560,7 +600,7 @@ function prepareFencedFolders(target: FenceTarget): { tmpDir: string | null; pac
   }
   // Only for an agent folder that exists: a name alone never creates an agent.
   let packageCacheDir: string | null = null;
-  if (target.agent && isFenceSegment(target.agent)) {
+  if (target.agent && isFenceAgent(target.agent)) {
     const agentDir = join(target.timonHome, 'agents', target.agent);
     if (existsSync(agentDir)) {
       make(join(agentDir, 'memory'));
@@ -589,7 +629,38 @@ export type FenceMissionOptions = {
   nestedSandbox?: NestedSandboxDeclaration | undefined;
   /** Where the decision and the dropped grants are reported. */
   warn?: (line: string) => void;
+  /**
+   * The interpreter the CLI runs through (`nodeInterpreter`): put in front of
+   * it once its own arguments are final, so that what the fence adds to them
+   * stays the CLI's and never becomes the interpreter's.
+   */
+  interpreter?: LaunchInterpreter | null | undefined;
 };
+
+/** `cmd` with `args`, or the interpreter that runs it, then `cmd` as its script. */
+function throughInterpreter(cmd: string, args: string[], interpreter: LaunchInterpreter | null | undefined): { cmd: string; args: string[] } {
+  return interpreter ? { cmd: interpreter.file, args: [...interpreter.args, cmd, ...args] } : { cmd, args };
+}
+
+/**
+ * Whether the next launch of a mission of `target` will run inside a fence that
+ * keeps the OS credential store read-only, asked before the provider builds its
+ * command: `fenceMissionCommand` then decides for real, on the same configuration
+ * and the same probe. Read by the move of an account's keychain entry
+ * (`mission-fence-state.ts`), which only such a launch needs: outside the fence,
+ * or with a `writable` exception reaching the keychain, the CLI updates the entry
+ * itself. A wrong guess costs a needless move or none, never a lost sign-in:
+ * that launch's CLI is not running yet, and once it runs, it is recorded as what it is.
+ */
+export function missionFenceExpected(
+  target: { agent?: string; project?: string } = {},
+  on: { cfg?: TimonConfig; fence?: HostFence | undefined; platform?: NodeJS.Platform; home?: string } = {},
+): boolean {
+  const cfg = on.cfg ?? config();
+  const fence = 'fence' in on ? on.fence : getHost().fence;
+  if (cfg.host.isolation.filesystem === 'off' || hostFenceStatus(fence).state !== 'ready') return false;
+  return !fenceConfigWritesCredentialStore(cfg, target, on.platform ?? getHost().platform, on.home ?? homedir());
+}
 
 /**
  * The fence layer of a mission launch: the command wrapped by the host's
@@ -620,7 +691,7 @@ export function fenceMissionCommand(
       warnedUnfenced.add(decision.warning);
       warn(`${label} ${decision.warning}`);
     }
-    return { cmd, args, fence: { state: 'unfenced', warning: decision.warning, tampered: decision.tampered } };
+    return { ...throughInterpreter(cmd, args, options.interpreter), fence: { state: 'unfenced', warning: decision.warning, tampered: decision.tampered } };
   };
 
   if (mode === 'off') return unfenced({ state: 'unsupported', reason: 'off', abi: 0 });
@@ -640,18 +711,35 @@ export function fenceMissionCommand(
     warn(`${label} the CLI's sandbox level option (${options.nestedSandbox?.level?.flag ?? ''}) is not in its launch: its own sandbox may fail inside the fence`);
   }
   const workspace = nested.readOnly || target.workspace === 'ro' ? 'ro' : 'rw';
+  // The daemon's own release is what the mission's Timon MCP servers run from.
+  const runtime = target.runtime ?? daemonRuntimePaths(nodeRuntime(cfg));
   const policy = resolveFence(
     { ...cfg, host: { ...cfg.host, isolation: { ...cfg.host.isolation, filesystem: mode } } },
-    { ...target, workspace },
+    { ...target, workspace, runtime },
   );
-  for (const { path, reason } of policy.ignored) {
+  for (const { path, reason, config: configured } of policy.ignored) {
     if (reason !== UNRESOLVED_GRANT) warn(`${label} fence grant on ${path} dropped: ${reason}`);
+    // An exception a person wrote on a folder not made yet opens nothing, and the
+    // missions that count on it fail on it: said once per path, not at every turn.
+    else if (configured && !warnedMissingGrants.has(path)) {
+      warnedMissingGrants.add(path);
+      warn(`${label} fence exception on ${path} opens nothing: the folder does not exist. `
+        + 'Create it, or remove it from Settings › System › Security; it applies from the next mission.');
+    }
+  }
+  const sharedKey = target.agent ?? '';
+  if (policy.sharedWorkspace && !notedSharedWorkspace.has(sharedKey)) {
+    notedSharedWorkspace.add(sharedKey);
+    warn(`${label} agent "${target.agent ?? '?'}" works in ${policy.sharedWorkspace} itself, which the fence grants whole for compatibility: `
+      + 'its missions also reach the other folders in it. Give the agent a project folder (a folder inside it) for a stricter fence.');
   }
   const policyFile = fencePolicyFile(target.timonHome, unit);
+  const credentialStoreWritable = fenceWritesCredentialStore(policy, target.platform ?? process.platform, target.home ?? homedir());
   try {
-    const wrapped = fence.wrap(policy, cmd, nested.args, policyFile);
+    const run = throughInterpreter(cmd, nested.args, options.interpreter);
+    const wrapped = fence.wrap(policy, run.cmd, run.args, policyFile);
     reportFenceReady(fence.mechanism, status.abi);
-    return { ...wrapped, fence: { state: 'fenced', mechanism: fence.mechanism, policyFile, tmpDir, workspace, packageCacheDir } };
+    return { ...wrapped, fence: { state: 'fenced', mechanism: fence.mechanism, policyFile, tmpDir, workspace, packageCacheDir, credentialStoreWritable, policy } };
   } catch (err) {
     return unfenced({ state: 'unsupported', reason: `the fence policy cannot be applied (${(err as Error).message})`, abi: status.abi });
   }
@@ -693,8 +781,8 @@ const LAUNCHER_SPAWN_FAILURES: ReadonlySet<string> = new Set(['ENOENT', 'EACCES'
  * the fence cannot be applied on this machine, or null when it proves nothing
  * of the kind — the launcher applied it, or gave no conclusive answer (no
  * answer in time, a spawn error that is not the launcher's, an end by a
- * signal). The payload prints nothing and exits 0, so a failure here is the
- * launcher's. Under Landlock, 127 means every fence step succeeded and only
+ * signal other than SIGILL). The payload prints nothing and exits 0, so a
+ * failure here is the launcher's. Under Landlock, 127 means every fence step succeeded and only
  * the payload could not run; 78 and 64 are the daemon's bugs, not the
  * machine's (as for a launch). Under Seatbelt, only a numeric non-zero exit
  * is a failure: `sandbox-exec` reports a refused profile that way, while a
@@ -706,6 +794,9 @@ export function fenceWitnessFailure(mechanism: FenceMechanism, witness: HostFenc
     return `the fence launcher cannot run (${witness.reason})`;
   }
   if (mechanism === 'landlock') {
+    // The payload is a system binary that runs anywhere: an illegal
+    // instruction is the launcher's own, built for a newer CPU than this one.
+    if (witness.signal === 'SIGILL') return launcherCpuIncompatible();
     if (witness.status !== FENCE_EXIT.unavailable && witness.status !== FENCE_EXIT.osError) return null;
     return launcherLine(witness.stderr, 'timon-fence: ') ?? `timon-fence exited with ${witness.status}`;
   }
@@ -761,7 +852,7 @@ const FENCE_STDERR_PEEK = 4096;
  * way. Removes the launch's policy once all is done; the promise settles then.
  */
 export function watchFencedLaunch(
-  proc: { stderr: NodeJS.ReadableStream | null; once(event: 'close', listener: (code: number | null) => void): unknown },
+  proc: { stderr: NodeJS.ReadableStream | null; once(event: 'close', listener: (code: number | null, signal?: NodeJS.Signals | null) => void): unknown },
   outcome: MissionFenceOutcome | null,
   options: { fence?: HostFence | undefined } = {},
 ): Promise<void> {
@@ -782,14 +873,17 @@ export function watchFencedLaunch(
   };
   stderr?.on('newListener', arm);
   return new Promise((resolve) => {
-    proc.once('close', (code) => {
+    proc.once('close', (code, signal) => {
       stderr?.removeListener('newListener', arm);
       stderr?.removeListener('data', peek);
       const done = (): void => {
         releaseFencePolicy(outcome);
         resolve();
       };
-      const suspected = fenceLaunchFailure(outcome.mechanism, code, head.slice(0, FENCE_STDERR_PEEK)) !== null;
+      // A launcher built for a newer CPU dies with SIGILL before it says a
+      // word; so can the CLI itself, which the witness tells apart.
+      const suspected = fenceLaunchFailure(outcome.mechanism, code, head.slice(0, FENCE_STDERR_PEEK)) !== null
+        || (outcome.mechanism === 'landlock' && signal === 'SIGILL');
       if (!suspected || fenceBrokenAtLaunch !== null || fenceWitnessInFlight) {
         done();
         return;
@@ -809,6 +903,8 @@ export function watchFencedLaunch(
 export type MissionLaunchTarget = IsolationTarget & Partial<FenceTarget> & {
   /** Cf. `FenceMissionOptions.nestedSandbox`. */
   nestedSandbox?: NestedSandboxDeclaration | undefined;
+  /** Cf. `FenceMissionOptions.interpreter`. */
+  interpreter?: LaunchInterpreter | null | undefined;
 };
 
 /** Wraps a spawn command in a confined systemd scope + nice +
@@ -838,8 +934,9 @@ export function wrapMissionLaunch(
   const fenced: MissionLaunch = target?.timonHome
     ? fenceMissionCommand(cmd, args, unit, { ...target, timonHome: target.timonHome, missionId: target.missionId ?? missionId }, {
       ...(target.nestedSandbox ? { nestedSandbox: target.nestedSandbox } : {}),
+      ...(target.interpreter ? { interpreter: target.interpreter } : {}),
     })
-    : { cmd, args, fence: null };
+    : { ...throughInterpreter(cmd, args, target?.interpreter), fence: null };
   if (!guardEnabled() || !hasSystemd() || wrapUsable === false) return fenced;
   return { ...getHost().confine(fenced.cmd, fenced.args, unit, target), fence: fenced.fence };
 }
@@ -1035,7 +1132,7 @@ const lastEvents = new Map<string, Watched>();
 let watchTimer: NodeJS.Timeout | null = null;
 
 /** Injected by index.ts to avoid an import cycle with notifications.ts. */
-type AlertFn = (opts: { title: string; body: string; urgent: boolean }) => void;
+type AlertFn = (opts: { title: string; body: string; urgent: boolean; message?: DaemonMessage }) => void;
 let alertSink: AlertFn = ({ title, body }) => console.warn(`[resources] ALERTE ${title} — ${body}`);
 
 export function setResourceAlertSink(fn: AlertFn): void {
@@ -1073,6 +1170,9 @@ function checkUnit(
       body: `Cgroup ${unit} hit MemoryMax (${fmtGb(st.memoryMax)}) ${st.events.max - prev.max} time(s).`
         + ` No OOM kill so far, but there is no headroom left.`,
       urgent: true,
+      message: daemonMessage('resource_memory_max', {
+        label, unit, max: fmtGb(st.memoryMax), times: st.events.max - prev.max,
+      }),
     });
     return;
   }
@@ -1084,6 +1184,9 @@ function checkUnit(
       body: `Cgroup ${unit} went over MemoryHigh (${fmtGb(st.memoryHigh)}) — usage ${fmtGb(st.memoryCurrent)}.`
         + ` The kernel throttles and reclaims memory; nothing is killed, but the load is abnormal.`,
       urgent: false,
+      message: daemonMessage('resource_memory_high', {
+        label, unit, high: fmtGb(st.memoryHigh), usage: fmtGb(st.memoryCurrent),
+      }),
     });
   }
 }
@@ -1094,6 +1197,9 @@ function genericOomAlert(n: number, unit: string, label: string, st: CgroupStats
     body: `The kernel killed ${n} process(es) of cgroup ${unit} (memory ${fmtGb(st.memoryCurrent)} / max ${fmtGb(st.memoryMax)}).`
       + ` A task may have failed without a readable message — check \`journalctl -k -g "Out of memory"\`.`,
     urgent: true,
+    message: daemonMessage('resource_oom_killed', {
+      count: n, label, unit, usage: fmtGb(st.memoryCurrent), max: fmtGb(st.memoryMax),
+    }),
   });
 }
 
@@ -1175,6 +1281,7 @@ async function attributeMissionOoms(
       title: `OOM: mission ${prefix ?? kill.scope} — process killed`,
       body: text,
       urgent: true,
+      message: killNoticeMessage(kill, prefix ?? kill.scope),
     });
   }
   if (attributed === 0) genericOomAlert(n, MISSION_SLICE, 'missions', st);
@@ -1203,6 +1310,9 @@ export function checkSlicePressure(avg10: number | null, st: Pick<CgroupStats, '
       + `(usage ${fmtGb(st.memoryCurrent)} / max ${fmtGb(st.memoryMax)}). Above `
       + `${SLICE_OOMD_PRESSURE_LIMIT} for 20 s, systemd-oomd will kill a mission.`,
     urgent: true,
+    message: daemonMessage('resource_pressure_high', {
+      pressure: avg10.toFixed(0), usage: fmtGb(st.memoryCurrent), max: fmtGb(st.memoryMax), limit: SLICE_OOMD_PRESSURE_LIMIT,
+    }),
   });
 }
 

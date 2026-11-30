@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Script } from 'node:vm';
-import ts from 'typescript';
+import { SHELL_LOCALES_DIR, writeEngine } from './native-browser-smoke.fixture.js';
+import { smokeArgs, smokeElectron, smokeEnv } from './electron-binary.fixture.js';
 
 /**
  * The annotation bubble of TODO #481, end to end in a real Electron: the real engine, tab preload,
@@ -20,10 +20,6 @@ import ts from 'typescript';
  * panel is open for; annotate mode ends and the bubble's renderer with it. The page, watched from
  * its first script, sees no key, no focus change, no click of any of it.
  */
-
-const MODULES = ['native-browser', 'native-browser-protocol', 'native-browser-credentials', 'native-browser-user-agent',
-  'native-browser-devtools', 'native-browser-cookies', 'native-browser-chrome', 'native-browser-chrome-signin',
-  'native-browser-recorder', 'native-browser-annotator', 'native-browser-bubble', 'native-browser-annotation-overlay'];
 
 const fixture = String.raw`
 const { app, dialog, BrowserWindow, desktopCapturer, screen } = require('electron');
@@ -55,6 +51,8 @@ const PAGE = '<!doctype html><meta charset="utf-8"><title>Shop</title><script>'
 (async () => {
   await app.whenReady();
   app.dock?.hide();
+  // Read from this temporary folder, the shell would find no language and show its keys.
+  (await import('./shell-i18n.js')).useShellLocales(process.env.TIMON_SMOKE_LOCALES);
   const { NativeBrowserEngine } = await import('./native-browser.js');
   // The daemon, as far as the bubble sees it: the four routes it calls, answered from the engine's own queue.
   const sealed = new Map();
@@ -143,6 +141,8 @@ const PAGE = '<!doctype html><meta charset="utf-8"><title>Shop</title><script>'
     await attach();
     page = activeTab().view.webContents;
     await command('annotateStart', human);
+    // The tab learns over IPC that it annotates; a point asked on that same channel is answered after it.
+    await command('annotatePick', { x: 1, y: 1, preview: true, ...human });
     await js(page, 'seen.splice(0); true');
 
     // ---- A click on an element opens the bubble on it, with the keyboard -------------------------
@@ -235,26 +235,15 @@ interface Report {
 
 async function runSmoke(): Promise<Report> {
   const root = await mkdtemp(join(tmpdir(), 'timon-bubble-smoke-'));
-  const electron = createRequire(import.meta.url)('electron') as string;
+  const electron = smokeElectron();
   try {
-    await writeFile(join(root, 'package.json'), '{"type":"module"}');
-    for (const name of MODULES) {
-      const source = await readFile(new URL(`./${name}.ts`, import.meta.url), 'utf8');
-      await writeFile(join(root, `${name}.js`), ts.transpileModule(source, {
-        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-      }).outputText);
-    }
-    for (const name of ['native-browser-preload', 'native-browser-bubble-preload']) {
-      await writeFile(join(root, `${name}.cjs`), ts.transpileModule(await readFile(new URL(`./${name}.cts`, import.meta.url), 'utf8'), {
-        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-      }).outputText);
-    }
+    await writeEngine(root, { preloads: ['native-browser-preload', 'native-browser-bubble-preload'] });
     new Script(fixture, { filename: 'smoke.cjs' });
     await writeFile(join(root, 'smoke.cjs'), fixture);
-    const env: NodeJS.ProcessEnv = { ...process.env, TIMON_HOME: root };
+    const env: NodeJS.ProcessEnv = { ...process.env, TIMON_HOME: root, TIMON_SMOKE_LOCALES: SHELL_LOCALES_DIR };
     delete env.ELECTRON_RUN_AS_NODE;
-    const { stdout } = await promisify(execFile)(electron, [join(root, 'smoke.cjs')], {
-      env, timeout: 90_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024,
+    const { stdout } = await promisify(execFile)(electron, smokeArgs(join(root, 'smoke.cjs')), {
+      env: smokeEnv(env), timeout: 90_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024,
     }).catch((error) => { throw new Error(`Bubble smoke failed (${error.code ?? error.signal}): ${error.stdout}\n${error.stderr}`); });
     const line = stdout.split('\n').find((candidate) => candidate.startsWith('BUBBLE_REPORT '));
     assert.ok(line, stdout);

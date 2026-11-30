@@ -17,7 +17,7 @@ For a source installation, create the directory and write the following JSON, re
     "listen": {"host": "127.0.0.1", "port": 3000},
     "supervisor": "systemd-user"
   },
-  "host": {"docker": "disabled", "traefik": false},
+  "host": {"docker": "disabled"},
   "app": {
     "enabled": true,
     "listen": {"host": "127.0.0.1", "port": 3100},
@@ -26,7 +26,7 @@ For a source installation, create the directory and write the following JSON, re
 }
 ```
 
-Use `profile: "macos"` and `supervisor: "launchd"` on macOS, or `"windows"` for both on Windows. Use `linux-server` for a Linux server. For Docker features, change `host.docker` as needed; do not enable both app serving modes.
+Use `profile: "macos"` and `supervisor: "launchd"` on macOS, or `"windows"` for both on Windows. Use `linux-server` for a Linux server. Without a `profile` key, Timon uses the profile of the operating system it runs on: `linux-desktop` on a Linux machine with a desktop session, `linux-server` on one without. For Docker features, change `host.docker` as needed; do not enable both app serving modes.
 
 ## Where Timon keeps its files
 
@@ -38,7 +38,7 @@ Timon keeps everything in one data directory, the *Timon home*. In these docs `~
 | Configuration file | `~/.timon/timon.config.json` | `~/.timon/timon.config.json` | `%USERPROFILE%\.timon\timon.config.json` |
 | Agents (`config.json`, `system-prompt.md`, `memory/`) | `~/.timon/agents/<name>/` | `~/.timon/agents/<name>/` | `%USERPROFILE%\.timon\agents\<name>\` |
 | Project settings and memory (not your source code) | `~/.timon/projects/<slug>/` | `~/.timon/projects/<slug>/` | `%USERPROFILE%\.timon\projects\<slug>\` |
-| Default working folder of the agents created during setup | `~/.timon/workspace/` | `~/.timon/workspace/` | `%USERPROFILE%\.timon\workspace\` |
+| Default working folder of the agents created during setup | `~/.timon/workspace/home/` | `~/.timon/workspace/home/` | `%USERPROFILE%\.timon\workspace\home\` |
 | Installed plugins | `~/.timon/plugins/` | `~/.timon/plugins/` | `%USERPROFILE%\.timon\plugins\` |
 | Custom LLM backends | `~/.timon/backends/<id>.json` | `~/.timon/backends/<id>.json` | `%USERPROFILE%\.timon\backends\<id>.json` |
 | Logs (one file per day: `daemon-<date>.log`, `desktop-<date>.log`) | `~/.timon/tmp/` | `~/.timon/tmp/` | `%USERPROFILE%\.timon\tmp\` |
@@ -58,6 +58,14 @@ Setup does not ask for a working folder. The main orchestrator and the agents cr
 The loader merges the edition preset with your file, then applies schema defaults and supported environment overrides. Your file wins over the preset. Arrays are replaced, not concatenated.
 
 Registry settings resolve in this order: **environment → `settings` in the file → saved UI setting → default**. The UI shows the source, so a value controlled by the environment or file cannot be changed by saving another UI value.
+
+In the file, a registry setting goes under `settings`, by its name. For example, to keep a Linux server from installing the service that runs the built-in browser ([Run Timon on a headless server](headless-server.md#6-the-built-in-browser-on-a-server)), then run `timon service install`:
+
+```json
+{
+  "settings": { "TIMON_BROWSER_HOST_SERVICE": false }
+}
+```
 
 `modules` controls bundled modules; `plugins` controls third-party plugins by manifest ID. Values can be `true`, `false`, `"auto"` or an options object with `enabled`. Plugin toggles recompose the loader without a daemon restart. Changes to daemon addresses, host configuration or process environment require an operator-managed restart.
 

@@ -6,7 +6,7 @@
  * Routes extracted verbatim from `index.ts` (step 1.4).
  */
 import express from 'express';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createRole, deleteRole, isSafeRoleIconSvg, listRoles, getRole, resetRoleDirectives, updateRole } from '../../agent-roles.js';
 import { canonicalAgentName, createEphemeralAgent, deleteAgent, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, killRunningForAgent, listAgents, loadConfig, patchAgentConfig, renamedTriggerReason, spawnAgent, upsertAgent } from '../../agent.js';
@@ -20,16 +20,19 @@ import { agentAvatarSchema, applyAgentAvatar } from '../../agent-avatar.js';
 import { recordWriteOrigin } from '../../write-origin.js';
 import { GLOBAL_INSTRUCTIONS_FILE } from '../../paths.js';
 import { GLOBAL_INSTRUCTIONS_MAX_CHARS, readGlobalInstructions, writeGlobalInstructions } from '../../global-instructions.js';
-import { agentConfigRefusal, agentWideningDenied, canonicalizePermissionMode, isPrivilegedCaller, overrideAuthority, promptRewriteRefusal, rejectOverride, skillWideningDenied } from '../../users/privileged-overrides.js';
+import { agentConfigRefusal, agentWideningDenied, canonicalizePermissionMode, isPrivilegedCaller, overrideAuthority, personOnlyComputerDenied, PRIVILEGED_CONFIG_PERMISSION, promptRewriteRefusal, rejectOverride, skillWideningDenied } from '../../users/privileged-overrides.js';
 import { listSkillAttachments } from '../../skill-attachments.js';
 import { scopedDb } from '../../users/scoped-db.js';
-import { browseAgentFiles, deleteAgentPath, mkdirAgentPath, moveAgentPath, openAgentFileRaw, openExternalFileRaw, readExternalFile, renameAgentPath, writeAgentFile, writeExternalFile } from '../../files.js';
+import { AgentNoCwdError, browseAgentFiles, deleteAgentPath, mkdirAgentPath, moveAgentPath, openAgentFileRaw, openExternalFileRaw, readExternalFile, renameAgentPath, writeAgentFile, writeExternalFile } from '../../files.js';
 import { sendMedia } from '../../media-send.js';
 import { handleSpawn } from '../../http-helpers.js';
-import { defaultExcludedMcpIds, deleteMcp, getMcp, listMcp, missionTransport, redactMcpServer, setMcpOAuth, type McpHttpConfig, type McpStdioConfig, upsertMcp } from '../../mcp.js';
-import { buildAuthorizeUrl, discoverOAuth, dynamicRegister, exchangeCode, OAUTH_CALLBACK_PATH, oauthRedirectUri, oauthReturnPath, pkcePair, putPending, randomState, takePending } from '../../oauth.js';
+import { defaultExcludedMcpIds, deleteMcp, getMcp, listMcp, mcpOAuthClient, missionTransport, presentMcpServer, redactMcpServer, setMcpOAuth, type McpHttpConfig, type McpStdioConfig, upsertMcp } from '../../mcp.js';
+import { buildAuthorizeUrl, discoverOAuth, dynamicRegister, exchangeCode, OAUTH_CALLBACK_PATH, OAuthExchangeError, oauthErrorCode, oauthRedirectUri, oauthReturnPath, oauthState, pkcePair, putPending, settleState, takePending, usedState, type OAuthReturn } from '../../oauth.js';
 import { apiPort } from '../../api-url.js';
 import { agentDir, skillFile } from '../../paths.js';
+import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps } from '../../agent-config.js';
+import { normalizeAgentName } from '../../agent-name.js';
+import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
 import { chooseMainAgent, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
 import { missionLiveness, type MissionLiveness } from '../../mission-liveness.js';
@@ -40,7 +43,7 @@ import { auditActor, auditRequest } from '../../users/audit-actor.js';
 import { agentTrashEnabled, agentTrashRetentionDays, getAgentTrashEntry, isAgentTrashId, listAgentTrash, purgeAgentTrashEntry, readTrashedAgentConfig, trashedAgentSkills } from '../../agent-trash.js';
 import { listPending as listPendingPermissions } from '../../permissions.js';
 import { listAlwaysApprovals, revokeApproval } from '../../approval-rules.js';
-import { settingStr } from '../../settings.js';
+import { resolve as resolveSetting, settingStr } from '../../settings.js';
 import {
   defaultImportId, deleteEntryFile, findImportableSkill, importSkill, IMPORTABLE_SOURCES, isImportableId, isManagedPath, listAllSkills,
   planSkillImport, readEntryContent, resolveSkill, SkillImportError, timonSkillPath, writeEntryFile,
@@ -54,6 +57,9 @@ import {
 } from '../../users/skills-mcp-guard.js';
 import { AGENT_ICON_URL_PREFIX, isServedIconUrl, readAgentIcon } from '../../uploads.js';
 import { registerSkillAttachmentRoutes } from './skill-attachment-routes.js';
+import { registerExtraDirsRoutes } from './extra-dirs-routes.js';
+import { checkReasoningEffort } from './reasoning-effort.js';
+import { agentConfigNotices } from '../../auto-mode-preallow.js';
 import { migrateTrashedAgentSkills } from '../../agent-skills-migration.js';
 import { journalMissionSkillRead } from '../../skill-reads.js';
 import { listSkillFiles, readSkillFile, SkillFileError } from '../../skill-files.js';
@@ -140,6 +146,13 @@ const agentLookRequestSchema = z.object({
 
 const ICON_URL_REFUSAL = 'icon_url must be a picture served by Timon (/api/uploads/…); upload it with PUT /api/agents/:name/avatar';
 
+/** One literal code per import failure: the locale guard reads each one, and the values predate `apiError`. */
+function skillImportErrorBody(err: SkillImportError): ReturnType<typeof apiError> {
+  if (err.code === 'too_large') return apiError('too_large', err.message);
+  if (err.code === 'invalid_id') return apiError('invalid_id', err.message);
+  return apiError('unreadable', err.message);
+}
+
 const RECENT_DONE_MS = 2 * 60 * 1000;
 /** Extended window for manually started conversations: their pill is the only
  *  navigation path to the agent from the top bar. At 2 minutes, the pill
@@ -152,8 +165,16 @@ const STATE_RANK: Record<ActiveState, number> = {
   needs_action: 4, thinking: 3, idle: 2, done: 1,
 };
 
+/** The body of a refused operation in an agent's folder. An agent with no
+ *  folder gets its own code: the Files widget shows it as an empty state. */
+function agentFileError(err: unknown): ReturnType<typeof apiError> {
+  const message = (err as Error).message;
+  if (err instanceof AgentNoCwdError) return apiError('agent_no_cwd', message);
+  return apiError('agent_file_refused', message, { detail: message });
+}
+
 /** Verifies that an agent config cwd points to a real directory. Prevents an
- *  agent (typically the `_main` LLM) from creating/patching a config with an
+ *  agent (typically the main agent's LLM) from creating/patching a config with an
  *  invented path (for example `/workspace/projects/foo`): that creates an
  *  agent that crashes immediately on every spawn with ENOENT, without a useful
  *  signal in the UI. Seen in production on 2026-05-21 with agent `assoJS`. */
@@ -220,32 +241,129 @@ type GraphEdge = {
  */
 function publicApiUrl(): string { return settingStr('TIMON_PUBLIC_API_URL'); }
 
-/** Where to bounce the user back after a successful (or failed) OAuth dance. */
-function publicAppUrl(): string { return settingStr('TIMON_PUBLIC_APP_URL'); }
-
-/** Strip a URL down to its origin, returning null on anything malformed. */
-function safeOrigin(raw: string): string | null {
-  if (!raw) return null;
-  try { return new URL(raw).origin; } catch { return null; }
+/**
+ * The app URL an administrator set on purpose. Its default,
+ * `http://timon.localhost`, only answers behind the Docker reverse proxy: on
+ * any other install a redirect there is a dead page (TIM-0165).
+ */
+function explicitAppUrl(): string | null {
+  const setting = resolveSetting('TIMON_PUBLIC_APP_URL');
+  if (!setting || setting.source === 'default') return null;
+  const raw = String(setting.value).trim().replace(/\/+$/, '');
+  return /^https?:\/\/[^/]+/i.test(raw) ? raw : null;
 }
 
-function callbackPage(opts: { ok: boolean; error?: string; mcpId?: string; returnTo?: string; returnPath?: string }): string {
-  const base = opts.returnTo || publicAppUrl();
-  const target = `${base}${opts.returnPath ?? '/mcp'}?oauth=${opts.ok ? 'success' : 'error'}` +
-    (opts.mcpId ? `&id=${encodeURIComponent(opts.mcpId)}` : '') +
-    (opts.error ? `&error=${encodeURIComponent(opts.error.slice(0, 200))}` : '');
-  const title = opts.ok ? 'Authorized' : 'Authorization failed';
-  const body = opts.ok
-    ? `<p>You can close this tab. Returning to TIMON…</p>`
-    : `<p>${escapeHtml(opts.error ?? 'unknown error')}</p>`;
-  return `<!doctype html><meta charset="utf-8"><title>${title}</title>
-<style>body{font:14px/1.5 -apple-system,system-ui,sans-serif;max-width:540px;margin:60px auto;padding:0 20px;color:#222}h1{font-size:18px}</style>
-<h1>${title}</h1>${body}
-<script>
-  // Try BroadcastChannel for the parent tab; fall back to a hard redirect.
-  try { new BroadcastChannel('timon-mcp-oauth').postMessage(${JSON.stringify({ ok: opts.ok, mcpId: opts.mcpId, error: opts.error })}); } catch(_) {}
-  setTimeout(()=>{ location.replace(${JSON.stringify(target)}); }, 600);
+/** The web app this daemon serves itself, reached from the same machine. */
+function localAppUrl(): string | null {
+  const cfg = config();
+  return cfg.app.enabled ? `http://localhost:${cfg.app.listen.port}` : null;
+}
+
+/** The origin of an absolute http(s) URL without credentials, else null. */
+function httpOrigin(raw: string): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    if (u.username || u.password) return null;
+    return u.origin;
+  } catch { return null; }
+}
+
+/**
+ * The origins the daemon knows its app under: the app URL set by an
+ * administrator, the configured public app URL, and the app it serves itself
+ * on the loopback. A browser header only selects one of them, never adds one.
+ */
+function trustedAppOrigins(): Set<string> {
+  const cfg = config();
+  const origins = new Set<string>();
+  for (const raw of [explicitAppUrl(), cfg.app.publicUrl, localAppUrl()]) {
+    const origin = raw ? httpOrigin(raw) : null;
+    if (origin) origins.add(origin);
+  }
+  if (cfg.app.enabled) {
+    const port = cfg.app.listen.port;
+    origins.add(`http://127.0.0.1:${port}`);
+    origins.add(`http://[::1]:${port}`);
+  }
+  return origins;
+}
+
+/** `raw` reduced to its origin when it is one of `trustedAppOrigins`, else null. */
+export function trustedReturnOrigin(raw: string): string | null {
+  const origin = httpOrigin(raw);
+  return origin !== null && trustedAppOrigins().has(origin) ? origin : null;
+}
+
+const EXPIRED_MESSAGE =
+  'This authorization is unknown or expired: it took more than 10 minutes, or Timon restarted since it began. Start it again from Timon.';
+
+type CallbackOutcome = {
+  ok: boolean;
+  /** Shown on the page and to the app: never a code, a token or a provider's body. */
+  message: string;
+  mcpId?: string;
+  back?: OAuthReturn | null;
+  /** A replayed callback says what happened without telling the app a second time. */
+  replay?: boolean;
+};
+
+/**
+ * The page the publisher's redirect lands on. A success goes back to the app
+ * when the daemon knows where it is; a failure stays here, readable, and only
+ * redirects when the app URL was configured on purpose.
+ */
+function oauthCallbackPage(outcome: CallbackOutcome, nonce: string): string {
+  const explicit = explicitAppUrl();
+  // Checked again here: the configuration may have changed since the flow began.
+  const remembered = outcome.back?.return_to ? trustedReturnOrigin(outcome.back.return_to) : null;
+  const base = remembered ?? explicit ?? localAppUrl();
+  const path = outcome.back?.return_path ?? '/mcp';
+  const target = base
+    ? `${base}${path}?oauth=${outcome.ok ? 'success' : 'error'}` +
+      (outcome.mcpId ? `&id=${encodeURIComponent(outcome.mcpId)}` : '') +
+      (outcome.ok ? '' : `&error=${encodeURIComponent(outcome.message.slice(0, 200))}`)
+    : null;
+  const redirect = target !== null && !outcome.replay && (outcome.ok || explicit !== null);
+  const title = outcome.ok ? 'Authorized' : 'Authorization failed';
+  const link = target
+    ? `<p><a href="${escapeHtml(target)}">Back to Timon</a></p>`
+    : '<p>Go back to the Timon window. You can close this tab.</p>';
+  const notify = outcome.replay ? '' :
+    `try { new BroadcastChannel('timon-mcp-oauth').postMessage(${scriptJson({ ok: outcome.ok, mcpId: outcome.mcpId, error: outcome.ok ? undefined : outcome.message })}); } catch(_) {}`;
+  return `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>${title}</title>
+<style nonce="${nonce}">body{font:14px/1.5 -apple-system,system-ui,sans-serif;max-width:540px;margin:60px auto;padding:0 20px}h1{font-size:18px}</style>
+<h1>${title}</h1><p>${escapeHtml(outcome.message)}</p>${link}
+<script nonce="${nonce}">
+  // Tell an app tab of the same origin; another origin learns it by polling.
+  ${notify}
+  ${redirect ? `setTimeout(()=>{ location.replace(${scriptJson(target)}); }, 600);` : ''}
 </script>`;
+}
+
+/** JSON safe to inline in a <script>: a `</script>` in a message cannot close it. */
+/**
+ * Sends a callback page. Its only script and style carry a fresh nonce; the
+ * URL holds a code and a state, so it is never sent on as a referrer nor kept
+ * in a cache, and the page cannot be framed.
+ */
+function sendOAuthCallbackPage(res: express.Response, status: number, outcome: CallbackOutcome): void {
+  const nonce = randomBytes(16).toString('base64');
+  res.status(status)
+    .set('Content-Security-Policy', [
+      "default-src 'none'", `script-src 'nonce-${nonce}'`, `style-src 'nonce-${nonce}'`,
+      "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+    ].join('; '))
+    .set('Referrer-Policy', 'no-referrer')
+    .set('Cache-Control', 'no-store')
+    .set('X-Content-Type-Options', 'nosniff')
+    .type('html')
+    .send(oauthCallbackPage(outcome, nonce));
+}
+
+function scriptJson(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
 function escapeHtml(s: string): string {
@@ -314,6 +432,38 @@ function addedAgentSkills(name: string, skills: unknown): unknown {
   return skills.filter((id) => typeof id !== 'string' || !held.has(id.trim()));
 }
 
+/** Why the computer-use fields of a config are malformed, or null: the save and the patch share it. */
+function computerFieldsRefusal(config: Record<string, unknown>): string | null {
+  if ('computer_use_apps' in config && config.computer_use_apps !== undefined) {
+    const refusal = computerUseAppsRefusal(config.computer_use_apps);
+    if (refusal) return refusal;
+  }
+  if ('computer_use_mode' in config && config.computer_use_mode !== undefined) {
+    const refusal = computerUseModeRefusal(config.computer_use_mode);
+    if (refusal) return refusal;
+  }
+  if ('computer_use_all_apps' in config && config.computer_use_all_apps !== undefined) {
+    const refusal = computerUseAllAppsRefusal(config.computer_use_all_apps);
+    if (refusal) return refusal;
+  }
+  if ('computer_use_excluded_apps' in config && config.computer_use_excluded_apps !== undefined) {
+    const refusal = computerUseExcludedAppsRefusal(config.computer_use_excluded_apps);
+    if (refusal) return refusal;
+  }
+  return null;
+}
+
+/**
+ * The computer-use journal keeps the moment "All applications" was turned on or off, next to the
+ * actions it allowed: who reads the journal sees under which scope they ran.
+ */
+function journalAllAppsChange(agent: string, before: { computer_use_all_apps?: boolean } | null, after: boolean): void {
+  if (storedComputerUseAllApps(before ?? {}) === after) return;
+  try {
+    dbApi.recordComputerJournal({ agent, command: after ? 'all_apps_on' : 'all_apps_off', args: {}, result: 'ok', duration_ms: 0 });
+  } catch { /* best effort, like every journal line */ }
+}
+
 /**
  * A restore recreates an agent, so it obeys what creating it would (TODO #527):
  * the trashed config is judged as a NEW agent's (`agentConfigRefusal` with no
@@ -333,6 +483,13 @@ function trashRestoreRefusal(req: express.Request, id: string, cfg: Record<strin
   }
   const widening = agentWideningDenied(req, cfg, null);
   if (widening) return `restoring this agent brings its tools and MCP servers back: ${widening}`;
+  const everything = personOnlyComputerDenied(req, cfg, null);
+  if (everything) return `restoring this agent brings its computer-use access back: ${everything}`;
+  // Its extra folders come back with it: only who may set them may restore them.
+  const folders = Array.isArray(cfg.extra_dirs) && cfg.extra_dirs.length > 0;
+  if (folders && !privileged && !requestHasPermission(req, PRIVILEGED_CONFIG_PERMISSION)) {
+    return `the trashed agent may reach extra folders: restoring it needs the ${PRIVILEGED_CONFIG_PERMISSION} permission`;
+  }
   // Its skill attachments come back with it: a skill that pre-authorises a tool
   // is judged as if a new agent were given it.
   const held = (trashedAgentSkills(id) ?? []).filter((s) => !s.exclude).map((s) => s.skill);
@@ -375,6 +532,7 @@ export function ephemeralOwner(req: Pick<express.Request, 'auth'>, sourceMeta: u
 export function registerRoutes(app: express.IRouter): void {
   // The writer of an agent, for the `agent_*` events its write causes.
   app.use('/api/agents', recordWriteOrigin);
+  normalizeAgentNameParam(app);
   app.post('/api/agents/spawn', handleSpawn);
 
   // SECU-USERS U-2: the list feeds every picker, so it stays open — but
@@ -445,11 +603,11 @@ export function registerRoutes(app: express.IRouter): void {
   app.post('/api/agent-roles', (req, res) => {
     if (!authorizeRoles(req, res, true)) return;
     const parsed = customRoleSchema.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: 'Invalid role' }); return; }
+    if (!parsed.success) { res.status(400).json(apiError('agent_role_invalid', 'Invalid role')); return; }
     try {
       res.status(201).json(createRole(parsed.data));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_role_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -458,12 +616,12 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       const schema = getRole(req.params.id)?.builtin ? builtinPromptSchema : customRoleSchema.partial();
       const parsed = schema.safeParse(req.body);
-      if (!parsed.success) { res.status(400).json({ error: 'Invalid role update' }); return; }
+      if (!parsed.success) { res.status(400).json(apiError('agent_role_invalid', 'Invalid role update')); return; }
       res.json('reset_directives' in parsed.data
         ? resetRoleDirectives(req.params.id)
         : updateRole(req.params.id, parsed.data));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_role_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -473,7 +631,7 @@ export function registerRoutes(app: express.IRouter): void {
       deleteRole(req.params.id);
       res.json({ ok: true });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_role_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -501,7 +659,7 @@ export function registerRoutes(app: express.IRouter): void {
     if (rejectIfDenied(req, res, 'agents:manage')) return;
     const parsed = TeamBody.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'name required (1-160 chars), optional color' });
+      res.status(400).json(apiError('team_invalid', 'name required (1-160 chars), optional color'));
       return;
     }
     const viewer = viewerFromRequest(req);
@@ -515,7 +673,7 @@ export function registerRoutes(app: express.IRouter): void {
     if (rejectIfDenied(req, res, 'agents:manage')) return;
     const parsed = TeamPatch.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'expected name and/or color' });
+      res.status(400).json(apiError('team_update_invalid', 'expected name and/or color'));
       return;
     }
     const next = dbApi.updateTeam(req.params.id, {
@@ -552,7 +710,7 @@ export function registerRoutes(app: express.IRouter): void {
     if (rejectIfDenied(req, res, 'agents:manage')) return;
     const parsed = MemberBody.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'agent required' });
+      res.status(400).json(apiError('agent_required', 'agent required'));
       return;
     }
     if (!dbApi.getTeam(req.params.id, viewerFromRequest(req))) {
@@ -562,7 +720,7 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       res.json(patchAgentConfig(parsed.data.agent, { team: req.params.id }));
     } catch (err) {
-      res.status(404).json({ error: (err as Error).message });
+      res.status(404).json(apiError('agent_update_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -575,7 +733,7 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       res.json(patchAgentConfig(req.params.name, { team: null }));
     } catch (err) {
-      res.status(404).json({ error: (err as Error).message });
+      res.status(404).json(apiError('agent_update_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -745,7 +903,7 @@ export function registerRoutes(app: express.IRouter): void {
     const id = approvalIdSchema.safeParse(req.params.id);
     // Someone else's rule answers like a missing one: its existence is theirs.
     if (!id.success || !revokeApproval(id.data, name, who.owner)) {
-      res.status(404).json({ error: 'approval not found' });
+      res.status(404).json(apiError('approval_not_found', 'approval not found'));
       return;
     }
     auditRequest(req, 'approval.revoke', `${name} ${id.data}`);
@@ -770,20 +928,20 @@ export function registerRoutes(app: express.IRouter): void {
     }
     const value = (req.body ?? {}) as { orchestrates?: unknown };
     if (!('orchestrates' in value)) {
-      res.status(400).json({ error: 'orchestrates required: a list of agent names, "*", or null' });
+      res.status(400).json(apiError('orchestrates_invalid', 'orchestrates required: a list of agent names, "*", or null'));
       return;
     }
     let next: string[] | '*' | undefined;
     if (value.orchestrates !== null) {
       const parsed = orchestratesSchema.safeParse(value.orchestrates);
       if (!parsed.success) {
-        res.status(400).json({ error: 'orchestrates must be a list of agent names, "*", or null' });
+        res.status(400).json(apiError('orchestrates_invalid', 'orchestrates must be a list of agent names, "*", or null'));
         return;
       }
       if (parsed.data !== '*') {
         const unknown = parsed.data.filter((n) => !getAgent(canonicalAgentName(n)));
         if (unknown.length) {
-          res.status(400).json({ error: `orchestrates: unknown agent(s) ${unknown.join(', ')}` });
+          res.status(400).json(apiError('orchestrates_unknown_agents', `orchestrates: unknown agent(s) ${unknown.join(', ')}`, { agents: unknown.join(', ') }));
           return;
         }
         next = [...new Set(parsed.data.map((n) => canonicalAgentName(n)))].filter((n) => n !== name);
@@ -804,7 +962,7 @@ export function registerRoutes(app: express.IRouter): void {
     if (!req.auth) { res.status(401).json({ error: 'unauthorized' }); return; }
     if (rejectUnlessAny(req, res, AGENT_READ)) return;
     const query = injectionsQuery.safeParse(req.query);
-    if (!query.success) { res.status(400).json({ error: 'Invalid query' }); return; }
+    if (!query.success) { res.status(400).json(apiError('invalid_query', 'Invalid query')); return; }
     if (!getAgent(req.params.name)) { res.status(404).json(apiError('agent_not_found', 'agent not found')); return; }
     try {
       // A mission of THIS agent only, and only one the caller may see.
@@ -814,7 +972,7 @@ export function registerRoutes(app: express.IRouter): void {
       const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase() ? mission : null;
       res.json(buildInjections(req.params.name, query.data.mission_text ?? '', overrides));
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message });
+      res.status(500).json(apiError('injections_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -841,7 +999,7 @@ export function registerRoutes(app: express.IRouter): void {
       writeGlobalInstructions(text);
       res.json({ ok: true, chars: text.length });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('global_instructions_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -851,16 +1009,17 @@ export function registerRoutes(app: express.IRouter): void {
   app.post('/api/agents/:name/rename', (req, res) => {
     if (!req.auth) { res.status(401).json({ error: 'unauthorized' }); return; }
     if (rejectIfDenied(req, res, 'agents:manage')) return;
-    const body = req.body as { newName?: string; name?: string };
-    const newName = (body.newName ?? body.name ?? '').trim();
+    const body = req.body as { newName?: unknown; name?: unknown };
+    const raw = body.newName ?? body.name;
+    const newName = typeof raw === 'string' ? normalizeAgentName(raw.trim()) : '';
     if (!newName) {
-      res.status(400).json({ error: 'newName required' });
+      res.status(400).json(apiError('new_name_required', 'newName required'));
       return;
     }
     try {
       const r = renameAgentKeepingSeat(req.params.name, newName);
       if (!r.ok) {
-        res.status(409).json({ error: r.error });
+        res.status(409).json(apiError('agent_rename_refused', r.error ?? 'rename refused', { detail: r.error ?? 'rename refused' }));
         return;
       }
       // Same rule as the triggers API: another account's trigger stays unnamed
@@ -875,7 +1034,7 @@ export function registerRoutes(app: express.IRouter): void {
         ...(toCheck.length ? { triggers_to_check: toCheck.map((t) => ({ id: t.id, name: t.name, reason })) } : {}),
       });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_rename_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -886,13 +1045,23 @@ export function registerRoutes(app: express.IRouter): void {
       system_prompt?: string;
       config?: import('../../agent.js').AgentConfig;
     };
-    if (!body.name || typeof body.system_prompt !== 'string') {
-      res.status(400).json({ error: 'name and system_prompt required' });
+    if (!body.name || typeof body.name !== 'string' || typeof body.system_prompt !== 'string') {
+      res.status(400).json(apiError('agent_fields_required', 'name and system_prompt required'));
       return;
+    }
+    body.name = normalizeAgentName(body.name);
+    // An upsert under `foo` next to `Foo` would write a second agent on Linux
+    // and overwrite the first one on Windows and macOS.
+    if (isValidAgentName(body.name)) {
+      const clash = findAgentFolder(body.name);
+      if (clash !== null && clash !== body.name) {
+        res.status(409).json(apiError('agent_name_taken', `agent "${clash}" already exists`, { name: clash }));
+        return;
+      }
     }
     // The agent editor saves through here: same rule as the config PATCH.
     if (body.config && 'icon_url' in body.config && !agentIconUrlSchema.safeParse(body.config.icon_url).success) {
-      res.status(400).json({ error: ICON_URL_REFUSAL });
+      res.status(400).json(apiError('agent_icon_url_refused', ICON_URL_REFUSAL));
       return;
     }
     try {
@@ -918,7 +1087,10 @@ export function registerRoutes(app: express.IRouter): void {
       // Adding a tool or a stdio MCP server needs a person, whatever an
       // agent's token holds: checked before the privileged exemption, which a
       // developer-owner mission passes.
+      const computerShape = computerFieldsRefusal((body.config ?? {}) as Record<string, unknown>);
+      if (computerShape) { res.status(400).json(apiError('agent_save_refused', computerShape, { detail: computerShape })); return; }
       const widening = agentWideningDenied(req, (body.config ?? {}) as Record<string, unknown>, existing)
+        ?? personOnlyComputerDenied(req, (body.config ?? {}) as Record<string, unknown>, existing)
         ?? skillWideningDenied(req, addedAgentSkills(body.name, body.config?.skills), body.name, existing);
       if (widening) {
         rejectOverride(req, res, 'agent.config_denied', `agent:${body.name}`, widening);
@@ -968,6 +1140,7 @@ export function registerRoutes(app: express.IRouter): void {
         system_prompt: body.system_prompt,
         config: cfg,
       });
+      journalAllAppsChange(body.name, existing, agent.computer_use_all_apps);
       // After an explicit Save through the agent editor, kill any
       // currently-running process for that agent so the next user turn
       // re-spawns with the updated args (model, permission_mode, skills,
@@ -977,9 +1150,10 @@ export function registerRoutes(app: express.IRouter): void {
       // for partial updates; the POST path used to skip it which is why
       // changing the model mid-chat didn't take effect.
       const killed = killRunningForAgent(body.name);
-      res.json({ ...agent, _killed: killed });
+      const notices = agentConfigNotices(body.name, agent);
+      res.json({ ...agent, _killed: killed, ...(notices.warnings.length ? notices : {}) });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_save_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -999,9 +1173,11 @@ export function registerRoutes(app: express.IRouter): void {
       trace_id?: string;
     };
     if (!body.mission || !body.system_prompt) {
-      res.status(400).json({ error: 'mission and system_prompt required' });
+      res.status(400).json(apiError('ephemeral_fields_required', 'mission and system_prompt required'));
       return;
     }
+    const everything = personOnlyComputerDenied(req, (body.config ?? {}) as Record<string, unknown>, null);
+    if (everything) { rejectOverride(req, res, 'agent.config_denied', 'agent:ephemeral', everything); return; }
     try {
       if (body.config?.cwd) validateCwd(body.config.cwd);
       const agent = createEphemeralAgent({
@@ -1045,25 +1221,29 @@ export function registerRoutes(app: express.IRouter): void {
     }
     const parsed = z.object({ name: z.string().min(1).max(128) }).strict().safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'name required' });
+      res.status(400).json(apiError('name_required', 'name required'));
       return;
     }
     const out = chooseMainAgent(parsed.data.name);
     if (!out.ok) {
-      res.status(400).json({ error: out.error });
+      res.status(400).json(apiError('main_agent_refused', out.error, { detail: out.error }));
       return;
     }
     res.json({ ok: true, main: out.name });
   });
 
+  // Same rule as the rename: an anonymous caller is refused even on the
+  // first-run loopback, where `rejectIfDenied` alone would let it through.
   app.delete('/api/agents/:name', (req, res) => {
+    if (!req.auth) { res.status(401).json({ error: 'unauthorized' }); return; }
     if (rejectIfDenied(req, res, 'agents:manage')) return;
-    const seatRefusal = mainSeatRemovalRefusal(req.params.name);
-    if (seatRefusal) {
-      res.status(409).json({ error: seatRefusal });
-      return;
-    }
     try {
+      // Inside the try: an invalid name throws from the seat lookup, a 400.
+      const seatRefusal = mainSeatRemovalRefusal(req.params.name);
+      if (seatRefusal) {
+        res.status(409).json(apiError('agent_delete_refused', seatRefusal, { detail: seatRefusal }));
+        return;
+      }
       const ok = deleteAgent(req.params.name, { deletedBy: deleterLabel(req) });
       if (!ok) {
         res.status(404).json(apiError('agent_not_found', 'agent not found'));
@@ -1073,7 +1253,7 @@ export function registerRoutes(app: express.IRouter): void {
       const trashed = listAgentTrash().find((e) => e.name === req.params.name) ?? null;
       res.json({ ok: true, trash_id: trashed?.id ?? null });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_delete_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1101,13 +1281,13 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       const out = restoreAgent(req.params.id);
       if (!out.ok) {
-        res.status(out.code === 'conflict' ? 409 : 404).json({ error: out.error });
+        res.status(out.code === 'conflict' ? 409 : 404).json(apiError('agent_restore_refused', out.error, { detail: out.error }));
         return;
       }
       auditRequest(req, 'agent.trash.restore', `${out.entry.id} → ${out.entry.name}`);
       res.json({ ok: true, name: out.entry.name, agent: getAgent(out.entry.name) });
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message });
+      res.status(500).json(apiError('agent_restore_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1133,7 +1313,7 @@ export function registerRoutes(app: express.IRouter): void {
       auditRequest(req, 'agent.trash.purge', req.params.id);
       res.json({ ok: true });
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message });
+      res.status(500).json(apiError('agent_purge_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1148,8 +1328,9 @@ export function registerRoutes(app: express.IRouter): void {
         'allowed_tools', 'disallowed_tools',
         'skills', 'mcp_servers', 'excluded_mcp_servers', 'project',
         'emoji', 'color', 'icon_url', 'look', 'avatar',
-        'role', 'directives', 'global_context', 'browser_profile_id',
-        'team', 'reports_to', 'memory_scope',
+        'role', 'directives', 'global_context', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode',
+        'computer_use_all_apps', 'computer_use_excluded_apps',
+        'team', 'reports_to', 'memory_scope', 'reasoningEffort',
       ];
       const patch: Record<string, unknown> = {};
       for (const k of allowed) {
@@ -1157,9 +1338,20 @@ export function registerRoutes(app: express.IRouter): void {
       }
       // `timon agent set-scope` and agent_set_scope send this; it used to be
       // dropped here, so the scope never changed.
+      const computerShape = computerFieldsRefusal(patch);
+      if (computerShape) { res.status(400).json(apiError('agent_update_refused', computerShape, { detail: computerShape })); return; }
       if ('memory_scope' in patch && !['NONE', 'SESSION', 'AGENT', 'GLOBAL'].includes(patch.memory_scope as string)) {
-        res.status(400).json({ error: 'memory_scope must be NONE, SESSION, AGENT or GLOBAL' });
+        res.status(400).json(apiError('memory_scope_invalid', 'memory_scope must be NONE, SESSION, AGENT or GLOBAL'));
         return;
+      }
+      // Checked against the pair the agent runs on once patched: a level the
+      // model does not know would reach its CLI and fail the next spawn.
+      if ('reasoningEffort' in patch) {
+        const effort = checkReasoningEffort(patch.reasoningEffort, patch, (() => {
+          try { return loadConfig(req.params.name); } catch { return null; }
+        })());
+        if (!effort.ok) { res.status(400).json(apiError('reasoning_effort_refused', effort.error, { detail: effort.error })); return; }
+        patch.reasoningEffort = effort.value;
       }
       if ('reports_to' in patch) {
         patch.reports_to = checkReportsTo(req.params.name, patch.reports_to);
@@ -1168,7 +1360,7 @@ export function registerRoutes(app: express.IRouter): void {
       }
       if ('icon_url' in patch) {
         const icon = agentIconUrlSchema.safeParse(patch.icon_url);
-        if (!icon.success) { res.status(400).json({ error: ICON_URL_REFUSAL }); return; }
+        if (!icon.success) { res.status(400).json(apiError('agent_icon_url_refused', ICON_URL_REFUSAL)); return; }
       }
       if ('cwd' in patch) validateCwd(patch.cwd);
       if ('browser_profile_id' in patch || 'project' in patch || 'cwd' in patch) validateBrowserAssignment(req, req.params.name, { ...loadConfig(req.params.name), ...patch });
@@ -1178,6 +1370,7 @@ export function registerRoutes(app: express.IRouter): void {
       // Same rule as the creation path: no tool, no skill that pre-authorises
       // one and no stdio MCP server added by an agent's token, privileged or not.
       const widening = agentWideningDenied(req, patch, configured)
+        ?? personOnlyComputerDenied(req, patch, configured)
         ?? ('skills' in patch ? skillWideningDenied(req, addedAgentSkills(req.params.name, patch.skills), req.params.name, configured) : null);
       if (widening) {
         rejectOverride(req, res, 'agent.config_denied', `agent:${req.params.name}`, widening);
@@ -1206,6 +1399,7 @@ export function registerRoutes(app: express.IRouter): void {
         }
       }
       const next = patchAgentConfig(req.params.name, patch);
+      journalAllAppsChange(req.params.name, configured, next.computer_use_all_apps);
       // Skills, MCP servers and allowed_tools all affect how claude is spawned
       // (--append-system-prompt content, --mcp-config, --allowedTools). The
       // running process was started with the old values, so kill it to force
@@ -1214,18 +1408,20 @@ export function registerRoutes(app: express.IRouter): void {
       const respawnTriggers = [
         'skills', 'mcp_servers', 'excluded_mcp_servers',
         'allowed_tools', 'disallowed_tools', 'model', 'permission_mode',
-        'role', 'directives', 'browser_profile_id', 'memory_scope',
+        'role', 'directives', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode',
+        'computer_use_all_apps', 'computer_use_excluded_apps', 'memory_scope', 'reasoningEffort',
       ] as const;
       const needsRespawn = respawnTriggers.some((k) => k in patch);
       let killed = 0;
       if (needsRespawn) killed = killRunningForAgent(req.params.name);
-      res.json({ ...next, _killed: killed });
+      const notices = agentConfigNotices(req.params.name, next);
+      res.json({ ...next, _killed: killed, ...(notices.warnings.length ? notices : {}) });
     } catch (err) {
       const msg = (err as Error).message;
       if (msg.startsWith('agent not found')) {
-        res.status(404).json({ error: msg });
+        res.status(404).json(apiError('agent_not_found', msg));
       } else {
-        res.status(400).json({ error: msg });
+        res.status(400).json(apiError('agent_update_refused', msg, { detail: msg }));
       }
     }
   });
@@ -1236,7 +1432,7 @@ export function registerRoutes(app: express.IRouter): void {
     if (rejectIfDenied(req, res, 'agents:manage')) return;
     const parsed = agentAvatarSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'expected { clear: true } or { dataUrl } or { mime, data } (png, jpeg, webp, gif)' });
+      res.status(400).json(apiError('agent_avatar_body_invalid', 'expected { clear: true } or { dataUrl } or { mime, data } (png, jpeg, webp, gif)'));
       return;
     }
     try {
@@ -1247,7 +1443,7 @@ export function registerRoutes(app: express.IRouter): void {
       }
       res.json({ ok: true, name: done.name, icon_url: done.icon_url });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('avatar_invalid', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1270,12 +1466,12 @@ export function registerRoutes(app: express.IRouter): void {
     }
     const parsed = agentLookRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'expected { look: { shape, color, eyes, acc? }, use_mascot?: boolean, agent?: string } (look or use_mascot: true)' });
+      res.status(400).json(apiError('agent_look_invalid', 'expected { look: { shape, color, eyes, acc? }, use_mascot?: boolean, agent?: string } (look or use_mascot: true)'));
       return;
     }
     const { look, use_mascot: useMascot } = parsed.data;
     if (look === undefined && useMascot !== true) {
-      res.status(400).json({ error: 'nothing to change: pass look, or use_mascot: true' });
+      res.status(400).json(apiError('agent_look_empty', 'nothing to change: pass look, or use_mascot: true'));
       return;
     }
     const target = parsed.data.agent ?? caller;
@@ -1308,7 +1504,7 @@ export function registerRoutes(app: express.IRouter): void {
       auditRequest(req, 'agent.look', `${caller} → ${name}`);
       res.json({ ok: true, name: next.name, look: next.look, avatar: next.avatar });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_update_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1321,7 +1517,8 @@ export function registerRoutes(app: express.IRouter): void {
       res.send(bytes);
     } catch (err) {
       const msg = (err as Error).message;
-      res.status(msg === 'not found' ? 404 : 400).json({ error: msg });
+      if (msg === 'not found') res.status(404).json(apiError('not_found', msg));
+      else res.status(400).json(apiError('invalid_detail', msg, { detail: msg }));
     }
   });
 
@@ -1330,7 +1527,7 @@ export function registerRoutes(app: express.IRouter): void {
     const id = String(req.query.id ?? '');
     const depth = Math.max(1, Math.min(Number(req.query.depth ?? 3), 10));
     if (!['mission', 'task', 'routine'].includes(root) || !id) {
-      res.status(400).json({ error: 'root (mission|task|routine) and id required' });
+      res.status(400).json(apiError('graph_query_invalid', 'root (mission|task|routine) and id required'));
       return;
     }
     const scope = scopedDb(viewerFromRequest(req));
@@ -1488,6 +1685,7 @@ export function registerRoutes(app: express.IRouter): void {
   });
 
   registerSkillAttachmentRoutes(app);
+  registerExtraDirsRoutes(app);
 
   app.get('/api/skills', (req, res) => {
     const cwd = typeof req.query.cwd === 'string' && req.query.cwd ? req.query.cwd : undefined;
@@ -1499,7 +1697,7 @@ export function registerRoutes(app: express.IRouter): void {
       const cwd = typeof req.query.cwd === 'string' && req.query.cwd ? req.query.cwd : undefined;
       const origin = skillOriginQuery.safeParse({ source: req.query.source, format: req.query.format });
       if (!origin.success) {
-        res.status(400).json({ error: 'invalid source or format' });
+        res.status(400).json(apiError('skill_origin_invalid', 'invalid source or format'));
         return;
       }
       const entry = resolveSkill(req.params.id, { cwd, origin: origin.data.source ? { source: origin.data.source, format: origin.data.format } : undefined });
@@ -1512,7 +1710,7 @@ export function registerRoutes(app: express.IRouter): void {
       // The files `skill_get` names after the body: only a Timon skill is read by a mission.
       res.json(skillReadBody(req, { ...entry, content, ...(entry.source === 'timon' ? { files: listSkillFiles(entry.id) } : {}) }));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('skill_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1522,14 +1720,14 @@ export function registerRoutes(app: express.IRouter): void {
   app.get('/api/skills/:id/file', (req, res) => {
     const parsed = skillFileQuery.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({ error: 'path required' });
+      res.status(400).json(apiError('path_required', 'path required'));
       return;
     }
     try {
       res.json(skillReadBody(req, { id: req.params.id, ...readSkillFile(req.params.id, parsed.data.path) }));
     } catch (err) {
       if (err instanceof SkillFileError) {
-        res.status(err.status).json({ error: err.message });
+        res.status(err.status).json(apiError('skill_file_refused', err.message, { detail: err.message }));
         return;
       }
       throw err;
@@ -1540,7 +1738,7 @@ export function registerRoutes(app: express.IRouter): void {
     if (rejectIfDenied(req, res, 'skills:manage')) return;
     const parsed = skillWriteSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid skill', fields: parsed.error.flatten().fieldErrors });
+      res.status(400).json({ ...apiError('invalid_fields', 'Invalid skill', { fields: Object.keys(parsed.error.flatten().fieldErrors).join(', ') }), fields: parsed.error.flatten().fieldErrors });
       return;
     }
     const body = parsed.data;
@@ -1554,11 +1752,9 @@ export function registerRoutes(app: express.IRouter): void {
       return;
     }
     if (isMissionToken(req) && overwritesMaskedValue(body.path ?? skillFile(body.id!), body.content)) {
-      res.status(409).json({
-        error: 'this skill holds vault values, and what a mission reads of it shows them as ***: writing that text back would destroy them. '
-          + 'Change it from the skill editor of the app, or write it without the mask',
-        code: 'skill_masked',
-      });
+      res.status(409).json(apiError('skill_masked',
+        'this skill holds vault values, and what a mission reads of it shows them as ***: writing that text back would destroy them. '
+          + 'Change it from the skill editor of the app, or write it without the mask'));
       return;
     }
     // The conversion mission of a browser recording never replaces a skill, asked or not.
@@ -1571,7 +1767,7 @@ export function registerRoutes(app: express.IRouter): void {
         return;
       }
       if (!body.id) {
-        res.status(400).json({ error: 'id required (new TIMON skill)' });
+        res.status(400).json(apiError('skill_id_required', 'id required (new TIMON skill)'));
         return;
       }
       const written = upsertSkill(body.id, body.content, { createOnly });
@@ -1582,10 +1778,10 @@ export function registerRoutes(app: express.IRouter): void {
       res.json(written);
     } catch (err) {
       if (err instanceof SkillExistsError) {
-        res.status(409).json({ error: err.message, code: 'skill_exists' });
+        res.status(409).json(apiError('skill_exists', err.message));
         return;
       }
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('skill_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1596,21 +1792,21 @@ export function registerRoutes(app: express.IRouter): void {
     if (rejectIfDenied(req, res, 'skills:manage')) return;
     const parsed = skillImportSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid import', fields: parsed.error.flatten().fieldErrors });
+      res.status(400).json({ ...apiError('invalid_fields', 'Invalid import', { fields: Object.keys(parsed.error.flatten().fieldErrors).join(', ') }), fields: parsed.error.flatten().fieldErrors });
       return;
     }
     const entry = findImportableSkill(req.params.id, parsed.data.source);
     if (!entry) {
-      res.status(404).json({ error: `no ${parsed.data.source} skill ${req.params.id}` });
+      res.status(404).json(apiError('skill_not_found', `no ${parsed.data.source} skill ${req.params.id}`));
       return;
     }
     const id = parsed.data.as ?? defaultImportId(entry.id);
     if (!isImportableId(id)) {
-      res.status(400).json({ error: `invalid skill id: ${id} (lowercase letters, digits, . _ -)`, code: 'invalid_id', suggested: defaultImportId(entry.id) });
+      res.status(400).json({ ...apiError('invalid_id', `invalid skill id: ${id} (lowercase letters, digits, . _ -)`), suggested: defaultImportId(entry.id) });
       return;
     }
     if (isSystemSkillId(id)) {
-      res.status(409).json({ error: `${id} is a product skill id: pick another id`, code: 'skill_exists' });
+      res.status(409).json(apiError('skill_exists', `${id} is a product skill id: pick another id`));
       return;
     }
     try {
@@ -1624,14 +1820,14 @@ export function registerRoutes(app: express.IRouter): void {
       res.status(201).json({ ok: true, ...importSkill(plan, id) });
     } catch (err) {
       if (err instanceof SkillExistsError) {
-        res.status(409).json({ error: `a Timon skill ${id} already exists: import it under another id`, code: 'skill_exists' });
+        res.status(409).json(apiError('skill_exists', `a Timon skill ${id} already exists: import it under another id`));
         return;
       }
       if (err instanceof SkillImportError) {
-        res.status(err.code === 'too_large' ? 413 : 400).json({ error: err.message, code: err.code });
+        res.status(err.code === 'too_large' ? 413 : 400).json(skillImportErrorBody(err));
         return;
       }
-      res.status(500).json({ error: 'skill import failed' });
+      res.status(500).json(apiError('skill_import_failed', 'skill import failed'));
     }
   });
 
@@ -1642,7 +1838,7 @@ export function registerRoutes(app: express.IRouter): void {
       // Without `?path=` the id is joined to the skills folder: a `..` or a
       // separator in it (`%2F` survives the router) would walk out of it.
       if (!queryPath && !isPlainSkillSegment(req.params.id)) {
-        res.status(400).json({ error: `invalid skill id: ${req.params.id}` });
+        res.status(400).json(apiError('invalid_id', `invalid skill id: ${req.params.id}`));
         return;
       }
       const path = queryPath ?? timonSkillPath(req.params.id);
@@ -1658,7 +1854,7 @@ export function registerRoutes(app: express.IRouter): void {
       }
       res.json({ ok: true });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('skill_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1669,7 +1865,7 @@ export function registerRoutes(app: express.IRouter): void {
       const r = browseAgentFiles(req.params.name, rel);
       res.json(r);
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(agentFileError(err));
     }
   });
 
@@ -1693,7 +1889,7 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       res.json(readExternalFile(abs));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_file_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1710,7 +1906,7 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       res.json(writeExternalFile(abs, typeof req.body === 'string' ? req.body : ''));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('agent_file_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1721,7 +1917,7 @@ export function registerRoutes(app: express.IRouter): void {
       const r = deleteAgentPath(req.params.name, rel);
       res.json(r);
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(agentFileError(err));
     }
   });
 
@@ -1742,7 +1938,7 @@ export function registerRoutes(app: express.IRouter): void {
         res.json(writeAgentFile(req.params.name, rel, ''));
       }
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(agentFileError(err));
     }
   });
 
@@ -1756,7 +1952,7 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       res.json(writeAgentFile(req.params.name, rel, content));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(agentFileError(err));
     }
   });
 
@@ -1764,7 +1960,7 @@ export function registerRoutes(app: express.IRouter): void {
     try {
       res.json({ servers: listMcp() });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('mcp_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1775,19 +1971,19 @@ export function registerRoutes(app: express.IRouter): void {
         res.status(404).json(apiError('mcp_not_found', 'mcp not found'));
         return;
       }
-      // audit CLI/MCP P1-4: the full transport (headers, OAuth tokens, stdio env) must not
+      // audit CLI/MCP P1-4: the full transport (OAuth client secret, stdio env) must not
       // reach a caller who cannot manage MCP servers. Superadmin and
-      // `mcp:manage` holders keep the values — the editor round-trips them on
-      // save, so masking there would corrupt real secrets — everyone else gets
-      // the shape with every secret value scrubbed. A mission token is never
-      // shown them, `mcp:manage` or not: its context is what a prompt injection
-      // reads. A PUT that sends the masked value back keeps the stored one
-      // (`missionTransport`).
+      // `mcp:manage` holders keep those values for the editor; everyone else
+      // gets the shape with every secret value scrubbed. A mission token is
+      // never shown them, `mcp:manage` or not: its context is what a prompt
+      // injection reads. Header values are masked for every caller: the vault
+      // holds them and nothing reads them back. A save that sends the masked
+      // value back keeps the stored one (`upsertMcp`, `missionTransport`).
       const full = !isMissionToken(req)
         && (req.auth?.isSuperadmin || requestHasPermission(req, 'mcp:manage'));
-      res.json(full ? s : redactMcpServer(s));
+      res.json(full ? presentMcpServer(s) : redactMcpServer(s));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('mcp_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1813,7 +2009,7 @@ export function registerRoutes(app: express.IRouter): void {
       }
       if (rejectIfDenied(req, res, 'mcp:manage')) return;
       if (!id || !body.transport || typeof body.transport !== 'object') {
-        res.status(400).json({ error: 'id and transport are required' });
+        res.status(400).json(apiError('mcp_fields_required', 'id and transport are required'));
         return;
       }
       let transport = body.transport as McpStdioConfig | McpHttpConfig;
@@ -1843,9 +2039,9 @@ export function registerRoutes(app: express.IRouter): void {
       }
       // The saved server carries the secrets `missionTransport` just put back:
       // a mission must not read them from the response of its own write.
-      res.json(mission ? redactMcpServer(saved) : saved);
+      res.json(mission ? redactMcpServer(saved) : presentMcpServer(saved));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('mcp_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1857,23 +2053,24 @@ export function registerRoutes(app: express.IRouter): void {
       const s = getMcp(id);
       if (!s) { res.status(404).json(apiError('mcp_not_found', 'mcp not found')); return; }
       if (s.transport.type !== 'http') {
-        res.status(400).json({ error: 'oauth only applies to http transport' });
+        res.status(400).json(apiError('mcp_oauth_http_only', 'oauth only applies to http transport'));
         return;
       }
       const redirectUri = oauthRedirectUri(publicApiUrl(), apiPort());
       const metadata = s.transport.oauth?.metadata ?? await discoverOAuth(s.transport.url);
       // A client registered under another redirect URI (the old default, a
       // changed port or public URL) would be refused at the publisher: register again.
-      const saved = s.transport.oauth?.redirect_uri === redirectUri ? s.transport.oauth?.client : undefined;
+      // With its secret read back from the vault: the file no longer holds it.
+      const saved = s.transport.oauth?.redirect_uri === redirectUri ? mcpOAuthClient(s) : undefined;
       const client = saved ?? await dynamicRegister(metadata, redirectUri);
       const { verifier, challenge } = pkcePair();
-      const state = randomState();
-      // Capture where the user came from so the post-callback bounce lands on
-      // the same scheme/host they were already on (avoids forcing https on a
-      // user who's browsing the app over http).
+      const state = oauthState(id);
+      // Where the user came from, so the post-callback bounce lands on the
+      // scheme and host they browse the app under: one of the app's known
+      // origins only, or a header would hand the link to any site.
       const referer = typeof req.headers.referer === 'string' ? req.headers.referer : '';
       const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
-      const returnTo = safeOrigin(origin) ?? safeOrigin(referer) ?? undefined;
+      const returnTo = trustedReturnOrigin(origin) ?? trustedReturnOrigin(referer) ?? undefined;
       // The Apps page asks to come back to itself; anything else lands on /mcp.
       const returnPath = oauthReturnPath((req.body as { return_path?: unknown } | undefined)?.return_path);
       putPending(state, {
@@ -1889,7 +2086,7 @@ export function registerRoutes(app: express.IRouter): void {
       const authorize_url = buildAuthorizeUrl(metadata, client, redirectUri, state, challenge, scope);
       res.json({ authorize_url });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('mcp_oauth_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -1898,11 +2095,40 @@ export function registerRoutes(app: express.IRouter): void {
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     const errParam = typeof req.query.error === 'string' ? req.query.error : '';
     const pending = state ? takePending(state) : null;
-    if (errParam || !pending || !code) {
-      res.status(400).type('html').send(callbackPage({
-        ok: false,
-        error: errParam || (!pending ? 'unknown or expired state' : 'missing code'),
-      }));
+    const refuse = (status: number, outcome: Omit<CallbackOutcome, 'ok'>): void => {
+      // Never the state or the code: either one is half of a credential.
+      console.warn(`[mcp-oauth] callback for ${outcome.mcpId ?? 'an unknown server'} refused: ${outcome.message}`);
+      sendOAuthCallbackPage(res, status, { ok: false, ...outcome });
+    };
+    if (!pending) {
+      const used = state ? usedState(state) : null;
+      if (used?.outcome === 'ok') {
+        sendOAuthCallbackPage(res, 200, { ok: true, replay: true, mcpId: used.mcp_id, back: used,
+          message: 'This server is already authorized. You can close this tab.' });
+        return;
+      }
+      if (used?.outcome === 'expired') {
+        refuse(400, { mcpId: used.mcp_id, back: used, message: EXPIRED_MESSAGE });
+        return;
+      }
+      if (used) {
+        refuse(409, { replay: true, mcpId: used.mcp_id, back: used, message: used.outcome === 'in_progress'
+          ? 'This authorization is already being completed. Go back to Timon.'
+          : 'This authorization link was already used. Start the authorization again from Timon.' });
+        return;
+      }
+      // A state nobody issued proves nothing: no server, no remembered origin.
+      refuse(400, { back: null, message: EXPIRED_MESSAGE });
+      return;
+    }
+    const back: OAuthReturn = { return_to: pending.return_to, return_path: pending.return_path };
+    if (errParam || !code) {
+      settleState(state, 'failed');
+      // The code only, from a closed list: `error_description` is the
+      // publisher's free text and is never read.
+      refuse(400, { mcpId: pending.mcp_id, back, message: errParam
+        ? `The publisher refused the authorization (${oauthErrorCode(errParam)}).`
+        : 'The publisher sent no authorization code. Start the authorization again from Timon.' });
       return;
     }
     try {
@@ -1915,9 +2141,15 @@ export function registerRoutes(app: express.IRouter): void {
         redirect_uri: pending.redirect_uri,
         tokens,
       });
-      res.type('html').send(callbackPage({ ok: true, mcpId: pending.mcp_id, returnTo: pending.return_to, returnPath: pending.return_path }));
+      settleState(state, 'ok');
+      sendOAuthCallbackPage(res, 200, { ok: true, mcpId: pending.mcp_id, back,
+        message: 'You can close this tab. Returning to Timon…' });
     } catch (err) {
-      res.status(500).type('html').send(callbackPage({ ok: false, error: (err as Error).message, returnTo: pending.return_to, returnPath: pending.return_path }));
+      settleState(state, 'failed');
+      // Anything else (network, vault) may quote what it failed on: a generic word.
+      refuse(500, { mcpId: pending.mcp_id, back, message: err instanceof OAuthExchangeError
+        ? err.message
+        : 'The authorization could not be completed. Start it again from Timon.' });
     }
   });
 
@@ -1940,7 +2172,7 @@ export function registerRoutes(app: express.IRouter): void {
       if (mission) auditRequest(req, 'mcp.delete', `mcp:${req.params.id} — ${missionActorLabel(req)}`);
       res.json({ ok: true });
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      res.status(400).json(apiError('mcp_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 }

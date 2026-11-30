@@ -26,6 +26,7 @@
 import { dbApi } from './db.js';
 import { config } from './config/load.js';
 import { memoryPresetSettings, resourceMemoryInfo } from './resource-memory-presets.js';
+import { BROWSER_HOST_SETTING } from './host/browser-host-service.js';
 
 export type SettingType = 'bool' | 'int' | 'float' | 'string';
 
@@ -56,6 +57,13 @@ export type SettingDef = {
    */
   min?: number;
   max?: number;
+  /**
+   * Not offered in the interface nor writable through the settings API: the
+   * value comes from the environment or `timon.config.json` only, and a value
+   * stored in the database is ignored. For a feature that is not safe enough
+   * to sit behind a toggle anyone can flip.
+   */
+  hidden?: boolean;
 };
 
 export type SettingSource = 'env' | 'config' | 'db' | 'default';
@@ -98,7 +106,13 @@ export const SETTINGS: SettingDef[] = [
     label: 'Check for Timon updates',
     description: "Reads the signed list of Timon releases on timon-ai.com at startup and every 6 hours, to show "
       + "a banner when a newer version is published for this build's channel. The request carries no licence, "
-      + "account or machine identifier. Off: nothing is requested. A build run from the sources never checks." },
+      + "account or machine identifier. Off: nothing is requested, announcements included. A build run from the "
+      + "sources never checks." },
+  { key: 'TIMON_NOTICES_CHECK', type: 'bool', default: true, group: 'Misc', owner: '@timon/updates',
+    label: 'Show Timon announcements',
+    description: "Reads the signed list of announcements on timon-ai.com with the update check, to show them as "
+      + "cards at the bottom left. Same request as the update check: no licence, account or machine identifier. "
+      + "Off, or with the update check off: nothing is requested." },
 
   // ── Missions & concurrency ────────────────────────────────────────────
   { key: 'TIMON_MAX_LIVE_MISSIONS', type: 'int', default: 12, group: 'Missions',
@@ -215,6 +229,12 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_RESOURCE_GUARD_ENABLED', type: 'bool', default: true, group: 'Resources',
     label: 'Confine missions (systemd scope)',
     description: "Launches each mission in its own systemd scope (slice timon-missions.slice) with a memory ceiling, nice and ionice inherited by all of its processes — including an ffmpeg started three levels down. Disabling it makes the machine vulnerable to a heavy generation again." },
+  { key: 'TIMON_DISK_MIN_FREE_MB', type: 'int', default: 3072, group: 'Resources', unit: 'MB', min: 0,
+    label: 'Free space floor for starting tasks',
+    description: "Below this much free space where Timon keeps its worktrees, no task starts and no worktree is created: the tasks wait, and you get one alert. Each task adds a worktree and writes to the database, and a full disk stops Timon itself. Dispatching resumes on its own once space is back. 0 = no floor." },
+  { key: 'TIMON_AGENT_LOG_MAX_MB', type: 'int', default: 64, group: 'Resources', unit: 'MB', min: 0,
+    label: "Size cap of an agent's event archive",
+    description: "Every agent appends its missions' events to memory/log.jsonl. Past this size the file becomes log.1.jsonl (replacing the previous one) and a new one starts, so an agent keeps at most twice this on disk. 0 = no cap." },
   { key: 'TIMON_DAY_START_HOUR', type: 'int', default: 8, group: 'Resources', unit: 'h', min: 0, max: 23,
     label: 'Start of the day (local)',
     description: "Start of the window where you work on the machine: missions are throttled then. From 0 to 23." },
@@ -289,9 +309,24 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_WORKTREE_GC_ENABLED', type: 'bool', default: true, group: 'Worktrees',
     label: 'Automatic worktree cleanup',
     description: "Deletes the worktree and branch of a DONE task whose work is already integrated into the base. A branch that is not integrated is NEVER deleted, whatever the age of the task." },
+  // Hidden while its reactivation waits for a maintainer's decision (TODO
+  // #1210): a toggle in Settings would invite turning on a cleanup that
+  // deletes a branch and a worktree by itself.
+  { key: 'TIMON_INTEGRATION_CLEANUP_ENABLED', type: 'bool', default: false, group: 'Worktrees', hidden: true,
+    label: 'Cleanup after a job lands',
+    description: "Experimental, off by default, env or config only. Once a job's integration branch has landed, removes the branch and the worktree its sequential agent coded in, when both are proven in the target, and proposes the deletion of its remote copy for a person to approve. Task worktrees are left to the worktree cleanup." },
   { key: 'TIMON_WORKTREE_GC_GRACE_MIN', type: 'int', default: 30, group: 'Worktrees', unit: 'min',
     label: 'Grace before cleanup', advanced: true,
     description: "Delay after a task closes before its worktree becomes a candidate. Gives the merger and the following doc task time to work in it." },
+  { key: 'TIMON_WORKTREE_GC_REMOTE_TARGET', type: 'bool', default: true, group: 'Worktrees',
+    label: "Free worktrees already in the remote's target", advanced: true,
+    description: "A job that lands through a pull request keeps its worktrees until Timon sees the pull request merged. When the pull request is merged on the forge outside Timon, that never happens: with this setting, the folder of a finished task goes as soon as its work is in the remote's target branch as the last fetch left it (origin/main), clean and with a merge recorded. Its branch is kept." },
+  { key: 'TIMON_WORKTREE_GC_BUILD_CACHE', type: 'bool', default: true, group: 'Worktrees',
+    label: 'Remove build caches of finished worktrees', advanced: true,
+    description: "A worktree kept after its task is done (its job has not landed yet, or it holds unmerged work) still carries the build output written in it, such as a Next.js .next folder of several hundred MB. With this setting, such a folder goes once every task of the worktree is done, only when git ignores it." },
+  { key: 'TIMON_WORKTREE_ADD_STALL_MS', type: 'int', default: 120_000, group: 'Worktrees', unit: 'ms', min: 10_000,
+    label: 'Worktree creation without progress', advanced: true,
+    description: "2 min by default. Creating a task's worktree may take as long as git keeps reporting its checkout progress, as on a large repository or a disk slowed down by an antivirus. Past this delay without any progress, git and the processes it started are stopped, the half-made worktree is removed (its branch is kept) and the task is blocked with the reason." },
 
   // ── Permissions ───────────────────────────────────────────────────────
   { key: 'TIMON_PERMISSION_AUTONOMOUS_TIMEOUT_MS', type: 'int', default: 300_000, group: 'Permissions', unit: 'ms',
@@ -502,6 +537,9 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_PREAPPROVED_MCP_TOOLS', type: 'string', default: '', group: 'Misc', advanced: true,
     label: 'MCP tools allowed without asking',
     description: "Comma-separated tool names (mcp__server__tool) any agent may call without an Allow/Deny card. List read-only tools only: a write stays behind a decision." },
+  { key: 'TIMON_MCP_STDIO_BRIDGE', type: 'bool', default: true, group: 'Misc', advanced: true,
+    label: 'Run MCP servers with variables outside the agent',
+    description: "On: a local (stdio) MCP server that has environment variables is started by Timon itself and reached by the agent through Timon, so its variables are never written into the agent's configuration; if it cannot start, the agent runs without it. Agents that cannot reach an MCP server through Timon yet, such as opencode and Hermes, start it themselves, with its variables, as when this is off. Off: the agent's tool starts it as before, its variables written in its configuration." },
   { key: 'TIMON_CHROME_PATH', type: 'string', default: '', group: 'Misc', advanced: true,
     label: 'Chrome used to sign in from the built-in browser',
     description: "Empty = Google Chrome, then Microsoft Edge, then Chromium, found automatically. Full path of the Chrome, Edge or Chromium to open for Sign in with Chrome (the file must be named like one of them); needed only when yours is installed somewhere unusual or as a snap or flatpak." },
@@ -513,6 +551,11 @@ export const SETTINGS: SettingDef[] = [
   // invisible from the UI and impossible to take along in an export. They
   // joined the registry in P0.3. Defaults reproduce EXACTLY the historical
   // default at the read site.
+  // Read by `timon service install` and the update runner through
+  // `browser-host-service.ts`, in the same order, without this module (no database there).
+  { key: BROWSER_HOST_SETTING, type: 'bool', default: true, group: 'Infra', advanced: true,
+    label: 'Built-in browser service on a server',
+    description: "Linux, installed package, no desktop session (a server): installing the background service also installs a second one that runs the built-in browser with no window, so agents can browse with the app closed. Off: it is not installed, and the next service install or update removes it. Never installed on a machine with a desktop, where the Timon app runs the browser." },
   { key: 'TIMON_ORCH_URL', type: 'string', default: 'http://localhost:3000', group: 'Infra', advanced: true,
     label: 'Orchestrator URL for agents',
     description: "Injected into TIMON MCPs launched in missions." },
@@ -522,23 +565,6 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_PUBLIC_APP_URL', type: 'string', default: 'http://timon.localhost', group: 'Infra', advanced: true,
     label: 'Public app URL',
     description: "Where the user returns after an OAuth dance." },
-  { key: 'TIMON_TRAEFIK_HOST', type: 'string', default: 'traefik', group: 'Infra', advanced: true,
-    label: 'Traefik container name',
-    description: "Host reachable for Traefik from the docker network." },
-  { key: 'TIMON_BROWSER_IMAGE', type: 'string', default: 'lscr.io/linuxserver/chromium:latest', group: 'Infra', owner: '@timon/browser-embedded', advanced: true,
-    label: 'Embedded browser image' },
-  { key: 'TIMON_BROWSER_PROXY_IMAGE', type: 'string', default: 'alpine/socat', group: 'Infra', owner: '@timon/browser-embedded', advanced: true,
-    label: 'CDP relay image' },
-  { key: 'TIMON_BROWSER_NETWORK', type: 'string', default: 'traefik_network', group: 'Infra', owner: '@timon/browser-embedded', advanced: true,
-    label: 'Browser docker network' },
-  { key: 'TIMON_BROWSER_HOSTS', type: 'string', default: 'timon.localhost', group: 'Infra', owner: '@timon/browser-embedded', advanced: true,
-    label: 'Routable hosts of the browser stream',
-    description: 'Comma-separated.' },
-  { key: 'TIMON_BROWSER_WEB_PORT', type: 'int', default: 3000, group: 'Infra', owner: '@timon/browser-embedded', advanced: true,
-    label: 'Browser container web port' },
-  { key: 'TIMON_BROWSER_IDLE_MINUTES', type: 'int', default: 30, group: 'Infra', owner: '@timon/browser-embedded', unit: 'min',
-    label: 'Auto-close the browser after inactivity',
-    description: '≤ 0 disables automatic close.' },
   { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: '@timon/browser-recording', unit: 'days',
     label: 'Keep unlearned browser recordings',
     description: 'Recordings not turned into a skill are deleted after this many days. ≤ 0 keeps them until deleted by hand.' },
@@ -548,8 +574,6 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_BROWSER_ANNOTATION_RESOLVED_RETENTION_DAYS', type: 'int', default: 1, group: 'Infra', owner: '@timon/browser-annotations', unit: 'days',
     label: 'Keep resolved browser annotations',
     description: 'Resolved or dismissed annotations are deleted this many days after their resolution. ≤ 0 keeps them until deleted by hand.' },
-  { key: 'TIMON_CHROME_DEVTOOLS_MCP', type: 'string', default: 'chrome-devtools-mcp@latest', group: 'Infra', owner: '@timon/browser-embedded', advanced: true,
-    label: 'chrome-devtools MCP npm package' },
   { key: 'TIMON_VAPID_SUBJECT', type: 'string', default: 'mailto:timon@localhost', group: 'Infra', owner: '@timon/web-push', advanced: true,
     label: 'VAPID subject (Web Push)' },
   { key: 'TIMON_VAPID_PUBLIC_KEY', type: 'string', default: '', group: 'Infra', owner: '@timon/web-push', advanced: true,
@@ -566,6 +590,14 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_EVENTS_HOT_DAYS', type: 'int', default: 0, group: 'Infra', unit: 'days',
     label: 'Hot retention of the events table',
     description: "0 = archival disabled. Past this, older events migrate to ~/.timon/archive/events.db. They stay readable, but a default export or backup no longer includes them." },
+  { key: 'TIMON_EVENTS_RETENTION_DAYS', type: 'int', default: 180, group: 'Infra', unit: 'days',
+    min: 0, max: 36_500,
+    label: 'Mission history retention',
+    description: "The messages, tool calls and outputs of a mission idle for longer than this are deleted for good, archived ones included, once a day. The mission stays in the list with its title. A running mission, or one an open task still needs, keeps its whole history. 0 keeps everything." },
+  { key: 'TIMON_LEARNINGS_RETENTION_DAYS', type: 'int', default: 0, group: 'Infra', unit: 'days',
+    min: 0, max: 36_500,
+    label: 'Raw memory facts retention',
+    description: "Raw facts agents noted after their missions (learnings, and each agent's learnings.jsonl files) older than this are deleted for good, once a day. Curated memory rules are not affected. 0 keeps everything." },
   { key: 'TIMON_TRACE_SPANS_RETENTION_DAYS', type: 'int', default: 90, group: 'Infra', unit: 'days', advanced: true,
     min: 0, max: 3650,
     label: 'Mission timeline retention',
@@ -670,7 +702,7 @@ function buildCache(): Map<string, ResolvedSetting> {
     let value: ResolvedSetting['value'] = def.default;
     let source: SettingSource = 'default';
 
-    if (dbValue !== null) {
+    if (dbValue !== null && !def.hidden) {
       const parsed = parse(def.type, dbValue);
       if (parsed !== null) { value = parsed; source = 'db'; }
     }
@@ -741,6 +773,7 @@ function outOfRange(def: SettingDef, value: boolean | number | string): string |
 export function setSetting(key: string, raw: string | null): { ok: true } | { ok: false; error: string } {
   const def = BY_KEY.get(key);
   if (!def) return { ok: false, error: `unknown setting: ${key}` };
+  if (def.hidden) return { ok: false, error: `${key} is set through the environment or timon.config.json only` };
   if (raw === null) {
     dbApi.deleteSetting(key);
     invalidateSettingsCache();
@@ -758,5 +791,5 @@ export function setSetting(key: string, raw: string | null): { ok: true } | { ok
 }
 
 export function settingGroups(): string[] {
-  return [...new Set(SETTINGS.map((s) => s.group))];
+  return [...new Set(SETTINGS.filter((s) => !s.hidden).map((s) => s.group))];
 }

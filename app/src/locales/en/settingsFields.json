@@ -15,7 +15,11 @@
     },
     "TIMON_UPDATES_CHECK": {
       "label": "Check for Timon updates",
-      "description": "Reads the signed list of Timon releases on timon-ai.com at startup and every 6 hours, to show a banner when a newer version is published for this build's channel. The request carries no licence, account or machine identifier. Off: nothing is requested. A build run from the sources never checks."
+      "description": "Reads the signed list of Timon releases on timon-ai.com at startup and every 6 hours, to show a banner when a newer version is published for this build's channel. The request carries no licence, account or machine identifier. Off: nothing is requested, announcements included. A build run from the sources never checks."
+    },
+    "TIMON_NOTICES_CHECK": {
+      "label": "Show Timon announcements",
+      "description": "Reads the signed list of announcements on timon-ai.com with the update check, to show them as cards at the bottom left. Same request as the update check: no licence, account or machine identifier. Off, or with the update check off: nothing is requested."
     },
     "TIMON_MAX_LIVE_MISSIONS": {
       "label": "Live missions (soft cap)",
@@ -239,6 +243,11 @@
       "label": "Grace before cleanup",
       "description": "Delay after a task closes before its worktree becomes a candidate. Gives the merger and the following doc task time to work in it.",
       "unit": "min"
+    },
+    "TIMON_WORKTREE_ADD_STALL_MS": {
+      "label": "Worktree creation without progress",
+      "description": "2 min by default. Creating a task's worktree may take as long as git keeps reporting its checkout progress, as on a large repository or a disk slowed down by an antivirus. Past this delay without any progress, git and the processes it started are stopped, the half-made worktree is removed (its branch is kept) and the task is blocked with the reason.",
+      "unit": "ms"
     },
     "TIMON_PERMISSION_AUTONOMOUS_TIMEOUT_MS": {
       "label": "Delay before auto-deny (autonomous missions)",
@@ -516,6 +525,10 @@
       "label": "MCP tools allowed without asking",
       "description": "Comma-separated tool names (mcp__server__tool) any agent may call without an Allow/Deny card. List read-only tools only: a write stays behind a decision."
     },
+    "TIMON_MCP_STDIO_BRIDGE": {
+      "label": "Run MCP servers with variables outside the agent",
+      "description": "On: a local (stdio) MCP server that has environment variables is started by Timon itself and reached by the agent through Timon, so its variables are never written into the agent's configuration; if it cannot start, the agent runs without it. Agents that cannot reach an MCP server through Timon yet, such as opencode and Hermes, start it themselves, with its variables, as when this is off. Off: the agent's tool starts it as before, its variables written in its configuration."
+    },
     "TIMON_CHROME_PATH": {
       "label": "Chrome used to sign in from the built-in browser",
       "description": "Empty = Google Chrome, then Microsoft Edge, then Chromium, found automatically. Full path of the Chrome, Edge or Chromium to open for Sign in with Chrome (the file must be named like one of them); needed only when yours is installed somewhere unusual or as a snap or flatpak."
@@ -523,6 +536,10 @@
     "TIMON_LOG_SYSTEM_PROMPT": {
       "label": "Log the full system prompt",
       "description": "Debug: very verbose. Written to prompts-<day>.log in the tmp folder of the Timon home, not to the daemon log."
+    },
+    "TIMON_BROWSER_HOST_SERVICE": {
+      "label": "Built-in browser service on a server",
+      "description": "Linux, installed package, no desktop session (a server): installing the background service also installs a second one that runs the built-in browser with no window, so agents can browse with the app closed. Off: it is not installed, and the next service install or update removes it. Never installed on a machine with a desktop, where the Timon app runs the browser."
     },
     "TIMON_ORCH_URL": {
       "label": "Orchestrator URL for agents",
@@ -535,31 +552,6 @@
     "TIMON_PUBLIC_APP_URL": {
       "label": "Public app URL",
       "description": "Where the user returns after an OAuth dance."
-    },
-    "TIMON_TRAEFIK_HOST": {
-      "label": "Traefik container name",
-      "description": "Host reachable for Traefik from the docker network."
-    },
-    "TIMON_BROWSER_IMAGE": {
-      "label": "Embedded browser image"
-    },
-    "TIMON_BROWSER_PROXY_IMAGE": {
-      "label": "CDP relay image"
-    },
-    "TIMON_BROWSER_NETWORK": {
-      "label": "Browser docker network"
-    },
-    "TIMON_BROWSER_HOSTS": {
-      "label": "Routable hosts of the browser stream",
-      "description": "Comma-separated."
-    },
-    "TIMON_BROWSER_WEB_PORT": {
-      "label": "Browser container web port"
-    },
-    "TIMON_BROWSER_IDLE_MINUTES": {
-      "label": "Auto-close the browser after inactivity",
-      "description": "≤ 0 disables automatic close.",
-      "unit": "min"
     },
     "TIMON_BROWSER_RECORDING_RETENTION_DAYS": {
       "label": "Keep unlearned browser recordings",
@@ -575,9 +567,6 @@
       "label": "Keep resolved browser annotations",
       "description": "Resolved or dismissed annotations are deleted this many days after their resolution. ≤ 0 keeps them until deleted by hand.",
       "unit": "days"
-    },
-    "TIMON_CHROME_DEVTOOLS_MCP": {
-      "label": "chrome-devtools MCP npm package"
     },
     "TIMON_VAPID_SUBJECT": {
       "label": "VAPID subject (Web Push)"
@@ -601,6 +590,16 @@
     "TIMON_EVENTS_HOT_DAYS": {
       "label": "Hot retention of the events table",
       "description": "0 = archival disabled. Past this, older events migrate to ~/.timon/archive/events.db. They stay readable, but a default export or backup no longer includes them.",
+      "unit": "days"
+    },
+    "TIMON_EVENTS_RETENTION_DAYS": {
+      "label": "Mission history retention",
+      "description": "The messages, tool calls and outputs of a mission idle for longer than this are deleted for good, archived ones included, once a day. The mission stays in the list with its title. A running mission, or one an open task still needs, keeps its whole history. 0 keeps everything.",
+      "unit": "days"
+    },
+    "TIMON_LEARNINGS_RETENTION_DAYS": {
+      "label": "Raw memory facts retention",
+      "description": "Raw facts agents noted after their missions (learnings, and each agent's learnings.jsonl files) older than this are deleted for good, once a day. Curated memory rules are not affected. 0 keeps everything.",
       "unit": "days"
     },
     "TIMON_TRACE_SPANS_RETENTION_DAYS": {

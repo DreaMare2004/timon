@@ -27,7 +27,7 @@ test('unsigned sheet: developer mode off, on in place, and a confirmation before
   install('AsyncLocalStorage', AsyncLocalStorage);
   install('IS_REACT_ACT_ENVIRONMENT', true);
 
-  type State = { requested: boolean; effective: boolean; available: boolean; blockedBy: 'plugin_composition_fixed' | null };
+  type State = { requested: boolean; effective: boolean; available: boolean; blockedBy: 'plugin_composition_fixed' | 'license_required' | null };
   let developer: State = { requested: false, effective: false, available: true, blockedBy: null };
   const puts: unknown[] = [];
   install('fetch', async (input: string, init?: RequestInit) => {
@@ -125,6 +125,17 @@ test('unsigned sheet: developer mode off, on in place, and a confirmation before
     await settle();
     assert.deepEqual(asked, ['Install My plugin without a signature?']);
 
+    // A signed bundle whose unsigned child is a pure team pack carries no unsigned code: nothing asked.
+    asked.length = 0;
+    await render(preview({
+      token: 'g'.repeat(48), signature: { state: 'signed', keyId: 'k' }, kind: ['bundle'],
+      children: [{ id: 'my-team', pkg: '@me/team', version: '0.0.1', label: 'Team', state: 'install', kind: ['team'], permissions: [], signature: { state: 'unsigned', loads: true }, vault: null, provider: null }],
+    }));
+    await settle();
+    await React.act(async () => button('Install')!.click());
+    await settle();
+    assert.deepEqual(asked, []);
+
     // A fixed composition keeps the mode shut: no button that cannot work, and the reason.
     developer = { requested: false, effective: false, available: false, blockedBy: 'plugin_composition_fixed' };
     await render(preview({ token: 'e'.repeat(48) }));
@@ -132,6 +143,34 @@ test('unsigned sheet: developer mode off, on in place, and a confirmation before
     assert.equal(button('Turn on developer mode'), undefined);
     assert.match(notice()?.textContent ?? '', /fixed plugin composition/);
     assert.ok(button('Open developer mode settings'));
+
+    // A locked beta install holds no licence: the reason says so, not "your licence".
+    developer = { requested: false, effective: false, available: false, blockedBy: 'license_required' };
+    await render(preview({ token: 'f'.repeat(48) }));
+    await settle();
+    assert.equal(button('Turn on developer mode'), undefined);
+    assert.match(notice()?.textContent ?? '', /no licence in force/);
+    assert.doesNotMatch(notice()?.textContent ?? '', /Your licence/);
+
+    // A pure team pack is data: developer mode off, it loads under the Unsigned badge and its warning.
+    developer = { requested: false, effective: false, available: true, blockedBy: null };
+    asked.length = 0;
+    installs.length = 0;
+    await render(preview({ token: 'g'.repeat(48), pkg: '@me/team', kind: ['team'], signature: { state: 'unsigned', loads: true } }));
+    await settle();
+    assert.equal(notice(), null, 'no developer-mode block');
+    assert.match(dialog().textContent ?? '', /Unsigned/);
+    assert.doesNotMatch(dialog().textContent ?? '', /developer mode|will not load/);
+    assert.match(dialog().textContent ?? '', /This pack is not signed: its author is not verified/);
+    await React.act(async () => button('Install')!.click());
+    await settle();
+    assert.deepEqual(asked, []);
+    assert.deepEqual(installs, ['@me/team']);
+
+    // Team plus code keeps the rule of code.
+    await render(preview({ token: 'h'.repeat(48), kind: ['team', 'page'], signature: { state: 'unsigned', loads: false } }));
+    await settle();
+    assert.match(notice()?.textContent ?? '', /Developer mode is off/);
   } finally {
     answerConfirmsForTests(null);
     await React.act(async () => root.unmount());

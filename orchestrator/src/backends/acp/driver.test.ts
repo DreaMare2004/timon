@@ -20,7 +20,7 @@ process.env.TIMON_HOME = TMP_HOME;
 process.env.PORT = '3010';
 process.on('exit', () => rmSync(TMP_HOME, { recursive: true, force: true }));
 
-const { AcpSessionDriver } = await import('./driver.js');
+const { AcpSessionDriver, MODEL_NOT_APPLIED } = await import('./driver.js');
 type DriverOptions = ConstructorParameters<typeof AcpSessionDriver>[0];
 
 const FAKE = join(dirname(fileURLToPath(import.meta.url)), '__fixtures__', 'fake-acp-agent.mjs');
@@ -373,6 +373,87 @@ test('the model the session already runs is not re-selected', async () => {
   assert.equal(said(events), 'model:null');
 });
 
+function initPayload(events: NormalizedEvent[]): Record<string, unknown> {
+  const init = events.find((e) => e.type === 'system');
+  assert.ok(init, 'the session opens with an init event');
+  return init.payload as Record<string, unknown>;
+}
+
+function notApplied(events: NormalizedEvent[]): Array<Record<string, unknown>> {
+  return events.filter((e) => e.type === MODEL_NOT_APPLIED).map((e) => e.payload as Record<string, unknown>);
+}
+
+test('the init event says which model was asked and which one runs', async () => {
+  const { driver, events } = launch({ model: 'b' });
+  await driver.start();
+  const init = initPayload(events);
+  assert.equal(init.model, 'b');
+  assert.equal(init.requested_model, 'b');
+  assert.deepEqual(notApplied(events), []);
+});
+
+test('an agent that refuses set_model gets the model through its model config option (opencode)', async () => {
+  const { driver, events } = launch({ model: 'b', env: { FAKE_ACP_NO_SET_MODEL: '1' } });
+  await driver.start();
+  assert.equal(initPayload(events).model, 'b');
+  assert.deepEqual(notApplied(events), []);
+  events.length = 0;
+  await driver.prompt('model');
+  assert.equal(said(events), 'model:b');
+});
+
+test('a model no way can select is said in the thread, with the one that runs, and the mission starts', async () => {
+  const { driver, events } = launch({ model: 'b', env: { FAKE_ACP_NO_SET_MODEL: '1', FAKE_ACP_NO_CONFIG: '1' } });
+  await driver.start();
+  const init = initPayload(events);
+  assert.equal(init.model, 'a', 'the init reports the model the agent kept');
+  assert.equal(init.requested_model, 'b');
+  const [notice, ...more] = notApplied(events);
+  assert.deepEqual(more, []);
+  assert.equal(notice!.backend, 'fake');
+  assert.equal(notice!.requested_model, 'b');
+  assert.equal(notice!.active_model, 'a');
+  assert.match(String(notice!.model_reason), /Method not found/);
+  assert.equal('requested_effort' in notice!, false);
+  events.length = 0;
+  await driver.prompt('model');
+  assert.equal(said(events), 'model:null');
+});
+
+test('a model id the agent does not know is refused through the config option too, and said', async () => {
+  const { driver, events } = launch({ model: 'zzz', env: { FAKE_ACP_NO_SET_MODEL: '1' } });
+  await driver.start();
+  const [notice] = notApplied(events);
+  assert.equal(notice!.requested_model, 'zzz');
+  assert.equal(notice!.active_model, 'a');
+  assert.match(String(notice!.model_reason), /invalid option model=zzz/);
+});
+
+test('a refused thinking level is said in the thread', async () => {
+  const { driver, events } = launch({ model: 'b', reasoningEffort: 'high' });
+  await driver.start();
+  const [notice, ...more] = notApplied(events);
+  assert.deepEqual(more, []);
+  assert.equal(notice!.requested_effort, 'high');
+  assert.match(String(notice!.effort_reason), /invalid option/);
+  assert.equal('requested_model' in notice!, false, 'the model itself was applied');
+});
+
+test('setModel between turns falls back on the model config option when set_model is refused', async () => {
+  const { driver, events } = launch({ env: { FAKE_ACP_NO_SET_MODEL: '1' } });
+  await driver.start();
+  assert.equal(await driver.setModel!('b'), true);
+  events.length = 0;
+  await driver.prompt('model');
+  assert.equal(said(events), 'model:b');
+});
+
+test('setModel answers false when no way selects the model', async () => {
+  const { driver } = launch({ env: { FAKE_ACP_NO_SET_MODEL: '1', FAKE_ACP_NO_CONFIG: '1' } });
+  await driver.start();
+  assert.equal(await driver.setModel!('b'), false);
+});
+
 test('setModel switches between turns and refuses during one', async () => {
   const { driver, events } = launch();
   await driver.start();
@@ -415,6 +496,89 @@ test('an agent without set_config_option still starts with a thinking level aske
   await driver.start();
 });
 
+/* ── Session modes ─────────────────────────────────────────────────────── */
+
+test('session modes announced: the mapped mode is selected through session/set_mode', async () => {
+  const { driver, events } = launch({ sessionMode: 'plan', env: { FAKE_ACP_MODES: '1' } });
+  await driver.start();
+  assert.equal(initPayload(events).session_mode, 'plan');
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:plan via:set_mode');
+});
+
+test('no session modes announced: nothing is sent, whatever the mode asked', async () => {
+  const { driver, events } = launch({ sessionMode: 'plan' });
+  await driver.start();
+  assert.equal(initPayload(events).session_mode, undefined);
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:default via:null');
+});
+
+test('session modes announced but none asked (no table): the agent keeps its own', async () => {
+  const { driver, events } = launch({ env: { FAKE_ACP_MODES: '1' } });
+  await driver.start();
+  assert.equal(initPayload(events).session_mode, 'default');
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:default via:null');
+});
+
+test('the mode the session already runs is not selected again', async () => {
+  const { driver, events } = launch({ sessionMode: 'default', env: { FAKE_ACP_MODES: '1' } });
+  await driver.start();
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:default via:null');
+});
+
+test('a mapped mode the agent did not announce is never replaced by another one', async () => {
+  const { driver, events } = launch({ sessionMode: 'read-only', env: { FAKE_ACP_MODES: '1' } });
+  await driver.start();
+  assert.equal(initPayload(events).session_mode, 'default');
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:default via:null');
+});
+
+test('modes announced as a config option: selected through session/set_config_option', async () => {
+  const { driver, events } = launch({ sessionMode: 'accept-edits', model: 'b', env: { FAKE_ACP_MODES: 'config' } });
+  await driver.start();
+  assert.equal(initPayload(events).session_mode, 'accept-edits');
+  assert.equal(initPayload(events).model, 'b', 'the model is still selected after the mode');
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:accept-edits via:set_config_option');
+});
+
+test('an agent that refuses session/set_mode gets the mode through its mode config option', async () => {
+  const { driver, events } = launch({ sessionMode: 'plan', env: { FAKE_ACP_MODES: 'both', FAKE_ACP_NO_SET_MODE: '1' } });
+  await driver.start();
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:plan via:set_config_option');
+});
+
+test('a mode no way selects leaves the agent in its own, and the mission starts', async () => {
+  const { driver, events } = launch({ sessionMode: 'plan', env: { FAKE_ACP_MODES: '1', FAKE_ACP_NO_SET_MODE: '1' } });
+  const info = await driver.start();
+  assert.equal(info.sessionId, 'sess-1');
+  assert.equal(initPayload(events).session_mode, 'default');
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:default via:null');
+});
+
+test('a reopened session that announces its modes is switched too', async () => {
+  const { driver, events } = launch({ resumeSession: 'old-9', sessionMode: 'plan', env: { FAKE_ACP_RESUME: '1', FAKE_ACP_MODES: '1' } });
+  const info = await driver.start();
+  assert.equal(info.resumed, true);
+  events.length = 0;
+  await driver.prompt('mode');
+  assert.equal(said(events), 'mode:plan via:set_mode');
+});
+
 test('an agent that wants a sign-in fails start with what to do, and lets go', async () => {
   const rig = launch({ env: { FAKE_ACP_AUTH: '1' } });
   await assert.rejects(() => rig.driver.start(), /sign in first \(Log in\)/);
@@ -424,8 +588,8 @@ test('an agent that wants a sign-in fails start with what to do, and lets go', a
 test('a sign-in refusal names the login step the agent\'s provider declared, and nothing when it declared none', async () => {
   const opencode = launch({ env: { FAKE_ACP_AUTH: '1' }, profileId: 'opencode', signIn: { fallback: 'run `opencode auth login` in a terminal on this machine, then retry' } });
   await assert.rejects(() => opencode.driver.start(), /sign in first \(Log in\) — run `opencode auth login`/);
-  const hermes = launch({ env: { FAKE_ACP_AUTH: '1' }, profileId: 'hermes', signIn: { fallback: 'run `hermes --setup` in a terminal on this machine, then retry' } });
-  await assert.rejects(() => hermes.driver.start(), /run `hermes --setup`/);
+  const hermes = launch({ env: { FAKE_ACP_AUTH: '1' }, profileId: 'hermes', signIn: { fallback: 'run `hermes setup` in a terminal on this machine, then retry' } });
+  await assert.rejects(() => hermes.driver.start(), /run `hermes setup`/);
   const unknown = launch({ env: { FAKE_ACP_AUTH: '1' }, profileId: 'unknown' });
   await assert.rejects(() => unknown.driver.start(), (err: Error) => /sign in first \(Log in\)$/.test(err.message));
 });

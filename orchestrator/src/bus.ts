@@ -8,7 +8,7 @@ import { ASSISTANT_DELTA } from './backends/types.js';
 import { redactDeep } from './secrets/redact.js';
 import { dropRedactStream, flushRedactStream, redactStreamChunk } from './secrets/redact-stream.js';
 import type { ProjectEventOrigin } from './plugins/contract/origin.js';
-import type { OnboardingStepAction, OnboardingStepName } from './onboarding-events.js';
+import type { OnboardingStepAction, OnboardingStepDetail, OnboardingStepName } from './onboarding-events.js';
 import type { UsageKind } from './onboarding-usage-kind.js';
 export type { ProjectEventOrigin } from './plugins/contract/origin.js';
 
@@ -85,6 +85,11 @@ export type AgentEventSnapshot = Readonly<{
   created_by: string | null;
 }>;
 
+/** What an `integration_changed` write touched. `checks` is the forge's stored
+ *  reading, compared without its read time; `scope` is a project or series
+ *  filled in on a job recorded without it. */
+export type IntegrationChange = 'created' | 'state' | 'pull_request' | 'checks' | 'landed' | 'scope';
+
 export type BusEvent =
   | { kind: 'plugin_realtime'; pluginId: string; topic: string; ownerUserId: string; payload: unknown }
   // `id`: the row of `events` the event was stored as, when the publisher has
@@ -116,13 +121,17 @@ export type BusEvent =
   // the same turn (a protocol driver confirms the launch turn): a listener
   // counting turns keys on the mission and ignores a start while one is open.
   | { kind: 'turn_started'; missionId: string; at: number }
-  // A first-run wizard step answered (`onboarding-events.ts`): step and outcome
-  // from closed lists, nothing the person typed. No `missionId`, so the
-  // browser stream never relays it.
-  | { kind: 'onboarding_step'; step: OnboardingStepName; action: OnboardingStepAction }
+  // A first-run wizard step answered (`onboarding-events.ts`): step, outcome
+  // and detail from closed lists, nothing the person typed. No `missionId`, so
+  // the browser stream never relays it.
+  | ({ kind: 'onboarding_step'; step: OnboardingStepName; action: OnboardingStepAction } & OnboardingStepDetail)
   // An account answered, or changed, who it uses Timon for
   // (`onboarding-usage-kind.ts`). No `missionId`: never relayed to a browser.
   | { kind: 'usage_kind_set'; usageKind: UsageKind; userId: string }
+  // The licence refused a new account the account provider asked for
+  // (`account-provider-facade.ts`): the person who asked, `null` for a job.
+  // No `missionId`: never relayed to a browser.
+  | { kind: 'account_limit_reached'; userId: string | null }
   // A compaction of `missionId` moved on (`mission-compact.ts`): one per phase,
   // transient like `event_delta` (the outcome is persisted as a `compact`
   // event; `GET /api/missions/:id/compact` says what is under way after a
@@ -142,7 +151,9 @@ export type BusEvent =
   // `timon task block`, failed mission, verification-loop cap, dispatcher
   // spawn failure). Centralised in dbApi.updateTaskStatus/setTaskStatusOnly so
   // that no blocking path is forgotten. Consumed by recovery.ts.
-  | { kind: 'task_blocked'; taskId: string; reason: string | null }
+  // `byPerson`: a person blocked it from the interface — the decision is
+  // theirs, the wake loop does not hand it to the pilot.
+  | { kind: 'task_blocked'; taskId: string; reason: string | null; byPerson?: boolean }
   // Emitted when an agent enqueues a message to another agent. `missionId`
   // serves the existing SSE routing (per mission) — for messages we broadcast,
   // so the source mission is taken. The inbox UI filters by `toAgent`.
@@ -208,6 +219,15 @@ export type BusEvent =
   // Emitted when a BLOCKED task becomes active again (PENDING/IN_PROGRESS/DONE).
   | { kind: 'task_unblocked'; taskId: string }
   /**
+   * A job's integration row moved (`integrations`, the landing of a Kanban
+   * job): created, its state, its pull request, its stored checks or its
+   * landing. Ids and the state only: a screen reads the job again through its
+   * scoped route. No `missionId`: the browser stream relays it on its own
+   * rule, the job's visibility (`integrationVisibleTo`).
+   */
+  | { kind: 'integration_changed'; integrationId: string; project: string | null; seriesId: string | null;
+      state: string; changed: readonly IntegrationChange[] }
+  /**
    * Kanban lifecycle, for the plugins that mirror the board elsewhere
    * (`plugins/task-events.ts`). None of them carries a `missionId`, so the
    * SSE stream drops them: ids and field names only, the row is re-read by
@@ -237,6 +257,10 @@ export type BusEvent =
   // `notificationId` is set only when the ping announces a creation (native
   // triggers listen for exactly that), never on a read or a dismiss.
   | { kind: 'notifications_changed'; ownerUserId?: string | null; notificationId?: string }
+  // A proposed write on a project's forge was created, edited, claimed,
+  // published, failed or discarded (`forge-proposals.ts`). Ids only: the
+  // screens read the proposal again behind its route (`projects:manage`).
+  | { kind: 'forge_proposals_changed'; project: string; proposalId: string }
   // Emitted by the daemon on each real recomposition of the plugin tree
   // (add / remove / enable / disable, or a bundle `rev` that changes).
   // Read-only: plugins do not emit (§10.4). The front uses it
@@ -271,6 +295,14 @@ export type BusEvent =
   | { kind: 'browser_annotation'; event: BrowserAnnotationEventName; profileId: string; annotationId: string;
       ownerUserId: string | null; annotation: BrowserAnnotationMetadata; reason?: string; origin: ProjectEventOrigin }
   | { kind: 'backends_changed' }
+  /**
+   * An actor actually moved to its fallback backend (`backend-fallback.ts`): a
+   * spawn redirected off a sidelined backend, or a series' pilot or task type
+   * switched over. Raw backend ids, account instances included (`claude@<id>`),
+   * so a listener that sends them anywhere maps them first. No `missionId`:
+   * the browser stream never relays it.
+   */
+  | { kind: 'backend_fallback'; fromBackend: string | null; toBackend: string }
   | { kind: 'license_changed'; status: 'valid' | 'unlicensed'; reason: string | null; offlineSince: string | null }
   /**
    * `@timon/updates` verified a signed manifest that offers a newer version

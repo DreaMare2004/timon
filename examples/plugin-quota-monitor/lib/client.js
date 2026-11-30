@@ -13,6 +13,10 @@ import {
   Tile, BrandMark, Input, Switch, AnchoredPopover,
   cn, createTranslator, getLocale,
 } from '@timon/ui'
+// The whole module too, for what a newer Timon adds: a name the host lacks,
+// listed in the braces above, stops the bundle from loading; read as a member,
+// it is only `undefined`.
+import * as platform from '@timon/ui'
 
 const t = createTranslator({
   en: {
@@ -203,6 +207,9 @@ function createQuotaStore(ctx) {
   // forced reading runs right after it instead of being swallowed.
   let forceQueued = false
   let timer = null
+  // Bumped when another person signs in: a reading started for the previous
+  // account lands after the reset and must not show their quotas.
+  let generation = 0
   const listeners = new Set()
 
   const emit = (patch) => {
@@ -218,6 +225,7 @@ function createQuotaStore(ctx) {
       if (forced) forceQueued = true
       return request
     }
+    const mine = generation
     request = (async () => {
       try {
         const response = await ctx.api(forced ? 'all?refresh=1' : 'all')
@@ -228,16 +236,18 @@ function createQuotaStore(ctx) {
         const data = await response.json()
         const historyResponse = await ctx.api('history')
         const history = historyResponse.ok ? await historyResponse.json() : snapshot.history
-        emit({ data, history, loading: false, failed: null })
+        if (mine === generation) emit({ data, history, loading: false, failed: null })
       } catch (error) {
-        emit({ loading: false, failed: error && error.message ? error.message : t('loadFailed') })
+        if (mine === generation) emit({ loading: false, failed: error && error.message ? error.message : t('loadFailed') })
       } finally {
-        request = null
-        if (forceQueued) {
-          forceQueued = false
-          void refresh(true)
-        } else {
-          schedule()
+        if (mine === generation) {
+          request = null
+          if (forceQueued) {
+            forceQueued = false
+            void refresh(true)
+          } else {
+            schedule()
+          }
         }
       }
     })()
@@ -275,8 +285,21 @@ function createQuotaStore(ctx) {
   }
   const getSnapshot = () => snapshot
 
+  // Another person signed in on this page: the quotas on screen are the
+  // previous account's. Drop them and read this one's.
+  const forget = () => {
+    generation += 1
+    request = null
+    forceQueued = false
+    if (timer) clearTimeout(timer)
+    timer = null
+    emit({ data: null, history: null, loading: true, failed: null })
+    if (listeners.size) void refresh()
+  }
+
   return {
     refresh,
+    forget,
     useQuota() {
       return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
     },
@@ -559,13 +582,15 @@ function makeCompact(store) {
 function makeWidget(store) {
   const QuotaCompact = makeCompact(store)
   /** @param {Record<string, never> | import('@timon-ai/sdk').WidgetChromeProps} props */
-  return function QuotaWidget({ poignee, className, orientation, compact }) {
+  // `handle` is the host's grip and gear, given from apiVersion 17 (hence the
+  // manifest's 17). An older template read the same object as `poignee`.
+  return function QuotaWidget({ handle, className, orientation, compact }) {
     const { data, history, loading, failed } = store.useQuota()
     // In a compact zone the widget is its rings and their popover (the host
     // lays them out on a line or in a column, the grip following); in a wide
     // zone it is the tile. Same store, so both forms show the same reading.
     if (compact || orientation === 'horizontal') {
-      return h(React.Fragment, null, h(QuotaCompact, { vertical: orientation !== 'horizontal' }), poignee)
+      return h(React.Fragment, null, h(QuotaCompact, { vertical: orientation !== 'horizontal' }), handle)
     }
     const entries = (data && data.entries) || []
     const measured = entries.filter((entry) => entry.state === 'available').length
@@ -581,7 +606,7 @@ function makeWidget(store) {
           className: 'rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           'aria-label': t('refresh'),
         }, h(RefreshIcon)),
-        poignee),
+        handle),
     }, failed && !data
       ? h('div', { className: 'm-auto px-3 text-center text-xs' },
         h('p', { className: 'text-muted-foreground' }, t('loadFailed')),
@@ -676,7 +701,14 @@ export function apply(ctx) {
     makeWidget(store),
   )
   const disposeSettings = ctx.slots.register({ slot: 'settings.section' }, makeSettings(ctx))
+  // The plugin is not loaded again when another person signs in on the page:
+  // what the store read belongs to the previous account (client API 20; on an
+  // older Timon the next poll replaces it).
+  const disposeAccount = typeof platform.onAccountChange === 'function'
+    ? platform.onAccountChange(() => store.forget())
+    : () => {}
   return () => {
+    disposeAccount()
     disposeSettings()
     disposeWidget()
   }

@@ -147,8 +147,11 @@ function post(path: string, body: unknown): Promise<Response> {
 /** A 400 from the schema, not from git further down: the request never ran. */
 async function assertRefused(r: Response, label: string): Promise<void> {
   assert.equal(r.status, 400, label);
-  const { error } = await r.json() as { error: string };
+  const { error, code, params } = await r.json() as { error: string; code: string; params: { detail: string } };
   assert.match(error, /^invalid request: /, label);
+  // The webview translates the code and quotes the detail: both must travel.
+  assert.equal(code, 'invalid_detail', label);
+  assert.equal(`invalid request: ${params.detail}`, error, label);
 }
 
 test('every git route refuses wrong types and unknown fields with a 400', async () => {
@@ -221,7 +224,7 @@ test('well-formed requests still reach git', async () => {
   assert.equal((await fetch(`${base}/api/git/status?slug=gitproj`, { headers: auth })).status, 200);
   const agent = await fetch(`${base}/api/agents/nobody/git`, { headers: auth });
   assert.equal(agent.status, 200);
-  assert.deepEqual(await agent.json(), { branch: null, dirty: false, worktree: null, added: 0, removed: 0 });
+  assert.deepEqual(await agent.json(), { repo: false, branch: null, dirty: false, worktree: null, added: 0, removed: 0 });
   // With its project, the answer says whether the agent's folder is that repository.
   mkdirSync(agentDir('gitagent'), { recursive: true });
   writeFileSync(agentConfig('gitagent'), JSON.stringify({ name: 'gitagent', cwd: work }));
@@ -247,7 +250,10 @@ test('an agent read git did not answer is a 503, never an empty 200', async (t) 
   t.mock.method(getHost(), 'execAsync', async () => ({ code: 1, stdout: '', stderr: '', timedOut: true }));
   const res = await fetch(`${base}/api/agents/silentagent/git?slug=gitproj`, { headers: auth });
   assert.equal(res.status, 503);
-  assert.match((await res.json() as { error: string }).error, /did not answer/);
+  const body = await res.json() as { error: string; code: string; params: { detail: string } };
+  assert.match(body.error, /did not answer/);
+  assert.equal(body.code, 'git_info_failed');
+  assert.equal(body.params.detail, body.error);
   const anonymous = await fetch(`${openBase}/api/agents/silentagent/git?slug=gitproj`);
   assert.equal(anonymous.status, 401);
 });
@@ -271,12 +277,12 @@ test('worktrees lists the main checkout and a linked worktree', async () => {
     assert.equal(body.ok, true);
     assert.equal(body.worktrees.length, 2);
     const [main, wt] = body.worktrees as [Record<string, unknown>, Record<string, unknown>];
-    assert.equal(realpathSync(main.path as string), realpathSync(work));
+    assert.equal(realpathSync.native(main.path as string), realpathSync.native(work));
     assert.equal(main.main, true);
     assert.equal(main.current, true);
     assert.equal(main.branch, 'main');
     assert.equal(main.head, git(work, 'rev-parse', 'HEAD'));
-    assert.equal(realpathSync(wt.path as string), realpathSync(linked));
+    assert.equal(realpathSync.native(wt.path as string), realpathSync.native(linked));
     assert.deepEqual({ ...wt, path: null }, {
       path: null, head: git(linked, 'rev-parse', 'HEAD'), branch: 'graph-wt', main: false, current: false,
       bare: false, detached: false, locked: null, prunable: null,
@@ -603,6 +609,38 @@ test('an https url with credentials is refused and never echoed', async () => {
   }
   assert.deepEqual(git(work, 'remote').split('\n'), ['origin']);
   assert.equal(git(work, 'remote', 'get-url', 'origin'), bare);
+});
+
+test('a local remote an agent can write is refused when saved, as the daemon\'s git refuses it', async () => {
+  // A bare repository in the Timon home, and the project's own folder: places
+  // a mission writes, whose hooks would run as Timon on a push.
+  const planted = join(process.env.TIMON_HOME!, 'planted.git');
+  execFileSync('git', ['init', '-q', '--bare', planted]);
+  for (const [url, reason] of [
+    [planted, /inside the Timon home/],
+    [`file://${planted}`, /inside the Timon home/],
+    [work, /inside /],
+    [join(work, '.git'), /inside /],
+  ] as const) {
+    for (const call of [
+      () => send('POST', '/api/git-remote/gitproj/remotes', { name: 'local', url, check: false }),
+      () => send('PATCH', '/api/git-remote/gitproj/remotes/origin', { url, check: false }),
+    ]) {
+      const r = await call();
+      assert.equal(r.status, 400, url);
+      const { error } = await r.json() as { error: string };
+      assert.match(error, /^a local remote must be a repository no agent can write/);
+      assert.match(error, reason);
+    }
+  }
+  assert.deepEqual(git(work, 'remote').split('\n'), ['origin']);
+  assert.equal(git(work, 'remote', 'get-url', 'origin'), bare);
+
+  // A local repository outside those places is still saved and reached.
+  const r = await send('POST', '/api/git-remote/gitproj/remotes', { name: 'disk', url: `file://${bare}` });
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json() as RemoteChangeBody).check, { ok: true });
+  assert.equal((await send('DELETE', '/api/git-remote/gitproj/remotes/disk')).status, 200);
 });
 
 test('add, change and remove a remote; the reach check relays git as it is', async () => {
