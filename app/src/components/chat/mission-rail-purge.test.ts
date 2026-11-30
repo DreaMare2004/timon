@@ -1,6 +1,6 @@
 /**
  * TODO #252 — deleting a mission for good from the Missions widget: "Delete"
- * in a row's menu opens a red warning that says the mission is lost forever,
+ * in a row's menu opens a red warning that says Timon cannot get the mission back,
  * with "Archive" offered beside "Delete". Nothing is sent before the answer;
  * "Delete" calls the purge route (never `DELETE /api/ui/missions/:id`, which
  * stops a mission). A running mission, or one owned by someone else, gets no
