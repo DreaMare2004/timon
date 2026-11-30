@@ -232,6 +232,14 @@
       "saveFailed": "Impossibile salvare l’annotazione.",
       "pinTitle": "Annotazione {count}: clicca per modificare",
       "full": "La coda è piena: inviala prima di aggiungerne altre."
+    },
+    "install": {
+      "incomplete": {
+        "message": "L’installazione di Timon è incompleta",
+        "detail": "Alcuni file di Timon mancano o appartengono a un’altra versione, di solito dopo un aggiornamento non terminato. Timon si aprirebbe con pagine danneggiate. Scarica Timon ed esegui di nuovo il suo programma di installazione: i tuoi dati vengono conservati.",
+        "download": "Scarica Timon",
+        "quit": "Esci"
+      }
     }
   }
 }
