@@ -341,5 +341,14 @@ export const ROWS = [
   "size": "400 px",
   "fr": "La mascotte montre ce que fait l'agent : ici, il travaille.",
   "en": "The mascot shows what the agent is doing: here, it is working."
+ },
+ {
+  "n": "39",
+  "name": "app-chrome-extension",
+  "src": "appsettings",
+  "key": "39-app-chrome-extension",
+  "size": "1440×900 @2x",
+  "fr": "Réglages › Extension Chrome dans l'app Timon : chaque profil de navigateur avec son état et une action (« Add to this profile »), « Add to all my profiles » grisé tant que l'extension n'est pas sur le Chrome Web Store (avec sa mention), l'interrupteur unique « Let my agents browse on their own », une connexion distante avec son origine, « Advanced » replié. Données fictives.",
+  "en": "Settings › Chrome extension in the Timon app: every browser profile with its state and one action (“Add to this profile”), “Add to all my profiles” off until the extension is on the Chrome Web Store (with its note), the single “Let my agents browse on their own” switch, a remote connection with its origin, “Advanced” folded. Demo data."
  }
 ];
