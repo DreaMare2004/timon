@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { buildMissionRail, missionRoots } from './mission-rail-groups';
 
-type Row = { id: string; origin?: string | null; parent_mission_id?: string | null; role: string };
+type Row = { id: string; origin?: string | null; parent_mission_id?: string | null; pinned_at?: number | null; role: string };
 
 const row = (id: string, role: string, origin: string, parent?: string): Row => ({ id, role, origin, parent_mission_id: parent ?? null });
 
@@ -126,4 +126,36 @@ test('ancestors never become rows of an ungrouped list, nor duplicate a listed m
     ['gone', ['orphan']],
     ['wake', []],
   ]);
+});
+
+const pin = (r: Row, at: number): Row => ({ ...r, pinned_at: at });
+
+test('pinned rows come first, the most recent pin on top, then the rest by activity', () => {
+  const list = rows.map((r) => (r.id === 'wake' ? pin(r, 10) : r.id === 'chat' ? pin(r, 20) : r));
+  const flat = buildMissionRail(list, { group: false, hideAutomated: false, openMissionId: null, roleOf: (m) => m.role, role: 'all' });
+  assert.deepEqual(flat.entries.map((e) => e.mission.id), ['chat', 'wake', 'review', 'spawned', 'code', 'orch', 'orphan']);
+});
+
+test('grouped, a group whose head is pinned moves up; a pinned child stays in its group', () => {
+  const list = rows.map((r) => (r.id === 'orphan' ? pin(r, 5) : r.id === 'code' ? pin(r, 9) : r));
+  const v = buildMissionRail(list, { group: true, hideAutomated: false, openMissionId: null, roleOf: (m) => m.role, role: 'all' });
+  assert.deepEqual(shape(v), [
+    ['orphan', []],
+    ['orch', ['review', 'spawned', 'code']],
+    ['chat', []],
+    ['wake', []],
+  ]);
+  const headPinned = buildMissionRail(rows.map((r) => (r.id === 'orch' ? pin(r, 1) : r)), {
+    group: true, hideAutomated: false, openMissionId: null, roleOf: (m) => m.role, role: 'all',
+  });
+  assert.equal(headPinned.entries[0]?.mission.id, 'orch');
+});
+
+test('the filters apply to pinned rows too', () => {
+  const list = rows.map((r) => (r.id === 'wake' ? pin(r, 10) : r.id === 'orphan' ? pin(r, 20) : r));
+  const base = { group: false, openMissionId: null, roleOf: (m: Row) => m.role };
+  const human = buildMissionRail(list, { ...base, hideAutomated: true, role: 'all' });
+  assert.deepEqual(human.entries.map((e) => e.mission.id), ['chat', 'orch'], 'an automated pin hides with the automated missions');
+  const coder = buildMissionRail(list, { ...base, hideAutomated: false, role: 'coder' });
+  assert.deepEqual(coder.entries.map((e) => e.mission.id), ['orphan', 'code'], 'the role filter keeps the pin first among what passes');
 });

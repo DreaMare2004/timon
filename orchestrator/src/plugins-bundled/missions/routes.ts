@@ -221,7 +221,16 @@ const MissionListQuerySchema = z.object({
   ancestors: z.enum(['0', '1']).optional().transform((v) => v === '1'),
   /** The caller's own archive (TODO #1228); only a person has one. */
   archived: z.enum(MISSION_ARCHIVED_FILTERS).default('hide'),
+  /**
+   * `1`: the first page also returns, under `pinned_missions`, the caller's
+   * pinned missions it does not carry (older than the page), with the same
+   * filters. A pin must head the list however long ago the mission ran.
+   */
+  pinned: z.enum(['0', '1']).optional().transform((v) => v === '1'),
 });
+
+/** How many pinned missions `?pinned=1` returns past the page: pins are a handful, not a list. */
+export const MISSION_PINNED_MAX = 100;
 
 /**
  * How far `?ancestors=1` climbs above a page. A task, its review, a mission the
@@ -253,7 +262,7 @@ export function missingMissionAncestors<R extends { id: string; parent_mission_i
   return found;
 }
 
-/** An archive gesture carries no field: the mission is in the path, the account is the caller. */
+/** An archive or pin gesture carries no field: the mission is in the path, the account is the caller. */
 const ArchiveBodySchema = z.object({}).strict();
 
 /** Deleting for good carries no field either: the dialog already asked. */
@@ -705,12 +714,13 @@ export function registerRoutes(
       before: req.query.before,
       archived: req.query.archived,
       ancestors: req.query.ancestors,
+      pinned: req.query.pinned,
     });
     if (!query.success) {
       res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: query.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
       return;
     }
-    const { limit, task_id: taskFilter, before, archived, ancestors: withAncestors } = query.data;
+    const { limit, task_id: taskFilter, before, archived, ancestors: withAncestors, pinned: withPinned } = query.data;
     const archivedFor = archiveOwner(req) ?? undefined;
     const projectFilter = typeof req.query.project === 'string' ? req.query.project : null;
     const agentFilter = typeof req.query.agent === 'string' ? req.query.agent : null;
@@ -747,11 +757,19 @@ export function registerRoutes(
     const rows = hasMore ? fetched.slice(0, limit) : fetched;
     const last = rows[rows.length - 1];
     const nextCursor = hasMore && last ? missionListCursor(last) : null;
+    // The person's pins the first page does not carry, read with its filters
+    // (scope, project, status, origin, archive). A later page adds none: the
+    // first one already did.
+    const pageIds = new Set(rows.map((m) => m.id));
+    const pinnedRows = withPinned && !before && archivedFor
+      ? scope.listMissions(MISSION_PINNED_MAX, agentNames, statusFilter ?? undefined, originFilter, { ...page, pinnedOnly: true })
+        .filter((m) => !pageIds.has(m.id))
+      : [];
     // Read past the page's filters (project, origin, status, limit) but within
     // the viewer's scope: a child whose parent fell outside the page would
     // otherwise be drawn flat by the Missions widget.
-    const ancestorRows = withAncestors ? missingMissionAncestors(rows, (ids) => scope.listMissionRowsByIds(ids)) : [];
-    const projectWrites = projectWritesOf([...rows, ...ancestorRows].map((m) => m.id));
+    const ancestorRows = withAncestors ? missingMissionAncestors([...rows, ...pinnedRows], (ids) => scope.listMissionRowsByIds(ids)) : [];
+    const projectWrites = projectWritesOf([...rows, ...pinnedRows, ...ancestorRows].map((m) => m.id));
     timing.mark('db');
     // Group pending permission requests by mission so each card can flag
     // "action required" and deep-link to the earliest unresolved request.
@@ -783,6 +801,10 @@ export function registerRoutes(
     const shape = (m: (typeof rows)[number]) => {
       const pa = pendingByMission.get(m.id) ?? null;
       const cfg = cfgFor(m.agent_name);
+      // Whether the caller archived or pinned it. Read per row: an ancestor
+      // (`?ancestors=1`) is read past the archive filter, so the filter alone
+      // does not say it.
+      const own = dbApi.missionUserState(archivedFor, m.id);
       // Read off the row (mission_stats): per-row lookups here were most of
       // the cost of a 300-row page. Same predicate as `missionTurnEnded`.
       const resultModel = m.stats_ready === 1 ? m.last_result_model : dbApi.getLastResultModel(m.id);
@@ -847,9 +869,9 @@ export function registerRoutes(
         // viewer sees it: the row shows the link.
         forked_from: m.forked_from ?? null,
         forked_from_title: m.forked_from ? forkSourceName(m.forked_from) : null,
-        // Whether the caller archived it. Read per row: an ancestor (`?ancestors=1`)
-        // is read past the archive filter, so the filter alone does not say it.
-        archived: dbApi.missionArchivedAt(archivedFor, m.id) !== null,
+        archived: own.archived_at !== null,
+        pinned: own.pinned_at !== null,
+        pinned_at: own.pinned_at,
         task_type: m.task_type,
         last_event_at: m.last_event_at,
         agent_emoji: cfg.emoji ?? null,
@@ -870,6 +892,7 @@ export function registerRoutes(
       has_more: hasMore,
       next_cursor: nextCursor,
       ...(withAncestors ? { ancestors: ancestorRows.map(shape) } : {}),
+      ...(withPinned ? { pinned_missions: pinnedRows.map(shape) } : {}),
     };
     // A reader confined to its own missions gets no timing: the `db` phase of
     // a `?task_id=` page, even an empty one, would measure work done on rows
@@ -1474,6 +1497,33 @@ export function registerRoutes(
   };
   app.post('/api/missions/:id/archive', archiveRoute(true));
   app.post('/api/missions/:id/unarchive', archiveRoute(false));
+
+  /**
+   * Pins a mission for the person asking, and for them alone: it heads their
+   * lists (`pinned`, `pinned_at` on each row of `GET /api/missions`), and
+   * leaves their archive if it was there. Nothing else about the mission
+   * changes. Same authentication as the archive: anonymous is a 401; an agent
+   * or the daemon token, which has no list of its own, is a 403.
+   */
+  const pinRoute = (pin: boolean) => (req: Request, res: Response) => {
+    if (!requireAuth(req, res)) return;
+    const userId = archiveOwner(req);
+    if (!userId) {
+      res.status(403).json(apiError('pin_person_only', 'only a signed-in person pins missions: the pin is per account'));
+      return;
+    }
+    if (!ArchiveBodySchema.safeParse(req.body ?? {}).success) {
+      res.status(400).json(apiError('pin_body_invalid', 'expected an empty body'));
+      return;
+    }
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    const pinnedAt = dbApi.setMissionPinned(userId, owned.id, pin);
+    auditRequest(req, pin ? 'mission.pin' : 'mission.unpin', owned.id);
+    res.json({ ok: true, id: owned.id, pinned: pin, pinned_at: pinnedAt });
+  };
+  app.post('/api/missions/:id/pin', pinRoute(true));
+  app.post('/api/missions/:id/unpin', pinRoute(false));
 
   /**
    * Deletes a mission for good (TODO #252): its rows, by the table of
