@@ -36,6 +36,7 @@ import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-contex
 import { missionSearchQuery } from '@/lib/mission-rail-search';
 import { MissionSearchResults, useMissionSearch } from './mission-search-results';
 import { MissionRemovalDialog } from './mission-removal-dialog';
+import { MissionArchivedBadge, MissionPinnedMark } from './mission-marks';
 import { archiveExplainerSkipped, archivedMissionsQuery, setMissionArchived, skipArchiveExplainer } from '@/lib/mission-archive';
 import { mayPurgeMission, purgeMission } from '@/lib/mission-purge';
 import { setMissionPinned } from '@/lib/mission-pin';
@@ -612,19 +613,10 @@ export function MissionRail({
                 <span className="line-clamp-2 min-w-0 break-words text-[12.5px] font-medium leading-snug" title={group?.context ? undefined : title}>
                   {title.slice(0, 120)}
                 </span>
-                {shownArchived && (
-                  <span className="mt-px shrink-0 rounded bg-muted px-1 py-px text-[9.5px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {i18n('missionSearch.archived')}
-                  </span>
-                )}
+                {shownArchived && <MissionArchivedBadge className="mt-px" />}
               </div>
               <div className="flex items-center gap-1.5 text-[10px] tabular-nums text-muted-foreground/75">
-                {isPinned && (
-                  <span className="inline-flex shrink-0" title={i18n('missionRail.pinned')} data-mission-pinned="">
-                    <Pin aria-hidden className="size-3 -rotate-45" />
-                    <span className="sr-only">{i18n('missionRail.pinned')}</span>
-                  </span>
-                )}
+                {isPinned && <MissionPinnedMark />}
                 {foreignOwner && (
                   <span className="inline-flex min-w-0 items-center gap-1" title={i18n('missionOrigin.ownedBy', { name: foreignOwner.name })} data-mission-owner={m.owner?.id}>
                     <HumanFace speaker={foreignOwner} className="size-3.5 shrink-0 rounded-full bg-primary/15 text-[7px] font-semibold text-primary" />
