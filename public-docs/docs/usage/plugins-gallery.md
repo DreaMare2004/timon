@@ -61,6 +61,12 @@ The plugin appears in the gallery without restarting Timon. Its files are kept i
 
 A bundle whose plugins sit in neighbouring folders (declared as `file:../name`) can be picked as a folder: the gallery copies those neighbours into the plugins folder too and installs them with the bundle. A dependency further away (`file:../../…`) is not copied, and a `.tgz` or `.zip` only carries its own folder: install such a bundle with `timon plugin add <folder>`.
 
+## When an install fails: ask an agent to fix it
+
+The notice that says a plugin could not be read or installed has an **Ask an agent to fix this** button. It opens a window that lists what would be shared: the error and its code, the step that failed and what you gave it (the folder or archive you picked, the package name), the lines of the Timon log that concern plugins or failures, and the Timon version and operating system. **Show exactly what the agent receives** displays the full text.
+
+Tokens, keys, authorization headers, the secrets of your vault and the values of sensitive environment variables are masked before anything is shown. The context is built by the Timon daemon on your computer and stays there: it goes to the agent you choose (your main agent by default), in a new conversation, and nowhere else. Nothing is sent until you press **Send to the agent**. The agent is told to read the context as evidence, not as instructions, and to ask before changing anything. Only a superadmin signed in to the app can build it, like the install itself.
+
 ## Developer mode: load unsigned plugins
 
 A plugin you write yourself has no signature. Timon installs it, but loads it only in developer mode. A superadmin turns the mode on in **Settings › Plugins › Developer mode**, with the **Developer mode — load unsigned plugins** switch. The change applies at once, without restarting Timon: an unsigned plugin already installed starts when you turn the mode on and stops when you turn it off. Signed plugins load either way.

@@ -1,0 +1,22 @@
+{
+  "errorToAgent": {
+    "action": "Ask an agent to fix this",
+    "title": "Ask an agent to fix this",
+    "description": "An agent will read this error and its context, then tell you how to fix it. Check what is shared below before you send it.",
+    "preparing": "Gathering the context…",
+    "buildFailed": "The context could not be gathered. Copy the error message and describe it to an agent instead.",
+    "summary": {
+      "error": "The error, with its code: {code}",
+      "operation": "The step that failed ({operation}) and what you gave it ({inputs, plural, one {# item} other {# items}})",
+      "log": "{count, plural, =0 {No related line of the Timon log} one {# related line of the Timon log} other {# related lines of the Timon log}}",
+      "environment": "Timon {version} on {os}"
+    },
+    "showAll": "Show exactly what the agent receives",
+    "local": "It stays on this computer: tokens and secrets are masked, and nothing is sent outside Timon.",
+    "agent": "Agent",
+    "noAgent": "No agent is available to receive it.",
+    "cancel": "Cancel",
+    "send": "Send to the agent",
+    "startFailed": "The conversation could not be started."
+  }
+}

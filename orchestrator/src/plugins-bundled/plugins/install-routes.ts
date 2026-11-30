@@ -7,6 +7,7 @@
  *   POST   /api/plugins/-/install/upload          raw .tgz or .zip bytes → preview (sniffed, never the name/MIME)
  *   POST   /api/plugins/-/install/confirm         { token, confirm: true, authorizeExec?, authorizeExecChildren?, vault?, vaultChildren? } → `addPlugin`
  *   DELETE /api/plugins/-/install/staged/:token   drop a preview
+ *   POST   /api/plugins/-/install/error-context   the masked context packet of a failed step, for "Ask an agent to fix this" (#236)
  *
  * Every route is for a superadmin SIGNED IN TO THE APP, and nobody else: an
  * installed plugin runs inside the daemon with the operator's rights
@@ -24,6 +25,8 @@ import { PluginAlreadyInstalledError, PluginEngineError, heldForWhiteLabel } fro
 import { whiteLabelAllowed } from '../../license/capabilities.js';
 import { licenseState } from '../../license/runtime.js';
 import { forbidden, isPersonAuth } from '../../users/identity.js';
+import { buildErrorContext, errorContextInput, errorContextPrompt } from '../../error-context.js';
+import { TIMON_HOME } from '../../paths.js';
 
 const KEY = 'timon.pluginInstallSources';
 
@@ -212,6 +215,23 @@ export function registerInstallRoutes(router: Router): void {
         authorizeExecChildren: result.authorizeExecChildren,
       });
     } catch (err) { sendError(res, err, 'install'); }
+  });
+
+  /**
+   * The packet an agent is given about a failed install step. It reads the
+   * daemon log, so it is built here and masked here; it is returned to the
+   * screen and goes nowhere else. Same door as the install itself: a person,
+   * superadmin, signed in to the app.
+   */
+  router.post(`${PLUGIN_INSTALL_PREFIX}/error-context`, (req, res) => {
+    if (!requireAppSuperadmin(req, res)) return;
+    const body = errorContextInput.safeParse(req.body ?? {});
+    if (!body.success) return void res.status(400).json({ error: 'invalid-body', message: 'expected `{ surface, code, message, operation, inputs }`' });
+    try {
+      const packet = buildErrorContext(body.data, { home: TIMON_HOME });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ packet, prompt: errorContextPrompt(packet) });
+    } catch (err) { sendError(res, err, 'error-context'); }
   });
 
   router.delete(`${PLUGIN_INSTALL_PREFIX}/staged/:token`, (req, res) => {
