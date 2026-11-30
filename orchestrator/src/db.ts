@@ -7313,12 +7313,17 @@ export const dbApi = {
    * picks the first running one, else the first — what the chat did with the
    * full list, minus the 300 briefs and per-row aggregates.
    */
-  listLatestMissionCandidates(agent: string, viewer?: DbViewer | null, window = 300): LatestMissionCandidate[] {
+  listLatestMissionCandidates(agent: string, viewer?: DbViewer | null, window = 300, archivedFor?: string): LatestMissionCandidate[] {
     const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
+    // The person's archived missions are out of their list, so out of this pick too (TODO #1228).
+    const archive = archivedFor
+      ? `AND NOT EXISTS (SELECT 1 FROM mission_user_state us
+                          WHERE us.user_id = ? AND us.mission_id = m.id AND us.archived_at IS NOT NULL)`
+      : '';
     return db.prepare(
       `WITH page AS (
          SELECT m.id, m.agent_name, m.status, m.started_at, m.source_channel FROM missions m
-          WHERE m.agent_name = ? AND ${owner.sql}
+          WHERE m.agent_name = ? AND ${owner.sql} ${archive}
           ORDER BY m.started_at DESC
           LIMIT ?
        )
@@ -7332,7 +7337,7 @@ export const dbApi = {
        )
        -- Sorted outside the join: there, last_event_at would name the column of st, not the alias.
        ORDER BY COALESCE(last_event_at, started_at) DESC, started_at DESC`,
-    ).all(agent, ...owner.params, window) as LatestMissionCandidate[];
+    ).all(agent, ...owner.params, ...(archivedFor ? [archivedFor] : []), window) as LatestMissionCandidate[];
   },
   /**
    * Missions still running or ended since `endedSince` (epoch ms), with only the

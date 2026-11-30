@@ -787,7 +787,8 @@ export function registerRoutes(
   /**
    * The mission a chat binds when its URL names none (`?agent=` required):
    * the agent's running mission with the most recent activity, else its most
-   * recent one, setup conversations excluded — the pick the chat made from the
+   * recent one, setup conversations and the person's archived missions
+   * excluded — the pick the chat made from the
    * 300-row list, which it no longer has to wait for. Same window and owner
    * scope as `GET /api/missions?agent=`. Explicit authentication: an anonymous
    * caller is refused. `{ mission: null }` when the agent has none.
@@ -802,7 +803,8 @@ export function registerRoutes(
       res.status(400).json(apiError('agent_query_required', 'expected ?agent=NAME'));
       return;
     }
-    const pick = pickLatestMission(scopedDb(viewerFromRequest(req)).listLatestMissionCandidates(agent), isRunning);
+    const candidates = scopedDb(viewerFromRequest(req)).listLatestMissionCandidates(agent, undefined, archiveOwner(req) ?? undefined);
+    const pick = pickLatestMission(candidates, isRunning);
     res.json({
       mission: pick
         ? {

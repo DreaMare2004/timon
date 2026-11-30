@@ -182,3 +182,19 @@ test('deleting a mission drops its archive rows', () => {
   db.prepare(`DELETE FROM missions WHERE id = ?`).run(gone);
   assert.equal(dbApi.missionArchivedAt(adminId, gone), null);
 });
+
+test('the chat\'s default pick skips the person\'s archived missions, not anyone else\'s', async () => {
+  const older = randomUUID();
+  const newer = randomUUID();
+  dbApi.createMission(older, 'pick.agent', 'older', undefined, adminId);
+  dbApi.createMission(newer, 'pick.agent', 'newer', undefined, adminId);
+  db.prepare(`UPDATE missions SET started_at = ?, status = 'completed' WHERE id = ?`).run(1_000, older);
+  db.prepare(`UPDATE missions SET started_at = ?, status = 'completed' WHERE id = ?`).run(2_000, newer);
+  const latest = async (opts: { cookie?: string; bearer?: string }) =>
+    ((await call('GET', '/api/missions/latest?agent=pick.agent', opts)).json as { mission: { id: string } | null }).mission?.id;
+  assert.equal(await latest({ cookie: admin }), newer);
+  await call('POST', `/api/missions/${newer}/archive`, { body: {}, cookie: admin });
+  assert.equal(await latest({ cookie: admin }), older);
+  assert.equal(await latest({ bearer: TOKEN }), newer, 'the CLI has no archive');
+  assert.equal((await call('GET', '/api/missions/latest?agent=pick.agent')).status, 401);
+});
