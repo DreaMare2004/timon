@@ -7282,6 +7282,18 @@ export const dbApi = {
     return db.prepare(query.sql).all(...query.params, limit) as MissionListRow[];
   },
   /**
+   * The list rows of `ids` the viewer may read, whatever the list's filters:
+   * the ancestors a page names without carrying them (`GET /api/missions?ancestors=1`).
+   * Unknown and unreadable ids are left out; at most 500 ids per call.
+   */
+  listMissionRowsByIds(ids: readonly string[], viewer?: DbViewer | null): MissionListRow[] {
+    const wanted = [...new Set(ids)].slice(0, 500);
+    if (!wanted.length) return [];
+    const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
+    const where = `WHERE m.id IN (${wanted.map(() => '?').join(', ')})${owner.sql === '1=1' ? '' : ` AND ${owner.sql}`}`;
+    return db.prepare(missionListSql(where)).all(...wanted, ...owner.params, wanted.length) as MissionListRow[];
+  },
+  /**
    * The candidates the chat binds when its URL names no mission: the agent's
    * `window` newest missions (the list's window), light columns only, most
    * recent activity first. Same owner scope as `listMissions`. The caller

@@ -97,3 +97,33 @@ test('a role no longer present falls back to all', () => {
   assert.equal(v.activeRole, 'all');
   assert.equal(v.count, v.total);
 });
+
+test('a child whose orchestrator fell outside the page nests under the ancestor the daemon returned', () => {
+  // The page holds a task and a wake; their pilot, and the wake between the
+  // task and it, are older than the page (`?ancestors=1`).
+  const page: Row[] = [
+    row('task', 'coder', 'task', 'wake-old'),
+    row('chat', 'main', 'user'),
+    row('wake', 'main', 'agent', 'pilot'),
+  ];
+  const ancestors: Row[] = [row('wake-old', 'main', 'agent', 'pilot'), row('pilot', 'main', 'user')];
+  const base = { group: true, hideAutomated: true, openMissionId: null, roleOf: (m: Row) => m.role, role: 'all' };
+  const before = buildMissionRail(page, base);
+  assert.deepEqual(shape(before), [['chat', []]], 'without its ancestors, every automated row is a hidden orphan');
+  const v = buildMissionRail(page, { ...base, ancestors });
+  assert.deepEqual(shape(v), [['pilot', ['task', 'wake']], ['chat', []]]);
+  assert.equal(v.total, 4, 'the head is drawn and counted; the intermediate ancestor is not a row');
+});
+
+test('ancestors never become rows of an ungrouped list, nor duplicate a listed mission', () => {
+  const ancestors: Row[] = [row('orch', 'orchestrator', 'user'), row('gone', 'main', 'user')];
+  const flat = view({ group: false, ancestors });
+  assert.ok(!flat.entries.some((e) => e.mission.id === 'gone'));
+  const grouped = view({ ancestors });
+  assert.deepEqual(shape(grouped), [
+    ['orch', ['review', 'spawned', 'code']],
+    ['chat', []],
+    ['gone', ['orphan']],
+    ['wake', []],
+  ]);
+});

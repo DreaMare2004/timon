@@ -43,7 +43,7 @@ Many missions are not conversations you started: Kanban tasks, routines and trig
 | **Kanban task** | A task of the Kanban. |
 | **Routine / trigger** | A routine or a trigger, through the task it created. |
 | **Another agent** | An agent that delegated the work, or that woke this one with a message. |
-| **System** | Timon itself: recovery after a crash, documentation, workflows. |
+| **System** | Timon itself: recovery after a crash, documentation, workflows, and the scheduled jobs of a plugin. |
 
 **Automated** keeps everything except your own conversations. In the chat, untick **Automated missions** in the filter menu of the mission list to show only your own conversations; the mission you have open stays listed.
 
@@ -53,7 +53,7 @@ The top of the list says what it shows, such as **All · 300** or **coder · 12*
 
 - **Role** keeps the missions of one role, with the number of each. A mission whose agent has no role is under **other**.
 - **Automated missions** shows the missions you did not start yourself (on by default).
-- **Group by orchestrator** puts each mission under the highest mission of the list that launched it, directly or not: a task, its review, its merge and what they spawned all sit under the orchestrator, on a lightly tinted panel joined to it by a thin line. The orchestrator shows how many missions it holds; click that number to fold or unfold them. Groups start folded, except the one holding the mission you have open. A mission whose launcher is not in the list stays on its own. With **Automated missions** off, the missions inside a group stay visible. With a **Role** chosen, an orchestrator of another role stays above its missions of that role to show where they come from: it is dimmed and not counted in the total.
+- **Group by orchestrator** puts each mission under the highest mission that launched it, directly or not: a task, its review, its merge, what they spawned, the orchestrator's own wake-ups to read their results, and a mission a plugin started for one of them all sit under the orchestrator, on a lightly tinted panel joined to it by a thin line. The orchestrator heads its group even when it is older than the missions the list loaded, or belongs to another project. The orchestrator shows how many missions it holds; click that number to fold or unfold them. Groups start folded, except the one holding the mission you have open. A mission nothing launched stays on its own. With **Automated missions** off, the missions inside a group stay visible. With a **Role** chosen, an orchestrator of another role stays above its missions of that role to show where they come from: it is dimmed and not counted in the total.
 - **Unfold sub-agents** opens every group by default (off by default; available while **Group by orchestrator** is on).
 - **Avatar** shows the agent's face on each row (on by default).
 
@@ -65,6 +65,8 @@ These choices are remembered for your account, except the role, which applies to
 
 `GET /api/missions` returns the newest missions first, 100 by default. `limit` takes 1 to 1000; a value outside that range, or not a whole number, is refused with a 400 instead of being cut down. Next to `missions`, the response carries `has_more` and `next_cursor`: while `has_more` is `true`, pass `next_cursor` back as `before` to read the next page, until `next_cursor` is `null`. The pages follow each other without a mission twice or a mission skipped.
 
+`ancestors=1` adds an `ancestors` array next to `missions`: the missions the page names as `parent_mission_id` without carrying them, and their own parents, a few levels up, read past the page's filters but only among the missions your account can see. They are not part of the page: neither `limit` nor the cursor counts them.
+
 `task_id` keeps the missions of one Kanban task, for example `GET /api/missions?task_id=<task id>`, and combines with `agent`, `project`, `status`, `origin` and `before`. Like every filter, it only returns the missions your account can see.
 
 ## The name of a mission
@@ -75,7 +77,7 @@ The lists name a mission by its title, in this order of precedence:
 2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does;
 3. the one Timon generates for a conversation you opened, from your first messages only (up to three), at the end of a reply.
 
-Without any, the first line of the message is shown. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
+Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
 The same right-click menu has **Copy ID**, Timon's own id of the mission, and **Copy CLI session ID**, the id of the session of the command-line tool that runs it (a Claude Code session, a Codex thread…), shown shortened beside the entry and copied in full. Give both when you report a problem. The entry is missing until the tool has started its session; a mission resumed later may carry a new one.
 
@@ -300,7 +302,8 @@ For one chat, right-click an agent in the side bar or a cell header (or focus it
 An agent's conversation can also sit **next to the page** you are on — the Kanban, a project, or another conversation — in an island of its own, the way a terminal does (see [Terminal › Next to a page](terminal.md#next-to-a-page-split-the-screen)).
 
 - **Drag** an agent's chip from the top bar, or a conversation from the **Missions** list, onto the page: onto an edge for a column or a stack, onto the centre for a tab. A chip that shows a running conversation opens that conversation.
-- Or **right-click** the chip or the conversation and choose **Open to the right**, **Open to the left**, **Open below**, **Open above** or **Open in a tab**.
+- Or **right-click** the chip and choose **Open to the right**, **Open to the left**, **Open below**, **Open above** or **Open in a tab**.
+- Or **right-click** the conversation in the **Missions** list: the first line of its menu, **Open**, holds three buttons, a popup, an island to the right and an island to the left (hover one to read its name, or move between them with the arrow keys). Below 768 px it holds a single button that opens the conversation in a tab.
 - A chat opened without a conversation first asks which one to continue, or starts a new one. The island remembers the conversation: reloading the page reopens it. Opening the same conversation twice brings its tab to the front instead.
 - Each panel keeps the agent it shows. Picking another agent's conversation from a panel's **Missions** list titles that panel after the other agent, and the view stays the one you opened: when you come back to it, from its agent's chip in the top bar or after a reload, every panel shows what it showed. With the chat alone on screen, picking another agent's conversation opens that agent's chat instead.
 - Only one chat of the page shows its widget columns: the one you last clicked in. The others show the buttons of their columns at the top; clicking one makes that chat the active one. A chat in a narrow island folds its columns into panels, as on a narrow window.

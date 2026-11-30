@@ -3971,6 +3971,7 @@
     "groupByOrchestrator": "Group by orchestrator",
     "expandSubagents": "Unfold sub-agents",
     "avatar": "Avatar",
+    "open": "Open",
     "newMission": "New mission",
     "working": "Working",
     "expandGroup": "Show {count, plural, one {its mission} other {its # missions}}",
