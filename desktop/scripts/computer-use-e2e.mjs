@@ -115,7 +115,9 @@ async function main() {
   if (status.stopped) throw fail('Service starts stopped.');
 
   win = new BrowserWindow({
-    x: 120, y: 120, width: 640, height: 420, show: true, alwaysOnTop: true, frame: true, resizable: false,
+    // Not always on top on macOS: that makes it a floating window, which list_windows leaves out on
+    // purpose (the computer-use banner floats too), so the product never saw the test window there.
+    x: 120, y: 120, width: 640, height: 420, show: true, alwaysOnTop: process.platform !== 'darwin', frame: true, resizable: false,
     webPreferences: { sandbox: true, contextIsolation: true },
   });
   const page = '<!doctype html><meta charset="utf-8"><title>timon e2e</title><body style="margin:0"><textarea id="t" style="position:absolute;left:40px;top:40px;width:480px;height:240px;font-size:24px"></textarea>'
