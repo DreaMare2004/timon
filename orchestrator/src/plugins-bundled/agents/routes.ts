@@ -1308,7 +1308,8 @@ export function registerRoutes(app: express.IRouter): void {
         const refusal = computerUseMachineRefusal(patch.computer_use_machine);
         if (refusal) { res.status(400).json(apiError('agent_update_refused', refusal, { detail: refusal })); return; }
         const target = storedComputerUseMachine({ computer_use_machine: patch.computer_use_machine as string | null });
-        const owned = target ? computerMachineOwnerRefusal(req.auth, target) : null;
+        const unchanged = target !== null && target === (() => { try { return storedComputerUseMachine(loadConfig(req.params.name)); } catch { return null; } })();
+        const owned = target && !unchanged ? computerMachineOwnerRefusal(req.auth, target) : null;
         if (owned) { res.status(403).json(apiError(owned.code, owned.message)); return; }
       }
       if ('memory_scope' in patch && !['NONE', 'SESSION', 'AGENT', 'GLOBAL'].includes(patch.memory_scope as string)) {
