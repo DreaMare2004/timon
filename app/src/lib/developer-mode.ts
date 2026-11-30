@@ -11,6 +11,7 @@
  */
 import { fetchCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
+import { isPureTeam } from '@/lib/team-packs';
 import type { BundleChildPreview, PluginPreview } from '@/lib/plugin-install';
 import type { SettingsTarget } from '@/lib/settings-layout';
 
@@ -75,10 +76,13 @@ export function developerModeBlockedText(state: DeveloperModeState): string | nu
 }
 
 function unsignedChild(child: BundleChildPreview): boolean {
-  return child.state === 'install' && child.signature?.state === 'unsigned';
+  return child.state === 'install' && child.signature?.state === 'unsigned' && !isPureTeam(child.kind ?? []);
 }
 
-/** The package, or one of the children a bundle would install, carries no signature. */
+/**
+ * The package, or one of the children a bundle would install, carries no
+ * signature. A pure team pack is data, not code: it loads without developer mode.
+ */
 export function previewHasUnsignedCode(preview: PluginPreview): boolean {
-  return preview.signature.state === 'unsigned' || (preview.children ?? []).some(unsignedChild);
+  return (preview.signature.state === 'unsigned' && !isPureTeam(preview.kind)) || (preview.children ?? []).some(unsignedChild);
 }

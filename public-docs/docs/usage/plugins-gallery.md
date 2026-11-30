@@ -33,6 +33,10 @@ A built-in plugin can also run with part of it missing because this machine lack
 
 With several accounts, a restricted role sees a card of the chat's columns only if it holds the card's permission: `widget:missions` for the missions list, mission details and agent tasks, `widget:workflows` for Trace, and `widget:git`, `widget:files-widget`, `widget:skills-widget`, `widget:mcp-widget`, `widget:docker-supervision`, `widget:orchestrator-self` or `widget:video-factory` for the others. It opens the card, not the plugin's page. Without `widget:git`, the branch shown above the message box is hidden too, and the project's branches, changes and commits cannot be read. Driving containers from a card also takes `projects:manage`, and restarting the daemon `settings:write`.
 
+## Team packs
+
+A team pack brings a whole team of agents. The **Team** filter lists them; a pack's card names its agents and the projects it is installed in. Turning one on for the first time opens its assistant on the **Agents** page: see [Add a team](import-agents.md#add-a-team).
+
 ## Built-in plugins
 
 Some plugins ship with Timon itself and carry a **Built-in** badge — for example the LLM quota monitor, **GitHub issues** (an issue of a project's repository imported as a TO DO idea, see [GitHub issues](git.md#github-issues)), and the **Codex (OpenAI)**, **Ollama Cloud**, **LLMTR**, **Grok Build**, **GitHub Copilot**, **ACP agents (opencode, Hermes)** and **Pi** providers. They are active after installation, work offline and with every licence, and need no `timon plugin add`. **Hermes Gateway** is the exception to the first point: it ships switched off, since it only serves people who run a Hermes gateway; turn it on from its card or with `timon plugin enable hermes-gateway`. You can disable them from their card or with `timon plugin disable <id>`, but not uninstall them: `timon plugin remove` refuses and suggests disabling instead. If you had installed your own copy of a built-in plugin earlier, that copy is ignored and can be removed with `timon plugin remove <npm name>`.
@@ -82,7 +86,9 @@ The install sheet of an unsigned package, or of a bundle that brings one, follow
 - **Developer mode off**: the sheet says the plugin can be installed but will not load, and offers **Turn on developer mode** right there (unless your licence includes a fixed plugin composition) or **Open developer mode settings**.
 - **Developer mode on**: the sheet shows **Unsigned — loads in developer mode**.
 
-Either way, clicking **Install** first asks you to confirm: the package is not signed, its publisher is not verified, and its code will run inside the Timon daemon, at once or as soon as developer mode is on. **Install anyway** goes on; **Cancel** installs nothing.
+A pure team pack, which brings only a team of agents and no code, is the exception: unsigned, it installs and loads with developer mode off, and its sheet shows **Unsigned** with a warning to read its texts first ([Team pack](../plugins/team.md#what-an-unsigned-pack-does)).
+
+For any other unsigned package, clicking **Install** first asks you to confirm: the package is not signed, its publisher is not verified, and its code will run inside the Timon daemon, at once or as soon as developer mode is on. **Install anyway** goes on; **Cancel** installs nothing.
 
 ## Plugins found in the plugins folder
 

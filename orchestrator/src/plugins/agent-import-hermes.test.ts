@@ -379,6 +379,19 @@ test('a credential written in the path of an MCP address is masked, its name lis
   assert.deepEqual(lib.redactArgs(['--url', 'https://h.example.com/xoxb-123/rpc'], new Set()), ['--url', 'https://h.example.com/%3Credacted%3E/rpc']);
 });
 
+test('a query value is judged by its shape, a name by its words: settings stay, credentials go', () => {
+  const kept = new Set<string>();
+  assert.equal(lib.sanitizeUrl('https://h.example.com/mcp?scope=authors&mode=session#section=auth', kept), 'https://h.example.com/mcp?scope=authors&mode=session#section=auth');
+  assert.equal(kept.size, 0);
+  const gone = new Set<string>();
+  const clean = lib.sanitizeUrl('https://h.example.com/mcp?q=ghp_abcdefghijkl&token=plain&mode=1#xoxb-abc', gone)!;
+  assert.equal(clean, 'https://h.example.com/mcp?mode=1');
+  assert.deepEqual([...gone].sort(), ['URL fragment token', 'q', 'token']);
+  const oauth = new Set<string>();
+  assert.equal(lib.sanitizeUrl('https://h.example.com/cb#access_token=plain&state=1', oauth), 'https://h.example.com/cb');
+  assert.deepEqual([...oauth], ['URL fragment token']);
+});
+
 test('known limit: a secret with no telling flag, name or prefix is not recognised', () => {
   // Documented in plugins/agent-import/README.md: the masking reads names and
   // well-known prefixes, it does not guess. Should this test start failing

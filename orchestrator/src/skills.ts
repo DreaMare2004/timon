@@ -624,7 +624,7 @@ done
   },
   {
     id: 'create-timon-plugin',
-    version: 7,
+    version: 8,
     content: `---
 name: create-timon-plugin
 description: Create, install and check a Timon plugin (widget, page, theme, behaviour…) in the right order, shippable to anyone from the first line (self-contained, English, neutral defaults, no author data), pointing at the public plugin docs instead of repeating them. Also use it to audit, package or upgrade an existing plugin without losing user data.
@@ -649,7 +649,7 @@ Same pages, two ways in. Prefer the local one (offline, matches this install):
 Pages, by use: \`overview\`, \`quickstart\` (first plugin, start here),
 \`kinds\`, \`manifest\`, \`slots\`, \`permissions\`, \`widget\`, \`island\`, \`page\`,
 \`overlay\`, \`theme\`, \`composer\`, \`bundle\`, \`settings\`, \`realtime\`,
-\`secrets\`, \`providers\`, \`dictation\`, \`mascot-pack\`, \`remote-mcp\`,
+\`secrets\`, \`providers\`, \`dictation\`, \`mascot-pack\`, \`team\` (a team of agents as data), \`remote-mcp\`,
 \`ui-documents\`, \`questions-notifications\`, \`memory\`, \`projects-series-worktrees\`,
 \`forge\` (a project's GitHub repository), \`agents\` (shipping skills), \`missions-control\`, \`screen-and-chat\`,
 \`browser\`, \`events\`, \`kanban-sync\`, \`webhooks\`, \`integrations\`,
@@ -857,7 +857,8 @@ time: migrations run when the plugin starts, in your code. Make them safe:
   loads only where the user switched developer mode on
   (\`developer.unsignedPlugins: true\`, on Free as on a paid licence, see
   \`testing\`); a licence with a fixed plugin composition refuses it even then.
-  Report that to the user as it is; do not try to get around it.
+  A pure team pack (kind \`team\` alone, data only) is the exception: unsigned,
+  it loads without developer mode, under an Unsigned badge. Report that to the user as it is; do not try to get around it.
 - Never put a secret in the plugin's files; use the \`secrets\` page.
 
 ## Pre-ship check — run it before sharing, report the output

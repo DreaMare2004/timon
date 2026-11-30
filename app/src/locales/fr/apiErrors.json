@@ -168,6 +168,7 @@
     "mcp_oauth_http_only": "La connexion ne s'applique qu'à un serveur MCP joint en HTTP.",
     "mcp_oauth_failed": "La connexion n'a pas pu démarrer : {detail}",
     "plugin_unknown": "Plugin inconnu.",
+    "team_document_invalid": "Le document de ce pack d'équipe est illisible.",
     "plugin_permission_missing": "Le plugin {plugin} ne déclare pas la permission {permission} dans son manifeste.",
     "usage_unavailable": "La consommation n'a pas pu être lue : {detail}",
     "core_module_locked": "Ce module ne peut pas être désactivé : {detail}",

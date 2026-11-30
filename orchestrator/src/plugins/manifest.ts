@@ -146,11 +146,21 @@ import { reservedRouteSegment } from './reserved-routes.js';
  * (docs/SDK-COMPAT.md §140). The `kanban.pull.dialog` slot, a pull request's
  * detail window (`usePullRequestDialog`, docs/SDK-COMPAT.md §141), joins it:
  * a manifest naming it must declare 20.
+ *
+ * 21 — the `team` kind: a package that ships a team of agents as a
+ * `timon-agent-import` document (`timon.team.manifest`), created through the
+ * agent import, with no new member of the host's `PluginContext`. API 20
+ * shipped in 0.1.12, so a new kind opens a new wave: a manifest declaring
+ * `team` must declare 21, so a host 20 refuses it instead of installing a
+ * plugin that does nothing.
  */
-export const PLUGIN_API_VERSION = 20;
+export const PLUGIN_API_VERSION = 21;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
+
+/** First contract that knows the `team` kind and the `timon.team` block. */
+export const TEAM_API_VERSION = 21;
 
 /** First contract that knows `ctx.forge` and the `forge:read` / `forge:propose` permissions. */
 export const FORGE_API_VERSION = 19;
@@ -505,6 +515,8 @@ const SlotNameSchema = z
  * `bundle` is the odd one out — it occupies nothing and installs `contains`.
  * `island` (client API 8) is a content type of the island workspace, opened
  * in a tab or a split by the user or an agent (`docs/ISLAND-WORKSPACE.md` §5).
+ * `team` (API 21) occupies nothing either: it ships a team of agents as data
+ * (`timon.team`), and combines with any other kind but `bundle`.
  */
 export const PLUGIN_KINDS = [
   'widget',
@@ -518,6 +530,7 @@ export const PLUGIN_KINDS = [
   'provider',
   'dictation',
   'bundle',
+  'team',
 ] as const;
 export type PluginKind = (typeof PLUGIN_KINDS)[number];
 
@@ -543,6 +556,7 @@ const KIND_SLOT: Readonly<Record<PluginKind, string | null>> = Object.freeze({
   provider: null,
   dictation: 'dictation.engine',
   bundle: null,
+  team: null,
 });
 
 /**
@@ -581,6 +595,20 @@ const IconSchema = z
     /^(?!\/)(?!.*\.\.)[\w./-]+\.svg$/,
     'invalid icon (expected: an SVG of the package, e.g. `icon.svg`)',
   );
+
+/**
+ * The `team` block of a team pack: its `timon-agent-import` document, a JSON
+ * file of the package with the containment of `cover` (no absolute or drive
+ * path, no `..`).
+ */
+const TeamSchema = z.object({
+  manifest: z
+    .string()
+    .regex(
+      /^(?!\/)(?!.*\.\.)[\w./-]+\.json$/,
+      'invalid team manifest (expected: a JSON file of the package, e.g. `team.json`)',
+    ),
+});
 
 const PluginSettingSchema = z.object({
   key: z.string().min(1),
@@ -846,6 +874,8 @@ export const PluginManifestSchema = z.object({
   dictation: PluginDictationSchema.optional(),
   /** The parts of a mascot pack (API 15); see `PluginMascotSchema`. */
   mascot: PluginMascotSchema.optional(),
+  /** Read for `kind: team` only (API 21); see `TeamSchema`. */
+  team: TeamSchema.optional(),
   /**
    * The vault entries and the hosts the plugin will ask for, by name, so the
    * install sheet can show them (TODO #599). Optional and not defaulted: a
@@ -923,6 +953,9 @@ function kindMismatch(manifest: PluginManifest): string | null {
     return '`contains` is only read for `kind: bundle` — use a bundle, or remove `contains`.';
   }
 
+  const team = teamMismatch(manifest);
+  if (team) return team;
+
   if (kinds.includes('provider')) {
     if (!manifest.permissions.includes('backends:register')) {
       return '`kind: provider` needs the permission `backends:register` — a provider that cannot register a backend is not one.';
@@ -974,6 +1007,33 @@ function kindMismatch(manifest: PluginManifest): string | null {
   }
 
   return null;
+}
+
+/**
+ * A team pack is data: its agents come from the `team` document and are
+ * created through the agent import, so a pure one (no other kind) carries no
+ * code and asks for nothing. Combined with another kind, the plugin part
+ * follows the rules of that kind; with `bundle` it is refused above, as every
+ * mix with a bundle is (a bundle may list a team pack in `contains`). `main`
+ * and `exports` live outside the manifest: `pureTeamCode` checks them.
+ */
+function teamMismatch(manifest: PluginManifest): string | null {
+  const kinds = manifest.kind;
+  if (!kinds.includes('team')) return manifest.team ? '`team` is read only for `kind: team`.' : null;
+  if (manifest.apiVersion < TEAM_API_VERSION) return `\`kind: team\` needs \`apiVersion: ${TEAM_API_VERSION}\` or later.`;
+  if (!manifest.team) return '`kind: team` without a `team` block — `team.manifest` names the document of its agents.';
+  if (kinds.length > 1) return null;
+  if (manifest.client) return 'a pure `kind: team` pack has no `client` — it ships no code; combine it with another kind to ship one.';
+  if (manifest.permissions.length) return 'a pure `kind: team` pack declares no `permissions` — it ships no code that could use them.';
+  return null;
+}
+
+/** `main` or `exports` in the package of a pure team pack: code it may not ship. */
+function pureTeamCode(manifest: PluginManifest, packageJson: unknown): string | null {
+  if (manifest.kind.length !== 1 || manifest.kind[0] !== 'team') return null;
+  if (typeof packageJson !== 'object' || packageJson === null) return null;
+  const field = (['main', 'exports'] as const).find((key) => key in packageJson);
+  return field ? `a pure \`kind: team\` pack has no \`${field}\` — it ships no code; combine it with another kind to ship one.` : null;
 }
 
 /**
@@ -1173,7 +1233,7 @@ export function readManifest(
     return fail('manifest', `webhook \`${formatted.name}\`: \`auth: ${formatted.auth}\` needs \`apiVersion: ${WEBHOOK_FORMATS_API_VERSION}\` or later`);
   }
 
-  const mismatch = kindMismatch(manifest);
+  const mismatch = kindMismatch(manifest) ?? pureTeamCode(manifest, packageJson);
   if (mismatch) return fail('manifest', `plugin \`${manifest.id}\`: ${mismatch}`);
   const declared = secretsHttpMismatch(manifest);
   if (declared) return fail('manifest', `plugin \`${manifest.id}\`: ${declared}`);

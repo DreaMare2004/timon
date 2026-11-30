@@ -877,3 +877,76 @@ test('`root` outside a layout is refused, whatever the other kind', () => {
   const layout = readManifest(pkg({ kind: ['layout', 'widget'], client: { slots: ['root', 'cockpit.widget'] } }));
   assert.ok(layout.ok, layout.ok ? '' : layout.message);
 });
+
+/** The `package.json` of a pure team pack: no code, no permission. */
+function teamPkg(manifest: Record<string, unknown> = {}, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    name: '@acme/team-writing',
+    version: '1.0.0',
+    ...extra,
+    [BRAND.manifestKey]: { id: 'team-writing', apiVersion: 21, kind: 'team', team: { manifest: 'team.json' }, ...manifest },
+  };
+}
+
+test('team: a pure pack is data, admitted with its document and nothing else', () => {
+  const res = readManifest(teamPkg());
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.deepEqual(res.manifest.kind, ['team']);
+  assert.deepEqual(res.manifest.team, { manifest: 'team.json' });
+});
+
+test('team: a pure pack ships no code and asks for no permission, the field is named', () => {
+  for (const [extra, manifest, field] of [
+    [{ main: 'lib/index.js' }, {}, 'main'],
+    [{ exports: { '.': './lib/index.js' } }, {}, 'exports'],
+    [{}, { client: { slots: [] } }, 'client'],
+    [{}, { permissions: ['agents:read'] }, 'permissions'],
+  ] as const) {
+    const res = readManifest(teamPkg(manifest, extra));
+    assert.ok(!res.ok, field);
+    assert.match(res.message, new RegExp(`pure \`kind: team\` pack .*\`${field}\``));
+  }
+});
+
+test('team: the kind needs its block, and the block needs the kind', () => {
+  const blockless = readManifest(teamPkg({ team: undefined }));
+  assert.ok(!blockless.ok);
+  assert.match(blockless.message, /`kind: team` without a `team` block/);
+
+  const stray = readManifest(pkg({ kind: 'behavior', team: { manifest: 'team.json' } }));
+  assert.ok(!stray.ok);
+  assert.match(stray.message, /`team` is read only for `kind: team`/);
+});
+
+test('team: mixed with a bundle it is refused; a bundle lists the pack in `contains` instead', () => {
+  const res = readManifest(teamPkg({ kind: ['team', 'bundle'], contains: ['team-writing-page'] }));
+  assert.ok(!res.ok);
+  assert.match(res.message, /bundle/);
+});
+
+test('team: combined with a page, the plugin part follows the rules of a page', () => {
+  const page = { kind: ['team', 'page'], route: '/writing', client: { slots: ['page'] }, permissions: ['agents:read'] };
+  const res = readManifest(teamPkg(page, { main: 'lib/index.js' }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.deepEqual(res.manifest.kind, ['team', 'page']);
+
+  const routeless = readManifest(teamPkg({ ...page, route: undefined }));
+  assert.ok(!routeless.ok, 'the page part still needs its route');
+  assert.match(routeless.message, /route/);
+});
+
+test('team: needs API 21, a host 20 would install a plugin that does nothing', () => {
+  const res = readManifest(teamPkg({ apiVersion: 20 }));
+  assert.ok(!res.ok);
+  assert.match(res.message, /`kind: team` needs `apiVersion: 21` or later/);
+});
+
+test('team: the document is a JSON file of the package, never out of it', () => {
+  for (const path of ['../team.json', 'agents/../../team.json', '/etc/team.json', 'C:/team.json', 'C:\\team.json', 'team.yaml', 'https://acme.test/team.json', '']) {
+    const res = readManifest(teamPkg({ team: { manifest: path } }));
+    assert.ok(!res.ok, `\`${path}\` should have been refused`);
+    assert.match(res.message, /team\.manifest/);
+  }
+  const nested = readManifest(teamPkg({ team: { manifest: 'pack/team.json' } }));
+  assert.ok(nested.ok, nested.ok ? '' : nested.message);
+});

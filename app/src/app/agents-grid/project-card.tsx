@@ -58,6 +58,7 @@ import { cwdValue } from './cwd-value';
 import type { Agent, Docker, GitRemote, Project, Watcher } from './types';
 import { GREPAI_STALE_AFTER_MS, humanAge } from './types';
 import { apiErrorMessage } from '@/lib/api-error';
+import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
 
 export type ProjectCardProps = {
   project: Project;
@@ -126,7 +127,7 @@ function RoleGlyph({ role, className }: { role: RoleVisual | null; className?: s
  *  An agent that picked its mascot as its head (`avatar: 'mascot'`) shows it
  *  instead, alive; without that pick the role glyph stays, so no existing
  *  agent changes its face here. */
-function SecondaryAgent({ agent, state }: { agent: Agent; state: ActiveState | undefined }) {
+function SecondaryAgent({ agent, state, origin }: { agent: Agent; state: ActiveState | undefined; origin?: string }) {
   const role = resolveRole(agent.role);
   const mascot = avatarModeOf(agent.avatar) === 'mascot' ? lookOfAgent(agent) : null;
   const color = agent.color || role?.color || 'hsl(var(--muted-foreground))';
@@ -134,7 +135,8 @@ function SecondaryAgent({ agent, state }: { agent: Agent; state: ActiveState | u
   return (
     <ChatLink
       href={chatHref(agent.name)}
-      title={`${agent.name}${role ? ` — ${role.label}` : ''}${state ? ` · ${t(STATE_VISUALS[state].labelKey)}` : ''}`}
+      title={`${agent.name}${role ? ` — ${role.label}` : ''}${state ? ` · ${t(STATE_VISUALS[state].labelKey)}` : ''}${origin ? `
+${origin}` : ''}`}
       className={cn(
         'relative grid size-8 shrink-0 place-items-center rounded-full transition-colors',
         // A mascot is its own frame: no disc behind it; its pulse still says it works.
@@ -291,6 +293,9 @@ export function ProjectCard({
   // Publish, push and fetch are `projects:manage` (TODO #525).
   const manage = useAccess('projects:manage');
   const [editOpen, setEditOpen] = useState(false);
+  // The team pack each agent came from, closing its hover title.
+  const origins = new Map([...provenanceByAgent(usePackInstallations(secondaries.length > 0) ?? [])]
+    .map(([name, from]) => [name, packOrigin(from)] as const));
 
   const color = project.color || autoColor(project.name || project.slug);
   const mainState = main ? stateByAgent.get(main.name) : undefined;
@@ -461,7 +466,12 @@ export function ProjectCard({
           {secondaries.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               {secondaries.map((a) => (
-                <SecondaryAgent key={a.name} agent={a} state={stateByAgent.get(a.name)} />
+                <SecondaryAgent
+                  key={a.name}
+                  agent={a}
+                  state={stateByAgent.get(a.name)}
+                  origin={origins.get(a.name)}
+                />
               ))}
             </div>
           )}

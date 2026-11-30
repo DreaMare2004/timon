@@ -17,6 +17,27 @@ export type InstallSignature =
   | { state: 'unsigned'; loads: boolean }
   | { state: 'tampered' };
 
+/** A team pack's document as the sheet shows it: counts and names only, never the agents' texts. */
+export type TeamPreview = {
+  agents: Array<{
+    displayName: string;
+    title: string | null;
+    /** The role the author suggests (`hints.role`), free text. */
+    role: string | null;
+    hasAvatar: boolean;
+    skills: number;
+    mcpServers: number;
+    routines: number;
+    /** The first names of each list (twelve at most); absent from older daemons, which give counts only. */
+    skillNames?: string[];
+    mcpServerNames?: string[];
+    routineNames?: string[];
+  }>;
+  /** Every secret the agents and their MCP servers ask for, by name. */
+  secretNames: string[];
+  warnings: string[];
+};
+
 export type PluginPreview = {
   token: string;
   origin: 'upload' | 'path' | 'detected';
@@ -45,6 +66,8 @@ export type PluginPreview = {
   vault?: PluginVault | null;
   /** `kind: bundle` only: each entry of `contains`, as the daemon could read it (TODO #660). Absent from older daemons. */
   children?: BundleChildPreview[];
+  /** `kind: team` only: the agents its document will create, read before anything lands. Absent from older daemons. */
+  team?: TeamPreview | null;
   /** `data:` URLs built by the daemon from files the manifest names. */
   icon: string | null;
   cover: string | null;
@@ -171,6 +194,8 @@ export type BundleChildPreview = {
   version: string | null;
   label: string | null;
   state: 'install' | 'kept' | 'unreadable' | 'unresolved';
+  /** The child's kinds, to tell a pure team pack from code. Absent from older daemons. */
+  kind?: string[];
   permissions: string[];
   signature: InstallSignature | null;
   vault: PluginVault | null;

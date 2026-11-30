@@ -168,6 +168,7 @@
     "mcp_oauth_http_only": "Sign-in only applies to an MCP server reached over HTTP.",
     "mcp_oauth_failed": "The sign-in could not start: {detail}",
     "plugin_unknown": "Unknown plugin.",
+    "team_document_invalid": "This team pack's document cannot be read.",
     "plugin_permission_missing": "The plugin {plugin} does not declare the permission {permission} in its manifest.",
     "usage_unavailable": "Usage could not be read: {detail}",
     "core_module_locked": "This module cannot be turned off: {detail}",

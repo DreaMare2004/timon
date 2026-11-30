@@ -36,7 +36,7 @@ import { readAvatarFile } from './avatar-file.mjs';
 import { installConsoleAscii } from './console-ascii.mjs';
 import { PRESERVED_ON_REWRITE } from './mcp-tools-agents.mjs';
 import { cmdDevice } from './cli-device.mjs';
-import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport } from './cli-agent-transfer.mjs';
+import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport, cmdTeam } from './cli-agent-transfer.mjs';
 import { backendProfilesReport, cmdBackend, formatBackendProfiles } from './cli-backend.mjs';
 import { PROMPT_CANCELLED, readHiddenLine } from './cli-prompt.mjs';
 import { spawnSync } from 'node:child_process';
@@ -875,6 +875,20 @@ Agents & missions:
   timon agent export-skill [--out FILE] [--force]
                                          prints the timon-export skill: give it to Hermes, Grok Bot
                                          or another agent, which then writes a zip to import
+  timon agent export --pack --id ID --label TEXT (--agents A,B | --team ID | --all)
+             [--description TEXT] [--author TEXT] [--version X.Y.Z]
+             [--memories] [--identity-docs] [--secret-names] [--out FILE] [--force] [--dry-run]
+                                         a team pack others install: no working folder, no path,
+                                         no secret value; --dry-run shows what leaves this machine
+  timon team install <plugin-id> --project SLUG | --new-project SLUG [--name TEXT] [--cwd PATH]
+             | --workspace NAME [--installation N | --new] [--memories | --no-memories] [--yes]
+                                         shows the agents, roles, what arrives off and the secrets
+                                         to enter, asks, then installs; a person's credential only
+                                         (a paired device's --daemon profile), never an agent mission
+  timon team list [<plugin-id>]           installations and the agents each one made
+  timon team remove <plugin-id> --installation N [--remove-agents]
+                                         forgets an installation; its agents stay unless
+                                         --remove-agents moves them to the agent trash
 
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
@@ -1903,7 +1917,7 @@ async function cmdAgentExtraDirs(argv) {
   }
 }
 
-/** What `timon agent export|import` needs from this CLI: the daemon, files, a question. */
+/** What `timon agent export|import` and `timon team` need from this CLI: the daemon, files, a question. */
 function agentTransferIo() {
   return {
     api: () => API,
@@ -1913,6 +1927,7 @@ function agentTransferIo() {
     readFile: (path) => fs.readFileSync(path),
     writeFile: (path, bytes, opts) => fs.writeFileSync(path, bytes, opts),
     isTTY: () => process.stdin.isTTY === true,
+    inMission: () => Boolean(process.env.TIMON_MISSION_ID),
     ask: async (question) => {
       const readline = await import('node:readline/promises');
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -4824,9 +4839,14 @@ async function cmdPlugin(argv) {
       // saying "loads within the second" when admission will reject it sends
       // the user looking for the bug everywhere except where it is.
       const { config } = await loadDist('config/load');
-      const { unsignedPluginsAllowed } = await loadDist('plugins/pubkey');
+      const { unsignedPluginsAllowed, unsignedTeamPackLoads } = await loadDist('plugins/pubkey');
       const devMode = config().developer.unsignedPlugins;
-      const admitted = result.signature.ok || unsignedPluginsAllowed(devMode);
+      // A pure team pack (data only) with no SIGNATURE needs no developer mode;
+      // the guard covers a `dist/` built before that rule.
+      const kinds = result.manifest.kind;
+      const pureTeam = kinds.length === 1 && kinds[0] === 'team'
+        && result.signature.message === 'SIGNATURE absent' && typeof unsignedTeamPackLoads === 'function';
+      const admitted = result.signature.ok || (pureTeam ? unsignedTeamPackLoads() : unsignedPluginsAllowed(devMode));
       // The two reasons an unsigned package stays unloaded need two different
       // gestures. Ask the gate itself whether `true` would admit it: if not,
       // the licence or the lock refuses it, and switching developer mode on
@@ -6025,6 +6045,9 @@ async function main() {
         break;
       case 'agent':
         await cmdAgent(rest);
+        break;
+      case 'team':
+        await cmdTeam(rest, agentTransferIo());
         break;
       case 'mission':
         await cmdMission(rest);

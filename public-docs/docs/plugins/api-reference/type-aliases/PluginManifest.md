@@ -93,7 +93,7 @@
 
 ### kind
 
-> **kind**: (`"widget"` \| `"page"` \| `"island"` \| `"overlay"` \| `"theme"` \| `"composer"` \| `"layout"` \| `"behavior"` \| `"provider"` \| `"dictation"` \| `"bundle"`)[]
+> **kind**: (`"widget"` \| `"page"` \| `"island"` \| `"overlay"` \| `"theme"` \| `"composer"` \| `"layout"` \| `"behavior"` \| `"provider"` \| `"dictation"` \| `"bundle"` \| `"team"`)[]
 
 ***
 
@@ -186,6 +186,16 @@
 ### settings
 
 > **settings**: [`PluginSetting`](PluginSetting.md)[]
+
+***
+
+### team?
+
+> `optional` **team?**: `object`
+
+#### manifest
+
+> **manifest**: `string`
 
 ***
 

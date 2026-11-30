@@ -20,6 +20,11 @@
  * the mode on; and Install always asks first, mode on or off, since a package
  * installed while the mode is off starts the moment the mode goes on. Developer
  * mode is read live, not from the preview, whose verdict was judged at staging.
+ *
+ * A team pack (`preview.team`) lists the agents its document will create, what
+ * each brings, the secrets to provide afterwards and how they start. A pure team
+ * pack holds no code: unsigned, it gets one line on its author instead of the
+ * code confirmation, and the developer-mode block only when it would not load.
  */
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -30,6 +35,8 @@ import { ProviderInstallConsent } from '@/components/provider-install-consent';
 import { PluginInstallChildren } from '@/components/plugin-install-children';
 import { PluginVaultConsent } from '@/components/plugin-vault-consent';
 import { PluginInstallDeveloperMode } from '@/components/plugin-install-developer-mode';
+import { PluginInstallTeam } from '@/components/plugin-install-team';
+import { TeamAvatars } from '@/components/team-avatars';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
 import { declarationLines, readDictationDecl } from '@/lib/dictation/destination';
@@ -64,6 +71,7 @@ import {
   DEVELOPER_MODE_TARGET, fetchDeveloperMode, previewHasUnsignedCode, setDeveloperMode, type DeveloperModeState,
 } from '@/lib/developer-mode';
 import { openSettingsFromAnywhere } from '@/lib/settings-navigation';
+import { isPureTeam } from '@/lib/team-packs';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -126,8 +134,14 @@ export function PluginInstallDialog({
   const icon = previewImage(preview.icon);
   const title = preview.label ?? preview.pkg;
   const unsignedLoads = developer?.effective ?? caps?.developer.unsignedPlugins;
-  const signature = signatureSummary(preview.signature, unsignedLoads);
   const rootLoads = preview.signature.state === 'unsigned' && preview.signature.loads;
+  const team = preview.team ?? null;
+  const pureTeam = isPureTeam(preview.kind);
+  const summary = signatureSummary(preview.signature, unsignedLoads);
+  // A pure team pack that will load is simply unsigned: it needs no developer mode, having no code.
+  const signature = pureTeam && rootLoads
+    ? { tone: summary.tone, text: t('pluginsPage.team.unsigned') }
+    : summary;
   const unsignedWillLoad = unsignedCode && (unsignedLoads ?? rootLoads);
   const enableDeveloperMode = async (): Promise<void> => {
     setSwitching(true);
@@ -146,7 +160,7 @@ export function PluginInstallDialog({
   const confirmInstall = async (): Promise<void> => {
     // Nothing installs without an explicit yes: Escape, a click outside or no
     // confirmation host on the page all answer no.
-    if (unsignedCode && !(await confirmAction({
+    if (unsignedCode && !pureTeam && !(await confirmAction({
       title: t('pluginsPage.install.unsignedConfirm.title', { name: title }),
       description: t(unsignedWillLoad ? 'pluginsPage.install.unsignedConfirm.body' : 'pluginsPage.install.unsignedConfirm.bodyOff'),
       confirmLabel: t('pluginsPage.install.unsignedConfirm.confirm'),
@@ -171,7 +185,9 @@ export function PluginInstallDialog({
             ? <img src={cover} alt="" className="h-full w-full object-cover" />
             : icon
               ? <Picto icon={icon} className="size-14 text-foreground/70" />
-              : <Blocks className="h-12 w-12 text-muted-foreground/50" aria-hidden />}
+              : team && team.agents.length > 0
+                ? <TeamAvatars names={team.agents.map((a) => a.displayName)} />
+                : <Blocks className="h-12 w-12 text-muted-foreground/50" aria-hidden />}
         </div>
 
         <ScrollArea className="max-h-[min(55vh,520px)]">
@@ -224,6 +240,8 @@ export function PluginInstallDialog({
 
             <VoiceDestinationLines lines={voice} />
 
+            {team && <PluginInstallTeam team={team} />}
+
             <dl className="m-0 space-y-2 text-[12px]">
               <Row label={t('pluginsPage.install.permissions')} values={preview.permissions} empty={t('pluginsPage.install.permissionsNone')} />
               {inserts.length > 0 && <Row label={t('pluginsPage.inserts')} values={inserts} />}
@@ -234,6 +252,10 @@ export function PluginInstallDialog({
               {preview.webhooks.length > 0 && <Row label={t('pluginsPage.install.webhooks')} values={preview.webhooks} />}
               <Row label={t('pluginsPage.install.source')} values={[t(`pluginsPage.install.origin.${preview.origin}`)]} />
             </dl>
+
+            {pureTeam && preview.signature.state === 'unsigned' && (
+              <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">{t('pluginsPage.team.unsignedNote')}</p>
+            )}
 
             {notice && (
               <p className="m-0 rounded bg-amber-500/10 px-2 py-1.5 text-[12px] text-amber-900 dark:text-amber-200" role="alert">

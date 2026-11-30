@@ -42,7 +42,7 @@ export async function applyPlan(ctx: EngineContext, records: Records, plan: Impo
     const warnings = [...agent.warnings];
     const undo: Undo[] = [];
     try {
-      await applyAgent(ctx, records, plan.sourceApp, agent, teams, undo, warnings);
+      await applyAgent(ctx, records, plan, agent, teams, undo, warnings);
     } catch (err) {
       const failures = await rollback(ctx, undo);
       if (failures.length > 0) warnings.push(`Could not undo everything: ${failures.join(', ')}.`);
@@ -62,7 +62,13 @@ export async function applyPlan(ctx: EngineContext, records: Records, plan: Impo
       // The agent is imported: a subscriber's trouble does not undo it.
       ctx.log.warn('agent-import:applied could not be published:', errorText(err));
     }
-    results.push({ ...base, agent: agent.finalName, status: agent.action === 'update' ? 'updated' : 'created', warnings });
+    results.push({
+      ...base,
+      agent: agent.finalName,
+      status: agent.action === 'update' ? 'updated' : 'created',
+      warnings,
+      ...(agent.secretsToProvide ? { secretsToProvide: agent.secretsToProvide } : {}),
+    });
   }
   return { agents: results, warnings: plan.warnings };
 }
@@ -81,7 +87,7 @@ async function rollback(ctx: EngineContext, undo: Undo[]): Promise<string[]> {
 async function applyAgent(
   ctx: EngineContext,
   records: Records,
-  sourceApp: string,
+  { sourceApp, provenance }: Pick<ImportPlan, 'sourceApp' | 'provenance'>,
   plan: AgentPlan,
   teams: Map<string, string>,
   undo: Undo[],
@@ -163,7 +169,7 @@ async function applyAgent(
         ...(plan.directives !== null ? { directives: plan.directives } : {}),
         ...settings(fallback),
         ...(plan.selected.skills ? { skills: skillIds } : {}),
-        ...(plan.selected.mcp ? { mcpServers: serverIds } : {}),
+        ...(plan.selected.mcp && plan.attachMcp ? { mcpServers: serverIds } : {}),
       });
     } else {
       await ctx.agents.update(name, {
@@ -171,7 +177,7 @@ async function applyAgent(
         ...(plan.directives !== null ? { directives: plan.directives } : {}),
         ...settings(fallback),
         ...(plan.selected.skills ? { skills: skillIds } : {}),
-        ...(plan.selected.mcp ? { mcpServers: serverIds } : {}),
+        ...(plan.selected.mcp && plan.attachMcp ? { mcpServers: serverIds } : {}),
       });
     }
   };
@@ -276,6 +282,7 @@ async function applyAgent(
     triggers: plan.selected.routines ? triggerIds : previous?.triggers ?? [],
     rules: [...new Set([...(previous?.rules ?? []), ...ruleIds])],
     team: plan.team ? teamId : previous?.team ?? null,
+    ...(provenance ? { pack: provenance, displayName: plan.source.displayName } : {}),
     touched: false,
     importedAt: Date.now(),
   };

@@ -18,6 +18,7 @@ sidebar_position: 4
 | `provider` | Brings an AI provider (`backends:register`); declares the programs it launches in `provider.binaries`. No slot |
 | `dictation` | Exact `dictation.engine` slot; a [speech-to-text engine](dictation.md) that says where the voice goes (`dictation:engine`, API 14) |
 | `bundle` | Installs `contains`; no browser half |
+| `team` | A [team of agents](team.md) as data (`team.manifest`, API 21). No slot; combines with any kind but `bundle` |
 
 A string is shorthand for a one-element list. A plugin can declare `['widget', 'overlay']` and register both surfaces in the same `apply`. They remain **one identity**. `plugin-hello` likewise registers navigation and a widget without becoming a bundle.
 

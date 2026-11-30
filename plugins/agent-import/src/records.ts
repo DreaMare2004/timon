@@ -44,6 +44,16 @@ const ImportRecordSchema = z.strictObject({
   rules: z.array(z.int()),
   /** The team the import put the agent in; absent on a record written before. */
   team: z.optional(z.nullable(z.string())),
+  /** The team pack and the installation of it that made the agent; absent for an import. */
+  pack: z.optional(z.strictObject({
+    id: z.string(),
+    version: z.string(),
+    author: z.nullable(z.string()),
+    label: z.nullable(z.string()),
+    installation: z.int().check(z.minimum(1)),
+  })),
+  /** The agent's name in the pack (`Editor`), which its Timon name (`writing-team.editor`) does not keep: a pack export carries it back. */
+  displayName: z.optional(z.string()),
   /** Somebody else changed the agent since the import. */
   touched: z.boolean(),
   importedAt: z.number(),
@@ -121,6 +131,16 @@ export function createRecords(kv: Kv) {
       const key = refKey(record.sourceApp, record.sourceRef, record.ownerUserId);
       await kv.set(key, record);
       if (previousKey && previousKey !== key) await kv.del(previousKey);
+    },
+    /** The records of the agents an installation of a team pack made, for its account. */
+    async byPack(owner: string | null, pack: string, installation: number): Promise<ImportRecord[]> {
+      return (await all()).map(({ record }) => record)
+        .filter((record) => record.ownerUserId === owner && record.pack?.id === pack && record.pack.installation === installation)
+        .sort((a, b) => a.agent.localeCompare(b.agent));
+    },
+    /** The installation numbers of a team pack its account's records still carry: agents kept after a removal hold theirs. */
+    async packInstallations(owner: string | null, pack: string): Promise<number[]> {
+      return (await all()).flatMap(({ record }) => (record.ownerUserId === owner && record.pack?.id === pack ? [record.pack.installation] : []));
     },
     /** Every record naming `agent` (one normally). */
     async byAgent(agent: string): Promise<Array<{ key: string; record: ImportRecord }>> {
