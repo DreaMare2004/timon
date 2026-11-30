@@ -3992,7 +3992,11 @@
     "archiveFailed": "Impossible d’archiver la mission",
     "restoreFailed": "Impossible de restaurer la mission",
     "noArchives": "Aucune mission archivée.",
-    "archivesLoading": "Chargement des archives…"
+    "archivesLoading": "Chargement des archives…",
+    "delete": "Supprimer",
+    "deleted": "Mission supprimée",
+    "deleteFailed": "Impossible de supprimer la mission",
+    "deleteRunning": "Arrêtez la mission avant de la supprimer"
   },
   "missionRemoval": {
     "dontShowAgain": "Ne plus afficher ce message",
@@ -4002,7 +4006,16 @@
     "keptMemory": "Ce que les agents en ont appris reste dans leur mémoire.",
     "keptSearch": "Les agents la retrouvent toujours quand ils cherchent dans les missions passées.",
     "keptRun": "Si elle tourne, elle continue de tourner.",
-    "archiveAction": "Archiver"
+    "archiveAction": "Archiver",
+    "deleteTitle": "Supprimer définitivement cette mission ?",
+    "deleteBody": "Elle sera perdue à jamais, sans retour possible. Pour seulement la retirer de votre liste, archivez-la plutôt.",
+    "lostConversation": "Toute sa conversation et sa trace.",
+    "lostSearch": "Les agents ne la retrouvent plus dans les missions passées.",
+    "lostFiles": "Ses pièces jointes et les fichiers qu’elle a produits dans Timon.",
+    "keptTasks": "Ses tâches restent sur le tableau.",
+    "keptChildren": "Les missions qu’elle a lancées restent.",
+    "keptLearnings": "Ce que les agents en ont appris reste dans leur mémoire.",
+    "deleteAction": "Supprimer"
   },
   "setupChat": {
     "escape": {

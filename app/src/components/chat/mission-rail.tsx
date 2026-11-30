@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, AppWindow, Archive, ArchiveRestore, Check, ChevronDown, Copy, ListFilter, PanelLeft, PanelRight, Pencil, PictureInPicture2, Search, Square, SquarePen, TerminalSquare, X, type LucideIcon } from 'lucide-react';
+import { AlertCircle, AppWindow, Archive, ArchiveRestore, Check, ChevronDown, Copy, ListFilter, PanelLeft, PanelRight, Pencil, PictureInPicture2, Search, Square, SquarePen, TerminalSquare, Trash2, X, type LucideIcon } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
 
@@ -36,6 +36,7 @@ import { missionSearchQuery } from '@/lib/mission-rail-search';
 import { MissionSearchResults, useMissionSearch } from './mission-search-results';
 import { MissionRemovalDialog } from './mission-removal-dialog';
 import { archiveExplainerSkipped, archivedMissionsQuery, setMissionArchived, skipArchiveExplainer } from '@/lib/mission-archive';
+import { mayPurgeMission, purgeMission } from '@/lib/mission-purge';
 
 /** Picto of each button of the menu's "Open" row; `center` is the single choice below 768 px. */
 const OPEN_ICONS: Partial<Record<string, LucideIcon>> = {
@@ -125,6 +126,10 @@ export function MissionRail({
   const [justArchived, setJustArchived] = useState<ReadonlySet<string>>(() => new Set());
   /** The mission whose archive explanation is open. */
   const [archiveAsk, setArchiveAsk] = useState<{ id: string; title: string } | null>(null);
+  /** Missions deleted here, kept out of the list until the chat's next read drops them. */
+  const [justDeleted, setJustDeleted] = useState<ReadonlySet<string>>(() => new Set());
+  /** The mission whose "delete for good" warning is open. */
+  const [purgeAsk, setPurgeAsk] = useState<{ id: string; title: string } | null>(null);
   const archives = view === 'archives' && archiveScope !== undefined;
   const archiveProject = archiveScope?.project ?? null;
   const loadArchived = useCallback(async () => {
@@ -141,10 +146,10 @@ export function MissionRail({
     setArchived(null);
     void loadArchived();
   }, [archives, loadArchived]);
-  const listed = useMemo(
-    () => (archives ? archived ?? [] : justArchived.size ? missions.filter((m) => !justArchived.has(m.id)) : missions),
-    [archives, archived, missions, justArchived],
-  );
+  const listed = useMemo(() => {
+    const shown = archives ? archived ?? [] : justArchived.size ? missions.filter((m) => !justArchived.has(m.id)) : missions;
+    return justDeleted.size ? shown.filter((m) => !justDeleted.has(m.id)) : shown;
+  }, [archives, archived, missions, justArchived, justDeleted]);
   const [toggledFor, setToggledFor] = useState(expandSubagents);
   if (toggledFor !== expandSubagents) {
     setToggledFor(expandSubagents);
@@ -216,6 +221,22 @@ export function MissionRail({
     }
     if (!archive) setJustArchived((prev) => { const next = new Set(prev); next.delete(id); return next; });
     toast.success(i18n(archive ? 'missionRail.archived' : 'missionRail.restored'));
+    onMissionsChanged?.();
+  }
+
+  /** Deletes for good once the warning was answered; the row leaves at once and comes back on a refusal. */
+  async function doPurge(id: string) {
+    setJustDeleted((prev) => new Set(prev).add(id));
+    const outcome = await purgeMission(id);
+    if (outcome !== 'deleted') {
+      setJustDeleted((prev) => { const next = new Set(prev); next.delete(id); return next; });
+      toast.error(i18n(outcome === 'running' ? 'missionRail.deleteRunning' : 'missionRail.deleteFailed'));
+      return;
+    }
+    setArchived((prev) => prev?.filter((m) => m.id !== id) ?? prev);
+    toast.success(i18n('missionRail.deleted'));
+    // The open chat would keep showing a conversation that no longer exists.
+    if (id === currentMissionId) onNew();
     onMissionsChanged?.();
   }
 
@@ -311,8 +332,18 @@ export function MissionRail({
             onSelect: () => { void askArchive(menuMission); },
           }]
     : [];
+  const deleteItems: FileMenuItem[] = menuMission && mayPurgeMission(menuMission, viewer)
+    ? [{
+        key: 'delete',
+        label: i18n('missionRail.delete'),
+        icon: <Trash2 className="size-3.5" />,
+        danger: true,
+        onSelect: () => setPurgeAsk({ id: menuMission.id, title: titleOf(menuMission) }),
+      }]
+    : [];
   const endSection: FileMenuItem[] = [
     ...archiveItems,
+    ...deleteItems,
     ...(menuMission && onKill && menuMission.running
       ? [{
           key: 'stop',
@@ -647,6 +678,51 @@ export function MissionRail({
             },
           }]}
           onCancel={() => setArchiveAsk(null)}
+        />
+      )}
+      {purgeAsk && (
+        <MissionRemovalDialog
+          open
+          danger
+          title={i18n('missionRemoval.deleteTitle')}
+          missionTitle={purgeAsk.title}
+          description={i18n('missionRemoval.deleteBody')}
+          lost={[
+            i18n('missionRemoval.lostConversation'),
+            i18n('missionRemoval.lostSearch'),
+            i18n('missionRemoval.lostFiles'),
+          ]}
+          kept={[
+            i18n('missionRemoval.keptTasks'),
+            i18n('missionRemoval.keptChildren'),
+            i18n('missionRemoval.keptLearnings'),
+          ]}
+          actions={[
+            // Archiving keeps everything: offered beside the gesture that keeps nothing.
+            ...(archiveScope && !archives
+              ? [{
+                  key: 'archive',
+                  label: i18n('missionRemoval.archiveAction'),
+                  variant: 'outline' as const,
+                  onSelect: () => {
+                    const { id } = purgeAsk;
+                    setPurgeAsk(null);
+                    void doArchive(id, true);
+                  },
+                }]
+              : []),
+            {
+              key: 'delete',
+              label: i18n('missionRemoval.deleteAction'),
+              variant: 'destructive' as const,
+              onSelect: () => {
+                const { id } = purgeAsk;
+                setPurgeAsk(null);
+                void doPurge(id);
+              },
+            },
+          ]}
+          onCancel={() => setPurgeAsk(null)}
         />
       )}
       <div className="flex-1 overflow-auto px-1.5 py-1.5">

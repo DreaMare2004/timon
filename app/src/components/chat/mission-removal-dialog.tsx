@@ -12,10 +12,11 @@
  */
 
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { Check, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
 export type MissionRemovalAction = {
   key: string;
@@ -32,6 +33,8 @@ export function MissionRemovalDialog({
   missionTitle,
   description,
   kept,
+  lost,
+  danger = false,
   actions,
   dontShowAgain = false,
   onCancel,
@@ -45,6 +48,10 @@ export function MissionRemovalDialog({
   description: ReactNode;
   /** What it leaves untouched, one short line each. */
   kept?: readonly string[];
+  /** What it destroys, one short line each, shown before what it keeps. */
+  lost?: readonly string[];
+  /** A gesture with no way back: the question is red and carries a warning sign. */
+  danger?: boolean;
   /** The buttons after Cancel, in order; the last one is the main gesture. */
   actions: readonly MissionRemovalAction[];
   /** Shows the "do not show this again" box. */
@@ -58,13 +65,17 @@ export function MissionRemovalDialog({
       <DialogContent
         hideClose
         data-mission-removal-dialog=""
+        data-danger={danger ? '' : undefined}
         // Above the context menu that opened it (z-80) and the other layers.
         overlayClassName="z-[100]"
         className="z-[100] max-w-md gap-5"
         onCloseAutoFocus={() => setSkip(false)}
       >
         <div className="flex flex-col gap-1.5">
-          <DialogTitle className="m-0 text-base font-semibold leading-snug">{title}</DialogTitle>
+          <DialogTitle className={cn('m-0 flex items-center gap-2 text-base font-semibold leading-snug', danger && 'text-destructive')}>
+            {danger && <TriangleAlert aria-hidden className="size-4 shrink-0" />}
+            {title}
+          </DialogTitle>
           <p className="m-0 line-clamp-2 break-words text-sm font-medium text-foreground/80" data-mission-removal-name="">
             {missionTitle}
           </p>
@@ -73,6 +84,16 @@ export function MissionRemovalDialog({
           <DialogDescription asChild>
             <div className="text-sm text-muted-foreground">{description}</div>
           </DialogDescription>
+          {lost && lost.length > 0 && (
+            <ul className="m-0 flex list-none flex-col gap-1.5 rounded-md bg-destructive/10 p-3 text-[13px] text-destructive" data-mission-removal-lost="">
+              {lost.map((line) => (
+                <li key={line} className="flex items-start gap-2">
+                  <X aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           {kept && kept.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-1.5 rounded-md bg-muted/50 p-3 text-[13px]">
               {kept.map((line) => (
