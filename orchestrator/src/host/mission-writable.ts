@@ -21,7 +21,10 @@
  * The fence makes the home read-only except its write list
  * (`resolveFence`): the folders the configuration lets every mission, or
  * some of them, write (`host.isolation.writable` and its exceptions) are
- * refused here too, through `setMissionWritableRootsSource`.
+ * refused here too, through `setMissionWritableRootsSource`. With
+ * `host.isolation.filesystem` set to `off` there is no fence, so the same
+ * reasoning as for the home applies to that list: it is part of a home every
+ * mission already writes, and refusing it protects nothing.
  *
  * Not refused, on purpose: the system temporary folders the fence leaves
  * writable, and a backend's own state folder (`~/.claude`…). Neither is on
@@ -75,15 +78,39 @@ export function fencedSystemFolders(): readonly string[] {
   try { return fencedSystemSource(); } catch { return []; }
 }
 
-/** The home folders `host.isolation` lets any mission write, `~/` expanded. */
-export function fenceWritableRoots(config: TimonConfig, home = homedir()): string[] {
+function expandHome(path: string, home: string): string {
+  return resolve(path.startsWith('~/') ? join(home, path.slice(2)) : path);
+}
+
+/** Every write-list entry of `host.isolation`, with the configuration key it comes from. */
+function writableEntries(config: TimonConfig): { key: string; path: string }[] {
   const iso = config.host.isolation;
-  const all = [
-    ...iso.writable,
-    ...Object.values(iso.exceptions.agents).flatMap((e) => e.writable),
-    ...Object.values(iso.exceptions.projects).flatMap((e) => e.writable),
+  return [
+    ...iso.writable.map((path) => ({ key: 'host.isolation.writable', path })),
+    ...Object.entries(iso.exceptions.agents).flatMap(([name, e]) =>
+      e.writable.map((path) => ({ key: `host.isolation.exceptions.agents.${name}.writable`, path }))),
+    ...Object.entries(iso.exceptions.projects).flatMap(([slug, e]) =>
+      e.writable.map((path) => ({ key: `host.isolation.exceptions.projects.${slug}.writable`, path }))),
   ];
-  return [...new Set(all.map((p) => resolve(p.startsWith('~/') ? join(home, p.slice(2)) : p)))];
+}
+
+/**
+ * The home folders `host.isolation` lets any mission write, `~/` expanded.
+ * None when the isolation is off: no fence is applied, every mission writes
+ * the whole home, and a folder listed here is no more writable than the rest
+ * of it, which binary resolution does not refuse either (see the header).
+ * Refusing it anyway left the program an exception covers unusable while the
+ * operator had turned the isolation off to get past a fence refusal.
+ */
+export function fenceWritableRoots(config: TimonConfig, home = homedir()): string[] {
+  if (config.host.isolation.filesystem === 'off') return [];
+  return [...new Set(writableEntries(config).map((entry) => expandHome(entry.path, home)))];
+}
+
+/** The configuration keys whose write-list entry is `root`, as `fenceWritableRoots` returned it. */
+export function writableRootKeys(config: TimonConfig, root: string, home = homedir(), platform: NodeJS.Platform = process.platform): string[] {
+  const same = (a: string, b: string) => pathWithin(platform, a, b) && pathWithin(platform, b, a);
+  return [...new Set(writableEntries(config).filter((entry) => same(expandHome(entry.path, home), root)).map((entry) => entry.key))];
 }
 
 function isAbsoluteFor(platform: NodeJS.Platform, path: string): boolean {
@@ -112,13 +139,36 @@ function canonical(path: string): string {
 }
 
 /**
+ * Why a path is one a mission can write, as data: a refusal that must say
+ * what to change reads it (`backends/launch-binary.ts`).
+ *  - `relative`: resolved against whatever cwd the process has;
+ *  - `timon-home`: in the Timon home, outside the folders the daemon installs;
+ *  - `write-list`: under a folder of the fence's write list (`root`);
+ *  - `also`: under a folder the caller refused on top of it (`root`).
+ */
+export type MissionWritableCause =
+  | { readonly kind: 'relative' }
+  | { readonly kind: 'timon-home' }
+  | { readonly kind: 'write-list'; readonly root: string }
+  | { readonly kind: 'also'; readonly root: string };
+
+/**
  * Why `path` (a folder or a file) is one a mission can write, or null. A
  * relative path is refused: resolved against whatever cwd the process has,
  * it can land in a mission's worktree.
  */
 export function missionWritableProblem(path: string, options: MissionWritableOptions = {}): string | null {
+  const cause = missionWritableCause(path, options);
+  if (!cause) return null;
+  if (cause.kind === 'relative') return 'relative path';
+  if (cause.kind === 'timon-home') return 'inside the Timon home';
+  return `inside ${cause.root}`;
+}
+
+/** `missionWritableProblem`, as the cause it names. */
+export function missionWritableCause(path: string, options: MissionWritableOptions = {}): MissionWritableCause | null {
   const platform = options.platform ?? process.platform;
-  if (!path || !isAbsoluteFor(platform, path)) return 'relative path';
+  if (!path || !isAbsoluteFor(platform, path)) return { kind: 'relative' };
   const home = options.timonHome ?? TIMON_HOME;
   // Both spellings: a symlinked TIMON_HOME (or macOS `/private/var`) must not
   // let the resolved form of a path slip past the typed one.
@@ -129,14 +179,14 @@ export function missionWritableProblem(path: string, options: MissionWritableOpt
     for (const h of homes) {
       if (!pathWithin(platform, h, p)) continue;
       if (TIMON_HOME_EXECUTABLE_DIRS.some((dir) => pathWithin(platform, pathJoin(h, dir), p))) continue;
-      return 'inside the Timon home';
+      return { kind: 'timon-home' };
     }
     for (const root of options.extraRoots ?? safeRoots()) {
-      if (pathWithin(platform, root, p)) return `inside ${root}`;
+      if (pathWithin(platform, root, p)) return { kind: 'write-list', root };
     }
     for (const root of options.alsoRoots ?? []) {
       const spellings = platform === process.platform ? [root, canonical(root)] : [root];
-      if (spellings.some((r) => pathWithin(platform, r, p))) return `inside ${root}`;
+      if (spellings.some((r) => pathWithin(platform, r, p))) return { kind: 'also', root };
     }
   }
   return null;
