@@ -73,8 +73,10 @@ export function hasTextFn({ text }) {
  * agent's small mascot as data ([tag, attrs, ...children], see mascot/draw.js toData); it floats near where the agent
  * last acted (haloMoveFn), bottom right until then. Built node by node from an allowlist of SVG tags, never as markup.
  */
-export function haloFn({ on, label, mascot }) {
+export function haloFn({ on, label, mascot, keep }) {
   const ID = '__timon_halo';
+  // `keep`: already drawn, leave it (the agents' halo is asked for on every command; redrawing would restart its animation).
+  if (on && keep && document.getElementById(ID)) return true;
   document.getElementById(ID)?.remove();
   if (!on) { globalThis.__timonHaloAt = undefined; return true; }
   const host = document.createElement('div');

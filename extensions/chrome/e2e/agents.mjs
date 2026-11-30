@@ -11,7 +11,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 const bin = process.env.CHROMIUM_BIN;
 if (!bin) {
@@ -239,10 +238,15 @@ try {
   check(!r.ok && /Password fields are off limits/.test(r.error), `key in a password field: ${JSON.stringify(r)}`);
   step("typing works in a text field and is refused in a password field (text, key and form_input)");
 
+  {
+    const adaTab = (await targets()).find((t) => t.type === "page" && t.url === `${site}/a`);
+    const adaPage = await attach(adaTab.webSocketDebuggerUrl);
+    check(await adaPage.eval("!!document.getElementById('__timon_halo')"), "the extension shows the halo on the agent's page");
+    step("the agent's page shows the halo while it acts");
+  }
   if (PRESENT_DIR) {
     // The set's picture: Ada's own window (halo, her mascot, the name typed, the secret left empty) next to the control
-    // room that says what she is doing. The extension draws the halo for tabs a person lends; for an autonomous agent's
-    // window it is drawn here with the same page script (haloFn), so the picture shows the look of the lent tab.
+    // room that says what she is doing. Nothing is staged: the halo is what the extension draws for an autonomous agent.
     // A panel of its own for the picture, opened now: later steps add tabs and windows to what the control room lists.
     const shotTarget = await (await fetch(`${cdp}/json/new?${encodeURIComponent(`chrome-extension://${extId}/src/sidepanel.html`)}`, { method: "PUT" })).json();
     const panel = await attach(shotTarget.webSocketDebuggerUrl);
@@ -251,10 +255,10 @@ try {
     await until("Ada in the control room", () => panel.eval("document.body.innerText.includes('Filling the waitlist form')"), 20_000);
     const tab = (await targets()).find((t) => t.type === "page" && t.url === `${site}/a`);
     const win = await attach(tab.webSocketDebuggerUrl);
-    const mascot = await panel.eval(`(async () => { const { haloMascotData } = await import('./mascot/draw.js'); const { mascotLookOf } = await import('./mascot/look.js'); return haloMascotData(mascotLookOf({ name: 'Ada', look: ${JSON.stringify(ADA_LOOK)}, avatar: 'mascot' })); })()`);
-    const { haloFn } = await import(pathToFileURL(join(extension, "src/lend/page-scripts.js")).href);
-    await win.eval(`(${haloFn.toString()})(${JSON.stringify({ on: true, label: "Ada is using this tab", mascot })})`);
-    await win.eval(`(() => { const r = document.getElementById('u').getBoundingClientRect(); globalThis.__timonHaloMove?.(r.right - 40, r.top); return true; })()`).catch(() => {});
+    // The halo and Ada's mascot are the product's: the extension drew them on the page while Ada acted. The mascot
+    // goes next to the name field she filled.
+    r = await command("Ada", "computer", { action: "hover", ref: field });
+    check(r.ok, `hover: ${JSON.stringify(r)}`);
     check((await win.eval("document.getElementById('u').value")) === "Ada" && (await win.eval("document.getElementById('p').value")) === "", "the name is filled and the secret is empty");
     await win.eval("document.activeElement?.blur()");
     const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab: async (u) => (await fetch(`${cdp}/json/new?${encodeURIComponent(u)}`, { method: "PUT" })).json() });

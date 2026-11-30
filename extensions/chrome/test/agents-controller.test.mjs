@@ -97,13 +97,13 @@ test('agents: javascript_exec has its own switch, off by default', async () => {
   await run('ada', 'tabs_create', { url: 'https://example.com/' });
   const refused = await run('ada', 'javascript_exec', { code: '1+1' });
   assert.match(refused.error, /switched off/);
-  assert.equal(chromeApi.sent.some(([m]) => m === 'Runtime.evaluate'), false);
+  assert.equal(chromeApi.sent.some(([m, p]) => m === 'Runtime.evaluate' && p.expression === '1+1'), false);
   chromeApi.local.data[KEYS.javascript] = true;
   const ok = await run('ada', 'javascript_exec', { code: '1+1' });
   assert.equal(textOf(ok), '42');
   const world = chromeApi.sent.find(([m]) => m === 'Page.createIsolatedWorld');
   assert.ok(world, 'the code runs in an isolated world, never the page\'s own');
-  assert.equal(chromeApi.sent.find(([m]) => m === 'Runtime.evaluate')[1].contextId, 7);
+  assert.equal(chromeApi.sent.find(([m, p]) => m === 'Runtime.evaluate' && p.expression === '1+1')[1].contextId, 7);
 });
 
 test('agents: an agent gets its own window and group, and never sees or touches another agent\'s tabs', async () => {
@@ -211,7 +211,8 @@ test('agents: reading and acting go through the debugger in the isolated world, 
   assert.match(textOf(page), /text of https:\/\/fr\.wikipedia\.org\/wiki\/Chat/);
   const form = await run('ada', 'form_input', { ref: 'ref_1', value: 'x' });
   assert.equal(textOf(form), 'Value set');
-  const evals = chromeApi.sent.filter(([m]) => m === 'Runtime.evaluate');
+  // The halo the agent's page shows is drawn by its own page script: not what this test is about.
+  const evals = chromeApi.sent.filter(([m, p]) => m === 'Runtime.evaluate' && !/^\(function halo/.test(p.expression));
   assert.ok(evals.length >= 2);
   for (const [, params] of evals) assert.equal(params.contextId, 7, 'every read runs in the isolated world');
   assert.match(evals[0][1].expression, /^\(function pageText/);

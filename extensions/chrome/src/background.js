@@ -18,6 +18,7 @@ import { CARDS_KEY } from './views/state.js';
 import { annotateTool } from './annotate/page-tool.js';
 import { createAutonomousAgents } from './agents/index.js';
 import { createApprovalWindow } from './agents/approve.js';
+import { mascotLookOf } from './mascot/look.js';
 import { KEYS as AGENT_KEYS, loadSettings as loadAgentSettings } from './agents/settings.js';
 
 registerAsk();
@@ -29,6 +30,16 @@ const agents = createAutonomousAgents({
   api: { presence: api.postAutonomousPresence, result: api.postAutonomousResult },
   loadConnection,
   ask: createApprovalWindow(),
+  // The agent's small mascot for the halo on its page. Drawing needs a DOM, which a service worker lacks: the offscreen document draws it.
+  mascotFor: async (agent) => {
+    const conn = await loadConnection();
+    if (!conn) return null;
+    const known = (await api.listAgents(conn)).flatMap((g) => g.agents).find((a) => a.name === agent);
+    const look = mascotLookOf(known);
+    if (!look) return null;
+    await ensureOffscreen();
+    return (await chrome.runtime.sendMessage({ type: 'halo-mascot', look }))?.mascot ?? null;
+  },
 });
 // The settings the person shares between their Chrome profiles (agents/shared.js): a new profile starts from them, a change reaches the others.
 const shared = createSharedSettings({

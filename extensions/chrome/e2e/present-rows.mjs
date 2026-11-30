@@ -330,8 +330,8 @@ export const ROWS = [
   "src": "agents",
   "key": "agent-window-browser",
   "size": "1440×900",
-  "fr": "Un agent autonome dans sa propre fenêtre (groupe « Timon · Ada ») : halo et mascotte sur la page, nom saisi, champ secret laissé vide ; le Pilotage, à côté, dit ce qu'il fait. Le halo est posé par le script de capture avec le script de page du produit.",
-  "en": "An autonomous agent in its own window (tab group “Timon · Ada”): halo and mascot on the page, name typed, secret field left empty; the control room beside it says what it is doing. The halo is drawn by the capture script with the product's own page script."
+  "fr": "Un agent autonome dans sa propre fenêtre (groupe « Timon · Ada ») : halo et mascotte sur la page, nom saisi, champ secret laissé vide ; le Pilotage, à côté, dit ce qu'il fait.",
+  "en": "An autonomous agent in its own window (tab group “Timon · Ada”): halo and mascot on the page, name typed, secret field left empty; the control room beside it says what it is doing."
  },
  {
   "n": "38",
