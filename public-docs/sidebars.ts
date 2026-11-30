@@ -41,7 +41,7 @@ const sidebars: SidebarsConfig = {
         "usage/browser-recording",
         "usage/browser-annotations",
         "usage/computer-use",
-        "usage/rewind",
+        "usage/edit-message",
         "usage/html-cards",
         "usage/kanban",
         "usage/pull-requests",
