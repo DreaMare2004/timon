@@ -92,7 +92,20 @@ test('typing searches, a result reopens its mission, clearing gives the list bac
     });
   };
 
+  const toggle = () => document.querySelector<HTMLButtonElement>('[data-mission-search-toggle]')!;
+  const escape = async () => {
+    await React.act(async () => {
+      input()!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+  };
+
+  await until(() => !!toggle(), 'the magnifier');
+  assert.equal(input(), null, 'the field hides behind the magnifier');
+  assert.equal(toggle().getAttribute('aria-pressed'), 'false');
+  await React.act(async () => { toggle().click(); });
   await until(() => !!input(), 'the search field');
+  assert.equal(document.activeElement, input(), 'opening puts the cursor in the field');
+  assert.equal(toggle().getAttribute('aria-pressed'), 'true', 'the magnifier stays active while the field is open');
   assert.ok(document.body.textContent?.includes('A mission of the normal list'));
   assert.equal(requests.length, 0, 'an empty field asks nothing');
 
@@ -112,9 +125,26 @@ test('typing searches, a result reopens its mission, clearing gives the list bac
   await React.act(async () => { first.querySelector<HTMLButtonElement>('button')!.click(); });
   assert.deepEqual(picked, ['51e1a754-0000-4000-8000-000000000001']);
 
+  await React.act(async () => { toggle().click(); });
+  assert.ok(input(), 'a field holding a query does not close on the magnifier');
+  assert.equal(document.activeElement, input(), 'the magnifier brings the cursor back to it');
+
   await type('   ');
   await until(() => !!document.body.textContent?.includes('A mission of the normal list'), 'the normal list back');
   assert.equal(document.querySelectorAll('[data-mission-search-row]').length, 0);
+
+  await escape();
+  assert.equal(input()?.value, '', 'Escape on a query empties the field');
+  assert.ok(input(), 'and keeps it open');
+  await escape();
+  assert.equal(input(), null, 'Escape on an empty field closes it');
+  assert.equal(document.activeElement, toggle(), 'the focus goes back to the magnifier');
+  assert.equal(toggle().getAttribute('aria-pressed'), 'false');
+
+  await React.act(async () => { toggle().click(); });
+  await until(() => !!input(), 'the field again');
+  await React.act(async () => { toggle().click(); });
+  assert.equal(input(), null, 'the magnifier closes an empty field');
 
   await React.act(async () => { root.unmount(); });
   host.remove();

@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, AppWindow, Archive, ArchiveRestore, Check, ChevronDown, Copy, GitFork, ListFilter, PanelLeft, PanelRight, Pencil, PictureInPicture2, Pin, PinOff, Search, Square, SquarePen, TerminalSquare, Trash2, X, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { AlertCircle, AppWindow, Archive, ArchiveRestore, Check, ChevronDown, Copy, Filter, GitFork, PanelLeft, PanelRight, Pencil, PictureInPicture2, Pin, PinOff, Search, Square, SquarePen, TerminalSquare, Trash2, X, type LucideIcon } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
 
@@ -214,6 +214,20 @@ export function MissionRail({
   }
   /** The search field (TODO #1049): per window, never stored. Empty = the normal list. */
   const [searchText, setSearchText] = useState('');
+  /** The field hides behind the magnifier until asked for; it only closes empty,
+   *  so a query never keeps filtering behind a field nobody sees. */
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  const searchShown = searchOpen || searchText !== '';
+  // The field mounts on the click that opens it: focus it once it is there.
+  useEffect(() => {
+    if (searchOpen) searchInput.current?.focus();
+  }, [searchOpen]);
+  const closeSearch = () => {
+    setSearchOpen(false);
+    searchToggle.current?.focus();
+  };
   const searchQ = missionSearchQuery(searchText);
   const search = useMissionSearch(searchQ);
 
@@ -708,18 +722,50 @@ export function MissionRail({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* The filter in effect, in words, then the two actions. */}
+      {/* The open field takes the summary's place in the same row, at the
+          buttons' height: opening or closing it moves nothing below. */}
       <div className={WIDGET_TOOLBAR}>
-        <span className="min-w-0 flex-1 truncate text-[11px] tabular-nums text-muted-foreground" title={agentId}>
-          {i18n('missionRail.summary', {
-            filter: [archives ? i18n('missionRail.archives') : null, activeRole === 'all' ? (archives ? null : i18n('missionRail.all')) : roleLabel(activeRole)]
-              .filter(Boolean).join(' · '),
-            count: rail.count,
-          })}
-        </span>
+        {searchShown ? (
+          <MissionSearchField
+            inputRef={searchInput}
+            value={searchText}
+            onChange={setSearchText}
+            onClose={closeSearch}
+            onSubmit={() => {
+              const first = search.phase === 'done' ? search.answer.results[0] : undefined;
+              if (first) onPick(first.mission_id);
+            }}
+          />
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-[11px] tabular-nums text-muted-foreground" title={agentId}>
+            {i18n('missionRail.summary', {
+              filter: [archives ? i18n('missionRail.archives') : null, activeRole === 'all' ? (archives ? null : i18n('missionRail.all')) : roleLabel(activeRole)]
+                .filter(Boolean).join(' · '),
+              count: rail.count,
+            })}
+          </span>
+        )}
+        <button
+          ref={searchToggle}
+          type="button"
+          data-mission-search-toggle
+          aria-pressed={searchShown}
+          title={i18n('missionSearch.show')}
+          aria-label={i18n('missionSearch.show')}
+          onClick={() => {
+            // A field holding a query stays open: the click brings the cursor back to it.
+            if (!searchShown) setSearchOpen(true);
+            else if (searchText) searchInput.current?.focus();
+            else closeSearch();
+          }}
+          className={cn(widgetButtonClass({ iconOnly: true }), searchShown && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary')}
+        >
+          <Search className="size-3.5" />
+        </button>
         <Dropdown.Root>
           <Dropdown.Trigger asChild>
             <button type="button" title={i18n('missionRail.filter')} aria-label={i18n('missionRail.filter')} className={cn(widgetButtonClass({ iconOnly: true }), 'relative')}>
-              <ListFilter className="size-3.5" />
+              <Filter className="size-3.5" />
               {filterChanged && <span aria-hidden data-filter-dot className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />}
             </button>
           </Dropdown.Trigger>
@@ -786,14 +832,6 @@ export function MissionRail({
           />
         </NewMissionMenu>
       </div>
-      <MissionSearchField
-        value={searchText}
-        onChange={setSearchText}
-        onSubmit={() => {
-          const first = search.phase === 'done' ? search.answer.results[0] : undefined;
-          if (first) onPick(first.mission_id);
-        }}
-      />
       {menu && menuItems.length > 0 && (
         <FileContextMenu x={menu.x} y={menu.y} label={menuMission ? titleOf(menuMission) : ''} items={menuItems} onClose={() => setMenu(null)} />
       )}
@@ -908,38 +946,51 @@ export function MissionRail({
   );
 }
 
-/** The search field at the head of the widget: Escape clears it, Enter opens the first result. */
-function MissionSearchField({ value, onChange, onSubmit }: { value: string; onChange: (v: string) => void; onSubmit: () => void }) {
+/**
+ * The search field, in the toolbar row while open: Escape clears it, Escape on
+ * an empty field closes it, Enter opens the first result.
+ */
+function MissionSearchField({ inputRef, value, onChange, onClose, onSubmit }: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  value: string;
+  onChange: (v: string) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
   return (
-    <div className="shrink-0 px-2 pb-1.5">
-      <div className="relative flex h-7 items-center rounded-md bg-muted/60 text-muted-foreground transition-colors focus-within:bg-muted focus-within:text-foreground hover:bg-muted">
-        <Search aria-hidden className="pointer-events-none absolute left-2 size-3.5" />
-        <input
-          type="search"
-          value={value}
-          maxLength={500}
-          placeholder={i18n('missionSearch.placeholder')}
-          aria-label={i18n('missionSearch.label')}
-          title={i18n('missionSearch.label')}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && value) { e.preventDefault(); onChange(''); }
-            if (e.key === 'Enter') { e.preventDefault(); onSubmit(); }
-          }}
-          className="h-full w-full min-w-0 rounded-md bg-transparent pl-7 pr-7 text-[11.5px] text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
-        />
-        {value && (
-          <button
-            type="button"
-            title={i18n('missionSearch.clear')}
-            aria-label={i18n('missionSearch.clear')}
-            onClick={() => onChange('')}
-            className="absolute right-1 grid size-5 place-items-center rounded text-muted-foreground outline-none hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="size-3" />
-          </button>
-        )}
-      </div>
+    <div className="relative flex h-7 min-w-0 flex-1 items-center rounded-md bg-muted/60 text-muted-foreground transition-colors focus-within:bg-muted focus-within:text-foreground hover:bg-muted">
+      <input
+        ref={inputRef}
+        type="search"
+        value={value}
+        maxLength={500}
+        placeholder={i18n('missionSearch.placeholder')}
+        aria-label={i18n('missionSearch.label')}
+        title={i18n('missionSearch.label')}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            // Handled here, so a surrounding panel does not close on the same key.
+            e.preventDefault();
+            e.stopPropagation();
+            if (value) onChange('');
+            else onClose();
+          }
+          if (e.key === 'Enter') { e.preventDefault(); onSubmit(); }
+        }}
+        className="h-full w-full min-w-0 rounded-md bg-transparent pl-2 pr-7 text-[11.5px] text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value && (
+        <button
+          type="button"
+          title={i18n('missionSearch.clear')}
+          aria-label={i18n('missionSearch.clear')}
+          onClick={() => { onChange(''); inputRef.current?.focus(); }}
+          className="absolute right-1 grid size-5 place-items-center rounded text-muted-foreground outline-none hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-3" />
+        </button>
+      )}
     </div>
   );
 }
