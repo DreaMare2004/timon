@@ -2,7 +2,7 @@
 // then copies the pictures under their numbered names and writes INDEX.md (French and English captions).
 //
 // Usage:  CHROMIUM_BIN=/path/to/chrome CHROMIUM_NO_SANDBOX=1 node extensions/chrome/e2e/present-all.mjs [out-dir]
-// Default out-dir: /tmp/timon-captures/present. Needs no npm dependency and no daemon (each script has its own fixtures).
+// Default out-dir: /tmp/timon-captures/present. Needs no npm dependency; each script has its own fixtures (capture-app-settings.mjs starts a demo daemon and the app).
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,6 +30,7 @@ const RUNS = {
   teach: ["capture-teach.mjs", WIDTH],
   control: ["capture-control.mjs", "view", WIDTH],
   newtab: ["newtab.mjs", "view"],
+  appsettings: ["capture-app-settings.mjs"], // the app's own screen: needs the app's and orchestrator's node_modules and builds the app once
 };
 for (const [key, [script, ...args]] of Object.entries(RUNS)) {
   const out = join(scratch, key);
