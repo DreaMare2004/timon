@@ -31,6 +31,8 @@
  * the list's own SQL: lineage columns and spawn channel), never by matching the
  * text of the brief, which the next prefix would break. A wake the human then
  * wrote in is theirs, but its kickoff is an agent's digest: it is not read.
+ * A delegated mission is named after its parent instead
+ * (`mission-title-delegated.ts`).
  *
  * The migration marks every mission that predates the column as claimed: no
  * backfill, by decision (quota).
@@ -46,6 +48,7 @@ import { loadConfig, type AgentConfig } from './agent-config.js';
 import { bus, type BusEvent } from './bus.js';
 import { settingNum } from './settings.js';
 import { resolveMissionTitleLlm } from './mission-title-model.js';
+import { nameDelegatedChildren } from './mission-title-delegated.js';
 
 /** Upper bound of a generated title, in characters: a list row, not a summary. */
 export const MISSION_TITLE_MAX_CHARS = 80;
@@ -231,13 +234,21 @@ export async function generateMissionTitle(
 
 /**
  * Listens for the end of a turn and titles the mission while it is in its
- * title window. Fire-and-forget: the turn's own handlers never wait for
+ * title window; and for a mission getting a title, to name its untitled
+ * delegated children. Fire-and-forget: the turn's own handlers never wait for
  * the model. Returns the disposer; the pending generations are tracked so a
  * test can await them.
  */
 export function startMissionTitles(deps: MissionTitleDeps = {}): { stop: () => void; idle: () => Promise<void> } {
   const pending = new Set<Promise<unknown>>();
   const onBus = (ev: BusEvent): void => {
+    if (ev.kind === 'mission_title_changed') {
+      if (!ev.title) return;
+      try { nameDelegatedChildren(ev.missionId); } catch (err) {
+        console.warn(`[mission-titles] ${ev.missionId}: naming delegated missions failed: ${(err as Error).message}`);
+      }
+      return;
+    }
     if (ev.kind !== 'turn_complete' || ev.outcome === 'failed' || ev.outcome === 'cancelled') return;
     const run = generateMissionTitle(ev.missionId, deps)
       .catch((err) => { console.warn(`[mission-titles] ${ev.missionId}: ${(err as Error).message}`); })
