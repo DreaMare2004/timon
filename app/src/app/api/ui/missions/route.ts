@@ -19,6 +19,9 @@ export async function GET(req: Request): Promise<Response> {
   // hide | only | include, the person's own archive (TODO #1228); validated by the daemon too.
   const archived = url.searchParams.get('archived');
   if (archived) qs.set('archived', archived);
+  // `1`: the person's pins older than the first page, under `pinned_missions`.
+  const pinned = url.searchParams.get('pinned');
+  if (pinned) qs.set('pinned', pinned);
   return proxyJson('GET', `/api/missions?${qs}`);
 }
 
