@@ -37,7 +37,7 @@ export const MISSION_REFERENCES: readonly MissionReference[] = [
   { table: 'mission_prelude_fold', column: 'mission_id', fate: 'delete', why: 'display state of its history' },
   { table: 'mission_remote_resume', column: 'mission_id', fate: 'delete', why: 'how to resume it on another machine' },
   { table: 'mission_project_writes', column: 'mission_id', fate: 'delete', why: 'its writes into other projects' },
-  { table: 'mission_user_state', column: 'mission_id', fate: 'delete', why: 'per-account archive of it' },
+  { table: 'mission_user_state', column: 'mission_id', fate: 'delete', why: 'per-account archive and pin of it' },
   { table: 'backend_account_missions', column: 'mission_id', fate: 'delete', why: 'the account it was pinned to' },
   // Cards shown in its chat, and the notices that point at it.
   { table: 'notifications', column: 'mission_id', fate: 'delete', why: 'notices that open it' },

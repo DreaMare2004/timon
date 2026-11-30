@@ -1489,6 +1489,11 @@ CREATE TABLE IF NOT EXISTS mission_user_state (
   PRIMARY KEY (user_id, mission_id)
 );
 `);
+// The same account's pin: the mission heads its lists, ordered by
+// `pinned_at`. A column of the same row, not a second table: one primary-key
+// probe reads both states. Archiving clears it, pinning clears the archive.
+const missionUserStateCols = (db.prepare(`PRAGMA table_info(mission_user_state)`).all() as { name: string }[]).map((c) => c.name);
+if (!missionUserStateCols.includes('pinned_at')) db.exec(`ALTER TABLE mission_user_state ADD COLUMN pinned_at INTEGER`);
 
 // The seven account tables (roles, groups, memberships, invitations) and
 // `users.role_id` leave the core's schema: the plugin that serves the accounts
@@ -2805,6 +2810,8 @@ export type MissionListPage = {
   archivedFor?: string;
   /** `hide` (default): without the archived missions; `only`: them alone; `include`: both. */
   archived?: MissionArchivedFilter;
+  /** Only the missions `archivedFor` pinned; none without a person. */
+  pinnedOnly?: boolean;
 };
 export const MISSION_ARCHIVED_FILTERS = ['hide', 'only', 'include'] as const;
 export type MissionArchivedFilter = (typeof MISSION_ARCHIVED_FILTERS)[number];
@@ -4069,11 +4076,11 @@ export function missionListQuery(
 ): { sql: string; params: unknown[] } | 'all' | 'none' {
   const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
   const scoped = owner.sql !== '1=1';
-  const { taskId, before, wroteInto, archivedFor } = page;
+  const { taskId, before, wroteInto, archivedFor, pinnedOnly } = page;
   const archived = page.archived ?? 'hide';
-  if (archived === 'only' && !archivedFor) return 'none';
+  if ((archived === 'only' || pinnedOnly) && !archivedFor) return 'none';
   const archiveFiltered = Boolean(archivedFor) && archived !== 'include';
-  if (!agentNames && !status && !scoped && !origin && taskId === undefined && !before && !archiveFiltered) return 'all';
+  if (!agentNames && !status && !scoped && !origin && taskId === undefined && !before && !archiveFiltered && !pinnedOnly) return 'all';
   if (agentNames && agentNames.length === 0 && !wroteInto) return 'none';
   // missing: `/api/missions?status=running` returned the N latest missions of ALL
   // statuses, in silence. An agent diagnosing
@@ -4119,6 +4126,11 @@ export function missionListQuery(
     // One primary-key probe per candidate row: (user_id, mission_id).
     where.push(`${archived === 'only' ? '' : 'NOT '}EXISTS (SELECT 1 FROM mission_user_state us
                   WHERE us.user_id = ? AND us.mission_id = m.id AND us.archived_at IS NOT NULL)`);
+    params.push(archivedFor);
+  }
+  if (pinnedOnly) {
+    where.push(`EXISTS (SELECT 1 FROM mission_user_state up
+                  WHERE up.user_id = ? AND up.mission_id = m.id AND up.pinned_at IS NOT NULL)`);
     params.push(archivedFor);
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -10097,11 +10109,36 @@ export const dbApi = {
   setMissionArchived(userId: string, missionId: string, archived: boolean): number | null {
     if (!userId) throw new Error('mission_user_state.user_id must not be empty');
     const at = archived ? Date.now() : null;
+    // An archived mission leaves the lists, so it cannot head them: archiving unpins.
     db.prepare(
       `INSERT INTO mission_user_state (user_id, mission_id, archived_at) VALUES (?, ?, ?)
-       ON CONFLICT(user_id, mission_id) DO UPDATE SET archived_at = excluded.archived_at`,
+       ON CONFLICT(user_id, mission_id) DO UPDATE SET archived_at = excluded.archived_at,
+         pinned_at = CASE WHEN excluded.archived_at IS NULL THEN pinned_at ELSE NULL END`,
     ).run(userId, missionId, at);
     return at;
+  },
+  /**
+   * Pins (`pinned = true`) or unpins a mission for one account only: it
+   * heads that person's lists. Pinning takes it out of their archive, the one
+   * place where a pin would not show. Returns the stored stamp.
+   */
+  setMissionPinned(userId: string, missionId: string, pinned: boolean): number | null {
+    if (!userId) throw new Error('mission_user_state.user_id must not be empty');
+    const at = pinned ? Date.now() : null;
+    db.prepare(
+      `INSERT INTO mission_user_state (user_id, mission_id, pinned_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id, mission_id) DO UPDATE SET pinned_at = excluded.pinned_at,
+         archived_at = CASE WHEN excluded.pinned_at IS NULL THEN archived_at ELSE NULL END`,
+    ).run(userId, missionId, at);
+    return at;
+  },
+  /** Both per-account stamps of a mission (`null` each when unset, or without an account). */
+  missionUserState(userId: string | null | undefined, missionId: string): { archived_at: number | null; pinned_at: number | null } {
+    if (!userId) return { archived_at: null, pinned_at: null };
+    const row = db.prepare(
+      `SELECT archived_at, pinned_at FROM mission_user_state WHERE user_id = ? AND mission_id = ?`,
+    ).get(userId, missionId) as { archived_at: number | null; pinned_at: number | null } | undefined;
+    return { archived_at: row?.archived_at ?? null, pinned_at: row?.pinned_at ?? null };
   },
   /** When `userId` archived the mission, `null` when it is not archived for that account. */
   missionArchivedAt(userId: string | null | undefined, missionId: string): number | null {
