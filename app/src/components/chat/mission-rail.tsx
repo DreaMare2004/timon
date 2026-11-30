@@ -140,11 +140,11 @@ export function MissionRail({
   const [justPinned, setJustPinned] = useState<Readonly<Record<string, number | null>>>({});
   // A new read drops the gestures it already carries; one it does not carry
   // yet (a poll that left before the click) stays shown.
-  const [pinsReadFrom, setPinsReadFrom] = useState({ missions, pinned });
-  if (pinsReadFrom.missions !== missions || pinsReadFrom.pinned !== pinned) {
-    setPinsReadFrom({ missions, pinned });
+  const [pinsReadFrom, setPinsReadFrom] = useState({ missions, pinned, ancestors });
+  if (pinsReadFrom.missions !== missions || pinsReadFrom.pinned !== pinned || pinsReadFrom.ancestors !== ancestors) {
+    setPinsReadFrom({ missions, pinned, ancestors });
     if (Object.keys(justPinned).length) {
-      const stored = new Map([...missions, ...(pinned ?? [])].map((m) => [m.id, m.pinned_at != null]));
+      const stored = new Map([...(ancestors ?? []), ...missions, ...(pinned ?? [])].map((m) => [m.id, m.pinned_at != null]));
       setJustPinned((prev) => Object.fromEntries(Object.entries(prev).filter(([id, at]) => (stored.get(id) ?? false) !== (at != null))));
     }
   }
@@ -164,18 +164,30 @@ export function MissionRail({
     setArchived(null);
     void loadArchived();
   }, [archives, loadArchived]);
+  /** The gestures made here, on rows the chat's next read has not brought yet. */
+  const withLocalGestures = useCallback((rows: MissionSummary[]) => {
+    let current = rows;
+    if (Object.keys(justPinned).length) {
+      current = current.map((m) => (m.id in justPinned ? { ...m, pinned: justPinned[m.id] != null, pinned_at: justPinned[m.id] } : m));
+    }
+    if (justArchived.size) current = current.filter((m) => !justArchived.has(m.id));
+    return justDeleted.size ? current.filter((m) => !justDeleted.has(m.id)) : current;
+  }, [justPinned, justArchived, justDeleted]);
   const listed = useMemo(() => {
+    if (archives) return justDeleted.size ? (archived ?? []).filter((m) => !justDeleted.has(m.id)) : archived ?? [];
     let current = missions;
     if (pinned?.length) {
       const ids = new Set(missions.map((m) => m.id));
       current = [...missions, ...pinned.filter((m) => !ids.has(m.id))];
     }
-    if (Object.keys(justPinned).length) {
-      current = current.map((m) => (m.id in justPinned ? { ...m, pinned: justPinned[m.id] != null, pinned_at: justPinned[m.id] } : m));
-    }
-    const shown = archives ? archived ?? [] : justArchived.size ? current.filter((m) => !justArchived.has(m.id)) : current;
-    return justDeleted.size ? shown.filter((m) => !justDeleted.has(m.id)) : shown;
-  }, [archives, archived, missions, pinned, justPinned, justArchived, justDeleted]);
+    return withLocalGestures(current);
+  }, [archives, archived, missions, pinned, justDeleted, withLocalGestures]);
+  // A head older than the page comes from here: the same gestures apply, so
+  // an archived or deleted head leaves and its children stay, flat.
+  const shownAncestors = useMemo(
+    () => (archives || !ancestors?.length ? undefined : withLocalGestures(ancestors)),
+    [archives, ancestors, withLocalGestures],
+  );
   const [toggledFor, setToggledFor] = useState(expandSubagents);
   if (toggledFor !== expandSubagents) {
     setToggledFor(expandSubagents);
@@ -202,9 +214,14 @@ export function MissionRail({
       roleOf,
       role: roleFilter,
       // The current list's parents; the Archives view groups only what it lists.
-      ancestors: archives ? undefined : ancestors,
+      ancestors: shownAncestors,
     }),
-    [listed, archives, ancestors, groupByOrchestrator, mineOnly, currentMissionId, roleOf, roleFilter],
+    [listed, shownAncestors, groupByOrchestrator, mineOnly, currentMissionId, roleOf, roleFilter],
+  );
+  /** Every row drawn, whatever list it came from (page, pins, ancestors): what a row's menu acts on. */
+  const shownById = useMemo(
+    () => new Map(rail.entries.flatMap((e) => [e.mission, ...e.children]).map((m) => [m.id, m])),
+    [rail],
   );
   const { activeRole } = rail;
   const roleLabel = (role: string) => (role === OTHER_ROLE ? i18n('missionRail.otherRole') : resolveRole(role)?.label ?? role);
@@ -325,7 +342,7 @@ export function MissionRail({
   // not while the layout is edited, where the card itself is what moves.
   const bus = useIslandBus();
   const draggableRows = canDragToIsland(bus) && !editing;
-  const menuMission = menu ? listed.find((m) => m.id === menu.id) : undefined;
+  const menuMission = menu ? shownById.get(menu.id) : undefined;
   // Absent until the CLI has reported its session (or from an older daemon).
   const menuSessionId = menuMission?.session_id ?? null;
   // The menu reads in sections, with no line between them (AGENTS.md rule 7):
