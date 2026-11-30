@@ -20,6 +20,8 @@ export function scopedDb(viewer: DbViewer | null) {
     readableMissionIds: (ids: readonly string[]) => dbApi.readableMissionIds(ids, viewer),
     searchMissions: (opts: Parameters<typeof dbApi.searchMissions>[0]) =>
       dbApi.searchMissions({ ...opts, viewer }),
+    findMissionsByIdPrefix: (opts: Parameters<typeof dbApi.findMissionsByIdPrefix>[0]) =>
+      dbApi.findMissionsByIdPrefix({ ...opts, viewer }),
     listChildMissions: (parentId: string) => dbApi.listChildMissions(parentId, viewer),
     listMissionsByTask: (taskId: string) => dbApi.listMissionsByTask(taskId, viewer),
     listMissionsByTrace: (traceId: string) => dbApi.listMissionsByTrace(traceId, viewer),

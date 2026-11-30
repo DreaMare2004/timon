@@ -28,6 +28,7 @@ import { ServerTiming, sendTimedJson } from '../../server-timing.js';
 import { isDeltaQuery, parseHistoryQuery, readHistoryDelta, readHistoryPage, readHistoryPrelude, readLaterResolutions } from '../../mission-history-page.js';
 import { MISSION_ORIGIN_FILTERS, isMissionOriginFilter } from '../../mission-origin.js';
 import { parseTimeBound } from '../../mission-search.js';
+import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix } from '../../mission-search-results.js';
 import { APPROVAL_SCOPES } from '../../backends/types.js';
 import { DENY_REASONS, expirePendingForMission, listPending as listPendingPermissions, parseDecisionOrigin, pendingPermissionSummary, requestPermission, resolvePermission, type PermissionAnswer, type PermissionDecision } from '../../permissions.js';
 import { decideAccess } from '../terminal-web/access.js';
@@ -80,6 +81,18 @@ const WriteGuardBodySchema = z.object({
   tool_use_id: z.string().min(1).max(200),
   tool_input: z.unknown().optional(),
 });
+
+/** The Missions widget's search (`GET /api/missions/find`). */
+const MissionFindQuerySchema = z.object({
+  q: z.string().trim().min(1).max(500),
+  limit: z.coerce.number().int().min(1).max(50).default(30),
+  agent: z.string().min(1).max(200).optional(),
+  project: z.string().min(1).max(200).optional(),
+}).strict();
+
+/** Fragments read per mission shown: a mission holds several matching turns,
+ *  and grouping them must still leave `limit` distinct missions. */
+const FIND_FRAGMENTS_PER_ROW = 5;
 
 const TitleBodySchema = z.object({ title: z.string().max(200).nullable().optional() });
 const PermissionModeBodySchema = z.object({ mode: z.string().trim().min(1).max(40) }).strict();
@@ -866,6 +879,46 @@ export function registerRoutes(
       res.json({ q, count: hits.length, hits, progress: dbApi.missionSearchProgress() });
     } catch (err) {
       res.status(500).json(apiError('mission_search_failed', (err as Error).message, { detail: (err as Error).message }));
+    }
+  });
+
+  /**
+   * The Missions widget's search: by id (full or prefix) and full text over
+   * the brief and the user/assistant turns, one row per mission, in the
+   * viewer's scope. `/api/missions/search` stays the agent tool's: it
+   * answers per fragment, with guillemets an agent reads.
+   *
+   * Explicit authentication: an anonymous caller is refused even where the
+   * API is still open (first-run setup).
+   */
+  app.get('/api/missions/find', (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const query = MissionFindQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: query.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
+      return;
+    }
+    const { q, limit, agent, project } = query.data;
+    const agents = agent
+      ? [agent]
+      : project
+        ? listAgents().filter((a) => a.project === project).map((a) => a.name)
+        : undefined;
+    const scope = scopedDb(viewerFromRequest(req));
+    const prefix = missionIdPrefix(q);
+    try {
+      const idMatches = prefix ? scope.findMissionsByIdPrefix({ prefix, agents, limit }) : [];
+      const hits = scope.searchMissions({
+        q,
+        agents,
+        limit: Math.min(200, limit * FIND_FRAGMENTS_PER_ROW),
+        marks: { open: EXCERPT_OPEN, close: EXCERPT_CLOSE },
+      });
+      const progress = dbApi.missionSearchProgress();
+      // `indexing`: until the backfill is done, no result does not mean none exists.
+      res.json({ q, results: groupMissionResults(idMatches, hits, limit), indexing: !progress.done });
+    } catch (err) {
+      res.status(500).json(apiError('mission_search_failed', 'mission search failed', { detail: (err as Error).message }));
     }
   });
 
