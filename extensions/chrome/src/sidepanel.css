@@ -81,6 +81,7 @@ label { display: grid; gap: 6px; color: hsl(var(--muted-foreground)); font-size:
 .conv { display: grid; min-width: 0; flex: 1; }
 .conv-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .conv-meta { display: flex; align-items: center; gap: 6px; color: hsl(var(--muted-foreground)); font-size: 12px; }
+.conv-page { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live { display: inline-flex; align-items: center; gap: 5px; color: hsl(var(--success)); font-weight: 550; }
 .live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1.6s ease-in-out infinite; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--muted-foreground)); flex: none; }
