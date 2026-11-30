@@ -107,7 +107,7 @@ Through the API, `POST /api/missions/<id>/archive` and `POST /api/missions/<id>/
 
 ### Deleting a mission for good
 
-To remove a mission for good, stop it first, then right-click it and choose **Delete**. A red warning says the mission will be lost forever, with no way to bring it back, and lists what goes: its whole conversation and trace, its place in the agents' search of past missions, and its attachments and the files it produced in Timon. It also lists what stays: its tasks remain on the board, the missions it launched remain (they simply no longer have a parent), and what the agents learned from it remains in their memory. **Archive**, next to **Delete**, takes it out of your list and keeps everything instead.
+To remove a mission for good, stop it first, then right-click it and choose **Delete**. A red warning says Timon cannot bring the mission back afterwards, and lists what goes: its whole conversation and trace, its place in the agents' search of past missions, and its attachments and the files it produced in Timon. It also lists what stays: its tasks remain on the board, the missions it launched remain (they simply no longer have a parent), what the agents learned from it remains in their memory, and the history the agent's CLI keeps of its own sessions, outside the Timon home, is not erased. **Archive**, next to **Delete**, takes it out of your list and keeps everything instead.
 
 **Delete** appears only for a mission that is not running, and only for its owner or a superadmin.
 
