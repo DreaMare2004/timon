@@ -70,6 +70,10 @@ export type MissionSummary = {
   /** The mission that launched this one (mission_spawn, Kanban series
    *  orchestrator); null for a mission started by hand, absent from an older daemon. */
   parent_mission_id?: string | null;
+  /** The conversation this one was forked from; absent from an older daemon. */
+  forked_from?: string | null;
+  /** That conversation's name, null when the viewer cannot see it. */
+  forked_from_title?: string | null;
   task_type?: string | null;
   /** The signed-in person pinned it (ms of the pin): it heads their list. Absent from an older daemon. */
   pinned?: boolean;

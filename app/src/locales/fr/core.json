@@ -4001,7 +4001,13 @@
     "unpin": "Désépingler",
     "pinned": "Épinglée",
     "pinFailed": "Impossible d’épingler la mission",
-    "unpinFailed": "Impossible de désépingler la mission"
+    "unpinFailed": "Impossible de désépingler la mission",
+    "fork": "Forker",
+    "forking": "Fork de « {title} » en cours…",
+    "forked": "Fork créé",
+    "forkFailed": "Impossible de forker la mission",
+    "forkedFrom": "Fork de « {title} »",
+    "forkedFromHidden": "Fork d’une autre conversation"
   },
   "missionRemoval": {
     "dontShowAgain": "Ne plus afficher ce message",

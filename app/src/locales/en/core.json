@@ -4001,7 +4001,13 @@
     "unpin": "Unpin",
     "pinned": "Pinned",
     "pinFailed": "Could not pin the mission",
-    "unpinFailed": "Could not unpin the mission"
+    "unpinFailed": "Could not unpin the mission",
+    "fork": "Fork",
+    "forking": "Forking “{title}”…",
+    "forked": "Fork created",
+    "forkFailed": "Could not fork the mission",
+    "forkedFrom": "Forked from “{title}”",
+    "forkedFromHidden": "Forked from another conversation"
   },
   "missionRemoval": {
     "dontShowAgain": "Don't show this message again",
