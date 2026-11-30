@@ -5,6 +5,7 @@ import { AGENT_PATTERN } from './lib.js';
 import { isRemoteBase } from '../pairing.js';
 import { AccessError, createAccess } from './access.js';
 import { createAgentCdp } from './cdp.js';
+import { createAgentHalo } from './halo.js';
 import { KEYS, loadSettings } from './settings.js';
 import { createSessions } from './sessions.js';
 import { createAgentTools } from './tools.js';
@@ -20,7 +21,7 @@ const clip = (message) => String(message ?? 'failed').slice(0, MAX_ERROR_CHARS);
  * `api`: { presence(conn, body), result(conn, body) }. `ask({ agent, site, url })` shows the approval window and resolves
  * 'always' | 'once' | 'deny' | 'closed'. `chromeApi` is injected for the tests.
  */
-export function createAutonomousAgents({ api, loadConnection, ask, chromeApi = chrome, now = Date.now, sleep }) {
+export function createAutonomousAgents({ api, loadConnection, ask, mascotFor, chromeApi = chrome, now = Date.now, sleep }) {
   const sessions = createSessions({ chromeApi });
   const cdp = createAgentCdp({ api: chromeApi.debugger });
   chromeApi.debugger?.onDetach?.addListener((source) => cdp.onDetach(source));
@@ -34,7 +35,10 @@ export function createAutonomousAgents({ api, loadConnection, ask, chromeApi = c
       await chromeApi.storage.local.set({ [key]: store });
     },
   });
-  const tools = createAgentTools({ sessions, access, cdp, chromeApi, ...(sleep ? { sleep } : {}) });
+  // The halo and mascot on the page the agent acts in, as on a tab a person lends (agents/halo.js).
+  const halo = createAgentHalo({ cdp, label: (agent) => chromeApi.i18n?.getMessage('haloLabel', [agent]) || `${agent} is using this tab`, mascotFor });
+  chromeApi.tabs.onRemoved?.addListener((tabId) => halo.forget(tabId));
+  const tools = createAgentTools({ sessions, access, cdp, halo, chromeApi, ...(sleep ? { sleep } : {}) });
   const running = new Map(); // agent -> number of commands in flight
 
   /** Runs one command and returns { ok, data? | error? }: never throws, whatever happens. */

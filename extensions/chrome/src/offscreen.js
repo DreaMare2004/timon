@@ -2,6 +2,7 @@
 // for the page watches, and keeps the control stream open: each time something concerning the person changes it
 // reads the cards waiting for them and tells the service worker (which owns the badge and the notifications: an
 // offscreen document only has chrome.runtime).
+import { haloMascotData } from './mascot/draw.js';
 import { ping, getPending, streamControl, streamAutonomous } from './api.js';
 
 const INTERVAL_MS = 30_000;
@@ -70,3 +71,10 @@ async function followAgents() {
   }
 }
 followAgents();
+
+// The service worker has no DOM: it asks this document to draw the small mascot of an autonomous agent's halo.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== 'halo-mascot') return false;
+  try { sendResponse({ mascot: haloMascotData(message.look) }); } catch { sendResponse({ mascot: null }); }
+  return false;
+});

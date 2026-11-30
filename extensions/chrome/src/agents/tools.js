@@ -12,7 +12,7 @@ const text = (value) => [{ type: 'text', text: value }];
  * `deps`: { sessions, access, cdp, chromeApi, sleep }. `sessions` is agents/sessions.js, `access` agents/access.js,
  * `cdp` agents/cdp.js. The result of a tool is the `content` array an MCP tool returns.
  */
-export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export function createAgentTools({ sessions, access, cdp, halo, chromeApi = chrome, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const { tabs: tabsApi } = chromeApi;
   const scales = new Map(); // tabId -> screenshot pixels per CSS pixel
   tabsApi.onRemoved?.addListener((tabId) => scales.delete(tabId));
@@ -53,6 +53,10 @@ export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sl
 
   async function screenshot(tab) {
     await activate(tab);
+    // The halo is part of the page: it must not be in what the agent sees.
+    return halo ? halo.hidden(tab.id, () => capture(tab)) : capture(tab);
+  }
+  async function capture(tab) {
     const { cssVisualViewport: v } = await cdp.send(tab.id, 'Page.getLayoutMetrics');
     const { result } = await cdp.send(tab.id, 'Runtime.evaluate', { expression: 'devicePixelRatio', returnByValue: true });
     const factor = Math.min(1, SCREENSHOT_MAX_WIDTH / v.clientWidth);
@@ -70,6 +74,7 @@ export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sl
   async function allowedTab(agent, tabId) {
     const tab = await sessions.resolve(agent, tabId);
     await access.check(agent, tab.url);
+    await halo?.show(agent, tab.id);
     return tab;
   }
 
@@ -86,6 +91,7 @@ export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sl
       const tab = await sessions.create(agent, target);
       if (url) await waitForLoad(tab.id);
       const fresh = await tabsApi.get(tab.id);
+      if (url) await halo?.show(agent, tab.id);
       return text(`Created tab: tabId=${tab.id} ${fresh.title || ''} — ${fresh.url || target}`);
     },
 
@@ -103,6 +109,7 @@ export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sl
         await waitForLoad(created.id);
         const fresh = await tabsApi.get(created.id);
         await access.check(agent, fresh.url); // a redirect must be allowed too
+        await halo?.show(agent, created.id);
         return text(`Loaded: ${fresh.title || ''} — ${fresh.url}`);
       }
       const tab = await sessions.resolve(agent, tabId);
@@ -118,6 +125,7 @@ export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sl
       await waitForLoad(tab.id);
       const fresh = await tabsApi.get(tab.id);
       await access.check(agent, fresh.url); // a redirect must be allowed too
+      await halo?.show(agent, tab.id);
       return text(`Loaded: ${fresh.title || ''} — ${fresh.url}`);
     },
 
@@ -149,6 +157,7 @@ export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sl
         case 'left_click': case 'right_click': case 'double_click': case 'triple_click': {
           await activate(tab);
           const at = await point(tab, args);
+          await halo?.move(tab.id, at);
           const count = { double_click: 2, triple_click: 3 }[args.action] || 1;
           await click(tab, at, args.action === 'right_click' ? 'right' : 'left', count);
           await sleep(300);
@@ -156,6 +165,7 @@ export function createAgentTools({ sessions, access, cdp, chromeApi = chrome, sl
         }
         case 'hover': {
           const at = await point(tab, args);
+          await halo?.move(tab.id, at);
           await cdp.send(tab.id, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
           return text('Hovered');
         }
