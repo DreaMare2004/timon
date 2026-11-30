@@ -44,7 +44,7 @@ test('the rail row stretches its children and clamps the title to two lines', ()
   assert.match(src, /'flex w-full flex-col items-stretch [^']*'/, 'the row button spells out `items-stretch`');
   const title = /flex min-w-0 flex-1 flex-col[\s\S]{0,600}?<span className="([^"]*)"[^>]*>\s*\{title\.slice/.exec(src);
   assert.ok(title, 'the title span sits under a `min-w-0` column');
-  const classes = title[1].split(/\s+/);
+  const classes = (title[1] ?? '').split(/\s+/);
   assert.ok(classes.includes('line-clamp-2'), 'the title is clamped to two lines');
   assert.ok(classes.includes('min-w-0') && classes.includes('break-words'), 'a long unbroken word wraps instead of widening the row');
   assert.ok(!classes.includes('truncate'), 'a one-line `truncate` would cancel the second line');

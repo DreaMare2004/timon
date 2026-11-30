@@ -54,7 +54,7 @@ async function mount(missions: MissionSummary[], narrow = false) {
       currentMissionId: null,
       onPick: () => {},
       onNew: () => {},
-      onKill: () => {},
+      onKill: async () => {},
     }));
   });
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);

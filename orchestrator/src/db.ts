@@ -2823,9 +2823,23 @@ export type MissionSearchHit = {
   status: string;
   started_at: number;
   mission: string;
+  /** The mission's display name, NULL when it has none. */
+  title: string | null;
   task_id: string | null;
   task_title: string | null;
   snippet: string;
+};
+
+/** A mission whose id starts with what was typed (`dbApi.findMissionsByIdPrefix`). */
+export type MissionIdMatch = {
+  mission_id: string;
+  agent_name: string;
+  status: string;
+  started_at: number;
+  mission: string;
+  title: string | null;
+  task_id: string | null;
+  task_title: string | null;
 };
 
 /**
@@ -7226,6 +7240,10 @@ export const dbApi = {
   searchMissions(opts: {
     q: string; agents?: string[]; since?: number; until?: number; limit?: number;
     viewer?: DbViewer | null;
+    /** Markers around a match in `snippet`. The default guillemets read well
+     *  in an agent's answer; a screen that highlights the match passes
+     *  control characters no conversation contains. */
+    marks?: { open: string; close: string };
   }): MissionSearchHit[] {
     const fts = toMissionFtsQuery(opts.q);
     if (!fts) return [];
@@ -7250,10 +7268,10 @@ export const dbApi = {
     try {
       return db.prepare(
         `SELECT s.mission_id, s.role, s.ts, s.event_id,
-                m.agent_name, m.status, m.started_at, m.mission,
+                m.agent_name, m.status, m.started_at, m.mission, m.title,
                 t.id AS task_id, t.title AS task_title,
-                -- french-ok: the guillemets that mark a match in a snippet
-                snippet(mission_search_fts, 0, '«', '»', '…', 20) AS snippet
+                -- french-ok: the guillemets that mark a match in a snippet, unless the caller picks its own
+                snippet(mission_search_fts, 0, coalesce(?, '«'), coalesce(?, '»'), '…', 20) AS snippet
            FROM mission_search_fts f
            JOIN mission_search s ON s.id = f.rowid
            JOIN missions m ON m.id = s.mission_id
@@ -7261,12 +7279,48 @@ export const dbApi = {
           WHERE ${where.join(' AND ')}
           ORDER BY f.rank
           LIMIT ?`,
-      ).all(...params) as MissionSearchHit[];
+      ).all(opts.marks?.open ?? null, opts.marks?.close ?? null, ...params) as MissionSearchHit[];
     } catch {
       // Invalid FTS5 query despite sanitising: we return empty rather than propagate an
       // unreadable SqliteError up to the calling agent. The `status` filter used to be
       return [];
     }
+  },
+  /**
+   * Missions whose id starts with `prefix` (lower-case hex and dashes, as
+   * `randomUUID` writes them), most recent first, in the viewer's scope.
+   * A range on the primary key rather than a LIKE: SQLite only turns a LIKE
+   * into an index lookup under a case-insensitive collation, which the id
+   * column does not have.
+   */
+  findMissionsByIdPrefix(opts: {
+    prefix: string; agents?: string[]; limit?: number; viewer?: DbViewer | null;
+  }): MissionIdMatch[] {
+    const prefix = opts.prefix.toLowerCase();
+    if (!prefix) return [];
+    const limit = Math.max(1, Math.min(200, opts.limit ?? 30));
+    const where: string[] = ['m.id >= ?', 'm.id < ?'];
+    const params: unknown[] = [prefix, `${prefix}\uffff`];
+    if (opts.agents) {
+      if (!opts.agents.length) return [];
+      where.push(`m.agent_name IN (${opts.agents.map(() => '?').join(', ')})`);
+      params.push(...opts.agents);
+    }
+    const owner = ownerSql(opts.viewer, 'missions', 'm.owner_user_id');
+    if (owner.sql !== '1=1') {
+      where.push(owner.sql);
+      params.push(...owner.params);
+    }
+    params.push(limit);
+    return db.prepare(
+      `SELECT m.id AS mission_id, m.agent_name, m.status, m.started_at, m.mission, m.title,
+              t.id AS task_id, t.title AS task_title
+         FROM missions m
+         LEFT JOIN tasks t ON t.id = m.task_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY m.started_at DESC
+        LIMIT ?`,
+    ).all(...params) as MissionIdMatch[];
   },
   listMissions(
     limit = 100,
