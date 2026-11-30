@@ -1796,6 +1796,9 @@ function pruneApprovalRules(): number {
 pruneApprovalRules();
 const pipelineLaterCols = (db.prepare(`PRAGMA table_info(pipelines)`).all() as { name: string }[]).map((c) => c.name);
 if (!pipelineLaterCols.includes('owner_user_id')) db.exec(`ALTER TABLE pipelines ADD COLUMN owner_user_id TEXT`);
+// The plugin that created a pipeline for a person (`ctx.pipelines.create` in their
+// request): the person owns it, the plugin still manages it. NULL otherwise.
+if (!pipelineLaterCols.includes('plugin_id')) db.exec(`ALTER TABLE pipelines ADD COLUMN plugin_id TEXT`);
 const pipelineRunLaterCols = (db.prepare(`PRAGMA table_info(pipeline_runs)`).all() as { name: string }[]).map((c) => c.name);
 if (!pipelineRunLaterCols.includes('owner_user_id')) db.exec(`ALTER TABLE pipeline_runs ADD COLUMN owner_user_id TEXT`);
 // The plugin that started the run through `ctx.pipelines.run`, whoever owns its
@@ -2944,6 +2947,8 @@ export type PipelineRow = {
   definition: string;
   /** The account (or `plugin:<id>`) that created it; NULL = made before owners existed. */
   owner_user_id?: string | null;
+  /** The plugin that created it for a person (`ctx.pipelines.create` in their request). */
+  plugin_id?: string | null;
   created_at: number;
   updated_at: number;
 };
@@ -8820,9 +8825,9 @@ export const dbApi = {
   // ── pipelines (declarative → auto-wired Kanban tasks) ─────────────────────
   insertPipeline(row: PipelineRow): void {
     db.prepare(
-      `INSERT INTO pipelines (id, name, description, definition, owner_user_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(row.id, row.name, row.description, row.definition, row.owner_user_id ?? null, row.created_at, row.updated_at);
+      `INSERT INTO pipelines (id, name, description, definition, owner_user_id, plugin_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(row.id, row.name, row.description, row.definition, row.owner_user_id ?? null, row.plugin_id ?? null, row.created_at, row.updated_at);
   },
   updatePipeline(id: string, fields: Partial<Pick<PipelineRow, 'name' | 'description' | 'definition'>>): void {
     db.prepare(
