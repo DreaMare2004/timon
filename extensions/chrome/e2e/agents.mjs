@@ -138,7 +138,7 @@ const textOf = (r) => (r.data?.content ?? []).map((c) => c.text ?? `[${c.type}]`
 // A page with a button that changes its own title, a text field and a password field.
 const page = createServer((req, res) => {
   res.setHeader("content-type", "text/html; charset=utf-8");
-  res.end(pages.waitlist().replace("<title>Join the waitlist · Stride</title>", `<title>Join the waitlist · Stride ${req.url}</title>`));
+  res.end(pages.waitlist().replace("<title>Join the waitlist · Stride</title>", `<title>Join the waitlist · Stride${PRESENT_DIR ? "" : ` ${req.url}`}</title>`));
 });
 await new Promise((r) => page.listen(0, "127.0.0.1", r));
 cleanups.push(async () => page.close());
@@ -260,7 +260,9 @@ try {
     r = await command("Ada", "computer", { action: "hover", ref: field });
     check(r.ok, `hover: ${JSON.stringify(r)}`);
     check((await win.eval("document.getElementById('u').value")) === "Ada" && (await win.eval("document.getElementById('p').value")) === "", "the name is filled and the secret is empty");
-    await win.eval("document.activeElement?.blur()");
+    await win.eval("document.activeElement?.blur(); document.title = 'Join the waitlist · Stride'"); // the test page retitles itself on click: the picture shows the real one
+    await panel.eval("true");
+    await new Promise((r) => setTimeout(r, 2500)); // the Control view repaints its agent rows on a timer
     const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab: async (u) => (await fetch(`${cdp}/json/new?${encodeURIComponent(u)}`, { method: "PUT" })).json() });
     await snap({ name: "agent-window", panel, page: win, title: "Join the waitlist · Stride", url: "stride.example/waitlist", renderer, group: "Timon · Ada" });
     await renderer.close();

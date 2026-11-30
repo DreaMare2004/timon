@@ -176,7 +176,8 @@ export async function renderControl() {
       const stop = el('button', { class: 'btn ghost small', type: 'button', 'aria-label': t('agentsStopOne', r.agent), onclick: async () => { await chrome.runtime.sendMessage({ type: 'agents-stop', agent: r.agent }).catch(() => {}); paintAgents(); } }, t('agentsStop'));
       return el('div', { class: 'row static' }, head.node,
         el('span', { class: 'conv' }, el('span', { class: 'conv-title' }, r.agent),
-          el('span', { class: 'conv-meta' }, r.site ?? t('agentsNoSite'), ' · ', t('agentsWindow', String(r.windowId ?? '?')), ' · ', t('agentsTabs', String(r.tabs)), ' · ', formatElapsed(r.since, Date.now()))),
+          el('span', { class: 'conv-meta' }, [r.site ?? t('agentsNoSite'), t(r.tabs === 1 ? 'agentsTabOne' : 'agentsTabsMany', String(r.tabs)), formatElapsed(r.since, Date.now())].join(' · ')),
+          ...(r.title ? [el('span', { class: 'conv-meta conv-page' }, r.title)] : [])),
         stop);
     });
     agentsBox.replaceChildren(
@@ -218,5 +219,8 @@ export async function renderControl() {
     if ((area === 'session' && changes[SESSIONS_KEY]) || (area === 'local' && Object.values(AGENT_KEYS).some((k) => changes[k]))) paintAgents();
   };
   chrome.storage.onChanged.addListener(onStorage);
-  ctl.signal.addEventListener('abort', () => { clearInterval(timer); chrome.storage.onChanged.removeListener(onStorage); });
+  // An agent's row shows its page's title: it follows the page when the page retitles itself.
+  const onTab = (_id, info) => { if (info.title !== undefined) paintAgents(); };
+  chrome.tabs.onUpdated.addListener(onTab);
+  ctl.signal.addEventListener('abort', () => { clearInterval(timer); chrome.storage.onChanged.removeListener(onStorage); chrome.tabs.onUpdated.removeListener(onTab); });
 }

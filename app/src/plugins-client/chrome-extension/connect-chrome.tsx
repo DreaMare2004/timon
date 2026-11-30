@@ -51,6 +51,7 @@ function ProfileRow({ profile, onAdd }: { profile: SetupProfile; onAdd: (id: str
           {t(profile.removed ? 'chromeExtension.connect.state.removed' : `chromeExtension.connect.state.${profile.state}`)}
           {profile.state === 'connected' && profile.autonomy !== null && ` · ${t(profile.autonomy ? 'chromeExtension.connect.autonomy.on' : 'chromeExtension.connect.autonomy.off')}`}
         </p>
+        {profile.remote && <p className="max-w-[65ch] text-[11px] leading-snug text-muted-foreground" data-testid="chrome-remote-note">{t('chromeExtension.connect.remote.note')}</p>}
         {action === 'waiting' && <p className="text-[11px] text-muted-foreground">{t('chromeExtension.connect.waitingHint')}</p>}
         {action === 'retry' && <p className="text-[11px] text-destructive">{t('chromeExtension.connect.failedHint')}</p>}
       </div>
@@ -88,7 +89,15 @@ function EverywhereBox({ everywhere, pending, onChange }: { everywhere: Everywhe
         </p>
       )}
       <span className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" className="h-7 text-[12px]" disabled={!everywhere.available || busy || everywhere.placed} onClick={() => void run(true)}>
+        <Button
+          type="button"
+          size="sm"
+          variant={everywhere.available && !everywhere.placed ? 'default' : 'outline'}
+          className="h-7 text-[12px] disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={!everywhere.available || busy || everywhere.placed}
+          aria-disabled={!everywhere.available || busy || everywhere.placed}
+          onClick={() => void run(true)}
+        >
           {t('chromeExtension.connect.everywhere.add')}
         </Button>
         {everywhere.placed && (
@@ -176,7 +185,6 @@ export function ConnectChromePanel(): ReactElement {
       <PairRequests />
       {failed && <p role="alert" className="text-[12px] text-destructive">{t('chromeExtension.connect.loadError')}</p>}
       {view && view.profiles.length === 0 && <p className="text-[12px] text-muted-foreground">{t('chromeExtension.connect.none')}</p>}
-      {view?.profiles.some((p) => p.remote) && <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground" data-testid="chrome-remote-note">{t('chromeExtension.connect.remote.note')}</p>}
       {view && view.profiles.length > 0 && (
         <ul className="space-y-2">{view.profiles.map((p) => <ProfileRow key={p.id} profile={p} onAdd={(id) => void addOne(id)} />)}</ul>
       )}
