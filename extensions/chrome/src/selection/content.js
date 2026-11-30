@@ -22,7 +22,7 @@
   // Everything is scoped to the shadow root, and `all:initial` on the host keeps the page's inherited styles out.
   var FAMILY = 'Timon Inter';
   var CSS = [
-    ':host{all:initial}',
+    ':host{all:initial;position:fixed;top:0;left:0;width:0;height:0}', // out of the page's flow: the bubble never moves the page
     '.stage{--font:"' + FAMILY + '",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;',
     '--surface-2:270 12% 16%;--surface-3:271 11% 18.5%;--surface-4:272 10% 22%;--fg:30 50% 93.7%;--muted-fg:20 15% 69%;',
     '--primary:24 90% 77.3%;--primary-fg:266 15% 10.5%;--border:268 10% 25.5%;--destructive:0 64% 68%;',
@@ -324,6 +324,17 @@
       });
     }, 10);
   }
+
+  // An open card follows the look as it changes: the person's choice in the panel, or the system's scheme.
+  function restyle() { if (host && shadow) { var el = shadow.querySelector('.stage'); if (el) el.setAttribute('data-theme', scheme()); } }
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', restyle); } catch (e) { /* no media queries */ }
+  try {
+    chrome.storage.onChanged.addListener(function (changes, area) {
+      if (area !== 'local' || !changes['timon.appearance'] || !state.config) return;
+      state.config.appearance = changes['timon.appearance'].newValue;
+      restyle();
+    });
+  } catch (e) { /* storage is not reachable from this page */ }
 
   document.addEventListener('mouseup', onSettled, true);
   document.addEventListener('keyup', function (e) { if (e.shiftKey || e.key === 'Shift' || e.key.indexOf('Arrow') === 0) onSettled(e); }, true);

@@ -197,6 +197,9 @@ export async function snap({ name, panel, page, title, url, renderer, panelOnly 
   if (!PRESENT_DIR) return;
   for (const scheme of ["light", "dark"]) {
     const media = { features: [{ name: "prefers-color-scheme", value: scheme }] };
+    // The extension's own look is a stored choice ("Like Timon" by default), not just the system's: pin it so the panel
+    // and the bubble wear the scheme of the picture.
+    if (typeof panel.eval === "function") await panel.eval(`chrome.storage.local.set({ 'timon.appearance': { mode: ${JSON.stringify(scheme)} } })`);
     await panel.send("Emulation.setEmulatedMedia", media);
     if (page) await page.send("Emulation.setEmulatedMedia", media);
     if (withoutPanel) {

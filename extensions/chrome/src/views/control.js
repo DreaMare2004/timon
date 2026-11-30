@@ -176,7 +176,7 @@ export async function renderControl() {
       const stop = el('button', { class: 'btn ghost small', type: 'button', 'aria-label': t('agentsStopOne', r.agent), onclick: async () => { await chrome.runtime.sendMessage({ type: 'agents-stop', agent: r.agent }).catch(() => {}); paintAgents(); } }, t('agentsStop'));
       return el('div', { class: 'row static' }, head.node,
         el('span', { class: 'conv' }, el('span', { class: 'conv-title' }, r.agent),
-          el('span', { class: 'conv-meta' }, r.site ?? t('agentsNoSite'), ' · ', t('agentsWindow', String(r.windowId ?? '?')), ' · ', t('agentsTabs', String(r.tabs)), ' · ', formatElapsed(r.since, Date.now()))),
+          el('span', { class: 'conv-meta' }, [r.site ?? t('agentsNoSite'), r.title ? (r.title.length > 40 ? `${r.title.slice(0, 39)}…` : r.title) : null, t(r.tabs === 1 ? 'agentsTabOne' : 'agentsTabsMany', String(r.tabs)), formatElapsed(r.since, Date.now())].filter(Boolean).join(' · '))),
         stop);
     });
     agentsBox.replaceChildren(

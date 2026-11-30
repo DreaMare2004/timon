@@ -83,7 +83,7 @@ export function createSessions({ chromeApi = chrome } = {}) {
       const current = open.find((t) => t.id === entry.current) ?? open.at(-1);
       let site = null;
       try { site = current?.url ? siteOf(current.url) : null; } catch { /* a page that is not a site */ }
-      rows.push({ agent, windowId: entry.windowId ?? null, site, tabs: open.length, since: entry.since ?? Date.now() });
+      rows.push({ agent, windowId: entry.windowId ?? null, site, title: current?.title || null, tabs: open.length, since: entry.since ?? Date.now() });
     }
     return rows;
   }

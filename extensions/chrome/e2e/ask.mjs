@@ -156,7 +156,8 @@ const page = createServer((_req, res) => {
 <article style="max-width:640px;margin:36px 0 0 64px"><h1 style="font-size:38px;line-height:1.15;margin:0 0 20px">The March release plan</h1>
 <p id="p">The beta ships on the eleventh, after the interface freeze, and the notes follow.</p>
 ${PRESENT_DIR
-  ? `<div style="height:300px"></div><p id="q">Plugins are signed by the maintainers before the beta, and a second reviewer checks every bundle that touches the network.</p>`
+  ? `<p id="q">Plugins are signed by the maintainers before the beta, and a second reviewer checks every bundle that touches the network.</p>
+<p>Release notes are drafted from the merged pull requests, then read by a human before they go out on the same morning.</p><p>Anything that slips past the freeze waits for the next train, which leaves in three weeks.</p>`
   : `<p id="q">Plugins are signed by the maintainers before the beta, and a second reviewer checks every bundle that touches the network.</p>
 <div style="margin-top:34px;font:15px -apple-system,Helvetica,sans-serif;color:#6b6258">Your notes (private)<br><input id="pw" type="password" value="hunter2-secret" size="30" style="padding:8px;margin:6px 8px 0 0"><textarea id="ta" rows="2" cols="40" style="padding:8px;vertical-align:top;margin-top:6px">typed in a text field</textarea></div>`}</article></body>`);
 });
