@@ -124,6 +124,9 @@ async function main() {
     + '<p id="out" style="position:absolute;left:40px;top:350px;margin:0;font-size:20px"></p></body>';
   await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
   win.show();
+  // macOS gives no focus to an app launched in the background (`open` from a terminal): take it, or
+  // the terminal stays in front and the allowed-applications guard rightly refuses every action.
+  if (process.platform === 'darwin') app.focus({ steal: true });
   win.focus();
   const js = (code) => win.webContents.executeJavaScript(code);
   const value = () => js('document.getElementById("t").value');
@@ -250,7 +253,7 @@ async function main() {
   log('accessibility: find by name, set_value, press, no mouse');
   // Without the window in the list (hosted macOS) the contract applies: no windowId reads the front window.
   const windowArgs = mine ? { windowId: mine.id } : {};
-  if (!mine) { win.show(); win.focus(); await sleep(500); }
+  if (!mine) { win.show(); if (process.platform === 'darwin') app.focus({ steal: true }); win.focus(); await sleep(500); }
   const a11yCheck = status.checks.a11y;
   if (!mine && process.platform === 'darwin' && process.env.CI) {
     // The hosted Mac exposes neither the test window in CGWindowList nor in AXWindows (only the
