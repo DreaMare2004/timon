@@ -96,14 +96,16 @@ test('the host says hello, then runs a command against its policy, intersected',
 });
 
 test('an agent the policy does not list is refused, and the desktop is never called', async () => {
-  const before = calls.length;
+  // The hello reads the local desktop's status every 15 s: only the commands count here.
+  const acted = () => calls.filter((c) => c.command !== 'status').length;
+  const before = acted();
   queue.push(cmd('c2', { agent: 'intruder' }));
   await until(() => results.some((r) => r.id === 'c2'), 'result c2');
   const answer = results.find((r) => r.id === 'c2')!;
   assert.equal(answer.ok, false);
   assert.equal(answer.code, 'computer_remote_not_allowed');
   assert.equal(answer.status, 403);
-  assert.equal(calls.length, before);
+  assert.equal(acted(), before);
   assert.equal(dbApi.listComputerJournal('intruder')[0]!.result, 'computer_remote_not_allowed');
 });
 
