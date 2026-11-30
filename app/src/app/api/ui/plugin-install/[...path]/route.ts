@@ -1,7 +1,7 @@
 /**
  * `/api/ui/plugin-install/*` → the daemon's `/api/plugins/-/install/*`
- * (TODO #332). An allow-list, not a generic pass-through: only the four JSON
- * steps of the gallery's install flow go through. The archive upload has its
+ * (TODO #332). An allow-list, not a generic pass-through: only the JSON
+ * steps of the gallery's install flow go through (and the error context packet, #236). The archive upload has its
  * own route (`upload/route.ts`), which forwards bytes.
  *
  * Auth: the `timon_session` cookie only (`proxyJson` / `sessionProxyHeaders`).
@@ -27,7 +27,7 @@ export async function GET(_request: Request, props: Params): Promise<Response> {
 export async function POST(request: Request, props: Params): Promise<Response> {
   const params = await props.params;
   const step = params.path.join('/');
-  if (step !== 'stage' && step !== 'confirm') return notFound();
+  if (step !== 'stage' && step !== 'confirm' && step !== 'error-context') return notFound();
   let body: unknown;
   try {
     body = await request.json();
