@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeEach, test } from 'node:test';
 import Database from 'better-sqlite3';
 
@@ -85,7 +86,7 @@ test('a durable receipt also recovers the archive from its pre-rename partial', 
   const { partial, startedAt } = JSON.parse(readFileSync(receiptPath, 'utf8')) as { partial: string; startedAt: number };
   renameSync(out, join(dir, partial));
   config().host.binaries.tar = process.execPath;
-  await tickRoutines();
+  await withFsyncRefusal('readonly', () => tickRoutines());
   assert.equal(dbApi.getRoutine(id)?.last_run_at, startedAt);
   assert.ok(existsSync(out));
   assert.ok(!readdirSync(dir).some((name) => name.endsWith('.partial')));
@@ -127,4 +128,28 @@ test('an ordinary export failure is journaled but is not a successful run', asyn
   assert.equal(dbApi.getRoutine(id)?.last_run_at, null);
   assert.deepEqual(journal().map((d) => d.status), ['error']);
   assert.ok(!existsSync(out));
+});
+
+/** Runs `body` with every forked backup worker refusing fsync as `mode` says. */
+async function withFsyncRefusal(mode: 'readonly' | 'all', body: () => Promise<void>): Promise<void> {
+  const saved = { options: process.env.NODE_OPTIONS, mode: process.env.TIMON_TEST_FSYNC_REFUSAL };
+  const preload = pathToFileURL(fileURLToPath(new URL('../tests/helpers/fsync-refusal-preload.mjs', import.meta.url))).href;
+  process.env.NODE_OPTIONS = `${saved.options ?? ''} --import=${preload}`.trim();
+  process.env.TIMON_TEST_FSYNC_REFUSAL = mode;
+  try { await body(); }
+  finally {
+    if (saved.options === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = saved.options;
+    if (saved.mode === undefined) delete process.env.TIMON_TEST_FSYNC_REFUSAL;
+    else process.env.TIMON_TEST_FSYNC_REFUSAL = saved.mode;
+  }
+}
+
+const partials = () => readdirSync(dir).filter((name) => name.endsWith('.partial'));
+
+test('an archive is flushed through a writable handle, as Windows requires', async () => {
+  await withFsyncRefusal('readonly', () => tickRoutines());
+  assert.ok((due() ?? 0) > Date.now());
+  assert.deepEqual(journal().map((d) => d.status), ['received']);
+  assert.ok(existsSync(out));
+  assert.deepEqual(partials(), []);
 });
