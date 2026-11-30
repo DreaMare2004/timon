@@ -98,7 +98,7 @@ test('tool results echoed as user events are not messages: a first turn with too
   const id = conversation();
   say(id, 'Peux-tu relire le README du projet et corriger les fautes ?');
   for (let i = 0; i < 6; i += 1) toolResult(id);
-  assert.equal(dbApi.countUserTurns(id), 7, 'the raw count the old rule read');
+  assert.equal(dbApi.countUserMessages(id), 1, 'seven user events, one message');
   assert.equal(missionInTitleWindow(id), true);
   assert.equal(await generateMissionTitle(id, { resolveLlm: LOCAL, oneShot: answering('Relecture du README') }), 'written');
   assert.equal(oneShotCalls.length, 1);
