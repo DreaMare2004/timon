@@ -1478,25 +1478,41 @@ export function registerRoutes(
    * where agents keep finding it. Explicit authentication: anonymous is a 401;
    * an agent or the daemon token, which has no list of its own, is a 403.
    */
-  const archiveRoute = (archive: boolean) => (req: Request, res: Response) => {
-    if (!requireAuth(req, res)) return;
+  // Each route below resolves its mission with `ownedMissionOr404` in its own
+  // handler, after the person checks: `owned-routes.test.ts` reads every
+  // mutation head for that call, and a shared factory would hide it.
+  const archiveCaller = (req: Request, res: Response): string | null => {
+    if (!requireAuth(req, res)) return null;
     const userId = archiveOwner(req);
     if (!userId) {
       res.status(403).json(apiError('archive_person_only', 'only a signed-in person archives missions: the archive is per account'));
-      return;
+      return null;
     }
     if (!ArchiveBodySchema.safeParse(req.body ?? {}).success) {
       res.status(400).json(apiError('archive_body_invalid', 'expected an empty body'));
-      return;
+      return null;
     }
+    return userId;
+  };
+  const archiveReply = (req: Request, res: Response, userId: string, missionId: string, archive: boolean): void => {
+    const archivedAt = dbApi.setMissionArchived(userId, missionId, archive);
+    auditRequest(req, archive ? 'mission.archive' : 'mission.unarchive', missionId);
+    res.json({ ok: true, id: missionId, archived: archive, archived_at: archivedAt });
+  };
+  app.post('/api/missions/:id/archive', (req, res) => {
+    const userId = archiveCaller(req, res);
+    if (!userId) return;
     const owned = ownedMissionOr404(req, res);
     if (!owned) return;
-    const archivedAt = dbApi.setMissionArchived(userId, owned.id, archive);
-    auditRequest(req, archive ? 'mission.archive' : 'mission.unarchive', owned.id);
-    res.json({ ok: true, id: owned.id, archived: archive, archived_at: archivedAt });
-  };
-  app.post('/api/missions/:id/archive', archiveRoute(true));
-  app.post('/api/missions/:id/unarchive', archiveRoute(false));
+    archiveReply(req, res, userId, owned.id, true);
+  });
+  app.post('/api/missions/:id/unarchive', (req, res) => {
+    const userId = archiveCaller(req, res);
+    if (!userId) return;
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    archiveReply(req, res, userId, owned.id, false);
+  });
 
   /**
    * Pins a mission for the person asking, and for them alone: it heads their
@@ -1505,25 +1521,38 @@ export function registerRoutes(
    * changes. Same authentication as the archive: anonymous is a 401; an agent
    * or the daemon token, which has no list of its own, is a 403.
    */
-  const pinRoute = (pin: boolean) => (req: Request, res: Response) => {
-    if (!requireAuth(req, res)) return;
+  const pinCaller = (req: Request, res: Response): string | null => {
+    if (!requireAuth(req, res)) return null;
     const userId = archiveOwner(req);
     if (!userId) {
       res.status(403).json(apiError('pin_person_only', 'only a signed-in person pins missions: the pin is per account'));
-      return;
+      return null;
     }
     if (!ArchiveBodySchema.safeParse(req.body ?? {}).success) {
       res.status(400).json(apiError('pin_body_invalid', 'expected an empty body'));
-      return;
+      return null;
     }
+    return userId;
+  };
+  const pinReply = (req: Request, res: Response, userId: string, missionId: string, pin: boolean): void => {
+    const pinnedAt = dbApi.setMissionPinned(userId, missionId, pin);
+    auditRequest(req, pin ? 'mission.pin' : 'mission.unpin', missionId);
+    res.json({ ok: true, id: missionId, pinned: pin, pinned_at: pinnedAt });
+  };
+  app.post('/api/missions/:id/pin', (req, res) => {
+    const userId = pinCaller(req, res);
+    if (!userId) return;
     const owned = ownedMissionOr404(req, res);
     if (!owned) return;
-    const pinnedAt = dbApi.setMissionPinned(userId, owned.id, pin);
-    auditRequest(req, pin ? 'mission.pin' : 'mission.unpin', owned.id);
-    res.json({ ok: true, id: owned.id, pinned: pin, pinned_at: pinnedAt });
-  };
-  app.post('/api/missions/:id/pin', pinRoute(true));
-  app.post('/api/missions/:id/unpin', pinRoute(false));
+    pinReply(req, res, userId, owned.id, true);
+  });
+  app.post('/api/missions/:id/unpin', (req, res) => {
+    const userId = pinCaller(req, res);
+    if (!userId) return;
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    pinReply(req, res, userId, owned.id, false);
+  });
 
   /**
    * Deletes a mission for good (TODO #252): its rows, by the table of
@@ -1596,9 +1625,7 @@ export function registerRoutes(
       res.status(400).json(apiError('invalid_body', 'expected { agent?, message?, backend?, model?, reasoning_effort?, title? } (strings)'));
       return;
     }
-    const owned = ownedMissionOr404(req, res);
-    if (!owned) return;
-    const source = dbApi.getMission(owned.id);
+    const source = scopedDb(viewerFromRequest(req)).getMission(req.params.id as string);
     if (!source) {
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
       return;
