@@ -106,7 +106,7 @@ test('the bridge answers only a tab of a site the bubble is on for', async () =>
   registerBubbleBridge(c);
   await enableSite('https://example.com', c);
   const good = { id: 'self', url: 'https://example.com/page', tab: { id: 3 } };
-  assert.deepEqual(await send(c, { type: 'bubble-config' }, good), { enabled: true, inputs: false });
+  assert.deepEqual(await send(c, { type: 'bubble-config' }, good), { enabled: true, inputs: false, appearance: { mode: 'timon' } });
   // Another site, another extension, no tab (an extension page), a page with the right host on another scheme.
   assert.deepEqual(await send(c, { type: 'bubble-config' }, { ...good, url: 'https://evil.example/' }), { enabled: false });
   assert.deepEqual(await send(c, { type: 'bubble-config' }, { ...good, id: 'other' }), { enabled: false });

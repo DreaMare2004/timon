@@ -15,7 +15,7 @@ if (!home) throw new Error('TIMON_HOME must point at a throwaway folder');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 writeFileSync(join(home, 'timon.config.json'), JSON.stringify({ version: 1 }));
 mkdirSync(join(home, 'agents', 'e2e-agent'), { recursive: true });
-writeFileSync(join(home, 'agents', 'e2e-agent', 'config.json'), JSON.stringify({ cwd: home }));
+writeFileSync(join(home, 'agents', 'e2e-agent', 'config.json'), JSON.stringify({ cwd: home, look: { shape: 'tri', color: '#7ed957', eyes: 'code', acc: 'coffee' }, avatar: 'mascot' })); // a mascot, so the bubble's heads are drawn
 // A project with a coder, so the panel's "annotate" view has somewhere to send (it only starts a conversation when asked to).
 mkdirSync(join(home, 'projects', 'e2e-site'), { recursive: true });
 mkdirSync(join(home, 'agents', 'e2e-coder'), { recursive: true });

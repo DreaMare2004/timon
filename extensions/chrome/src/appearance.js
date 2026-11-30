@@ -29,8 +29,8 @@ export function applyScheme(scheme, root = document.documentElement) {
   root.style.colorScheme = scheme;
 }
 
-export async function loadAppearance() {
-  return sanitizeAppearance((await chrome.storage.local.get(APPEARANCE_KEY).catch(() => ({})))[APPEARANCE_KEY]);
+export async function loadAppearance(c = chrome) {
+  return sanitizeAppearance((await c.storage.local.get(APPEARANCE_KEY).catch(() => ({})))[APPEARANCE_KEY]);
 }
 
 export async function saveAppearance(next) {

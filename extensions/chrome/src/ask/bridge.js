@@ -3,7 +3,8 @@
 import * as api from '../api.js';
 import { loadConnection } from '../config.js';
 import { buildPageContext } from '../page.js';
-import { questionFor, QUICK_ACTIONS } from './core.js';
+import { questionFor, defaultAgent, QUICK_ACTIONS } from './core.js';
+import { loadAppearance } from '../appearance.js';
 import { PENDING_KEY, loadBubbleSettings, loadBubbleSites, loadRecents, rememberAgent } from './store.js';
 import { bubbleOrigin } from './sites.js';
 
@@ -28,7 +29,8 @@ export function parseAsk(msg) {
   return { agent, action, free, text, url: typeof url === 'string' ? url : '', title: typeof title === 'string' ? title.slice(0, 512) : '' };
 }
 
-const flatten = (groups) => groups.flatMap((g) => g.agents ?? []).map((a) => ({ name: a.name, emoji: a.emoji ?? null }));
+// What the card needs to dress an agent's head (its mascot look, colour, emoji), never its picture: that sits behind the token.
+const flatten = (groups) => groups.flatMap((g) => g.agents ?? []).map((a) => ({ name: a.name, emoji: a.emoji ?? null, color: a.color ?? null, role: a.role ?? null, look: a.look ?? null, avatar: a.avatar ?? null }));
 const failure = (err) => ({ type: 'error', reason: err?.kind === 'unreachable' || err?.kind === 'unauthorized' ? err.kind : 'failed' });
 
 export function registerBubbleBridge(c = chrome) {
@@ -38,12 +40,14 @@ export function registerBubbleBridge(c = chrome) {
       const origin = await trustedOrigin(sender, c);
       // A site the bubble was turned off for stops its script at the next selection.
       if (!origin) return sendResponse({ enabled: false });
-      if (message.type === 'bubble-config') return sendResponse({ enabled: true, inputs: (await loadBubbleSettings(c)).inputs });
+      if (message.type === 'bubble-config') return sendResponse({ enabled: true, inputs: (await loadBubbleSettings(c)).inputs, appearance: await loadAppearance(c) });
       const conn = await loadConnection();
       if (!conn) return sendResponse({ ok: false, reason: 'unauthorized' });
       if (message.type === 'bubble-agents') {
         try {
-          return sendResponse({ ok: true, agents: flatten(await api.listAgents(conn)), recents: await loadRecents(c) });
+          const agents = flatten(await api.listAgents(conn));
+          const recents = await loadRecents(c);
+          return sendResponse({ ok: true, agents, recents, current: defaultAgent(agents, recents)?.name ?? null });
         } catch (err) {
           return sendResponse({ ok: false, reason: err?.kind === 'unreachable' ? 'unreachable' : 'unauthorized' });
         }
