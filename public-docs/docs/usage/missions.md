@@ -83,7 +83,19 @@ From the API, `GET /api/missions/find?q=<words or id>` returns the same rows (`l
 
 `archived` says what to do with the missions you archived: `hide` (the default) leaves them out, `only` returns them alone, `include` returns both, each mission carrying `archived: true` or `false`. It applies to a signed-in person only: an agent or the `timon` command line has no archive and always reads every mission.
 
+`pinned=1` adds, on the first page only, a `pinned_missions` array: the missions you pinned that the page does not carry because they are older, read with the same filters. Each mission of every array carries `pinned` and `pinned_at` (when you pinned it, in milliseconds, or `null`). Like the archive, pins belong to a signed-in person: for an agent or the command line, `pinned_missions` is empty.
+
 `task_id` keeps the missions of one Kanban task, for example `GET /api/missions?task_id=<task id>`, and combines with `agent`, `project`, `status`, `origin` and `before`. Like every filter, it only returns the missions your account can see.
+
+### Pinning a mission
+
+To keep a mission at the top of the chat's Missions list, right-click it and choose **Pin**. Pinned missions come first, the most recently pinned on top, then the others by latest activity; a small pin marks them. A pinned mission stays at the top however long ago it ran. **Unpin**, in the same menu, sends it back among the others.
+
+When the list is grouped by orchestrator, a group moves to the top when its head is pinned; a pinned mission inside a group stays in its group. The filters apply to pinned missions too: hiding automated missions or choosing a role hides the pinned ones that do not match.
+
+Pins are yours alone: another account that sees the mission does not see your pin. Archiving a pinned mission unpins it, and pinning a mission takes it out of your archive.
+
+Through the API, `POST /api/missions/<id>/pin` and `POST /api/missions/<id>/unpin`, with an empty JSON body, pin and unpin a mission for the signed-in account. An anonymous request is refused (401), and so is an agent's or the command line's (403), which have no pins.
 
 ### Archiving a mission
 
