@@ -15,6 +15,10 @@ test('manifest keeps permissions minimal and loopback-only', () => {
   assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
   // No declared content script: the selection bubble is registered per site, on the person's request (PERMISSIONS.md).
   assert.equal(manifest.content_scripts, undefined);
+  // The bubble's card loads the mascot code and the font: only those, to web pages. (use_dynamic_url would hide the
+  // address from a probing page, but Chrome then refuses the content script's dynamic import of the module.)
+  assert.deepEqual(manifest.web_accessible_resources.map((r) => r.resources), [['src/mascot/*.js', 'fonts/InterVariable.woff2']]);
+  for (const r of manifest.web_accessible_resources) for (const f of r.resources.filter((x) => !x.includes('*'))) assert.ok(existsSync(join(root, f)), f);
   // The broad origins ("Allow on all sites") are optional only: never granted at install, never among host_permissions.
   assert.ok(!manifest.host_permissions.some((h) => h.includes('*://') || h.startsWith('http://*') || h.startsWith('https://*')));
   for (const origin of ['https://*/*', 'http://*/*']) assert.ok(manifest.optional_host_permissions.includes(origin));

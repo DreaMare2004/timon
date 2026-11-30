@@ -73,5 +73,14 @@ var TimonBubbleLogic = (function () {
     return { left: Math.round(left), top: Math.round(top) };
   }
 
-  return { MIN_CHARS: MIN_CHARS, MAX_CHARS: MAX_CHARS, describe: describe, isSensitive: isSensitive, whereSelected: whereSelected, acceptText: acceptText, place: place, placeCard: placeCard };
+  /** The scheme the card wears: the person's choice in Timon's settings; "like Timon" takes Timon's, the system's while unknown. */
+  function resolveScheme(appearance, systemDark) {
+    var mode = appearance && appearance.mode;
+    var scheme = appearance && appearance.scheme;
+    if (mode === 'light' || mode === 'dark') return mode;
+    if (mode === 'system' || (scheme !== 'light' && scheme !== 'dark')) return systemDark ? 'dark' : 'light';
+    return scheme;
+  }
+
+  return { resolveScheme: resolveScheme, MIN_CHARS: MIN_CHARS, MAX_CHARS: MAX_CHARS, describe: describe, isSensitive: isSensitive, whereSelected: whereSelected, acceptText: acceptText, place: place, placeCard: placeCard };
 })();

@@ -49,6 +49,19 @@ export function pushRecent(list, name) {
   return [name, ...rest].slice(0, RECENT_MAX);
 }
 
+/**
+ * The agent a request starts with: the most recently used one that still exists, else the only agent there is, else
+ * none (the person picks). Shared by the bubble and the ask view, so both open on the same agent.
+ */
+export function defaultAgent(agents, recents) {
+  const list = Array.isArray(agents) ? agents : [];
+  for (const name of Array.isArray(recents) ? recents : []) {
+    const found = list.find((a) => a.name === name);
+    if (found) return found;
+  }
+  return list.length === 1 ? list[0] : null;
+}
+
 /** The agents to offer: the recent ones that still exist (in that order), then the others, narrowed by the search. */
 export function offerAgents(agents, recents, query = '') {
   const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

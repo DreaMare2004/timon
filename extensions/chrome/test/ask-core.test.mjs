@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { questionFor, pendingFromMenu, pageContextOf, pushRecent, offerAgents, cropPlan, QUICK_ACTIONS } from '../src/ask/core.js';
+import { questionFor, pendingFromMenu, pageContextOf, pushRecent, offerAgents, defaultAgent, cropPlan, QUICK_ACTIONS } from '../src/ask/core.js';
 
 const translate = (key) => `<${key}>`;
 
@@ -65,4 +65,13 @@ test('the crop follows the device pixel ratio, stays inside the picture and refu
   const big = cropPlan({ x: 0, y: 0, w: 1000, h: 500 }, view, { width: 6000, height: 3000 });
   assert.equal(Math.max(big.outW, big.outH), 2000);
   assert.equal(Math.round(big.outW / big.outH), 2);
+});
+
+test('the request opens on the agent spoken to last that still exists, else the only agent, else none', () => {
+  const agents = [{ name: 'Alice' }, { name: 'Bob' }, { name: 'Zed' }];
+  assert.equal(defaultAgent(agents, ['Zed', 'Bob']).name, 'Zed');
+  assert.equal(defaultAgent(agents, ['gone', 'Bob']).name, 'Bob', 'a deleted agent is skipped');
+  assert.equal(defaultAgent(agents, []), null, 'no history: the person picks, never the alphabetical first');
+  assert.equal(defaultAgent([{ name: 'Solo' }], []).name, 'Solo');
+  assert.equal(defaultAgent([], ['Bob']), null);
 });

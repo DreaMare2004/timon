@@ -70,3 +70,10 @@ test('the button sits under the selection and stays inside the window', () => {
   assert.ok(card.left + 340 <= 800);
   assert.ok(card.top + 300 <= 600);
 });
+
+test('the card wears the scheme the person chose, Timon\'s while "like Timon", the system\'s while nothing is known', async () => {
+  const { resolveScheme } = await import('../src/appearance.js');
+  for (const appearance of [{ mode: 'light' }, { mode: 'dark', scheme: 'light' }, { mode: 'timon', scheme: 'dark' }, { mode: 'timon', scheme: 'light' }, { mode: 'timon' }, { mode: 'system', scheme: 'dark' }, undefined]) {
+    for (const systemDark of [true, false]) assert.equal(logic.resolveScheme(appearance, systemDark), resolveScheme(appearance, systemDark), JSON.stringify(appearance));
+  }
+});

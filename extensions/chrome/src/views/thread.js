@@ -16,6 +16,7 @@ import { phaseState } from '../mascot/states.js';
 import { conversationLabel, openAgent, renderHome } from './home.js';
 import { createLendSection } from './lend.js';
 import { autoplay, consentCard, createMic, listenButton, onSpeechError, resetVoiceView, stopSpeaking } from './voice.js';
+import { rememberAgent } from '../ask/store.js';
 import { createSuggestions } from './suggest.js';
 import { createFillSection } from './fill.js';
 import { createCompareSection, tableExports } from './compare.js';
@@ -204,6 +205,7 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
     try {
       const sent = await api.sendMessage(state.conn, { agent: agent.name, text, conversation: conversationId });
       conversationId = sent.mission;
+      rememberAgent(agent.name).catch(() => {}); // the last agent spoken to opens the selection bubble
       remember(agent.name, conversationId);
       ctl.setMission(conversationId);
     } catch (err) {
@@ -281,6 +283,7 @@ export function renderThread(agent, agents, conversation, initialText = '', opts
       return note(err?.kind === 'unreachable' ? t('daemonUnreachable') : t('sendFailed'));
     }
     conversationId = sent.mission;
+    rememberAgent(agent.name).catch(() => {}); // the last agent spoken to opens the selection bubble
     remember(agent.name, conversationId);
     ctl.setMission(conversationId);
     if (sent.pageTruncated) note(t('pageTruncated'));

@@ -3,7 +3,7 @@
 import * as api from '../api.js';
 import { failureReasons } from '../api.js';
 import { domainOf } from '../page.js';
-import { QUICK_ACTIONS, questionFor, pageContextOf, offerAgents } from '../ask/core.js';
+import { QUICK_ACTIONS, questionFor, pageContextOf, offerAgents, defaultAgent } from '../ask/core.js';
 import { clearPending, loadRecents, rememberAgent } from '../ask/store.js';
 import { icon } from '../icons.js';
 import { t } from '../i18n.js';
@@ -47,7 +47,7 @@ function subject(pending) {
 
 export async function renderAsk(pending, agents) {
   const recents = await loadRecents();
-  let chosen = agents.find((a) => a.name === recents[0]) ?? (agents.length === 1 ? agents[0] : null);
+  let chosen = defaultAgent(agents, recents);
   const search = el('input', { type: 'search', placeholder: t('searchAgents'), 'aria-label': t('searchAgents'), autocomplete: 'off' });
   const picker = el('div', { class: 'section' });
   const free = el('textarea', { rows: '2', placeholder: t('askFreePlaceholder') });

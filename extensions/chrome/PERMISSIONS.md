@@ -70,7 +70,10 @@ bubble on for a site in Settings, Chrome asks them for that one site, and only t
 origin. Turning it off unregisters it and gives the permission back. It reads what the person selects, never a password
 or payment field (it checks the field before it reads anything, and refuses a selection that sweeps over one), and by
 default no text field at all. It holds no token: it asks the background script, which refuses any sender that is not a
-site the bubble is on for.
+site the bubble is on for. To wear the Timon look it loads the mascot drawing code and the Inter font of the extension
+(`web_accessible_resources`, for web pages only: those two paths, nothing else). The card lives in a closed shadow
+root; the font is registered under a name only the card uses. A page can learn that the extension is installed by
+asking for those files; it learns nothing else.
 
 ## `offscreen`
 Keeps the link to the local daemon alive while the panel is closed: it holds the control stream that tells the
