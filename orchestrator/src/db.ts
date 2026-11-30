@@ -4455,16 +4455,16 @@ const listMissionsByTaskStmt = db.prepare(
 const setMissionDocumentedAtStmt = db.prepare(
   `UPDATE missions SET documented_at = ? WHERE id = ?`,
 );
-const countUserTurnsStmt = db.prepare(
-  `SELECT COUNT(*) as n FROM events WHERE mission_id = ? AND type = 'user'`,
-);
 // A CLI echoes every tool result back as a `user` event: those are not
 // messages, and a JSON string never holds an unescaped `"type":"tool_result"`,
-// so the filter cannot drop a message that merely quotes the words.
+// so the filter cannot drop a message that merely quotes the words. The one
+// predicate serves both the count and the list, so they never disagree.
+const USER_MESSAGE_EVENTS = `mission_id = ? AND type = 'user' AND payload NOT LIKE '%"type":"tool_result"%'`;
+const countUserMessagesStmt = db.prepare(
+  `SELECT COUNT(*) as n FROM events WHERE ${USER_MESSAGE_EVENTS}`,
+);
 const listUserMessagePayloadsStmt = db.prepare(
-  `SELECT payload FROM events
-    WHERE mission_id = ? AND type = 'user' AND payload NOT LIKE '%"type":"tool_result"%'
-    ORDER BY id ASC LIMIT ?`,
+  `SELECT payload FROM events WHERE ${USER_MESSAGE_EVENTS} ORDER BY id ASC LIMIT ?`,
 );
 
 // `events`: the table grows without bound and
@@ -7968,8 +7968,9 @@ export const dbApi = {
   setMissionDocumentedAt(id: string, ts: number | null): void {
     setMissionDocumentedAtStmt.run(ts, id);
   },
-  countUserTurns(missionId: string): number {
-    return (countUserTurnsStmt.get(missionId) as { n: number }).n;
+  /** Messages sent into a mission (by the human, an agent or the daemon), tool results left out. */
+  countUserMessages(missionId: string): number {
+    return (countUserMessagesStmt.get(missionId) as { n: number }).n;
   },
   /** Raw payloads of a mission's first `user` events that are not tool results, oldest first. */
   listUserMessagePayloads(missionId: string, limit: number): string[] {
