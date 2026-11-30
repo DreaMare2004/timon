@@ -347,9 +347,11 @@ export function MissionRail({
               />
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <div className="flex items-center gap-1.5">
-                {!showAvatar && state === 'thinking' && <WorkingDot />}
-                <span className="truncate text-[12.5px] font-medium leading-snug">
+              {/* `items-start` + the dot's own top margin keep the working dot
+                  on the first line when the title wraps to a second one. */}
+              <div className="flex items-start gap-1.5">
+                {!showAvatar && state === 'thinking' && <span className="mt-[5px] inline-flex shrink-0"><WorkingDot /></span>}
+                <span className="line-clamp-2 min-w-0 break-words text-[12.5px] font-medium leading-snug" title={group?.context ? undefined : title}>
                   {title.slice(0, 120)}
                 </span>
               </div>
