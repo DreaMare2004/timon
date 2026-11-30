@@ -138,7 +138,7 @@ test('a pilot of another agent only takes a work return, as when the wake was sp
 
 test('a plugin mission and a wake already placed are left as they are; a second run changes nothing', () => {
   const caller = mission('timon.main');
-  const plugin = mission('growth-studio.main', { channel: 'plugin:growth-studio', owner: 'plugin:growth-studio' });
+  const plugin = mission('acme-studio.main', { channel: 'plugin:acme-studio', owner: 'plugin:acme-studio' });
   const placed = wake([closedReturn(mission('timon.main'))]);
   db.prepare(`UPDATE missions SET parent_mission_id = ? WHERE id = ?`).run(caller, placed);
   backfillWakeParents(db);

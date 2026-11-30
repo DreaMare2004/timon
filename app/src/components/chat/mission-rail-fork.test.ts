@@ -171,7 +171,7 @@ test('a forked row shows its link to the source', async () => {
     assert.equal(badge?.dataset.forkedFrom, 'm-src');
     assert.equal(badge?.getAttribute('title'), 'Forked from “Child one”');
     assert.equal(ui.rowOf('Hidden child')?.querySelector('[data-forked-from]')?.getAttribute('title'), 'Forked from another conversation');
-    assert.equal(ui.rowOf('Plain one')?.querySelector('[data-forked-from]'), null);
+    assert.ok(!ui.rowOf('Plain one')?.querySelector('[data-forked-from]'), 'a plain row has no fork badge');
   } finally {
     await ui.unmount();
   }

@@ -105,7 +105,7 @@ test('typing searches, a result reopens its mission, clearing gives the list bac
   const first = document.querySelector<HTMLElement>('[data-mission-search-row="51e1a754-0000-4000-8000-000000000001"]')!;
   assert.equal(first.querySelector('mark')?.textContent, 'mobile');
   assert.ok(first.textContent?.includes('acme.main'), 'the agent is shown');
-  assert.equal(first.querySelector('[data-mission-archived]'), null);
+  assert.ok(!first.querySelector('[data-mission-archived]'), 'a live mission carries no archive badge');
   const archived = document.querySelector<HTMLElement>('[data-mission-search-row="9a0b0c0d-0000-4000-8000-000000000002"]')!;
   assert.ok(archived.hasAttribute('data-mission-archived'), 'an archived mission carries its badge');
 
