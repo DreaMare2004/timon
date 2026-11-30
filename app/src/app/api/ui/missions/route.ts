@@ -16,6 +16,9 @@ export async function GET(req: Request): Promise<Response> {
   if (origin) qs.set('origin', origin);
   const ancestors = url.searchParams.get('ancestors');
   if (ancestors) qs.set('ancestors', ancestors);
+  // hide | only | include, the person's own archive (TODO #1228); validated by the daemon too.
+  const archived = url.searchParams.get('archived');
+  if (archived) qs.set('archived', archived);
   return proxyJson('GET', `/api/missions?${qs}`);
 }
 

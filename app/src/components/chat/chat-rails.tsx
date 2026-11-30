@@ -144,6 +144,8 @@ export type ChatRailValue = {
   /** The project's agents a New button offers (TODO #344); absent = one click. */
   newMission?: NewMissionOptions | null;
   onKill?: (id: string) => Promise<void>;
+  /** Reads the missions list again (after an archive or a restore, TODO #1228). */
+  onMissionsChanged?: () => void;
 };
 
 /**
@@ -207,6 +209,8 @@ function MissionsWidget() {
       onNew={chat.onNew}
       newMission={chat.newMission}
       onKill={chat.onKill}
+      archiveScope={{ project: chat.agent.project ?? null }}
+      onMissionsChanged={chat.onMissionsChanged}
     />
   );
 }
