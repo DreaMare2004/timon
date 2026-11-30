@@ -94,6 +94,10 @@
       "topFiveToday": "top 5 · today",
       "noEventsToday": "No events today",
       "eventUnit": "ev"
+    },
+    "wroteInto": {
+      "label": "Wrote into {project}",
+      "hint": "{count, plural, one {Wrote once into project {project}} other {Wrote # times into project {project}}}. Last: {path}"
     }
   }
 }

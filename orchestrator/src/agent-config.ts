@@ -14,6 +14,8 @@ import { join } from 'node:path';
 import { AGENTS_DIR, agentConfig, agentDir, agentSystemPrompt } from './paths.js';
 import { agentNameKey, isValidAgentName } from './agent-name.js';
 import type { BackendName } from './backends/types.js';
+import { baseBackendId } from './backends/instance-id.js';
+import { implicitBackendName } from './backends/index.js';
 import type { AgentRoleId } from './agent-roles.js';
 import type { AgentAvatarMode, AgentLook } from './agent-look.js';
 
@@ -49,12 +51,21 @@ export type AgentConfig = {
   /** Device id of the host (a machine of the fleet that shares its screen) this agent controls, or absent
    *  for the machine the agent runs on. Pointing an agent at another computer is a person's act. */
   computer_use_machine?: string | null;
+  /** Every application is allowed, the unlisted ones in `computer_use_mode`, minus `computer_use_excluded_apps`.
+   *  Absent = off. Only a person at the screen (a session or a paired device) turns it on: an agent's,
+   *  a mission's and the daemon's token cannot (`personOnlyComputerRefusal`). */
+  computer_use_all_apps?: boolean;
+  /** The applications never driven while `computer_use_all_apps` is on, an explicit entry included.
+   *  Absent or null = `DEFAULT_COMPUTER_USE_EXCLUDED_APPS` (null is how a save restores them, since an absent key keeps
+   *  the stored list). Removing an entry is a person's act, like turning the switch on. */
+  computer_use_excluded_apps?: string[] | null;
   /** DEFAULT LLM backend of the agent. 'claude' (default) = long-lived Claude
    *  CLI; 'codex' = one-shot OpenAI Codex CLI on the ChatGPT subscription.
    *  The agent is AGNOSTIC: this field is only a default, overridable per
    *  mission AND per task. Single resolution chain (symmetrical with model):
    *    backend = task.backend_override ?? roleSpec.backend ?? cfg.backend ?? 'claude'
-   *    model   = task.model_override   ?? roleSpec.model   ?? cfg.model   ?? default(backend)
+   *    model   = task.model_override   ?? roleSpec.model   ?? agentModelOn(cfg, backend) ?? default(backend)
+   *  where the agent's own `model` only counts on the agent's own backend.
    *  → an Opus mission and a GPT-5.5 mission can run on the SAME agent
    *  in parallel (through mission.backend_override / fork) without touching this config. */
   backend?: BackendName;
@@ -214,6 +225,38 @@ export type AgentConfig = {
  */
 const PROTECTED_CONFIG_KEYS = ['ephemeral', 'orchestrator', 'orchestrates', 'created_by', 'uid', 'extra_dirs'] as const;
 
+
+/**
+ * The agent's configured model, for a mission or a task running on `backend`.
+ *
+ * An agent's `model` belongs to the backend of its config: once an override
+ * moves the run elsewhere, sending it along would hand `opus` to Codex, whose
+ * CLI then refuses to start (TODO #1259). The arriving backend's default takes
+ * its place (null). The comparison is on the base backend, so an account
+ * instance (`claude@<id>`) of the agent's own backend keeps the model. An agent
+ * that names no backend runs on the default one, so its model is compared with
+ * that default; with no active provider there is nothing to compare, and the
+ * model is kept.
+ */
+export function agentModelOn(
+  cfg: Pick<AgentConfig, 'backend' | 'model'>,
+  backend: string | null | undefined,
+): string | null {
+  if (!cfg.model) return null;
+  if (!backend) return cfg.model;
+  const own = cfg.backend || implicitBackendName();
+  if (!own) return cfg.model;
+  return baseBackendId(backend) === baseBackendId(own) ? cfg.model : null;
+}
+
+/** A mission's model: its own override, else the agent's model when the
+ *  mission still runs on the agent's backend (`agentModelOn`). */
+export function missionModel(
+  cfg: Pick<AgentConfig, 'backend' | 'model'>,
+  mission: { backend_override?: string | null; model_override?: string | null },
+): string | null {
+  return mission.model_override || agentModelOn(cfg, mission.backend_override);
+}
 
 export function stripProtectedKeys(cfg: AgentConfig): AgentConfig {
   const out: AgentConfig = { ...cfg };
@@ -414,6 +457,74 @@ export function storedComputerUseApps(cfg: Pick<AgentConfig, 'computer_use_apps'
     if (out.length >= COMPUTER_USE_APPS_MAX) break;
   }
   return out;
+}
+
+export const COMPUTER_USE_EXCLUDED_APPS_MAX = 200;
+
+/**
+ * What "All applications" leaves out until a person edits the list: password managers, the usual
+ * terminals of the three systems (a shell runs anything), and Timon itself (an agent would reach its
+ * own permissions). Each application is named by every spelling the desktop may read for it: the
+ * macOS bundle id, the displayed name, the executable name or the X11 window class.
+ */
+export const DEFAULT_COMPUTER_USE_EXCLUDED_APPS: readonly string[] = Object.freeze([
+  // Password managers and key stores.
+  'KeePassXC', 'org.keepassxc.keepassxc', 'KeePass', 'KeeWeb',
+  '1Password', 'com.1password.1password', 'com.agilebits.onepassword7',
+  'Bitwarden', 'com.bitwarden.desktop',
+  'Dashlane', 'LastPass', 'Enpass', 'Proton Pass', 'ProtonPass', 'NordPass', 'RoboForm', 'Keeper Password Manager',
+  'Keychain Access', 'com.apple.keychainaccess', 'Passwords', 'com.apple.Passwords',
+  'Seahorse', 'org.gnome.seahorse.Application', 'kwalletmanager5', 'KWalletManager',
+  // Terminals.
+  'Terminal', 'com.apple.Terminal', 'iTerm2', 'com.googlecode.iterm2', 'Warp', 'dev.warp.Warp-Stable',
+  'Ghostty', 'com.mitchellh.ghostty', 'Alacritty', 'kitty', 'WezTerm', 'wezterm-gui', 'org.wezfurlong.wezterm',
+  'Hyper', 'Tabby',
+  'gnome-terminal', 'gnome-terminal-server', 'org.gnome.Terminal', 'kgx', 'org.gnome.Console', 'ptyxis', 'org.gnome.Ptyxis',
+  'konsole', 'xterm', 'uxterm', 'urxvt', 'rxvt', 'xfce4-terminal', 'tilix', 'terminator', 'mate-terminal', 'lxterminal',
+  'qterminal', 'foot', 'terminology', 'deepin-terminal', 'guake', 'yakuake', 'tilda', 'st',
+  'WindowsTerminal', 'Windows Terminal', 'wt', 'cmd', 'powershell', 'pwsh', 'Windows PowerShell', 'conhost', 'OpenConsole', 'mintty',
+  // Timon itself, packaged and run from the sources.
+  'Timon', 'com.timon.desktop', 'timon-desktop', 'timon-dev',
+]);
+
+/** The switch as stored, read defensively: only `true` turns it on. */
+export function storedComputerUseAllApps(cfg: Pick<AgentConfig, 'computer_use_all_apps'>): boolean {
+  return cfg.computer_use_all_apps === true;
+}
+
+/**
+ * The excluded applications as stored, read defensively: the defaults when the field is absent or
+ * not a list, the stored names otherwise (trimmed, non-empty, a repeated name once, case apart).
+ */
+export function storedComputerUseExcludedApps(cfg: Pick<AgentConfig, 'computer_use_excluded_apps'>): string[] {
+  const raw: unknown = cfg.computer_use_excluded_apps;
+  if (!Array.isArray(raw)) return [...DEFAULT_COMPUTER_USE_EXCLUDED_APPS];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue;
+    const app = entry.trim();
+    if (!app || seen.has(app.toLowerCase())) continue;
+    seen.add(app.toLowerCase());
+    out.push(app);
+    if (out.length >= COMPUTER_USE_EXCLUDED_APPS_MAX) break;
+  }
+  return out;
+}
+
+/** Why a `computer_use_all_apps` value is not acceptable, or null. */
+export function computerUseAllAppsRefusal(value: unknown): string | null {
+  return typeof value === 'boolean' ? null : 'computer_use_all_apps must be a boolean';
+}
+
+/** Why a `computer_use_excluded_apps` value is not acceptable, or null. `null` restores the default list. */
+export function computerUseExcludedAppsRefusal(value: unknown): string | null {
+  if (value === null) return null;
+  const shape = `computer_use_excluded_apps must be null (the default list) or an array of non-empty names of at most ${COMPUTER_USE_APP_MAX_LENGTH} characters`;
+  if (!Array.isArray(value)) return shape;
+  if (value.some((entry) => typeof entry !== 'string' || entry.trim() === '' || entry.length > COMPUTER_USE_APP_MAX_LENGTH)) return shape;
+  if (value.length > COMPUTER_USE_EXCLUDED_APPS_MAX) return `computer_use_excluded_apps holds at most ${COMPUTER_USE_EXCLUDED_APPS_MAX} applications`;
+  return null;
 }
 
 /** Why a `computer_use_apps` value is not acceptable, or null. */

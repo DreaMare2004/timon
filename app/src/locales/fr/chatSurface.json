@@ -54,6 +54,12 @@
       "empty": "Aucune mission active. Écrivez un message pour en créer une.",
       "newConversation": "Nouvelle conv.",
       "memory": "Mémoire"
+    },
+    "crossProject": {
+      "title": "{count, plural, one {Écrit dans un autre projet : {projects}} other {Écrit dans d'autres projets : {projects}}}",
+      "more": "{count, plural, one {et # autre} other {et # autres}}",
+      "refused": "Refusé : cette mission a voulu écrire dans un autre projet ({projects}). Une mission que personne ne suit n'écrit jamais hors de son projet.",
+      "unguarded": "Écrit dans un autre projet sans demander ({projects}) : cette mission tourne sans garde-fou."
     }
   }
 }

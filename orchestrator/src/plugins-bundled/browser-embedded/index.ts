@@ -1,15 +1,17 @@
 /**
  * Native Electron Chromium shared with remote clients through the daemon.
- * Docker/Traefik routes remain available for existing server deployments;
- * their reconciliation is registered only on hosts with both capabilities.
+ *
+ * The container engine this module used to drive (one Chromium container per
+ * project behind Traefik) is gone (GH #127). An install that used it may still
+ * hold its containers: they are removed once at boot, on a host where Docker
+ * answers.
  */
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
-import { registerRoutes } from './routes.js';
 import { registerReconcileRule } from '../../reconcile.js';
-import { closeIdleBrowserSessions, reconcileBrowserSessions } from '../../browser-sessions.js';
 import { registerNativeBrowserRoutes } from './native-routes.js';
 import { getHost } from '../../host/index.js';
+import { leftoverLegacyNetwork, removeLegacyBrowserContainers } from '../../legacy-browser-cleanup.js';
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -21,7 +23,6 @@ declare module '@deepseek-ai/cordis' {
 export const manifest: ModuleManifest = {
   name: '@timon/browser-embedded',
   tier: 'opt',
-  // Native sessions need no Docker/Traefik; legacy reconciliation is gated below.
   requires: [],
   inject: ['http', 'db'],
   // Browser access is included in every edition. Profile authorization still applies.
@@ -34,21 +35,20 @@ export function apply(ctx: Context): void {
   // Mounted at the root: the routes already carry their public prefix,
   // moving them would break the front proxy, the CLI and the agents.
   registerNativeBrowserRoutes(ctx.http.router());
-  registerRoutes(ctx.http.router());
   ctx.provide('@timon/browser-embedded', {});
 
-  if (!getHost().capabilities().includes('containers') || !getHost().capabilities().includes('traefik')) return;
+  if (!getHost().capabilities().includes('containers')) return;
 
   ctx.effect(() => registerReconcileRule({
-    name: 'browser-sessions',
-    invariant: 'The embedded browser table reflects the containers actually alive.',
-    cadence: 'both',
-    run: reconcileBrowserSessions,
-  }));
-  ctx.effect(() => registerReconcileRule({
-    name: 'browser-sessions-idle',
-    invariant: 'No embedded browser stays open longer than TIMON_BROWSER_IDLE_MINUTES without activity.',
-    cadence: 'interval',
-    run: closeIdleBrowserSessions,
+    name: 'legacy-browser-containers',
+    invariant: 'No container of the removed container browser engine is left on the host.',
+    cadence: 'boot',
+    run: () => {
+      removeLegacyBrowserContainers();
+      const network = leftoverLegacyNetwork();
+      if (network) {
+        console.log(`[browser] the old browser engine left the unused Docker network "${network}"; remove it with "docker network rm ${network}" unless your own Traefik stack uses it`);
+      }
+    },
   }));
 }

@@ -11,10 +11,18 @@ daemon (or Compose) already serves.
 
 ```sh
 npm install
+npm run install:electron   # the Electron binary: npm install no longer fetches it
 npm test            # pure modules: config reader, health probe, supervisor
 npx tsc --noEmit
 npm run build && npm start
 ```
+
+The smoke tests that start a real Electron are opt-in
+(`TIMON_ELECTRON_SMOKE=1 npm test -- src/<name>-smoke.test.ts`) and stop with
+the install command above when the binary is missing. They open windows: add
+`TIMON_ELECTRON_SMOKE_HEADLESS=1` to keep them off your screen (Linux: Electron
+then runs on Chromium's headless Ozone backend, without `DISPLAY` or
+`WAYLAND_DISPLAY`; a shell without a display gets that mode on its own).
 
 `TIMON_HOME` is honoured, so a development shell can point at a throwaway home:
 
@@ -67,10 +75,10 @@ anything. See [`docs/RELEASE-RC.md`](../docs/RELEASE-RC.md).
 
 ### Why `prepare:deps` exists
 
-The embedded daemon runs under `ELECTRON_RUN_AS_NODE`, i.e. Electron's Node
-(module ABI 130) — and so does the Next app it spawns — while
-`orchestrator/node_modules` and `app/node_modules` are built for the host's
-Node (ABI 127). Shipping those trees gives an installer whose daemon cannot
+The packaged daemon runs on the Node the package ships in `resources/node`
+(`scripts/node-runtime.json`: Node 24, module ABI 137) — and so does the Next
+app it spawns — while `orchestrator/node_modules` and `app/node_modules` are
+built for the host's Node (Node 22 on a maintainer's machine: ABI 127). Shipping those trees gives an installer whose daemon cannot
 load `better-sqlite3`: it crash-loops and the shell only says "the daemon keeps
 crashing". Three artefacts are concerned, and each fails in its own place:
 
@@ -142,6 +150,47 @@ run one on your behalf (anything needing `sudo`). Portable mode stays the
 answer for a machine where no supervisor can be installed — a Linux without
 systemd — and the screen says so rather than pretending the install worked.
 
+## The built-in browser on a server: `--browser-host` (Linux)
+
+On a Linux machine where only the daemon runs, nothing provides the built-in
+browser: the daemon reaches it through `<home>/browser-native/provider.json`,
+which only the desktop app wrote. `timon-desktop --browser-host` (from the
+sources: `electron dist/main.js --browser-host`) starts the engine, the capture
+of its tabs and that provider, and nothing else: no window, tray, update or
+consent screen, data restore or service install. It writes `provider.json` and
+removes it when it stops (SIGTERM, SIGINT). Code: `src/browser-host.ts` (the
+rules), `src/browser-host-shell.ts` (the run).
+
+- **No screen.** With neither `DISPLAY` nor `WAYLAND_DISPLAY`, it starts itself
+  again with `--ozone-platform=headless --ozone-override-screen-size=1920,1080`,
+  in the same process (`process.execve`, same PID for a service manager).
+  `app.commandLine.appendSwitch` cannot do it: Electron picks its Ozone
+  platform before the main script runs. On that platform a hidden window has no
+  display surface and `capturePage` rejects its tabs, so the engine shows its
+  host windows there (`headless` option of `NativeBrowserEngine`); the streams
+  work hidden.
+- **One provider per home.** The host takes the app's single-instance lock (in
+  `desktop-profile/`), since both would open the same browser profiles. The app
+  with a screen comes first: its refused lock request makes the host close its
+  provider and exit 75; the app, seeing `browser-native/browser-host.json`,
+  retries the lock until it holds it (`app-claim.json` keeps a host restarted at
+  once from taking it back). A host started while the app runs waits, trying
+  every 5 s, and serves once the app quits.
+- **Refused here.** The Chrome sign-in opens a real Chrome window: refused with
+  the code `browser_signin_needs_screen`. On macOS and Windows the flag is
+  refused (exit 78): the browser runs in the app there.
+- **Fonts.** A server image often has none, and pages then render with no text
+  at all on screenshots and in the panel (agents still read the DOM). The host
+  measures a word at start and says what to install (Debian/Ubuntu:
+  `fonts-liberation fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji`).
+
+| Exit code | Meaning |
+|---|---|
+| 0 | stopped on request |
+| 1 | could not start (the log says why) |
+| 75 | Timon desktop opened on this home and took the browser over: start again later |
+| 78 | not on this system: starting again changes nothing |
+
 ## First launch of an installed package
 
 With no `~/.timon/timon.config.json`, an installed package does NOT use the
@@ -194,14 +243,17 @@ Coordinates are in the pixels of the last screenshot; the shell converts them to
   An agent's refused action answers `computer_unavailable` with what to ask the user (allow Timon under Privacy & Security,
   install `xdotool`, the desktop app must be running).
 - Accessibility tree (first choice, pixels are the last resort): `a11y_tree { windowId?, maxDepth? 1..15 (15), maxNodes? 1..1500 (400), query? }`
-  answers `{ window: { id, title, app }, truncated, nodes: [{ id, parent, depth, role, name, value?, enabled, focused?, bounds?, actions }] }`,
+  answers `{ window: { id, title, app }, truncated, timedOut?, nodes: [{ id, parent, depth, role, name, value?, enabled, focused?, bounds?, actions }] }`,
   and `a11y_action { id, action, value? }` (`press`, `focus`, `set_value`, `select`, `expand`, `collapse`, `show_menu`, `scroll_into_view`)
   answers `{ ok: true }` without moving the mouse or the keyboard. Roles are lower-case and shared by the three systems (`button`, `textfield`,
   `textarea`, `checkbox`, `radio`, `combobox`, `list`, `listitem`, `menu`, `menuitem`, `menubar`, `tab`, `tablist`, `link`, `image`, `text`,
   `group`, `window`, `toolbar`, `table`, `row`, `cell`, `slider`, `scrollbar`, `other`). An element id is `<window id>#<index path>`: opaque, and
   stable while the interface does not change; a stale one answers `a11y_element_stale` (409), an action the element does not offer
   `a11y_action_unsupported` (422, the message lists the possible ones). `bounds` are in the pixels of the last screenshot (the click conversion).
-  `query` keeps the elements whose name, value or role contains it (case-insensitive) and their ancestors. Same allowed applications as the keyboard and
+  `query` keeps the elements whose name, value or role contains it (case-insensitive) and their ancestors. `timedOut: true` means the
+  backend stopped at its deadline and answered what it had read; a tree it could not read at all answers `a11y_tree_too_large` (504).
+  The Linux reader walks breadth first, skips the children that are not both SHOWING and VISIBLE, and with a query counts only the
+  matches and their ancestors against `maxNodes` (at most 10 000 elements visited, 10 s). Same allowed applications as the keyboard and
   the mouse (`computer_app_not_allowed`, judged on the window's application), and `computer_stopped` applies. `status.checks.a11y` is `ok` | `missing` |
   `unsupported`; it never makes `available` false.
   - Backends: `interface A11yBackend { probe(); tree(args); act(args) }` in `computer-use-a11y.ts`, one file per system
@@ -211,6 +263,21 @@ Coordinates are in the pixels of the last screenshot; the shell converts them to
     injected executor (no shell, arguments as JSON). Electron and Chromium applications: macOS sets `AXManualAccessibility` on the application element
     before reading, Linux needs accessibility enabled in the session, Windows UI Automation switches the tree on by itself.
   - The daemon never journals the `value` of a `set_value`, only its length.
+  - "All applications": an agent command may carry `allApps: true` with `excludedApps` (names, at most 200; required when on). Every application is
+    then allowed, the unlisted ones in the command's `mode`, a listed one in its own; an excluded one is refused with `computer_app_excluded` (403),
+    an explicit entry included. Only a person turns it on in the daemon; the desktop never assumes an empty exclusion list.
+  - Timon pages: an agent's mouse and keyboard (`click`, `double_click`, `move`, `drag`, `type`, `key`, `scroll`) and its `a11y_action` are
+    refused with `computer_timon_page` (403) when the window in front, or the window of the element, shows Timon, whatever its application
+    and the allowed list: a title starting with `Timon` (case matters), or carrying the `host:port` of this home's app or daemon (loopback
+    spellings included). Only a person approves a card or a permission, and an injected click carries their session cookie. Screenshots and
+    `a11y_tree` stay open. Decision in `computer-use-timon-page.ts`; the title is read with the application in front (AXTitle of the focused
+    window on macOS, `GetWindowText` on Windows, `xdotool getwindowname` on Linux). A click lands on whatever is under the pointer, so each
+    point a `click`, `double_click`, `move`, `scroll` or `drag` (both ends) aims at is also judged on the top-level window under it:
+    `WindowFromPoint` + `GetAncestor(GA_ROOT)` on Windows, walking down the Z order past a click-through (`WS_EX_TRANSPARENT`, the ghost
+    pointer sheet), cloaked or minimised window; the window server's on-screen list at layer 0 on macOS, titled by its AXTitle (the
+    sheet sits at the screen-saver level); the window manager's `_NET_CLIENT_LIST_STACKING` on Linux, topmost visible titled window whose
+    frame holds the point (no pointer move). A window that cannot be read there passes (no `xprop`, no window manager), as an unreadable
+    title in front does. On macOS an `a11y_action` is also judged on the AXTitle of its window.
 - Code: `desktop/src/computer-use-*.ts`. Scripts are fixed text fed with JSON; typed text never reaches a script or a shell.
 
 ## Uninstall

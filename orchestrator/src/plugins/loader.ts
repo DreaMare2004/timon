@@ -34,7 +34,7 @@
  * plugins through — a daemon rejecting everything because a verifier is not
  * written yet would be a regression, not security.
  */
-import { existsSync, readFileSync, realpathSync, statSync, watchFile, unwatchFile } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watchFile, unwatchFile } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import type { Context, Fiber } from '@deepseek-ai/cordis';
 import { z } from 'zod';
@@ -46,6 +46,7 @@ import { licenseState } from '../license/runtime.js';
 import { BundleRegistry } from './bundles.js';
 import { CoverRegistry } from './covers.js';
 import { dictationHostProblem, forbiddenInject, readManifest, type ManifestErrorCode, type PluginManifest } from './manifest.js';
+import { parseTeamDocument, type TeamDocument } from './team-document.js';
 import { createPluginContext, isolateForPlugin, type PluginContext, type PluginHost } from './context.js';
 import { registerPluginPublicPaths } from './public-paths.js';
 import { migratePluginDb, openPluginDb, pluginDbFile, pluginSqlFacade, readMigrations, resolveMigrationsDir } from './plugin-db.js';
@@ -219,7 +220,8 @@ export function discoverPlugins(root: string = PLUGINS_DIR, builtins: readonly R
     // pack never imports a host entry, including a stray index.js.
     const declared = json.main ? join(dir, json.main) : join(dir, 'index.js');
     const hostless = !hasHostHalf(dir, json, res.manifest);
-    const hostProblem = dictationHostProblem(res.manifest, !hostless) ?? dictationModelsProblem(dir, res.manifest);
+    const hostProblem = dictationHostProblem(res.manifest, !hostless) ?? dictationModelsProblem(dir, res.manifest)
+      ?? teamDocumentProblem(dir, res.manifest);
     if (hostProblem) {
       out.push({ pkg, dir, version, refusal: { code: 'manifest', message: `plugin \`${res.manifest.id}\`: ${hostProblem}` }, builtin });
       continue;
@@ -250,12 +252,19 @@ export function engineRefusal(
  * `discoverPlugins` applies, shared with the install paths that read a
  * package before it lands (`engines.node`, TODO #763).
  */
-export function hasHostHalf(dir: string, json: unknown, manifest: Pick<PluginManifest, 'backends' | 'client'>): boolean {
+export function hasHostHalf(dir: string, json: unknown, manifest: Pick<PluginManifest, 'backends' | 'client' | 'kind'>): boolean {
+  // A pure team pack is data only: admission refuses it `main` and `exports`.
+  if (isPureTeamPack(manifest)) return false;
   const raw = typeof json === 'object' && json !== null ? (json as { main?: unknown }).main : undefined;
   const main = typeof raw === 'string' ? raw : '';
   const declared = main ? join(dir, main) : join(dir, 'index.js');
   return !(manifest.backends !== undefined
     || (!main && !existsSync(declared) && manifest.client !== undefined));
+}
+
+/** A pack whose only kind is `team`: a document, no code of either half. */
+export function isPureTeamPack(manifest: Pick<PluginManifest, 'kind'>): boolean {
+  return manifest.kind.length === 1 && manifest.kind[0] === 'team';
 }
 
 /**
@@ -273,6 +282,64 @@ export function dictationModelsProblem(dir: string, manifest: Pick<PluginManifes
     if (real.startsWith(root + sep) && statSync(real).isFile()) return null;
   } catch { /* missing: same answer */ }
   return `\`dictation.models\` (\`${declared}\`) is not a file of the package.`;
+}
+
+/** A team document is a manifest of the agent import: text, capped as the import caps one. */
+export const TEAM_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * The `timon-agent-import` document of a team pack, read from the package
+ * (links resolved, so none leads out of it), checked by `team-document.ts`
+ * and held to the pack rules. The import validates it strictly at install. A problem names a field path, never a value.
+ * `text` is the file as read, what the agent import stages. `null` for a
+ * package that is not a team pack.
+ */
+export function readTeamDocument(
+  dir: string,
+  manifest: Pick<PluginManifest, 'team'>,
+): { document: TeamDocument; text: string; problem: null } | { document: null; problem: string } | null {
+  const declared = manifest.team?.manifest;
+  if (!declared) return null;
+  const refuse = (why: string) => ({ document: null, problem: `\`team.manifest\` (\`${declared}\`): ${why}` });
+  let text: string;
+  try {
+    // Each segment in its exact letter case: Windows and macOS disks would find `Team.json` for `team.json`, Linux would not.
+    let parent = dir;
+    // `.` segments are skipped: the schema admits `./team.json`.
+    for (const segment of declared.split('/').filter((s) => s !== '.')) {
+      if (!readdirSync(parent).includes(segment)) return refuse('not a file of the package.');
+      parent = join(parent, segment);
+    }
+    const root = realpathSync(dir);
+    const real = realpathSync(resolve(dir, declared));
+    const st = statSync(real);
+    if (!real.startsWith(root + sep) || !st.isFile()) return refuse('not a file of the package.');
+    if (st.size > TEAM_DOCUMENT_MAX_BYTES) return refuse(`larger than ${TEAM_DOCUMENT_MAX_BYTES / 1024 / 1024} MiB.`);
+    const bytes = readFileSync(real);
+    // `fatal`: a lenient decode would swap bad bytes for U+FFFD and admit a file that is not text.
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      return refuse('not valid UTF-8.');
+    }
+  } catch {
+    return refuse('not a file of the package.');
+  }
+  let document: TeamDocument;
+  try {
+    document = parseTeamDocument(text);
+  } catch (err) {
+    return refuse((err as Error).message);
+  }
+  // A pack is shared: a folder of its author's machine means nothing here, and says too much there.
+  const index = document.agents.findIndex((a) => a.hints?.cwd !== undefined);
+  if (index >= 0) return refuse(`agents.${index}.hints.cwd: a team pack carries no working folder; the folder comes from the project it is installed in.`);
+  return { document, text, problem: null };
+}
+
+/** Why the team document of a pack is refused; `null` when it is valid or there is none. */
+export function teamDocumentProblem(dir: string, manifest: Pick<PluginManifest, 'team'>): string | null {
+  return readTeamDocument(dir, manifest)?.problem ?? null;
 }
 
 /**
@@ -558,11 +625,12 @@ export class PluginLoader {
 
       // Admission check BEFORE importing the host half. Developer mode bypasses
       // only a missing SIGNATURE: a present but invalid signature is tampering
-      // and remains rejected.
+      // and remains rejected. A pure team pack needs no developer mode: it is
+      // data only, and every text it holds is shown before anything is written.
       const unsignedAllowed = admission.ok === false
         && admission.code === 'unsigned'
         && admission.message === 'SIGNATURE absent'
-        && (this.opts.allowUnsigned?.() ?? false);
+        && (isPureTeamPack(d.manifest) || (this.opts.allowUnsigned?.() ?? false));
       if (!trusted && !admission.ok && !unsignedAllowed) {
         await this.unmount(id);
         records.push({ ...base, state: 'skipped', reason: `skipped:${admission.code}`, error: untrusted + admission.message });

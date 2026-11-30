@@ -11,13 +11,28 @@
  *
  *   suites=full     every suite runs (the default, and the answer to any doubt)
  *   suites=guards   only the tests that read the changed paths run
+ *   suites=tested   a push to main whose tree a pull request run already
+ *                   tested: the Linux suites and the docs build stand down
  *
  * `guards` needs every changed file to be inert content on the closed list
  * below, a plain file on both sides of the change. One file off the list, a
  * deletion off the list, a symbolic link, a submodule, a change to this script
- * or to .github/, an empty diff, a git error, a push or a manual run: `full`.
+ * or to .github/, an empty diff, a git error or a manual run: `full`.
+ *
+ * `tested` (push only): the merge of a pull request replayed on main the very
+ * suites its pull request had just run on `refs/pull/N/merge`, the same tree
+ * when the base did not move, about half an hour of runners for nothing. Every
+ * pull request run leaves an artifact named after the tree it tested
+ * (`ci-tested-tree-<tree>`); a push that is a merge commit whose tree matches
+ * the artifact of a successful run on the head it merged is already tested.
+ * Anything else, a moved base, a commit that is no merge, a change to this
+ * script or to .github/, no token, an API error: `full`. macOS and Windows run
+ * on every push whatever this says: pull requests never test them.
  *
  *   node scripts/ci-changes.mjs --event <github.event_name> --base <rev> --head <rev>
+ *
+ * A push reads GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY and
+ * GITHUB_API_URL; without them it runs every suite.
  *
  * It reads the repository of the current directory, not the one it lives in:
  * ci.yml runs the copy the base holds (`git show <base>:scripts/ci-changes.mjs`)
@@ -134,7 +149,7 @@ export function parseArgs(argv) {
   return args;
 }
 
-/** The decision for a run; never throws, any doubt runs everything. */
+/** The decision for a pull request; never throws, any doubt runs everything. */
 export function decideRun(argv, cwd = ROOT) {
   try {
     const { event, base, head } = parseArgs(argv);
@@ -146,8 +161,109 @@ export function decideRun(argv, cwd = ROOT) {
   }
 }
 
+/** The workflow whose pull request runs prove a tree tested: this one's caller. */
+export const CI_WORKFLOW = 'ci.yml';
+
+/** The artifact a pull request run of ci.yml leaves: the tree it tested. */
+export function testedTreeArtifact(tree) {
+  return `ci-tested-tree-${tree}`;
+}
+
+/** A full object name, SHA-1 or SHA-256. */
+const OBJECT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+function git(args, cwd) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+}
+
+/**
+ * The pull request a push merged: `{ tree, merged }` when `head` is a merge of
+ * exactly two parents whose first is `base`, otherwise `{ reason }`. GitHub's
+ * "Create a merge commit", the only merge button of the repository, writes the
+ * base first and the pull request's head second.
+ */
+export function mergeOf(base, head, cwd = ROOT) {
+  const [commit, ...parents] = git(['rev-list', '--parents', '-n', '1', head], cwd).split(' ');
+  if (!commit || parents.length !== 2) return { reason: `${head} is not a merge of two commits` };
+  const first = git(['rev-parse', '--verify', `${base}^{commit}`], cwd);
+  if (parents[0] !== first) return { reason: `the first parent of ${head} is not ${base}` };
+  const tree = git(['rev-parse', '--verify', `${commit}^{tree}`], cwd);
+  if (!OBJECT.test(tree) || !OBJECT.test(parents[1])) return { reason: 'unexpected object names' };
+  return { tree, merged: parents[1] };
+}
+
+/**
+ * The decision for a push to main; never throws. `findTestedRun(merged, tree)`
+ * resolves to the pull request run that tested `tree` on the head `merged`, or
+ * to null.
+ */
+export async function decidePush({ base, head }, findTestedRun, cwd = ROOT) {
+  try {
+    if (!base || !head) return { suites: 'full', reason: 'push: --base and --head are required' };
+    if (!findTestedRun) return { suites: 'full', reason: 'push: no GitHub token or repository to look up the pull request run' };
+    const merge = mergeOf(base, head, cwd);
+    if (!merge.tree) return { suites: 'full', reason: `push: ${merge.reason}` };
+    const classifier = changedEntries(base, head, cwd).find((c) => isClassifier(c.path));
+    if (classifier) return { suites: 'full', reason: `push: the merge changes the classifier or a workflow: ${classifier.path}` };
+    const run = await findTestedRun(merge.merged, merge.tree);
+    if (!run) return { suites: 'full', reason: `push: no successful pull request run tested the tree ${merge.tree}` };
+    return { suites: 'tested', reason: `push: the pull request run ${run.html_url ?? run.id} tested this very tree, ${merge.tree}` };
+  } catch (err) {
+    return { suites: 'full', reason: `push: could not prove the tree tested: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/**
+ * The GitHub lookup of decidePush: a successful `pull_request` run of ci.yml
+ * on the merged head that left the artifact of the tree. Null without a token,
+ * a repository or an https API.
+ */
+export function githubTestedRun({ token, repository, apiUrl = 'https://api.github.com', fetchImpl = globalThis.fetch, timeoutMs = 20_000 } = {}) {
+  if (!token || !repository || !REPOSITORY.test(repository) || !/^https:\/\//.test(apiUrl)) return null;
+  const api = apiUrl.replace(/\/+$/, '');
+  const get = async (path) => {
+    const res = await fetchImpl(`${api}/repos/${repository}${path}`, {
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: `Bearer ${token}`,
+        'user-agent': 'timon-ci-changes',
+        'x-github-api-version': '2022-11-28',
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) throw new Error(`GitHub API answered ${res.status} for ${path.split('?')[0]}`);
+    return res.json();
+  };
+  return async (merged, tree) => {
+    if (!OBJECT.test(merged) || !OBJECT.test(tree)) return null;
+    const name = testedTreeArtifact(tree);
+    const { workflow_runs: runs = [] } = await get(`/actions/workflows/${CI_WORKFLOW}/runs?event=pull_request&status=success&head_sha=${merged}&per_page=20`);
+    for (const run of runs.slice(0, 20)) {
+      if (run.head_sha !== merged || run.event !== 'pull_request' || run.conclusion !== 'success' || !Number.isInteger(run.id)) continue;
+      const { artifacts = [] } = await get(`/actions/runs/${run.id}/artifacts?name=${encodeURIComponent(name)}&per_page=10`);
+      if (artifacts.some((artifact) => artifact.name === name)) return run;
+    }
+    return null;
+  };
+}
+
+/** The decision for any event, as the command prints it. */
+export async function decideEvent(argv, env = process.env, cwd = ROOT) {
+  let args;
+  try {
+    args = parseArgs(argv);
+  } catch (err) {
+    return { suites: 'full', reason: `could not read the arguments: ${err instanceof Error ? err.message : String(err)}` };
+  }
+  if (args.event !== 'push') return decideRun(argv, cwd);
+  const lookup = githubTestedRun({ token: env.GITHUB_TOKEN, repository: env.GITHUB_REPOSITORY, apiUrl: env.GITHUB_API_URL || undefined });
+  return decidePush(args, lookup, cwd);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { suites, reason } = decideRun(process.argv.slice(2), process.cwd());
+  const { suites, reason } = await decideEvent(process.argv.slice(2), process.env, process.cwd());
   console.error(`suites=${suites}: ${reason}`);
   const output = `suites=${suites}\nguards=${GUARD_TESTS.join(' ')}\n`;
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);

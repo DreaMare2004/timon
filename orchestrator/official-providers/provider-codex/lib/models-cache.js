@@ -24,6 +24,8 @@ import { join } from 'node:path';
 /** Level names end up as a CLI argument (`-c model_reasoning_effort=…`). */
 const LEVEL_NAME = /^[a-z][a-z0-9_-]{0,39}$/;
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** `null` is how the CLI writes a key it has no value for: the same as an absent key. */
+const isAbsent = (value) => value === undefined || value === null;
 /**
  * What the cache must look like to be read at all: the schema the core validated with a library the
  * plugin does not carry. Loose on purpose — keys it does not know are ignored — and strict on what
@@ -51,7 +53,19 @@ function parseCache(value) {
                 levels.push(level.effort);
             }
         }
-        models.push({ slug: model.slug, visibility: model.visibility, levels });
+        // What becomes a rank, a label or a window is typed: a value of another type means a schema
+        // this reader does not know, and guessing its meaning would show the wrong list.
+        if (!isAbsent(model.priority) && !(typeof model.priority === 'number' && Number.isFinite(model.priority)))
+            return null;
+        if (!isAbsent(model.display_name) && !(typeof model.display_name === 'string' && model.display_name.length <= 200))
+            return null;
+        if (!isAbsent(model.context_window) && !(typeof model.context_window === 'number' && Number.isFinite(model.context_window)))
+            return null;
+        const label = typeof model.display_name === 'string' && model.display_name.trim() !== '' ? model.display_name : undefined;
+        // Zero or a fraction is a placeholder, not a window: the profile's figure, or none, serves.
+        const contextWindow = Number.isInteger(model.context_window) && model.context_window > 0 ? model.context_window : undefined;
+        const priority = typeof model.priority === 'number' ? model.priority : undefined;
+        models.push({ slug: model.slug, visibility: model.visibility, levels, label, contextWindow, priority });
     }
     return models;
 }
@@ -68,39 +82,63 @@ let memo = null;
 function readCache() {
     const path = codexModelsCachePath();
     if (!path)
-        return { levels: null, slugs: null };
+        return NO_CACHE;
     let mtimeMs;
     let size;
     try {
         ({ mtimeMs, size } = statSync(path));
     }
     catch {
-        return { levels: null, slugs: null };
+        return NO_CACHE;
     }
-    if (memo && memo.path === path && memo.mtimeMs === mtimeMs && memo.size === size) {
-        return { levels: memo.levels, slugs: memo.slugs };
-    }
-    let levels = null;
-    let slugs = null;
+    if (memo && memo.path === path && memo.mtimeMs === mtimeMs && memo.size === size)
+        return memo.read;
+    let read = NO_CACHE;
     try {
         const parsed = parseCache(JSON.parse(readFileSync(path, 'utf8')));
         if (parsed) {
-            levels = new Map();
-            slugs = [];
+            const levels = new Map();
+            const slugs = [];
+            const listed = [];
             for (const model of parsed) {
-                if (model.visibility === 'list')
+                if (model.visibility === 'list') {
                     slugs.push(model.slug);
+                    listed.push(model);
+                }
                 const efforts = [...new Set(model.levels ?? [])];
                 if (efforts.length)
                     levels.set(model.slug, efforts);
             }
+            read = { levels, slugs, models: accountModels(listed) };
         }
     }
     catch {
         // Unreadable or not JSON: the frozen list serves, as with no cache at all.
     }
-    memo = { path, mtimeMs, size, levels, slugs };
-    return { levels, slugs };
+    memo = { path, mtimeMs, size, read };
+    return read;
+}
+const NO_CACHE = Object.freeze({ levels: null, slugs: null, models: null });
+/**
+ * The listed models as the C11 contract describes them, in the CLI's order (lowest `priority` first,
+ * then the unranked ones in file order). The default is the CLI's own pick: the lowest priority; with
+ * no priority at all, the core takes the first. A duplicated slug keeps its first entry.
+ */
+function accountModels(listed) {
+    const seen = new Set();
+    const unique = listed.filter((model) => !seen.has(model.slug) && seen.add(model.slug));
+    const ordered = unique
+        .map((model, index) => ({ model, index }))
+        .sort((a, b) => ((a.model.priority ?? Infinity) - (b.model.priority ?? Infinity)) || (a.index - b.index))
+        .map(({ model }) => model);
+    const defaultSlug = ordered.find((model) => model.priority !== undefined)?.slug;
+    return ordered.map((model) => Object.freeze({
+        slug: model.slug,
+        label: model.label ?? model.slug,
+        ...(model.priority !== undefined ? { rank: model.priority } : {}),
+        ...(model.contextWindow !== undefined ? { contextWindow: model.contextWindow } : {}),
+        ...(model.slug === defaultSlug ? { isDefault: true } : {}),
+    }));
 }
 /**
  * Levels per model slug, as the account's cache lists them. Null when there is
@@ -117,4 +155,13 @@ export function codexAccountLevels() {
  */
 export function codexAccountSlugs() {
     return readCache().slugs;
+}
+/**
+ * The models the account's cache lists with `visibility: 'list'`, as the core's catalogue takes them
+ * for the truth (C11 `models()`): order (`priority` → rank), name (`display_name` → label, the slug
+ * otherwise), context window (`context_window`, a positive integer only) and default (the lowest
+ * priority). Null when there is no usable cache; empty when it lists no visible model.
+ */
+export function codexAccountModels() {
+    return readCache().models;
 }

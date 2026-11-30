@@ -51,7 +51,7 @@ export type ProviderContextOptions = {
   }>>;
   /**
    * What `ctx.provider.osCredentials` holds, by `service` or `service|account`. A key that is not here reads as null.
-   * `ctx.provider.account.osCredential(profile, service).read()` reads the same keys, and `remove(expected)`
+   * `ctx.provider.account.osCredential(profile, service).read()` and `account.readOsCredential(profile, service)` read the same keys, and `remove(expected)`
    * deletes one while it still holds `expected`. `setOsCredential` changes them during a test.
    */
   readonly osCredentials?: Readonly<Record<string, string>>;
@@ -167,6 +167,13 @@ export function createProviderContext(options: ProviderContextOptions = {}): Tes
     return value;
   };
   const log = (level: LoggedLine['level']) => (...args: unknown[]): void => { logs.push({ level, message: text(args) }); };
+  /** The daemon's rule: a name followed by THIS account's suffix, never the host's own entry nor another account's. */
+  const assertAccountEntry = (configDir: string, service: string): void => {
+    const suffix = `-${createHash('sha256').update(configDir.normalize('NFC')).digest('hex').slice(0, 8)}`;
+    if (typeof service !== 'string' || !service.endsWith(suffix) || service.length === suffix.length) {
+      throw new Error(`plugin: \`${service}\` is not this account's entry (a declared service followed by the suffix of the account's folder)`);
+    }
+  };
 
   return {
     backends: {
@@ -273,11 +280,7 @@ export function createProviderContext(options: ProviderContextOptions = {}): Tes
           }
           const account = (profile as { account?: { id: string; configDir: string } }).account;
           if (!account) return undefined;
-          // The daemon's rule: a name followed by THIS account's suffix, never the host's own entry nor another account's.
-          const suffix = `-${createHash('sha256').update(account.configDir.normalize('NFC')).digest('hex').slice(0, 8)}`;
-          if (!service.endsWith(suffix) || service.length === suffix.length) {
-            throw new Error(`plugin: \`${service}\` is not this account's entry (a declared service followed by the suffix of the account's folder)`);
-          }
+          assertAccountEntry(account.configDir, service);
           if (typeof missionId !== 'string' || !missionId) {
             throw new Error('plugin: `osCredential(profile, service, missionId)` takes the id of the launch being built');
           }
@@ -301,6 +304,15 @@ export function createProviderContext(options: ProviderContextOptions = {}): Tes
               return 'removed';
             },
           };
+        },
+        async readOsCredential(profile, service) {
+          if (apiVersion < 20) {
+            throw new Error(`plugin: ctx.provider.account.readOsCredential needs apiVersion 20 or later (the manifest declares ${apiVersion})`);
+          }
+          const account = (profile as { account?: { configDir: string } }).account;
+          if (!account) return null;
+          assertAccountEntry(account.configDir, service);
+          return osStore.get(service) ?? null;
         },
       },
       media: {

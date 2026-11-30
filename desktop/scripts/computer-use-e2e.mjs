@@ -5,7 +5,9 @@
  * textarea, then acts as the AGENT over the private HTTP transport: screenshot, click, type, shortcut,
  * and reads what really landed in the textarea. It then reads the window as an accessibility tree, finds
  * a field and a button by name, writes the field and presses the button without touching the mouse,
- * and reads the real values back (TIMON_E2E_REQUIRE_A11Y=1 makes a missing tree a failure; without it
+ * and reads the real values back. The field's bounds are compared with its real place in the window,
+ * and a click at their centre must reach it. A window capture is checked too: its size, and a click and typed text
+ * through its own pixels (TIMON_E2E_REQUIRE_A11Y=1 makes a missing tree a failure; without it
  * the step is skipped with a note). It finishes by pressing the stop shortcut through the
  * service itself and checks that the next agent command is refused.
  *
@@ -13,7 +15,8 @@
  * On macOS without the Screen Recording / Accessibility grants it checks the clean refusal and passes
  * with "skipped: permissions".
  */
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
+import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, dirname } from 'node:path';
@@ -269,6 +272,31 @@ async function main() {
   other.destroy();
   win.focus();
   await sleep(300);
+
+  log('window capture: only the test window, coordinates in its pixels');
+  const winShot = await agent('screenshot', { windowId: mine.id, maxWidth: 1280 }, 'screenshot (window)');
+  if (winShot.window?.id !== mine.id) throw fail(`The window capture names ${JSON.stringify(winShot.window)}, expected ${mine.id}.`);
+  // The system draws the window with its frame, which Electron's bounds may or may not count: a loose ratio.
+  const outer = win.getBounds();
+  const windowRatio = (winShot.width / winShot.height) / (outer.width / outer.height);
+  if (Math.abs(windowRatio - 1) > 0.2 || winShot.width >= shot.width) throw fail(`Window capture ${winShot.width}x${winShot.height} does not look like the window ${outer.width}x${outer.height} (screen capture ${shot.width}x${shot.height}).`);
+  log(`  window capture ${winShot.width}x${winShot.height} for a window of ${outer.width}x${outer.height} points`);
+  await agent('move', { x: Math.round(winShot.width / 2), y: Math.round(winShot.height / 2) }, 'move (window pixels)');
+  const pointer = screen.getCursorScreenPoint();
+  if (Math.abs(pointer.x - (outer.x + outer.width / 2)) > 40 || Math.abs(pointer.y - (outer.y + outer.height / 2)) > 40) {
+    throw fail(`The centre of the window capture led the pointer to ${pointer.x},${pointer.y}, not near the window centre (${JSON.stringify(outer)}).`);
+  }
+  const inWindow = {
+    x: Math.round((content.x + box.x - outer.x) * winShot.width / outer.width),
+    y: Math.round((content.y + box.y - outer.y) * winShot.height / outer.height),
+  };
+  await js('document.getElementById("t").value = ""');
+  await agent('click', inWindow, 'click (window pixels)');
+  await agent('type', { text: 'window' }, 'type');
+  await expectValue('window', 'a click in the window capture reached the textarea');
+  // Back to a capture of the whole screen and the text the rest of the test expects.
+  await agent('screenshot', { maxWidth: 256 }, 'screenshot (screen again)');
+  await js(`document.getElementById("t").value = ${JSON.stringify(TYPED)}`);
   }
 
   log('accessibility: find by name, set_value, press, no mouse');
@@ -285,6 +313,13 @@ async function main() {
     log(`  skipped: a11y (${a11yCheck})`);
   } else {
     const nameField = () => js('document.querySelector("input[aria-label=Nom]").value');
+    // What the system really exposes, unfiltered, to tell a shallow tree from an unexposed page or a
+    // field exposed without its actions.
+    const dumpWhole = async () => {
+      const whole = await send('a11y_tree', { ...windowArgs, maxDepth: 15, maxNodes: 200 }, 'agent', 'a11y_tree (whole)');
+      const outline = (whole.body.result?.nodes ?? []).map((n) => `${'  '.repeat(n.depth)}${n.role} "${n.name ?? ''}" ${n.id} [${(n.actions ?? []).join(',')}]`).join('\n');
+      log(`  whole tree (${whole.body.result?.nodes?.length ?? 0} nodes, truncated=${whole.body.result?.truncated}):\n${outline}`);
+    };
     const findNode = async (query, accept) => {
       let tree = null;
       const until = Date.now() + 8000;
@@ -296,22 +331,76 @@ async function main() {
         if (found) return { tree, found };
         await sleep(400);
       }
-      // What the system really exposes, unfiltered, to tell a shallow tree from an unexposed page.
-      const whole = await send('a11y_tree', { ...windowArgs, maxDepth: 15, maxNodes: 200 }, 'agent', 'a11y_tree (whole)');
-      const outline = (whole.body.result?.nodes ?? []).map((n) => `${'  '.repeat(n.depth)}${n.role} "${n.name ?? ''}"`).join('\n');
-      log(`  whole tree (${whole.body.result?.nodes?.length ?? 0} nodes, truncated=${whole.body.result?.truncated}):\n${outline}`);
+      await dumpWhole();
       throw fail(`No element matching "${query}" in the accessibility tree: ${JSON.stringify(tree?.nodes.map((n) => [n.role, n.name]))}`);
+    };
+    // Windows only, on a failure: what UI Automation and MSAA expose, live and cached, and whether
+    // each API can write the field and press the button (computer-use-a11y-win32-diag.ps1).
+    const windowsDiagnostic = async (hwnd) => {
+      if (process.platform !== 'win32') return;
+      const script = join(root, 'scripts', 'computer-use-a11y-win32-diag.ps1');
+      const run = (stage) => new Promise((resolve) => {
+        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Hwnd', hwnd, '-Stage', stage],
+          { timeout: 90_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+          (error, stdout, stderr) => resolve(`${stdout}${stderr ? `\n[stderr] ${stderr}` : ''}${error ? `\n[exit] ${error.message.split('\n')[0]}` : ''}`));
+      });
+      const page = async () => `field=${JSON.stringify(await nameField())} out=${JSON.stringify(await js('document.getElementById("out").textContent'))}`;
+      const reset = () => js('document.querySelector("input[aria-label=Nom]").value = ""; document.getElementById("out").textContent = ""');
+      log(await run('tree'));
+      for (const stage of ['uia-act', 'msaa-act']) {
+        log(await run(stage));
+        await sleep(600);
+        log(`  diag ${stage} -> page ${await page()}`);
+        await reset();
+      }
     };
     const { tree: nameTree, found: field } = await findNode('Nom', (n) => n.name === 'Nom' && ['textfield', 'textarea', 'combobox'].includes(n.role));
     const windowId = nameTree.window.id;
     if ((mine && windowId !== mine.id) || !nameTree.nodes.every((n) => typeof n.id === 'string' && n.id.startsWith(`${windowId}#`))) throw fail('Element ids must be prefixed by the window id.');
+    if (!field.actions.includes('set_value')) { await dumpWhole(); await windowsDiagnostic(windowId); }
     if (!field.actions.includes('set_value')) throw fail(`The field does not offer set_value: ${JSON.stringify(field)}`);
     const { found: button } = await findNode('Valider', (n) => n.role === 'button' && n.name === 'Valider');
+    if (!button.actions.includes('press')) { await dumpWhole(); await windowsDiagnostic(windowId); }
     if (!button.actions.includes('press')) throw fail(`The button does not offer press: ${JSON.stringify(button)}`);
     log(`  ✓ found field ${field.id} and button ${button.id}`);
     const started = performance.now();
     await agent('a11y_tree', { ...windowArgs, maxNodes: 400 }, 'a11y_tree (400 nodes)');
     log(`  full tree read in ${Math.round(performance.now() - started)} ms (target: under 1500)`);
+
+    // The bounds an agent reads must lead to the element: it clicks their centre. Under Windows UIA
+    // once reported the field as 62x10 at (42,119), outside the window, and nothing checked it.
+    // They are given in the frame of the last capture, so a full screen capture comes first.
+    const boundsShot = await agent('screenshot', { maxWidth: 1280 }, 'screenshot (bounds frame)');
+    const { found: placed } = await findNode('Nom', (n) => n.id === field.id);
+    const rect = await js('(() => { const r = document.querySelector("input[aria-label=Nom]").getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; })()');
+    const where = win.getContentBounds();
+    const fx = boundsShot.width / status.display.width;
+    const fy = boundsShot.height / status.display.height;
+    const real = {
+      x: Math.round((where.x - (status.display.originX ?? 0) + rect.x) * fx), y: Math.round((where.y - (status.display.originY ?? 0) + rect.y) * fy),
+      width: Math.round(rect.width * fx), height: Math.round(rect.height * fy),
+    };
+    const reported = placed.bounds;
+    if (!reported) { await dumpWhole(); throw fail(`The field has no bounds in the tree: ${JSON.stringify(placed)} (real position ${JSON.stringify(real)} in the ${boundsShot.width}x${boundsShot.height} capture).`); }
+    const overlapX = Math.max(0, Math.min(real.x + real.width, reported.x + reported.width) - Math.max(real.x, reported.x));
+    const overlapY = Math.max(0, Math.min(real.y + real.height, reported.y + reported.height) - Math.max(real.y, reported.y));
+    const shared = overlapX * overlapY;
+    const iou = shared / (real.width * real.height + reported.width * reported.height - shared);
+    const centre = { x: Math.round(reported.x + reported.width / 2), y: Math.round(reported.y + reported.height / 2) };
+    const centreInside = centre.x >= real.x && centre.x <= real.x + real.width && centre.y >= real.y && centre.y <= real.y + real.height;
+    const boundsLine = `reported ${JSON.stringify(reported)}, real ${JSON.stringify(real)} in the ${boundsShot.width}x${boundsShot.height} capture, overlap ${iou.toFixed(2)}`;
+    // Loose on purpose: a toolkit may count the border or round to device pixels, never miss the field.
+    if (!centreInside || iou < 0.5) throw fail(`The field's bounds do not match its place in the window: ${boundsLine}.`);
+    log(`  ✓ field bounds match the window: ${boundsLine}`);
+    // The consequence an agent lives with: a click at the centre of the bounds reaches the field.
+    await agent('click', centre, 'click (field bounds centre)');
+    await agent('type', { text: 'b' }, 'type');
+    const typedUntil = Date.now() + 5000;
+    while ((await nameField()) !== 'b' && Date.now() < typedUntil) await sleep(100);
+    if ((await nameField()) !== 'b') throw fail(`A click at the centre of the field's bounds (${centre.x},${centre.y}) did not reach it: the field holds ${JSON.stringify(await nameField())}.`);
+    await expectValue(TYPED, 'the click on the field left the textarea alone');
+    await js('document.querySelector("input[aria-label=Nom]").value = ""');
+    log('  ✓ a click at the centre of the bounds reached the field');
 
     const pointer = () => agent('cursor_position', {}, 'cursor_position');
     const before = await pointer();
@@ -329,12 +418,19 @@ async function main() {
     await agent('a11y_action', { id: field.id, action: 'set_value', value: 'timon' }, 'a11y_action set_value');
     const until = Date.now() + 5000;
     while ((await nameField()) !== 'timon' && Date.now() < until) await sleep(100);
-    if ((await nameField()) !== 'timon') throw fail(`set_value: the field holds ${JSON.stringify(await nameField())}, expected "timon".`);
+    const written = await nameField();
+    if (written !== 'timon') {
+      await windowsDiagnostic(windowId);
+      throw fail(`set_value: the field holds ${JSON.stringify(written)}, expected "timon".`);
+    }
     log('  ✓ set_value wrote "timon" into the field');
     await agent('a11y_action', { id: button.id, action: 'press' }, 'a11y_action press');
     const pressed = Date.now() + 5000;
     while ((await js('document.getElementById("out").textContent')) !== 'clicked' && Date.now() < pressed) await sleep(100);
-    if ((await js('document.getElementById("out").textContent')) !== 'clicked') throw fail('press: the button did not write "clicked".');
+    if ((await js('document.getElementById("out").textContent')) !== 'clicked') {
+      await windowsDiagnostic(windowId);
+      throw fail('press: the button did not write "clicked".');
+    }
     log('  ✓ press clicked the button');
     const after = await pointer();
     if (before.x !== after.x || before.y !== after.y) throw fail(`The accessibility actions moved the mouse: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);

@@ -37,6 +37,12 @@ test('the mission the user pilots still opens the planner', () => {
   assert.equal(seriesPlanRefusal(ask('pilot')), null);
 });
 
+test('a wake nested under the series pilot is not a delegated mission', () => {
+  dbApi.createMission('wake', 'acme.main', 'digest', { channel: 'wake', meta: { parent_agent: 'acme.main' } });
+  dbApi.setMissionLineage('wake', { parentMissionId: 'parent' });
+  assert.equal(seriesPlanRefusal(ask('wake')), null);
+});
+
 test('a plain ask_user in a delegated mission is not affected', () => {
   const questions = { questions: [{ question: 'Which?', header: 'h', options: [{ label: 'a' }, { label: 'b' }] }] };
   assert.equal(seriesPlanRefusal({ ...ask('child'), input: questions }), null);
@@ -196,7 +202,7 @@ test('the branch field: proposal, typed name, refusal and lock', async () => {
 
   const branchOf = (d: { behavior: string; updatedInput?: unknown }) =>
     (d.updatedInput as { integration?: { branch: string } } | undefined)?.integration?.branch;
-  type Landing = { project: string; prefix: string; branch: string; base_ref: string; locked: boolean; refusal?: string };
+  type Landing = { project: string; prefix: string; branch: string; base_ref: string; continues: boolean; refusal?: string };
   let opened = 0;
   const open = (mission: string, branch?: string) => {
     if (!dbApi.getMission(mission)) dbApi.createMission(mission, 'branch-pr.main', 'job');
@@ -215,7 +221,7 @@ test('the branch field: proposal, typed name, refusal and lock', async () => {
   const proposed = open('branch-1', 'planner-branch');
   assert.deepEqual(proposed.landing, {
     project: 'branch-pr', mode: 'pr', prefix: 'feat/', branch: 'feat/planner-branch', kind: 'new', finish: 'merge',
-    target: 'main', base_ref: 'origin/main', locked: false, branches: [],
+    target: 'main', base_ref: 'origin/main', continues: false, branches: [],
   });
   const kept = await proposed.answer({});
   assert.equal(kept.behavior, 'allow');
@@ -234,18 +240,35 @@ test('the branch field: proposal, typed name, refusal and lock', async () => {
   assert.equal(denied.behavior, 'deny');
   assert.match(denied.behavior === 'deny' ? denied.message : '', /reserved for Timon/);
 
-  // Once the series holds its integration branch, the field is locked on it:
-  // no `-2` for the job's own branch, and another name is refused.
-  dbApi.recordIntegration({ repo, branch: 'feat/locked-job', remote: 'origin', target: 'main', mode: 'pr', project: 'branch-pr', seriesId: 'branch-4' });
-  const locked = open('branch-4', 'something-else');
-  assert.equal(locked.landing!.branch, 'feat/locked-job');
-  assert.equal(locked.landing!.locked, true);
-  const renamed = await locked.answer({ branch: 'other' });
-  assert.equal(renamed.behavior, 'deny');
-  const again = open('branch-4');
-  const same = await again.answer({ branch: 'feat/locked-job' });
+  // While the series' job is under way, a plan opened again offers its branch
+  // (no `-2` for the job's own branch), and any other name starts a new job.
+  dbApi.recordIntegration({ repo, branch: 'feat/running-job', remote: 'origin', target: 'main', mode: 'pr', project: 'branch-pr', seriesId: 'branch-4' });
+  dbApi.createMission('branch-4', 'branch-pr.main', 'job');
+  dbApi.createTask('branch-4-task', 'Front', 'branch-pr.main', { type: 'code', project: 'branch-pr', seriesId: 'branch-4', creatorMissionId: 'branch-4', baseBranch: 'feat/running-job' });
+  const running = open('branch-4');
+  assert.equal(running.landing!.branch, 'feat/running-job');
+  assert.equal(running.landing!.continues, true);
+  const renamed = await running.answer({ branch: { kind: 'new', name: 'other' } });
+  assert.equal(renamed.behavior, 'allow');
+  assert.equal(branchOf(renamed), 'feat/other');
+  const same = await open('branch-4').answer({ branch: { kind: 'existing', name: 'feat/running-job' } });
   assert.equal(same.behavior, 'allow');
-  assert.equal(branchOf(same), 'feat/locked-job');
+  assert.equal(branchOf(same), 'feat/running-job');
+  // The agent names another branch: the plan is for another job.
+  const next = open('branch-4', 'release-automation');
+  assert.equal(next.landing!.branch, 'feat/release-automation');
+  assert.equal(next.landing!.continues, false);
+  await next.answer({});
+
+  // Once every task of that job is done, the next plan of the same pilot
+  // mission is a new job: the field offers a new name, never the old branch.
+  dbApi.updateTaskStatus('branch-4-task', 'DONE');
+  const after = open('branch-4');
+  assert.equal(after.landing!.continues, false);
+  assert.equal(after.landing!.branch, 'feat/branch-field');
+  const fresh = await after.answer({ branch: { kind: 'new', name: 'release-automation' } });
+  assert.equal(fresh.behavior, 'allow');
+  assert.equal(branchOf(fresh), 'feat/release-automation');
 });
 
 test('a project without the setting gets no branch field', async () => {

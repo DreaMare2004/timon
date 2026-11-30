@@ -169,3 +169,30 @@ test('the handover page speaks the language and wears the mode chosen during the
   assert.match(html, /Timon redémarre…/); // french-ok: the French locale under test
   assert.match(html, /color-scheme:dark/);
 });
+
+test('the loaded interface is reported once its page finished loading, never for a waiting page', async () => {
+  const reported: string[] = [];
+  const target: ViewTarget = { isDestroyed: () => false, loadURL: async () => undefined };
+  const view = new StartupView(target, UI, {
+    locale: () => 'en', scheme: () => 'dark', probe: async () => true,
+    sleep: async () => undefined, now: () => 0, onGiveUp: () => undefined,
+    onLoaded: (url) => { reported.push(url); },
+  });
+  view.start();
+  await view.begin();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(reported, [UI]);
+});
+
+test('an interface load that fails is not reported as loaded', async () => {
+  const reported: string[] = [];
+  const target: ViewTarget = { isDestroyed: () => false, loadURL: async (u) => { if (u === UI) throw new Error('ERR_CONNECTION_REFUSED'); } };
+  const view = new StartupView(target, UI, {
+    locale: () => 'en', scheme: () => 'dark', probe: async () => true,
+    sleep: async () => undefined, now: () => 0, onGiveUp: () => undefined,
+    onLoaded: (url) => { reported.push(url); },
+  });
+  await view.begin();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(reported, []);
+});

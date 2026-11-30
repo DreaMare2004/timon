@@ -71,6 +71,23 @@ test('usageVerdict: a full window whose reset has passed is open; no window says
   assert.equal(usageVerdict({ windows: { five_hour: null }, extra: null }, now), null);
 });
 
+test('usageVerdict: a full window says nothing while billed overage is available', () => {
+  const now = Date.parse('2026-10-18T15:30:00Z');
+  const windows = { five_hour: { utilization: 100, resets_at: '2026-10-18T15:40:00Z' } };
+  const extra = { is_enabled: true, utilization: 20, used_credits: 400, monthly_limit: 2000 };
+  assert.equal(usageVerdict({ windows, extra }, now), null);
+  // No monthly cap reported: still available.
+  assert.equal(usageVerdict({ windows, extra: { ...extra, utilization: 0, monthly_limit: 0 } }, now), null);
+  // Switched off, or itself at its cap: the window decides again.
+  const dry = { state: 'dry', resetsAt: Date.parse('2026-10-18T15:40:00Z'), window: 'five_hour' };
+  assert.deepEqual(usageVerdict({ windows, extra: { ...extra, is_enabled: false } }, now), dry);
+  assert.deepEqual(usageVerdict({ windows, extra: { ...extra, utilization: 100, used_credits: 2000 } }, now), dry);
+  // An open window stays open whatever the overage says.
+  assert.deepEqual(usageVerdict({
+    windows: { five_hour: { utilization: 40, resets_at: '2026-10-18T15:40:00Z' } }, extra,
+  }, now), { state: 'open' });
+});
+
 test('no exclusion recorded: nothing is asked', async () => {
   dbApi.clearBackendCooldown('codex');
   const probe = countingProbe({ state: 'open' });

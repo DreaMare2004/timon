@@ -32,6 +32,7 @@
     "already_dismissed": "Niet gevonden, of al gesloten.",
     "mcp_not_found": "MCP-server niet gevonden.",
     "plugin_unknown": "Onbekende plug-in.",
+    "team_document_invalid": "Het document van dit teampakket is niet leesbaar.",
     "backend_unknown": "Onbekende backend.",
     "backend_file_write_failed": "Het backendbestand kon niet worden geschreven.",
     "account_unknown": "Onbekend account.",

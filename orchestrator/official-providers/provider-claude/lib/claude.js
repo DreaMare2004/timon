@@ -38,6 +38,44 @@ export function extraDirArgs(extraDirs, platform = process.platform) {
     return { args, denied };
 }
 
+/** The calls claude's `PreToolUse` hook checks: every tool that writes a file, and the shell. */
+export const WRITE_GUARD_MATCHER = 'Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell';
+/** A person may take their time on the card the hook waits for; past this claude would run the call. */
+export const WRITE_GUARD_TIMEOUT_S = 86_400;
+/** What the forms server's environment carries besides the runtime's own variables. */
+const FORMS_IDENTITY_ENV = new Set(['TIMON_ORCH_URL', 'TIMON_MISSION_ID', 'TIMON_AGENT', 'TIMON_API_TOKEN', 'TIMON_ASK_FORMS_ONLY']);
+
+function hookWord(word, platform) {
+    // Both Windows shells read a double-quoted path; forward slashes spare the backslashes.
+    if (platform === 'win32')
+        return `"${word.replace(/\\/g, '/')}"`;
+    return `'${word.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * The settings that install the write guard (`bin/write-guard-hook.mjs`, TODO #1239): a
+ * `PreToolUse` hook run before every write tool and shell command, in every permission mode,
+ * that asks the daemon whether the call writes into another project's folder (the daemon lets it
+ * through with a line in the thread when the mission runs in `bypassPermissions`). It runs on the
+ * Node the forms server runs on, from the script next to the forms server's. `null` when there is
+ * no forms server (a launch without Timon's MCP) or when the runtime needs a variable a Windows
+ * shell line cannot set (Electron's binary as Node): the hook would start the app, not the script.
+ */
+export function writeGuardSettings(servers, platform = process.platform) {
+    const forms = (servers ?? []).find((s) => s.role === 'forms' && s.type === 'stdio');
+    const script = forms?.args?.[0];
+    if (!forms || typeof forms.command !== 'string' || typeof script !== 'string')
+        return null;
+    const runtimeEnv = Object.entries(forms.env ?? {}).filter(([key]) => !FORMS_IDENTITY_ENV.has(key));
+    if (runtimeEnv.length > 0 && platform === 'win32')
+        return null;
+    const cut = Math.max(script.lastIndexOf('/'), platform === 'win32' ? script.lastIndexOf('\\') : -1);
+    const hookScript = `${script.slice(0, cut + 1)}write-guard-hook.mjs`;
+    const prefix = runtimeEnv.map(([key, value]) => `${key}=${hookWord(String(value), platform)} `).join('');
+    const command = `${prefix}${hookWord(forms.command, platform)} ${hookWord(hookScript, platform)}`;
+    return { hooks: { PreToolUse: [{ matcher: WRITE_GUARD_MATCHER, hooks: [{ type: 'command', command, timeout: WRITE_GUARD_TIMEOUT_S }] }] } };
+}
+
 /** What the core reads about this provider (C1, C2); why its values are what they are: `profile.js`. */
 const CLAUDE = manifestBackend('claude');
 
@@ -94,6 +132,15 @@ async function buildArgs(opts, thinkingArgs) {
    args.push('--mcp-config', scratch.resolve('mcp-config.json'));
  } else args.push('--mcp-config', mcpJson);
  if (plan.permissionTool) args.push('--permission-prompt-tool', plan.permissionTool);
+ // A write into another project's folder waits for a person, except in `bypassPermissions`, where
+ // the daemon only notes it in the thread (TODO #1239). The hook runs in every mode. Inline
+ // where the fence may add its own `--settings` (merged by the core), a file on Windows, where a
+ // `.cmd` shim would mangle the quotes of a JSON argument and no fence runs.
+ const guard = opts.readOnlyTools ? null : writeGuardSettings(plan.servers, platform);
+ if (guard && platform === 'win32') {
+   scratch.writeFile('write-guard-settings.json', JSON.stringify(guard));
+   args.push('--settings', scratch.resolve('write-guard-settings.json'));
+ } else if (guard) args.push('--settings', JSON.stringify(guard));
  // ListAgents and SendMessage reach every Claude Code session of the machine, whatever the account
  // folder: an agent would see and write into sessions that are not Timon's, past its teams and permissions.
  // RemoteTrigger (cloud agents) and PushNotification (the account's phones) leave Timon the same way:
@@ -151,7 +198,11 @@ const legacy = {
             // The base profile on an account is the host's sign-in kept by Timon: its long-lived
             // token, when one is kept, runs its missions (`buildSpawn`), so it measures it too.
             const hostKept = !profile.id.includes('@');
-            return getClaudeAccountUsage(account.configDir, { force, platform, ...(hostKept ? { fallbackToken: readClaudeToken } : {}) });
+            // macOS: the entry a launch has not moved yet (or could not), read where it is, never moved from here.
+            const readKeychain = platform === 'darwin'
+                ? () => services.account.readOsCredential(profile, claudeAccountKeychainService(account.configDir), { fresh: force })
+                : undefined;
+            return getClaudeAccountUsage(account.configDir, { force, platform, readKeychain, ...(hostKept ? { fallbackToken: readClaudeToken } : {}) });
         }
         if (Object.keys(profile.env).length > 0)
             return null;
@@ -175,8 +226,7 @@ const legacy = {
             if (outcome !== 'none' && outcome !== 'moved' && outcome !== 'unfenced') {
                 log?.warn(`[provider-claude] the sign-in of account ${account.id} stays in the macOS keychain (${outcome}): a fenced mission may fail to renew it`);
             }
-            // The gauge reads the account's folder and cannot ask the keychain outside a launch: an
-            // entry left there (no fence on this Mac) would keep it on "still in the keychain" for good.
+            // Handed to the gauge at once: its next probe measures with it rather than asking the keychain again.
             if (entry && outcome !== 'none' && outcome !== 'moved') rememberAccountKeychain(account.configDir, await entry.read());
         }
         let env = account ? claudeAccountEnv(account.configDir) : claudeSpawnEnv(profile.env);

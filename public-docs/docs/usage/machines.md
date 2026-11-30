@@ -42,7 +42,7 @@ In the desktop app, each window drives its own machine: with three screens, keep
 
 - **Open a window**: right-click Timon in the taskbar or the dock and choose **New window** (Windows: the taskbar's jump list; Linux: the dock or app grid menu, GNOME and KDE; macOS: the Dock menu). Also **New window** in the tray menu (and the **File** menu on macOS), **Ctrl+Shift+N** (**Cmd+Shift+N** on macOS), or launch Timon again while it is running. The new window opens on the machine you chose last. If Timon was updated while it was running, it asks you to quit and reopen it first.
 - **Open a page in a new window**: in the navigation menu, **Shift+click** or a **middle click** on an entry (the Kanban board, the missions, an agent's chat…) opens that page in a new window on the same machine, ready to drag to another screen. This works with a single machine too.
-- **Choose its machine**: the selector at the foot of the menu switches **this window only**; the others stay where they are. The window's title names its machine.
+- **Choose its machine**: the selector at the foot of the menu switches **this window only**; the others stay where they are. The window's title names its machine, in the taskbar and in Alt+Tab, and the top bar shows it next to the logo.
 - **Switch back instantly**: a window keeps the last three machines you showed in it open in the background. Coming back to one is instant and finds it exactly as you left it: the page, the scroll position, a message you had not sent, the panels you had opened. A fourth machine closes the one you used least recently; going back to it later reopens it on the last page you viewed there. Each machine kept open uses memory, about as much as a browser tab running Timon. If a page you are closing that way has unsaved changes, Timon asks first.
 - **Get them back**: when you quit Timon, it remembers each window: its screen, size, whether it was maximized, its machine and the page it showed. At the next launch they reopen as they were, a window you opened on the Kanban back on the Kanban. A window whose screen is no longer connected opens on a screen you can see. Closing windows one by one before quitting forgets them, except the last one, which reopens on its page too. The Settings dialog is not reopened, nor a sign-in or setup page.
 
@@ -56,7 +56,7 @@ So does **the account you act as there**: the screen layout (widgets, islands, c
 
 **Light or dark mode** follows the machine too, like its primary colour: each machine keeps its own, so with several desktop windows one can be light and another dark. Switching the mode in a window changes it for that machine only. A machine where you never chose one shows this computer's mode until you do.
 
-The **built-in browser** of a project, opened from a browser or the installed web app, shows and drives the browser of the active machine, as it does on this computer. That machine must have the Timon desktop app running, since the desktop app runs the built-in browser. In the desktop app's own window, see [Known limits](#known-limits).
+The **built-in browser** of a project, opened from a browser or the installed web app, shows and drives the browser of the active machine, as it does on this computer. On a machine with a desktop, the Timon app must be running there, since it runs the built-in browser; a Linux server runs it in a background service of its own (see [Run Timon on a headless server](../installation/headless-server.md#6-the-built-in-browser-on-a-server)). In the desktop app's own window, see [Known limits](#known-limits).
 
 ### What stays on this computer
 
@@ -109,7 +109,7 @@ window stays a viewer.
 
 The browser follows the machine selected in each window. On another machine it
 uses live video, as in the web app; Timon's desktop app must be running on that
-machine. If the local native view cannot open, the panel also uses live video.
+machine, or, on a Linux server, its browser service. If the local native view cannot open, the panel also uses live video.
 
 ## Known limits
 

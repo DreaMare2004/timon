@@ -1,7 +1,7 @@
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { writePackagedCli } from '../../orchestrator/src/host/packaged-cli.mjs';
 import { Arch } from 'builder-util';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 // Ships with electron-builder, and these hooks only ever run while
 // electron-builder runs: resolution is guaranteed at the only moment it counts,
 // so this stays out of package.json rather than pinning a second copy.
@@ -164,6 +164,21 @@ export function assertPackagedFence(resources, platform) {
 }
 
 /**
+ * A Windows package carries the job launcher (`orchestrator/native/
+ * timon-job-run.exe`, signed with the daemon): without it, what a program the
+ * daemon only questions starts can outlive it. Executed when the pack targets
+ * the build machine.
+ */
+export function assertPackagedJobRun(resources, platform) {
+  if (platform !== 'win32') return;
+  const launcher = join(resources, 'orchestrator', 'native', 'timon-job-run.exe');
+  if (!existsSync(launcher)) throw new Error(`${launcher} is missing: what Windows programs start could outlive them (prepare-daemon-release builds it)`);
+  if (platform !== process.platform) return;
+  const version = execFileSync(launcher, ['--version'], { encoding: 'utf8' }).trim();
+  if (!version.startsWith('timon-job-run ')) throw new Error(`${launcher} is not the job launcher (answered ${JSON.stringify(version)})`);
+}
+
+/**
  * A Linux package carries the natives it cannot run without, and nothing in
  * it needs a glibc above the floor the requirements promise (TIM-0162: the
  * 0.1.9 terminal needed glibc 2.42 and loaded on no system older than the
@@ -179,6 +194,46 @@ export function assertPackagedLinuxNatives(app, resources, platform) {
   }
   const checked = assertGlibcFloor(elfFilesUnder(app));
   console.log(`[release] ${checked} Linux binaries checked against the glibc floor`);
+}
+
+/**
+ * The trees `prepare:deps` staged in `build-resources/`, and where each lands
+ * under `resources/`: the app's standalone output and the daemon's rebuilt
+ * dependencies. Two entries carry the app because electron-builder 26 drops
+ * the root `node_modules` of a copy source (see electron-builder.yml).
+ */
+export const STAGED_TREES = Object.freeze([
+  Object.freeze({ staged: 'app', packaged: 'app' }),
+  Object.freeze({ staged: join('orchestrator', 'node_modules'), packaged: join('orchestrator', 'node_modules') }),
+]);
+
+/** Names electron-builder's directory walk never copies (builder-util `walk`). */
+const NEVER_COPIED = new Set(['.DS_Store', '.gitkeep']);
+
+/** Every file and link of `source` (relative paths) that `copy` lacks. Links are not followed. */
+export function missingFromCopy(source, copy) {
+  return readdirSync(source, { withFileTypes: true, recursive: true })
+    .filter((entry) => !entry.isDirectory() && !NEVER_COPIED.has(entry.name))
+    .map((entry) => relative(source, join(entry.parentPath, entry.name)))
+    .filter((file) => !lstatSync(join(copy, file), { throwIfNoEntry: false }));
+}
+
+/**
+ * Every file of the staged trees reached the package. Their files are not in
+ * the signed daemon manifest, so nothing else notices a filter that drops
+ * some: 0.1.12-rc.1 packed `resources/app` without one dependency, on every
+ * OS, and only the Linux check of `better_sqlite3.node` saw it.
+ */
+export function assertPackagedStagedTrees(resources, buildResources = dirname(releaseDir)) {
+  for (const { staged, packaged } of STAGED_TREES) {
+    const source = join(buildResources, staged);
+    if (!existsSync(source)) throw new Error(`${source} is missing: run prepare:deps before packaging`);
+    const missing = missingFromCopy(source, join(resources, packaged));
+    if (missing.length) {
+      throw new Error(`${missing.length} file(s) of ${source} did not reach ${join(resources, packaged)}, `
+        + `an electron-builder file filter dropped them (extraResources of electron-builder.yml): ${missing.slice(0, 5).join(', ')}`);
+    }
+  }
 }
 
 export async function afterPack(context) {
@@ -199,6 +254,8 @@ export async function afterPack(context) {
   assertPackagedReleaseCheck(resources);
   assertPackagedNode(resources, platform);
   assertPackagedFence(resources, platform);
+  assertPackagedJobRun(resources, platform);
+  assertPackagedStagedTrees(resources);
   assertPackagedLinuxNatives(app, resources, platform);
   assertPackagedThirdPartyNotices(resources, readFileSync(new URL(`../${THIRD_PARTY_NOTICES}`, import.meta.url)));
   assertPackagedShellLocales(resources);

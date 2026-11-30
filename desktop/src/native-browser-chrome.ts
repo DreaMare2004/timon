@@ -110,8 +110,9 @@ const SAME_SITE: Record<string, CookiesSetDetails['sameSite']> = {
 /**
  * The Electron-side twin of a Chrome cookie, or null when its scope cannot be
  * rebuilt exactly (a wrong copy would widen the cookie to hosts or paths the
- * site never granted). Partitioned cookies are skipped: Electron 33 cannot
- * set a partition key.
+ * site never granted). Partitioned cookies are skipped: Electron cannot set a
+ * partition key (33, still 45.3.2, whose `cookies.set` silently drops the field
+ * and stores the cookie unpartitioned, readable from every top-level site).
  */
 export function electronCookieFrom(cookie: ChromeCookie, now = Date.now()): CookiesSetDetails | null {
   if (!cookie || typeof cookie.name !== 'string' || typeof cookie.value !== 'string' || typeof cookie.domain !== 'string') return null;

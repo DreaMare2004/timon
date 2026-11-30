@@ -5,6 +5,7 @@ import { resolveBrowserProject } from '../../browser-project.js';
 import { getBackend } from '../../backends/index.js';
 import { activeProfiles } from '../../backends/registry.js';
 import { loadConfig, spawnAgent, type AgentConfig } from '../../agent.js';
+import { agentModelOn } from '../../agent-config.js';
 import type { WorkflowDefinition } from '../schema.js';
 import { interpolateTemplate } from '../template.js';
 
@@ -81,7 +82,8 @@ export async function spawnWorkflowAgent(input: { parentMissionId?: string; owne
     extraMcpServers,
     extraAllowedTools,
     backendOverride: runtime?.backend ?? config.backend ?? identity?.backend ?? cfg.backend ?? null,
-    modelOverride: runtime ? runtime.model : config.model ?? identity?.model ?? cfg.model ?? null,
+    modelOverride: runtime ? runtime.model
+      : config.model ?? identity?.model ?? agentModelOn(cfg, config.backend ?? identity?.backend),
     permissionModeOverride: config.permissionMode ?? identity?.permissionMode ?? cfg.permission_mode ?? null,
     reasoningEffort: config.reasoningEffort ?? identity?.reasoningEffort ?? cfg.reasoningEffort ?? null,
     origin: { kind: 'workflow', from: input.slug },

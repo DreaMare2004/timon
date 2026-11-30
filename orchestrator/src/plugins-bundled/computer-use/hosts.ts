@@ -35,6 +35,10 @@ export type HostCommand = {
   command: string;
   args: Record<string, unknown>;
   allowedApps: ComputerUseApp[];
+  /** The agent's own mode and, when it has turned on "All applications", that switch: the host decides what to honour. */
+  mode?: 'foreground' | 'background';
+  allApps?: true;
+  excludedApps?: string[];
 };
 
 type Pending = {

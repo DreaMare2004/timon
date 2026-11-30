@@ -30,7 +30,8 @@ import { baseBackendId } from './instance-id.js';
 import { clearLaunchCard, raiseLaunchCard } from './launch-card.js';
 import { launchProvenance } from './launch-provenance.js';
 import { declaredBinaries } from '../host/declared-binaries.js';
-import { npmNativeBehind } from '../host/binary-path.js';
+import { missionWritableExecutable, npmNativeBehind } from '../host/binary-path.js';
+import { writableRootKeys } from '../host/mission-writable.js';
 import { BinaryIdentityError } from './binary-identity.js';
 
 /** The plugin that answers for backend `backend`'s code, for the refusal. */
@@ -156,6 +157,34 @@ function refuse(owner: string, backend: string, message: string): PluginPolicyEr
 }
 
 /**
+ * Why `cmd` resolved to nothing when its program is there: binary resolution passes over a file in a
+ * folder missions can write (GHSA-f58g, `host/binary-path.ts`), and "no program on this host" sent the
+ * operator to an authorization that cannot change that (TODO #1277). The pin of `host.binaries` is
+ * looked at first, as `resolveBin` does. The message names the folder and the configuration keys that
+ * list it, which the configuration already holds; null when no such file explains the miss.
+ */
+function passedOverProgram(backend: string, cmd: string): string | null {
+  const pin = config().host.binaries[cmd];
+  for (const name of pin ? [pin, cmd] : [cmd]) {
+    const found = missionWritableExecutable(name);
+    if (!found) continue;
+    const head = found.file === cmd
+      ? `backend \`${backend}\` launches \`${cmd}\`, which Timon never runs`
+      : `backend \`${backend}\` launches \`${cmd}\`, found at \`${found.file}\`, which Timon never runs`;
+    if (found.cause.kind === 'timon-home') {
+      return `${head}: it lies in the Timon home outside plugins/ and providers/, where missions write. `
+        + 'Install the program elsewhere.';
+    }
+    const keys = writableRootKeys(config(), found.cause.root);
+    const listed = keys.length > 0 ? ` (${keys.map((key) => `\`${key}\``).join(', ')})` : '';
+    return `${head}: your configuration lists \`${found.cause.root}\` as writable by missions${listed}, and a program `
+      + 'a mission can replace would run outside the mission fence. Remove the write exception that covers this folder '
+      + '(Settings › System › Security), or move the program out of it.';
+  }
+  return null;
+}
+
+/**
  * Before a THIRD-PARTY backend's launch starts `cmd` (TODO #531, decision 3-B): the file it really
  * launches — resolved on this host, links followed — must be one the operator authorized
  * (`authorizedPrograms`) or, for a program the daemon installed itself, exactly that program
@@ -170,6 +199,12 @@ export function assertLaunchAuthorized(backend: string, cmd: string): { program:
   const owner = ownerOf(backend);
   const resolved = resolveExecutable(cmd);
   if (!resolved) {
+    const passedOver = passedOverProgram(backend, cmd);
+    if (passedOver) {
+      // No authorization can make this file run: the card would send the operator to the wrong fix.
+      clearLaunchCard(owner, { force: true });
+      throw new PluginPolicyError(owner, 'host:exec', passedOver);
+    }
     throw refuse(owner, backend, `backend \`${backend}\` launches \`${cmd}\`, which is no program on this host: nothing to compare with what was authorized`);
   }
   const launched = canonicalPath(resolved);

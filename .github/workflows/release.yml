@@ -15,18 +15,32 @@
 #            with it, and the packaged app checks that signature at every
 #            start. Channel stable, no expiry. One failed system stops the
 #            release: a channel names one version for every system.
+#   smoke    installs each package on a runner of its system, starts it with
+#            no screen, and checks that the daemon answers /api/health and the
+#            window loads the interface (smoke-packages.yml, shared with the
+#            nightly build). One failure and nothing is drafted nor published.
 #   attest   build provenance of the installers, apart from the build.
 #   draft    gathers the three builds and creates (or completes) the draft
 #            release with the workflow token. No key: a draft writes no
 #            manifest.
-#   publish  waits for a maintainer's approval (the `release` environment),
-#            publishes the release, which puts the tag on the built commit,
-#            signs the two release lists with the manifest keys, and opens the
-#            pull request that brings them to main, with its auto-merge on.
-#
-# The pull request is opened with RELEASE_PR_TOKEN, a token of its own: one
-# opened with the workflow token would start no workflow, so its checks would
-# never run and it could never merge.
+#   publish  runs in the `release` environment (an approval, while it keeps a
+#            reviewer), signs the two release lists with the manifest keys,
+#            carrying over those of the latest published release, attaches
+#            them to the draft beside the installers, and publishes it, which
+#            puts the tag on the built commit and makes it GitHub's latest
+#            release. The site relays releases/latest/download/<list>: the
+#            lists go public with the installers they name, with no commit and
+#            no pull request. The version goes to the `beta` channel only;
+#            release-promote.yml moves it to `stable` after N hours with no
+#            alert, and release-rollback.yml withdraws it in one command.
+#            Last, it checks that the latest release serves the lists.
+#   site     compares the one-line installers the site serves
+#            (timon-ai.com/install.sh and install.ps1) byte for byte with
+#            scripts/ of the published commit. The site is another repository,
+#            deployed by hand: nothing else notices when it serves older
+#            scripts. No key, no token; its own job, so that once the site is
+#            redeployed "Re-run failed jobs" runs it alone, with no new
+#            approval and nothing published twice.
 #
 # What reaches what:
 #   - no step gets a secret it does not use, through `env:` on that step only;
@@ -36,9 +50,8 @@
 #     install scripts; build-package.mjs keeps the key variables out of their
 #     environment, and the key files exist only for the build's duration;
 #   - the attestation token never shares a job with npm or the built code;
-#   - the manifest keys and the pull request token live in the approved job
-#     only, which installs nothing: it runs publish.mjs (plain Node, no
-#     dependency), git and gh.
+#   - the manifest keys live in the approved job only, which installs
+#     nothing: it runs publish.mjs (plain Node, no dependency) and curl.
 # A fork or a pull request reaches none of it: there is no pull_request
 # trigger, the first job requires this repository and main, and the two
 # environments only deploy from main.
@@ -182,6 +195,21 @@ jobs:
       TIMON_RELEASE_PRIVATE_KEY: ${{ secrets.TIMON_RELEASE_PRIVATE_KEY }}
       TIMON_RELEASE_PUBLIC_KEY: ${{ secrets.TIMON_RELEASE_PUBLIC_KEY }}
 
+  # The packages as a user gets them: installed, started, checked. Hosted
+  # runners only, no secret, no token. The draft waits for it, so a package
+  # that does not start is never drafted, signed nor published.
+  smoke:
+    name: smoke
+    needs: [check, build]
+    if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-packages.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      sha: ${{ needs.check.outputs.sha }}
+      node: ${{ needs.check.outputs.node }}
+
   # Apart from the build: the OIDC token that signs the attestation never
   # shares a job with npm or the built code.
   attest:
@@ -229,7 +257,7 @@ jobs:
 
   draft:
     name: draft release
-    needs: [check, build, attest]
+    needs: [check, build, smoke, attest]
     if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -283,14 +311,6 @@ jobs:
           path: src
           persist-credentials: false
 
-      # main as it is now, after the approval: the release lists in force,
-      # which the next ones carry over, and the base of their pull request.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          path: site
-          persist-credentials: false
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ needs.check.outputs.node }}
@@ -308,55 +328,91 @@ jobs:
           mkdir -p "input/$VERSION"
           for os in linux mac windows; do mv "downloads/timon-$VERSION-$os" "input/$VERSION/$os"; done
 
-      # Signs both lists in memory and checks them against the keys the
-      # clients pin before anything is published; then publishes the draft,
-      # which tags the built commit, and writes the lists into site/.
+      # Reads the lists in force from the latest published release, after the
+      # approval, and checks them with the current key; signs the next ones in
+      # memory and checks them against the keys the clients pin before
+      # anything is published; attaches them to the draft, then publishes it,
+      # which tags the built commit. A copy of the lists lands in lists/.
+      # Beta only: stable keeps the version in force until the promotion.
       - name: Publish the release and sign the release lists
         env:
           VERSION: ${{ needs.check.outputs.version }}
           GH_TOKEN: ${{ github.token }}
           TIMON_RELEASE_ED25519_KEY: ${{ secrets.TIMON_RELEASE_ED25519_KEY }}
           TIMON_RELEASE_P256_KEY: ${{ secrets.TIMON_RELEASE_P256_KEY }}
-        run: node src/scripts/release/publish.mjs --version "$VERSION" --input input --manifests-dir site
-
-      - name: Check that only the release lists changed
-        working-directory: site
         run: |
-          changed=$(git status --porcelain --untracked-files=all | cut -c4- | sort)
-          if [ "$changed" != "$(printf 'releases-install.json\nreleases.json')" ]; then
-            echo "::error::expected the two release lists to change, found:"
-            echo "$changed"
-            exit 1
-          fi
+          mkdir -p lists
+          node src/scripts/release/publish.mjs --version "$VERSION" --input input --previous-latest --channels beta --manifests-dir lists
 
-      # git and gh only. The branch is this version's own: a run that starts
-      # again replaces it rather than stacking a second pull request.
-      - name: Open the pull request of the release lists, merged once its checks pass
-        working-directory: site
+      # What the site relays, read anonymously as it reads it: the latest
+      # release must be this version, and serve the lists attached to it.
+      - name: Check that the latest release serves the new lists
         env:
           VERSION: ${{ needs.check.outputs.version }}
           REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
         run: |
-          [ -n "$GH_TOKEN" ] || { echo "::error::RELEASE_PR_TOKEN is not set in the release environment"; exit 1; }
-          branch="chore/releases-$VERSION"
-          title="chore(release): publish the $VERSION release lists"
-          git switch --quiet -c "$branch"
-          git add releases.json releases-install.json
-          git -c user.name=Timon -c user.email=contact@timon-ai.com -c commit.gpgsign=false commit --quiet \
-            -m "$title" \
-            -m "The signed list read by installed apps, and the one read by the one-line installers, which also carries the P-256 signature."
-          head=$(git rev-parse HEAD)
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
-          echo "::add-mask::$auth"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push --quiet --force origin "HEAD:refs/heads/$branch"
-          number=$(gh pr list -R "$REPO" --head "$branch" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$number" ]; then
-            url=$(gh pr create -R "$REPO" --base main --head "$branch" --title "$title" \
-              --body "The signed release lists of Timon $VERSION, written by the release workflow once the release was published ($RUN_URL). Merged automatically once the required checks pass.")
-            number=${url##*/}
+          for name in releases.json releases-install.json; do
+            served=
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL --retry 2 -o "tag-$name" "https://github.com/$REPO/releases/download/v$VERSION/$name" \
+                && curl -fsSL --retry 2 -o "latest-$name" "https://github.com/$REPO/releases/latest/download/$name" \
+                && cmp -s "tag-$name" "latest-$name"; then
+                served=yes
+                break
+              fi
+              sleep 10
+            done
+            [ -n "$served" ] || { echo "::error::the latest release does not serve the $name of v$VERSION"; exit 1; }
+          done
+          echo "The latest release is v$VERSION and serves both signed lists"
+
+  # After the publication, apart from it: a stale site leaves the release
+  # published (its installers and lists are right) and this job red, with the
+  # sizes and digests the site should serve on the run's summary page.
+  site:
+    name: check the site's install scripts
+    needs: [check, publish]
+    if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # The scripts to compare, as the published tag holds them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          path: src
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ needs.check.outputs.node }}
+          package-manager-cache: false
+
+      # Exit 1: the site serves other bytes, or nothing, and waiting will not
+      # change it. Exit 2: the site did not answer; tried again for two minutes
+      # before giving up.
+      - name: Compare the site's install scripts with the published commit
+        working-directory: src
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            status=0
+            node scripts/release/check-site-install-scripts.mjs --ref "$SHA" --annotate > "$RUNNER_TEMP/site-check.txt" || status=$?
+            [ "$status" -eq 2 ] || break
+            echo "Attempt $attempt: the site did not answer"
+            [ "$attempt" -eq 6 ] || sleep 20
+          done
+          cat "$RUNNER_TEMP/site-check.txt"
+          if [ "$status" -eq 1 ]; then
+            echo "::error title=Site install scripts::v$VERSION is published, but the site serves other install scripts: redeploy the site, then re-run this job"
+            exit 1
           fi
-          [[ "$number" =~ ^[0-9]+$ ]] || { echo "::error::no pull request number"; exit 1; }
-          gh pr merge -R "$REPO" "$number" --auto --merge --match-head-commit "$head"
-          echo "Pull request #$number: auto-merge on"
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Site install scripts::v$VERSION is published, but the site could not be checked: re-run this job"
+            exit "$status"
+          fi
+          echo "The site serves the install scripts of v$VERSION"

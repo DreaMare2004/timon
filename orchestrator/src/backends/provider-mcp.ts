@@ -19,7 +19,7 @@ import { config } from '../config/load.js';
 import { settingBool, settingStr } from '../settings.js';
 import { nodeRuntime, type NodeRuntime } from '../host/node-runtime.js';
 import { ASK_MCP_FORMS_ONLY_ENV, ASK_MCP_SERVER, CLAUDE_PERMISSION_PROMPT_TOOL, claudeAskToolNames } from '../ask-mcp.js';
-import { CHROME_DEVTOOLS_MCP_KEY, chromeDevtoolsMcpEntry, noteBrowserSessionSpawned } from '../browser-mcp.js';
+import { CHROME_DEVTOOLS_MCP_KEY, chromeDevtoolsMcpEntry } from '../browser-mcp.js';
 import { getMcp, grepaiMcpEntry, resolveLaunchServers, listMcp, isDiscoveredMcp, isBridgedStdioMcp } from '../mcp.js';
 import { isInjectedMcpServer } from '../injected-mcp.js';
 import { mcpRelayLaunchTarget } from '../mcp-relay.js';
@@ -111,9 +111,6 @@ export async function providerMcpPlan(input: {
       role: 'browser', type: 'stdio', name: CHROME_DEVTOOLS_MCP_KEY, command: browser.command, args: browser.args,
       env: { ...(browser.env ?? {}), ...identityEnv },
     });
-    // The one moment we know an agent just hooked onto the project's browser for
-    // this mission. A probe asks for the plan without launching anything.
-    if (seal) noteBrowserSessionSpawned(cfg);
   }
   // Screen, mouse and keyboard: only for an agent a person turned computer use on for,
   // and never for a mission that must stay read-only. The daemon checks the flag again per call.
@@ -134,7 +131,8 @@ export async function providerMcpPlan(input: {
     // A stdio server with variables is run by the daemon and reached through the same relay:
     // its variables stay in the daemon. One that cannot start is left out, never written in clear.
     // Only for an agent that can be handed an HTTP server: an ACP agent says so only once it runs
-    // (`mcpCapabilities.http`), so it keeps starting the server itself, as when the setting is off.
+    // (`mcpCapabilities.http`), so it keeps starting the server itself, as when the setting is off,
+    // unless its provider affirms it takes HTTP servers (`AcpAgentSpec.mcpHttp: 'always'`).
     const bridgeOn = settingBool('TIMON_MCP_STDIO_BRIDGE');
     const takesHttp = backendTakesHttpMcp(seal.backend);
     const bridge = bridgeOn && takesHttp

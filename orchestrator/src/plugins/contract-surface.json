@@ -1,5 +1,5 @@
 {
-  "apiVersion": 20,
+  "apiVersion": 21,
   "members": {
     "accountProvider": {
       "type": "object",
@@ -49,6 +49,11 @@
       "type": "function",
       "arity": 1,
       "since": 15
+    },
+    "accountProvider.serveDirectory": {
+      "type": "function",
+      "arity": 1,
+      "since": 20
     },
     "accountProvider.update": {
       "type": "function",
@@ -1092,6 +1097,11 @@
       "type": "function",
       "arity": 3,
       "since": 18
+    },
+    "provider.account.readOsCredential": {
+      "type": "function",
+      "arity": 3,
+      "since": 20
     },
     "provider.binary": {
       "type": "object",
@@ -3849,7 +3859,8 @@
       "signature": "ProviderAccount",
       "members": {
         "of": "(profile: ProfileRuntime) => ProviderAccountContext | undefined",
-        "osCredential": "(profile: ProfileRuntime, service: string, missionId: string) => ProviderAccountOsCredential | undefined"
+        "osCredential": "(profile: ProfileRuntime, service: string, missionId: string) => ProviderAccountOsCredential | undefined",
+        "readOsCredential": "(profile: ProfileRuntime, service: string, options?: { readonly fresh?: boolean; }) => Promise<string | null>"
       }
     },
     "ProviderAccountContext": {
@@ -3900,7 +3911,8 @@
         "env?": "((spawn: BuildSpawnOpts) => Record<string, string>) | undefined",
         "oneShotEnv?": "Readonly<Record<string, string>> | undefined",
         "sessionModes?": "Readonly<Partial<Record<\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\", string>>> | undefined",
-        "extensionRequests?": "Readonly<Record<string, AcpExtensionHandler>> | undefined"
+        "extensionRequests?": "Readonly<Record<string, AcpExtensionHandler>> | undefined",
+        "mcpHttp?": "\"announced\" | \"always\" | undefined"
       }
     },
     "AcpSignIn": {
@@ -4167,6 +4179,26 @@
         "executable": "Readonly<Partial<Record<\"linux-x64\" | \"linux-arm64\" | \"darwin-x64\" | \"darwin-arm64\" | \"win32-x64\" | \"win32-arm64\", readonly string[]>>>",
         "extraPath?": "readonly string[] | undefined",
         "env?": "Readonly<Record<string, string>> | undefined"
+      }
+    },
+    "ProviderModelCache": {
+      "since": 20,
+      "signature": "ProviderModelCache",
+      "members": {
+        "slugs": "() => readonly string[] | null",
+        "levels": "() => ReadonlyMap<string, readonly string[]> | null",
+        "models?": "(() => readonly ProviderCachedModel[] | null) | undefined"
+      }
+    },
+    "ProviderCachedModel": {
+      "since": 20,
+      "signature": "ProviderCachedModel",
+      "members": {
+        "slug": "string",
+        "label?": "string | undefined",
+        "rank?": "number | undefined",
+        "contextWindow?": "number | undefined",
+        "isDefault?": "boolean | undefined"
       }
     }
   },

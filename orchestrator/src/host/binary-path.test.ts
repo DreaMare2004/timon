@@ -565,7 +565,7 @@ test('the installer directories are per binary name', () => {
   assert.ok(!binaryCandidates('opencode', win).some((p) => p.includes('\\hermes\\')));
 });
 
-import { npmPrefixCandidates, parseNpmPrefix } from './binary-path.js';
+import { missionWritableExecutable, npmPrefixCandidates, parseNpmPrefix } from './binary-path.js';
 
 const WINGET = win32.join(LOCAL, 'Microsoft', 'WinGet');
 
@@ -930,4 +930,30 @@ test('a binary in a folder a mission writes is skipped for the next one', { skip
   // What the daemon installs itself stays reachable.
   const plugin = exe(join(timonHome, 'plugins', 'p', 'bin'));
   assert.equal(findExecutableBinary('git', { ...options, path: [plugin, system].join(':') }), join(plugin, 'git'));
+});
+
+// TODO #1277: a program passed over for that reason is reported as such, not as missing.
+test('the program passed over in a folder missions write is found again to explain the miss', { skip: process.platform === 'win32' }, (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'timon-passed-over-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const timonHome = join(root, 'timon-home');
+  const exe = (dir: string) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'acme'), '#!/bin/sh\n', { mode: 0o755 });
+    return join(dir, 'acme');
+  };
+  const scratch = exe(join(timonHome, 'tmp', 'missions', 'm1'));
+  const options = { platform: 'linux' as const, homeDir: '', env: {}, timonHome };
+  assert.equal(findExecutableBinary(scratch, options), null);
+  assert.deepEqual(missionWritableExecutable(scratch, options), { file: scratch, cause: { kind: 'timon-home' } });
+  // By name, through PATH; a relative entry names no file of its own.
+  assert.deepEqual(missionWritableExecutable('acme', { ...options, path: ['.', join(timonHome, 'tmp', 'missions', 'm1')].join(':') }),
+    { file: scratch, cause: { kind: 'timon-home' } });
+  // A file that is not there, or not executable, explains nothing.
+  assert.equal(missionWritableExecutable(join(timonHome, 'tmp', 'none'), options), null);
+  writeFileSync(join(timonHome, 'tmp', 'plain'), 'x', { mode: 0o644 });
+  assert.equal(missionWritableExecutable(join(timonHome, 'tmp', 'plain'), options), null);
+  // A program nothing refuses is not reported.
+  const free = exe(join(root, 'usr-bin'));
+  assert.equal(missionWritableExecutable(free, options), null);
 });

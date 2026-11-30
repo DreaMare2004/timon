@@ -68,7 +68,7 @@ import { installDaemonShutdown, onDaemonShutdown, requestDaemonShutdown } from '
 import { inspectListenPort } from './host/listen-port.js';
 import { endRecordedMissionProcesses, missionProcessDir, sweepOpsFor } from './host/mission-processes.js';
 import { bus } from './bus.js';
-import { backendNames, onBackendsChanged, primeModelDiscovery } from './backends/index.js';
+import { backendNames, onBackendsChanged, onCatalogModelsChanged, primeModelDiscovery } from './backends/index.js';
 import { onProviderSignInChanged, primeProviderSignIn, setSignInEnv } from './backends/sign-in-state.js';
 import { mainAgentAuthEnv } from './doctor.js';
 import { reportBackendBinaries } from './backends/binary-check.js';
@@ -76,7 +76,7 @@ import { expectProviders, providersLoaded } from './backends/registry.js';
 import { dbApi } from './db.js';
 import { noticeSuspendedAccounts } from './users/suspended-accounts.js';
 import { upgradeAuth } from './users/upgrade-auth.js';
-import { liveMissionBackends, reattachRemoteMissions, startReaper, sweepZombieMissions } from './agent.js';
+import { endOrphanMissionLeftovers, liveMissionBackends, reattachRemoteMissions, startReaper, sweepZombieMissions } from './agent.js';
 import { startReconcile } from './reconcile.js';
 import { createHttpPlugin } from './kernel/http-service.js';
 import { createHostPlugin } from './kernel/host-service.js';
@@ -109,7 +109,8 @@ import { licenseState, setLicenseState } from './license/runtime.js';
 import { whiteLabelAllowed } from './license/capabilities.js';
 import { createBetaGate } from './license/beta-gate.js';
 import { createMcpRelayMiddleware } from './mcp-relay-server.js';
-import { kernelBootSummary, pluginFailureNotification } from './kernel/boot-report.js';
+import { builtInBrowserBootLines, kernelBootSummary, pluginFailureNotification } from './kernel/boot-report.js';
+import { refreshBuiltInBrowser } from './built-in-browser.js';
 
 
 /**
@@ -228,6 +229,8 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   onBackendsChanged(() => bus.publish({ kind: 'backends_changed' }));
   // The catalogue and the providers overview carry each provider's sign-in: a flip is a change too.
   onProviderSignInChanged(() => bus.publish({ kind: 'backends_changed' }));
+  // A model list that moved with the registry still: a discovery that landed, an account cache the CLI rewrote.
+  onCatalogModelsChanged(() => bus.publish({ kind: 'backends_changed' }));
 
   try {
     const loader = new PluginLoader(ctx, {
@@ -327,6 +330,12 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   } catch (err) {
     console.warn('[timon] leftover mission process sweep failed:', (err as Error).message);
   }
+  // The same for what a mission's CLI started and left behind, by the mark its descendants carry (#232).
+  try {
+    await endOrphanMissionLeftovers();
+  } catch (err) {
+    console.warn('[timon] leftover mission descendants sweep failed:', (err as Error).message);
+  }
   try {
     const ids = sweepZombieMissions(reattached);
     if (ids.length) console.log(`[timon] swept ${ids.length} zombie mission(s) on boot`);
@@ -358,6 +367,13 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
         server.on('upgrade', (req, socket, head) => ctx.http.handleUpgrade(req, socket, head));
       }
       console.log(`[timon] orchestrator (kernel) listening on http://localhost:${port}`);
+      // The app and the browser host start beside the daemon: give them time to offer the browser.
+      setTimeout(() => {
+        void refreshBuiltInBrowser().then((report) => {
+          if (!report) { console.warn('[browser] the built-in browser could not be checked'); return; }
+          for (const line of builtInBrowserBootLines(report)) console.log(line);
+        }).catch((e: unknown) => console.warn(`[browser] the built-in browser could not be checked: ${(e as Error).message}`));
+      }, BROWSER_BOOT_REPORT_DELAY_MS).unref();
     }, (error: NodeJS.ErrnoException) => {
       // Say who holds the port: a service crash-looping on EADDRINUSE is otherwise undiagnosable.
       void (error.code === 'EADDRINUSE' ? inspectListenPort(host, listenHostsFor(listenHost)[0]!, port) : Promise.resolve(undefined))
@@ -370,6 +386,9 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   }
   return ctx;
 }
+
+/** How long after the listen the start-up log says who provides the built-in browser. */
+const BROWSER_BOOT_REPORT_DELAY_MS = 30_000;
 
 /**
  * A failing third-party plugin must show: the daemon carries on, but the human

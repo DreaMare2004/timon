@@ -145,6 +145,8 @@ contexts are distinct; import these contracts as types in plugin code.
 - [PluginContext](type-aliases/PluginContext.md)
 - [PluginDictationDecl](type-aliases/PluginDictationDecl.md)
 - [PluginDictationEngineDecl](type-aliases/PluginDictationEngineDecl.md)
+- [PluginDirectoryEntry](type-aliases/PluginDirectoryEntry.md)
+- [PluginDirectoryViewer](type-aliases/PluginDirectoryViewer.md)
 - [PluginDisposer](type-aliases/PluginDisposer.md)
 - [PluginDocHit](type-aliases/PluginDocHit.md)
 - [PluginDoctorReport](type-aliases/PluginDoctorReport.md)

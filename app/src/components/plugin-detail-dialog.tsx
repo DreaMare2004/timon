@@ -12,6 +12,9 @@
  * A bundle drills into its `contains` without stacking dialogs: the sheet
  * swaps to the child, with a back control to the pack. Each child stays a
  * plugin of its own (toggle, kinds) — that is the U.8 contract.
+ *
+ * A team pack adds where it is installed, the way to install it again, and its
+ * agents; with no cover, the media well shows their faces.
  */
 import { useEffect, useState } from 'react';
 import { Blocks, ChevronLeft } from 'lucide-react';
@@ -28,10 +31,13 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
 import { PluginKindBadge } from '@/components/plugin-kind-badge';
+import { PluginTeamInstallations, PluginTeamMembers } from '@/components/plugin-team-installations';
+import { TeamAvatars } from '@/components/team-avatars';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
 import type { PluginCardData } from '@/components/plugin-card';
 import { containedEntries, mediaSlides } from '@/lib/plugin-gallery';
 import { t } from '@/lib/i18n';
+import { isPureTeam, useTeamAgents } from '@/lib/team-packs';
 
 export function PluginDetailDialog({
   plugin,
@@ -67,11 +73,21 @@ export function PluginDetailDialog({
   const author = current.author ?? (current.source === 'third-party' ? current.pkg : t('pluginsPage.authorUnknown'));
   const children = catalog.length > 0 ? containedEntries(current.contains, catalog) : [];
   const busy = busyId === current.id;
+  const isTeam = current.kinds.includes('team');
+  const pureTeam = isPureTeam(current.kinds);
+  const teamAgents = useTeamAgents(current.id, open && isTeam && current.enabled === true);
+  const slides = mediaSlides(current);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[min(90vh,780px)] gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <PluginMediaCarousel slides={mediaSlides(current)} iconUrl={current.iconUrl ?? null} />
+        {slides.length === 0 && teamAgents.length > 0
+          ? (
+            <div className="flex h-36 items-center justify-center bg-muted/40">
+              <TeamAvatars names={teamAgents.map((a) => a.displayName)} />
+            </div>
+          )
+          : <PluginMediaCarousel slides={slides} iconUrl={current.iconUrl ?? null} />}
 
         <ScrollArea className="max-h-[min(55vh,480px)]">
           <div className="flex flex-col gap-4 p-6 pt-5">
@@ -154,6 +170,11 @@ export function PluginDetailDialog({
               </section>
             )}
 
+            {isTeam && (
+              <PluginTeamInstallations pluginId={current.id} label={current.label} canInstall={current.enabled === true} />
+            )}
+            {isTeam && <PluginTeamMembers agents={teamAgents} />}
+
             <VoiceDestinationLines lines={current.voice ?? []} />
 
             <dl className="m-0 space-y-2 text-[12px]">
@@ -161,7 +182,7 @@ export function PluginDetailDialog({
                 <Row
                   label={t('pluginsPage.inserts')}
                   values={inserts}
-                  empty={backendOnly ? t('pluginsPage.backendHint') : t('pluginsPage.insertsNone')}
+                  empty={backendOnly ? t('pluginsPage.backendHint') : pureTeam ? t('pluginsPage.team.insertsNone') : t('pluginsPage.insertsNone')}
                 />
               )}
               {declareEntries.length > 0 && (

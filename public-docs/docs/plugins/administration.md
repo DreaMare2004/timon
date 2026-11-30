@@ -74,6 +74,23 @@ const stop = ctx.accountProvider.onAccountChanged(({ userId, status, previous })
 - `ctx.accountProvider.readLegacy(table)` reads, whole, one of the account tables Timon kept before accounts moved to a plugin (`roles`, `role_permissions`, `user_roles`, `groups`, `group_roles`, `user_groups`, `invitations`), so the plugin can copy them into its own database once. Timon no longer has these tables: when it updates, it keeps their rows in a file of its home that only its own account can read, and `readLegacy` reads them from there. On an install that never had them, it returns `[]`.
 - Accounts beyond the first superadmin need a pro licence and an account provider plugin. Without either, they are suspended, never deleted: they cannot sign in, their data stay, and the superadmin gets a card saying why. They get their access back as soon as both are there.
 
+### The people directory (API 20)
+
+When a superadmin shares a subscription account in **Settings → Providers**, the people they can pick come from `GET /api/users/directory`. By default Timon lists every account of the install. The plugin that holds the provider can serve that list instead, to leave out people or name them its own way:
+
+```js
+const stop = ctx.accountProvider.serveDirectory(({ userId }) =>
+  myTeam.membersVisibleTo(userId).map((m) => ({ id: m.accountId, name: m.displayName })),
+);
+```
+
+- Timon keeps the route and its check: only a superadmin (or the CLI's daemon token) reads it, and your function is never called for anyone else. `userId` is the account behind the request, `null` when it carries none.
+- Your function runs on each request and must answer synchronously, with an array of `{ id, name }`.
+- Timon keeps only the entries whose `id` is an account of the install, once each, in your order, and sends nothing but `id` and `name`. A name that is not a non-empty string of at most 200 characters is replaced by the account's own. You can leave people out or rename them; you cannot add anyone.
+- If your function throws or returns something other than an array, Timon answers with every account, as if you served nothing.
+- A new call replaces the previous one; `stop()` gives the list back to Timon. Unloading the plugin does too.
+- A Timon older than API 20 has no `serveDirectory`: declare `apiVersion: 20`, or check `typeof ctx.accountProvider.serveDirectory === 'function'`.
+
 ## Providing the accounts' rights
 
 A plugin that keeps roles and groups in its own database tells Timon which rights each account holds. It declares the sensitive permission `accounts:permissions-source` and registers one function:
@@ -106,6 +123,6 @@ await ctx.plugins.setEnabled('@timon/telegram', false);
 
 - `ctx.system.health()` — liveness, live missions, resource and memory figures. `doctor()` — the machine report (binaries, capabilities); a superadmin's request, or a job. From API 20 it also carries `terminal` (`available`, `reason`): whether the built-in terminal can start on this machine, and the loader's error when it cannot; an older daemon's report has no such field. `logs({ kind: 'daemon' | 'desktop', lines })` — the last lines, newest first, vault values masked, never the prompts log; a superadmin's request only, never a job.
 - `ctx.backup.status()` and `enable()` (idempotent; there is no `disable`). Both are a superadmin's request, or a job: the status names where the archives of every account lie.
-- `ctx.browser.list / status / start / stop(project)` — a request sees its account's sessions, a job the ones it started; another's session answers like a missing one. The debugging endpoint of the browser is never returned.
+- `ctx.browser.list / status / start / stop(project)` — **deprecated.** It drove the per-project container browsers, which were removed: `list` returns an empty list, `status` and `stop` return `undefined`, and `start` is refused with `unavailable`. It stays so a plugin built against it keeps loading.
 - `ctx.docs.search(query)` and `ctx.docs.read(route, heading?)` — this version's documentation, offline.
 - `ctx.license.edition()` — `'lite'` or `'expert'`, and nothing else. Activating, installing or removing a licence is not available to plugins.

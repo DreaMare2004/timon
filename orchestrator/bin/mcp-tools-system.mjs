@@ -1,6 +1,6 @@
 /**
- * MCP tools mirroring the CLI commands on the project browser (`browser`),
- * installed plugins and modules (`plugin list|enable|disable`, `module`),
+ * MCP tools mirroring the CLI commands on browser recordings and annotations
+ * (`browser recording|annotations`), installed plugins and modules (`plugin list|enable|disable`, `module`),
  * and machine state (`doctor`, `health`, `backup`).
  *
  * Only what the daemon exposes over HTTP is here, so every call goes through the
@@ -11,36 +11,7 @@
  */
 
 const enc = encodeURIComponent;
-const slugProp = {
-  type: 'string',
-  description: 'Project slug. Defaults to your own project (TIMON_PROJECT), else the project containing your working directory.',
-};
-
 export const tools = [
-  {
-    name: 'browser_status',
-    title: 'Check the built-in browser',
-    description:
-      'Does the project have its built-in browser up? (CLI `timon browser status`). That browser is driven ' +
-      'with the `timon-browser` MCP tools. If it is stopped, start it with browser_start.',
-    inputSchema: { type: 'object', properties: { slug: slugProp } },
-  },
-  {
-    name: 'browser_start',
-    title: 'Start the built-in browser',
-    description:
-      'Starts the project\'s built-in browser, with its persistent profile (CLI `timon browser start`). ' +
-      'The first start may pull the Chromium image and take minutes. A mission already running keeps its ' +
-      'old tool config: the `timon-browser` tools appear at its next spawn.',
-    inputSchema: { type: 'object', properties: { slug: slugProp } },
-  },
-  {
-    name: 'browser_stop',
-    title: 'Stop the built-in browser',
-    description: 'Stops the project\'s built-in browser; the profile itself survives (CLI `timon browser stop`).',
-    inputSchema: { type: 'object', properties: { slug: slugProp } },
-  },
-  { name: 'browser_list', title: 'List browser sessions', description: 'All known built-in browser sessions (CLI `timon browser list`).', inputSchema: { type: 'object', properties: {} } },
   {
     name: 'browser_recording_get',
     title: 'Read a browser recording',
@@ -135,45 +106,7 @@ export const tools = [
   },
 ];
 
-/** Project slug, like `timon browser`: argument > TIMON_PROJECT > deepest registered project containing cwd. */
-async function browserSlug(args, { call, env, hostFiles }) {
-  if (args.slug) return args.slug;
-  if (env?.project) return env.project;
-  // The working directory is the caller's own only for a local agent.
-  if (!hostFiles) throw new Error('no project is attached to this mission: pass `slug`');
-  const cwd = process.cwd();
-  const r = await call('GET', '/api/projects');
-  let winner = null;
-  for (const p of (r.projects ?? r ?? []).filter((x) => x && x.cwd)) {
-    if (cwd !== p.cwd && !cwd.startsWith(p.cwd + '/') && !cwd.startsWith(p.cwd + '\\')) continue;
-    if (!winner || p.cwd.length > winner.cwd.length) winner = p;
-  }
-  if (!winner) throw new Error('could not find a project from the working directory: pass `slug`');
-  return winner.slug;
-}
-
 export const handlers = {
-  async browser_status(args, ctx) {
-    const { call } = ctx;
-    const slug = await browserSlug(args, ctx);
-    const r = await call('GET', `/api/browser/${enc(slug)}/status`);
-    return { slug, running: r.session?.status === 'running', session: r.session ?? null };
-  },
-  async browser_start(args, ctx) {
-    const { call } = ctx;
-    const slug = await browserSlug(args, ctx);
-    const r = await call('POST', `/api/browser/${enc(slug)}/start`, {});
-    return { slug, running: r.session?.status === 'running', session: r.session ?? null };
-  },
-  async browser_stop(args, ctx) {
-    const { call } = ctx;
-    const slug = await browserSlug(args, ctx);
-    const r = await call('POST', `/api/browser/${enc(slug)}/stop`, {});
-    return { slug, session: r.session ?? null };
-  },
-  async browser_list(_args, { call }) {
-    return (await call('GET', '/api/browser')).sessions ?? [];
-  },
   async browser_recording_get(args, { call }) {
     return await call('GET', `/api/native-browser/recordings/${enc(args.id)}`);
   },

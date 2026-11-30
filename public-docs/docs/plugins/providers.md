@@ -819,6 +819,7 @@ only Timon holds:
 | `ctx.provider.git.writableRoots(cwd)` | The folders a sandboxed CLI has to be allowed to write for `git commit` to work in `cwd` (the git directory, the common one, the main working tree of a linked worktree). Timon runs `git` for you. |
 | `ctx.provider.account.of(profile)` | The subscription account a launch runs on, for a provider that declared `accounts`. |
 | `ctx.provider.account.osCredential(profile, service, missionId)` | API 18. The macOS keychain entry your CLI keeps for the account a launch runs on (undefined without an account), for the launch of `missionId` your `buildSpawn` is building: `read()` it, then `remove(value)` it once you copied it into `account.of(profile).configDir`. Ask `held()` first: it answers null when the entry may move, or why it must stay where it is. `signing-in`: a sign-in flow runs on the account. `unfenced`: this launch runs outside the mission fence, so your CLI updates the keychain itself and nothing needs to move. `in-use`: another process Timon launched runs on the account outside the fence and may rewrite the entry at any moment. Leave the entry alone in all three cases. `remove` checks the same holds again, then deletes the entry only while it still holds `value`: it answers `removed`, `changed` (the CLI wrote a newer one meanwhile: copy that one and try again), one of the holds, or `refused` (a locked keychain). A fenced mission can read the keychain but not update it, so a CLI that renews its sign-in there needs it in its folder. `service` is an entry your manifest lists in `provider.osCredentials`, followed by `-` and the first 8 hex characters of the SHA-256 of `configDir` (NFC), as Claude Code names it: Timon computes that suffix from the account's own folder and refuses any other name, so you never reach the computer's own sign-in or another account's entry. Off macOS, `read` answers null and `remove` `removed` once nothing holds the entry. |
+| `ctx.provider.account.readOsCredential(profile, service, options?)` | API 20. The same account entry as `osCredential`, read outside any launch: what a usage gauge needs before the first mission on the account, or once the token a launch saw has expired. Read-only: there is nothing to hold or remove, and the entry stays where it is. Same name rule (a service your manifest lists in `provider.osCredentials` plus the suffix Timon computes from the account's folder). Answers null without an account, off macOS, for an absent entry, or when the keychain would not answer (locked, a prompt refused, a background service); such a miss is remembered for a minute, so a gauge that polls does not stack prompts. `{ fresh: true }` asks again at once: keep it for a person's explicit refresh. Keep the access token alone, never renew the sign-in from there: the CLI holds it. On an older Timon the member is missing: declare API 20, or test `typeof ctx.provider.account.readOsCredential === 'function'`. |
 | `ctx.provider.osCredentials.read(service, account?)` | One entry of the macOS keychain, read-only, **only** if your manifest lists it in `provider.osCredentials` (the install sheet says so). |
 | `ctx.provider.osCredentials.invalidate(service, account?)` | Forget a cached miss after a login or explicit usage refresh, for an entry the manifest declared. No credential is changed. |
 | `ctx.provider.modelReasoning(profile, model)` | The controls of a custom profile’s model, resolved by Timon’s catalogue. The profile must belong to this provider. |
@@ -857,7 +858,7 @@ strategies (`session`, `permission`, `limits`, `mcp`, `usage`, `models`, `reason
 | `binary` — names, install plan per OS (`none` is an honest blank), folders to search (`~`, `${VARIABLE}`; `A\|B` lists alternatives, the first one that can be expanded wins), desktop-app builds, the native build behind an npm launcher (`npmNative`, see below) | the host adapter: finding the program, installing it. The providers shipped with Timon are declared the same way |
 | `credentialDirs` — folders (relative to the home) holding the CLI's sign-in; also listed in your manifest as `provider.credentialDirs` | missions of **other** backends cannot read them; the install screen shows them. Never `.ssh`, `.aws`, `.config`… (the user's own credential stores, their parents, bare containers) nor another built-in backend's folder |
 | `passthroughEnv` — non-secret variables the CLI needs (its home or config folder) | copied into the process; a name that reads like a credential is refused |
-| `modelCache` — `{ slugs(), levels() }`, two synchronous readers of the models the CLI lists for the signed-in account | the model catalogue (the profile's own list serves when they return `null`) |
+| `modelCache` — `{ slugs(), levels(), models?() }`, synchronous readers of the models the CLI lists for the signed-in account. `models()` (optional, API 20; a Timon that does not know it calls `slugs()` only) returns `{ slug, label?, rank?, contextWindow?, isDefault? }` entries: that list then decides which models exist, their order (lowest `rank` first), the default (`isDefault`, else the lowest rank), the label and the context window, and the profile only adds its own metadata by slug. Without `models()`, `slugs()` only appends the slugs the profile does not name | the model catalogue (the profile's own list serves when they return `null`, or `models()` an empty list). The user's own changes still win: models they added by hand, their order, their default and the models they removed |
 | `protocols` — `'anthropic'`, `'openai-responses'` | the *Add a provider* form: an endpoint that speaks that protocol is reached through your CLI (only for a provider shipped with Timon) |
 | `oneShot`, `authStatus` | the daemon's own tasks (the first active provider that declares `oneShot` is also the default backend), the sign-in status |
 | `spans` — `'stream-json'` or a function | the trace |
@@ -929,6 +930,16 @@ then keeps the mode the agent gave it: on a reopened session, that can be the
 mode Timon selected last time. Map every permission mode you can to keep it in
 step. Every permission request the agent sends still reaches the card and the
 classifier.
+
+Timon declares the HTTP MCP servers of a session (ACP's `McpServerHttp`) only to
+an agent that announces `mcpCapabilities.http` when it starts, because an entry
+an agent refuses fails the whole `session/new`. Some agents announce nothing yet
+take them: `mcpHttp: 'always'` (API 20) says so, and the agent then gets the
+session's HTTP servers whatever it announces. Timon may then also run a stdio
+server with environment variables itself and hand it to the agent over HTTP,
+the variables kept out of the agent's configuration. Leave it unset
+(`'announced'`) unless you checked that your agent takes them: an older Timon
+ignores it and declares stdio servers only.
 
 An agent that decides its tool uses alone (`permissionsByAgent: true`) never
 asks Timon, so Timon cannot refuse anything to it. When Timon runs one of its
@@ -1428,7 +1439,8 @@ applies to any provider; the sections after it are what each CLI taught.
   `--resume`; the CLI's stderr says when the session is gone.
 - On macOS the sign-in is in the keychain: declare the entry in
   `provider.osCredentials`. A background service cannot read it, which is why a
-  long-lived token (`timon auth claude-token set`) exists.
+  long-lived token (`timon auth claude-token set`) exists. A subscription account's
+  gauge reads the account's own entry with `account.readOsCredential` (API 20).
 - A custom endpoint sets thinking by environment variables (budget or switch), not
   by `--effort`; declare `reasoning.controls` accordingly (`thinkingControls` on a dialect).
 

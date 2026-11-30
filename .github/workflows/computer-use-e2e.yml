@@ -16,7 +16,10 @@ on:
       - 'orchestrator/src/machines/**'
       - 'orchestrator/src/plugins-bundled/computer-use/**'
       - 'orchestrator/src/plugins-bundled/machines/**'
+      - 'desktop/scripts/computer-use-a11y-win32-diag.ps1'
       - '.github/workflows/computer-use-e2e.yml'
+      # A new Electron changes the capture, input and window APIs computer use runs on.
+      - 'desktop/package-lock.json'
   workflow_dispatch:
 
 permissions:

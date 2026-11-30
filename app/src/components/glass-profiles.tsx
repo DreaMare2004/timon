@@ -1,13 +1,17 @@
 'use client';
 
-import { useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactElement } from 'react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
-import { Check, Pencil, Save, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Save, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { t } from '@/lib/i18n';
 import { loadLayout, saveLayout } from '@/lib/ui-layout-store';
-import { cn } from '@/lib/utils';
 import {
   GLASS_PROFILES_SCOPE, MAX_GLASS_PROFILES, MAX_GLASS_PROFILE_NAME,
   editGlassProfiles, glassSettingsOf, newProfileId, readGlassProfiles, sameGlassSettings, writeGlassProfiles,
@@ -49,29 +53,83 @@ export async function applyGlassSettings(settings: GlassSettings): Promise<boole
   return true;
 }
 
-const ICON_BUTTON = 'rounded p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50';
-const FIELD = 'min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-[13px] outline-none focus:border-primary';
+type NameDialogState = { kind: 'add' } | { kind: 'rename'; profile: GlassProfile };
 
-function NameForm({ initial, busy, onConfirm, onCancel, label }: { initial: string; busy: boolean; onConfirm: (name: string) => void; onCancel?: () => void; label: string }): ReactElement {
-  const [name, setName] = useState(initial);
+/** The name of a profile, asked only once "Save as profile" or "Rename" is chosen. */
+function NameDialog({ state, busy, onConfirm, onClose }: {
+  state: NameDialogState | null;
+  busy: boolean;
+  onConfirm: (name: string) => void;
+  onClose: () => void;
+}): ReactElement {
+  const [name, setName] = useState('');
+  useEffect(() => { if (state) setName(state.kind === 'rename' ? state.profile.name : ''); }, [state]);
+  const submit = (event: FormEvent): void => {
+    event.preventDefault();
+    if (name.trim()) onConfirm(name);
+  };
   return (
-    <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onConfirm(name); }}>
-      <input value={name} maxLength={MAX_GLASS_PROFILE_NAME} onChange={(e) => setName(e.target.value)} placeholder={t('appearance.glassProfiles.namePlaceholder')} aria-label={t('appearance.glassProfiles.namePlaceholder')} className={FIELD} autoFocus={!!onCancel} />
-      <button type="submit" disabled={busy || !name.trim()} className="rounded-md border border-border px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">{label}</button>
-      {onCancel && <button type="button" onClick={onCancel} aria-label={t('appearance.glassProfiles.cancel')} title={t('appearance.glassProfiles.cancel')} className={ICON_BUTTON}><X className="size-3.5" /></button>}
-    </form>
+    <Dialog open={state !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-sm" data-glass-profile-dialog={state?.kind}>
+        <form onSubmit={submit} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle>{state?.kind === 'rename' ? t('appearance.glassProfiles.renameOne', { name: state.profile.name }) : t('appearance.glassProfiles.saveTitle')}</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={name}
+            maxLength={MAX_GLASS_PROFILE_NAME}
+            onChange={(event) => { setName(event.target.value); }}
+            placeholder={t('appearance.glassProfiles.namePlaceholder')}
+            aria-label={t('appearance.glassProfiles.namePlaceholder')}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>{t('appearance.glassProfiles.cancel')}</Button>
+            <Button type="submit" disabled={busy || !name.trim()}>{state?.kind === 'rename' ? t('appearance.glassProfiles.rename') : t('appearance.glassProfiles.saveConfirm')}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
+function DeleteDialog({ profile, busy, onConfirm, onClose }: {
+  profile: GlassProfile | null;
+  busy: boolean;
+  onConfirm: (profile: GlassProfile) => void;
+  onClose: () => void;
+}): ReactElement {
+  return (
+    <Dialog open={profile !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-sm" data-glass-profile-dialog="delete">
+        <DialogHeader>
+          <DialogTitle>{profile ? t('appearance.glassProfiles.deleteConfirm', { name: profile.name }) : ''}</DialogTitle>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>{t('appearance.glassProfiles.cancel')}</Button>
+          <Button type="button" variant="destructive" disabled={busy} onClick={() => { if (profile) onConfirm(profile); }}>{t('appearance.glassProfiles.deleteAction')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The general blur and transparency a set of glass settings holds, on one line. */
+function settingsStatus(settings: GlassSettings): string {
+  return t('appearance.glassTuningStatus', { blur: settings.glassBlur, transparency: settings.glassTransparency });
+}
+
 /**
- * Saved glass profiles on the Appearance screen: apply, rename, overwrite with
- * the current glass, delete, and save the current glass under a new name.
- * `onApply` goes through the screen's own write, so the row stays whole.
+ * Saved glass profiles on the Appearance screen, as a settings card: one row
+ * per profile (its values, "Apply", and rename / overwrite / delete in its
+ * "…" menu), then the current glass with "Save as profile". A name is asked
+ * in a dialog, only once the gesture is made. `onApply` goes through the
+ * screen's own write, so the row stays whole.
  */
 export function GlassProfilesSection({ native, onApply }: { native: NativeAppearance; onApply: (settings: GlassSettings) => void }): ReactElement {
   const { profiles, ready, edit } = useGlassProfiles();
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [naming, setNaming] = useState<NameDialogState | null>(null);
+  const [deleting, setDeleting] = useState<GlassProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const current = glassSettingsOf(native);
   const run = async (change: ProfileEdit, done?: () => void) => {
@@ -81,43 +139,62 @@ export function GlassProfilesSection({ native, onApply }: { native: NativeAppear
     if (!ok) { toast.error(t('appearance.glassProfiles.saveError')); return; }
     done?.();
   };
+  const confirmName = (name: string) => {
+    if (!naming) return;
+    if (naming.kind === 'rename') void run({ kind: 'rename', id: naming.profile.id, name }, () => setNaming(null));
+    else void run({ kind: 'add', id: newProfileId(), name, settings: current }, () => setNaming(null));
+  };
+  const full = profiles.length >= MAX_GLASS_PROFILES;
   return (
-    <div className="mt-6">
-      <span className="text-[13px] font-medium leading-snug">{t('appearance.glassProfiles.title')}</span>
-      <p className="mt-0.5 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('appearance.glassProfiles.hint')}</p>
-      <div className="mt-3 flex max-w-xl flex-col gap-0.5">
-        {ready && profiles.length === 0 && <p className="text-[12px] text-muted-foreground">{t('appearance.glassProfiles.empty')}</p>}
+    <>
+      <ProviderSection title={t('appearance.glassProfiles.title')} className="mt-6">
         {profiles.map((profile) => {
           const active = sameGlassSettings(profile.settings, current);
-          if (renaming === profile.id) {
-            return <div key={profile.id} className="px-2 py-1"><NameForm initial={profile.name} busy={busy} label={t('appearance.glassProfiles.rename')} onCancel={() => setRenaming(null)} onConfirm={(name) => void run({ kind: 'rename', id: profile.id, name }, () => setRenaming(null))} /></div>;
-          }
-          if (confirmDelete === profile.id) {
-            return (
-              <div key={profile.id} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px]">
-                <span className="min-w-0 flex-1">{t('appearance.glassProfiles.deleteConfirm', { name: profile.name })}</span>
-                <button type="button" disabled={busy} onClick={() => void run({ kind: 'remove', id: profile.id }, () => setConfirmDelete(null))} aria-label={t('appearance.glassProfiles.delete', { name: profile.name })} className={cn(ICON_BUTTON, 'text-destructive hover:text-destructive')}><Check className="size-3.5" /></button>
-                <button type="button" onClick={() => setConfirmDelete(null)} aria-label={t('appearance.glassProfiles.cancel')} className={ICON_BUTTON}><X className="size-3.5" /></button>
-              </div>
-            );
-          }
           return (
-            <div key={profile.id} data-glass-profile={profile.id} className={cn('group flex items-center gap-1 rounded-lg px-2 py-1 text-[13px]', active ? 'bg-foreground/[0.08]' : 'hover:bg-foreground/[0.05]')}>
-              <button type="button" onClick={() => onApply(profile.settings)} className={cn('flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left', active ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')} title={t('appearance.glassProfiles.apply', { name: profile.name })}>
-                <span className="flex size-3.5 shrink-0 items-center justify-center">{active && <Check className="size-3.5 text-primary" />}</span>
-                <span className="truncate">{profile.name}</span>
-              </button>
-              <button type="button" disabled={busy} onClick={() => setRenaming(profile.id)} aria-label={t('appearance.glassProfiles.renameOne', { name: profile.name })} title={t('appearance.glassProfiles.renameOne', { name: profile.name })} className={ICON_BUTTON}><Pencil className="size-3.5" /></button>
-              <button type="button" disabled={busy || active} onClick={() => void run({ kind: 'overwrite', id: profile.id, settings: current }, () => toast.success(t('appearance.glassProfiles.overwritten', { name: profile.name })))} aria-label={t('appearance.glassProfiles.overwrite', { name: profile.name })} title={t('appearance.glassProfiles.overwrite', { name: profile.name })} className={ICON_BUTTON}><Save className="size-3.5" /></button>
-              <button type="button" disabled={busy} onClick={() => setConfirmDelete(profile.id)} aria-label={t('appearance.glassProfiles.delete', { name: profile.name })} title={t('appearance.glassProfiles.delete', { name: profile.name })} className={ICON_BUTTON}><Trash2 className="size-3.5" /></button>
-            </div>
+            <ProviderSettingRow
+              key={profile.id}
+              data-glass-profile={profile.id}
+              data-glass-profile-active={active ? '' : undefined}
+              title={<span className="truncate">{profile.name}</span>}
+              status={active ? t('appearance.glassProfiles.active') : settingsStatus(profile.settings)}
+              action={active ? (
+                <Check aria-label={t('appearance.glassProfiles.active')} className="mx-2 size-4 text-primary" />
+              ) : (
+                <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => onApply(profile.settings)} title={t('appearance.glassProfiles.apply', { name: profile.name })} data-glass-profile-apply={profile.id}>
+                  {t('appearance.glassProfiles.applyShort')}
+                </Button>
+              )}
+              menuLabel={t('appearance.glassProfiles.more', { name: profile.name })}
+              menu={(
+                <>
+                  <DropdownMenuItem disabled={busy} onSelect={() => setNaming({ kind: 'rename', profile })} data-glass-profile-rename={profile.id}>
+                    <Pencil aria-hidden />{t('appearance.glassProfiles.renameMenu')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={busy || active} onSelect={() => void run({ kind: 'overwrite', id: profile.id, settings: current }, () => toast.success(t('appearance.glassProfiles.overwritten', { name: profile.name })))} data-glass-profile-overwrite={profile.id}>
+                    <Save aria-hidden />{t('appearance.glassProfiles.overwriteMenu')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => setDeleting(profile)} data-glass-profile-delete={profile.id}>
+                    <Trash2 aria-hidden />{t('appearance.glassProfiles.deleteMenu')}
+                  </DropdownMenuItem>
+                </>
+              )}
+            />
           );
         })}
-        {profiles.length < MAX_GLASS_PROFILES && <div className="mt-2">
-          <NameForm key={profiles.length} initial="" busy={busy || !ready} label={t('appearance.glassProfiles.save')} onConfirm={(name) => void run({ kind: 'add', id: newProfileId(), name, settings: current })} />
-        </div>}
-      </div>
-    </div>
+        <ProviderSettingRow
+          data-glass-profile-current=""
+          title={t('appearance.glassProfiles.current')}
+          status={full ? t('appearance.glassProfiles.full') : settingsStatus(current)}
+          action={full ? undefined : (
+            <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy || !ready} onClick={() => setNaming({ kind: 'add' })} data-glass-profile-save="">
+              {t('appearance.glassProfiles.saveAs')}
+            </Button>
+          )}
+        />
+      </ProviderSection>
+      <NameDialog state={naming} busy={busy} onConfirm={confirmName} onClose={() => setNaming(null)} />
+      <DeleteDialog profile={deleting} busy={busy} onConfirm={(profile) => void run({ kind: 'remove', id: profile.id }, () => setDeleting(null))} onClose={() => setDeleting(null)} />
+    </>
   );
 }
 

@@ -27,7 +27,6 @@ const { registerRoutes: registerNotifs } = await import('../notifications/routes
 const { registerRoutes: registerBacklog } = await import('../kanban/project-todo-routes.js');
 const { registerRoutes: registerMemory } = await import('../memory/routes.js');
 const { registerRoutes: registerDreams } = await import('../dreams/routes.js');
-const { registerRoutes: registerBrowser } = await import('../browser-embedded/routes.js');
 const { registerRoutes: registerMissions } = await import('../missions/routes.js');
 const { registerRoutes: registerHttp } = await import('../http/routes.js');
 const { dbApi } = await import('../../db.js');
@@ -44,7 +43,6 @@ registerNotifs(app);
 registerBacklog(app);
 registerMemory(app);
 registerDreams(app);
-registerBrowser(app);
 registerMissions(app);
 registerHttp(app);
 
@@ -124,15 +122,6 @@ const adaDream = dbApi.insertDreamProposal({
 });
 const adminDream = dbApi.insertDreamProposal({
   kind: 'improve', project: 'p', title: 'admin dream', body: 'b', ownerUserId: adminId,
-});
-
-dbApi.upsertBrowserSession({
-  project: 'ada-b', containerName: 'c-ada', cdpPort: 9311, novncPort: 3011,
-  status: 'stopped', ownerUserId: adaId,
-});
-dbApi.upsertBrowserSession({
-  project: 'admin-b', containerName: 'c-admin', cdpPort: 9312, novncPort: 3012,
-  status: 'stopped', ownerUserId: adminId,
 });
 
 const adaMission = randomUUID();
@@ -216,16 +205,6 @@ test('Ada does not see the superadmin\'s dreams', async () => {
   const ids = ((list.json as { dreams: Array<{ id: number }> }).dreams).map((d) => d.id);
   assert.ok(ids.includes(adaDream));
   assert.ok(!ids.includes(adminDream));
-});
-
-test('Ada does not see the superadmin\'s browser sessions; start is 404', async () => {
-  const list = await call('GET', '/api/browser', { cookie: adaCookie });
-  assert.equal(list.status, 200);
-  const projects = ((list.json as { sessions: Array<{ project: string }> }).sessions).map((s) => s.project);
-  assert.ok(projects.includes('ada-b'));
-  assert.ok(!projects.includes('admin-b'));
-  const start = await call('POST', '/api/browser/admin-b/start', { cookie: adaCookie });
-  assert.equal(start.status, 404);
 });
 
 test('Ada does not see the superadmin\'s agent messages', async () => {

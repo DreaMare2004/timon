@@ -17,6 +17,7 @@ import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
 import { bus } from './bus.js';
 import { loadConfig, type AgentConfig } from './agent.js';
+import { agentModelOn, missionModel } from './agent-config.js';
 import { reportReroutedShellPreallow } from './auto-mode-preallow.js';
 import { readRoles, type RoleSpec, type TaskRole } from './projects.js';
 import {
@@ -58,8 +59,9 @@ import {
 } from './git-integration.js';
 import { integrationBaseRef, readProjectIntegration } from './project-integration.js';
 import { chainLanding } from './chain-landing.js';
-import { spawnWideningRefusal } from './users/privileged-overrides.js';
+import { bypassMissionGrant, spawnWideningRefusal } from './users/privileged-overrides.js';
 import { isMirrorTask } from './task-mirror.js';
+import { liveTaskHolder } from './task-launch-guard.js';
 import {
   backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
@@ -301,6 +303,8 @@ function depsGate(task: TaskRow): DepGate {
 /** Last wait reason logged per task: the dispatcher ticks every few seconds,
  *  so a reason is logged once, and again only when it changes. */
 const lastWaitLogged = new Map<string, string>();
+/** The live mission a waiting task was last logged as held by. */
+const heldLogged = new Map<string, string>();
 
 /**
  * Resolves the worktree to use for a task at spawn time.
@@ -908,7 +912,7 @@ export function resolveTaskLlm(
     spec?.backend ??
     cfg.backend ??
     (cache ? (cache.defaultBackend ??= defaultBackendName()) : defaultBackendName());
-  const model = task.model_override ?? series?.model ?? spec?.model ?? cfg.model ?? null;
+  const model = task.model_override ?? series?.model ?? spec?.model ?? agentModelOn(cfg, backend);
   return { backend, model: modelOnBackend(backend, model, cache) };
 }
 
@@ -926,7 +930,7 @@ export function missionLlm(
   const backend = mission.backend_override ??
     cfg.backend ??
     (cache ? (cache.defaultBackend ??= defaultBackendName()) : defaultBackendName());
-  return { backend, model: modelOnBackend(backend, mission.model_override ?? cfg.model ?? null, cache) };
+  return { backend, model: modelOnBackend(backend, missionModel(cfg, mission), cache) };
 }
 
 /**
@@ -941,7 +945,7 @@ export function frozenTaskLlm(
 ): { backend: BackendName | null; model: string | null } {
   const backend = resolved.backend ?? asBackendName(runnerCfg.backend) ?? null;
   if (resolved.model || !backend) return { backend, model: resolved.model };
-  return { backend, model: backend === runnerCfg.backend ? runnerCfg.model ?? null : null };
+  return { backend, model: agentModelOn(runnerCfg, backend) };
 }
 
 /** Task types that run IN Timon's working tree: a `code` task writes in its
@@ -1363,7 +1367,10 @@ export function taskExtrasRefusal(
   };
   if (!extras.extra_allowed_tools && !extras.extra_mcp_servers && !extras.extra_skills) return null;
   const config = (() => { try { return loadConfig(agentName); } catch { return null; } })();
-  return spawnWideningRefusal(extras, config, agentName);
+  const refusal = spawnWideningRefusal(extras, config, agentName);
+  // The route let a mission in bypassPermissions write them (`bypassMissionGrant`):
+  // judged again on that mission's live mode, as the route would judge it now.
+  return refusal && bypassMissionGrant(task.creator_mission_id) ? null : refusal;
 }
 
 /**
@@ -1537,8 +1544,13 @@ async function dispatch(): Promise<void> {
       .map((t) => mergeLockKey(t)),
   );
 
-  for (const task of candidates) {
+  for (const listed of candidates) {
     if (spawned >= slots) break;
+    // The list is read once, and the loop awaits git and launches between two
+    // tasks: by the time it reaches this one, a person, an agent or another
+    // pass may have moved it. Only the row as it is now decides (TODO #1263).
+    const task = dbApi.getTask(listed.id);
+    if (!task || task.status !== 'PENDING') continue;
     // A mirror task is the image of an external ticket, never work. The query
     // already leaves it out (`listPendingReady`); this is the guard that holds
     // if another source of candidates ever feeds the loop.
@@ -1598,6 +1610,7 @@ async function dispatch(): Promise<void> {
     const routing = resolveTaskRouting(task);
     const effectiveAgentName = routing.agent;
     const rerouted = effectiveAgentName !== task.agent_name;
+    let claimed: TaskRow | null = null;
 
     try {
       let taskExtraSkills: string[] = [];
@@ -1675,6 +1688,18 @@ async function dispatch(): Promise<void> {
       // A git task the dispatcher could not give a worktree would start in the
       // agent's own folder: the shared checkout every other agent writes to.
       if (await blockIfSharedCheckout(task, wt, effectiveAgentName)) continue;
+      // A mission still in its turn on this task, or in its worktree: a second
+      // one would write the same files. Not a block: the task waits for it.
+      const holder = liveTaskHolder(task, wt?.path ?? null);
+      if (holder) {
+        const why = `mission ${holder.missionId.slice(0, 8)} is still working ${holder.via === 'task' ? 'on this task' : `in its worktree ${wt?.path ?? ''}`}`;
+        if (heldLogged.get(taskId) !== holder.missionId) {
+          heldLogged.set(taskId, holder.missionId);
+          console.log(`[dispatcher] task ${taskId} waiting: ${why}`);
+        }
+        continue;
+      }
+      heldLogged.delete(taskId);
       // Only the tasks that move a base read it: a detached HEAD reads as null.
       const activeBranch = wt && (task.type === 'merge' || (task.type === 'code' && task.pipeline === 'code-self'))
         ? await currentBranch(wt.sourceRepo)
@@ -1708,6 +1733,14 @@ async function dispatch(): Promise<void> {
         pipelineDirective(task, wt ? { sourceRepo: wt.sourceRepo, activeBranch } : undefined) +
           worktreeDirective(task, wt, activeBranch),
       );
+      // The reservation comes last, right before the mission: every refusal
+      // above leaves the task PENDING or BLOCKED by its own path, and a second
+      // pass that read the same queue finds the task taken and launches nothing.
+      claimed = dbApi.claimTaskForDispatch(taskId);
+      if (!claimed) {
+        console.log(`[dispatcher] task ${taskId} skipped: no longer PENDING when its launch was due`);
+        continue;
+      }
       const missionId = await spawnAgent(
         effectiveAgentName,
         prompt.text,
@@ -1744,7 +1777,11 @@ async function dispatch(): Promise<void> {
           title: task.title,
         },
       );
-      dbApi.assignTaskMission(taskId, missionId);
+      // From here the mission exists: whatever fails next, the task is not
+      // handed back to the queue, or the next tick would launch a twin.
+      const reserved = claimed;
+      claimed = null;
+      dbApi.assignTaskMission(taskId, missionId, reserved);
       // Sets task_id + parent_agent + parent_mission_id on the mission
       // for the lineage graph. Both come from the mission that created the
       // task (creator_mission_id, set at kanban_add) — the one the
@@ -1771,6 +1808,9 @@ async function dispatch(): Promise<void> {
       spawned++;
     } catch (err) {
       const msg = (err as Error).message;
+      // The mission never got the task: back to PENDING before the paths below
+      // block it or leave it for the next tick.
+      if (claimed) dbApi.releaseTaskClaim(claimed);
       // Refused before spawn: nothing failed, and no spawn would do better until
       // the backend reopens. Counted below, three refusals made a `crash` that ate
       // the task's requeue budget and ended in a block nothing lifts (TIM-0134).
