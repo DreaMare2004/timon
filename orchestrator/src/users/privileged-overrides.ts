@@ -519,6 +519,7 @@ export type WideningRequest = {
   computer_use?: unknown;
   computer_use_apps?: unknown;
   computer_use_mode?: unknown;
+  computer_use_machine?: unknown;
 };
 
 export type WideningGrant = {
@@ -529,6 +530,7 @@ export type WideningGrant = {
   /** As stored: bare names or `{ app, mode }` objects. */
   computer_use_apps?: readonly unknown[] | null;
   computer_use_mode?: string | null;
+  computer_use_machine?: string | null;
 } | null;
 
 /**
@@ -599,6 +601,16 @@ export function agentWideningRefusal(
     const current = granted?.computer_use_mode === 'background' ? 'background' : 'foreground';
     if (wanted.computer_use_mode !== current) {
       return `${label('computer_use_mode')} changes how the agent drives the screen: an agent's token cannot change it, whatever its account holds. `
+        + 'A person sets it from the Agents page of the app. Sending it unchanged is accepted';
+    }
+  }
+
+  // Which computer the agent drives: only a person points an agent at another machine (or back at its own).
+  if (wanted.computer_use_machine !== undefined) {
+    const wantedMachine = typeof wanted.computer_use_machine === 'string' && wanted.computer_use_machine.trim() !== '' ? wanted.computer_use_machine.trim() : null;
+    const currentMachine = typeof granted?.computer_use_machine === 'string' && granted.computer_use_machine.trim() !== '' ? granted.computer_use_machine.trim() : null;
+    if (wantedMachine !== currentMachine) {
+      return `${label('computer_use_machine')} changes which computer the agent controls: an agent's token cannot change it, whatever its account holds. `
         + 'A person sets it from the Agents page of the app. Sending it unchanged is accepted';
     }
   }
