@@ -201,6 +201,14 @@ try {
   r = await tool("get_page_text", { tabId });
   check(/^clicked/.test(r.text), `the click must have run the page's handler: ${r.text.slice(0, 80)}`);
   step("navigate, get_page_text and a real mouse click (computer) work in the agent's window");
+  // The halo of the agent's page: drawn by the extension after a command, in the agent's own window only.
+  const agentPage = await until("the agent's page", async () => (await targets()).find((t) => t.type === "page" && t.url === `${site}/b`));
+  const agentCdp = await attach(agentPage.webSocketDebuggerUrl);
+  check(await agentCdp.eval("!!document.getElementById('__timon_halo')"), "no halo on the agent's page after its commands");
+  for (const other of (await targets()).filter((t) => t.type === "page" && t.id !== agentPage.id && /^https?:/.test(t.url))) {
+    check(!(await (await attach(other.webSocketDebuggerUrl)).eval("!!document.getElementById('__timon_halo')")), `the halo must not appear on a page outside the agent's window: ${other.url}`);
+  }
+  step("the agent's page shows its halo after a command, and no other page does");
   r = await tool("tabs_close", { tabId });
   check(!r.error, `tabs_close: ${r.text}`);
   r = await tool("tabs_context");
