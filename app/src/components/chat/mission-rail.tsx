@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { AlertCircle, Check, ChevronDown, Columns2, Copy, ListFilter, Pencil, Square, SquarePen, TerminalSquare } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown, Columns2, Copy, ListFilter, Pencil, Search, Square, SquarePen, TerminalSquare, X } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
 
@@ -32,6 +32,8 @@ import { HumanFace, humanSpeaker } from './human-speaker';
 import type { MissionSummary } from './chat-types';
 import { NativeViewCover } from '@/lib/native-view-cover';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { missionSearchQuery } from '@/lib/mission-rail-search';
+import { MissionSearchResults, useMissionSearch } from './mission-search-results';
 
 /** Role of a mission whose agent declares none. */
 const OTHER_ROLE = 'other';
@@ -101,6 +103,10 @@ export function MissionRail({
     setToggledFor(expandSubagents);
     setToggled(new Set());
   }
+  /** The search field (TODO #1049): per window, never stored. Empty = the normal list. */
+  const [searchText, setSearchText] = useState('');
+  const searchQ = missionSearchQuery(searchText);
+  const search = useMissionSearch(searchQ);
 
   // The role is the agent's field, never its name's suffix (AGENTS.md): the
   // identity's role once the agents are read, the row's own copy until then.
@@ -480,11 +486,26 @@ export function MissionRail({
           />
         </NewMissionMenu>
       </div>
+      <MissionSearchField
+        value={searchText}
+        onChange={setSearchText}
+        onSubmit={() => {
+          const first = search.phase === 'done' ? search.answer.results[0] : undefined;
+          if (first) onPick(first.mission_id);
+        }}
+      />
       {menu && menuItems.length > 0 && (
         <FileContextMenu x={menu.x} y={menu.y} label={i18n('chatPage.renameMission')} items={menuItems} onClose={() => setMenu(null)} />
       )}
       <div className="flex-1 overflow-auto px-1.5 py-1.5">
-        {rail.entries.length === 0 ? (
+        {search.phase !== 'idle' ? (
+          <MissionSearchResults
+            state={search}
+            currentMissionId={currentMissionId}
+            identityOf={identityOf}
+            onPick={(id) => onPick(id, null)}
+          />
+        ) : rail.entries.length === 0 ? (
           <div className="px-2 py-3 text-[11.5px] text-muted-foreground/70">
             {missions.length === 0
               ? i18n('missionRail.noMissions')
@@ -508,6 +529,42 @@ export function MissionRail({
               </div>
             );
           })
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The search field at the head of the widget: Escape clears it, Enter opens the first result. */
+function MissionSearchField({ value, onChange, onSubmit }: { value: string; onChange: (v: string) => void; onSubmit: () => void }) {
+  return (
+    <div className="shrink-0 px-2 pb-1.5">
+      <div className="relative flex h-7 items-center rounded-md bg-muted/60 text-muted-foreground transition-colors focus-within:bg-muted focus-within:text-foreground hover:bg-muted">
+        <Search aria-hidden className="pointer-events-none absolute left-2 size-3.5" />
+        <input
+          type="search"
+          value={value}
+          maxLength={500}
+          placeholder={i18n('missionSearch.placeholder')}
+          aria-label={i18n('missionSearch.label')}
+          title={i18n('missionSearch.label')}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && value) { e.preventDefault(); onChange(''); }
+            if (e.key === 'Enter') { e.preventDefault(); onSubmit(); }
+          }}
+          className="h-full w-full min-w-0 rounded-md bg-transparent pl-7 pr-7 text-[11.5px] text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+        />
+        {value && (
+          <button
+            type="button"
+            title={i18n('missionSearch.clear')}
+            aria-label={i18n('missionSearch.clear')}
+            onClick={() => onChange('')}
+            className="absolute right-1 grid size-5 place-items-center rounded text-muted-foreground outline-none hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3" />
+          </button>
         )}
       </div>
     </div>
