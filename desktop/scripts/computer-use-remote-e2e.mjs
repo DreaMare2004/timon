@@ -360,6 +360,9 @@ async function main() {
   await expectRefusal(backgroundOnly, 403, 'computer_background_only', 'background wins over the agent\'s foreground');
   if ((await textarea()) !== before) throw fail('A refused remote command changed the page.');
   await policyOf([{ agent: AGENT, apps: asApps('foreground') }]);
+  // The accessibility steps left the focus on the name field and the button: put it back in the
+  // textarea first, or the '!' lands in another element (first local Linux run, 30/11).
+  await js('document.getElementById("t").focus()');
   await agent('type', { text: '!' }, 'type (policy restored)');
   await expectEventually(textarea, `${before}!`, 'the host applies a changed policy at once');
 
