@@ -67,9 +67,11 @@ export function bypassMission(req: Request): MissionRow | null {
 /**
  * Tells the thread what now runs without anyone having switched it on: the
  * only place in the conversation the user learns it. Nothing to say for a
- * trigger saved off.
+ * trigger saved off. A routine is a schedule trigger without a script.
  */
-export function traceUnattended(mission: MissionRow, row: TriggerRow, scripts: readonly ScriptPin[]): void {
+export function traceUnattended(
+  mission: MissionRow, row: Pick<TriggerRow, 'id' | 'name' | 'source' | 'enabled'>, scripts: readonly ScriptPin[],
+): void {
   if (row.enabled !== 1) return;
   const payload = {
     trigger_id: row.id, name: row.name, source: row.source, enabled: true,
