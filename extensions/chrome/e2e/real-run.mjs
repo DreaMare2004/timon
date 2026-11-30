@@ -493,7 +493,9 @@ const scenarios = {
     // The bubble is off until the person turns it on for the site; a real click, since Chrome wants a gesture.
     await panelEval("document.querySelector('.topbar-tools .icon-btn:nth-last-child(2)').click()");
     await until("the settings", () => panelEval("!!document.querySelector('.setting input')"));
-    const toggle = await panelEval("(() => { const r = document.querySelector('.setting input').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+    // The first switch of the screen is "Allow on all sites" (turning it off here would defeat the copy's <all_urls>): pick the bubble's own, named after the site.
+    const siteHost = new URL(site).hostname;
+    const toggle = await panelEval(`(() => { const l = [...document.querySelectorAll('label.setting')].find((x) => x.textContent.includes(${JSON.stringify(siteHost)})); const r = l.querySelector('input').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
     await panel.send("Page.bringToFront");
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await panel.send("Input.dispatchMouseEvent", { type, x: toggle.x, y: toggle.y, button: "left", clickCount: 1 });
     await until("the site in the list", () => panelEval("document.querySelectorAll('.site-row').length === 1"), 10_000);
@@ -670,7 +672,7 @@ const scenarios = {
     await until("the task form", () => panelEval("!!document.querySelector('#task-title')"), 20_000);
     const title = `real-run task ${Date.now().toString(36)} (delete me)`;
     await panelEval(`(() => {
-      window.__made = null; const real = window.fetch; window.fetch = async (u, i) => { const r = await real(u, i); if (String(u).endsWith('/tasks') && i?.method === 'POST') window.__made = { status: r.status, ...(await r.clone().json().catch(() => ({}))) }; return r; };
+      window.__made = null; const real = window.fetch; window.fetch = async (u, i) => { const r = await real(u, i); if (String(u).endsWith('/tasks') && i?.method === 'POST') window.__made = { http: r.status, ...(await r.clone().json().catch(() => ({}))) }; return r; };
       const p = document.querySelector('#task-project'); p.value = ${JSON.stringify(slug)}; p.dispatchEvent(new Event('change'));
       document.querySelector('#task-type').value = 'chore'; document.querySelector('#task-title').value = ${JSON.stringify(title)};
       document.querySelector('#task-note').value = 'Made by the side panel real run; deleted right after.';
@@ -679,8 +681,9 @@ const scenarios = {
     await until("the daemon's answer", () => panelEval("!!window.__made"), 20_000);
     const made = await panelEval("window.__made");
     // The witness has no Kanban: it answers the route's own refusal. A real daemon must create the task.
-    if (made.status !== 201 && !real) return { skip: true, detail: `the form was filled and sent; the witness daemon has no board to create a task on (${made.status} ${made.error ?? made.code ?? ""})` };
-    check(made.status === 201 && made.id, `the daemon refused the task (${made.status} ${JSON.stringify(made).slice(0, 160)})`);
+    // The task body carries its own `status` ("PENDING"), so the HTTP code is kept apart under `http`.
+    if (made.http !== 201 && !real) return { skip: true, detail: `the form was filled and sent; the witness daemon has no board to create a task on (${made.http} ${made.error ?? made.code ?? ""})` };
+    check(made.http === 201 && made.id, `the daemon refused the task (${made.http} ${JSON.stringify(made).slice(0, 160)})`);
     const remove = trash("the task", () => asPerson(`/api/tasks/${made.id}`, { method: "DELETE" }));
     try {
       await shot("task-created");
