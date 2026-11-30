@@ -507,11 +507,15 @@ const scenarios = {
     await pageCdp.send("DOM.enable");
     const flat = async () => (await pageCdp.send("DOM.getFlattenedDocument", { depth: -1, pierce: true })).nodes;
     const allText = async () => (await flat()).filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("\n");
+    // The bubble's nodes live in a closed shadow root: DOM.getFlattenedDocument with `pierce` reaches them where a
+    // page script cannot. A button's text is that of all its descendants (the agent's head, then its name).
+    const textIn = (nodes, n) => nodes.filter((m) => m.parentId === n.nodeId).map((m) => (m.nodeType === 3 ? m.nodeValue : textIn(nodes, m))).join("").trim();
     const clickButton = async (predicate, what) => {
       const nodes = await flat();
-      const textOf = (n) => nodes.filter((m) => m.parentId === n.nodeId && m.nodeType === 3).map((m) => m.nodeValue).join("").trim();
-      const target = nodes.find((n) => n.nodeName === "BUTTON" && predicate(n, textOf(n)));
+      const target = nodes.find((n) => n.nodeName === "BUTTON" && predicate(n, textIn(nodes, n)));
       check(target, `no button ${what} on the page`);
+      // The card scrolls (a long list of agents): a click on a row below the fold would land on the page and put the bubble away.
+      await pageCdp.send("DOM.scrollIntoViewIfNeeded", { nodeId: target.nodeId });
       const { model } = await pageCdp.send("DOM.getBoxModel", { nodeId: target.nodeId });
       const [x1, y1, , , x3, y3] = model.content;
       for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await pageCdp.send("Input.dispatchMouseEvent", { type, x: (x1 + x3) / 2, y: (y1 + y3) / 2, button: "left", clickCount: 1 });
@@ -525,9 +529,24 @@ const scenarios = {
     await pageCdp.send("Page.bringToFront").catch(() => {});
     const { data } = await pageCdp.send("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(captures, "real-ask-bubble.png"), Buffer.from(data, "base64"));
+    // The same card in each scheme, with the agent spoken to last already chosen (the bubble reads both from storage on the next selection).
+    for (const scheme of ["dark", "light"]) {
+      await panelEval(`chrome.storage.local.set({ 'timon.appearance': { mode: ${JSON.stringify(scheme)} }, 'timon.recentAgents': [${JSON.stringify(agentName)}] })`);
+      await pageCdp.eval(`(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('p')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); })()`);
+      await sleep(600);
+      await clickButton((n) => n.attributes?.includes("dot"), "the Timon dot");
+      await until("the chosen agent on the card", async () => { const nodes = await flat(); return nodes.some((n) => n.nodeName === "BUTTON" && /\bwho\b/.test(n.attributes?.[n.attributes.indexOf("class") + 1] ?? "") && textIn(nodes, n).endsWith(agentName)); }, 15_000);
+      await sleep(500);
+      const shot2 = await pageCdp.send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(captures, `B2-after-${scheme}.png`), Buffer.from(shot2.data, "base64"));
+      check((await flat()).some((n) => n.nodeName === "svg" || n.nodeName === "svg:svg" || n.localName === "svg"), "the card's agent head is not drawn");
+    }
     let answers = [];
     if (real) {
-      await clickButton((_n, text) => text === agentName, `"${agentName}"`);
+      // The agent spoken to last is already chosen (its chip carries its name); else the list is open and the agent is picked.
+      const nodes = await flat();
+      const chosen = nodes.some((n) => n.nodeName === "BUTTON" && /\bwho\b/.test(n.attributes?.[n.attributes.indexOf("class") + 1] ?? "") && textIn(nodes, n).endsWith(agentName));
+      if (!chosen) await clickButton((_n, text) => text.endsWith(agentName), `"${agentName}"`);
       await clickButton((_n, text) => text === L.explain, `"${L.explain}"`);
       const reply = await replyAfterUser(L.explainMsg);
       const sent = (await historyOfNewest()).findLast((m) => m.role === "user" && m.text.includes(L.explainMsg));
