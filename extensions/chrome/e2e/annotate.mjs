@@ -7,6 +7,7 @@
 // Usage:  CHROMIUM_BIN=/path/to/chromium node extensions/chrome/e2e/annotate.mjs [capture-dir]
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only).
 import { spawn } from "node:child_process";
+import { englishExtension, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -19,7 +20,7 @@ if (!bin) {
 }
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const extension = resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 async function until(what, fn, ms = 15_000) {
@@ -94,14 +95,7 @@ const FIXTURE = `(() => {
   };
 })();`;
 
-const PAGE = `<!doctype html><meta charset="utf-8"><title>Acme pricing</title>
-<body style="margin:0;font:16px sans-serif;background:#f4efe9;color:#222">
-<header style="padding:24px 40px"><h1 style="margin:0">Pricing</h1></header>
-<section class="plans" style="display:flex;gap:24px;padding:0 40px">
-  <div class="plan" style="background:#fff;padding:20px;width:220px;border-radius:12px"><h2>Starter</h2><p>For tinkerers</p><button id="buy" style="padding:10px 18px">Buy now</button></div>
-  <div class="plan" style="background:#fff;padding:20px;width:220px;border-radius:12px"><h2>Team</h2><p>For companies</p><button class="cta" style="padding:10px 18px">Contact us</button></div>
-</section>
-<div style="height:1400px"></div></body>`;
+const PAGE = pages.pricing();
 
 const profile = mkdtempSync(join(tmpdir(), "timon-chrome-annotate-"));
 cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
@@ -116,7 +110,7 @@ writeFileSync(join(loaded, "manifest.json"), JSON.stringify(manifest));
 const port = 9722 + Math.floor(Math.random() * 400);
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${loaded}`,
-  `--disable-extensions-except=${loaded}`, "--no-first-run", "--no-default-browser-check", "--headless=new",
+  `--disable-extensions-except=${loaded}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
   ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
@@ -151,7 +145,7 @@ try {
   const pageCdp = await attach(page.webSocketDebuggerUrl);
   await pageCdp.send("Page.enable");
   await pageCdp.send("Emulation.setDeviceMetricsOverride", { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
-  await until("the page", async () => (await targets()).some((t) => t.id === page.id && t.title === "Acme pricing"));
+  await until("the page", async () => (await targets()).some((t) => t.id === page.id && t.title === "Pricing · Lumen Analytics"));
   await pageCdp.send("Page.bringToFront");
   const shot = async (target, name) => {
     if (!out) return;
@@ -211,6 +205,12 @@ try {
   await panel.eval(`(() => { const a = document.querySelectorAll('.annot-row textarea')[1]; a.value = 'Too tight, add padding'; a.dispatchEvent(new Event('input')); })()`);
   await sleep(500);
   await tool("browse");
+  if (PRESENT_DIR) {
+    const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab });
+    await snap({ name: "annotate", panel, page: pageCdp, title: "Pricing · Lumen Analytics", url: "lumen.example/pricing", renderer });
+    await renderer.close();
+    await pageCdp.send("Emulation.setDeviceMetricsOverride", { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
+  }
   await shot(pageCdp, "R-annotate-page.png");
   await panel.send("Page.bringToFront");
   await sleep(200);

@@ -10,6 +10,7 @@
 // The test page is served from 127.0.0.1, which the manifest already holds as a host permission: turning the bubble
 // on there needs no permission prompt (which a headless browser could not answer).
 import { spawn } from "node:child_process";
+import { englishExtension, PRESENT_DIR, makeRenderer, snap } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -22,7 +23,7 @@ if (!bin) {
 }
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
-const extension = resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 const step = (msg) => console.log(`ok: ${msg}`);
@@ -80,8 +81,8 @@ async function attach(wsUrl, { dom = true } = {}) {
     async clickButton(label) {
       const { nodes } = await send("DOM.getFlattenedDocument", { depth: -1, pierce: true });
       // Flattened nodes point at their parent: a button's label is the text nodes under it.
-      const textOf = (n) => nodes.filter((m) => m.parentId === n.nodeId && m.nodeType === 3).map((m) => m.nodeValue).join("");
-      const target = nodes.find((n) => n.nodeName === "BUTTON" && textOf(n).trim() === label);
+      const textOf = (n) => nodes.filter((m) => m.parentId === n.nodeId).map((m) => (m.nodeType === 3 ? m.nodeValue : textOf(m))).join("");
+      const target = nodes.find((n) => n.nodeType === 1 && ["BUTTON", "DIV", "LI", "SPAN"].includes(n.nodeName) && textOf(n).trim() === label && n.nodeName !== "SPAN") ?? nodes.find((n) => n.nodeType === 1 && textOf(n).trim() === label);
       check(target, `no button "${label}"`);
       const { model } = await send("DOM.getBoxModel", { nodeId: target.nodeId });
       const [x1, y1, , , x3, y3] = model.content;
@@ -150,12 +151,12 @@ const base = `http://127.0.0.1:${daemon.address().port}`;
 
 const page = createServer((_req, res) => {
   res.setHeader("content-type", "text/html; charset=utf-8");
-  res.end(`<!doctype html><title>Plan</title><body style="font:16px system-ui;margin:40px;max-width:520px">
-<h1>Release plan</h1>
+  res.end(`<!doctype html><meta charset="utf-8"><title>Plan</title><body style="margin:0;font:19px/1.7 Georgia,serif;color:#222;background:#fbfaf8">
+<header style="padding:22px 64px;border-bottom:1px solid #e6e1d8;font:600 15px -apple-system,Helvetica,sans-serif;letter-spacing:.06em;color:#8a5a3c">THE LONG BUILD · RELEASE NOTES</header>
+<article style="max-width:640px;margin:36px 0 0 64px"><h1 style="font-size:38px;line-height:1.15;margin:0 0 20px">The March release plan</h1>
 <p id="p">The beta ships on the eleventh, after the interface freeze, and the notes follow.</p>
-<p id="q">A second paragraph, outside the selection, to draw a zone on.</p>
-<input id="pw" type="password" value="hunter2-secret" size="30">
-<textarea id="ta" rows="2" cols="40">typed in a text field</textarea></body>`);
+<p id="q">Plugins are signed by the maintainers before the beta, and a second reviewer checks every bundle that touches the network.</p>
+<div style="margin-top:34px;font:15px -apple-system,Helvetica,sans-serif;color:#6b6258">Your notes (private)<br><input id="pw" type="password" value="hunter2-secret" size="30" style="padding:8px;margin:6px 8px 0 0"><textarea id="ta" rows="2" cols="40" style="padding:8px;vertical-align:top;margin-top:6px">typed in a text field</textarea></div></article></body>`);
 });
 await new Promise((r) => page.listen(0, "127.0.0.1", r));
 cleanups.push(async () => page.close());
@@ -166,7 +167,7 @@ cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRet
 const port = 9222 + Math.floor(Math.random() * 500);
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
-  `--disable-extensions-except=${extension}`, "--no-first-run", "--no-default-browser-check", "--headless=new",
+  `--disable-extensions-except=${extension}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
   "--window-size=1100,800", "--lang=en-US", ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
@@ -190,7 +191,7 @@ try {
   await until("the pairing form", () => panel.eval("!!document.querySelector('#code')"));
   await panel.eval(`(() => { document.querySelector('#addr').value = ${JSON.stringify(base)}; document.querySelector('#code').value = 'AAAAA-AAAAA'; document.querySelector('form').requestSubmit(); })()`);
   await until("the agent list", () => panel.eval("[...document.querySelectorAll('button.row')].some((b) => b.textContent.includes('Tim'))"));
-  L = (await panel.eval("chrome.i18n.getUILanguage()")).startsWith("fr") ? LABELS.fr : LABELS.en;
+  L = !PRESENT_DIR && (await panel.eval("chrome.i18n.getUILanguage()")).startsWith("fr") ? LABELS.fr : LABELS.en;
   step("panel paired with the fake daemon");
 
   // The page, opened after the panel so that it is the active tab the panel reads.
@@ -211,7 +212,7 @@ try {
   await until("the settings", () => panel.eval("!!document.querySelector('.setting input')"));
   await panel.shot("D-settings.png");
   // A real click: Chrome only answers a permission request that comes from a user gesture.
-  const toggle = await panel.eval("(() => { const r = document.querySelector('.setting input').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+  const toggle = await panel.eval("(() => { const r = [...document.querySelectorAll('label.setting')].find((l) => l.textContent.includes('127.0.0.1')).querySelector('input').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await panel.send("Input.dispatchMouseEvent", { type, x: toggle.x, y: toggle.y, button: "left", clickCount: 1 });
   await until("the site in the list", () => panel.eval("document.querySelectorAll('.site-row').length === 1"), 8_000).catch(async (e) => { throw new Error(e.message + "; panel: " + (await panel.eval("document.body.innerText")).replace(/\\s+/g, " ")); });
   step("bubble turned on for 127.0.0.1 (registered for that origin alone)");
@@ -235,11 +236,15 @@ try {
   await until("the card with the quick instructions", async () => (await pg.allText()).includes(L.Summarize));
   await until("the agent list in the card", async () => (await pg.allText()).includes("Tim"), 10_000);
   await pg.shot("D-bubble-card.png");
+  const present = PRESENT_DIR ? await makeRenderer({ cdpBase: cdp, attach, openTab }) : null;
+  const winSnap = (name, withoutPanel = true) => present && snap({ name, panel, page: pg, title: "The March release plan · The Long Build", url: "longbuild.example/march-plan", renderer: present, withoutPanel });
+  await winSnap("bubble-card");
   step("selection -> Timon button -> card with the quick instructions and the agents");
   await pg.clickButton("Tim"); // no recent agent yet: the person picks one
   await pg.clickButton(L.Explain);
   await until("the answer drawn in the bubble", async () => (await pg.allText()).includes("about the release plan."));
   await pg.shot("D-bubble-answer.png");
+  await winSnap("bubble-answer");
   check(sent.length === 1, `messages sent: ${sent.length}`);
   const first = sent[0];
   check(first.agent === "Tim" || AGENTS.some((a) => a.name === first.agent), `agent: ${first.agent}`);
@@ -260,6 +265,7 @@ try {
   check(!(await pg.eval("!!document.querySelector('timon-selection-bubble')")), "the bubble read a selection that sweeps over a password field");
   step("no bubble on a password field, in a text field by default, or on a select-all that sweeps over a password");
 
+  await pg.eval("getSelection().removeAllRanges()"); // the select-all above must not stay on screen
   // 4. The lasso: the overlay, a drawn rectangle, the capture cropped, the ask view in the panel.
   // A service worker cannot import() a module, so the real menu code runs from an extension page (the panel): same
   // module, same chrome.* calls (executeScript, captureVisibleTab, session storage).
@@ -285,6 +291,7 @@ try {
   await at("mouseMoved", rect.x + rect.w / 2, rect.y + rect.h / 2);
   await at("mouseMoved", rect.x + rect.w + 6, rect.y + rect.h + 6);
   await pg.shot("D-lasso-drawing.png");
+  await winSnap("lasso");
   await at("mouseReleased", rect.x + rect.w + 6, rect.y + rect.h + 6);
   await until("the overlay gone", () => pg.eval("!document.getElementById('timon-lasso')"));
   const pending = await until("the captured zone waiting for the panel", () => sw.eval("chrome.storage.session.get('timon.pendingAsk').then((o) => o['timon.pendingAsk'] ?? null)"), 20_000);
@@ -294,6 +301,7 @@ try {
   step(`zone captured: ${pending.image.media_type}, ${Math.round(pending.image.data.length * 0.75 / 1024)} KB`);
   await until("the ask view in the panel", () => panel.eval("!!document.querySelector('.zone-preview')"));
   await panel.shot("D-ask-zone.png");
+  if (PRESENT_DIR) await snap({ name: "ask-zone", panel });
   await panel.eval("(() => { [...document.querySelectorAll('#ask-view .row')].find((b) => b.textContent.includes('Coder')).click(); })()");
   await panel.eval(`[...document.querySelectorAll('#ask-view button')].find((b) => b.textContent.trim() === ${JSON.stringify(L.Summarize)}).click()`);
   await until("the zone message", () => sent.length === 2);
@@ -319,6 +327,7 @@ try {
   })()`);
   await until("the ask view with the quote", () => panel.eval("!!document.querySelector('.quote')"));
   await panel.shot("D-ask-selection.png");
+  if (PRESENT_DIR) await snap({ name: "ask-selection", panel });
   step("context menu: the ask view shows the selected text");
 } catch (err) {
   failed = true;

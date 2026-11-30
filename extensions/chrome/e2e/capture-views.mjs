@@ -9,6 +9,7 @@
 // Also prints, per view, whether anything overflows the panel sideways.
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only).
 import { spawn } from "node:child_process";
+import { englishExtension, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -25,7 +26,7 @@ const label = process.argv[3] ?? "view";
 const width = Number(process.argv[4] ?? 380);
 const height = 760;
 mkdirSync(out, { recursive: true });
-const extension = resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 async function until(what, fn, ms = 15_000) {
@@ -103,9 +104,9 @@ const FIXTURE = `(() => {
     { id: 'c4', agent: 'Watcher', preview: 'Disk usage report', started_at: now - 5 * 86400e3, ended_at: now - 5 * 86400e3, status: 'done' },
   ];
   const history = [
-    { role: 'user', text: 'Can you summarise this page and list the open questions?', page_attached: true },
-    { role: 'assistant', text: "Here is the short version.\\n\\n## What the page says\\n\\nThe page describes the **release plan** for *March*, with three milestones:\\n\\n1. Freeze the interface on the 4th\\n2. Ship the beta on the 11th\\n3. Publish the notes on \`docs.timon-ai.com\`\\n\\n### Open questions\\n\\n- Who signs the plugin bundle?\\n- Does the changelog need a French version?\\n\\n> Nothing here is final until the maintainers agree.\\n\\n\`\`\`\\nnpm test -- changes\\n\`\`\`\\n\\nSee [the plan](https://example.com/plan) for the details." },
-    { role: 'user', text: 'Thanks. Draft the announcement.' },
+    { role: 'user', text: 'Can you summarise this page and tell me what to check before buying?', page_attached: true },
+    { role: 'assistant', text: "Here is the short version.\\n\\n## What the page says\\n\\nThe **Atlas Trail Runner** is a *trail shoe* at **$139** (it was $165), with three things worth knowing:\\n\\n1. A rock plate and 6 mm lugs for grip\\n2. 268 g in size 43, with a 6 mm drop\\n3. Free returns within 60 days\\n\\n### Before you buy\\n\\n- It is not waterproof: the Gore-Tex version costs $20 more\\n- Sizes run about half a size small, according to the reviews\\n\\n> Reviewers love the grip; a few find the mesh too thin.\\n\\n\`\`\`\\nsize 43  =  EU 43  =  US 9.5\\n\`\`\`\\n\\nSee [the size guide](https://stride.example/size-guide) for the details." },
+    { role: 'user', text: 'Thanks. Draft a short comparison with the Ridge Pro 2.' },
     { role: 'assistant', text: 'Done: a first draft is ready for your review.' },
   ];
   const sse = (frames, hold) => {
@@ -140,7 +141,11 @@ const FIXTURE = `(() => {
       const tool = (name) => ({ kind: 'event', type: 'assistant', timestamp: at, payload: { message: { content: [{ type: 'tool_use', name }] } } });
       const phases = { working: [tool('Bash')], waiting: [tool('mcp__timon_ask__question')], done: [{ kind: 'event_delta', type: 'assistant_delta', payload: { text: 'All done.', mode: 'append' } }, { kind: 'event', type: 'assistant', timestamp: at, payload: { message: { content: [{ type: 'text', text: 'All done.' }] } } }, { kind: 'turn_complete', outcome: 'completed' }] };
       if (scn.phase && phases[scn.phase]) return sse(phases[scn.phase], true);
-      const frames = scn.quiet ? [] : [{ kind: 'event_delta', type: 'assistant_delta', payload: { text: 'Looking at the page now. The release plan has ', mode: 'append' } }];
+      if (scn.compare) {
+        const text = 'Here is how the three shoes compare.\\n\\n| | Atlas Trail Runner | Ridge Pro 2 | Lumen Road Racer |\\n|---|---|---|---|\\n| Price | $139 | $159 | $129 |\\n| Weight | 268 g | 285 g | 231 g |\\n| Drop | 6 mm | 8 mm | 4 mm |\\n| Best for | Mixed trails | Mountain races | Fast days on tarmac |\\n| Waterproof | No | Yes | No |\\n\\n**My pick:** the Atlas for mixed terrain. It is the best balance of weight and grip, and $20 under the Ridge.';
+        return sse([{ kind: 'event', type: 'assistant', timestamp: Date.now() + 5000, payload: { message: { content: [{ type: 'text', text }] } } }, { kind: 'turn_complete', outcome: 'completed' }]);
+      }
+      const frames = scn.quiet ? [] : [{ kind: 'event_delta', type: 'assistant_delta', payload: { text: 'Looking at the page now. The Atlas Trail Runner has ', mode: 'append' } }];
       if (scn.command) frames.push({ event: 'client-browser-command', data: { id: 'cmd1', tab: window.__lentTab, action: 'scroll', args: {}, deadline: Date.now() + 600000 } });
       return sse(frames, true);
     }
@@ -154,7 +159,7 @@ const FIXTURE = `(() => {
     if (path.startsWith('/clips')) {
       // Kept pages: a small store that lives as long as the page, so keeping and deleting show up in the list.
       const kept = (window.__clips ||= [
-        { id: 'k1', title: 'Release plan - March', url: 'https://example.com/plan', excerpt: 'Three milestones: freeze, beta, notes.', note: 'check the beta date', project: 'timon', created_at: now - 2 * 3600e3 },
+        { id: 'k1', title: 'Atlas Trail Runner · Stride', url: 'https://stride.example/atlas', excerpt: 'Rock plate, 6 mm lugs, 268 g. Free returns within 60 days.', note: 'compare with the Ridge before Friday', project: 'timon', created_at: now - 2 * 3600e3 },
         { id: 'k2', title: 'How plugins are signed', url: 'https://docs.example.org/signing', excerpt: 'Plugins carry an Ed25519 signature checked at install.', note: '', project: null, created_at: now - 30 * 3600e3 },
         { id: 'k3', title: 'Resume of the board meeting', url: 'https://example.net/board', excerpt: '', note: 'the pricing decision is on page 3', project: 'site', created_at: now - 4 * 86400e3 },
       ]);
@@ -174,7 +179,7 @@ cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRet
 const port = 9722 + Math.floor(Math.random() * 400);
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
-  `--disable-extensions-except=${extension}`, "--no-first-run", "--no-default-browser-check", "--headless=new",
+  `--disable-extensions-except=${extension}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
   ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
@@ -182,15 +187,18 @@ const cdp = `http://127.0.0.1:${port}`;
 const targets = async () => (await fetch(`${cdp}/json/list`)).json();
 const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
 
-const pageServer = createServer((_req, res) => {
+const PRODUCTS = { "/": ["Atlas Trail Runner", 139, 268], "/ridge": ["Ridge Pro 2", 159, 285], "/lumen": ["Lumen Road Racer", 129, 231] };
+const pageServer = createServer((req, res) => {
   res.setHeader("content-type", "text/html; charset=utf-8");
-  res.end("<!doctype html><title>Release plan - March</title><h1>Release plan</h1><p>Three milestones.</p>");
+  res.end(pages.product(...(PRODUCTS[new URL(req.url, "http://x").pathname] ?? PRODUCTS["/"])));
 });
 await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
 cleanups.push(async () => pageServer.close());
 const pageUrl = `http://127.0.0.1:${pageServer.address().port}/`;
 
 let failed = false;
+let renderer = null;
+const win = async (opts) => { if (!PRESENT_DIR) return; renderer ??= await makeRenderer({ cdpBase: cdp, attach, openTab }); await snap({ renderer, ...opts }); };
 try {
   const worker = await until("the service worker", async () => (await targets()).find((t) => t.type === "service_worker" && t.url.endsWith("/src/background.js")));
   const panelUrl = `chrome-extension://${new URL(worker.url).host}/src/sidepanel.html`;
@@ -271,7 +279,7 @@ try {
   await both(v.panel, "08-thread-new");
   await close(v.target);
 
-  v = await open({});
+  v = await open({ quiet: true });
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
   await clickText(v.panel, "button.row", "Tim");
   await until("the history", () => v.panel.eval("document.querySelectorAll('.msg').length >= 4"));
@@ -288,7 +296,7 @@ try {
   await clickText(v.panel, "button.row", "Coder");
   await until("the thread", () => v.panel.eval("!!document.querySelector('#attach')"));
   const pageTab = await openTab(pageUrl); // the newest tab is the active one the panel reads
-  await until("the page", async () => (await targets()).some((t) => t.id === pageTab.id && t.title.startsWith("Release plan")));
+  await until("the page", async () => (await targets()).some((t) => t.id === pageTab.id && t.title.startsWith("Atlas Trail")));
   await v.panel.eval("document.querySelector('#attach').click()");
   await until("the chip", () => v.panel.eval("!document.querySelector('.chip').hidden"));
   await v.panel.eval("document.querySelector('#lend').click()");
@@ -304,7 +312,11 @@ try {
     const { data } = await lentPage.send("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(out, `${label}-11b-lent-tab-halo.png`), Buffer.from(data, "base64"));
   }
-  const tabId = await v.panel.eval("chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url.startsWith('http://127.0.0.1') && t.title.startsWith('Release'))?.id)");
+  {
+    const lentPage = await attach(pageTab.webSocketDebuggerUrl);
+    await win({ name: "lent-tab", panel: v.panel, page: lentPage, title: "Atlas Trail Runner · Stride", url: "stride.example/atlas-trail-runner" });
+  }
+  const tabId = await v.panel.eval("chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url.startsWith('http://127.0.0.1') && t.title.startsWith('Atlas'))?.id)");
   await v.panel.eval(`window.__lentTab = ${tabId};
     const box = document.querySelector('textarea'); box.value = 'What is on this page?';
     document.querySelector('form.composer').requestSubmit()`);
@@ -423,10 +435,10 @@ try {
   await both(v.panel, "21-kept-ask-agent");
   await close(v.target);
   const keepPage = await openTab(pageUrl);
-  await until("the page", async () => (await targets()).some((t) => t.id === keepPage.id && t.title.startsWith("Release plan")));
+  await until("the page", async () => (await targets()).some((t) => t.id === keepPage.id && t.title.startsWith("Atlas Trail")));
   v = await open({});
   await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
-  await v.panel.eval(`chrome.storage.session.set({ 'timon.pendingClip': { url: ${JSON.stringify(pageUrl)}, title: 'Release plan - March', selection: 'Three milestones.' } })`);
+  await v.panel.eval(`chrome.storage.session.set({ 'timon.pendingClip': { url: ${JSON.stringify(pageUrl)}, title: 'Atlas Trail Runner · Stride', selection: 'Rock plate, 6 mm lugs and a breathable mesh upper.' } })`);
   await until("the form", () => v.panel.eval("!!document.querySelector('form.keep')"));
   await v.panel.eval("{ const n = document.querySelector('form.keep textarea:last-of-type'); n.value = 'to compare with the April plan'; }");
   await both(v.panel, "22-keep-form");
@@ -457,6 +469,46 @@ try {
   await sleep(200);
   await both(v.panel, "26-composer-more-menu");
   await close(v.target);
+
+  // 11. comparing three open tabs: the picker, then the table the agent answers with
+  {
+    const tabs = [await openTab(`${pageUrl}ridge`), await openTab(`${pageUrl}lumen`), await openTab(pageUrl)];
+    await until("the shoe tabs", async () => (await targets()).filter((t) => /· Stride/.test(t.title)).length >= 3);
+    v = await open({ compare: true });
+    await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+    await clickText(v.panel, "button.row", "Tim");
+    await until("the thread", () => v.panel.eval("!!document.querySelector('#more-tools')"));
+    await v.panel.eval("document.querySelector('#more-tools').click()");
+    await v.panel.eval("document.querySelector('#compare').click()");
+    await until("the picker", () => v.panel.eval("document.querySelectorAll('.compare-row').length >= 3"));
+    await v.panel.eval("[...document.querySelectorAll('.compare-row input')].slice(0, 3).forEach((b) => { b.checked = true; b.dispatchEvent(new Event('change')); })");
+    await sleep(300);
+    await both(v.panel, "27-compare-picker");
+    await v.panel.eval("document.querySelector('.compare .btn.primary').click()");
+    await until("the table", () => v.panel.eval("!!document.querySelector('.msg table')"), 25_000);
+    await sleep(400);
+    await both(v.panel, "28-compare-table");
+    for (const t of tabs) await close(t);
+    await close(v.target);
+  }
+  // 12. Timon on another computer, and the settings sections that are further down
+  v = await open({}, { paired: false });
+  await until("the form", () => v.panel.eval("!!document.querySelector('#mode-remote')"));
+  await v.panel.eval("document.querySelector('#mode-remote').click()");
+  await until("the remote form", () => v.panel.eval("!!document.querySelector('#remote-addr')"));
+  await v.panel.eval("document.querySelector('#remote-addr').value = 'https://studio.tail4f2a.ts.net'");
+  await both(v.panel, "29-remote-setup");
+  await close(v.target);
+  for (const [id, name] of [["all-sites-section", "30-settings-all-sites"], ["agents-settings", "31-settings-autonomous-agents"]]) {
+    v = await open({});
+    await until("the home", () => v.panel.eval("document.querySelectorAll('button.row').length > 3"));
+    await v.panel.eval("document.querySelector('.topbar-tools .icon-btn:nth-last-child(2)').click()");
+    await until("the section", () => v.panel.eval(`!!document.getElementById(${JSON.stringify(id)})`));
+    await v.panel.eval(`document.getElementById(${JSON.stringify(id)}).scrollIntoView()`);
+    await sleep(300);
+    await both(v.panel, name);
+    await close(v.target);
+  }
 
   console.log(`captured into ${out} (${label}, ${width}px)`);
   console.log(overflow.length ? `overflow:\n  ${overflow.join("\n  ")}` : "no view overflows sideways");
