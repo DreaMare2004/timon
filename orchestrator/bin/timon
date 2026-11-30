@@ -269,6 +269,16 @@ async function cmdInit(argv, remote) {
   const web = await localWebInterface(null);
   if (me.body?.needsSetup === false) {
     process.stdout.write('This Timon already has an account.\n');
+    // The account's session is gone by now: the operator's daemon token reads the
+    // list instead, the one read the route grants it (TODO #1268).
+    if (verbose) {
+      const tools = await httpRaw('GET', '/api/host/provider-clis', undefined, 20_000).catch(() => null);
+      if (tools?.ok && Array.isArray(tools.body?.backends)) {
+        process.stdout.write('\n' + aiToolLines(tools.body.backends, { verbose }).join('\n') + '\n\n');
+      } else {
+        process.stderr.write(`timon init: could not read the AI tools${tools ? ` (${tools.status})` : ''}; the web interface lists them in Settings > AI models > Providers.\n`);
+      }
+    }
     const firstRun = await daemonFirstRun(5000);
     for (const line of overviewLines({ api: API, reachable: true, needsSetup: false, firstRun, ...web }).slice(2)) process.stdout.write(line + '\n');
     return;
@@ -779,7 +789,8 @@ Getting started:
   timon                                   where this installation stands, and the next command
   timon init [--email A] [--name N]       start the setup from the terminal: background service,
              [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden;
-             [--verbose]                  --verbose prints the full installer commands); the
+             [--verbose]                  --verbose prints the full installer commands, and lists
+                                          the AI tools again once the account exists); the
                                           web interface finishes it (your AI, your main agent)
 
 Updates (run on the daemon host):

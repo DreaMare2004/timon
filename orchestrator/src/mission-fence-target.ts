@@ -13,6 +13,8 @@ import { lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } 
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { agentPackageCacheDir, isFenceAgent } from './host/isolation.js';
 import type { NodeRuntime } from './host/node-runtime.js';
+import { baseBackendId } from './backends/instance-id.js';
+import { launchProvenance } from './backends/launch-provenance.js';
 
 /** The orchestrator folder this code runs from: `src/` or `dist/` sit right below it, `bin/` beside them. */
 const ORCHESTRATOR_ROOT = resolve(import.meta.dirname, '..');
@@ -31,6 +33,16 @@ export function daemonRuntimePaths(
 ): string[] {
   const paths = [execPath, orchestratorRoot, mcpNode.command].filter((path) => isAbsolute(path));
   return [...new Set(paths)];
+}
+
+/**
+ * The program the daemon installed for `backend`, for the fence
+ * (`FenceTarget.installedProgram`): the launch provenance recorded when the
+ * daemon registered the agent it downloaded and verified (an account instance
+ * reads its base profile's). Undefined for every other backend.
+ */
+export function installedProgramOf(backend: string): string | undefined {
+  return launchProvenance(baseBackendId(backend))?.path;
 }
 
 export type GitDirsFs = {

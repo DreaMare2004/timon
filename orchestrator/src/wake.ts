@@ -469,6 +469,41 @@ function seriesPilotOf(
 }
 
 /**
+ * The series a work return belongs to: the one of its source task mission
+ * (`seriesPilotOf`), else, for a recap the wake-loop wrote, the one of the task
+ * its payload names.
+ *
+ * A recap about a task that never had a mission (blocked at dispatch) leaves
+ * from the system mission, so `from_mission` carries no series. Without this
+ * fallback, the wake mission spawned for it when the pilot cannot be resumed
+ * never adopted the series: it stayed pointed at a dead mission until the next
+ * return of a task that had one.
+ */
+function workSeriesOf(
+  msg: AgentMessageRow,
+  agent: string,
+): { seriesId: string; pilotMissionId: string | null } | null {
+  const fromMission = seriesPilotOf(msg, agent);
+  if (fromMission || msg.from_agent !== WAKE_SENDER) return fromMission;
+  let taskId: unknown;
+  try {
+    const p: unknown = JSON.parse(msg.payload);
+    if (typeof p !== 'object' || p === null || (p as { kind?: unknown }).kind !== 'wake_recap') return null;
+    taskId = (p as { task_id?: unknown }).task_id;
+  } catch {
+    return null;
+  }
+  const task = typeof taskId === 'string' ? dbApi.getTask(taskId) : null;
+  if (!task?.series_id) return null;
+  const pilotId = task.creator_mission_id ?? dbApi.seriesPilotMission(task.series_id);
+  const pilot = pilotId ? dbApi.getMission(pilotId) : null;
+  return {
+    seriesId: task.series_id,
+    pilotMissionId: pilot && pilotServes(msg, agent, pilot) ? pilot.id : null,
+  };
+}
+
+/**
  * May the series pilot receive `msg`, addressed to `agent`?
  *
  * Its own agent's messages, always. Case-insensitive comparison: the same agent
@@ -535,7 +570,7 @@ function adoptSeries(messages: AgentMessageRow[], agent: string, newMissionId: s
     // anything: taking the helm there stole it from the real pilot, by
     // another door than the ping-pong of 2026-10-01.
     if (!isWorkReturn(msg)) continue;
-    const s = seriesPilotOf(msg, agent);
+    const s = workSeriesOf(msg, agent);
     if (!s || seen.has(s.seriesId) || s.pilotMissionId === newMissionId) continue;
     seen.add(s.seriesId);
     // The outgoing pilot keeps the helm if it can still be resumed in place:
@@ -971,7 +1006,7 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     // missions on 2026-08-20 (each return woke a `.main` with no quota).
     // The series these returns come from may carry an orchestrator-specific
     // fallback plan; failing that we fall back to the global setting.
-    const wakeSeries = deliverable.map((m) => seriesPilotOf(m, agent)?.seriesId).find(Boolean) ?? null;
+    const wakeSeries = deliverable.map((m) => workSeriesOf(m, agent)?.seriesId).find(Boolean) ?? null;
     const redirect = await redirectIfStillDry(loadConfig(agent).backend ?? null, {
       seriesId: wakeSeries,
       scope: 'orchestrator',

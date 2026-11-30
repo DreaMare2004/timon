@@ -87,6 +87,25 @@ test('the profile agrees with fenceAccess on every path a mission may try', { sk
   }
 });
 
+test('the version folder of the mission\'s ACP registry agent is executable, its neighbours refused', { skip: MACOS_FIXTURES }, () => {
+  const agents = `${TH}/providers/acp-registry/agents`;
+  const version = `${agents}/mistral-vibe/3.1.4`;
+  const policy = policyFor({}, { installedProgram: `${version}/vibe-acp` });
+  const text = renderSeatbeltProfile(policy).text;
+  assert.ok(text.includes(`(allow process-exec* (subpath "${version}"))`));
+  const rules = rulesOf(text);
+  assert.deepEqual(evaluate(rules, `${version}/vibe-acp`), { read: true, write: false, exec: true });
+  for (const path of [
+    `${version}/vibe-acp`, `${version}/_internal/lib.dylib`, `${agents}/mistral-vibe/3.1.3/vibe-acp`, `${agents}/goose/1.0.0/goose`,
+    `${TH}/providers/acp-registry/state.json`, `${TH}/providers/x`, `${TH}/daemon-token`, `${TH}/secret-key`, ...PROBED_PATHS,
+  ]) {
+    assert.deepEqual(evaluate(rules, path), fenceAccess(policy, path), path);
+  }
+  for (const path of [`${agents}/mistral-vibe/3.1.3/vibe-acp`, `${TH}/providers/acp-registry/state.json`, `${TH}/daemon-token`, `${TH}/secret-key`]) {
+    assert.deepEqual(evaluate(rules, path), { read: false, write: false, exec: false }, path);
+  }
+});
+
 test('the private files of the Timon home are refused, its own folders reopened', { skip: MACOS_FIXTURES }, () => {
   const rules = rulesOf(renderSeatbeltProfile(policyFor()).text);
   for (const path of [`${TH}/daemon-token`, `${TH}/secret-key`, `${TH}/timon.db`, `${TH}/timon.config.json`]) {

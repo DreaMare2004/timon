@@ -52,6 +52,7 @@ import { isClosingOnly, parseTaskUpdateBody } from './task-update-body.js';
 import { parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody } from './task-write-bodies.js';
 import { parsePipelineCreateBody, parsePipelineRunBody, parsePipelineUpdateBody } from './pipeline-body.js';
 import { isOwnMissionTask, ownMissionTaskId } from './own-task.js';
+import { crossProjectRefusal, rejectCrossProject } from './project-fence.js';
 import { parseTaskCreateBody, type TaskCreateBody } from './task-create-body.js';
 import { countTaskAttachments, publicTaskAttachment, taskAttachmentsWithInherited } from '../../attachments.js';
 import { apiError, type ApiErrorBody } from '../../api-error.js';
@@ -1386,6 +1387,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // closing would be the only path of this file ignoring the partitioning.
     const task = scope.getTask(taskId);
     if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
+    if (rejectCrossProject(req, res, task)) return;
 
     if (outcome === 'failed') {
       const reason = (typeof body.reason === 'string' ? body.reason
@@ -1468,6 +1470,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const scope = scopedDb(viewerFromRequest(req));
     const task = scope.getTask(params.data.id);
     if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return; }
+    if (rejectCrossProject(req, res, task)) return;
     if (task.type !== 'code' && task.type !== 'merge') {
       res.status(400).json(apiError('task_not_mergeable', 'Only a code or merge task can be marked merged.'));
       return;
@@ -1549,6 +1552,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const scope = scopedDb(viewer);
     const task = scope.getTask(params.data.id);
     if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return; }
+    if (rejectCrossProject(req, res, task)) return;
     // A mission-bound token IS its mission; the header is only a claim (`pilotMissionOf`).
     const tokenMission = req.auth?.kind === 'api-token' ? req.auth.missionId : undefined;
     const raw = named === 'current' ? (tokenMission ?? req.header('X-TIMON-Mission') ?? '').trim() : named;
@@ -1606,6 +1610,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const scope = scopedDb(viewerFromRequest(req));
     const task = scope.getTask(req.params.id);
     if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
+    if (rejectCrossProject(req, res, task)) return;
     // An empty override means none: stored as '', it would pass for a requeue
     // correction while the dispatcher runs the task on the same LLM (TIM-0065).
     if (body.backend_override === '') body.backend_override = null;
@@ -1785,9 +1790,12 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       const scope = scopedDb(viewerFromRequest(req));
       const task = scope.getTask(params.data.id);
       if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return; }
+      if (rejectCrossProject(req, res, task)) return;
       const outcome = dbApi.deleteTask(params.data.id, {
         chain,
-        canDelete: (t) => scope.getTask(t.id) !== undefined,
+        // A chain reaching into another project stops there, like one
+        // reaching into someone else's tasks.
+        canDelete: (t) => scope.getTask(t.id) !== undefined && crossProjectRefusal(req, t) === null,
       });
       if (outcome.result === 'deleted') { res.json({ ok: true, deleted: outcome.chain }); return; }
       res.status(outcome.result === 'not_found' ? 404 : outcome.result === 'forbidden' ? 403 : 409)

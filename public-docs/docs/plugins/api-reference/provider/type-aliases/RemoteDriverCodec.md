@@ -37,7 +37,7 @@
 
 ##### args
 
-`Omit`\<[`RemoteSessionOpenArgs`](RemoteSessionOpenArgs.md), `"env"` \| `"profileId"` \| `"launch"`\> & `Partial`\<`Pick`\<[`RemoteSessionOpenArgs`](RemoteSessionOpenArgs.md), `"env"` \| `"profileId"` \| `"launch"`\>\>
+`Omit`\<[`RemoteSessionOpenArgs`](RemoteSessionOpenArgs.md), `"launch"` \| `"env"` \| `"profileId"`\> & `Partial`\<`Pick`\<[`RemoteSessionOpenArgs`](RemoteSessionOpenArgs.md), `"launch"` \| `"env"` \| `"profileId"`\>\>
 
 #### Returns
 

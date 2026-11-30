@@ -342,6 +342,7 @@
     "task_mark_merged_failed": "The task could not be marked merged.",
     "crash_loop": "This task cannot be put back in the queue yet: {detail}",
     "task_mission_running": "This task's mission is still running: stop it before putting the task back in the queue.",
+    "task_other_project": "This agent belongs to the {agentProject} project ({agent}): it may only change the tasks of that project.",
     "todo_status_filter_invalid": "Choose open, done, promoted or all.",
     "todo_urgency_filter_invalid": "Unknown urgency in the filter.",
     "todo_landing_filter_invalid": "Unknown pull request state in the filter.",

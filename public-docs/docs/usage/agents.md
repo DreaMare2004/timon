@@ -181,6 +181,18 @@ An agent can start a mission for another agent, or assign it a Kanban task, only
 - Asking an agent it does not orchestrate is refused with a **403** naming both agents, the rule that decided (a list set by hand, or the reporting lines) and what would allow it.
 - An agent cannot change these rights, nor move an agent it does not orchestrate, nor change its own reporting line.
 
+### Kanban tasks stay inside their project
+
+An agent attached to a project can change, close or delete only the Kanban tasks of that project, whether it uses its tools (`kanban_update`, `kanban_delete`, `kanban_mark_as_done`, `kanban_mark_as_failed`) or the `timon task` commands. A task of another project, or of no project, is refused with a **403** naming the agent and its project, and nothing on the task changes. Reading is not affected: `kanban_list` with `project: "*"` still lists every project.
+
+These keep every right:
+
+- you, from the app, and the `timon` command run from your own terminal;
+- the main agent, which works across projects;
+- an agent attached to no project;
+- the agent piloting a series, on the tasks of that series, even in another project;
+- any agent, on the task its own mission runs.
+
 ## Working agents
 
 The **Working agents** widget shows the agents doing something right now: thinking, waiting for you, or done in the last minutes. It starts in the middle of the top bar (on a phone, in a row under it). A click on a tab opens that agent's chat.
