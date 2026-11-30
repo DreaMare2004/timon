@@ -1140,7 +1140,7 @@ export function registerRoutes(app: express.IRouter): void {
       const wantedMachine = storedComputerUseMachine({ computer_use_machine: (body.config as { computer_use_machine?: string | null } | undefined)?.computer_use_machine });
       if (wantedMachine && wantedMachine !== (existing ? storedComputerUseMachine(existing) : null)) {
         const owned = computerMachineOwnerRefusal(req.auth, wantedMachine);
-        if (owned) { res.status(403).json(apiError(owned.code, owned.message)); return; }
+        if (owned) { res.status(403).json(apiError('computer_machine_not_yours', owned.message)); return; }
       }
       const cfg = { ...(body.config ?? {}) } as import('../../agent.js').AgentConfig;
       if (isFreshCreation && !('excluded_mcp_servers' in (body.config ?? {}))) {
@@ -1355,7 +1355,7 @@ export function registerRoutes(app: express.IRouter): void {
         const target = storedComputerUseMachine({ computer_use_machine: patch.computer_use_machine as string | null });
         const unchanged = target !== null && target === (() => { try { return storedComputerUseMachine(loadConfig(req.params.name)); } catch { return null; } })();
         const owned = target && !unchanged ? computerMachineOwnerRefusal(req.auth, target) : null;
-        if (owned) { res.status(403).json(apiError(owned.code, owned.message)); return; }
+        if (owned) { res.status(403).json(apiError('computer_machine_not_yours', owned.message)); return; }
       }
       if ('memory_scope' in patch && !['NONE', 'SESSION', 'AGENT', 'GLOBAL'].includes(patch.memory_scope as string)) {
         res.status(400).json(apiError('memory_scope_invalid', 'memory_scope must be NONE, SESSION, AGENT or GLOBAL'));
