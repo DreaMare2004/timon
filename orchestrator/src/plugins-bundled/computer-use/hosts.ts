@@ -158,7 +158,7 @@ export function dispatchToHost(hostId: string, command: Omit<HostCommand, 'id'>)
   });
 }
 
-export type HostOutcome = { ok: true; result: unknown } | { ok: false; status: number; code: string; message: string };
+export type HostOutcome = { ok: true; result: unknown } | { ok: false; status: number; code: string; message: string; params?: Record<string, string | number> };
 
 /** The host's answer to the command it was given; false when the id is unknown, already answered or someone else's. */
 export function completeCommand(hostId: string, id: string, outcome: HostOutcome): boolean {
@@ -169,7 +169,7 @@ export function completeCommand(hostId: string, id: string, outcome: HostOutcome
   host.inflight = null;
   if (outcome.ok) pending.resolve(outcome.result);
   // The host's own code and status travel as they are: the route has checked the code's shape (snake_case).
-  else pending.reject(new NativeComputerError({ error: outcome.message, code: outcome.code }, outcome.status));
+  else pending.reject(new NativeComputerError({ error: outcome.message, code: outcome.code, ...(outcome.params ? { params: outcome.params } : {}) }, outcome.status));
   pump(host);
   return true;
 }

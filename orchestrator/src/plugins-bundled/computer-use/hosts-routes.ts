@@ -19,6 +19,9 @@ const resultSchema = z.discriminatedUnion('ok', [
     status: z.number().int().min(400).max(599),
     code: z.string().max(80).regex(API_ERROR_CODE),
     message: z.string().max(2000),
+    // The host's refusals name the agent and the machine (`computer_remote_not_allowed`): without room for them here the
+    // answer was refused and the agent only saw a timeout.
+    params: z.record(z.string().max(64), z.union([z.string().max(200), z.number()])).refine((value) => Object.keys(value).length <= 8, 'too many params').optional(),
   }).strict(),
 ]);
 
@@ -64,7 +67,7 @@ export function registerComputerHostRoutes(app: Router): void {
     const parsed = resultSchema.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('computer_host_payload_invalid', 'Expected an id and either ok with a result, or not ok with a status, a code and a message.')); return; }
     const { id, ...outcome } = parsed.data;
-    const accepted = completeCommand(deviceId, id, outcome.ok ? { ok: true, result: outcome.result } : { ok: false, status: outcome.status, code: outcome.code, message: outcome.message });
+    const accepted = completeCommand(deviceId, id, outcome.ok ? { ok: true, result: outcome.result } : { ok: false, status: outcome.status, code: outcome.code, message: outcome.message, ...(outcome.params ? { params: outcome.params } : {}) });
     if (!accepted) { res.status(404).json(apiError('computer_host_command_unknown', 'No command is waiting for this answer: it is unknown, already answered or expired.')); return; }
     res.json({ ok: true });
   });

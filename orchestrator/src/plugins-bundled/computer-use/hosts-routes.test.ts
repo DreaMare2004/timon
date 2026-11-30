@@ -166,6 +166,19 @@ test('the host\'s refusal is relayed with its status and code, and the typed tex
   assert.equal((await call('POST', '/hosts/result', 'mac', { id: randomUUID(), ok: false, status: 400, code: 'Not Snake', message: 'm' })).status, 400);
 });
 
+test('a refusal that carries params (the agent and the machine) reaches the agent instead of timing out', async () => {
+  const sent = call('POST', '/type', 'remote', { text: 'x' });
+  const next = await call('GET', '/hosts/next?wait=5', 'mac');
+  const posted = await call('POST', '/hosts/result', 'mac', {
+    id: next.json.id, ok: false, status: 403, code: 'computer_remote_not_allowed', message: 'not allowed', params: { agent: 'a', machine: 'm' },
+  });
+  assert.equal(posted.status, 200);
+  const res = await sent;
+  assert.equal(res.status, 403);
+  assert.deepEqual(res.json.params, { agent: 'a', machine: 'm' });
+  assert.equal((await call('POST', '/hosts/result', 'mac', { id: randomUUID(), ok: false, status: 403, code: 'x', message: 'm', params: { nested: { no: 1 } } })).status, 400, 'params stay flat');
+});
+
 test('an unanswered command ends in 504 computer_host_timeout', async () => {
   setHostTimingForTests({ commandTimeoutMs: 80 });
   try {
