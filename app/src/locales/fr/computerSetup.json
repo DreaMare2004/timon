@@ -35,6 +35,21 @@
     "journalEmpty": "Aucune action pour l'instant.",
     "journalUnreadable": "Impossible de lire le journal.",
     "journalResultOk": "OK",
-    "journalResultRefused": "Refusé : {code}"
+    "journalResultRefused": "Refusé : {code}",
+    "titleRemote": "Configuration sur {name}",
+    "remoteHint": "Voici ce que {name} a signalé en dernier. Les autorisations se donnent sur cet ordinateur, dans l'application Timon desktop.",
+    "desktopHintRemote": "Ouvrez l'application Timon desktop sur cet ordinateur et activez le partage avec cette machine."
+  },
+  "computerTarget": {
+    "title": "Contrôler",
+    "hint": "L'ordinateur que cet agent contrôle. Un autre ordinateur apparaît ici dès qu'il partage son écran avec cette machine.",
+    "thisComputer": "Cet ordinateur",
+    "online": "en ligne",
+    "offline": "hors ligne",
+    "unknown": "Un ordinateur non connecté",
+    "none": "Aucun autre ordinateur ne partage encore son écran avec cette machine. Sur cet ordinateur, ajoutez cette machine dans Réglages › Machines et activez le partage.",
+    "offlineHint": "L'ordinateur {name} n'est pas connecté : ouvrez Timon dessus et activez le partage avec cette machine.",
+    "unknownHint": "Cet ordinateur ne s'est pas annoncé à cette machine depuis son démarrage. Ouvrez Timon dessus et activez le partage avec cette machine.",
+    "stopped": "Le contrôle de {name} est arrêté sur cet ordinateur : l'agent est refusé jusqu'à ce que la personne sur place le reprenne."
   }
 }
