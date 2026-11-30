@@ -14,6 +14,8 @@ export async function GET(req: Request): Promise<Response> {
   // Validated by the daemon (400 on an unknown value).
   const origin = url.searchParams.get('origin');
   if (origin) qs.set('origin', origin);
+  const ancestors = url.searchParams.get('ancestors');
+  if (ancestors) qs.set('ancestors', ancestors);
   return proxyJson('GET', `/api/missions?${qs}`);
 }
 

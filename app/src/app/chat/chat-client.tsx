@@ -1744,11 +1744,16 @@ export function ChatClient({
   });
   // Missions list for this agent — drives the left rail.
   const [missions, setMissions] = useState<MissionSummary[]>([]);
+  // The parents those missions name outside the list (`?ancestors=1`): kept
+  // apart, so the bind and the ungrouped rail never pick one of them.
+  const [missionAncestors, setMissionAncestors] = useState<MissionSummary[]>([]);
   // A title the daemon writes (generated at the end of a first turn, renamed
   // from another tab) lands in the rail at once, without waiting for the poll.
   useEffect(() => sseOn('mission_title_changed', (ev) => {
     const change = parseMissionTitleChange(String(ev.data));
-    if (change) setMissions((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
+    if (!change) return;
+    setMissions((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
+    setMissionAncestors((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
   }), []);
   useEffect(() => {
     if (forcedAgent || compact) return;
@@ -2735,7 +2740,7 @@ export function ChatClient({
       // of a lightly-active cross-cutting agent (e.g. alice.main) don't
       // even show up to be filtered anymore, they disappear from the
       // rail.
-      const qs = new URLSearchParams({ limit: '300' });
+      const qs = new URLSearchParams({ limit: '300', ancestors: '1' });
       if (projectSlug) qs.set('project', projectSlug);
       else qs.set('agent', agentId);
       // Shared while in flight: the bind, the poll and the project switch
@@ -2765,6 +2770,7 @@ export function ChatClient({
       if ((projectSlug || agentReadyRef.current) && fresh && !shrinks) {
         if (projectSlug) missionsProjectScoped.current = true;
         setMissions(list);
+        setMissionAncestors(Array.isArray(j.ancestors) ? j.ancestors : []);
       }
       return list;
     } catch {
@@ -5848,6 +5854,7 @@ export function ChatClient({
       projectColor,
       projectIcon,
       missions: railMissions,
+      missionAncestors,
       delegations,
       currentMissionId,
       thinking,
@@ -5856,7 +5863,7 @@ export function ChatClient({
       newMission,
       onKill: killMission,
     }),
-    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission],
+    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, missionAncestors, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission],
   );
 
   // What only the mission sheet reads: a separate memo so the cost and tokens,
