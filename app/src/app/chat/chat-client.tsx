@@ -272,7 +272,7 @@ import {
   stripTaskIdPreamble,
 } from '@/components/chat/chat-format';
 import { ChatComposerSlot } from '@/components/chat/composer';
-import { ChatRewindProvider, ComposerReplyProvider, MessageActionBar, RewindMarker, mountMessageActionSlot, type ChatRewindApi, type ComposerReply } from '@/components/chat/message-actions';
+import { ChatEditProvider, ComposerReplyProvider, MessageActionBar, MessageEditor, RewindMarker, mountMessageActionSlot, useEditingMessage, type ChatEditApi, type ComposerReply } from '@/components/chat/message-actions';
 import { ReplyQuote } from '@/components/chat/reply-quote';
 import type { SetupAvatarRequest } from '@/components/chat/setup-avatar-card';
 import { DelegationsBar } from '@/components/chat/delegations-bar';
@@ -1400,6 +1400,9 @@ export function ChatClient({
   /** The last text the human typed, and the one Retry asks `send` to replay. */
   const lastHumanText = useRef<string | null>(null);
   const replayTurnText = useRef<string | null>(null);
+  /** An edited message `send` puts out in place of the one the thread was
+   *  rewound to: its new text, and the images the original carried. */
+  const editedTurn = useRef<{ text: string; images: Array<{ media_type: string; data: string }> } | null>(null);
   const [currentMissionId, setCurrentMissionId] = useState<string | null>(null);
   // A draft belongs to the conversation on screen: the bound mission, or the
   // pinned one while binding, else the agent's not-yet-started conversation.
@@ -4913,7 +4916,10 @@ export function ChatClient({
     // draft and its attachments exactly where the user left them.
     // Retry after the provider gave up (TODO #459): the same words again, with
     // the draft and its attachments left where the user left them.
-    const replay = replayTurnText.current;
+    // An edited message goes the same way, with the original's images.
+    const edited = editedTurn.current;
+    editedTurn.current = null;
+    const replay = edited?.text ?? replayTurnText.current;
     replayTurnText.current = null;
     const spoken = replay === null ? voiceTurnText.current : null;
     voiceTurnText.current = null;
@@ -4931,7 +4937,13 @@ export function ChatClient({
     const boxed = keepDraft ? [] : listPendingAttachments(draftOwner);
     const fromBox = attachmentsForTurn((replay ?? spoken ?? input).trim(), boxed);
     const txt = fromBox.text;
-    const imgs: PendingImage[] = keepDraft ? [] : [
+    const imgs: PendingImage[] = edited ? edited.images.map((image) => ({
+      id: crypto.randomUUID(),
+      mediaType: image.media_type,
+      base64: image.data,
+      previewUrl: `data:${image.media_type};base64,${image.data}`,
+      size: Math.floor(image.data.length * 3 / 4),
+    })) : keepDraft ? [] : [
       ...pendingImages,
       ...fromBox.images.map((image) => ({
         id: image.id,
@@ -5998,14 +6010,18 @@ export function ChatClient({
     [agent.name, face.look, liveBubble, faceState],
   );
 
-  /** Cuts the thread at a user message (docs/specs/rewind.md): the daemon hides
-   *  the rows, the view reloads without them, and the message goes back into
-   *  the composer. */
-  /** The text a rewind put back in the composer, until it is undone or sent. */
-  const rewoundText = useRef<string | null>(null);
-  const rewindTo = useCallback(async (eventId: number) => {
+  /** The user message open in its editor (docs/specs/rewind.md). Nothing is
+   *  cut while it is open: the thread is rewound only when the edit is sent. */
+  const [editingId, setEditingId] = useState<number | null>(null);
+  useEffect(() => { setEditingId(null); }, [currentMissionId]);
+  const cancelEdit = useCallback(() => setEditingId(null), []);
+  /** Rewinds the thread to the edited message (the daemon hides it and what
+   *  followed), reloads the view without them, and sends the new text in its
+   *  place, with the images the original carried. The composer's draft is left
+   *  alone. */
+  const submitEdit = useCallback(async (eventId: number, text: string): Promise<boolean> => {
     const missionId = activeMissionId.current;
-    if (!missionId) return;
+    if (!missionId) return false;
     const r = await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}/rewind`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -6013,26 +6029,20 @@ export function ChatClient({
     }).catch(() => null);
     if (!r?.ok) {
       toast.error(r?.status === 409
-        ? i18n('chatPage.rewindBusy', { agent: agent.name })
-        : i18n('chatPage.rewindFailed'));
-      return;
+        ? i18n('chatPage.editBusy', { agent: agent.name })
+        : i18n('chatPage.editFailed'));
+      return false;
     }
     const { restored } = await r.json() as { restored: { text: string; images: Array<{ media_type: string; data: string }> } };
+    setEditingId(null);
     // The cached copy still holds the rewound rows, and a delta only adds.
     await bindMission(missionId, true);
-    setReply(null);
-    rewoundText.current = restored.text;
-    setInput(restored.text);
-    setPendingImages(restored.images.map((image) => ({
-      id: crypto.randomUUID(),
-      mediaType: image.media_type,
-      base64: image.data,
-      previewUrl: `data:${image.media_type};base64,${image.data}`,
-      size: Math.floor(image.data.length * 3 / 4),
-    })));
-  }, [agent.name, bindMission, setInput, setReply]);
-  /** Takes the rewinds back: the thread reloads whole, and the composer is
-   *  emptied if it still holds what the rewind put there, untouched. */
+    editedTurn.current = { text, images: restored.images };
+    void sendRef.current();
+    return true;
+  }, [agent.name, bindMission]);
+  /** Takes the rewinds back when the edited message did not go out: the
+   *  thread reloads whole. */
   const undoRewind = useCallback(async () => {
     const missionId = activeMissionId.current;
     if (!missionId) return;
@@ -6042,25 +6052,24 @@ export function ChatClient({
       return;
     }
     await bindMission(missionId, true);
-    if (rewoundText.current !== null && input === rewoundText.current) {
-      setInput('');
-      setPendingImages([]);
-    }
-    rewoundText.current = null;
-  }, [bindMission, input, setInput]);
+  }, [bindMission]);
   const lastMsg = messages[messages.length - 1];
-  const undoableId = lastMsg?.role === 'notice' && lastMsg.rewindMark ? lastMsg.id : null;
-  const rewindApi = useMemo<ChatRewindApi>(() => ({
+  // Not while a turn starts: the edited message is on its way, the cut is not a dead end.
+  const undoableId = !thinking && lastMsg?.role === 'notice' && lastMsg.rewindMark ? lastMsg.id : null;
+  const editApi = useMemo<ChatEditApi>(() => ({
     allowed: Boolean(currentMissionId && interactiveMission === currentMissionId
       && shownOwner && shownOwner.id === actingUser(viewer)?.id),
     busy: thinking,
     agentName: agent.name,
-    rewind: rewindTo,
+    editingId,
+    startEdit: setEditingId,
+    cancelEdit,
+    submitEdit,
     undoableId,
     undo: undoRewind,
-  }), [currentMissionId, interactiveMission, shownOwner, viewer, thinking, agent.name, rewindTo, undoableId, undoRewind]);
+  }), [currentMissionId, interactiveMission, shownOwner, viewer, thinking, agent.name, editingId, cancelEdit, submitEdit, undoableId, undoRewind]);
 
-  const body = (<ComposerReplyProvider value={replyApi}><ChatRewindProvider value={rewindApi}>
+  const body = (<ComposerReplyProvider value={replyApi}><ChatEditProvider value={editApi}>
       {/* The Working agents widget reads this chat's agent from the address
           and keeps its tab on screen. Hidden in compact mode (multichat grid
           cell), and painted by the page's chrome when there is one. */}
@@ -7080,7 +7089,7 @@ export function ChatClient({
         onClose={() => setExternalLink(null)}
         onConfirm={(path) => { setExternalLink(null); void openAgentFile(agentId, path, true); }}
       />
-  </ChatRewindProvider></ComposerReplyProvider>);
+  </ChatEditProvider></ComposerReplyProvider>);
   if (chrome) return <BubbleFaceContext.Provider value={bubbleFace}><WithoutChatChrome>{body}</WithoutChatChrome></BubbleFaceContext.Provider>;
   return (
     <BubbleFaceContext.Provider value={bubbleFace}>
@@ -7174,6 +7183,7 @@ function MessageBody({
   // three exits of the SAME component, and a hook may not sit behind one.
   const appearance = useChatAppearance();
   const me = useMe();
+  const editing = useEditingMessage(msg.eventId);
   const bubbleRef = useRef<HTMLDivElement>(null);
   useGlassBubble(bubbleRef);
   // The thread holds sources; the HTML is built here, for mounted bubbles
@@ -7422,6 +7432,10 @@ function MessageBody({
             </span>
           )}
         </div>
+        {isUser && editing && msg.eventId != null ? (
+          // Open for editing: nothing is cut until the new text is sent.
+          <MessageEditor eventId={msg.eventId} initial={msg.typed ?? ''} />
+        ) : (<>
         <div
           ref={bubbleRef}
           // Which bubbles have a surface to frost: a danger frame stays as is,
@@ -7502,6 +7516,7 @@ function MessageBody({
             }}
           />
         )}
+        </>)}
       </div>
     </div>
   );
