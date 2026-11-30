@@ -3996,7 +3996,13 @@
     "delete": "Supprimer",
     "deleted": "Mission supprimée",
     "deleteFailed": "Impossible de supprimer la mission",
-    "deleteRunning": "Arrêtez la mission avant de la supprimer"
+    "deleteRunning": "Arrêtez la mission avant de la supprimer",
+    "fork": "Forker",
+    "forking": "Fork de « {title} » en cours…",
+    "forked": "Fork créé",
+    "forkFailed": "Impossible de forker la mission",
+    "forkedFrom": "Fork de « {title} »",
+    "forkedFromHidden": "Fork d’une autre conversation"
   },
   "missionRemoval": {
     "dontShowAgain": "Ne plus afficher ce message",

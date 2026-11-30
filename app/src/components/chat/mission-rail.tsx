@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, AppWindow, Archive, ArchiveRestore, Check, ChevronDown, Copy, ListFilter, PanelLeft, PanelRight, Pencil, PictureInPicture2, Search, Square, SquarePen, TerminalSquare, Trash2, X, type LucideIcon } from 'lucide-react';
+import { AlertCircle, AppWindow, Archive, ArchiveRestore, Check, ChevronDown, Copy, GitFork, ListFilter, PanelLeft, PanelRight, Pencil, PictureInPicture2, Search, Square, SquarePen, TerminalSquare, Trash2, X, type LucideIcon } from 'lucide-react';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { toast } from 'sonner';
 
@@ -22,7 +22,8 @@ import { isMissionOrigin } from '@/lib/mission-origin';
 import { MissionOriginIcon } from '@/components/mission-origin-icon';
 import { FileContextMenu, type FileMenuItem } from './file-context-menu';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
-import { useIslandBus } from '@/lib/island-bus';
+import { openInIsland, useIslandBus } from '@/lib/island-bus';
+import { chatIslandContent } from '@/lib/chat-island-params';
 import { QUICK_OPEN_EDGES, canDragToIsland, chatSplitActions, startChatIslandDrag } from '@/lib/chat-island-drag';
 import { missionDisplayTitle } from '@/lib/mission-title';
 import { shortSessionId } from '@/lib/mission-session-id';
@@ -37,6 +38,7 @@ import { MissionSearchResults, useMissionSearch } from './mission-search-results
 import { MissionRemovalDialog } from './mission-removal-dialog';
 import { archiveExplainerSkipped, archivedMissionsQuery, setMissionArchived, skipArchiveExplainer } from '@/lib/mission-archive';
 import { mayPurgeMission, purgeMission } from '@/lib/mission-purge';
+import { forkMission, forkSourceOf } from '@/lib/mission-fork';
 
 /** Picto of each button of the menu's "Open" row; `center` is the single choice below 768 px. */
 const OPEN_ICONS: Partial<Record<string, LucideIcon>> = {
@@ -240,6 +242,23 @@ export function MissionRail({
     onMissionsChanged?.();
   }
 
+  /** Forks on the source's agent, then opens the fork beside the list, in an
+   *  island to the right; with no workspace on screen, the chat takes it. The
+   *  daemon summarises the source first, so the toast waits with the person. */
+  async function doFork(m: MissionSummary) {
+    const toastId = toast.loading(i18n('missionRail.forking', { title: titleOf(m) }));
+    const forkId = await forkMission(m.id);
+    if (!forkId) {
+      toast.error(i18n('missionRail.forkFailed'), { id: toastId });
+      return;
+    }
+    toast.success(i18n('missionRail.forked'), { id: toastId });
+    onMissionsChanged?.();
+    const content = chatIslandContent(m.agent_name ?? agentId, forkId);
+    const opened = bus.present && openInIsland(content, { edge: bus.narrow ? 'center' : 'right' });
+    if (!opened) onPick(forkId);
+  }
+
   async function commitRename(id: string, value: string) {
     setRenaming(null);
     const title = value.replace(/\s+/g, ' ').trim() || null;
@@ -290,12 +309,20 @@ export function MissionRail({
       }]
     : [];
   const editSection: FileMenuItem[] = menuMission
-    ? [{
-        key: 'rename',
-        label: i18n('chatPage.renameMission'),
-        icon: <Pencil className="size-3.5" />,
-        onSelect: () => setRenaming({ id: menuMission.id, value: titleOf(menuMission) }),
-      }]
+    ? [
+        {
+          key: 'rename',
+          label: i18n('chatPage.renameMission'),
+          icon: <Pencil className="size-3.5" />,
+          onSelect: () => setRenaming({ id: menuMission.id, value: titleOf(menuMission) }),
+        },
+        {
+          key: 'fork',
+          label: i18n('missionRail.fork'),
+          icon: <GitFork className="size-3.5" />,
+          onSelect: () => { void doFork(menuMission); },
+        },
+      ]
     : [];
   const copySection: FileMenuItem[] = menuMission
     ? [
@@ -389,6 +416,10 @@ export function MissionRail({
     // Someone else's mission (a superadmin's view, TIM-0118): its
     // owner's face, so the rail no longer reads as all the viewer's.
     const foreignOwner = m.owner && viewer && m.owner.id !== viewer.id ? humanSpeaker(m.owner, viewer) : null;
+    const forkSource = forkSourceOf(m);
+    const forkLabel = forkSource
+      ? forkSource.title ? i18n('missionRail.forkedFrom', { title: forkSource.title }) : i18n('missionRail.forkedFromHidden')
+      : null;
     return (
       <div
         key={m.id}
@@ -480,6 +511,11 @@ export function MissionRail({
                   </span>
                 )}
                 {isMissionOrigin(m.origin) && m.origin !== 'user' && <MissionOriginIcon origin={m.origin} />}
+                {forkSource && forkLabel && (
+                  <span role="img" aria-label={forkLabel} title={forkLabel} data-forked-from={forkSource.id} className="inline-flex shrink-0">
+                    <GitFork aria-hidden className="size-3" />
+                  </span>
+                )}
                 {/* Kanban task-type chip (code/review/…) — canonical visual. */}
                 {!showAvatar && !isPinned && <RoleBadge role={m.task_type} size="xs" />}
                 {(() => {
