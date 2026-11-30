@@ -17,7 +17,7 @@ import { cooldownReason, fallbackFor } from '../../backend-fallback.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
-import { db, dbApi, SPAN_CURSOR_PATTERN, viewerSeesAll, type EventRow, type MissionRow } from '../../db.js';
+import { db, dbApi, MISSION_ARCHIVED_FILTERS, SPAN_CURSOR_PATTERN, viewerSeesAll, type EventRow, type MissionRow } from '../../db.js';
 import { handleSpawn } from '../../http-helpers.js';
 import { agentCommunicationAllowed, developerAutoAllows } from '../../users/agent-permissions.js';
 import { createDelegationHandler } from '../../mission-delegation.js';
@@ -202,7 +202,21 @@ const MissionListQuerySchema = z.object({
       return { startedAt: Number(startedAt), id: id as string };
     })
     .optional(),
+  /** The caller's own archive (TODO #1228); only a person has one. */
+  archived: z.enum(MISSION_ARCHIVED_FILTERS).default('hide'),
 });
+
+/** An archive gesture carries no field: the mission is in the path, the account is the caller. */
+const ArchiveBodySchema = z.object({}).strict();
+
+/**
+ * The account whose archive a request reads and writes: a person at a screen
+ * (session, paired device). An agent, the CLI's daemon token or a plugin job
+ * has none, and keeps seeing every mission (TODO #1228).
+ */
+function archiveOwner(req: Request): string | null {
+  return isPersonAuth(req.auth) && req.auth.user ? req.auth.user.id : null;
+}
 
 /** The cursor of the page after the one ending on `row`. */
 export function missionListCursor(row: { started_at: number; id: string }): string {
@@ -622,16 +636,18 @@ export function registerRoutes(
       limit: req.query.limit,
       task_id: req.query.task_id,
       before: req.query.before,
+      archived: req.query.archived,
     });
     if (!query.success) {
       res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: query.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
       return;
     }
-    const { limit, task_id: taskFilter, before } = query.data;
+    const { limit, task_id: taskFilter, before, archived } = query.data;
+    const archivedFor = archiveOwner(req) ?? undefined;
     const projectFilter = typeof req.query.project === 'string' ? req.query.project : null;
     const agentFilter = typeof req.query.agent === 'string' ? req.query.agent : null;
     // A project's list also shows the missions of other projects that wrote into it (TODO #1239).
-    const page = { taskId: taskFilter, before, ...(projectFilter && !agentFilter ? { wroteInto: projectFilter } : {}) };
+    const page = { taskId: taskFilter, before, archived, archivedFor, ...(projectFilter && !agentFilter ? { wroteInto: projectFilter } : {}) };
     // Statuses actually represented by the `missions.status` column. REJECT an
     // unknown value instead of filtering it silently: an empty list is
     // indistinguishable from an idle system, while a 400 explains the problem.
@@ -745,6 +761,8 @@ export function registerRoutes(
         // The mission that launched this one (mission_spawn, or the series
         // orchestrator for a Kanban task): the chat rail groups by it.
         parent_mission_id: m.parent_mission_id ?? null,
+        // Whether the caller archived it: known from the filter, read only with `include`.
+        archived: archived === 'include' ? dbApi.missionArchivedAt(archivedFor, m.id) !== null : archived === 'only',
         task_type: m.task_type,
         last_event_at: m.last_event_at,
         agent_emoji: cfg.emoji ?? null,
@@ -1285,6 +1303,33 @@ export function registerRoutes(
     // finalize it. The caller deserves to know which of the two it was.
     res.json({ ok: true, outcome });
   });
+
+  /**
+   * Archives a mission for the person asking, and for them alone (TODO #1228):
+   * it leaves their lists (`GET /api/missions`, `archived=hide`), and nothing
+   * else changes — not its run, its events, the memory or `mission_search`,
+   * where agents keep finding it. Explicit authentication: anonymous is a 401;
+   * an agent or the daemon token, which has no list of its own, is a 403.
+   */
+  const archiveRoute = (archive: boolean) => (req: Request, res: Response) => {
+    if (!requireAuth(req, res)) return;
+    const userId = archiveOwner(req);
+    if (!userId) {
+      res.status(403).json(apiError('archive_person_only', 'only a signed-in person archives missions: the archive is per account'));
+      return;
+    }
+    if (!ArchiveBodySchema.safeParse(req.body ?? {}).success) {
+      res.status(400).json(apiError('archive_body_invalid', 'expected an empty body'));
+      return;
+    }
+    const owned = ownedMissionOr404(req, res);
+    if (!owned) return;
+    const archivedAt = dbApi.setMissionArchived(userId, owned.id, archive);
+    auditRequest(req, archive ? 'mission.archive' : 'mission.unarchive', owned.id);
+    res.json({ ok: true, id: owned.id, archived: archive, archived_at: archivedAt });
+  };
+  app.post('/api/missions/:id/archive', archiveRoute(true));
+  app.post('/api/missions/:id/unarchive', archiveRoute(false));
 
   app.post('/api/missions/:id/summarize', async (req, res) => {
     const owned = ownedMissionOr404(req, res);
