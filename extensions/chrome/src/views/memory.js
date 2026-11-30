@@ -115,7 +115,8 @@ export async function renderKept({ saved = false } = {}) {
     const rows = agents.map((a) => el('button', { class: 'row', type: 'button', onclick: async () => {
       try {
         const sent = await api.sendMessage(state.conn, { agent: a.name, text: composeSynthesis(t('keptAskPrompt'), chosen) });
-        go('thread', a, agents, { id: sent.mission });
+        // `running`: the question was just sent, so the thread must follow the answer as it is written (as the ask view does).
+        go('thread', a, agents, { id: sent.mission, status: 'running' });
       } catch (err) {
         if (err?.kind === 'unauthorized') return renderFailure(err);
         status.replaceChildren(notice(err?.kind === 'http' ? t('sendFailed') : failureText(err), 'error'));
