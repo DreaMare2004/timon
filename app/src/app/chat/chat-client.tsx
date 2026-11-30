@@ -160,6 +160,7 @@ import { backendSwitchFailureNotice, type BackendSwitchFailedPayload } from '@/l
 import { modelNotAppliedNotice, type ModelNotAppliedPayload } from '@/lib/model-not-applied-notice';
 import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessionless-turn-notice';
 import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
+import { COMPUTER_USE_GRANTED_EVENT, computerUseGrantedNotice, type ComputerUseGrantedPayload } from '@/lib/computer-use-granted-notice';
 import { createStreamPresentation } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
@@ -3931,6 +3932,22 @@ export function ChatClient({
     // on the machine is said here, or nowhere in the conversation.
     if (meta.type === 'trigger_created_unattended') {
       const notice = triggerUnattendedNotice(payload as TriggerUnattendedPayload);
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice,
+        },
+      ]);
+      return;
+    }
+    // Computer use granted without a card: the mission runs in bypassPermissions,
+    // and this line is all that tells the person what changed.
+    if (meta.type === COMPUTER_USE_GRANTED_EVENT) {
+      const notice = computerUseGrantedNotice(payload as ComputerUseGrantedPayload);
       setMessages((m) => [
         ...m,
         {

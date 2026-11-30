@@ -428,6 +428,10 @@ export type RunningAgent = {
    *  then (`missions.permission_mode_override`) needs a relaunch on the same
    *  session before the next message (`sendToAgent`). */
   permissionMode?: string;
+  /** Something read only at launch changed for this mission (computer use
+   *  granted to its own agent mid-turn): relaunch on the same session before
+   *  the next message, as for a new permission mode (`sendToAgent`). */
+  relaunchPending?: boolean;
   /** The process is killed to make room for ANOTHER backend on the same
    *  mission (`switchMissionBackend`). Its exit must neither finish the mission
    *  nor publish `mission_complete`: the thread continues on another CLI. */
@@ -2970,7 +2974,7 @@ export async function sendToAgent(
       // The re-test may have awaited a usage probe: the process can have
       // exited meanwhile, and a message written to a dead session is lost.
       if (running.get(missionId) !== live) return 'no_live_process';
-      if (!live.turnActive && permissionModeStale(live)) {
+      if (!live.turnActive && (permissionModeStale(live) || relaunchRequested(live))) {
         return await relaunchWithPermissionMode(live, cleaned, images, origin, presentation, logMessage);
       }
       logUserInput(live, logMessage ?? cleaned, images, origin, presentation);
@@ -3075,9 +3079,29 @@ function permissionModeStale(live: RunningAgent): boolean {
   return wanted !== null && wanted !== (live.permissionMode ?? null) && !!m?.session_id;
 }
 
+/** A relaunch asked by `relaunchBeforeNextMessage`; like a new level, it needs a session to resume. */
+function relaunchRequested(live: RunningAgent): boolean {
+  return live.relaunchPending === true && !!dbApi.getMission(live.missionId)?.session_id;
+}
+
+/**
+ * Asks for the persistent process of `missionId` to be relaunched on its own
+ * session before its next message, so that a launch-time setting changed by
+ * its current turn (computer use granted to its own agent) takes hold without
+ * killing that turn. A one-shot backend is respawned every turn anyway.
+ * Returns whether a relaunch was scheduled.
+ */
+export function relaunchBeforeNextMessage(missionId: string): boolean {
+  const live = running.get(missionId);
+  if (!live || !live.backend.persistentProcess || live.terminationIntent) return false;
+  live.relaunchPending = true;
+  return true;
+}
+
 /**
  * Relaunches an idle persistent CLI on its own session so that the message it
- * is about to receive runs in the mission's new permission mode.
+ * is about to receive runs in the mission's new permission mode (or with a
+ * launch-time setting changed since, `relaunchBeforeNextMessage`).
  *
  * Same deliberate death as a backend switch (`switching`): the exit neither
  * finishes the mission nor publishes `mission_complete`, and the provider
@@ -4600,16 +4624,16 @@ export async function restartMissionProcess(missionId: string, waitMs = 10_000):
   return true;
 }
 
-export function killRunningForAgent(agentName: string): number {
+export function killRunningForAgent(agentName: string, opts: { except?: string } = {}): number {
   let n = 0;
   for (const [missionId, ra] of running) {
-    if (ra.agentName === agentName) {
+    // `except`: the mission whose own tool call made the change, still waiting for its answer.
+    if (ra.agentName === agentName && missionId !== opts.except) {
       ra.terminationIntent = 'stopped'; // config reload, not an error
       ra.handle.kill('SIGTERM');
       n++;
       // We don't delete from `running` here — the exit handler will fire
       // and clean up + emit mission_complete on the bus.
-      void missionId;
     }
   }
   return n;
