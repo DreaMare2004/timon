@@ -798,8 +798,10 @@ docs (SOUL.md…; yours, or an agent's you orchestrate). A mission declares an h
 MCP server with mcp_server_put (a public http(s) url; secrets read back masked) when its account
 holds mcp:manage, then attaches it with agent_update mcp_servers. Adding a tool to an agent (a skill
 whose allowed-tools it does not hold included), or declaring or attaching a stdio server (a command on
-the host), is the user's to do in the app, never a mission's; the change or removal of a server this agent did not declare needs
-agents:privileged-config, else the user does it in the app. Pick backend and model values
+the host), is the user's to do in the app, unless your mission runs in bypassPermissions ("No
+guardrails") and its account is a superadmin or holds agents:privileged-config: then do it yourself
+(mission_permission_mode_get tells your mode); the change or removal of a server this agent did not
+declare needs agents:privileged-config, else the user does it in the app. Pick backend and model values
 from backends_list, never from memory. What the \`timon\` CLI does, an MCP tool of the same name
 does too (\`timon agent update\` → agent_update). Keep the returned mission id; follow it with
 mission_wait / mission_status, and never repeat a spawn just to check its status. Never guess a recipient id from
