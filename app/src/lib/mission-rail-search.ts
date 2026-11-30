@@ -4,8 +4,8 @@
  * The daemon does the work: it finds the missions the viewer can open by id
  * (full or prefix) and by what was said in them, one row per mission, the
  * excerpt already split into highlighted parts. This module only builds the
- * request and reads the answer defensively: a field the daemon does not send
- * yet (`archived`, until archiving lands) is simply absent.
+ * request and reads the answer defensively: a field an older daemon does not
+ * send (`archived`) is simply absent.
  */
 
 /** Keystrokes closer than this make one request. */
@@ -31,7 +31,7 @@ export type MissionSearchResult = {
   role: 'prompt' | 'user' | 'assistant' | null;
   excerpt: MissionSearchExcerptPart[];
   fragments: number;
-  /** Set once missions can be archived: an archived mission still answers a search, with a badge. */
+  /** The person archived it (TODO #1228): it still answers a search, with a badge. Absent from an older daemon. */
   archived?: boolean;
 };
 

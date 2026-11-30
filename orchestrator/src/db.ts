@@ -1476,6 +1476,20 @@ CREATE TABLE IF NOT EXISTS user_prefs (
   }
 }
 
+// TODO #1228 — what one account did to a mission for itself alone: archived
+// (out of its lists, still in the database, the memory and `mission_search`).
+// Not a column of `missions`: a mission seen by several accounts (an admin, a
+// shared agent) is archived by each of them independently. `archived_at` NULL
+// = restored; the row stays for the per-account states that may join it.
+db.exec(`
+CREATE TABLE IF NOT EXISTS mission_user_state (
+  user_id TEXT NOT NULL,
+  mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+  archived_at INTEGER,
+  PRIMARY KEY (user_id, mission_id)
+);
+`);
+
 // The seven account tables (roles, groups, memberships, invitations) and
 // `users.role_id` leave the core's schema: the plugin that serves the accounts
 // keeps them (TODO #906). Their rows go to an owner-only file of the home
@@ -2783,7 +2797,17 @@ export type MissionListPage = {
   before?: { startedAt: number; id: string };
   /** With an agent list: also the missions that wrote into this project's folder (TODO #1239). */
   wroteInto?: string;
+  /**
+   * The person whose archive applies (`mission_user_state`, TODO #1228).
+   * Absent — an agent, the CLI, a daemon job — nothing is archived: `hide`
+   * and `include` list every mission, `only` none.
+   */
+  archivedFor?: string;
+  /** `hide` (default): without the archived missions; `only`: them alone; `include`: both. */
+  archived?: MissionArchivedFilter;
 };
+export const MISSION_ARCHIVED_FILTERS = ['hide', 'only', 'include'] as const;
+export type MissionArchivedFilter = (typeof MISSION_ARCHIVED_FILTERS)[number];
 export type MissionListRow = MissionRow & {
   /** Who started it — `mission-origin.ts`. */
   origin: MissionOrigin;
@@ -4045,8 +4069,11 @@ export function missionListQuery(
 ): { sql: string; params: unknown[] } | 'all' | 'none' {
   const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
   const scoped = owner.sql !== '1=1';
-  const { taskId, before, wroteInto } = page;
-  if (!agentNames && !status && !scoped && !origin && taskId === undefined && !before) return 'all';
+  const { taskId, before, wroteInto, archivedFor } = page;
+  const archived = page.archived ?? 'hide';
+  if (archived === 'only' && !archivedFor) return 'none';
+  const archiveFiltered = Boolean(archivedFor) && archived !== 'include';
+  if (!agentNames && !status && !scoped && !origin && taskId === undefined && !before && !archiveFiltered) return 'all';
   if (agentNames && agentNames.length === 0 && !wroteInto) return 'none';
   // missing: `/api/missions?status=running` returned the N latest missions of ALL
   // statuses, in silence. An agent diagnosing
@@ -4087,6 +4114,12 @@ export function missionListQuery(
   if (scoped) {
     where.push(owner.sql);
     params.push(...owner.params);
+  }
+  if (archiveFiltered) {
+    // One primary-key probe per candidate row: (user_id, mission_id).
+    where.push(`${archived === 'only' ? '' : 'NOT '}EXISTS (SELECT 1 FROM mission_user_state us
+                  WHERE us.user_id = ? AND us.mission_id = m.id AND us.archived_at IS NOT NULL)`);
+    params.push(archivedFor);
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   // Forced, not left to the planner: without ANALYZE statistics it may still
@@ -4428,16 +4461,16 @@ const listMissionsByTaskStmt = db.prepare(
 const setMissionDocumentedAtStmt = db.prepare(
   `UPDATE missions SET documented_at = ? WHERE id = ?`,
 );
-const countUserTurnsStmt = db.prepare(
-  `SELECT COUNT(*) as n FROM events WHERE mission_id = ? AND type = 'user'`,
-);
 // A CLI echoes every tool result back as a `user` event: those are not
 // messages, and a JSON string never holds an unescaped `"type":"tool_result"`,
-// so the filter cannot drop a message that merely quotes the words.
+// so the filter cannot drop a message that merely quotes the words. The one
+// predicate serves both the count and the list, so they never disagree.
+const USER_MESSAGE_EVENTS = `mission_id = ? AND type = 'user' AND payload NOT LIKE '%"type":"tool_result"%'`;
+const countUserMessagesStmt = db.prepare(
+  `SELECT COUNT(*) as n FROM events WHERE ${USER_MESSAGE_EVENTS}`,
+);
 const listUserMessagePayloadsStmt = db.prepare(
-  `SELECT payload FROM events
-    WHERE mission_id = ? AND type = 'user' AND payload NOT LIKE '%"type":"tool_result"%'
-    ORDER BY id ASC LIMIT ?`,
+  `SELECT payload FROM events WHERE ${USER_MESSAGE_EVENTS} ORDER BY id ASC LIMIT ?`,
 );
 
 // `events`: the table grows without bound and
@@ -7360,12 +7393,17 @@ export const dbApi = {
    * picks the first running one, else the first — what the chat did with the
    * full list, minus the 300 briefs and per-row aggregates.
    */
-  listLatestMissionCandidates(agent: string, viewer?: DbViewer | null, window = 300): LatestMissionCandidate[] {
+  listLatestMissionCandidates(agent: string, viewer?: DbViewer | null, window = 300, archivedFor?: string): LatestMissionCandidate[] {
     const owner = ownerSql(viewer, 'missions', 'm.owner_user_id');
+    // The person's archived missions are out of their list, so out of this pick too (TODO #1228).
+    const archive = archivedFor
+      ? `AND NOT EXISTS (SELECT 1 FROM mission_user_state us
+                          WHERE us.user_id = ? AND us.mission_id = m.id AND us.archived_at IS NOT NULL)`
+      : '';
     return db.prepare(
       `WITH page AS (
          SELECT m.id, m.agent_name, m.status, m.started_at, m.source_channel FROM missions m
-          WHERE m.agent_name = ? AND ${owner.sql}
+          WHERE m.agent_name = ? AND ${owner.sql} ${archive}
           ORDER BY m.started_at DESC
           LIMIT ?
        )
@@ -7379,7 +7417,7 @@ export const dbApi = {
        )
        -- Sorted outside the join: there, last_event_at would name the column of st, not the alias.
        ORDER BY COALESCE(last_event_at, started_at) DESC, started_at DESC`,
-    ).all(agent, ...owner.params, window) as LatestMissionCandidate[];
+    ).all(agent, ...owner.params, ...(archivedFor ? [archivedFor] : []), window) as LatestMissionCandidate[];
   },
   /**
    * Missions still running or ended since `endedSince` (epoch ms), with only the
@@ -7936,8 +7974,9 @@ export const dbApi = {
   setMissionDocumentedAt(id: string, ts: number | null): void {
     setMissionDocumentedAtStmt.run(ts, id);
   },
-  countUserTurns(missionId: string): number {
-    return (countUserTurnsStmt.get(missionId) as { n: number }).n;
+  /** Messages sent into a mission (by the human, an agent or the daemon), tool results left out. */
+  countUserMessages(missionId: string): number {
+    return (countUserMessagesStmt.get(missionId) as { n: number }).n;
   },
   /** Raw payloads of a mission's first `user` events that are not tool results, oldest first. */
   listUserMessagePayloads(missionId: string, limit: number): string[] {
@@ -10048,6 +10087,29 @@ export const dbApi = {
          updated_at=excluded.updated_at`,
     ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, Date.now(), JSON.stringify(next));
     return next;
+  },
+
+  /**
+   * Archives (`archived = true`) or restores a mission for one account only
+   * (TODO #1228). Touches nothing else: not the mission's status, process,
+   * events, memory or `mission_search` index. Returns the stored stamp.
+   */
+  setMissionArchived(userId: string, missionId: string, archived: boolean): number | null {
+    if (!userId) throw new Error('mission_user_state.user_id must not be empty');
+    const at = archived ? Date.now() : null;
+    db.prepare(
+      `INSERT INTO mission_user_state (user_id, mission_id, archived_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id, mission_id) DO UPDATE SET archived_at = excluded.archived_at`,
+    ).run(userId, missionId, at);
+    return at;
+  },
+  /** When `userId` archived the mission, `null` when it is not archived for that account. */
+  missionArchivedAt(userId: string | null | undefined, missionId: string): number | null {
+    if (!userId) return null;
+    const row = db.prepare(
+      `SELECT archived_at FROM mission_user_state WHERE user_id = ? AND mission_id = ?`,
+    ).get(userId, missionId) as { archived_at: number | null } | undefined;
+    return row?.archived_at ?? null;
   },
 
   /** The notices the account closed for good, oldest first; `[]` with no account, no row or a malformed value. */
