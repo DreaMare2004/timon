@@ -819,6 +819,10 @@ export function registerRoutes(
     const delegations = scope
       .listChildMissions(parent.id)
       .filter((c) => c.status === 'running' && c.return_notified === 0)
+      // No return will ever come from a child placed here without being
+      // delegated (a wake, a plugin's mission), nor from one of the pilot's own
+      // agent: `enqueueMissionReturn` skips both.
+      .filter((c) => c.parent_agent !== null && c.parent_agent !== c.agent_name)
       .map((c) => ({ child: c, task: c.task_id ? scope.getTask(c.task_id) : null }))
       // A child running a task reports through the TASK path
       // (`wake.ts handleTaskDone`), and `enqueueMissionReturn` then returns
