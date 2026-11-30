@@ -257,8 +257,17 @@ export function stageDetected(name: string): Promise<PluginPreview> {
   return request('POST', '/stage', { source: 'detected', name });
 }
 
-export function stagePath(path: string): Promise<PluginPreview> {
-  return request('POST', '/stage', { source: 'path', path });
+export async function stagePath(path: string): Promise<PluginPreview> {
+  try {
+    return await request<PluginPreview>('POST', '/stage', { source: 'path', path });
+  } catch (err) {
+    // The daemon's answer is path-free on purpose; the path is the one this
+    // client just sent, so naming it here adds nothing the browser did not know.
+    if (err instanceof PluginInstallError && err.code === 'forbidden-path') {
+      throw new PluginInstallError(err.status, err.code, `${err.message}\n${t('pluginsPage.install.errors.forbidden-path-folder', { path })}`);
+    }
+    throw err;
+  }
 }
 
 export function stageUpload(file: Blob): Promise<PluginPreview> {
