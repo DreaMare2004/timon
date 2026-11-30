@@ -1992,6 +1992,7 @@
     "modelNotAppliedDefault": "{backend} heeft het model {model} niet overgenomen: {reason}. Deze missie draait op het standaardmodel van de agent.",
     "effortNotApplied": "{backend} heeft het denkniveau {effort} niet overgenomen: {reason}. Het standaardniveau van het model geldt.",
     "sessionlessTurn": "{backend} houdt geen sessie bij: elk bericht begint zonder de eerdere beurten.",
+    "triggerCreatedUnattended": "Trigger “{name}” zonder kaart aangemaakt, omdat dit gesprek in Omzeilen draait. Hij voert {scripts} uit. Bekijk of schakel hem uit op de pagina Triggers.",
     "askUserUnrenderable": "Het vraagformulier van de agent kon niet worden getoond — {defect}",
     "invalidPayload": "ongeldige payload",
     "usageLimitReached": "Gebruikslimiet bereikt — {errText}",
