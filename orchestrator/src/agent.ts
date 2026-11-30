@@ -38,6 +38,7 @@ import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-me
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
 import { enqueueMissionReturn } from './mission-return.js';
+import { nameDelegatedMission } from './mission-title-delegated.js';
 import { moduleActive } from './kernel/module-state.js';
 import { apiBaseUrl } from './api-url.js';
 import { bus, type AgentEventSnapshot } from './bus.js';
@@ -1812,6 +1813,8 @@ export async function spawnAgent(
   if (opts.parentMissionId) {
     const parent = dbApi.getMission(opts.parentMissionId);
     dbApi.setMissionLineage(missionId, { parentMissionId: opts.parentMissionId, parentAgent: parent?.agent_name });
+    // `<parent title> – <role> – #n` unless the launcher named it (TODO #383).
+    nameDelegatedMission(missionId);
   }
   // Persist any LLM override BEFORE spawnTurn runs — spawnTurn reads the
   // row to apply them every turn.
