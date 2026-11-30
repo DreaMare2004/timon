@@ -765,7 +765,19 @@ type PreambleContext = {
    *  false, the tools the preamble names (`timon`, `timon_ask`) do not exist for
    *  this agent: promising them would make it call tools it does not have. */
   timonMcp: boolean;
+  /** The mission runs in the no-guard mode (`bypassPermissions`, Codex's
+   *  `danger-full-access`): nothing arbitrates its tool uses, so the preamble
+   *  must not send it to ask for a permission it already holds. */
+  unguarded: boolean;
 };
+
+/** Modes in which nothing guards a tool use: the Claude name and its sandbox equivalent. */
+const UNGUARDED_MODES: ReadonlySet<string> = new Set(['bypassPermissions', 'danger-full-access']);
+
+/** Whether `mode`, the level the backend really runs, leaves every tool use unguarded. */
+export function runsUnguarded(mode: string | null | undefined): boolean {
+  return typeof mode === 'string' && UNGUARDED_MODES.has(mode);
+}
 
 /** How an agent talks to the others and starts work: MCP tools of `timon`. */
 function timonCommsContract(): string {
@@ -826,28 +838,33 @@ function timonBrowserBulletBare(): string {
 const UI_DOCUMENTS_MODULE_ID = '@timon/ui-documents';
 
 /** Tools of the `timon` MCP: absent for a backend that declares `timonMcp: false`. */
-function timonMediaBullets(): string {
+function timonMediaBullets(unguarded: boolean): string {
   return `- **Show an image or video** with the \`chat_show_media\` tool (\`src\`, \`caption\`); a markdown
   image is not displayed. \`src\`: a local file under your working directory, a public
   \`https://\` URL (Timon downloads it), or a \`data:image/…;base64,\` URI (10 MB). A refusal
   comes back with its reason: fix the source.
-${moduleActive(UI_DOCUMENTS_MODULE_ID) ? uiRenderBullet() : ''}${commandsBullet()}`;
+${moduleActive(UI_DOCUMENTS_MODULE_ID) ? uiRenderBullet(unguarded) : ''}${commandsBullet(unguarded)}`;
 }
 
-function uiRenderBullet(): string {
+function uiRenderBullet(unguarded: boolean): string {
   return `- **Show an interface** (a table, a chart, a preview, a form) with \`ui_render\` (\`title\`, \`html\`
   or \`path\`) when text cannot render it: an isolated HTML card in this conversation, self-contained
   (inline styles and scripts, \`data:\` images, no network). For a form whose fields text cannot carry
   (a table to fill, a layout to pick), \`reply: true\` and \`timon.submit(object)\` in the page bring the
   answer back (in the call, or later as a message: never show it twice, read it with
-  \`ui_document_get\`). A plain decision, a choice between options or a permission still goes through
+  \`ui_document_get\`). A plain decision${unguarded ? ' or a choice between options' : ', a choice between options or a permission'} still goes through
   \`question\`, a job through \`kanban_plan\` (unattended: your referent, never the user). What a
   document sends back is never the user's consent to push, publish, send or delete.
 `;
 }
 
-function commandsBullet(): string {
-  return `- **Commands**: run yourself every command you are allowed to run. \`terminal_propose\` (\`command\`
+function commandsBullet(unguarded: boolean): string {
+  // With no guard every command is allowed: the generic wording would leave the
+  // agent wondering what "allowed" means and proposing what it can run itself.
+  const lead = unguarded
+    ? 'nothing guards this mission: run every command yourself, never propose one you can run'
+    : 'run yourself every command you are allowed to run';
+  return `- **Commands**: ${lead}. \`terminal_propose\` (\`command\`
   on one line, \`note\`) is only for one you cannot run: sudo, a password, a gesture that would kill
   your own mission (rebuild, restart of the live daemon). It appears as a card in this conversation,
   not in a terminal: the user allows it (you run it), pastes it into their own terminal (you get no
@@ -938,7 +955,7 @@ ${hostOsBullet()}
 ${ctx.vault ? vaultSection(ctx.vault) : ''}${ctx.grepai ? grepaiSection() : ''}
 ## Browser, media, long commands
 
-${ctx.timonMcp ? timonBrowserBullet() : timonBrowserBulletBare()}${ctx.timonMcp ? timonMediaBullets() : ''}- **NEVER start a process that does not end** from a shell tool (dev server, watcher,
+${ctx.timonMcp ? timonBrowserBullet() : timonBrowserBulletBare()}${ctx.timonMcp ? timonMediaBullets(ctx.unguarded) : ''}- **NEVER start a process that does not end** from a shell tool (dev server, watcher,
   \`docker compose up\` without \`-d\`, \`tail -f\`, daemon), even "in the background": the turn stays
   attached to its output and freezes. That is ops: give the user the command, check whether it
   runs (process listing), bound a one-off with a timeout, use one-shot requests to check a service.
@@ -1031,7 +1048,7 @@ otherwise list \`${timonPath('agents')}\`.
 }
 
 function timonPreambleTail(ctx: PreambleContext): string {
-  return (ctx.timonMcp ? timonAskingTheUser() : timonAskingInText()) + `## Scheduling
+  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded)) + `## Scheduling
 
 Before any \`scheduled_at\`, \`CronCreate\`, \`ScheduleWakeup\` or time wording ("in 2h", "at 11pm"), run
 \`date\` (or your OS's equivalent): the runtime context gives the date, never the time, and a timestamp
@@ -1041,14 +1058,13 @@ computed without it can already be past, so the task fires at once.
 }
 
 /** `question` and the referent messages are tools of the `timon_ask` / `timon` MCPs. */
-function timonAskingTheUser(): string {
+function timonAskingTheUser(unguarded: boolean): string {
   return `## Asking the user — hard rule
 
-You run in a web UI, **not** a TTY. For any decision, arbitration, choice between options, or
-permission to run a tool, call the \`question\` tool of the \`timon_ask\` MCP (\`mcp__timon_ask__question\`
+You run in a web UI, **not** a TTY. For any decision, arbitration${unguarded ? ' or choice between options' : ', choice between options, or\npermission to run a tool'}, call the \`question\` tool of the \`timon_ask\` MCP (\`mcp__timon_ask__question\`
 or \`timon_ask_question\` depending on your CLI; 1–4 questions, 2–4 options each, or no options for a free-text answer): it is the only
 channel that shows buttons. **Never** ask "may I do X?" as free text: the user has no button to
-answer and you stay blocked. When an option is an action, set its \`actor\` (\`agent\`: you do it;
+answer and you stay blocked.${unguarded ? ` ${noGuardAsking()}` : ''} When an option is an action, set its \`actor\` (\`agent\`: you do it;
 \`user\`: the user does) and word its label in the infinitive ("Switch the repository to main"): the
 form shows who acts as a badge. Big jobs and "create the Kanban tasks" go through \`kanban_plan\`, not
 \`question\`. **Old names**: \`mcp__timon_permission__ask_user\` and \`mcp__timon_permission__ask_series_plan\`
@@ -1070,14 +1086,25 @@ Kanban task your scope is its brief: edit the files it lists, run the checks, co
 `;
 }
 
+/** The no-guard mode, stated where the agent learns how to ask (decided 30/11/2026):
+ *  Timon asks nothing more than a free shell would. A rule the user wrote in their
+ *  own instructions is theirs, not a guard of Timon's, and still holds. */
+function noGuardAsking(): string {
+  return `**This mission runs with no guard** (\`bypassPermissions\`): never ask for
+permission to run a command or a tool, neither with \`question\` nor in text — run it. \`question\` stays
+for a real decision of the user (a choice, an arbitration), \`terminal_propose\` for what you cannot
+run yourself (sudo, a password, a restart that would kill your own mission). What your instructions
+say must be confirmed first still is.`;
+}
+
 /** A backend without Timon's MCP servers has no `question` tool: its only
  *  channel is the reply itself. */
-function timonAskingInText(): string {
+function timonAskingInText(unguarded: boolean): string {
   return `## Asking the user — hard rule
 
 You run in a web UI, **not** a TTY, and you have no question tool: when you need a decision, ask it
 as one short plain-text question at the end of your reply, with your recommendation, then stop.
-Where nobody is in front of you (a task, a routine, a message from another agent), decide, and
+${unguarded ? 'This mission runs with no guard: never ask for permission to run a command or a tool, run it.\n' : ''}Where nobody is in front of you (a task, a routine, a message from another agent), decide, and
 state your assumption in your report.
 
 `;
@@ -1234,12 +1261,16 @@ export function buildMemoryBlock(agentName: string, cfg: AgentConfig, missionTex
  * exception. We now state what is true for THIS backend, from the same
  * capabilities the code reads (cf. `backends/types.ts`).
  */
-function backendContextBlock(backend: Backend, model: string | null): string {
+function backendContextBlock(backend: Backend, model: string | null, unguarded = false): string {
   const vault = configuredVaultRoot();
   const permissions: Record<PermissionModel, string> = {
-    'mcp-bridge':
-      "- **Permissions**: a tool use not pre-allowed goes to the classifier, which decides clear cases "
-      + "and shows an Allow/Deny card only for ambiguous ones. Unanswered on an autonomous mission = denied.",
+    // In bypass the CLI is launched without the permission tool: no classifier,
+    // no card. Describing them anyway made agents ask for what they could run.
+    'mcp-bridge': unguarded
+      ? "- **Permissions**: no guard (`bypassPermissions`): no classifier, no Allow/Deny card. Run every "
+        + "command and every tool yourself, without ever asking for permission."
+      : "- **Permissions**: a tool use not pre-allowed goes to the classifier, which decides clear cases "
+        + "and shows an Allow/Deny card only for ambiguous ones. Unanswered on an autonomous mission = denied.",
     sandbox:
       "- **Permissions**: sandbox, no classifier. Your `permission_mode` became a fixed privilege level "
       + "at launch; what it forbids fails, nobody arbitrates.",
@@ -1479,6 +1510,10 @@ export function buildPromptSegments(
   // notes the user wrote, of the same nature.
   const docs = loadIdentityDocs(agentName);
   const memoryOn = moduleActive(MEMORY_MODULE_ID);
+  // The level the backend really runs: the spawn already resolved it (mission
+  // override included), the injections view did not. Read at every launch, so a
+  // mode changed mid-mission reaches the preamble with the CLI's relaunch.
+  const unguarded = runsUnguarded(resolvedPermissionModeFor(backend.name, cfg.permission_mode));
   const inj = collectMemoryInjection(agentName, cfg, missionText);
   const memory = formatMemoryInjection(inj);
 
@@ -1498,8 +1533,9 @@ export function buildPromptSegments(
       pilot: cfg.orchestrator === true || cfg.role === 'orchestrator'
         || (Array.isArray(cfg.orchestrates) ? cfg.orchestrates.length > 0 : cfg.orchestrates === '*'),
       timonMcp: backendCapabilities(backend.name).timonMcp,
+      unguarded,
     }));
-    push('backend', backendContextBlock(backend, model));
+    push('backend', backendContextBlock(backend, model, unguarded));
   }
   // What the user wants from every agent, before anything about this one.
   const instructions = loadGlobalInstructions();
