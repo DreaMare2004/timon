@@ -14,7 +14,7 @@ import { join } from "node:path";
  * chrome.i18n falls back to the default locale, and the places that read the UI language get "en-US". The extension
  * itself is not changed. Returns the folder to load.
  */
-export function englishExtension(source) {
+export function englishExtension(source, { hosts = [] } = {}) {
   if (process.env.CAPTURE_LANG && !process.env.CAPTURE_LANG.startsWith("en")) return source;
   const dir = mkdtempSync(join(tmpdir(), "timon-ext-en-"));
   cpSync(source, dir, { recursive: true, filter: (s) => !s.includes(`${join(source, "e2e")}`) && !s.includes(`${join(source, "_locales", "fr")}`) });
@@ -26,10 +26,28 @@ export function englishExtension(source) {
     }
   };
   walk(dir);
+  if (hosts.length) {
+    // Headless Chrome cannot show the permission prompt a real person would accept for a demo site: the copy holds the
+    // permission already, so the extension's own request resolves at once.
+    const file = join(dir, "manifest.json");
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    manifest.host_permissions = [...(manifest.host_permissions ?? []), ...hosts.map((h) => `*://${h}/*`)];
+    writeFileSync(file, JSON.stringify(manifest));
+  }
   return dir;
 }
 
 export const PRESENT_DIR = process.env.PRESENT_DIR ?? "";
+
+/**
+ * The presentation set shows pages under their real-looking names (stride.example, lumen.example…), not 127.0.0.1.
+ * Chrome is started with --host-resolver-rules that map the names to the local page server, so the extension sees
+ * the true host. Outside a presentation run nothing changes: the pages stay on 127.0.0.1:<port>.
+ * `sites` is { "name.example": port }.
+ */
+export const hostRules = (sites) => (PRESENT_DIR ? [`--host-resolver-rules=${Object.entries(sites).map(([h, p]) => `MAP ${h} 127.0.0.1:${p}`).join(", ")}`] : []);
+/** The host:port the page is reached at (the demo name in a presentation run, else 127.0.0.1:<port>). */
+export const siteOrigin = (host, port) => (PRESENT_DIR ? host : `127.0.0.1:${port}`);
 export const PANEL_WIDTH = 400;
 const WIN_W = 1440;
 const WIN_H = 900;
@@ -108,7 +126,7 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:600;font-size:14p
 <div class="card"><h1>Request a demo</h1><p class="sub">Tell us a little about your team and we will set up a 20-minute call.</p>
 <form id="f" action="/submit" method="post"><label for="company">Company</label><input id="company" name="company" type="text" required>
 <label for="email">Email</label><input id="email" name="email" type="email">
-<label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="+33 1 23 45 67 89">
+<label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="+1 415 555 0134">
 <label for="country">Country</label><select id="country" name="country"><option value="">Choose</option><option value="fr">France</option><option value="de">Germany</option></select>
 <fieldset><legend>Plan</legend><div class="row"><label><input type="radio" name="plan" value="free"> Starter</label><label><input type="radio" name="plan" value="pro"> Team</label></div></fieldset>
 <div class="row" style="margin-top:14px"><label><input id="news" type="checkbox" name="newsletter"> Newsletter</label></div>
