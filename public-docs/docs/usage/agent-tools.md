@@ -100,8 +100,12 @@ the app. Choose:
   the mission starts (Codex, Grok, Copilot).
 - **Paste into a terminal**: the command is typed, without Enter, in the
   terminal of the mission's project, also from a multichat cell. Read it,
-  then press Enter yourself. The agent is told you run it, and gets no output
-  back.
+  then press Enter yourself. The agent is told you run it. Nothing comes back
+  by itself: once you have run it, press **I ran it** and, if you want, paste
+  the output. The agent receives it in a message, as data and not as
+  instructions, cut to its last 8,000 characters if it is longer. The output
+  is not kept by Timon, so do not paste a secret. **I ran it** is also offered
+  on a card you have not answered yet, which pastes it for you first.
 - **Refuse**: the agent is told not to run or propose it again.
 
 The card keeps its answer, also after a reload, and a project with a command

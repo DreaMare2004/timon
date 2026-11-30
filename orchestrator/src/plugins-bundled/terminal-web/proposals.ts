@@ -26,11 +26,13 @@ import {
   expectLateAnswer,
   isSingleLineCommand,
   MAX_COMMAND_CHARS,
+  MAX_REPORTED_INPUT_CHARS,
   offeredChoices,
   ownerCanPaste,
   PENDING_REPLY,
   proposalOrigin,
   type RequestOrigin,
+  reportCommandRun,
   resolveCommandRequest,
   UNATTENDED_REPLY,
   waitForDecision,
@@ -53,9 +55,15 @@ const ResolveBody = z.object({
   origin: z.string().regex(/^[a-z_]{1,40}$/).optional(),
 }).strict();
 
+const DoneBody = z.object({
+  /** What the owner copied from their terminal; optional, never stored. */
+  output: z.string().max(MAX_REPORTED_INPUT_CHARS).optional(),
+  origin: z.string().regex(/^[a-z_]{1,40}$/).optional(),
+}).strict();
+
 const ListQuery = z.object({
   mission_id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/).optional(),
-  status: z.enum(['pending', ...COMMAND_DECISIONS]).optional(),
+  status: z.enum(['pending', ...COMMAND_DECISIONS, 'done']).optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
 }).strict();
 
@@ -219,6 +227,35 @@ export function registerProposalRoute(app: Router, opts: ProposalRouteOptions = 
       return;
     }
     auditRequest(req, `terminal.request.${body.data.decision}`, row.id);
+    res.json({ ok: true, request: commandRequestView(outcome.row) });
+  });
+
+  // "I ran it": the owner ran the command themselves and reports back. The
+  // output goes to the agent in a message; the audit trail keeps only the id.
+  app.post('/api/terminal/web/proposals/:id/done', (req, res) => {
+    const user = browserUser(req, res);
+    if (!user) return;
+    const id = RequestId.safeParse(req.params.id);
+    const body = DoneBody.safeParse(req.body ?? {});
+    if (!id.success || !body.success) {
+      res.status(400).json(apiError('command_request_invalid', 'expected { output?: string, origin? }'));
+      return;
+    }
+    const row = dbApi.getCommandRequest(id.data.toLowerCase());
+    if (!row || row.owner_user_id !== user.id) {
+      res.status(404).json(apiError('not_found', 'not_found'));
+      return;
+    }
+    const outcome = reportCommandRun(row.id, body.data.output ?? '', body.data.origin ?? 'unknown', {
+      deliver: opts.deliverLate, permissionModel,
+    });
+    if (!outcome.ok) {
+      if (outcome.error === 'already_decided') res.status(409).json(apiError('command_request_decided', 'this command request was already answered'));
+      else if (outcome.error === 'not_offered') res.status(400).json(apiError('command_request_not_offered', 'this choice is not offered for this command'));
+      else res.status(404).json(apiError('not_found', 'not_found'));
+      return;
+    }
+    auditRequest(req, 'terminal.request.done', row.id);
     res.json({ ok: true, request: commandRequestView(outcome.row) });
   });
 }
