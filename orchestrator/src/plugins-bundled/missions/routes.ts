@@ -43,6 +43,7 @@ import {
 } from '../../chat-attachments.js';
 import { attachmentsRefusal } from '../../backends/capabilities.js';
 import { forkMission, summarizeMission } from '../../summary.js';
+import { forkTitleFor, missionNameOf } from '../../mission-title-fork.js';
 import { CompactBodySchema, compactOperation, defaultCompactDeps, startCompaction, type CompactDeps } from '../../mission-compact.js';
 import { join } from 'node:path';
 import { forgetMissionMedia, openGeneratedMedia } from '../../chat-media.js';
@@ -257,6 +258,22 @@ const ArchiveBodySchema = z.object({}).strict();
 
 /** Deleting for good carries no field either: the dialog already asked. */
 const PurgeBodySchema = z.object({}).strict();
+
+/**
+ * A fork: every field optional. No `agent` keeps the source's agent (the
+ * Missions widget's "Fork"); no `title` names it `<source name> (fork)`.
+ */
+const ForkBodySchema = z.object({
+  agent: z.string().trim().min(1).max(200).optional(),
+  message: z.string().max(100_000).optional(),
+  backend: z.string().min(1).max(100).optional(),
+  model: z.string().min(1).max(200).optional(),
+  reasoning_effort: z.string().max(50).nullable().optional(),
+  title: z.string().max(200).optional(),
+}).strict();
+
+/** What the fork route runs; a seam so its test spawns nothing. */
+export type ForkRunner = (opts: Parameters<typeof forkMission>[0]) => Promise<{ missionId: string; cached: boolean }>;
 
 /**
  * The account whose archive a request reads and writes: a person at a screen
@@ -593,6 +610,7 @@ export function registerRoutes(
   app: express.IRouter,
   delegate = createDelegationHandler(),
   compactDeps: CompactDeps = defaultCompactDeps(),
+  runFork: ForkRunner = forkMission,
 ): void {
   /**
    * Technical stop of one agent or one project (`scope-stop.ts`). Explicit
@@ -752,6 +770,16 @@ export function registerRoutes(
       if (!c) { try { c = loadConfig(name); } catch { c = {}; } cfgCache.set(name, c); }
       return c;
     };
+    // The name of a fork's source, read within the viewer's scope: a viewer
+    // only learns the name of a mission it may see. Forks are few: per source, once.
+    const forkSourceNames = new Map<string, string | null>();
+    const forkSourceName = (id: string): string | null => {
+      if (!forkSourceNames.has(id)) {
+        const src = scope.getMission(id);
+        forkSourceNames.set(id, src ? missionNameOf(src) || null : null);
+      }
+      return forkSourceNames.get(id) ?? null;
+    };
     const shape = (m: (typeof rows)[number]) => {
       const pa = pendingByMission.get(m.id) ?? null;
       const cfg = cfgFor(m.agent_name);
@@ -815,6 +843,10 @@ export function registerRoutes(
         // The mission that launched this one (mission_spawn, or the series
         // orchestrator for a Kanban task): the chat rail groups by it.
         parent_mission_id: m.parent_mission_id ?? null,
+        // The conversation this one was forked from, and its name when the
+        // viewer sees it: the row shows the link.
+        forked_from: m.forked_from ?? null,
+        forked_from_title: m.forked_from ? forkSourceName(m.forked_from) : null,
         // Whether the caller archived it. Read per row: an ancestor (`?ancestors=1`)
         // is read past the archive filter, so the filter alone does not say it.
         archived: dbApi.missionArchivedAt(archivedFor, m.id) !== null,
@@ -1500,31 +1532,39 @@ export function registerRoutes(
     }
   });
 
+  /**
+   * Fork a conversation into a new mission seeded with its summary. Explicit
+   * authentication: an anonymous caller is refused even on the first-run open
+   * API. A browser reaches it through the app's proxy with its session cookie,
+   * the CLI and the MCP tool `mission_fork` with their token. The source must
+   * be visible to the caller (404 otherwise), or the read scope is bypassed.
+   */
   app.post('/api/missions/:id/fork', async (req, res) => {
-    const body = (req.body ?? {}) as {
-      agent?: string;
-      message?: string;
-      backend?: string;
-      model?: string;
-      reasoning_effort?: string | null;
-    };
-    if (!body.agent) {
-      res.status(400).json(apiError('fork_agent_required', 'agent (target name) required'));
+    if (!requireAuth(req, res)) return;
+    const parsed = ForkBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('invalid_body', 'expected { agent?, message?, backend?, model?, reasoning_effort?, title? } (strings)'));
       return;
     }
-    // The fork copies the source transcript into a mission of the caller:
-    // the source must be visible to them, or the read scope is bypassed.
     const owned = ownedMissionOr404(req, res);
     if (!owned) return;
+    const source = dbApi.getMission(owned.id);
+    if (!source) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    const body = parsed.data;
     try {
-      const out = await forkMission({
-        sourceMissionId: owned.id,
-        targetAgent: body.agent,
+      const out = await runFork({
+        sourceMissionId: source.id,
+        targetAgent: body.agent ?? source.agent_name,
         continuation: body.message,
         backendOverride: body.backend ?? null,
         modelOverride: body.model ?? null,
         reasoningEffort: body.reasoning_effort ?? null,
+        title: body.title?.trim() || forkTitleFor(source),
       });
+      auditRequest(req, 'mission.fork', source.id);
       res.json(out);
     } catch (err) {
       res.status(400).json(apiError('fork_failed', (err as Error).message, { detail: (err as Error).message }));
