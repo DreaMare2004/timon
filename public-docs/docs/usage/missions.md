@@ -101,6 +101,14 @@ To remove a mission for good, stop it first, then right-click it and choose **De
 
 Through the API, `POST /api/missions/<id>/purge`, with an empty JSON body, deletes the mission for the signed-in person. An anonymous request is refused (401); an agent's or the command line's is refused too (403), as is a mission someone else owns unless you are a superadmin; a running mission answers 409. `DELETE /api/missions/<id>` does not delete anything: it stops a running mission.
 
+### Forking a mission
+
+To continue a conversation in a new one while keeping the original as it is, right-click it in the chat's Missions list and choose **Fork**. Timon first summarises the conversation (a notice waits with you meanwhile), then starts a new mission on the same agent, seeded with that summary, and opens it in an island to the right of the page; with no workspace on screen, the chat switches to it. The new mission is named after its source, `<source title> (fork)`, and you can rename it like any other.
+
+A forked mission shows a small fork mark in the list; hover it to read which conversation it came from. If that conversation is not one you can see, the mark only says it came from another one.
+
+Through the API, `POST /api/missions/<id>/fork` forks a mission you can see. Its JSON body may name another `agent`, a first `message`, a `backend`, `model` or `reasoning_effort`, and a `title`; without them, the fork keeps the source's agent and is named after it. An anonymous request is refused (401), and a mission you cannot see answers 404. Agents use `mission_fork` and the command line `timon mission fork`.
+
 ## The name of a mission
 
 The lists name a mission by its title, in this order of precedence:
