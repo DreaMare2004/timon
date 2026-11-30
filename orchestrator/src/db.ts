@@ -4428,6 +4428,12 @@ const getCommandRequestStmt = db.prepare(`SELECT * FROM command_requests WHERE i
 const settleCommandRequestStmt = db.prepare(
   `UPDATE command_requests SET status = ?, resolved_at = ? WHERE id = ? AND status = 'pending'`,
 );
+// A pasted (or still pending) command the owner ran and reported: `resolved_at`
+// keeps the first decision's time when there was one. No new column: the
+// output they paste is handed to the agent and never stored.
+const completeCommandRequestStmt = db.prepare(
+  `UPDATE command_requests SET status = 'done', resolved_at = COALESCE(resolved_at, ?) WHERE id = ? AND status IN ('pending', 'paste')`,
+);
 const countPendingCommandRequestsStmt = db.prepare(
   `SELECT project, COUNT(*) AS n FROM command_requests
    WHERE owner_user_id = ? AND status = 'pending' GROUP BY project`,
@@ -8304,6 +8310,9 @@ export const dbApi = {
   /** Pending → decided, once: false when it was already decided. */
   settleCommandRequest(id: string, status: Exclude<CommandRequestStatus, 'pending'>): boolean {
     return settleCommandRequestStmt.run(status, Date.now(), id).changes > 0;
+  },
+  completeCommandRequest(id: string): boolean {
+    return completeCommandRequestStmt.run(Date.now(), id).changes > 0;
   },
   listCommandRequests(filter: { ownerUserId: string; missionId?: string; status?: CommandRequestStatus; limit?: number }): CommandRequestRow[] {
     const where = ['owner_user_id = ?'];

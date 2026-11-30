@@ -16,7 +16,8 @@ export const COMMAND_REQUEST_RESOLVED_EVENT = 'command_request_resolved';
 
 export const COMMAND_DECISIONS = ['allow', 'paste', 'deny'] as const;
 export type CommandDecision = (typeof COMMAND_DECISIONS)[number];
-export type CommandRequestStatus = 'pending' | CommandDecision;
+/** `done`: the user ran a pasted command themselves and reported back; not a button, a later state of `paste`. */
+export type CommandRequestStatus = 'pending' | CommandDecision | 'done';
 
 export type CommandRequestView = {
   id: string;
@@ -47,7 +48,7 @@ function isDecision(value: unknown): value is CommandDecision {
 }
 
 function isStatus(value: unknown): value is CommandRequestStatus {
-  return value === 'pending' || isDecision(value);
+  return value === 'pending' || value === 'done' || isDecision(value);
 }
 
 /**
@@ -94,20 +95,25 @@ export function shellCardOf(raw: { shell_command?: unknown; choices?: unknown })
   return choices.includes('paste') ? { shell_command: command, choices } : null;
 }
 
-export type CommandResolution = { id: string; status: CommandDecision; resolvedAt: number | null };
+export type CommandResolution = { id: string; status: CommandDecision | 'done'; resolvedAt: number | null };
 
 /** The payload of a `command_request_resolved` event, or null. */
 export function parseCommandResolution(raw: unknown): CommandResolution | null {
   if (!raw || typeof raw !== 'object') return null;
   const p = raw as Record<string, unknown>;
   const id = str(p.id);
-  if (!id || !isDecision(p.status)) return null;
+  if (!id || !(isDecision(p.status) || p.status === 'done')) return null;
   return { id, status: p.status, resolvedAt: typeof p.resolvedAt === 'number' ? p.resolvedAt : null };
 }
 
-/** A decision is final: a late or replayed event never sends a card back to pending. */
+/**
+ * A decision is final: a late or replayed event never sends a card back to
+ * pending. The one move after a decision is `paste` → `done` (the user ran it).
+ */
 export function applyResolution(request: CommandRequestView, resolution: CommandResolution): CommandRequestView {
-  if (request.id !== resolution.id || request.status !== 'pending') return request;
+  if (request.id !== resolution.id) return request;
+  const reported = request.status === 'paste' && resolution.status === 'done';
+  if (request.status !== 'pending' && !reported) return request;
   return { ...request, status: resolution.status, resolvedAt: resolution.resolvedAt };
 }
 
@@ -118,6 +124,7 @@ export function applyResolution(request: CommandRequestView, resolution: Command
  */
 export function freshest(event: CommandRequestView, listed: CommandRequestView | null | undefined): CommandRequestView {
   if (!listed || listed.id !== event.id) return event;
+  if (event.status === 'paste' && listed.status === 'done') return listed;
   if (event.status !== 'pending') return event;
   return listed;
 }
@@ -141,6 +148,33 @@ export async function resolveCommandRequest(id: string, decision: CommandDecisio
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ decision, origin: ORIGIN_OF[decision] }),
+    });
+  } catch {
+    return { ok: false, error: 'failed' };
+  }
+  if (r.ok) {
+    const j = await r.json().catch(() => ({})) as { request?: unknown };
+    return { ok: true, request: parseCommandRequest(j.request) };
+  }
+  if (r.status === 409) return { ok: false, error: 'already_decided' };
+  if (r.status === 400) return { ok: false, error: 'not_offered' };
+  if (r.status === 401 || r.status === 403) return { ok: false, error: 'forbidden' };
+  if (r.status === 404) return { ok: false, error: 'not_found' };
+  return { ok: false, error: 'failed' };
+}
+
+/**
+ * "I ran it": tells the daemon the user ran the command themselves, with the
+ * output they chose to paste (possibly empty). It reaches the agent as a
+ * message; the output is not kept by the daemon.
+ */
+export async function reportCommandRun(id: string, output: string): Promise<ResolveOutcome> {
+  let r: Response;
+  try {
+    r = await fetch(`/api/ui/terminal/web/proposals/${encodeURIComponent(id)}/done`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...(output.trim() ? { output } : {}), origin: 'ui_card_done' }),
     });
   } catch {
     return { ok: false, error: 'failed' };

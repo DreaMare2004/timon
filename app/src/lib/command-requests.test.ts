@@ -93,3 +93,13 @@ test('the badge counts a project\'s pending requests whatever the case of its sl
   assert.equal(pendingFor(pending, 'timon'), 2);
   assert.equal(pendingFor(pending, 'globex'), 0);
 });
+
+test('a pasted card moves to done once, and a decision never moves back', () => {
+  const pending = parseCommandRequest(raw)!;
+  const pasted = applyResolution(pending, { id: 'r1', status: 'paste', resolvedAt: 5 });
+  const done = applyResolution(pasted, parseCommandResolution({ id: 'r1', status: 'done', resolvedAt: 5 })!);
+  assert.equal(done.status, 'done');
+  assert.equal(applyResolution(done, { id: 'r1', status: 'paste', resolvedAt: 9 }).status, 'done');
+  assert.equal(applyResolution(applyResolution(pending, { id: 'r1', status: 'deny', resolvedAt: 5 }), { id: 'r1', status: 'done', resolvedAt: 9 }).status, 'deny');
+  assert.equal(freshest(pasted, done).status, 'done');
+});
