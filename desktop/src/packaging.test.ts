@@ -77,6 +77,19 @@ test('the shell\'s languages travel as resources/locales, prepared and checked',
   assert.ok((pkg as { dependencies?: Record<string, string> }).dependencies?.['intl-messageformat']);
 });
 
+test('29/11/2026: the package records its Electron runtime, and the shell checks it before any window', () => {
+  const hooks = readFileSync(join(root, 'scripts', 'release-hooks.mjs'), 'utf8');
+  // The version electron-builder packs, never the one of the machine's npm tree.
+  assert.match(hooks, /writeRuntimeManifest\(resources, context\.packager\.info\.framework\.version, platform === 'darwin' \? null : app\)/);
+  // Written after the binary checks and before the fuses: from `dist/`, built by `npm run dist` first.
+  assert.ok(hooks.indexOf('writeRuntimeManifest(') < hooks.indexOf('await flipFuses('));
+  const main = readFileSync(join(root, 'src', 'main.ts'), 'utf8');
+  const check = main.indexOf('checkRuntime({ resources: process.resourcesPath');
+  assert.ok(check > 0, 'main.ts checks the runtime');
+  assert.ok(check < main.indexOf('else if (app.requestSingleInstanceLock(ownLaunch)) startShell();'), 'before the lock and the first window');
+  assert.match(main, /if \(runtimeProblem\) refuseIncompleteInstall\(runtimeProblem\);/);
+});
+
 test('the standalone app is completed and checked before it ships', () => {
   const prepare = readFileSync(join(root, 'scripts', 'prepare-daemon-deps.mjs'), 'utf8');
   for (const entry of ["'server.cjs'", "'telegram-poll.cjs'", "'mission-watcher.cjs'"]) {
@@ -237,7 +250,8 @@ test('the NSIS installer pauses the service with one elevation as it opens, over
   for (const hook of ['customInit', 'customUnInit']) {
     assert.match(nsh, new RegExp(`!macro ${hook}\\s+!insertmacro timonPauseService\\s+!macroend`));
   }
-  assert.doesNotMatch(nsh, /!macro customCheckAppRunning/);
+  // The close check (customCheckAppRunning, the sweep below) never stands in for the pause.
+  assert.doesNotMatch(nsh.match(/!macro customCheckAppRunning\s+([\s\S]*?)!macroend/)?.[1] ?? '', /timonPauseService/);
   const pause = nsh.match(/!macro timonPauseService\s+([\s\S]*?)!macroend/)?.[1] ?? '';
   assert.doesNotMatch(pause, /tasklist/, 'no detection from an unelevated process');
   // Never a prompt under /S, nor in an update's uninstaller, except for the
@@ -258,7 +272,7 @@ test('the NSIS installer pauses the service with one elevation as it opens, over
   assert.equal(pause.slice(fallback).includes('timon-service-pause.ps1'), true, 'the same script');
   const ps1 = readFileSync(join(root, 'build', 'timon-service-pause.ps1'), 'utf8');
   // Disabled before anything is ended: the 5-minute trigger would restart it.
-  assert.ok(ps1.indexOf('Disable-ScheduledTask') < ps1.indexOf('taskkill.exe'));
+  assert.ok(ps1.indexOf('Disable-ScheduledTask') < ps1.indexOf('taskkill.exe', ps1.indexOf('# The stop phase writes')));
   assert.match(ps1, /Wait-Process -Id \$InstallerPid[\s\S]*Enable-ScheduledTask[\s\S]*Start-ScheduledTask/);
   // The daemon of an Interactive task lives in the user's session, not in
   // session 0: it is found by its entry point, in any session, and the window
@@ -375,6 +389,51 @@ test('the installer stops when something of Timon still runs after the pause', a
   assert.match(verdict, /\$\{If\} \$4 == \$\{TIMON_SERVICE_PAUSE_FAILED\}[\s\S]*?FileOpen \$5 "\$3\\tmp\\timon-service-pause\.log" a\s+\$\{IfNot\} \$\{Errors\}\s+FileSeek \$5 0 END\s+FileWrite \$5 "installer: the service pause did not complete \(PowerShell: \$1, result: \$0\)[^"]*"\s+FileClose \$5/);
   assert.ok(verdict.indexOf('FileWrite $5') < verdict.indexOf('${If} ${Silent}'), 'written under /S too');
   assert.match(pause, /Push \$4\s+Push \$5[\s\S]*Pop \$5\s+Pop \$4\s+Pop \$3/, 'the registers it borrows are given back');
+});
+
+// 29/11/2026: after the 0.1.12 update a tester's window showed its own
+// stylesheet as text, the mark of a Timon.exe of Electron 45 beside another
+// version's resources.pak. electron-builder's check gave up silently under /S
+// when a process stayed, and its copy's last resort extracts over open files.
+test('right before the copy, the installer ends everything run from its folder and refuses files still open', async () => {
+  const nsh = readFileSync(join(root, 'build', 'installer.nsh'), 'utf8');
+  const ps1 = readFileSync(join(root, 'build', 'timon-service-pause.ps1'), 'utf8');
+  const { NSIS_FILES_IN_USE, NSIS_SERVICE_PAUSE_FAILED, NSIS_SERVICE_STILL_RUNNING, windowsInstallFailureReason } = await import('./update-installer.js');
+
+  // One number, in the script, the installer and the shell, distinct from the pause's two.
+  assert.match(nsh, new RegExp(`!define TIMON_FILES_IN_USE ${NSIS_FILES_IN_USE}\\b`));
+  assert.match(ps1, new RegExp(`\\$filesInUse = ${NSIS_FILES_IN_USE}\\b`));
+  assert.equal(new Set([NSIS_FILES_IN_USE, NSIS_SERVICE_PAUSE_FAILED, NSIS_SERVICE_STILL_RUNNING]).size, 3);
+  assert.match(windowsInstallFailureReason(String(NSIS_FILES_IN_USE)), /still in use, so nothing was replaced/);
+
+  // electron-builder's own check is replaced, in the installer and the uninstaller alike.
+  assert.match(nsh, /!macro customCheckAppRunning\s+!insertmacro timonSweep\s+!macroend/);
+  const sweep = nsh.match(/!macro timonSweep\s+([\s\S]*?)!macroend/)?.[1] ?? '';
+  assert.ok(sweep.length > 0);
+  assert.match(sweep, /-File "\$PLUGINSDIR\\timon-service-pause\.ps1" -Sweep end -InstallerPid \$0 -Exe "\$\{APP_EXECUTABLE_FILENAME\}" -InstallDir "\$INSTDIR"/);
+  // An interactive install asks first, as electron-builder did; an update from the app does not.
+  assert.match(sweep, /\$\{IfNot\} \$\{Silent\}\s+\$\{AndIfNot\} \$\{isUpdated\}\s+nsExec::Exec[^\n]*-Sweep list[\s\S]*?MessageBox MB_OKCANCEL\|MB_ICONEXCLAMATION "\$\(appRunning\)" IDOK \+2\s+Quit/);
+  // Fail closed: one way out, the script's own 0; under /S the exit code, never a mixed copy.
+  const loop = sweep.match(/\$\{Do\}([\s\S]*?)\$\{Loop\}/)?.[1] ?? '';
+  assert.equal((loop.match(/\$\{ExitDo\}/g) ?? []).length, 1);
+  assert.match(loop, /Pop \$2\s+\$\{If\} \$2 == 0\s+\$\{ExitDo\}\s+\$\{EndIf\}/);
+  assert.match(loop, /\$\{If\} \$\{Silent\}\s+SetErrorLevel \$\{TIMON_FILES_IN_USE\}\s+Quit\s+\$\{EndIf\}/);
+  assert.ok(loop.indexOf('${If} ${Silent}') < loop.indexOf('MessageBox'), 'never a message box under /S');
+  assert.match(loop, /No file has been changed\.[\s\S]*Details: \$1\\tmp\\timon-service-pause\.log/);
+  // The uninstaller an update runs leaves it to the installer that swept already.
+  assert.match(sweep, /!ifdef BUILD_UNINSTALLER\s+[^\n]*\n\s+\$\{If\} \$\{isUpdated\}\s+StrCpy \$2 "skip"/);
+  assert.match(sweep, /Push \$0\s+Push \$1\s+Push \$2[\s\S]*Pop \$2\s+Pop \$1\s+Pop \$0\s*$/, 'the registers it borrows are given back');
+
+  // The script's sweep: by image under the folder (Electron's helpers name no path), whoever owns it,
+  // never itself nor the installer, waited for, ended, then every file Chromium holds opened with no sharing.
+  const phase = ps1.slice(ps1.indexOf('if ($Sweep) {'), ps1.indexOf('# The stop phase writes'));
+  assert.ok(phase.length > 0 && ps1.indexOf('if ($Sweep) {') > ps1.indexOf('if ($Resume) {'), 'a phase of its own, before the stop phase');
+  assert.match(phase, /\$_\.ProcessId -ne \$PID -and \$_\.ProcessId -ne \$InstallerPid -and \$_\.ExecutablePath -and\s+\$_\.ExecutablePath\.ToLowerInvariant\(\)\.StartsWith\(\$prefix\)/);
+  assert.doesNotMatch(phase, /--type=|\$mine|\$account|CommandLine/, 'no helper, owner or command line is spared');
+  assert.match(phase, /\$sweepWait = 10[\s\S]*?while \(\$found\.Count -gt 0 -and \$clock\.Elapsed\.TotalSeconds -lt \$sweepWait\)[\s\S]*?taskkill\.exe \/F \/T \/PID/);
+  assert.match(phase, /foreach \(\$folder in @\(\$root, \(Join-Path \$root 'locales'\), \(Join-Path \$root 'resources'\)\)\)/);
+  assert.match(phase, /\[IO\.File\]::Open\(\$path, \[IO\.FileMode\]::Open, \[IO\.FileAccess\]::Read, \[IO\.FileShare\]::None\)/);
+  assert.match(phase, /exit \$filesInUse\s+\}\s+& \$note \("sweep: exit 0[^\n]*\n\s+exit 0\s+\}\s*$/);
 });
 
 // 0.1.7 to 0.1.8 update: the pause ended nothing on two testers' PCs and no
@@ -865,7 +924,7 @@ test('the installer asks the service daemon to stop through a file, with no toke
   const wait = ps1.indexOf('if ($StopRequested -and $TimonHome) {');
   assert.ok(disable > 0 && disable < wait, 'a daemon that leaves is not started again by the trigger');
   assert.ok(wait < ps1.indexOf('Stop-ScheduledTask -TaskName'), 'the launcher is not ended under its daemon');
-  assert.ok(wait < ps1.indexOf('taskkill.exe'), 'nothing is ended by force before the wait');
+  assert.ok(wait < ps1.indexOf('taskkill.exe', ps1.indexOf('# The stop phase writes')), 'nothing is ended by force before the wait');
   assert.ok(wait > ps1.indexOf('if ($Resume) {'), 'the stop phase only');
 
   // The waits cover the daemon's: one look, then its own bounded stop.

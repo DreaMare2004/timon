@@ -224,6 +224,14 @@
       "saveFailed": "无法保存标注。",
       "pinTitle": "标注 {count}：点击编辑",
       "full": "队列已满，请先发送现有标注再添加。"
+    },
+    "install": {
+      "incomplete": {
+        "message": "Timon 的安装不完整",
+        "detail": "Timon 的部分文件缺失或属于其他版本，通常是因为某次更新没有完成。Timon 打开后页面将无法正常显示。请下载 Timon 并重新运行安装程序：你的数据会被保留。",
+        "download": "下载 Timon",
+        "quit": "退出"
+      }
     }
   }
 }

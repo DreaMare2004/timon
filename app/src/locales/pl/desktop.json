@@ -232,6 +232,14 @@
       "saveFailed": "Nie udało się zapisać adnotacji.",
       "pinTitle": "Adnotacja {count}: kliknij, aby edytować",
       "full": "Kolejka jest pełna: wyślij ją, zanim dodasz kolejne."
+    },
+    "install": {
+      "incomplete": {
+        "message": "Instalacja Timon jest niekompletna",
+        "detail": "Brakuje niektórych plików Timon lub pochodzą one z innej wersji, zwykle po aktualizacji, która się nie zakończyła. Timon otworzyłby się z uszkodzonymi stronami. Pobierz Timon i ponownie uruchom jego instalator: Twoje dane zostaną zachowane.",
+        "download": "Pobierz Timon",
+        "quit": "Zakończ"
+      }
     }
   }
 }
