@@ -11,7 +11,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const { db, dbApi } = await import('./db.js');
 const { config } = await import('./config/load.js');
 const { listDeliveries } = await import('./triggers/store.js');
-const { BACKUP_ROUTINE_ID: id, backupsDir, backupArchiveName, createRoutine, enableBackupRoutine, tickRoutines } =
+const { BACKUP_FAILURES_KEY, BACKUP_ROUTINE_ID: id, backupsDir, backupArchiveName, createRoutine, enableBackupRoutine, tickRoutines } =
   await import('./routines.js');
 const { importTimon } = await import('./export.js');
 const when = Date.now() - 1000;
@@ -144,6 +144,7 @@ async function withFsyncRefusal(mode: 'readonly' | 'all', body: () => Promise<vo
   }
 }
 
+const failures = () => Number(dbApi.getAllSettings()[BACKUP_FAILURES_KEY] ?? 0);
 const partials = () => readdirSync(dir).filter((name) => name.endsWith('.partial'));
 
 test('an archive is flushed through a writable handle, as Windows requires', async () => {
@@ -152,4 +153,23 @@ test('an archive is flushed through a writable handle, as Windows requires', asy
   assert.deepEqual(journal().map((d) => d.status), ['received']);
   assert.ok(existsSync(out));
   assert.deepEqual(partials(), []);
+});
+
+test('a failure after the export closes the occurrence instead of exporting again every tick', async () => {
+  const before = failures();
+  await withFsyncRefusal('all', async () => {
+    await tickRoutines();
+    const next = due();
+    assert.ok((next ?? 0) > Date.now(), 'the failed occurrence is no longer due');
+    assert.equal(dbApi.getRoutine(id)?.last_run_at, null);
+    assert.deepEqual(journal().map((d) => d.status), ['error']);
+    assert.match(journal()[0]?.reason ?? '', /EPERM/);
+    assert.equal(failures(), before + 1, 'the backup state shows the failure');
+    assert.ok(!existsSync(out));
+    assert.deepEqual(partials(), []);
+    assert.ok(!existsSync(receiptPath));
+    await tickRoutines();
+    assert.equal(due(), next);
+    assert.equal(journal().length, 1, 'no second export on the next tick');
+  });
 });
