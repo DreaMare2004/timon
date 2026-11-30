@@ -6,7 +6,7 @@
   "main": "lib/index.js",
   "timon": {
     "id": "provider-acp",
-    "apiVersion": 18,
+    "apiVersion": 20,
     "kind": "provider",
     "label": "ACP agents (opencode, Hermes, Antigravity)",
     "description": "Runs missions on opencode, Hermes or Google Antigravity over the Agent Client Protocol, with the agent's own sign-in and providers.",

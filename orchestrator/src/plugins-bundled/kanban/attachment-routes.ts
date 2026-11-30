@@ -23,6 +23,7 @@ import {
 import { apiError } from '../../api-error.js';
 // The notebook's tile shows the count: tell the client the idea moved.
 import { publishTodoChanged } from './todo-api.js';
+import { rejectCrossProject } from './project-fence.js';
 
 const READ_PERMISSIONS = ['kanban:read', 'kanban:write'] as const;
 
@@ -39,6 +40,7 @@ function visibleTask(req: Request, res: Response, access: 'read' | 'write'): Tas
   if (!params.success) { res.status(400).json(apiError('task_invalid', 'Invalid task identifier.')); return null; }
   const task = scopedDb(viewerFromRequest(req)).getTask(params.data.id);
   if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return null; }
+  if (access === 'write' && rejectCrossProject(req, res, task)) return null;
   return task;
 }
 

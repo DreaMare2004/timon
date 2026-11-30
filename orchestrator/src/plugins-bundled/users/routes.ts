@@ -64,6 +64,7 @@ import {
 } from '../../users/session.js';
 import { cookieOpts, cookieSecure, setSession } from '../../users/session-open.js';
 import { accountProviderHolder } from '../../users/account-provider-state.js';
+import { resolveDirectory } from '../../users/directory.js';
 import { apiError } from '../../api-error.js';
 import type { EmailCodeStore } from '../../users/email-code.js';
 import type { MailRelayOptions } from '../../users/mail-relay.js';
@@ -988,11 +989,14 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
    * is shared with): a signed-in superadmin, or the daemon token. Id and display
    * name only, never an e-mail, a status or a date: the core owns the accounts
    * table whatever plugin serves the accounts, and a Free install lists its one
-   * account without needing that plugin.
+   * account without needing that plugin. The account provider may serve it
+   * (`accountProvider.serveDirectory`, API 20): the access check stays here, and
+   * `resolveDirectory` keeps only existing accounts, as `{ id, name }`.
    */
   app.get('/api/users/directory', (req, res) => {
-    if (!requireSuperadmin(req, res)) return;
-    res.json({ users: dbApi.listUsers().map((user) => ({ id: user.id, name: user.name })) });
+    const auth = requireSuperadmin(req, res);
+    if (!auth) return;
+    res.json({ users: resolveDirectory(auth.user?.id ?? null) });
   });
 
   app.post('/api/users/:id/reset-password', operatorOnly, async (req, res) => {

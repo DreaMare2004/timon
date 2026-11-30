@@ -19,8 +19,9 @@
  * listed in every release until the pull request that fixes it deletes its
  * fragment (and adds a `fixed` one).
  *
- *   node scripts/changelog-fragments.mjs          # print the Unreleased section
- *   node scripts/changelog-fragments.mjs --check  # validate every fragment
+ *   node scripts/changelog-fragments.mjs               # print the Unreleased section
+ *   node scripts/changelog-fragments.mjs --check       # validate every fragment
+ *   node scripts/changelog-fragments.mjs --highlights  # draft the version's highlights
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -104,6 +105,45 @@ export function renderFragments(fragments) {
   }).filter(Boolean).join('\n\n');
 }
 
+/** The update window of the app shows five highlights at most. */
+export const MAX_HIGHLIGHTS = 5;
+
+/** The first sentence of an entry, on one line: a highlight is one sentence. */
+function firstSentence(text) {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return /^(.+?[.!?])(?: |$)/.exec(flat)?.[1] ?? flat;
+}
+
+/**
+ * A draft of the version's highlights, so the version pull request can be
+ * prepared ahead instead of waiting on a blank page: new features first, then
+ * fixes a tester reported (they carry a TIM reference), then changes, then
+ * the other fixes, in file order within each, one sentence each. Only a draft:
+ * what matters most in a release is the maintainer's call, and the release
+ * tooling never writes it into CHANGELOG.md by itself.
+ */
+export function proposeHighlights(fragments, max = MAX_HIGHLIGHTS) {
+  const rank = (fragment) => {
+    if (fragment.type === 'added') return 0;
+    if (fragment.type === 'fixed' && fragment.tim) return 1;
+    if (fragment.type === 'changed') return 2;
+    if (fragment.type === 'fixed') return 3;
+    return -1;
+  };
+  return fragments
+    .map((fragment, index) => ({ fragment, index, rank: rank(fragment) }))
+    .filter((entry) => entry.rank >= 0)
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .slice(0, max)
+    .map(({ fragment }) => `- ${firstSentence(fragment.text)}`);
+}
+
+/** The draft as a block to paste at the top of the version's section. */
+export function renderHighlightsDraft(fragments) {
+  const items = proposeHighlights(fragments);
+  return items.length ? `### Highlights\n${items.join('\n')}` : '';
+}
+
 /**
  * The changelog as the release tooling reads it: the file, with an
  * `## [Unreleased]` section rendered from the fragments before the first
@@ -121,7 +161,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const fragments = readFragments();
     if (process.argv.includes('--check')) console.log(`${fragments.length} changelog fragment(s), all valid.`);
-    else console.log(renderFragments(fragments) || 'No unreleased change.');
+    else if (process.argv.includes('--highlights')) {
+      console.error(`A draft from ${fragments.length} fragment(s): pick, merge and reword before it heads the version.`);
+      console.log(renderHighlightsDraft(fragments) || 'No unreleased change.');
+    } else console.log(renderFragments(fragments) || 'No unreleased change.');
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

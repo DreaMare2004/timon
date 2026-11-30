@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readWorkflow } from './workflow-text.mjs';
 
 const wf = readWorkflow('nightly.yml');
-const JOBS = ['prepare', 'build', 'report'];
+const JOBS = ['prepare', 'build', 'smoke', 'report'];
 
 test('nightly.yml runs at night and by hand, never on a push, a pull request or a tag', () => {
   const { names, block } = wf.triggers();
@@ -28,7 +28,8 @@ test('only main of this repository is built, and every job hangs on the first on
   assert.match(first, /github\.repository == 'ai-timon\/timon'/);
   assert.match(first, /github\.ref == 'refs\/heads\/main'/);
   assert.equal(wf.keyOf('build', 'needs'), 'prepare');
-  assert.equal(wf.keyOf('report', 'needs'), '[prepare, build]');
+  assert.equal(wf.keyOf('smoke', 'needs'), '[prepare, build]');
+  assert.equal(wf.keyOf('report', 'needs'), '[prepare, build, smoke]');
   // The build checks out the commit prepare read, not whatever main is an hour later.
   assert.match(wf.blockOf('build', 'with').join('\n'), /sha: \$\{\{ needs\.prepare\.outputs\.sha \}\}/);
 });
@@ -46,6 +47,17 @@ test('the build is the release one, with purpose nightly: every system, 3 days o
     'retention-days': '3',
   });
   assert.equal(wf.blockOf('build', 'secrets'), null, 'no secret passed to the build');
+});
+
+test('the packages are installed and started every night, with the smoke test of a release', () => {
+  assert.equal(wf.keyOf('smoke', 'uses'), './.github/workflows/smoke-packages.yml');
+  const given = Object.fromEntries(wf.blockOf('smoke', 'with').map((line) => /^ {6}([a-z-]+):\s*(.*?)\s*$/.exec(line)).filter(Boolean).map((m) => [m[1], m[2]]));
+  assert.deepEqual(given, {
+    version: '${{ needs.prepare.outputs.version }}',
+    sha: '${{ needs.prepare.outputs.sha }}',
+    node: '${{ needs.prepare.outputs.node }}',
+  });
+  assert.equal(wf.blockOf('smoke', 'secrets'), null, 'no secret passed to the smoke test');
 });
 
 test('the version is x.y.(z+1)-nightly.<UTC date>, set on the runner and never committed', () => {
@@ -72,6 +84,7 @@ test('permissions: read by default; the report job writes issues and nothing els
   const granted = (job) => wf.blockOf(job, 'permissions').map((line) => line.trim());
   assert.deepEqual(granted('prepare'), ['contents: read']);
   assert.deepEqual(granted('build'), ['contents: read']);
+  assert.deepEqual(granted('smoke'), ['contents: read']);
   assert.deepEqual(granted('report'), ['actions: read', 'issues: write']);
 });
 
@@ -82,7 +95,7 @@ test('the report job runs no code of the repository and puts no secret in the is
   assert.equal(wf.keyOf('report', 'if'), "${{ !cancelled() && github.repository == 'ai-timon/timon' && github.ref == 'refs/heads/main' }}");
   const step = wf.stepNamed('report', 'Open, update or close the nightly failure issue');
   const env = step.split('\n').map((line) => /^ {10}([A-Z_]+): (.+)$/.exec(line)).filter(Boolean).map((m) => [m[1], m[2].trim()]);
-  assert.deepEqual(env.map(([name]) => name), ['GH_TOKEN', 'REPO', 'RUN_ID', 'RUN_URL', 'PREPARE', 'BUILD', 'VERSION', 'SHA']);
+  assert.deepEqual(env.map(([name]) => name), ['GH_TOKEN', 'REPO', 'RUN_ID', 'RUN_URL', 'PREPARE', 'BUILD', 'SMOKE', 'VERSION', 'SHA']);
   assert.equal(Object.fromEntries(env).GH_TOKEN, '${{ github.token }}');
   for (const [name, value] of env.filter(([n]) => n !== 'GH_TOKEN')) assert.doesNotMatch(value, /secrets\.|token/i, name);
   // The token reaches gh only; the issue body is made of the run, the commit, the version and job names.
@@ -99,8 +112,8 @@ test('the report job runs no code of the repository and puts no secret in the is
   assert.match(run, /gh issue comment -R "\$REPO" "\$number" --body "\$body"/);
   assert.match(run, /gh issue create -R "\$REPO" --title "\$title" --body "\$body"/);
   assert.match(run, /gh issue close -R "\$REPO" "\$number"/);
-  assert.match(run, /if \[ "\$PREPARE" = failure \] \|\| \[ "\$BUILD" = failure \]; then/);
-  assert.match(run, /elif \[ "\$PREPARE" = success \] && \[ "\$BUILD" = success \]; then/);
+  assert.match(run, /if \[ "\$PREPARE" = failure \] \|\| \[ "\$BUILD" = failure \] \|\| \[ "\$SMOKE" = failure \]; then/);
+  assert.match(run, /elif \[ "\$PREPARE" = success \] && \[ "\$BUILD" = success \] && \[ "\$SMOKE" = success \]; then/);
 });
 
 test('a nightly never runs on the release Mac, nor waits for or evicts a release', () => {

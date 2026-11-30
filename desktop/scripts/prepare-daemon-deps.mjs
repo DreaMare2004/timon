@@ -5,9 +5,11 @@
  *
  * The packaged daemon, and the Next app it spawns, run on the Node the package
  * ships in `resources/node` (`fetch-node.mjs`, version pinned in
- * `node-runtime.json`), no longer on Electron's own Node: Electron 33's Node 20
- * has no `node:sqlite`, which third-party plugins need. The natives are built,
- * and checked, for that Node's module ABI. The host's Node may differ (Windows
+ * `node-runtime.json`), no longer on Electron's own Node: the package's Electron
+ * does not run as Node at all (`RunAsNode` fuse off, TODO #764). The move was
+ * first made because Electron 33's Node 20 had no `node:sqlite`, which
+ * third-party plugins need; Electron 45's Node 24 has it, the fuse still
+ * decides. The natives are built, and checked, for that Node's module ABI. The host's Node may differ (Windows
  * builder on Node 24 → ABI 137): an artefact compiled for it fails at the first
  * `require`, the daemon crash-loops, and the shell shows "The daemon keeps
  * crashing". `node-pty` (terminals) and the app's own `better-sqlite3` (remote
@@ -40,7 +42,8 @@ import { fileURLToPath } from 'node:url';
 import { assertEntriesResolve } from './entry-resolve.mjs';
 import { bundledNodeExecutable, fetchNode, nodeRuntimeSpec } from './fetch-node.mjs';
 import { SHELL_LOCALES_BUILD, copyShellLocales } from './shell-locales.mjs';
-import { GLIBC_FLOOR, assertGlibcFloor, containerBuildEnv, containerCommand, elfFilesUnder, nativeBuildImage, pruneLinuxBuild } from './native-linux.mjs';
+import { GLIBC_FLOOR, assertGlibcFloor, containerBuildEnv, containerCommand, elfFilesUnder, nativeBuildImage } from './native-linux.mjs';
+import { pruneNativeBuild } from './native-build.mjs';
 
 const desktopDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(desktopDir, '..');
@@ -296,11 +299,11 @@ function prepareTree({ name, modules, standalone }, version) {
       runOnRuntime([cli, 'rebuild', moduleName, '--foreground-scripts'], {
         stage, cwd: staged, build: true, readonly: [dirname(dirname(realpathSync(cli)))],
       });
-      // A source build leaves objects and test addons beside the one that ships.
-      if (LINUX) pruneLinuxBuild(join(staged, 'node_modules', moduleName), moduleName);
-      const rebuilt = artefactsOf(staged, moduleName);
-      if (rebuilt.kind !== 'built') throw new Error(`rebuild produced no artefact under ${join(staged, 'node_modules', moduleName, 'build', 'Release')}`);
-      for (const artefact of nativeFilesIn(rebuilt.dir)) loadUnderRuntime(artefact, stage);
+      // A source build leaves objects and test addons beside the one that
+      // ships, on every platform: better-sqlite3's `test_extension.node` is a
+      // SQLite extension that no Node can load (0.1.12-rc.1 on macOS).
+      // Only what ships is loaded, and only it travels.
+      for (const artefact of pruneNativeBuild(join(staged, 'node_modules', moduleName), moduleName)) loadUnderRuntime(artefact, stage);
     }
 
     // The prohibition, checked rather than trusted: if a live artefact moved,

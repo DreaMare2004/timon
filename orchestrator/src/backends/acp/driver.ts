@@ -156,7 +156,8 @@ export type AcpAgentMcp = {
 /**
  * Read as announced, never assumed: an HTTP entry handed to an agent that does not take it fails the
  * whole `session/new`, not that server alone. opencode announces it; Hermes and agy announce no
- * `mcpCapabilities` at all and are declared stdio servers only.
+ * `mcpCapabilities` at all, and are declared HTTP servers only because their provider affirms they
+ * take them (`AcpAgentSpec.mcpHttp: 'always'`).
  */
 export function announcedMcp(init: AcpRecord): AcpAgentMcp {
   const mcp = asRecord(asRecord(init.agentCapabilities)?.mcpCapabilities);

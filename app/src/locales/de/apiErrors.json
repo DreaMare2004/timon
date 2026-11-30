@@ -32,6 +32,7 @@
     "already_dismissed": "Nicht gefunden oder bereits verworfen.",
     "mcp_not_found": "MCP-Server nicht gefunden.",
     "plugin_unknown": "Unbekanntes Plugin.",
+    "team_document_invalid": "Das Dokument dieses Team-Pakets ist nicht lesbar.",
     "backend_unknown": "Unbekanntes Backend.",
     "backend_file_write_failed": "Die Backend-Datei konnte nicht geschrieben werden.",
     "account_unknown": "Unbekanntes Konto.",

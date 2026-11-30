@@ -10,8 +10,10 @@
  */
 import React from 'react';
 
-export { SOURCE_SLOT } from './contract.js';
-export type { AgentChoice, ApplyResponse, ImportPreview, StagedArchive, StageResponse } from './contract.js';
+export { ADD_TEAM_EVENT, PICK_TEAM_EVENT, SOURCE_SLOT } from './contract.js';
+export type {
+  AddTeamRequest, AgentChoice, ApplyResponse, ImportPreview, StagedArchive, StageResponse, TeamDocumentResponse,
+} from './contract.js';
 import type { AgentChoice, ApplyResponse, ImportPreview, StagedArchive, StageResponse } from './contract.js';
 
 /** A source an adapter offers: what the assistant lists as "where from". */

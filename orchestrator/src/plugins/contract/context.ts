@@ -614,9 +614,11 @@ export type PluginContext = {
     enable(): Promise<PluginBackupStatus>;
   };
   /**
-   * `browser:read` / `browser:manage`. Bounded by the caller: a request sees
-   * its account's sessions, a job the ones it started; another's answers like
-   * a missing one. No debugging endpoint is ever returned.
+   * `browser:read` / `browser:manage`. The per-project container browsers this
+   * listed, started and stopped were removed: `list` returns `[]`, `status`
+   * and `stop` return `undefined`, `start` rejects with `unavailable`.
+   * @deprecated No project has a browser of its own any more; the built-in
+   * browser is reached through browser profiles.
    */
   browser: {
     list(): Promise<PluginBrowserSession[]>;

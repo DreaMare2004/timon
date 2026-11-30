@@ -595,6 +595,32 @@ test('the window\'s guard: N missions running, Wait asks nothing, Install anyway
   }
 });
 
+// Windows installs silently for minutes while Timon is closed: a person told
+// nothing took the wait for a failed update (Windows 11, 0.1.12).
+test('Windows: the window says the installation takes a few minutes, before the click, during the prompt and as Timon closes', async () => {
+  const shell = fakeShell({ phase: 'ready', version: '0.1.8-rc.1', name: 'Timon.Setup.exe', format: 'nsis', total: 1 });
+  let finish: (outcome: { status: string }) => void = () => undefined;
+  shell.bridge.install = (...args: unknown[]) => {
+    shell.calls.push(['install', ...args]);
+    return new Promise<{ status: string }>((resolve) => { finish = resolve; });
+  };
+  const m = await mount(OFFER_STATUS, { shell });
+  try {
+    await m.until(() => labels().join() === 'Install', 'the card at the verified file');
+    assert.match(text(), /Timon\.Setup\.exe is downloaded and verified\. The installation takes a few minutes/);
+    await m.React.act(async () => { m.dialog.openUpdateDialog(); });
+    await m.until(() => windowActions().join() === 'Restart and install', 'the window');
+    assert.match(inWindow('[data-update-line]')?.textContent ?? '', /^Downloaded and verified\. The installation takes a few minutes: Timon closes, then reopens by itself\.$/);
+    await m.click(windowAction('install'));
+    await m.until(() => /Accept the Windows prompt/.test(inWindow('[data-update-line]')?.textContent ?? ''), 'the permission prompt');
+    assert.match(inWindow('[data-update-line]')?.textContent ?? '', /closes for a few minutes and reopens by itself/);
+    await m.React.act(async () => { finish({ status: 'restarting' }); });
+    await m.until(() => /reopens by itself in a few minutes/.test(inWindow('[data-update-line]')?.textContent ?? ''), 'as Timon closes');
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('a plugin that takes updates.dialog paints the window from useUpdateDialog(); the host still names it', async () => {
   const m = await mount(HIGHLIGHTED);
   try {

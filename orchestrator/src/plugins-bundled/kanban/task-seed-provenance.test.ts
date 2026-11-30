@@ -121,7 +121,7 @@ test('an authorised pilot still hands its backend and model to the seeded agent'
   const seeded = dispatch(task);
   assert.equal(seeded.resolved, `${slug}.coder`);
   assert.equal(seeded.backend, 'codex');
-  assert.equal(seeded.model, 'gpt-5.5');
+  assert.ok(!seeded.model, 'no model is written: spawns follow the catalogue default');
 });
 
 test('without agents:privileged-config the lineage stays but no sandbox backend is seeded', async () => {
@@ -133,7 +133,7 @@ test('without agents:privileged-config the lineage stays but no sandbox backend 
   assert.equal(task.backend_override, null);
   const seeded = dispatch(task);
   assert.notEqual(seeded.backend, 'codex');
-  assert.equal(seeded.model, 'opus', 'the historical Claude coder');
+  assert.ok(!seeded.model, 'no model is written: spawns follow the catalogue default');
 });
 
 test('the refusal holds at seed time even for a task stored with the mission already', async () => {
@@ -161,7 +161,7 @@ test('a mission usurped through X-TIMON-Mission is not the pilot', async () => {
   assert.equal(task.creator_mission_id, own);
   const seeded = dispatch(task);
   assert.notEqual(seeded.backend, 'codex');
-  assert.equal(seeded.model, 'opus');
+  assert.ok(!seeded.model, 'no model is written: spawns follow the catalogue default');
 });
 
 test('a mission usurped through creator_mission_id in the body is not the pilot', async () => {
@@ -192,7 +192,7 @@ test('a token bound to a Claude mission claiming a Codex one stays Claude, even 
   assert.equal(task.creator_mission_id, claude);
   assert.equal(task.backend_override, null);
   const seeded = dispatch(task);
-  assert.equal(seeded.model, 'opus');
+  assert.ok(!seeded.model, 'no model is written: spawns follow the catalogue default');
   assert.notEqual(seeded.backend, 'codex');
 });
 

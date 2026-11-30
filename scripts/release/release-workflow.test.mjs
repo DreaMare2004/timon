@@ -21,14 +21,14 @@ const code = lines.map(uncomment).join('\n');
 /** The reusable workflow the build job calls: the release's build steps live there. */
 const packages = readWorkflow('build-packages.yml');
 
-const JOBS = ['check', 'build', 'attest', 'draft', 'publish'];
+const JOBS = ['check', 'build', 'smoke', 'attest', 'draft', 'publish', 'site'];
 /** The secrets each job may name, and nothing else anywhere (the build passes them to build-packages.yml). */
 const SECRETS = {
   build: ['TIMON_RELEASE_PRIVATE_KEY', 'TIMON_RELEASE_PUBLIC_KEY'],
-  publish: ['TIMON_RELEASE_ED25519_KEY', 'TIMON_RELEASE_P256_KEY', 'RELEASE_PR_TOKEN'],
+  publish: ['TIMON_RELEASE_ED25519_KEY', 'TIMON_RELEASE_P256_KEY'],
 };
 /** The write permissions each job may hold. */
-const WRITES = { check: [], build: [], attest: ['attestations', 'id-token'], draft: ['contents'], publish: ['contents'] };
+const WRITES = { check: [], build: [], smoke: [], attest: ['attestations', 'id-token'], draft: ['contents'], publish: ['contents'], site: [] };
 
 /** The jobs, by name, each with its own lines, comments removed (two-space indented keys under `jobs:`). */
 function jobs() {
@@ -112,8 +112,11 @@ test('only main of this repository goes past the first job, and every later job 
   const needsOf = (name) => found.get(name).map((line) => /^ {4}needs:\s*(.+)$/.exec(line)?.[1]).find(Boolean);
   assert.equal(needsOf('build'), 'check');
   assert.equal(needsOf('attest'), '[check, build]');
-  assert.equal(needsOf('draft'), '[check, build, attest]');
+  assert.equal(needsOf('smoke'), '[check, build]');
+  // A package that does not start is never drafted, so never published.
+  assert.equal(needsOf('draft'), '[check, build, smoke, attest]');
   assert.equal(needsOf('publish'), '[check, draft]');
+  assert.equal(needsOf('site'), '[check, publish]');
 });
 
 test('the first job releases a final version only, changed by the push, with no tag yet', () => {
@@ -179,7 +182,7 @@ test('the build gets no GitHub token, and the token-bearing jobs install nothing
     assert.doesNotMatch(build, /github\.token|GITHUB_TOKEN|GH_TOKEN|secrets\.GITHUB/);
     assert.doesNotMatch(build, /--publish\s+(always|onTag|onTagOrDraft)/);
   }
-  for (const name of ['check', 'attest']) assert.doesNotMatch(jobText(name), /github\.token|GH_TOKEN/, `job ${name}`);
+  for (const name of ['check', 'attest', 'site']) assert.doesNotMatch(jobText(name), /github\.token|GH_TOKEN/, `job ${name}`);
   // The draft and the publication run publish.mjs, plain Node, from the built
   // commit: no npm, so no dependency's script runs next to the tokens and keys.
   for (const name of ['draft', 'publish']) {
@@ -187,15 +190,12 @@ test('the build gets no GitHub token, and the token-bearing jobs install nothing
     assert.doesNotMatch(body, /\bnpm\b|\bnpx\b|cache: npm/, `job ${name} installs packages`);
     assert.match(body, /package-manager-cache: false/);
   }
-  // The token of the pull request reaches git and gh, nothing else.
-  const pr = stepNamed('publish', 'Open the pull request');
-  assert.match(pr, /GH_TOKEN: \$\{\{ secrets\.RELEASE_PR_TOKEN \}\}/);
-  assert.doesNotMatch(pr, /\bnode\b|\bnpm\b|\bnpx\b/);
-  // The manifest keys reach publish.mjs only, never the pull request step.
+  // The manifest keys reach publish.mjs only, never the anonymous check after it.
   const publish = stepNamed('publish', 'Publish the release');
   assert.match(publish, /TIMON_RELEASE_ED25519_KEY: \$\{\{ secrets\.TIMON_RELEASE_ED25519_KEY \}\}/);
   assert.match(publish, /TIMON_RELEASE_P256_KEY: \$\{\{ secrets\.TIMON_RELEASE_P256_KEY \}\}/);
-  assert.doesNotMatch(pr, /TIMON_RELEASE_/);
+  const served = stepNamed('publish', 'Check that the latest release serves the new lists');
+  assert.doesNotMatch(served, /TIMON_RELEASE_|GH_TOKEN|github\.token|secrets\./);
 });
 
 test('permissions: read by default, each job declares its own, and writes only what it needs', () => {
@@ -264,35 +264,62 @@ test('the build: three systems, stable without expiry, stopped as a whole when o
   assert.match(packages.stepNamed('build', 'Check the signing key'), /if: matrix\.os == 'linux' && inputs\.purpose == 'release'/);
 });
 
-test('the draft goes without keys; the approved job publishes and opens the pull request of the lists', () => {
+test('the packages are installed and started before the draft, by the smoke test the nightly runs too', () => {
+  assert.equal(keyOf('smoke', 'uses'), './.github/workflows/smoke-packages.yml');
+  const given = Object.fromEntries(blockOf('smoke', 'with').map((line) => /^ {6}([a-z-]+):\s*(.*?)\s*$/.exec(line)).filter(Boolean).map((m) => [m[1], m[2]]));
+  assert.deepEqual(given, {
+    version: '${{ needs.check.outputs.version }}',
+    sha: '${{ needs.check.outputs.sha }}',
+    node: '${{ needs.check.outputs.node }}',
+  });
+  assert.equal(blockOf('smoke', 'secrets'), null, 'no secret reaches the smoke test');
+  assert.equal(readWorkflow('nightly.yml').keyOf('smoke', 'uses'), './.github/workflows/smoke-packages.yml');
+});
+
+test('the draft goes without keys; the approved job attaches the lists to the release and opens no pull request', () => {
   const draft = stepNamed('draft', 'Create or complete the draft release');
   assert.match(draft, /node src\/scripts\/release\/publish\.mjs --version "\$VERSION" --input input --draft$/m);
   assert.match(draft, /GH_TOKEN: \$\{\{ github\.token \}\}/);
   const publish = stepNamed('publish', 'Publish the release');
-  assert.match(publish, /node src\/scripts\/release\/publish\.mjs --version "\$VERSION" --input input --manifests-dir site$/m);
-  assert.doesNotMatch(publish, /--draft|--dry-run/);
-  assert.match(jobText('publish'), /ref: main\n {10}path: site/, 'the lists are written on main as it is after the approval');
-  const pr = stepNamed('publish', 'Open the pull request');
-  assert.match(pr, /branch="chore\/releases-\$VERSION"/);
-  assert.match(pr, /title="chore\(release\): publish the \$VERSION release lists"/);
-  assert.match(pr, /git add releases\.json releases-install\.json$/m);
-  assert.match(pr, /gh pr create -R "\$REPO" --base main --head "\$branch"/);
-  assert.match(pr, /gh pr merge -R "\$REPO" "\$number" --auto --merge --match-head-commit "\$head"/);
-  assert.match(pr, /echo "::add-mask::\$auth"/);
-  assert.ok(stepNamed('publish', 'Check that only the release lists changed'));
+  // The lists in force are those the site serves: the latest release's.
+  // A final version goes to beta first; release-promote.yml moves it to stable.
+  assert.match(publish, /node src\/scripts\/release\/publish\.mjs --version "\$VERSION" --input input --previous-latest --channels beta --manifests-dir lists$/m);
+  assert.match(publish, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.doesNotMatch(publish, /--draft|--dry-run|--previous /);
+  // No checkout of main, no branch, no pull request, no token of its own.
+  const body = jobText('publish');
+  assert.doesNotMatch(body, /ref: main|path: site/);
+  assert.doesNotMatch(code, /RELEASE_PR_TOKEN|gh pr |git push|git commit|chore\/releases-/);
+  assert.equal(jobs().get('publish').filter((line) => /uses:\s*actions\/checkout@/.test(line)).length, 1, 'the built commit only');
 });
 
-test('the commit of the release lists passes the repository rules for a public message', () => {
-  const pr = stepNamed('publish', 'Open the pull request');
-  const messages = [...pr.matchAll(/-m "([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(messages.length, 2);
-  assert.match(messages[0], /^\$title$/);
-  for (const message of [messages[1], 'chore(release): publish the 0.1.9 release lists']) {
-    assert.doesNotMatch(message, /[àâçéèêëîïôûùüÿœ]/i, 'messages are in English'); // french-ok: the letters that betray French
-    assert.doesNotMatch(message, /co-authored-by|generated (with|by)|🤖/i, 'no attribution');
-    assert.doesNotMatch(message, /\b[0-9a-f]{8}-[0-9a-f]{4}-|\/home\/|TODO\s*#/i, 'no internal reference');
-  }
-  assert.match('chore(release): publish the 0.1.9 release lists', /^[a-z]+\([a-z-]+\): \S/);
+test('the publication ends on what the site relays: the latest release serves the lists of this version', () => {
+  const served = stepNamed('publish', 'Check that the latest release serves the new lists');
+  assert.match(served, /https:\/\/github\.com\/\$REPO\/releases\/latest\/download\/\$name/);
+  assert.match(served, /https:\/\/github\.com\/\$REPO\/releases\/download\/v\$VERSION\/\$name/);
+  assert.match(served, /for name in releases\.json releases-install\.json; do/);
+  assert.match(served, /cmp -s "tag-\$name" "latest-\$name"/);
+  assert.match(served, /REPO: \$\{\{ github\.repository \}\}/);
+  const order = steps(jobs().get('publish')).map((step) => /name: (.+)$/m.exec(step.join('\n'))?.[1]?.trim()).filter(Boolean);
+  assert.deepEqual(order.slice(-2), ['Publish the release and sign the release lists', 'Check that the latest release serves the new lists']);
+});
+
+test('after the publication, the site is checked against the published commit, in a job of its own', () => {
+  const body = jobText('site');
+  // Read-only and anonymous: what anyone downloading the installer reads.
+  assert.doesNotMatch(body, /secrets\.|github\.token|GH_TOKEN|TIMON_RELEASE_|environment:/);
+  assert.doesNotMatch(body, /\bnpm\b|\bnpx\b|cache: npm/, 'the check installs nothing');
+  assert.match(body, /package-manager-cache: false/);
+  assert.match(body, /ref: \$\{\{ needs\.check\.outputs\.sha \}\}/, 'the scripts of the commit the publication tagged');
+  const step = stepNamed('site', "Compare the site's install scripts with the published commit");
+  assert.match(step, /SHA: \$\{\{ needs\.check\.outputs\.sha \}\}/);
+  assert.match(step, /node scripts\/release\/check-site-install-scripts\.mjs --ref "\$SHA" --annotate/);
+  // Only an unreachable site (exit 2) is tried again; a difference fails at once, and the job fails with the check.
+  assert.match(step, /\[ "\$status" -eq 2 \] \|\| break/);
+  assert.match(step, /exit 1\n/);
+  assert.match(step, /exit "\$status"/);
+  assert.doesNotMatch(step, /continue-on-error|\|\| true/);
+  assert.doesNotMatch(body, /continue-on-error/);
 });
 
 test('one release at a time, never cancelled half-way', () => {
@@ -327,7 +354,7 @@ test('every action is pinned on a full commit sha, its version in a comment, as 
 
 test('every checkout leaves no credential behind', () => {
   const checkouts = lines.map((line, i) => (/uses:\s*actions\/checkout@/.test(line) ? i : -1)).filter((i) => i >= 0);
-  assert.ok(checkouts.length >= 4);
+  assert.ok(checkouts.length >= 3);
   for (const i of checkouts) {
     const block = [];
     for (let j = i + 1; j < lines.length && !/^\s*- /.test(lines[j]) && lines[j].trim(); j++) block.push(lines[j]);
@@ -339,7 +366,7 @@ test('every job has a time limit', () => {
   // A job that calls a reusable workflow takes none: the called job has its own.
   assert.equal(packages.keyOf('build', 'timeout-minutes'), '150');
   for (const [name, body] of jobs()) {
-    if (body.some((line) => /^ {4}uses:/.test(line))) { assert.equal(name, 'build'); continue; }
+    if (body.some((line) => /^ {4}uses:/.test(line))) { assert.ok(['build', 'smoke'].includes(name), name); continue; }
     const limit = body.map((line) => /^ {4}timeout-minutes:\s*(\d+)\s*$/.exec(line)?.[1]).find(Boolean);
     assert.ok(limit, `job ${name} has no timeout-minutes`);
     assert.ok(Number(limit) > 0 && Number(limit) <= 180, `job ${name}: timeout ${limit}`);

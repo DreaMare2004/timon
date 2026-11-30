@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
-import { copyBuiltinPlugins, sealTree, releaseKeys, stageBuildInfo, stageFence } from './prepare-daemon-release.mjs';
+import { copyBuiltinPlugins, sealTree, releaseKeys, stageBuildInfo, stageFence, stageJobRun } from './prepare-daemon-release.mjs';
 import { createBuildInfo, writeBuildInfo } from './build-info.mjs';
 import { RELEASE_MANIFEST_VERSION, verifyRelease } from './release-integrity.mjs';
-import { THIRD_PARTY_NOTICES, assertPackagedFence, assertPackagedPublicKey, assertPackagedReleaseCheck, assertPackagedSpeechEngine, assertPackagedThirdPartyNotices, beforePack, runtimeFuses } from './release-hooks.mjs';
+import { STAGED_TREES, THIRD_PARTY_NOTICES, assertPackagedFence, assertPackagedJobRun, assertPackagedStagedTrees, assertPackagedPublicKey, assertPackagedReleaseCheck, assertPackagedSpeechEngine, assertPackagedThirdPartyNotices, beforePack, missingFromCopy, runtimeFuses } from './release-hooks.mjs';
 import { sherpaPackageName } from '../src/speech-paths.ts';
 import { checkMacSignature, describeSignature, parseSignatureDetails } from './mac-signature.mjs';
 import { FuseV1Options } from '@electron/fuses';
@@ -155,6 +155,8 @@ test('Electron Builder configuration parses and selects only the sealed daemon r
   // The mission launcher rides the signed staging too, in Linux packages only.
   assert.equal(config.extraResources.find(r => r.to === 'orchestrator/native'), undefined);
   assert.equal(config.linux.extraResources.find(r => r.to === 'orchestrator/native')?.from, 'build-resources/daemon-release/native');
+  // And the job launcher in Windows packages.
+  assert.equal(config.win.extraResources.find(r => r.to === 'orchestrator/native')?.from, 'build-resources/daemon-release/native');
   // The shell reads the key from inside `app.asar`. electron-builder resolves
   // a fileset `from` as a base DIRECTORY: the earlier
   // `from: build-resources/release-public-key.pem` named a FILE, so the entry
@@ -419,6 +421,25 @@ test('a Linux package without its executable launcher is refused; other OSes car
   if (process.platform === 'linux') assert.throws(() => assertPackagedFence(resources, 'linux'), /not the mission launcher/);
 });
 
+test('the job launcher is staged on Windows only, and a Windows build without a compiler stops', () => {
+  const calls = [];
+  const build = (arch, out) => { calls.push([arch, out]); return 'cl'; };
+  assert.equal(stageJobRun('/stage', 'linux', 'x64', build), null);
+  assert.equal(stageJobRun('/stage', 'darwin', 'arm64', build), null);
+  assert.deepEqual(calls, []);
+  assert.equal(stageJobRun('/stage', 'win32', 'x64', build), join('/stage', 'native', 'timon-job-run.exe'));
+  assert.deepEqual(calls, [['x64', join('/stage', 'native', 'timon-job-run.exe')]]);
+  assert.throws(() => stageJobRun('/stage', 'win32', 'x64', () => null), /No C compiler for timon-job-run/);
+});
+
+test('a Windows package without its job launcher is refused; other OSes carry none', (t) => {
+  const resources = mkdtempSync(join(tmpdir(), 'timon-job-run-pack-'));
+  t.after(() => rmSync(resources, { recursive: true, force: true }));
+  assert.doesNotThrow(() => assertPackagedJobRun(resources, 'linux'));
+  assert.doesNotThrow(() => assertPackagedJobRun(resources, 'darwin'));
+  assert.throws(() => assertPackagedJobRun(resources, 'win32'), /timon-job-run\.exe is missing/);
+});
+
 // ── Built-in plugins: signed with the release, handed to the daemon ─────────
 
 const BUILTIN_FILE = 'builtin-plugins/@fx/plugin/lib/index.js';
@@ -505,4 +526,62 @@ test('the keyring transform matches the real pubkey.ts, not only a fixture', asy
   const mod = await import(pathToFileURL(join(root, 'dist/license/pubkey.js')).href);
   assert.deepEqual(mod.activeKeyring(), ['pinned'], 'the pinned keyring only');
   assert.throws(() => mod.overrideKeyringForTests(['forged']), /unavailable in distributions/, 'no path left to a test keyring');
+});
+
+/** A `build-resources/` as prepare:deps leaves it: the app's standalone output and the daemon's rebuilt tree. */
+function stagedBuildResources(root) {
+  const files = [
+    'app/server.js', 'app/public/.gitkeep', 'app/.next/timon/server.cjs',
+    'app/node_modules/better-sqlite3/package.json', 'app/node_modules/better-sqlite3/build/Release/better_sqlite3.node',
+    'orchestrator/node_modules/node-pty/build/Release/pty.node', 'orchestrator/node_modules/a/node_modules/b/index.js',
+  ];
+  for (const file of files) {
+    mkdirSync(join(root, file, '..'), { recursive: true });
+    writeFileSync(join(root, file), file);
+  }
+  symlinkSync('../a/index.js', join(root, 'orchestrator/node_modules/a/node_modules/b/link.js'));
+}
+
+/**
+ * 0.1.12-rc.1: electron-builder 26 drops the root `node_modules` of every copy
+ * source, extraResources included. `from: build-resources/app` alone packed
+ * the app without a single dependency, on every OS. Copied here by the
+ * installed electron-builder's own code, from electron-builder.yml as written.
+ */
+test('0.1.12-rc.1: every file of the staged trees reaches resources/, through the installed electron-builder', async (t) => {
+  const require = createRequire(import.meta.url);
+  const { load } = require('js-yaml');
+  const { copyFiles, getFileMatchers } = require('app-builder-lib/out/fileMatcher.js');
+  const root = mkdtempSync(join(tmpdir(), 'timon-staged-trees-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const project = join(root, 'desktop');
+  stagedBuildResources(join(project, 'build-resources'));
+  const config = load(readFileSync(new URL('../electron-builder.yml', import.meta.url), 'utf8'));
+  const targets = new Set(STAGED_TREES.map(({ packaged }) => packaged.split('\\').join('/')));
+  config.extraResources = config.extraResources.filter((entry) => [...targets].some((to) => entry.to === to || entry.to.startsWith(`${to}/`)));
+  assert.deepEqual(config.extraResources.map((entry) => entry.to).sort(), ['app', 'app/node_modules', 'orchestrator/node_modules']);
+  const resources = join(root, 'resources');
+  const matchers = getFileMatchers(config, 'extraResources', resources, {
+    macroExpander: (text) => text, customBuildOptions: {}, globalOutDir: join(project, 'release'), defaultSrc: project,
+  });
+  await copyFiles(matchers, null);
+  assertPackagedStagedTrees(resources, join(project, 'build-resources'));
+  assert.ok(existsSync(join(resources, 'app/node_modules/better-sqlite3/build/Release/better_sqlite3.node')));
+});
+
+test('0.1.12-rc.1: a staged file missing from the package stops the pack, by name', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'timon-staged-missing-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const staged = join(root, 'build-resources');
+  stagedBuildResources(staged);
+  const resources = join(root, 'resources');
+  // What electron-builder 26 made of `from: build-resources/app` alone.
+  mkdirSync(join(resources, 'app', '.next', 'timon'), { recursive: true });
+  writeFileSync(join(resources, 'app', 'server.js'), '');
+  writeFileSync(join(resources, 'app', '.next', 'timon', 'server.cjs'), '');
+  assert.deepEqual(missingFromCopy(join(staged, 'app'), join(resources, 'app')).sort(), [
+    join('node_modules', 'better-sqlite3', 'build', 'Release', 'better_sqlite3.node'),
+    join('node_modules', 'better-sqlite3', 'package.json'),
+  ], '.gitkeep is never copied by electron-builder and is not asked for');
+  assert.throws(() => assertPackagedStagedTrees(resources, staged), /2 file\(s\) of .* did not reach .*better_sqlite3\.node/s);
 });

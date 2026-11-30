@@ -56,7 +56,10 @@ export function apply(ctx: PluginContext): void {
     id: PROFILE_ID,
     dialect: DIALECT_ID,
     label: 'Hermes Gateway',
-    vendor: 'Nous Research',
+    // No `vendor`: the provider list and the model picker name a backend by
+    // its vendor, and the Hermes agent the product runs over ACP already
+    // reads "Nous Research". The label keeps the two apart.
+    brand: 'nous',
     custom: true,
     // The gateway and its key belong to the account that launches the
     // mission and depend on the agent's profile: the driver resolves them in

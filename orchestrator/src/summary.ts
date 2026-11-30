@@ -25,6 +25,7 @@ import { existsSync } from 'node:fs';
 import { dbApi, type EventRow } from './db.js';
 import { asBackendName, backendNames, catalogBackend, defaultBackendName, getBackend, type Backend } from './backends/index.js';
 import { loadConfig, spawnAgent, stderrExcerpt, type AgentConfig } from './agent.js';
+import { missionModel } from './agent-config.js';
 import { getHost } from './host/index.js';
 import { agentDir } from './paths.js';
 import { settingNum } from './settings.js';
@@ -647,8 +648,8 @@ async function runOneShot(
  */
 export function missionLlmConfig(mission: { agent_name: string; backend_override?: string | null; model_override?: string | null; reasoning_effort?: string | null }): AgentConfig {
   const cfg = loadConfig(mission.agent_name);
+  cfg.model = missionModel(cfg, mission) ?? undefined;
   if (mission.backend_override) cfg.backend = mission.backend_override as AgentConfig['backend'];
-  if (mission.model_override) cfg.model = mission.model_override;
   if (mission.reasoning_effort) cfg.reasoningEffort = mission.reasoning_effort;
   return cfg;
 }
@@ -798,6 +799,8 @@ export async function forkMission(opts: {
   backendOverride?: string | null;
   modelOverride?: string | null;
   reasoningEffort?: string | null;
+  /** Display name of the fork (`preset`); absent, it gets a generated one. */
+  title?: string | null;
 }): Promise<{ missionId: string; summary: string; cached: boolean }> {
   const src = dbApi.getMission(opts.sourceMissionId);
   if (!src) throw new Error(`mission ${opts.sourceMissionId} not found`);
@@ -824,6 +827,7 @@ export async function forkMission(opts: {
       modelOverride: opts.modelOverride ?? null,
       reasoningEffort: opts.reasoningEffort ?? null,
       ownerUserId: src.owner_user_id ?? null,
+      title: opts.title ?? null,
     },
   );
   dbApi.setForkedFrom(newMissionId, opts.sourceMissionId);

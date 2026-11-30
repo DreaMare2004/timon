@@ -79,15 +79,29 @@ function fakeGithub({ releases = [], tags = {}, failWith = null } = {}) {
     const n = Number(url.searchParams.get('page'));
     return list.slice((n - 1) * size, n * size);
   };
+  const download = (release, asset) => `https://github.com/${REPO}/releases/download/${release.tag_name}/${asset.name}`;
+  const withUrls = (release) => ({ ...release, assets: (release.assets ?? []).map((asset) => ({ ...asset, browser_download_url: download(release, asset) })) });
   state.fetch = async (input, init) => {
     const url = new URL(input);
     const method = init.method;
     state.calls.push(`${method} ${url.host}${url.pathname}`);
-    assert.equal(init.headers.Authorization, `Bearer ${TOKEN}`);
     assert.ok(!String(input).includes(TOKEN), 'the token never goes in a URL');
+    if (url.host === 'github.com') {
+      // A public download, which redirects to another host: never the token.
+      assert.equal(init.headers.Authorization, undefined, 'a download never carries the token');
+      const m = url.pathname.match(new RegExp(`^/${REPO}/releases/download/([^/]+)/([^/]+)$`));
+      const release = m && state.releases.find((r) => r.tag_name === decodeURIComponent(m[1]) && !r.draft);
+      const asset = release?.assets.find((a) => a.name === decodeURIComponent(m[2]));
+      return asset?.bytes ? new Response(asset.bytes, { status: 200 }) : new Response('Not Found', { status: 404 });
+    }
+    assert.equal(init.headers.Authorization, `Bearer ${TOKEN}`);
     if (failWith) return reply(failWith.status, { message: failWith.message });
     const path = url.pathname.replace(`/repos/${REPO}`, '');
     let m;
+    if (method === 'GET' && path === '/releases/latest') {
+      const latest = state.releases.filter((r) => !r.draft && !r.prerelease).at(-1);
+      return latest ? reply(200, withUrls(latest)) : reply(404, { message: 'Not Found' });
+    }
     if (method === 'GET' && (m = path.match(/^\/git\/ref\/tags\/(.+)$/))) {
       const sha = state.tags[decodeURIComponent(m[1])];
       return sha ? reply(200, { ref: `refs/tags/${m[1]}`, object: { type: 'commit', sha } }) : reply(404, { message: 'Not Found' });
@@ -106,6 +120,8 @@ function fakeGithub({ releases = [], tags = {}, failWith = null } = {}) {
       const name = url.searchParams.get('name');
       assert.equal(init.headers['Content-Type'], 'application/octet-stream');
       const asset = { id: state.next++, name, size: bytes.length, digest: `sha256:${sha256(bytes)}`, state: 'uploaded' };
+      // Kept out of the JSON answers: what a download of the asset returns.
+      Object.defineProperty(asset, 'bytes', { value: bytes, enumerable: false });
       release(m[1]).assets.push(asset);
       state.uploads.push(name);
       return reply(201, asset);
@@ -207,7 +223,7 @@ test('publishes an rc as a prerelease, then a final into both channels; the mani
     assert.equal(release.make_latest, 'false', 'an rc never becomes the latest release');
     assert.equal(github.tags['v0.1.9-rc.1'], COMMIT);
     assert.ok(github.calls.indexOf(`POST api.github.com/repos/${REPO}/releases`) < github.calls.findIndex((c) => c.startsWith('PATCH')));
-    assert.deepEqual(github.uploads.sort(), ['Timon-0.1.9-rc.1-arm64.dmg', 'Timon-0.1.9-rc.1-arm64.pkg', 'Timon-0.1.9-rc.1.AppImage', 'Timon.Setup.0.1.9-rc.1.exe', 'timon-desktop_0.1.9-rc.1_amd64.deb']);
+    assert.deepEqual(github.uploads.sort(), ['Timon-0.1.9-rc.1-arm64.dmg', 'Timon-0.1.9-rc.1-arm64.pkg', 'Timon-0.1.9-rc.1.AppImage', 'Timon.Setup.0.1.9-rc.1.exe', INSTALL_RELEASES_FILE, RELEASES_FILE, 'timon-desktop_0.1.9-rc.1_amd64.deb']);
     assert.match(out, /created v0\.1\.9-rc\.1 as a draft/);
 
     const text = readFileSync(join(w.manifests, RELEASES_FILE), 'utf8');
@@ -256,7 +272,7 @@ test('--draft uploads and keeps the release a draft without a manifest; the next
     assert.match(out, /stays a draft: no manifest written/);
     const { result: second, out: again } = await run(w, [], { env: s.env, github });
     assert.equal(second.published, true);
-    assert.equal(github.uploads.length, 5, 'nothing uploaded twice');
+    assert.deepEqual(github.uploads.slice(5), [INSTALL_RELEASES_FILE, RELEASES_FILE], 'no installer uploaded twice; the lists come with the publication');
     assert.equal(github.releases[0].draft, false);
     assert.match(again, /already uploaded/);
     assert.deepEqual(readdirSync(w.manifests).sort(), [INSTALL_RELEASES_FILE, RELEASES_FILE]);
@@ -281,7 +297,7 @@ test('--draft goes without the manifest keys; a published release still needs th
     // The approved run publishes the keyless draft without uploading again.
     const { result: second } = await run(w, [], { env: s.env, github });
     assert.equal(second.published, true);
-    assert.equal(github.uploads.length, 5);
+    assert.deepEqual(github.uploads.slice(5), [INSTALL_RELEASES_FILE, RELEASES_FILE]);
 
     const published = fakeGithub({ releases: [{ id: 7, tag_name: 'v0.1.9', draft: false, prerelease: false, assets: [] }], tags: { 'v0.1.9': COMMIT } });
     await assert.rejects(run(w, ['--draft'], { env: keyless, github: published }), /already published: its manifests need/);
@@ -305,6 +321,128 @@ test('a published asset with other bytes, or a tag on another commit, stops the 
     const { out } = await run(w, [], { env: s.env, github: draft });
     assert.match(out, /replaced the draft's different copy/);
     assert.ok(draft.calls.includes(`DELETE api.github.com/repos/${REPO}/releases/assets/8`));
+  } finally { w.cleanup(); }
+});
+
+test('the lists go public on the release itself, with its installers, and carry over those of the latest final release', async () => {
+  const s = secrets();
+  const keyring = [{ keyId: s.edKeyId, publicKey: s.edPublic }];
+  const github = fakeGithub();
+  const listsOf = (tag) => Object.fromEntries(github.releases.find((r) => r.tag_name === tag).assets.filter((a) => a.name.startsWith('releases')).map((a) => [a.name, a.bytes.toString('utf8')]));
+  const publishIn = async (w) => ({ ...await run(w, ['--previous-latest'], { env: s.env, github }), files: Object.fromEntries([RELEASES_FILE, INSTALL_RELEASES_FILE].map((name) => [name, readFileSync(join(w.manifests, name), 'utf8')])) });
+  const publishAt = async (version) => {
+    const w = workspace(version);
+    try { return await publishIn(w); } finally { w.cleanup(); }
+  };
+
+  // The first release ever: nothing to carry over.
+  const first = await publishAt('0.1.9');
+  assert.match(first.out, /no release published yet: the channels start afresh/);
+  assert.deepEqual(listsOf('v0.1.9'), first.files, 'the release serves the very bytes this run signed');
+  const listUploads = github.calls.filter((c) => c.startsWith('POST uploads')).slice(-2);
+  assert.ok(github.calls.lastIndexOf(listUploads[1]) < github.calls.findIndex((c) => c.startsWith('PATCH')), 'attached while the release is still a draft');
+  assert.match(first.out, /the site relays the lists of the latest release/);
+
+  // An rc stays a prerelease: its lists never become the latest, which still names 0.1.9.
+  const rc = await publishAt('0.1.10-rc.1');
+  assert.match(rc.out, /lists in force: releases\.json of v0\.1\.9/);
+  assert.match(rc.out, /v0\.1\.10-rc\.1 is a prerelease: the site keeps serving the lists of the latest final release/);
+  const rcPayload = verifyReleaseManifest(listsOf('v0.1.10-rc.1')[RELEASES_FILE], keyring, { now });
+  assert.equal(rcPayload.channels.stable.version, '0.1.9', 'stable carried over from the latest release');
+  assert.equal(rcPayload.channels.beta.version, '0.1.10-rc.1');
+  assert.equal((await github.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { method: 'GET', headers: { Authorization: `Bearer ${TOKEN}` } }).then((r) => r.json())).tag_name, 'v0.1.9');
+
+  // The next final carries over the latest final release, not the rc.
+  const w = workspace('0.1.10');
+  try {
+    const final = await publishIn(w);
+    assert.match(final.out, /lists in force: releases\.json of v0\.1\.9/);
+    const payload = verifyReleaseManifest(listsOf('v0.1.10')[RELEASES_FILE], keyring, { now });
+    assert.deepEqual([payload.channels.beta.version, payload.channels.stable.version], ['0.1.10', '0.1.10']);
+
+    // Run again once published: the lists it serves are kept, nothing is uploaded.
+    const before = github.uploads.length;
+    const served = listsOf('v0.1.10');
+    const again = await publishIn(w);
+    assert.equal(github.uploads.length, before);
+    assert.deepEqual(listsOf('v0.1.10'), served);
+    assert.match(again.out, /v0\.1\.10 is published and already serves one, kept/);
+    assert.match(again.out, /lists in force: releases\.json of v0\.1\.10/);
+  } finally { w.cleanup(); }
+});
+
+test('--channels beta puts a final on beta only: stable keeps the version in force until the promotion', async () => {
+  const s = secrets();
+  const keyring = [{ keyId: s.edKeyId, publicKey: s.edPublic }];
+  const github = fakeGithub();
+  const listOf = (tag) => github.releases.find((r) => r.tag_name === tag).assets.find((a) => a.name === RELEASES_FILE).bytes;
+  for (const version of ['0.1.9', '0.1.10']) {
+    const w = workspace(version);
+    try {
+      const { out } = await run(w, ['--previous-latest', '--channels', 'beta'], { env: s.env, github });
+      assert.match(out, new RegExp(`release v${version.replace(/\./g, '\\.')} at ${COMMIT}, channel\\(s\\) beta\\b`));
+    } finally { w.cleanup(); }
+  }
+  // The first release ever: beta only, so no stable channel yet.
+  assert.deepEqual(Object.keys(verifyReleaseManifest(listOf('v0.1.9'), keyring, { now }).channels), ['beta']);
+  const payload = verifyReleaseManifest(listOf('v0.1.10'), keyring, { now });
+  assert.deepEqual(Object.keys(payload.channels), ['beta']);
+  assert.equal(payload.channels.beta.version, '0.1.10');
+  assert.deepEqual(parseArgs(['--version', '0.1.9', '--channels', 'beta,stable,beta'], ROOT).channels, ['beta', 'stable']);
+  assert.throws(() => parseArgs(['--version', '0.1.9-rc.1', '--channels', 'stable'], ROOT), /0\.1\.9-rc\.1 can go to beta only, not stable/);
+  assert.throws(() => parseArgs(['--version', '0.1.9', '--channels', 'nightly'], ROOT), /not nightly/);
+});
+
+test('a list in force that is missing or not ours stops the run before anything is sent', async () => {
+  const s = secrets();
+  const w = workspace('0.1.10');
+  try {
+    const bare = fakeGithub({ releases: [{ id: 7, tag_name: 'v0.1.9', draft: false, prerelease: false, assets: [] }], tags: { 'v0.1.9': COMMIT } });
+    await assert.rejects(run(w, ['--previous-latest'], { env: s.env, github: bare }), /latest release v0\.1\.9 carries no releases\.json: attach the lists in force/);
+    assert.ok(!bare.calls.some((c) => /^(POST|PATCH|DELETE)/.test(c)), 'nothing created, uploaded or published');
+    assert.deepEqual(readdirSync(w.manifests), []);
+
+    // A list signed with another key is never re-signed as ours.
+    const other = secrets();
+    const foreign = fakeGithub();
+    const old = workspace('0.1.9');
+    try { await run(old, [], { env: other.env, github: foreign }); } finally { old.cleanup(); }
+    const calls = foreign.calls.length;
+    await assert.rejects(run(w, ['--previous-latest'], { env: s.env, github: foreign }), /cannot verify the list in force, releases\.json of v0\.1\.9/);
+    assert.ok(!foreign.calls.slice(calls).some((c) => /^(POST|PATCH|DELETE)/.test(c)));
+
+    await assert.rejects(run(w, ['--previous-latest', '--previous', join(w.root, 'x.json')], { env: s.env }), /--previous and --previous-latest/);
+
+    // A draft run signs nothing and reads no list; a dry run reads no network.
+    const draftOnly = fakeGithub();
+    await run(w, ['--previous-latest', '--draft'], { env: { GITHUB_REPOSITORY: REPO, GH_TOKEN: TOKEN }, github: draftOnly });
+    assert.ok(!draftOnly.calls.some((c) => c.endsWith('/releases/latest')));
+    const dry = fakeGithub();
+    const { out } = await run(w, ['--previous-latest', '--dry-run'], { env: s.env, github: dry });
+    assert.deepEqual(dry.calls, []);
+    assert.match(out, /\[dry-run\] would carry over the lists of the latest release/);
+  } finally { w.cleanup(); }
+});
+
+test('a draft’s lists from an earlier run are replaced; a release published by hand gets the lists it lacks', async () => {
+  const s = secrets();
+  const w = workspace('0.1.9');
+  try {
+    const stale = { id: 9, name: RELEASES_FILE, size: 3, digest: `sha256:${'1'.repeat(64)}`, state: 'uploaded' };
+    const draft = fakeGithub({ releases: [{ id: 7, tag_name: 'v0.1.9', draft: true, prerelease: false, assets: [stale] }] });
+    await run(w, [], { env: s.env, github: draft });
+    assert.ok(draft.calls.includes(`DELETE api.github.com/repos/${REPO}/releases/assets/9`));
+    assert.equal(draft.releases[0].assets.filter((a) => a.name === RELEASES_FILE).length, 1);
+    assert.equal(draft.releases[0].draft, false);
+
+    // Published by hand from its draft, without the lists: they are attached.
+    const byHand = fakeGithub();
+    await run(w, ['--draft'], { env: s.env, github: byHand });
+    byHand.releases[0].draft = false;
+    byHand.tags['v0.1.9'] = COMMIT;
+    const { out } = await run(w, [], { env: s.env, github: byHand });
+    assert.deepEqual(byHand.uploads.slice(5), [INSTALL_RELEASES_FILE, RELEASES_FILE]);
+    assert.match(out, /attaching releases\.json/);
   } finally { w.cleanup(); }
 });
 

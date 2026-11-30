@@ -49,8 +49,8 @@ function fixture() {
   });
   const engine = new exports.NativeBrowserEngine('/unused');
   const tabs = {
-    a: { id: 'tab-a', view: { webContents: contentsAt('https://app.test/login?code=4/0secret&lang=fr') } },
-    b: { id: 'tab-b', view: { webContents: contentsAt('https://app.test/b') } },
+    a: { id: 'tab-a', view: { webContents: contentsAt('https://app.test/login?code=4/0secret&lang=fr') }, crashWaiters: new Set(), crash: null, crashes: [] },
+    b: { id: 'tab-b', view: { webContents: contentsAt('https://app.test/b') }, crashWaiters: new Set(), crash: null, crashes: [] },
   };
   const profile = { id: 'profile-a', dialogs: new Map(), tabs: new Map(Object.values(tabs).map((tab) => [tab.id, tab])),
     activeTabId: 'tab-a', viewport: { width: 640, height: 480, mobile: false }, fileChooser: null, permissions: new Map(),

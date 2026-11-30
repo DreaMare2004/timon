@@ -47,6 +47,8 @@ export function unreachableLines({ api, local, serviceInstalled }) {
  * - `version`: this CLI's Timon version, or null.
  * - `reachable`: the daemon answered `/api/health` as Timon.
  * - `needsSetup`: true before the first account, false after, null unknown.
+ * - `firstRun`: the daemon's `capabilities.firstRun` (no `timon.config.json`
+ *   yet: the web onboarding has not ended), null unknown.
  * - `appUrl`: the web interface of this machine, or null.
  * - `appLocalOnly`: that address only answers on this machine.
  * - `ssh`: { user, host } when the CLI runs in an SSH session, else null.
@@ -54,7 +56,7 @@ export function unreachableLines({ api, local, serviceInstalled }) {
 export function overviewLines(state) {
   const {
     version = null, api, local = true, reachable, serviceInstalled = false, needsSetup = null,
-    appUrl = null, appLocalOnly = true, ssh = null,
+    appUrl = null, appLocalOnly = true, ssh = null, firstRun = null,
   } = state;
   const lines = [version ? `Timon ${version}` : 'Timon', ''];
   const row = (label, value) => lines.push(`  ${label.padEnd(15)}${value}`);
@@ -80,12 +82,16 @@ export function overviewLines(state) {
 
   row('Daemon', `running at ${api}`);
   row('Account', needsSetup === true ? 'not created yet' : needsSetup === false ? 'created' : 'unknown');
+  const unfinished = needsSetup === false && firstRun === true;
+  if (unfinished) row('Setup', 'to finish in the web interface');
   if (appUrl) row('Web interface', appLocalOnly ? `${appUrl} (this machine only)` : appUrl);
 
   const next = [];
   if (needsSetup === true) {
     next.push('Next: create your account', '  timon init');
     if (appUrl && !ssh) next.push(`Or open ${appUrl} in a browser.`);
+  } else if (unfinished) {
+    next.push(...finishSetupLines({ appUrl, appLocalOnly, ssh }));
   } else if (appUrl && ssh && appLocalOnly) {
     const port = new URL(appUrl).port || '80';
     next.push(
@@ -114,16 +120,59 @@ export function listenUrl(listen) {
   }
 }
 
+/**
+ * Where a machine whose account exists but whose onboarding has not ended goes
+ * next. The first account is all `timon init` creates: choosing the AI and
+ * naming the main agent happen in the web interface, and only its last step
+ * writes `timon.config.json` (`POST /api/setup`, refused while no AI tool can
+ * run). Until then every page of the interface opens on that onboarding, which
+ * reads the AI tools live: one signed in over SSH shows up as ready there.
+ * - `email`: the account to sign in with, when the caller knows it.
+ * - `aiReady`: an AI tool is signed in; `false` adds the step that comes first.
+ */
+export function finishSetupLines({ appUrl = null, appLocalOnly = true, ssh = null, email = null, aiReady = null } = {}) {
+  const lines = [];
+  if (aiReady === false) {
+    lines.push('First connect one of these AI tools, in this terminal: the web interface sees it as soon as it is signed in.');
+  }
+  const signIn = email ? ` and sign in as ${email}` : '';
+  const what = 'choose your AI, then meet your main agent';
+  if (appUrl && ssh && appLocalOnly) {
+    const port = new URL(appUrl).port || '80';
+    lines.push(
+      `Next: finish the setup in the web interface (${what}). From your computer, open a tunnel:`,
+      `  ssh -N -L ${port}:127.0.0.1:${port} ${ssh.user}@${ssh.host}`,
+      `then open http://127.0.0.1:${port}${signIn}.`,
+    );
+  } else if (appUrl) {
+    lines.push(`Next: finish the setup in the web interface (${what}): open ${appUrl}${signIn}.`);
+  } else {
+    lines.push(`Next: finish the setup in the Timon app (${what})${email ? `, signed in as ${email}` : ''}.`);
+  }
+  return lines;
+}
+
 export function isLoopbackHost(host) {
   return host === 'localhost' || host === '::1' || host === '[::1]' || /^127\./.test(host ?? '');
 }
 
 /**
+ * Longest installer line printed as it is. The longest short form to let
+ * through is the Windows envelope of a vendor one-liner
+ * (`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command
+ * "irm … | iex"`, about 120 characters); a provider whose installer is a whole
+ * script (Copilot finds and updates the copy the daemon uses, over 500
+ * characters) would fill the screen.
+ */
+const SHORT_INSTALL_COMMAND = 200;
+
+/**
  * The AI command-line tools of `GET /api/host/provider-clis` (`SetupBackend`
  * of `src/onboarding.ts`), told from the terminal: what is ready, what to
- * sign in, and what to install when nothing is there.
+ * sign in, and what to install when nothing is there. `verbose` prints every
+ * installer line in full; otherwise a long one gives way to the vendor's page.
  */
-export function aiToolLines(backends) {
+export function aiToolLines(backends, { verbose = false } = {}) {
   const list = Array.isArray(backends) ? backends : [];
   const found = list.filter((b) => b && typeof b.path === 'string' && b.path);
   const lines = ['AI tools (your agents work through them, under this account):'];
@@ -136,10 +185,18 @@ export function aiToolLines(backends) {
   }
   if (!found.length) {
     lines.push('  None found. Install one, then sign in to it:');
+    let shortened = false;
     for (const b of list.filter((entry) => entry?.seedsMainAgent)) {
-      const how = b.installCommand ?? b.installDocs;
+      const command = typeof b.installCommand === 'string' && b.installCommand ? b.installCommand : null;
+      const docs = typeof b.installDocs === 'string' && b.installDocs ? b.installDocs : null;
+      let how = command ?? docs;
+      if (command && !verbose && (command.length > SHORT_INSTALL_COMMAND || /[\r\n]/.test(command))) {
+        how = docs ? `official installer; guide: ${docs}` : 'official installer (a long script)';
+        shortened = true;
+      }
       if (how) lines.push(`  ${String(b.label ?? b.name).padEnd(14)}${how}`);
     }
+    if (shortened) lines.push('  timon init --verbose prints the full installer commands; the web interface can also run them.');
   }
   return lines;
 }

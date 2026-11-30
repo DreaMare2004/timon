@@ -16,6 +16,10 @@
  * pass replayed changes nothing: 'merged' is final, 'closed' only comes from
  * 'open', the landing replay and the pilot's notice each happen once.
  *
+ * A job's branch whose pull request Timon never recorded (a person opened it
+ * on the forge, or landed an embargo by hand) is watched too, once its job is
+ * finished: git alone decides, from the branch's tip and its tasks' merge shas.
+ *
  * Each pass also moves the repairs a person asked for (`landing-repair.ts`):
  * once a repair's chain integrated its work, the branch is pushed forward to
  * its pull request. The armed poller then lands the imported ideas whose issue
@@ -26,7 +30,7 @@
  */
 import { existsSync } from 'node:fs';
 import { landContributorClosings, type ContributorLandingDeps } from './contributor-landing.js';
-import { dbApi, type IntegrationRow } from './db.js';
+import { dbApi, type IntegrationRow, type TaskRow } from './db.js';
 import {
   githubForge, githubRepoFromUrl, gitTransport,
   type ForgeStateReader, type ForgeRunners, type GitTransport,
@@ -43,6 +47,13 @@ import { notifyIntegrationOutcome } from './wake.js';
 
 /** Minutes, not seconds: a pull request waits for a person. */
 export const POLL_INTERVAL_MS = 5 * 60_000;
+/**
+ * How recent a job's last task must be for its branch to be watched without a
+ * recorded pull request. Older ones are left to `mark-merged`: concluding
+ * weeks of backlog at once would create every one of their doc tasks and wake
+ * every one of their pilots on the first pass.
+ */
+export const BRANCH_LANDING_WINDOW_MS = 7 * 24 * 3600_000;
 /** The first pass leaves the boot alone. */
 const FIRST_POLL_DELAY_MS = 60_000;
 
@@ -157,6 +168,55 @@ function concludeClosed(id: string, notify: Notify): boolean {
   return true;
 }
 
+// ─── Branches without a recorded pull request ───────────────────────────────
+
+/** Every task based on the row's branch, in its project. */
+function tasksOnBranch(row: IntegrationRow): TaskRow[] {
+  return dbApi.listTasksByBaseBranch(row.branch)
+    .filter((t) => !row.project || !t.project || t.project === row.project);
+}
+
+/**
+ * Read from the database only, before any network: is the job of a 'branch'
+ * row finished, and did it integrate anything? Every task on the branch DONE,
+ * one of them recorded a merge sha, the last one closed within the window. A
+ * branch with no task (cut by hand) or a task still running is not asked about.
+ */
+export function branchJobFinished(row: IntegrationRow, now: number = Date.now()): boolean {
+  const tasks = tasksOnBranch(row);
+  if (tasks.length === 0 || tasks.some((t) => t.status !== 'DONE')) return false;
+  if (!tasks.some((t) => t.merged_commit_sha && SHA.test(t.merged_commit_sha))) return false;
+  return now - Math.max(...tasks.map((t) => t.updated_at)) <= BRANCH_LANDING_WINDOW_MS;
+}
+
+/**
+ * A job's branch whose pull request Timon never recorded: opened and merged on
+ * the forge by a person (`gh pr create` by hand), or an embargo landed by
+ * hand. Git alone decides, with no pull request to ask about: the branch's
+ * local tip and every merge sha of its tasks in the fetched target. A branch
+ * still on the commit it was cut from carries nothing: an empty branch is an
+ * ancestor of its target, which proves nothing (2026-09-20).
+ */
+async function pollBranchRow(row: IntegrationRow, tracking: string | null, at: Target, notify: Notify): Promise<PollResult> {
+  dbApi.touchIntegrationPolled(row.id);
+  if (!tracking) return 'unknown';
+  // Read again: a task reopened since the listing holds the job.
+  const tasks = tasksOnBranch(row);
+  if (tasks.length === 0 || tasks.some((t) => t.status !== 'DONE')) return 'open';
+  const shas = [...new Set(tasks.map((t) => t.merged_commit_sha).filter((s): s is string => !!s && SHA.test(s)))];
+  if (shas.length === 0) return 'open';
+  const tip = await refSha(at.repo, `refs/heads/${row.branch}`);
+  if (tip && row.base_sha && tip === row.base_sha) return 'open';
+  for (const sha of tip ? [tip, ...shas] : shas) {
+    const merged = await ancestry(at.repo, sha, tracking);
+    if (merged !== 'yes') return merged === 'no' ? 'open' : 'unknown';
+  }
+  const head = tip ?? shas[shas.length - 1]!;
+  console.log(`[landing-poller] ${row.branch} found in ${at.remote}/${at.target}: merged outside Timon`);
+  await concludeMerged(row.id, await mergeCommitOf(at.repo, head, tracking), notify);
+  return 'merged';
+}
+
 // ─── One pass ───────────────────────────────────────────────────────────────
 
 type Target = { repo: string; remote: string; target: string };
@@ -206,10 +266,11 @@ async function pollRow(
 }
 
 /**
- * One pass over the open pull requests: one fetch per repository and target,
+ * One pass over the open pull requests and the finished jobs' branches with no
+ * pull request recorded: one fetch per repository and target,
  * then each row. Also tells the pilots of rows concluded without being told
  * (a stop between the two writes). Does nothing, and reaches nothing, when no
- * pull request is open.
+ * row is watched.
  */
 export async function pollOpenIntegrations(deps: PollerDeps = {}): Promise<Map<string, PollResult>> {
   const notify = deps.notify ?? defaultNotify;
@@ -233,12 +294,13 @@ export async function pollOpenIntegrations(deps: PollerDeps = {}): Promise<Map<s
   }
 
   const open = dbApi.listOpenIntegrations();
-  if (open.length === 0) return results;
+  const branches = dbApi.listRemoteBranchIntegrations().filter((row) => branchJobFinished(row));
+  if (open.length === 0 && branches.length === 0) return results;
   const forge = deps.forge ?? ((dir) => githubForge(dir, deps.runners));
   const transport = deps.transport ?? ((repo) => gitTransport(repo, deps.runners));
 
   const groups = new Map<string, { at: Target; rows: IntegrationRow[] }>();
-  for (const row of open) {
+  for (const row of [...open, ...branches]) {
     const key = `${row.repo}\0${row.remote}\0${row.target}`;
     const group = groups.get(key) ?? { at: { repo: row.repo, remote: row.remote, target: row.target }, rows: [] };
     group.rows.push(row);
@@ -255,7 +317,9 @@ export async function pollOpenIntegrations(deps: PollerDeps = {}): Promise<Map<s
     }
     for (const row of rows) {
       try {
-        results.set(row.id, await pollRow(row, tracking, at, { forge, notify }));
+        results.set(row.id, row.state === 'branch'
+          ? await pollBranchRow(row, tracking, at, notify)
+          : await pollRow(row, tracking, at, { forge, notify }));
       } catch (err) {
         console.error(`[landing-poller] ${row.branch}: ${(err as Error).message}`);
         results.set(row.id, 'unknown');

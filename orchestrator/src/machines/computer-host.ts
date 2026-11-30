@@ -139,7 +139,10 @@ export async function executeHostCommand(
     }
     const apps = intersectApps(cmd.allowedApps ?? [], entry.apps);
     const mode: Mode = apps.length > 0 && apps.every((a) => a.mode === 'background') ? 'background' : 'foreground';
-    return { ok: true, result: await call(cmd.command, args, 'agent', { allowedApps: apps, mode }) };
+    // "All applications" is not relayed: the host's policy is a list of applications, so the agent works on
+    // the listed ones it holds here. The desktop still refuses Timon's own windows and judges the
+    // window under a click against that list.
+    return { ok: true, result: await call(cmd.command, args, 'agent', { allowedApps: apps, mode, agent: cmd.agent }) };
   } catch (error) {
     const body = computerErrorBody(error);
     return { ok: false, status: error instanceof NativeComputerError ? error.status : 502, code: body.code, message: body.error };

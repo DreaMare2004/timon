@@ -5,6 +5,9 @@ export function parseMessage(message: string, tag: string): {
   plurals: { kind: 'cardinal' | 'ordinal'; options: string[] }[];
 };
 
+/** The keys a valid JSON text declares twice in the same object, as dotted paths. */
+export function duplicateKeys(text: string): string[];
+
 export function checkLocales(options?: { sourceDir?: string }): {
   errors: string[];
   warnings: string[];

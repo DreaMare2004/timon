@@ -18,6 +18,7 @@ import { detectDesktopSession, type DesktopSession } from './desktop-session.js'
 import { opensAsFolder, revealInFileManager } from './reveal.js';
 import { windowsDirectLaunch, windowsShimLaunch } from './windows-shell.js';
 import { chooseLaunchNode } from './launch-path.js';
+import { jobRunSpawn } from './job-run.js';
 import {
   fixedGitConfig, gitmodulesScanArgs, gitScanArgs, gitToplevelArgs, neutralGitCall, neutralGitEnv, parseGitConfigList,
   parseSubmoduleNames, type GitConfigEntry,
@@ -220,8 +221,10 @@ export function createGenericHost(
   // finalise cleanly. Unresolved binary → a path that cannot exist is passed
   // and node reports the ENOENT through that channel.
   const spawn = (name: string, args: string[], spawnOpts: SpawnOpts = {}): ChildProcess => {
-    const { scope, ...opts } = spawnOpts;
-    const start = scope && process.platform === 'linux' ? scopedSpawn(scope, bin) : nodeSpawn;
+    const { scope, jobRun, ...opts } = spawnOpts;
+    const start = scope && process.platform === 'linux' ? scopedSpawn(scope, bin)
+      : jobRun && process.platform === 'win32' ? jobRunSpawn(jobRun)
+        : nodeSpawn;
     let resolved: string | null = null;
     try { resolved = bin(name); } catch { /* ENOENT through the `error` event */ }
     if (resolved === null) {
@@ -297,8 +300,6 @@ export function createGenericHost(
   const capabilities = (): Capability[] => {
     const out: Capability[] = [];
     if (docker) out.push('containers');
-    // Traefik is reached as a container: without Docker the flag claims nothing.
-    if (docker && config.host.traefik) out.push('traefik');
     if (gui) out.push('gui');
     for (const capability of ['git', 'grepai', 'uvx'] as const) {
       try { bin(capability); out.push(capability); } catch { /* capability missing */ }

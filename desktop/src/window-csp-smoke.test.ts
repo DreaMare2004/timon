@@ -13,9 +13,9 @@ import type { AddressInfo } from 'node:net';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { smokeArgs, smokeElectron, smokeEnv } from './electron-binary.fixture.js';
 
 type CspModule = {
   contentSecurityPolicy(opts: { egressHosts: readonly string[]; dev: boolean; selfHost?: string | null; nonce?: string | null }): string;
@@ -26,7 +26,10 @@ type CspModule = {
 const LOOSE = 'default-src * data: blob: \'unsafe-inline\'';
 
 // The page's own logic carries the response's nonce, as Next's scripts do;
-// the second script, without it, must never run (TODO #1002).
+// the second script, without it, must never run (TODO #1002). The framed
+// route answers before the form is submitted: the form targets that frame, and
+// its navigation, refused or not, cancels a frame still loading, whose script
+// then never runs (TODO #1231).
 function page(outside: string, nonce: string): string {
   return `<!doctype html><meta charset="utf-8"><iframe id="f" name="f" src="/loose-frame"></iframe><script nonce="${nonce}">
 const out=${JSON.stringify(outside)};const r={};window.__r=r;window.violations=[];
@@ -41,13 +44,13 @@ const settle=(p,ms=1500)=>Promise.race([p.then(()=>'sent',()=>'blocked'),new Pro
   r.image=await settle(new Promise((ok,ko)=>{const i=new Image();i.onload=ok;i.onerror=ko;i.src=out+'/img'}));
   r.websocket=await settle(new Promise((ok,ko)=>{try{const w=new WebSocket(out.replace('http','ws')+'/ws');w.onopen=ok;w.onerror=ko}catch(e){ko(e)}}));
   r.eventsource=await settle(new Promise((ok,ko)=>{const s=new EventSource(out+'/sse');s.onopen=ok;s.onerror=()=>{s.close();ko()}}));
+  r.looseFrame=await Promise.race([frameResult,new Promise(res=>setTimeout(()=>res('silent'),5000))]);
   const form=document.createElement('form');form.method='POST';form.action=out+'/form';form.target='f';document.body.append(form);
   try{form.submit()}catch{}
   const blob=new Worker(URL.createObjectURL(new Blob(['fetch('+JSON.stringify(out+'/blob-worker')+',{mode:"no-cors"}).then(()=>postMessage("sent"),()=>postMessage("blocked"))'],{type:'text/javascript'})));
   r.blobWorker=await new Promise(res=>blob.onmessage=e=>res(e.data));
   const loose=new Worker('/loose-worker.js');
   r.looseWorker=await new Promise(res=>{loose.onmessage=e=>res(e.data);loose.onerror=()=>res('refused')});
-  r.looseFrame=await Promise.race([frameResult,new Promise(res=>setTimeout(()=>res('silent'),1500))]);
   await new Promise(res=>setTimeout(res,500));
   r.inlineRan=window.__inlineRan===true;
   window.__done=r;
@@ -67,7 +70,7 @@ test('the window policy leaves no way out to an undeclared origin, in Chromium',
   const appSrc = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'app', 'src', 'lib', 'content-security-policy.ts');
   const csp = (await import(pathToFileURL(appSrc).href)) as CspModule;
   const home = await mkdtemp(join(tmpdir(), 'timon-csp-smoke-'));
-  const electron = createRequire(import.meta.url)('electron') as string;
+  const electron = smokeElectron();
 
   // The origin nothing may reach: any TCP connection counts.
   const reached: string[] = [];
@@ -103,8 +106,8 @@ for(let i=0;i<100;i++){const r=await w.webContents.executeJavaScript('window.__d
 fail(new Error('page never finished: '+await w.webContents.executeJavaScript('JSON.stringify({r:window.__r,v:window.violations})')));
 })().catch(fail);
 `);
-    const result = await promisify(execFile)(electron, [join(home, 'smoke.cjs')], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '', TIMON_HOME: home, CSP_SMOKE_URL: appUrl }, timeout: 55_000, maxBuffer: 2 * 1024 * 1024,
+    const result = await promisify(execFile)(electron, smokeArgs(join(home, 'smoke.cjs')), {
+      env: smokeEnv({ ...process.env, ELECTRON_RUN_AS_NODE: '', TIMON_HOME: home, CSP_SMOKE_URL: appUrl }), timeout: 55_000, maxBuffer: 2 * 1024 * 1024,
     }).catch((error) => { throw new Error(`CSP smoke failed (${error.code ?? error.signal}): ${error.stdout}\n${error.stderr}`); });
     const line = /CSP_SMOKE (.*)/.exec(result.stdout)?.[1];
     assert.ok(line, result.stdout);

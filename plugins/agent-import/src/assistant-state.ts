@@ -128,7 +128,7 @@ export type ImportFailure = { key: string; vars?: Record<string, string | number
 
 const KNOWN_CODES: ReadonlySet<AgentImportErrorCode> = new Set<AgentImportErrorCode>([
   'unauthorized', 'forbidden', 'invalid', 'unsupported_media_type', 'not_a_zip', 'empty', 'too_large',
-  'too_many', 'not_found', 'archive_changed', 'invalid_manifest', 'not_implemented', 'internal',
+  'too_many', 'not_found', 'archive_changed', 'already_installed', 'invalid_manifest', 'not_implemented', 'internal',
 ]);
 
 const HERMES_CODES: ReadonlySet<string> = new Set(['not_found', 'too_large', 'archive_changed']);

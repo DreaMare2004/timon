@@ -9,7 +9,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from './config/load.js';
-import { resolveFence, systemWritableFolders, type FencePolicy } from './host/isolation.js';
+import { fenceAccess, resolveFence, systemWritableFolders, type FencePolicy } from './host/isolation.js';
+import { registerLaunchProvenance } from './backends/launch-provenance.js';
+import { installedProgramOf } from './mission-fence-target.js';
 import {
   fencePreflight, fenceRefusal, fenceRefusalInOutput, fenceRefusalMessage, fenceSuspicionMessage, launchFenceNeeds,
   pathlessRefusalIn, toolResultTexts,
@@ -61,6 +63,37 @@ test('the preflight passes a launch whose folders the fence opens', () => {
   const needs = launchFenceNeeds({ args: [], env: { CODEX_HOME: SCRATCH, TMPDIR: join(TH, 'tmp', 'missions', MISSION) }, workspace: 'rw' }, TH);
   assert.equal(needs.length, 2);
   assert.equal(fencePreflight(policy(), needs), null);
+});
+
+test('the preflight lets an ACP registry agent run from the version folder the daemon installed, and that one only', POSIX_ONLY, () => {
+  const agents = join(TH, 'providers', 'acp-registry', 'agents');
+  const program = join(agents, 'mistral-vibe', '3.1.4', 'vibe-acp');
+  const other = join(agents, 'goose', '1.0.0', 'goose');
+  for (const file of [program, other]) {
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, '');
+  }
+  writeFileSync(join(TH, 'secret-key'), '');
+  // The provenance the registry records when it registers the agent's profile; an account instance reads its base's.
+  const off = registerLaunchProvenance('acp-mistral-vibe', { source: 'acp-registry', path: program, version: '3.1.4' });
+  try {
+    for (const backend of ['acp-mistral-vibe', 'acp-mistral-vibe@acc-1']) {
+      const installedProgram = installedProgramOf(backend);
+      assert.equal(installedProgram, program, backend);
+      const fenced = policy({ backend, installedProgram });
+      assert.equal(fencePreflight(fenced, launchFenceNeeds({ cmd: program, args: [], workspace: 'rw' }, TH)), null, backend);
+      assert.deepEqual(fenceAccess(fenced, program), { read: true, write: false, exec: true });
+      // Another agent of the registry, the daemon token and the vault key stay out of reach.
+      assert.equal(fencePreflight(fenced, launchFenceNeeds({ cmd: other, args: [], workspace: 'rw' }, TH))?.path, other);
+      for (const name of ['daemon-token', 'secret-key']) assert.equal(fenceAccess(fenced, join(TH, name)).read, false, name);
+    }
+    // Before this fix: the same launch without the provenance is refused, which is the 503 of TODO #1274.
+    assert.equal(fencePreflight(policy({ backend: 'acp-mistral-vibe' }), launchFenceNeeds({ cmd: program, args: [], workspace: 'rw' }, TH))?.path, program);
+  } finally {
+    off();
+  }
+  assert.equal(installedProgramOf('acp-mistral-vibe'), undefined);
+  assert.equal(installedProgramOf('codex'), undefined);
 });
 
 test('the preflight names a refused path, and why the fence dropped its own grant', () => {

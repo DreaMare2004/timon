@@ -1,0 +1,70 @@
+# Tells the maintainers about a release twice at most: when it fails, and when
+# the version is out. A release runs for an hour across a dozen jobs; watching
+# each of them, or each pull request around them, wrongly read as "the release
+# is done" more than once. Nothing else posts: a run that releases nothing (the
+# version did not change) or that a newer one cancelled says nothing.
+#
+#   failure    opens the issue "Release failed" with the run, the commit, the
+#              version and the failed jobs, or comments on the one already open
+#   published  closes that issue, if one is open, with the release's address;
+#              the published release itself is the announcement GitHub sends
+#              to whoever watches the repository's releases
+#
+# It runs after each run of Release (workflow_run), from the workflow on main,
+# never from a pull request: no checkout, no npm, none of the built code, and a
+# token that reads runs and contents and writes issues. Every value reaches the
+# script through an environment variable, never pasted into it.
+name: Release report
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    name: report the release
+    if: github.repository == 'ai-timon/timon' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - name: Open, update or close the release failure issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          title="Release failed"
+          failed=$(gh run view -R "$REPO" "$RUN_ID" --json jobs --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
+          published=$(gh run view -R "$REPO" "$RUN_ID" --json jobs --jq '[.jobs[] | select(.name == "publish the release" and .conclusion == "success")] | length')
+          version=$(gh api "repos/$REPO/contents/orchestrator/package.json?ref=$SHA" --jq '.content | @base64d | fromjson | .version' || true)
+          number=$(gh issue list -R "$REPO" --state open --limit 200 --json number,title --jq 'map(select(.title == "Release failed")) | first | .number // empty')
+          if [ -n "$failed" ] || [ "$CONCLUSION" = failure ]; then
+            body=$(printf 'The release of `main` failed. The version is not published.\n\n- Run: %s\n- Commit: %s\n- Version: %s\n- Failed jobs: %s\n' \
+              "$RUN_URL" "$SHA" "${version:-unknown}" "${failed:-see the run}")
+            if [ -n "$number" ]; then
+              gh issue comment -R "$REPO" "$number" --body "$body"
+              echo "Release failure added to #$number"
+            else
+              gh issue create -R "$REPO" --title "$title" --body "$body"
+            fi
+          elif [ "${published:-0}" -gt 0 ]; then
+            url=$(gh api "repos/$REPO/releases/tags/v$version" --jq '.html_url' || true)
+            echo "::notice title=Release published::v$version ${url:-$RUN_URL}"
+            if [ -n "$number" ]; then
+              gh issue close -R "$REPO" "$number" --comment "v$version is out: ${url:-$RUN_URL}"
+            fi
+          else
+            # Nothing to release, or cancelled by a newer run.
+            echo "conclusion $CONCLUSION, no failed job, nothing published: nothing to report"
+          fi
