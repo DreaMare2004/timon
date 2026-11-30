@@ -71,10 +71,10 @@ const FIXTURE = `(() => {
   const w = (o) => ({ mode: 'daemon', target: 'page', selector: null, value: null, interval_min: 60, agent: null, paused: false, created_at: now - 86400e3, next_check_at: now + 3600e3,
     last_check_at: now - 600e3, last_excerpt: null, last_number: null, last_met: null, last_error: null, due: false, alert: { seq: 0, pending: false, at: null }, ...o });
   const seed = [
-    w({ id: 'a', name: 'Trail shoes', url: 'https://shop.example/shoes', target: 'price', selector: 'span.price', condition: 'below', value: '100', interval_min: 60, last_excerpt: '89,90 €', last_number: 89.9, last_met: true, alert: { seq: 1, pending: true, at: now - 300e3 } }),
+    w({ id: 'a', name: 'Trail shoes', url: 'https://shop.example/shoes', target: 'price', selector: 'span.price', condition: 'below', value: '100', interval_min: 60, last_excerpt: '$89.90', last_number: 89.9, last_met: true, alert: { seq: 1, pending: true, at: now - 300e3 } }),
     w({ id: 'b', name: 'Release notes', url: 'https://docs.example/notes', condition: 'change', interval_min: 1440, last_excerpt: 'Version 1.4 is out', last_check_at: now - 7200e3 }),
     w({ id: 'c', name: 'Concert tickets', url: 'https://tickets.example/e/42', target: 'element', selector: '#stock', condition: 'not_contains', value: 'Sold out', interval_min: 15, mode: 'browser', agent: 'Coder', last_excerpt: 'Sold out' }),
-    w({ id: 'd', name: 'Flight to Lisbon', url: 'https://air.example/lis', target: 'price', selector: '.fare', condition: 'below', value: '80', paused: true, last_excerpt: '112 €' }),
+    w({ id: 'd', name: 'Flight to Lisbon', url: 'https://air.example/lis', target: 'price', selector: '.fare', condition: 'below', value: '80', paused: true, last_excerpt: '$112' }),
     w({ id: 'e', name: 'Council agenda', url: 'https://city.example/agenda', condition: 'contains', value: 'parking', last_error: 'element_not_found', last_check_at: now - 1800e3 }),
   ];
   let watches = JSON.parse(sessionStorage.getItem('capture.watches') || 'null') ?? (JSON.parse(sessionStorage.getItem('capture.scenario') || '{}').empty ? [] : seed);
@@ -104,11 +104,14 @@ const FIXTURE = `(() => {
   };
 })();`;
 
-const SHOP = `<!doctype html><html><head><meta charset="utf-8"><title>Trail shoes - Shop</title><meta property="product:price:amount" content="129.90">
+// The presentation set is English-first: dollars and a decimal point, one price detected (no second meta copy of it).
+// The checks below keep the euro page: the product reads both notations.
+const EN = !!process.env.PRESENT_DIR;
+const SHOP = `<!doctype html><html><head><meta charset="utf-8"><title>Trail shoes - Shop</title>${EN ? "" : '<meta property="product:price:amount" content="129.90">'}
 <style>body{font:16px system-ui;margin:0;background:#f6f4f0;color:#222}header{background:#222;color:#fff;padding:14px 24px}main{max-width:560px;margin:24px auto;padding:0 24px}
 .buy{display:flex;gap:16px;align-items:baseline;margin-top:16px}.price{font-size:34px;font-weight:700;color:#b3361b}.stock{color:#2a7d3f}</style></head>
 <body><header>Shop</header><main><h1>Trail shoes</h1><p>Light and grippy, for the long way down.</p>
-<div class="buy"><span class="price">129,90 €</span><span class="stock" id="stock">In stock</span></div><p>Free shipping over 50 €</p></main></body></html>`;
+<div class="buy"><span class="price">${EN ? "$129.90" : "129,90 €"}</span><span class="stock" id="stock">In stock</span></div><p>Free shipping over ${EN ? "$50" : "50 €"}</p></main></body></html>`;
 
 const profile = mkdtempSync(join(tmpdir(), "timon-chrome-watch-"));
 cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
@@ -185,14 +188,14 @@ try {
   await v.panel.eval("document.querySelector('.watch-bar button').click()");
   await until("the form", () => v.panel.eval("!!document.querySelector('.watch-form')"));
   const detected = await v.panel.eval("[...document.querySelectorAll('input[name=which]')].map((i) => i.nextSibling.textContent)");
-  check("the price of the page is detected (meta and visible)", detected.includes("129.90") && detected.includes("129,90 €"), JSON.stringify(detected));
+  check("the price of the page is detected (meta and visible)", EN ? detected.includes("$129.90") : detected.includes("129.90") && detected.includes("129,90 €"), JSON.stringify(detected));
   check("the name defaults to the page title", (await v.panel.eval("document.querySelector('.watch-form input[type=text]').value")) === "Trail shoes - Shop");
   await both(v.panel, "03-watch-form");
 
   await v.panel.eval("document.querySelector('input[name=what][value=price]').click()");
-  await v.panel.eval("document.querySelectorAll('input[name=which]')[1].click()");
+  await v.panel.eval(`document.querySelectorAll('input[name=which]')[${EN ? 0 : 1}].click()`);
   await v.panel.eval("(() => { const c = document.querySelector('.watch-form select'); c.value = 'below'; c.dispatchEvent(new Event('change')) })()");
-  await v.panel.eval("(() => { const i = document.querySelector('.watch-form input[placeholder]:not([hidden])'); i.value = '99,90'; i.dispatchEvent(new Event('input')) })()");
+  await v.panel.eval("(() => { const i = document.querySelector('.watch-form input[placeholder]:not([hidden])'); i.value = '99.90'; i.dispatchEvent(new Event('input')) })()");
   await both(v.panel, "04-watch-form-price-below");
 
   // Pointing: the page waits for the click, which the test makes with the mouse.
@@ -218,20 +221,20 @@ try {
   const sel = await v.panel.eval(`(async () => { const { watchPageScript } = await import('./watch/page-script.js'); const { checkInBrowser } = await import('./watch/browser-check.js');
     const t = (await chrome.tabs.query({})).find((x) => x.url.startsWith('http://127.0.0.1') && x.title.startsWith('Trail'));
     const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: watchPageScript, args: ['detect'] });
-    const read = await checkInBrowser({ url: t.url, target: 'price', selector: result.prices[1].selector }, chrome, { settleMs: 200 });
+    const read = await checkInBrowser({ url: t.url, target: 'price', selector: result.prices[${EN ? 0 : 1}].selector }, chrome, { settleMs: 200 });
     const whole = await checkInBrowser({ url: t.url, target: 'page', selector: null }, chrome, { settleMs: 200 });
     return { prices: result.prices, read, whole }; })()`);
   console.log("selectors:", JSON.stringify(sel.prices));
-  check("a background tab reads the price element by its selector", sel.read.text === "129,90 €", JSON.stringify(sel.read));
+  check("a background tab reads the price element by its selector", sel.read.text === (EN ? "$129.90" : "129,90 €"), JSON.stringify(sel.read));
   check("a background tab reads the whole page", sel.whole.text?.includes("Trail shoes Light and grippy"), JSON.stringify(sel.whole));
   const left = (await targets()).filter((x) => x.type === "page" && x.url.startsWith("http://127.0.0.1") && !x.url.startsWith("chrome-extension"));
   check("the background tab was closed", left.length === 1, `${left.length} pages left`);
 
   // 4. start it: daemon-read first
   await v.panel.eval("document.querySelector('input[name=what][value=price]').click()");
-  await v.panel.eval("document.querySelectorAll('input[name=which]')[1].click()");
+  await v.panel.eval(`document.querySelectorAll('input[name=which]')[${EN ? 0 : 1}].click()`);
   await v.panel.eval("(() => { const c = document.querySelector('.watch-form select'); c.value = 'below'; c.dispatchEvent(new Event('change')) })()");
-  await v.panel.eval("(() => { const i = document.querySelector('.watch-form input[placeholder]:not([hidden])'); i.value = '99,90'; i.dispatchEvent(new Event('input')) })()");
+  await v.panel.eval("(() => { const i = document.querySelector('.watch-form input[placeholder]:not([hidden])'); i.value = '99.90'; i.dispatchEvent(new Event('input')) })()");
   await v.panel.eval("[...document.querySelectorAll('.watch-form select')].at(-1).value = 'Coder'");
   await v.panel.eval("document.querySelector('.watch-bar .btn.primary').click()");
   await until("the list again", () => v.panel.eval("document.querySelectorAll('.watch').length === 6"));

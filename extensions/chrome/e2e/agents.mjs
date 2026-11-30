@@ -6,11 +6,12 @@
 //   out-dir  where the screenshots (S-*.png) go, outside the repository (optional)
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only). Never point it at a personal profile.
 import { spawn } from "node:child_process";
-import { englishExtension, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
+import { englishExtension, hostRules, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const bin = process.env.CHROMIUM_BIN;
 if (!bin) {
@@ -19,7 +20,7 @@ if (!bin) {
 }
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, ".."), { hosts: ["stride.example"] }) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 const step = (msg) => console.log(`ok: ${msg}`);
@@ -75,6 +76,7 @@ async function attach(wsUrl) {
 }
 
 // ── The fake daemon: the stream, presence and result routes, and just enough of the rest for the panel ──
+const ADA_LOOK = { shape: "cloud", color: "#ff8a2a", eyes: "happy", acc: "quill" };
 const TOKEN = "tcx_" + "e".repeat(40);
 const streams = new Set();
 const presences = [];
@@ -108,8 +110,9 @@ const daemon = createServer((req, res) => {
     }
     if (path === "/me") return json({ user: { name: "E2E" }, appearance: { scheme: "light", theme: "timon" } });
     if (path === "/projects") return json({ projects: [] });
-    if (path === "/agents") return json({ agents: [{ name: "Ada" }, { name: "Bob" }] });
-    if (path === "/control") return json({ missions: [], tasks: [], notifications: [] });
+    // The presentation run gives Ada a look and a running mission, so the control room shows what she is doing.
+    if (path === "/agents") return json({ agents: [PRESENT_DIR ? { name: "Ada", project: "site", emoji: null, color: "#e0b15f", icon_url: null, look: ADA_LOOK, avatar: "mascot" } : { name: "Ada" }, { name: "Bob" }] });
+    if (path === "/control") return json({ missions: PRESENT_DIR ? [{ id: "m-ada", agent: "Ada", title: "Filling the waitlist form", kind: "delegated", started_at: Date.now() - 90e3, waiting: false }] : [], tasks: [], notifications: [] });
     if (path === "/pending") return json({ cards: [] });
     json({});
   });
@@ -140,14 +143,14 @@ const page = createServer((req, res) => {
 });
 await new Promise((r) => page.listen(0, "127.0.0.1", r));
 cleanups.push(async () => page.close());
-const site = `http://127.0.0.1:${page.address().port}`;
+const site = PRESENT_DIR ? "http://stride.example" : `http://127.0.0.1:${page.address().port}`;
 
 const profile = mkdtempSync(join(tmpdir(), "timon-agents-e2e-"));
 cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 const port = 9222 + Math.floor(Math.random() * 500);
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
-  `--disable-extensions-except=${extension}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
+  `--disable-extensions-except=${extension}`, ...hostRules({ "stride.example": page.address().port }), "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
   ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
@@ -237,11 +240,27 @@ try {
   step("typing works in a text field and is refused in a password field (text, key and form_input)");
 
   if (PRESENT_DIR) {
+    // The set's picture: Ada's own window (halo, her mascot, the name typed, the secret left empty) next to the control
+    // room that says what she is doing. The extension draws the halo for tabs a person lends; for an autonomous agent's
+    // window it is drawn here with the same page script (haloFn), so the picture shows the look of the lent tab.
+    // A panel of its own for the picture, opened now: later steps add tabs and windows to what the control room lists.
+    const shotTarget = await (await fetch(`${cdp}/json/new?${encodeURIComponent(`chrome-extension://${extId}/src/sidepanel.html`)}`, { method: "PUT" })).json();
+    const panel = await attach(shotTarget.webSocketDebuggerUrl);
+    await until("the panel", () => panel.eval("!!document.querySelector('#app')?.children.length"));
+    await panel.eval(`(async () => { const { go } = await import('./views/router.js'); go('control'); })()`).catch(() => {});
+    await until("Ada in the control room", () => panel.eval("document.body.innerText.includes('Filling the waitlist form')"), 20_000);
     const tab = (await targets()).find((t) => t.type === "page" && t.url === `${site}/a`);
     const win = await attach(tab.webSocketDebuggerUrl);
+    const mascot = await panel.eval(`(async () => { const { haloMascotData } = await import('./mascot/draw.js'); const { mascotLookOf } = await import('./mascot/look.js'); return haloMascotData(mascotLookOf({ name: 'Ada', look: ${JSON.stringify(ADA_LOOK)}, avatar: 'mascot' })); })()`);
+    const { haloFn } = await import(pathToFileURL(join(extension, "src/lend/page-scripts.js")).href);
+    await win.eval(`(${haloFn.toString()})(${JSON.stringify({ on: true, label: "Ada is using this tab", mascot })})`);
+    await win.eval(`(() => { const r = document.getElementById('u').getBoundingClientRect(); globalThis.__timonHaloMove?.(r.right - 40, r.top); return true; })()`).catch(() => {});
+    check((await win.eval("document.getElementById('u').value")) === "Ada" && (await win.eval("document.getElementById('p').value")) === "", "the name is filled and the secret is empty");
+    await win.eval("document.activeElement?.blur()");
     const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab: async (u) => (await fetch(`${cdp}/json/new?${encodeURIComponent(u)}`, { method: "PUT" })).json() });
-    await snap({ name: "agent-window", panel: win, page: win, title: "Join the waitlist · Stride", url: "stride.example/waitlist", renderer, withoutPanel: true, group: "Timon · Ada" });
+    await snap({ name: "agent-window", panel, page: win, title: "Join the waitlist · Stride", url: "stride.example/waitlist", renderer, group: "Timon · Ada" });
     await renderer.close();
+    await fetch(`${cdp}/json/close/${shotTarget.id}`).catch(() => {});
   }
   // 7. screenshot
   r = await command("Ada", "computer", { action: "screenshot" });

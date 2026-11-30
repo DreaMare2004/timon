@@ -5,7 +5,7 @@
 // Usage:  CHROMIUM_BIN=/path/to/chromium node extensions/chrome/e2e/capture-teach.mjs <out-dir> [width]
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only). Prints "ok" lines for what it checked, exits 1 on a failure.
 import { spawn } from "node:child_process";
-import { englishExtension } from "./present.mjs";
+import { englishExtension, hostRules, PRESENT_DIR } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ const out = process.argv[2];
 if (!out) throw new Error("usage: capture-teach.mjs <out-dir> [width]");
 const width = Number(process.argv[3] ?? 380);
 mkdirSync(out, { recursive: true });
-const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, ".."), { hosts: ["shop.example"] }) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 const until = async (what, fn, ms = 15_000) => {
@@ -103,9 +103,14 @@ label{display:grid;gap:4px;font-weight:600}input,select{font:inherit;padding:8px
 const profile = mkdtempSync(join(tmpdir(), "timon-chrome-teach-"));
 cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 const port = 9722 + Math.floor(Math.random() * 400);
+const pageServer = createServer((_req, res) => { res.setHeader("content-type", "text/html; charset=utf-8"); res.end(SHOP); });
+await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
+cleanups.push(async () => pageServer.close());
+const pageUrl = PRESENT_DIR ? "http://shop.example/" : `http://127.0.0.1:${pageServer.address().port}/`;
+
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
-  `--disable-extensions-except=${extension}`, "--no-first-run", "--no-default-browser-check", "--headless=new", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`,
+  `--disable-extensions-except=${extension}`, ...hostRules({ "shop.example": pageServer.address().port }), "--no-first-run", "--no-default-browser-check", "--headless=new", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`,
   ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
@@ -113,11 +118,6 @@ const cdp = `http://127.0.0.1:${port}`;
 const targets = async () => (await fetch(`${cdp}/json/list`)).json();
 const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
 const closeTab = (t) => fetch(`${cdp}/json/close/${t.id}`).catch(() => {});
-
-const pageServer = createServer((_req, res) => { res.setHeader("content-type", "text/html; charset=utf-8"); res.end(SHOP); });
-await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
-cleanups.push(async () => pageServer.close());
-const pageUrl = `http://127.0.0.1:${pageServer.address().port}/`;
 
 let failed = false;
 let lastPanel = null;

@@ -7,7 +7,7 @@
 // Usage:  CHROMIUM_BIN=/path/to/chromium node extensions/chrome/e2e/annotate.mjs [capture-dir]
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only).
 import { spawn } from "node:child_process";
-import { englishExtension, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
+import { englishExtension, hostRules, siteOrigin, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -107,10 +107,19 @@ cpSync(extension, loaded, { recursive: true, filter: (src) => !src.includes(`${j
 const manifest = JSON.parse(readFileSync(join(loaded, "manifest.json"), "utf8"));
 manifest.host_permissions.push("<all_urls>");
 writeFileSync(join(loaded, "manifest.json"), JSON.stringify(manifest));
+const pageServer = createServer((req, res) => {
+  res.setHeader("content-type", "text/html; charset=utf-8");
+  res.end(PAGE);
+});
+await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
+cleanups.push(async () => pageServer.close());
+const sitePort = pageServer.address().port;
+const origin = siteOrigin("lumen.example", sitePort);
+const pageUrl = `http://${origin}/`;
 const port = 9722 + Math.floor(Math.random() * 400);
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${loaded}`,
-  `--disable-extensions-except=${loaded}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
+  `--disable-extensions-except=${loaded}`, ...hostRules({ "lumen.example": sitePort }), "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
   ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
@@ -118,14 +127,6 @@ const cdp = `http://127.0.0.1:${port}`;
 const targets = async () => (await fetch(`${cdp}/json/list`)).json();
 const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
 
-const pageServer = createServer((req, res) => {
-  res.setHeader("content-type", "text/html; charset=utf-8");
-  res.end(PAGE);
-});
-await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
-cleanups.push(async () => pageServer.close());
-const origin = `127.0.0.1:${pageServer.address().port}`;
-const pageUrl = `http://${origin}/`;
 
 let failed = false;
 try {
@@ -205,12 +206,6 @@ try {
   await panel.eval(`(() => { const a = document.querySelectorAll('.annot-row textarea')[1]; a.value = 'Too tight, add padding'; a.dispatchEvent(new Event('input')); })()`);
   await sleep(500);
   await tool("browse");
-  if (PRESENT_DIR) {
-    const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab });
-    await snap({ name: "annotate", panel, page: pageCdp, title: "Pricing · Lumen Analytics", url: "lumen.example/pricing", renderer });
-    await renderer.close();
-    await pageCdp.send("Emulation.setDeviceMetricsOverride", { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
-  }
   await shot(pageCdp, "R-annotate-page.png");
   await panel.send("Page.bringToFront");
   await sleep(200);
@@ -250,6 +245,51 @@ try {
   // 5. Quitting leaves no trace, and neither does closing the panel.
   await panel.eval("[...document.querySelectorAll('.task-done .actions button')].pop().click()");
   await until("the layer a third time", async () => (await layers()) === 1);
+  if (PRESENT_DIR) {
+    // The picture of the set: three marks, all commented, none over the text (a pin on the button, a frame round the
+    // Team plan, an arrow to the tagline). Built here, apart from the checks above, which keep their own marks.
+    await pageCdp.send("Emulation.setDeviceMetricsOverride", { width: 1040, height: 818, deviceScaleFactor: 1, mobile: false });
+    await sleep(400);
+    assert((await rows()) === 0, "the set starts from a clean layer");
+    await tool("pin");
+    // At the right end of the button: the pin's number must not hide the label.
+    const [px, py] = await pageCdp.eval(`(() => { const r = document.querySelector('#buy').getBoundingClientRect(); return [r.right - 6, r.top + 6]; })()`);
+    await mouse("mousePressed", px, py);
+    await mouse("mouseReleased", px, py);
+    await sleep(200);
+    await pageCdp.send("Input.insertText", { text: "Make this button blue" });
+    await pageCdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+    await pageCdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    await until("the pin comment", () => panel.eval("document.querySelector('.annot-row textarea')?.value === 'Make this button blue'"));
+    const card = await pageCdp.eval(`(() => { const r = document.querySelectorAll('.plan')[1].getBoundingClientRect(); return [r.left - 8, r.top - 8, r.right + 8, r.bottom + 8]; })()`);
+    await tool("box");
+    await drag([card[0], card[1]], [card[2], card[3]]);
+    await pageCdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await until("two marks", async () => (await rows()) === 2);
+    const typeInRow = (i, text) => panel.eval(`(() => { const a = document.querySelectorAll('.annot-row textarea')[${i}]; a.value = ${JSON.stringify(text)}; a.dispatchEvent(new Event('input')); })()`);
+    await typeInRow(1, "Highlight this plan");
+    const sub = await pageCdp.eval(`(() => { const r = document.querySelector('header p').getBoundingClientRect(); const t = document.createRange(); t.selectNodeContents(document.querySelector('header p')); const q = t.getBoundingClientRect(); return [q.right + 12, r.top + r.height / 2]; })()`);
+    await tool("arrow");
+    await drag([sub[0] + 230, sub[1] - 18], [sub[0], sub[1]]);
+    await pageCdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await until("three marks", async () => (await rows()) === 3);
+    await typeInRow(2, "Shorter tagline");
+    await sleep(500);
+    // The "without a comment" note is repainted when the list changes: a throwaway mark, removed at once, refreshes it.
+    await tool("stroke");
+    await drag([700, 600], [760, 640]);
+    await pageCdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await until("a fourth mark", async () => (await rows()) === 4);
+    await panel.eval("document.querySelectorAll('.annot-row')[3].querySelector('.icon-btn').click()");
+    await until("three marks again", async () => (await rows()) === 3);
+    await sleep(300);
+    await tool("browse");
+    const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab });
+    await snap({ name: "annotate", panel, page: pageCdp, title: "Pricing · Lumen Analytics", url: "lumen.example/pricing", renderer });
+    await renderer.close();
+    await pageCdp.send("Emulation.setDeviceMetricsOverride", { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
+    await pageCdp.send("Page.bringToFront"); // the panel tab was in front: the page must be the active tab again
+  }
   await panel.eval("document.querySelector('.annot-form .btn.ghost').click()");
   await until("quit", async () => (await layers()) === 0);
   assert(true, "quitting removes the layer");

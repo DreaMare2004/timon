@@ -107,11 +107,12 @@ const cdp = `http://127.0.0.1:${port}`;
 const targets = async () => (await fetch(`${cdp}/json/list`)).json();
 const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
 
+const NICE = `body{font:16px/1.5 -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;margin:0;padding:0 28px 28px;background:#fbf7f1;color:#231f1a}h1{font-size:30px;letter-spacing:-.6px;margin:26px 0 10px}p{color:#6d655b}a{color:#c4491f;font-weight:600}input{display:block;margin:8px 0 14px;padding:9px 12px;width:260px;border:1px solid #d6c9be;border-radius:10px;font:inherit;background:#fff}label{display:block;font-weight:600;font-size:14px}`; // the set's pages look like pages (the checks use the same elements)
 // Page 1: a form with a text field that already has a value, and a password field; page 2: where the link goes.
 const pageServer = createServer((req, res) => {
   res.setHeader("content-type", "text/html; charset=utf-8");
-  if (req.url.startsWith("/two")) return res.end("<!doctype html><title>Pricing</title><style>body{font:16px sans-serif;padding:24px;background:#fdf3e7}</style><h1>Pricing</h1><p>Three plans.</p><a href='/'>Back</a>");
-  res.end(`<!doctype html><title>Release plan</title><style>body{font:16px sans-serif;padding:24px}h1{color:#3b5bdb}</style>
+  if (req.url.startsWith("/two")) return res.end(`<!doctype html><title>Pricing</title><style>${process.env.PRESENT_DIR ? NICE : "body{font:16px sans-serif;padding:24px;background:#fdf3e7}"}</style><h1>Pricing</h1><p>Three plans.</p><a href='/'>Back</a>`);
+  res.end(`<!doctype html><title>Release plan</title><style>${process.env.PRESENT_DIR ? NICE : "body{font:16px sans-serif;padding:24px}h1{color:#3b5bdb}"}</style>
 <h1>Release plan</h1><p id="tick">0</p><a id="go" href="/two">See the pricing</a><script>let n=0;setInterval(()=>{document.getElementById('tick').textContent=++n},400)</script>`);
 });
 await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));

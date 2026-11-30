@@ -6,7 +6,7 @@
 // Usage:  CHROMIUM_BIN=/path/to/chromium node extensions/chrome/e2e/fill-form.mjs [capture-dir]
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only).
 import { spawn } from "node:child_process";
-import { englishExtension, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
+import { englishExtension, hostRules, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -19,7 +19,7 @@ if (!bin) {
 }
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, ".."), { hosts: ["northwind.example"] }) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 async function until(what, fn, ms = 15_000) {
@@ -114,17 +114,6 @@ const FORM_PAGE = pages.form();
 
 const profile = mkdtempSync(join(tmpdir(), "timon-chrome-fill-"));
 cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
-const port = 9722 + Math.floor(Math.random() * 400);
-const browser = spawn(bin, [
-  `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
-  `--disable-extensions-except=${extension}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
-  ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
-], { stdio: "ignore" });
-cleanups.push(() => stop(browser));
-const cdp = `http://127.0.0.1:${port}`;
-const targets = async () => (await fetch(`${cdp}/json/list`)).json();
-const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
-
 let submissions = 0;
 const pageServer = createServer((req, res) => {
   if (req.url === "/submit") submissions += 1;
@@ -133,7 +122,18 @@ const pageServer = createServer((req, res) => {
 });
 await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
 cleanups.push(async () => pageServer.close());
-const pageUrl = `http://127.0.0.1:${pageServer.address().port}/`;
+const pageUrl = PRESENT_DIR ? "http://northwind.example/demo" : `http://127.0.0.1:${pageServer.address().port}/`;
+
+const port = 9722 + Math.floor(Math.random() * 400);
+const browser = spawn(bin, [
+  `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
+  `--disable-extensions-except=${extension}`, ...hostRules({ "northwind.example": pageServer.address().port }), "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
+  ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
+], { stdio: "ignore" });
+cleanups.push(() => stop(browser));
+const cdp = `http://127.0.0.1:${port}`;
+const targets = async () => (await fetch(`${cdp}/json/list`)).json();
+const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
 
 let failed = false;
 try {
@@ -173,13 +173,13 @@ try {
   await sleep(300);
 
   const request = await panel.eval("window.__request");
-  assert(!request.includes("hunter2") && !request.includes("+33 1 23") && !/Password|Card number/.test(request), "neither the password, the card, nor an existing value was sent");
+  assert(!request.includes("hunter2") && !request.includes("+1 415 555") && !/Password|Card number/.test(request), "neither the password, the card, nor an existing value was sent");
   assert((await panel.eval("window.__structure.fields.length")) === 6, "the structure holds the six fillable fields (the phone, password and card are not in it)");
   assert((await value("company")) === "Acme Robotics", "the text field was filled");
   assert((await value("country")) === "fr", "the select was filled");
   assert((await pageCdp.eval("document.querySelector('[name=plan][value=pro]').checked")) === true, "the radio was filled");
   assert((await value("newsletter")) === true, "the checkbox was ticked");
-  assert((await value("phone")) === "+33 1 23 45 67 89", "a field that already had a value was left alone");
+  assert((await value("phone")) === "+1 415 555 0134", "a field that already had a value was left alone");
   assert((await value("pw")) === "hunter2" && (await value("card")) === "", "password and card were not touched");
   assert((await pageCdp.eval("getComputedStyle(document.querySelector('[name=company]')).outlineStyle")) === "solid", "the filled field is highlighted in the page");
   assert((await panel.eval("document.querySelectorAll('.fill-row:not(.rejected)').length")) >= 5, "the card lists the proposed values");
@@ -209,7 +209,7 @@ try {
   await panel.eval("[...document.querySelectorAll('.fill-review .actions button')].find((b) => !b.disabled).click()");
   await until("the undo", async () => (await value("email")) === "");
   assert((await value("country")) === "" && (await value("newsletter")) === false && (await pageCdp.eval("document.querySelector('[name=plan][value=pro]').checked")) === false, "undo restores every original value");
-  assert((await value("phone")) === "+33 1 23 45 67 89" && (await value("pw")) === "hunter2", "undo leaves the person's own values");
+  assert((await value("phone")) === "+1 415 555 0134" && (await value("pw")) === "hunter2", "undo leaves the person's own values");
   assert(submissions === 0, "still nothing submitted");
   await shot(panel, "N-fill-undone-panel.png");
   console.log("e2e passed");

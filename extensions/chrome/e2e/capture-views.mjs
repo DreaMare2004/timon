@@ -9,7 +9,7 @@
 // Also prints, per view, whether anything overflows the panel sideways.
 // CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only).
 import { spawn } from "node:child_process";
-import { englishExtension, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
+import { englishExtension, hostRules, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -26,7 +26,7 @@ const label = process.argv[3] ?? "view";
 const width = Number(process.argv[4] ?? 380);
 const height = 760;
 mkdirSync(out, { recursive: true });
-const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, ".."), { hosts: ["stride.example", "forge.example"] }) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 async function until(what, fn, ms = 15_000) {
@@ -77,7 +77,7 @@ async function attach(wsUrl) {
 
 // ---- the fixture the panel talks to instead of a daemon ----------------------
 const FIXTURE = `(() => {
-  const BASE = 'http://127.0.0.1:1/api/chrome-extension';
+  const BASE = 'http://127.0.0.1:3000/api/chrome-extension';
   const scn = JSON.parse(sessionStorage.getItem('capture.scenario') || '{}');
   const real = window.fetch.bind(window);
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -118,7 +118,7 @@ const FIXTURE = `(() => {
   };
   window.fetch = async (url, init) => {
     const u = String(url);
-    if (u.startsWith('http://127.0.0.1:1/icon.svg')) return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#5fc2b8"/><circle cx="5" cy="5" r="3" fill="#fff"/></svg>', { headers: { 'content-type': 'image/svg+xml' } });
+    if (u.startsWith('http://127.0.0.1:3000/icon.svg')) return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#5fc2b8"/><circle cx="5" cy="5" r="3" fill="#fff"/></svg>', { headers: { 'content-type': 'image/svg+xml' } });
     if (!u.startsWith(BASE)) return real(url, init);
     if (scn.unreachable) throw new TypeError('Failed to fetch');
     const path = u.slice(BASE.length);
@@ -177,16 +177,6 @@ const FIXTURE = `(() => {
 const profile = mkdtempSync(join(tmpdir(), "timon-chrome-capture-"));
 cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 const port = 9722 + Math.floor(Math.random() * 400);
-const browser = spawn(bin, [
-  `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
-  `--disable-extensions-except=${extension}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
-  ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
-], { stdio: "ignore" });
-cleanups.push(() => stop(browser));
-const cdp = `http://127.0.0.1:${port}`;
-const targets = async () => (await fetch(`${cdp}/json/list`)).json();
-const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
-
 const PRODUCTS = { "/": ["Atlas Trail Runner", 139, 268], "/ridge": ["Ridge Pro 2", 159, 285], "/lumen": ["Lumen Road Racer", 129, 231] };
 const pageServer = createServer((req, res) => {
   res.setHeader("content-type", "text/html; charset=utf-8");
@@ -194,7 +184,25 @@ const pageServer = createServer((req, res) => {
 });
 await new Promise((r) => pageServer.listen(0, "127.0.0.1", r));
 cleanups.push(async () => pageServer.close());
-const pageUrl = `http://127.0.0.1:${pageServer.address().port}/`;
+const pageUrl = PRESENT_DIR ? "http://stride.example/" : `http://127.0.0.1:${pageServer.address().port}/`;
+const pageOrigin = PRESENT_DIR ? "http://stride.example" : "http://127.0.0.1";
+// The "issue" page of the task form: a forge address in the presentation run (see hostRules).
+const issuePage = createServer((_req, res) => {
+  res.setHeader("content-type", "text/html; charset=utf-8");
+  res.end("<!doctype html><title>Crash on save · Issue 7 · acme/timon</title><body style='font:20px sans-serif;padding:24px'><h1>Crash on save</h1><p id=s>Saving a draft twice in a row throws a TypeError.</p>");
+});
+await new Promise((r) => issuePage.listen(0, "127.0.0.1", r));
+cleanups.push(async () => issuePage.close());
+
+const browser = spawn(bin, [
+  `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
+  `--disable-extensions-except=${extension}`, ...hostRules({ "stride.example": pageServer.address().port, "forge.example": issuePage.address().port }), "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
+  ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
+], { stdio: "ignore" });
+cleanups.push(() => stop(browser));
+const cdp = `http://127.0.0.1:${port}`;
+const targets = async () => (await fetch(`${cdp}/json/list`)).json();
+const openTab = async (url) => (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
 
 let failed = false;
 let renderer = null;
@@ -210,7 +218,7 @@ try {
     await panel.send("Page.enable");
     await panel.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false });
     await panel.eval(`sessionStorage.setItem('capture.scenario', ${JSON.stringify(JSON.stringify(scenario))});
-      ${paired ? "chrome.storage.local.set({ 'timon.connection': { baseUrl: 'http://127.0.0.1:1', token: 'tcx_capture' } })" : "chrome.storage.local.remove('timon.connection')"};
+      ${paired ? "chrome.storage.local.set({ 'timon.connection': { baseUrl: 'http://127.0.0.1:3000', token: 'tcx_capture' } })" : "chrome.storage.local.remove('timon.connection')"};
       chrome.storage.session.remove('timon.lastConversation')`);
     await panel.send("Page.addScriptToEvaluateOnNewDocument", { source: FIXTURE });
     await panel.send("Page.reload");
@@ -234,7 +242,7 @@ try {
   let v = await open({}, { paired: false });
   await until("the form", () => v.panel.eval("!!document.querySelector('#code')"));
   await both(v.panel, "01-pairing");
-  await v.panel.eval("document.querySelector('#addr').value = 'http://127.0.0.1:1'; document.querySelector('#code').value = 'wrong'; document.querySelector('form').requestSubmit()");
+  await v.panel.eval("document.querySelector('#addr').value = 'http://127.0.0.1:3000'; document.querySelector('#code').value = 'wrong'; document.querySelector('form').requestSubmit()");
   await until("the error", () => v.panel.eval("!!document.querySelector('.notice.error:not([hidden])')"));
   await both(v.panel, "02-pairing-refused");
   await close(v.target);
@@ -316,7 +324,7 @@ try {
     const lentPage = await attach(pageTab.webSocketDebuggerUrl);
     await win({ name: "lent-tab", panel: v.panel, page: lentPage, title: "Atlas Trail Runner · Stride", url: "stride.example/atlas-trail-runner" });
   }
-  const tabId = await v.panel.eval("chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url.startsWith('http://127.0.0.1') && t.title.startsWith('Atlas'))?.id)");
+  const tabId = await v.panel.eval(`chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url.startsWith('${pageOrigin}') && t.title.startsWith('Atlas'))?.id)`);
   await v.panel.eval(`window.__lentTab = ${tabId};
     const box = document.querySelector('textarea'); box.value = 'What is on this page?';
     document.querySelector('form.composer').requestSubmit()`);
@@ -363,13 +371,7 @@ try {
 
   // 9. a task from the page: the form (a page with a selection, a picture), the result, an idea only, a refusal
   {
-    const issuePage = createServer((_req, res) => {
-      res.setHeader("content-type", "text/html; charset=utf-8");
-      res.end("<!doctype html><title>Crash on save · Issue 7 · acme/timon</title><body style='font:20px sans-serif;padding:24px'><h1>Crash on save</h1><p id=s>Saving a draft twice in a row throws a TypeError.</p>");
-    });
-    await new Promise((r) => issuePage.listen(0, "127.0.0.1", r));
-    cleanups.push(async () => issuePage.close());
-    const issueUrl = `http://127.0.0.1:${issuePage.address().port}/acme/timon/issues/7`;
+    const issueUrl = PRESENT_DIR ? "http://forge.example/acme/timon/issues/7" : `http://127.0.0.1:${issuePage.address().port}/acme/timon/issues/7`;
     const withIssue = async (scenario, fn) => {
       const v2 = await open(scenario);
       await until("the home", () => v2.panel.eval("!!document.querySelector('#new-task')"));

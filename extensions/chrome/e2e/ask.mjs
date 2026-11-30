@@ -10,7 +10,7 @@
 // The test page is served from 127.0.0.1, which the manifest already holds as a host permission: turning the bubble
 // on there needs no permission prompt (which a headless browser could not answer).
 import { spawn } from "node:child_process";
-import { englishExtension, PRESENT_DIR, makeRenderer, snap } from "./present.mjs";
+import { englishExtension, hostRules, PRESENT_DIR, makeRenderer, snap } from "./present.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -23,7 +23,7 @@ if (!bin) {
 }
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
-const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, "..")) : resolve(import.meta.dirname, "..");
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, ".."), { hosts: ["longbuild.example"] }) : resolve(import.meta.dirname, "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cleanups = [];
 const step = (msg) => console.log(`ok: ${msg}`);
@@ -107,9 +107,9 @@ async function attach(wsUrl, { dom = true } = {}) {
 // ---- the fake daemon ---------------------------------------------------------
 const sent = [];
 const AGENTS = [
-  { name: "Tim", project: "p", emoji: "🦫", color: "#f0a48f" },
-  { name: "Coder", project: "p", emoji: "💻", color: "#7aa7e0" },
-  { name: "Writer", project: "p", emoji: "✍️", color: "#e0b15f" },
+  { name: "Tim", project: "p", emoji: "🦫", color: "#f0a48f", ...(PRESENT_DIR ? { role: "main", look: { shape: "squircle", color: "#7a4f35", eyes: "pill", acc: "baton" }, avatar: "mascot" } : {}) },
+  { name: "Coder", project: "p", emoji: "💻", color: "#7aa7e0", ...(PRESENT_DIR ? { role: "coder", look: { shape: "tri", color: "#7ed957", eyes: "code", acc: "coffee" }, avatar: "mascot" } : {}) },
+  { name: "Writer", project: "p", emoji: "✍️", color: "#e0b15f", ...(PRESENT_DIR ? { look: { shape: "cloud", color: "#ff8a2a", eyes: "happy", acc: "quill" }, avatar: "mascot" } : {}) },
 ];
 // chrome.tabs.captureVisibleTab needs activeTab, which only a real click on the context menu grants (nothing here can
 // click a native menu): the check swaps that one call for a DevTools screenshot of the same tab, served from here.
@@ -155,12 +155,16 @@ const page = createServer((_req, res) => {
 <header style="padding:22px 64px;border-bottom:1px solid #e6e1d8;font:600 15px -apple-system,Helvetica,sans-serif;letter-spacing:.06em;color:#8a5a3c">THE LONG BUILD · RELEASE NOTES</header>
 <article style="max-width:640px;margin:36px 0 0 64px"><h1 style="font-size:38px;line-height:1.15;margin:0 0 20px">The March release plan</h1>
 <p id="p">The beta ships on the eleventh, after the interface freeze, and the notes follow.</p>
-<p id="q">Plugins are signed by the maintainers before the beta, and a second reviewer checks every bundle that touches the network.</p>
-<div style="margin-top:34px;font:15px -apple-system,Helvetica,sans-serif;color:#6b6258">Your notes (private)<br><input id="pw" type="password" value="hunter2-secret" size="30" style="padding:8px;margin:6px 8px 0 0"><textarea id="ta" rows="2" cols="40" style="padding:8px;vertical-align:top;margin-top:6px">typed in a text field</textarea></div></article></body>`);
+${PRESENT_DIR
+  ? `<div style="height:300px"></div><p id="q">Plugins are signed by the maintainers before the beta, and a second reviewer checks every bundle that touches the network.</p>`
+  : `<p id="q">Plugins are signed by the maintainers before the beta, and a second reviewer checks every bundle that touches the network.</p>
+<div style="margin-top:34px;font:15px -apple-system,Helvetica,sans-serif;color:#6b6258">Your notes (private)<br><input id="pw" type="password" value="hunter2-secret" size="30" style="padding:8px;margin:6px 8px 0 0"><textarea id="ta" rows="2" cols="40" style="padding:8px;vertical-align:top;margin-top:6px">typed in a text field</textarea></div>`}</article></body>`);
 });
 await new Promise((r) => page.listen(0, "127.0.0.1", r));
 cleanups.push(async () => page.close());
-const pageUrl = `http://127.0.0.1:${page.address().port}/`;
+// A presentation run serves the page under its own name (see hostRules): the extension sees that host.
+const siteHost = PRESENT_DIR ? "longbuild.example" : "127.0.0.1";
+const pageUrl = PRESENT_DIR ? `http://${siteHost}/` : `http://127.0.0.1:${page.address().port}/`;
 
 const profile = mkdtempSync(join(tmpdir(), "timon-chrome-ask-"));
 cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
@@ -168,7 +172,7 @@ const port = 9222 + Math.floor(Math.random() * 500);
 const browser = spawn(bin, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
   `--disable-extensions-except=${extension}`, "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
-  "--window-size=1100,800", "--lang=en-US", ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
+  "--window-size=1100,800", "--lang=en-US", ...hostRules({ "longbuild.example": page.address().port }), ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
 ], { stdio: "ignore" });
 cleanups.push(() => stop(browser));
 const cdp = `http://127.0.0.1:${port}`;
@@ -212,13 +216,15 @@ try {
   await until("the settings", () => panel.eval("!!document.querySelector('.setting input')"));
   await panel.shot("D-settings.png");
   // A real click: Chrome only answers a permission request that comes from a user gesture.
-  const toggle = await panel.eval("(() => { const r = [...document.querySelectorAll('label.setting')].find((l) => l.textContent.includes('127.0.0.1')).querySelector('input').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+  const toggle = await panel.eval(`(() => { const r = [...document.querySelectorAll('label.setting')].find((l) => l.textContent.includes(${JSON.stringify(siteHost)})).querySelector('input').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await panel.send("Input.dispatchMouseEvent", { type, x: toggle.x, y: toggle.y, button: "left", clickCount: 1 });
   await until("the site in the list", () => panel.eval("document.querySelectorAll('.site-row').length === 1"), 8_000).catch(async (e) => { throw new Error(e.message + "; panel: " + (await panel.eval("document.body.innerText")).replace(/\\s+/g, " ")); });
-  step("bubble turned on for 127.0.0.1 (registered for that origin alone)");
+  step(`bubble turned on for ${siteHost} (registered for that origin alone)`);
   const registered = await sw.eval("chrome.scripting.getRegisteredContentScripts().then((l) => l.map((s) => ({ id: s.id, matches: s.matches })))");
   check(registered.length === 1 && registered[0].matches.length === 1 && registered[0].matches[0].endsWith("/*"), `registered scripts: ${JSON.stringify(registered)}`);
 
+  // The presentation shows the recents: Writer was the last agent used, so the card starts on it.
+  if (PRESENT_DIR) await panel.eval("chrome.storage.local.set({ 'timon.recentAgents': ['Writer', 'Tim'] })");
   // 2. A selection on the page brings the dot; a click opens the card; a quick instruction sends and streams the answer.
   await pg.eval("location.reload()");
   await until("the page again", () => pg.eval("document.readyState === 'complete'"));
@@ -240,7 +246,7 @@ try {
   const winSnap = (name, withoutPanel = true) => present && snap({ name, panel, page: pg, title: "The March release plan · The Long Build", url: "longbuild.example/march-plan", renderer: present, withoutPanel });
   await winSnap("bubble-card");
   step("selection -> Timon button -> card with the quick instructions and the agents");
-  await pg.clickButton("Tim"); // no recent agent yet: the person picks one
+  if (!PRESENT_DIR) await pg.clickButton("Tim"); // no recent agent yet: the person picks one (the presentation run has recents)
   await pg.clickButton(L.Explain);
   await until("the answer drawn in the bubble", async () => (await pg.allText()).includes("about the release plan."));
   await pg.shot("D-bubble-answer.png");
@@ -253,6 +259,7 @@ try {
   step(`message sent: "${first.message}" with the selection only (${first.page_context.selection.length} chars)`);
   await pg.clickButton(L.Close);
 
+  if (!PRESENT_DIR) {
   // 3. What is never read: a password field, and (by default) a text field.
   await pg.eval("(() => { const f = document.getElementById('pw'); f.focus(); f.select(); document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); })()");
   await sleep(600);
@@ -265,6 +272,7 @@ try {
   check(!(await pg.eval("!!document.querySelector('timon-selection-bubble')")), "the bubble read a selection that sweeps over a password field");
   step("no bubble on a password field, in a text field by default, or on a select-all that sweeps over a password");
 
+  }
   await pg.eval("getSelection().removeAllRanges()"); // the select-all above must not stay on screen
   // 4. The lasso: the overlay, a drawn rectangle, the capture cropped, the ask view in the panel.
   // A service worker cannot import() a module, so the real menu code runs from an extension page (the panel): same
