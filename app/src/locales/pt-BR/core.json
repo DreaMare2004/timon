@@ -1992,6 +1992,8 @@
     "modelNotAppliedDefault": "{backend} não aceitou o modelo {model}: {reason}. Esta missão roda no modelo padrão do agente.",
     "effortNotApplied": "{backend} não aceitou o nível de raciocínio {effort}: {reason}. Vale o nível padrão do modelo.",
     "sessionlessTurn": "{backend} não mantém sessão: cada mensagem começa sem os turnos anteriores.",
+    "computerUseGranted": "Computer use permitido para {agent} sem perguntar, pois esta conversa roda no modo Ignorar: {apps}.",
+    "computerUseGrantedOff": "Computer use desativado para {agent} sem perguntar, pois esta conversa roda no modo Ignorar.",
     "askUserUnrenderable": "Não foi possível exibir o formulário de perguntas do agente — {defect}",
     "invalidPayload": "payload inválido",
     "usageLimitReached": "Limite de uso atingido — {errText}",

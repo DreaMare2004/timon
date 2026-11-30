@@ -159,6 +159,7 @@ import { ChatFenceGrantSlot } from '@/components/chat/fence-grant-card';
 import { backendSwitchFailureNotice, type BackendSwitchFailedPayload } from '@/lib/backend-switch-failure-notice';
 import { modelNotAppliedNotice, type ModelNotAppliedPayload } from '@/lib/model-not-applied-notice';
 import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessionless-turn-notice';
+import { COMPUTER_USE_GRANTED_EVENT, computerUseGrantedNotice, type ComputerUseGrantedPayload } from '@/lib/computer-use-granted-notice';
 import { createStreamPresentation } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
@@ -3914,6 +3915,22 @@ export function ChatClient({
     // this line is all that tells why it forgot the turn before.
     if (meta.type === 'sessionless_turn') {
       const notice = sessionlessTurnNotice(payload as SessionlessTurnPayload);
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice,
+        },
+      ]);
+      return;
+    }
+    // Computer use granted without a card: the mission runs in bypassPermissions,
+    // and this line is all that tells the person what changed.
+    if (meta.type === COMPUTER_USE_GRANTED_EVENT) {
+      const notice = computerUseGrantedNotice(payload as ComputerUseGrantedPayload);
       setMessages((m) => [
         ...m,
         {
