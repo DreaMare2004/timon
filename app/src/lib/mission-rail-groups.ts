@@ -6,8 +6,10 @@ import { onlyUserMissions } from './mission-origin';
  * Grouped by orchestrator, each mission climbs its `parent_mission_id` chain to
  * the highest ancestor PRESENT in the list and lands right under it: a task, its
  * review, its merge and a mission the coder spawned all end up under the
- * orchestrator, one level deep. A chain whose parent is not listed stops there,
- * so that row is drawn flat.
+ * orchestrator, one level deep. The daemon returns, beside the page, the
+ * ancestors it names without carrying them (`ancestors`): a head older than the
+ * page, or outside its project, still gathers its children. A chain whose
+ * parent is in neither stops there, so that row is drawn flat.
  */
 
 export type RailMission = { id: string; origin?: string | null; parent_mission_id?: string | null };
@@ -62,6 +64,11 @@ export function buildMissionRail<M extends RailMission>(
     openMissionId: string | null;
     roleOf: (m: M) => string;
     role: string;
+    /**
+     * Missions outside the page that its rows name as parents. Grouped, they
+     * only climb chains and head groups; never a row of their own.
+     */
+    ancestors?: readonly M[];
   },
 ): MissionRailView<M> {
   // Ungrouped, every row is flat: the automated filter applies to all of them.
@@ -70,7 +77,9 @@ export function buildMissionRail<M extends RailMission>(
     const kept = opts.hideAutomated ? onlyUserMissions(missions, opts.openMissionId) : [...missions];
     rows = kept.map((mission) => ({ mission, children: [], context: false }));
   } else {
-    const roots = missionRoots(missions);
+    const listed = new Set(missions.map((m) => m.id));
+    const pool = opts.ancestors?.length ? [...missions, ...opts.ancestors.filter((a) => !listed.has(a.id))] : missions;
+    const roots = missionRoots(pool);
     // A group takes the place of its most recent member: the list comes sorted
     // by activity, so a group bubbles up as soon as one of its missions moves.
     const order: string[] = [];
@@ -80,7 +89,7 @@ export function buildMissionRail<M extends RailMission>(
       if (!childrenOf.has(root)) { childrenOf.set(root, []); order.push(root); }
       if (root !== m.id) childrenOf.get(root)!.push(m);
     }
-    const byId = new Map(missions.map((m) => [m.id, m]));
+    const byId = new Map(pool.map((m) => [m.id, m]));
     const grouped = order.map((id) => ({ mission: byId.get(id)!, children: childrenOf.get(id)!, context: false }));
     // The automated filter only hides flat rows: a group's children stay in it.
     rows = grouped.filter((e) => e.children.length > 0 || !opts.hideAutomated

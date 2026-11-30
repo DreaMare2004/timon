@@ -61,6 +61,7 @@ const OPEN_CHILD_FILL = 'bg-card bg-[linear-gradient(hsl(var(--foreground)/0.04)
 export function MissionRail({
   agentId,
   missions,
+  ancestors,
   currentMissionId,
   thinking,
   onPick,
@@ -70,6 +71,8 @@ export function MissionRail({
 }: {
   agentId: string;
   missions: MissionSummary[];
+  /** Parents of `missions` outside the list (`?ancestors=1`): grouped, they head their children. */
+  ancestors?: MissionSummary[];
   currentMissionId: string | null;
   thinking?: boolean;
   onPick: (id: string, permId?: string | null) => void;
@@ -125,8 +128,9 @@ export function MissionRail({
       openMissionId: currentMissionId,
       roleOf,
       role: roleFilter,
+      ancestors,
     }),
-    [missions, groupByOrchestrator, mineOnly, currentMissionId, roleOf, roleFilter],
+    [missions, ancestors, groupByOrchestrator, mineOnly, currentMissionId, roleOf, roleFilter],
   );
   const { activeRole } = rail;
   const roleLabel = (role: string) => (role === OTHER_ROLE ? i18n('missionRail.otherRole') : resolveRole(role)?.label ?? role);

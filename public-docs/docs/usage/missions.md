@@ -43,7 +43,7 @@ Many missions are not conversations you started: Kanban tasks, routines and trig
 | **Kanban task** | A task of the Kanban. |
 | **Routine / trigger** | A routine or a trigger, through the task it created. |
 | **Another agent** | An agent that delegated the work, or that woke this one with a message. |
-| **System** | Timon itself: recovery after a crash, documentation, workflows. |
+| **System** | Timon itself: recovery after a crash, documentation, workflows, and the scheduled jobs of a plugin. |
 
 **Automated** keeps everything except your own conversations. In the chat, untick **Automated missions** in the filter menu of the mission list to show only your own conversations; the mission you have open stays listed.
 
@@ -53,7 +53,7 @@ The top of the list says what it shows, such as **All · 300** or **coder · 12*
 
 - **Role** keeps the missions of one role, with the number of each. A mission whose agent has no role is under **other**.
 - **Automated missions** shows the missions you did not start yourself (on by default).
-- **Group by orchestrator** puts each mission under the highest mission of the list that launched it, directly or not: a task, its review, its merge and what they spawned all sit under the orchestrator, on a lightly tinted panel joined to it by a thin line. The orchestrator shows how many missions it holds; click that number to fold or unfold them. Groups start folded, except the one holding the mission you have open. A mission whose launcher is not in the list stays on its own. With **Automated missions** off, the missions inside a group stay visible. With a **Role** chosen, an orchestrator of another role stays above its missions of that role to show where they come from: it is dimmed and not counted in the total.
+- **Group by orchestrator** puts each mission under the highest mission that launched it, directly or not: a task, its review, its merge, what they spawned, the orchestrator's own wake-ups to read their results, and a mission a plugin started for one of them all sit under the orchestrator, on a lightly tinted panel joined to it by a thin line. The orchestrator heads its group even when it is older than the missions the list loaded, or belongs to another project. The orchestrator shows how many missions it holds; click that number to fold or unfold them. Groups start folded, except the one holding the mission you have open. A mission nothing launched stays on its own. With **Automated missions** off, the missions inside a group stay visible. With a **Role** chosen, an orchestrator of another role stays above its missions of that role to show where they come from: it is dimmed and not counted in the total.
 - **Unfold sub-agents** opens every group by default (off by default; available while **Group by orchestrator** is on).
 - **Avatar** shows the agent's face on each row (on by default).
 
@@ -64,6 +64,8 @@ These choices are remembered for your account, except the role, which applies to
 ### Reading the whole list through the API
 
 `GET /api/missions` returns the newest missions first, 100 by default. `limit` takes 1 to 1000; a value outside that range, or not a whole number, is refused with a 400 instead of being cut down. Next to `missions`, the response carries `has_more` and `next_cursor`: while `has_more` is `true`, pass `next_cursor` back as `before` to read the next page, until `next_cursor` is `null`. The pages follow each other without a mission twice or a mission skipped.
+
+`ancestors=1` adds an `ancestors` array next to `missions`: the missions the page names as `parent_mission_id` without carrying them, and their own parents, a few levels up, read past the page's filters but only among the missions your account can see. They are not part of the page: neither `limit` nor the cursor counts them.
 
 `task_id` keeps the missions of one Kanban task, for example `GET /api/missions?task_id=<task id>`, and combines with `agent`, `project`, `status`, `origin` and `before`. Like every filter, it only returns the missions your account can see.
 
