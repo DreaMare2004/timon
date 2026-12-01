@@ -38,6 +38,8 @@
     "serviceShowDetails": "Show installation details",
     "serviceHideDetails": "Hide installation details",
     "serviceRecheck": "Check again",
+    "serviceTaskFileBlocked": "Timon could not write or read back the file that describes its scheduled task ({detail}). Security software that quarantines or locks files usually causes this: check its quarantine and blocked-items lists for a file in a “timon-task-” folder of your temporary folder, allow Timon, then install the service again.",
+    "serviceTaskSchedulerRefused": "Windows Task Scheduler refused to register Timon's scheduled task ({detail}). The task file was intact, so this is a rights or policy refusal: approve the administrator prompt with an account allowed to create scheduled tasks, or ask whoever manages this computer whether a policy blocks Task Scheduler, then install the service again. If security software is installed, also check whether it blocked schtasks.exe.",
     "resumeTitle": "This machine already holds a Timon instance",
     "resumeFound": "Found here: {agents, plural, one {# agent} other {# agents}} of your own, {projects, plural, one {# project} other {# projects}} and {missions, plural, one {# mission} other {# missions}}. Its configuration file is missing, which is the only reason you are on this screen.",
     "resume": "Resume where I left off",

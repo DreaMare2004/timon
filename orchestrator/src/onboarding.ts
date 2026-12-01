@@ -52,7 +52,7 @@ import { isDesktopBuildPath } from './host/binary-path.js';
 import { npmGlobalCopy, npmUpdatePlan, type NpmGlobalCopy } from './host/npm-global-copy.js';
 import { installMacNodeUserLocal } from './host/macos-node-install.js';
 import { rememberWindowsNpmBinary } from './host/npm-install.js';
-import { applySessionMode, installService, sessionModeNeedsReinstall, statusService, type ServiceOpts } from './host/service-install.js';
+import { applySessionMode, installService, sessionModeNeedsReinstall, statusService, type ServiceOpts, type ServiceResult, type WindowsInstallFailure } from './host/service-install.js';
 import {
   isServiceSessionMode, readServiceSessionMode, sessionModeSupported, writeServiceSessionMode, type ServiceSessionMode,
 } from './host/service-session-mode.js';
@@ -92,9 +92,16 @@ export type OnboardingResult = {
    *  service was registered for the session instead and stops at logout
    *  (`ServiceResult.sessionFallback`; `lines` says it in words). */
   sessionFallback?: boolean;
+  /** `install-service`, Windows: which side refused (issue #108), so the
+   *  setup screen says what to do in the user's language; `detail` is what
+   *  the filesystem or `schtasks` said. `reason` keeps the English text. */
+  failure?: { kind: WindowsInstallFailure; detail: string };
 };
 
 export class OnboardingError extends Error {}
+
+/** What `runInstallService` reads of an install (`ServiceResult`). */
+type InstallOutcome = Pick<ServiceResult, 'ok' | 'lines' | 'sessionFallback' | 'failure' | 'failureDetail'>;
 
 /**
  * Installs through the same host adapter as the CLI. Do not suggest a bare
@@ -103,9 +110,9 @@ export class OnboardingError extends Error {}
  */
 export function runInstallService(
   opts: ServiceOpts,
-  install: (o: ServiceOpts) => { ok: boolean; lines: string[]; sessionFallback?: boolean } = installService,
+  install: (o: ServiceOpts) => InstallOutcome = installService,
 ): OnboardingResult {
-  let result: { ok: boolean; lines: string[]; sessionFallback?: boolean };
+  let result: InstallOutcome;
   try {
     result = install(opts);
   } catch (e) {
@@ -126,6 +133,7 @@ export function runInstallService(
     // The last line is the tool's own refusal (`systemctl refused: …`), which
     // says more than any sentence we could write around it.
     reason: result.lines[result.lines.length - 1] ?? 'the service installer refused',
+    ...(result.failure ? { failure: { kind: result.failure, detail: result.failureDetail ?? '' } } : {}),
   };
 }
 

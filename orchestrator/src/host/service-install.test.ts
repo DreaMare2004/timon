@@ -111,6 +111,9 @@ const SYSTEMD_IDENTITY = process.platform === 'win32'
 /** The Node a Windows package ships, the runtime of its service since revision 5. */
 const PACKAGED_NODE = 'C:\\Program Files\\Timon\\resources\\node\\node.exe';
 
+/** Where every install of this file stages its task definitions, left in place to be read (`ServiceOpts.stagingDir`). */
+const STAGING = mkdtempSync(join(tmpdir(), 'timon-task-staging-test-'));
+
 function fixture(platform: NodeJS.Platform, exec?: (n: string, a: string[]) => ExecResult): ServiceOpts {
   const homeDir = mkdtempSync(join(tmpdir(), 'timon-service-test-'));
   const installDir = join(homeDir, 'timon', 'orchestrator');
@@ -134,6 +137,7 @@ function fixture(platform: NodeJS.Platform, exec?: (n: string, a: string[]) => E
     uid: 1000,
     heapMb: 4096,
     port: 3000,
+    stagingDir: STAGING,
     nodePath: '/usr/bin/node',
     exec: (name, args) => {
       if (name === 'systemctl' && args.includes('show')) {
@@ -513,7 +517,7 @@ test('windows: the scheduled task is created from an XML, at boot, in S4U', () =
   // "Access denied" reaches the UI garbled.
   assert.match(batch, /chcp 65001/);
 
-  const xml = readFileSync(taskXmlPath(), 'utf16le');
+  const xml = readFileSync(taskXmlPath(STAGING), 'utf16le');
   assert.equal(xml.replace(/^\ufeff/, ''), renderTaskXml({ ...opts, nodePath: PACKAGED_NODE, offSession: true }));
   // At boot, without a session: an InteractiveToken task died on logout.
   assert.match(xml, /<BootTrigger><Enabled>true<\/Enabled><\/BootTrigger>/);
@@ -546,7 +550,7 @@ test('windows: "session" registers a logon task under the interactive token, wit
   assert.equal(res.ok, true, res.lines.join('\n'));
   assert.match(res.lines.join('\n'), /starts at logon and stops when you log off/);
   assert.ok(!calls.some((c) => c[0] === 'schtasks'), 'an answer given needs no look at the task in place');
-  const xml = readFileSync(taskXmlPath(), 'utf16le');
+  const xml = readFileSync(taskXmlPath(STAGING), 'utf16le');
   assert.match(xml, /<LogonTrigger><Enabled>true<\/Enabled><UserId>tester<\/UserId><\/LogonTrigger>/);
   assert.match(xml, /<LogonType>InteractiveToken<\/LogonType>/);
   assert.doesNotMatch(xml, /BootTrigger|S4U|<Password>/);
@@ -624,7 +628,7 @@ test('windows: with no answer, the task in place is kept as found; a first insta
     const opts = fixture('win32', exec);
     const res = installService({ ...opts, sessionMode: null, readFile: () => transcript({ create: 0, stop: 0, run: 0, verify: 0 }) });
     assert.equal(res.ok, true, res.lines.join('\n'));
-    assert.match(readFileSync(taskXmlPath(), 'utf16le'), new RegExp(`<LogonType>${expected}</LogonType>`), String(found));
+    assert.match(readFileSync(taskXmlPath(STAGING), 'utf16le'), new RegExp(`<LogonType>${expected}</LogonType>`), String(found));
   }
 });
 
@@ -643,7 +647,7 @@ test('#116: with no answer, a task switched by hand to the session is reinstalle
     const opts = fixture('win32', exec);
     const res = installService({ ...opts, sessionMode, readFile: () => transcript({ create: 0, stop: 0, run: 0, verify: 0 }) });
     assert.equal(res.ok, true, res.lines.join('\n'));
-    assert.match(readFileSync(taskXmlPath(), 'utf16le'), new RegExp(`<LogonType>${expected}</LogonType>`), label);
+    assert.match(readFileSync(taskXmlPath(STAGING), 'utf16le'), new RegExp(`<LogonType>${expected}</LogonType>`), label);
   }
 });
 
@@ -792,7 +796,7 @@ test('windows: the task principal is the account SID, otherwise DOMAIN\\user', (
   for (const sessionMode of ['always', 'session'] as const) {
     const res = installService({ ...opts, sessionMode, readFile: () => transcript({ create: 0, stop: 0, run: 0, verify: 0 }) });
     assert.equal(res.ok, true, res.lines.join('\n'));
-    const xml = readFileSync(taskXmlPath(), 'utf16le');
+    const xml = readFileSync(taskXmlPath(STAGING), 'utf16le');
     assert.match(xml, new RegExp(`<UserId>${sid}</UserId>`));
     assert.match(xml, sessionMode === 'always' ? /<LogonType>S4U<\/LogonType>/ : /<LogonType>InteractiveToken<\/LogonType>/);
     // The logon trigger names the account too: without it, any user's logon would start Timon's task.
@@ -839,8 +843,8 @@ test('windows: an off-session install stages the session task and reads the logo
   assert.equal(res.ok, true, res.lines.join('\n'));
   assert.equal(res.sessionFallback, undefined);
   assert.match(res.lines.join('\n'), /starts at boot and keeps running after logoff/);
-  assert.match(readFileSync(taskXmlPath(), 'utf16le'), /<LogonType>S4U<\/LogonType>/);
-  const session = readFileSync(sessionTaskXmlPath(), 'utf16le');
+  assert.match(readFileSync(taskXmlPath(STAGING), 'utf16le'), /<LogonType>S4U<\/LogonType>/);
+  const session = readFileSync(sessionTaskXmlPath(STAGING), 'utf16le');
   assert.match(session, /<LogonType>InteractiveToken<\/LogonType>/);
   assert.match(session, /<Command>C:\\Program Files\\Timon\\Timon\.exe<\/Command>/);
   const batch = readFileSync(elevatedScriptPath(), 'utf8');
@@ -848,13 +852,13 @@ test('windows: an off-session install stages the session task and reads the logo
   const logon = batch.indexOf('TIMON-STEP logon=');
   const run = batch.indexOf('schtasks /Run');
   assert.ok(create >= 0 && create < logon && logon < run, batch);
-  assert.ok(batch.includes(sessionTaskXmlPath()), 'the verify step falls back to the staged session task');
+  assert.ok(batch.includes(sessionTaskXmlPath(STAGING)), 'the verify step falls back to the staged session task');
 
   // Asked for the session: nothing to read back, nothing to fall back to.
   installService({ ...opts, sessionMode: 'session', readFile: () => transcript({ create: 0, stop: 0, run: 0, verify: 0 }) });
   const sessionBatch = readFileSync(elevatedScriptPath(), 'utf8');
   assert.doesNotMatch(sessionBatch, /TIMON-STEP logon=/);
-  assert.ok(!sessionBatch.includes(sessionTaskXmlPath()));
+  assert.ok(!sessionBatch.includes(sessionTaskXmlPath(STAGING)));
 });
 
 test('windows: S4U kept, downgraded to the session, unreadable: what the install reports', () => {
@@ -953,7 +957,7 @@ test('windows: a session fallback is remembered, and only an explicit "always" t
     const res = installService({ ...opts, ...(sessionMode ? { sessionMode } : {}), readFile: () => transcript({ create: 0, stop: 0, run: 0, verify: 0 }) });
     assert.equal(res.ok, true, res.lines.join('\n'));
     assert.equal(res.sessionFallback, undefined, 'nothing fell back: the session task was asked for');
-    assert.match(readFileSync(taskXmlPath(), 'utf16le'), /<LogonType>InteractiveToken<\/LogonType>/);
+    assert.match(readFileSync(taskXmlPath(STAGING), 'utf16le'), /<LogonType>InteractiveToken<\/LogonType>/);
     assert.doesNotMatch(readFileSync(elevatedScriptPath(), 'utf8'), /TIMON-STEP logon=/);
     const text = res.lines.join('\n');
     assert.match(text, /for the session only on this account before \(recorded \d{4}-.*registering the session task directly.*timon service session-mode always/);
@@ -964,7 +968,7 @@ test('windows: a session fallback is remembered, and only an explicit "always" t
   assert.equal(applySessionMode(opts, 'always').ok, true);
   assert.equal(existsSync(marker), false);
   const retried = installService({ ...opts, readFile: () => transcript({ create: 0, logon: 0, stop: 0, run: 0, verify: 0 }) });
-  assert.match(readFileSync(taskXmlPath(), 'utf16le'), /<LogonType>S4U<\/LogonType>/);
+  assert.match(readFileSync(taskXmlPath(STAGING), 'utf16le'), /<LogonType>S4U<\/LogonType>/);
   assert.doesNotMatch(retried.lines.join('\n'), /registering the session task directly/);
 
   // "session" is no request to try S4U: the refusal stays known.
@@ -1663,7 +1667,7 @@ test('a failed upgrade puts the previous definition back and restarts it', () =>
   const legacy = '<Task><Command>wscript.exe</Command></Task>';
   const winRestored = restoreServiceDefinition({ ...win, readFile: () => transcript({ create: 0, stop: 0, run: 0 }) }, legacy);
   assert.equal(winRestored.ok, true, winRestored.lines.join('\n'));
-  assert.equal(readFileSync(taskXmlPath(), 'utf16le').replace(/^\ufeff/, ''), legacy);
+  assert.equal(readFileSync(taskXmlPath(STAGING), 'utf16le').replace(/^\ufeff/, ''), legacy);
   const batch = readFileSync(elevatedScriptPath(), 'utf8');
   assert.ok(batch.indexOf('/Create') < batch.indexOf('taskkill.exe') && batch.indexOf('taskkill.exe') < batch.indexOf('/Run'));
   // Back on revision 1: the desktop must try the migration again next launch,
@@ -1693,7 +1697,7 @@ function previousTask(logon: string, command: string): string {
 test('#116: a rollback never puts back a task that opens a console in the session', () => {
   const win = { ...fixture('win32', () => ({ code: 0, stdout: '', stderr: '' })), nodePath: PACKAGED_NODE };
   const ok = () => transcript({ create: 0, stop: 0, run: 0 });
-  const registered = () => readFileSync(taskXmlPath(), 'utf16le').replace(/^\ufeff/, '');
+  const registered = () => readFileSync(taskXmlPath(STAGING), 'utf16le').replace(/^\ufeff/, '');
 
   const res = restoreServiceDefinition({ ...win, readFile: ok }, previousTask('InteractiveToken', 'cmd.exe'));
   assert.equal(res.ok, true, res.lines.join('\n'));
@@ -1715,7 +1719,7 @@ test('#116: a rollback never puts back a task that opens a console in the sessio
 
 test('#116: a rollback judges the console with the shared rule: a source checkout keeps its hidden PowerShell', () => {
   const ok = () => transcript({ create: 0, stop: 0, run: 0 });
-  const registered = () => readFileSync(taskXmlPath(), 'utf16le').replace(/^\ufeff/, '');
+  const registered = () => readFileSync(taskXmlPath(STAGING), 'utf16le').replace(/^\ufeff/, '');
 
   // A source checkout has no Timon.exe: its session task is a hidden
   // PowerShell by design, and replacing it would register the same one.
@@ -1741,7 +1745,7 @@ test('#116: a restored S4U task is read back, falls back to the session task, an
   const win = { ...fixture('win32', () => ({ code: 0, stdout: '', stderr: '' })), nodePath: PACKAGED_NODE };
   const files = windowsServiceFiles(win.timonHome, join);
   const s4u = previousTask('S4U', 'cmd.exe');
-  const registered = () => readFileSync(taskXmlPath(), 'utf16le').replace(/^\ufeff/, '');
+  const registered = () => readFileSync(taskXmlPath(STAGING), 'utf16le').replace(/^\ufeff/, '');
 
   const kept = restoreServiceDefinition({ ...win, readFile: () => transcript({ create: 0, logon: 0, stop: 0, run: 0 }) }, s4u);
   assert.equal(kept.ok, true, kept.lines.join('\n'));
@@ -1749,7 +1753,7 @@ test('#116: a restored S4U task is read back, falls back to the session task, an
   assert.equal(registered(), s4u);
   const batch = readFileSync(elevatedScriptPath(), 'utf8');
   assert.ok(batch.indexOf('TIMON-STEP create=') < batch.indexOf('TIMON-STEP logon=') && batch.indexOf('TIMON-STEP logon=') < batch.indexOf('/Run'), batch);
-  assert.match(readFileSync(sessionTaskXmlPath(), 'utf16le'), /<Command>C:\\Program Files\\Timon\\Timon\.exe<\/Command>/);
+  assert.match(readFileSync(sessionTaskXmlPath(STAGING), 'utf16le'), /<Command>C:\\Program Files\\Timon\\Timon\.exe<\/Command>/);
 
   const downgraded = restoreServiceDefinition({ ...win, readFile: () => transcript({ create: 0, logon: TASK_SESSION_FALLBACK, stop: 0, run: 0 }) }, s4u);
   assert.equal(downgraded.ok, true);
