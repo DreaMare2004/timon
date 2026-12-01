@@ -262,6 +262,11 @@ export async function afterPack(context) {
   // Built by `npm run dist` before electron-builder runs: the shell's own table.
   const { sherpaPackageName } = await import('../dist/speech-paths.js');
   assertPackagedSpeechEngine(resources, sherpaPackageName(platform, Arch[context.arch]));
+  // What the shell compares at launch (`src/runtime-integrity.ts`): an update
+  // that left another version's Chromium files is said, not rendered broken.
+  const { writeRuntimeManifest } = await import('../dist/runtime-integrity.js');
+  const runtime = writeRuntimeManifest(resources, context.packager.info.framework.version, platform === 'darwin' ? null : app);
+  console.log(`[release] Electron ${runtime.electron} runtime files: ${Object.keys(runtime.files).join(', ') || 'none (macOS)'}`);
   // Run before OS signing. Linux has no embedded ASAR validation; the signed
   // daemon inventory works there too, with the documented local-patch limit.
   const binary = platform === 'darwin' ? app : join(app, platform === 'win32' ? `${name}.exe` : context.packager.executableName);

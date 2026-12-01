@@ -232,6 +232,14 @@
       "saveFailed": "No se pudo guardar la anotación.",
       "pinTitle": "Anotación {count}: haz clic para editar",
       "full": "La cola está llena: envíala antes de añadir más."
+    },
+    "install": {
+      "incomplete": {
+        "message": "La instalación de Timon está incompleta",
+        "detail": "Faltan algunos archivos de Timon o pertenecen a otra versión, normalmente tras una actualización que no terminó. Timon se abriría con páginas dañadas. Descarga Timon y vuelve a ejecutar su instalador: tus datos se conservan.",
+        "download": "Descargar Timon",
+        "quit": "Salir"
+      }
     }
   }
 }

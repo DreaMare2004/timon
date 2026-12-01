@@ -5,7 +5,9 @@ import { nestMissionRows, type NestableRow } from './missions-page-groups';
 
 const row = (fullId: string, parentId: string | null = null): NestableRow => ({ fullId, parentId });
 const shape = (rows: readonly NestableRow[], context: readonly NestableRow[] = []) =>
-  nestMissionRows(rows, context).map((n) => `${n.child ? '  ' : ''}${n.row.fullId}${n.context ? ' (context)' : ''}`);
+  nestMissionRows(rows, context).map(
+    (n) => `${n.child ? '  ' : ''}${n.row.fullId}${n.context ? ' (context)' : ''}${n.archived ? ' (archived)' : ''}`,
+  );
 
 test('each row lands one level under its highest ancestor, the group where its first row stands', () => {
   // Sorted as the table sorts them: most recent first.
@@ -29,4 +31,16 @@ test('a row the filters left out still heads its children, and is never drawn al
 
 test('a cycle in the parent chain leaves its rows flat', () => {
   assert.deepEqual(shape([row('a', 'b'), row('b', 'a')]), ['a', 'b']);
+});
+
+test('an archived head from the ancestors keeps its children and is marked archived', () => {
+  // The daemon reads ancestors past the archive filter and says which ones the person archived.
+  const rows = [row('review', 'code'), row('chat'), row('code', 'orch')];
+  const ancestors = [{ ...row('orch'), archived: true }];
+  assert.deepEqual(shape(rows, ancestors), ['orch (context) (archived)', '  review', '  code', 'chat']);
+});
+
+test('a restored head reads as any other head', () => {
+  const rows = [row('code', 'orch')];
+  assert.deepEqual(shape(rows, [{ ...row('orch'), archived: false }]), ['orch (context)', '  code']);
 });

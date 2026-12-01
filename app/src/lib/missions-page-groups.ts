@@ -10,11 +10,15 @@ import { missionRoots } from './mission-rail-groups';
  * the page's rows the filters left out, and the ancestors the daemon returned
  * beside the page (`?ancestors=1`). They let a chain climb and head a group,
  * marked `context`, but never form a row without a child under them.
+ *
+ * The page hides the missions the person archived, so an archived row is only
+ * ever a head the ancestors brought: marked `archived`, it stays dimmed at the
+ * top of its group with its badge and its restore, as in the widget.
  */
 
-export type NestableRow = { fullId: string; parentId: string | null };
+export type NestableRow = { fullId: string; parentId: string | null; archived?: boolean };
 
-export type NestedRow<R> = { row: R; child: boolean; context: boolean };
+export type NestedRow<R> = { row: R; child: boolean; context: boolean; archived: boolean };
 
 export function nestMissionRows<R extends NestableRow>(rows: readonly R[], context: readonly R[]): NestedRow<R>[] {
   const byId = new Map<string, R>();
@@ -36,8 +40,9 @@ export function nestMissionRows<R extends NestableRow>(rows: readonly R[], conte
 
   const out: NestedRow<R>[] = [];
   for (const root of order) {
-    out.push({ row: byId.get(root)!, child: false, context: !drawn.has(root) });
-    for (const row of childrenOf.get(root)!) out.push({ row, child: true, context: false });
+    const head = byId.get(root)!;
+    out.push({ row: head, child: false, context: !drawn.has(root), archived: head.archived === true });
+    for (const row of childrenOf.get(root)!) out.push({ row, child: true, context: false, archived: row.archived === true });
   }
   return out;
 }
