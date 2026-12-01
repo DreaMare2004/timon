@@ -109,14 +109,18 @@ export const ANTIGRAVITY_PROFILE = {
   id: 'antigravity',
   dialect: 'antigravity',
   label: 'Antigravity (Google)',
-  vendor: 'Google',
+  // The provider list and the model pickers name a provider by its vendor. Plain `Google` read like a
+  // provider for every Google model, and could not be told from the ACP registry's own Antigravity agent:
+  // the product's name, with its maker, says which one this is.
+  vendor: 'Antigravity (Google)',
   brand: 'gemini',
   requiredBinary: manifestBackend('antigravity').binary?.names[0],
-  // Off by default: Google's Antigravity terms (§6) forbid reaching the service through third-party
-  // software, and accounts used through an orchestrator have been suspended
-  // (google-antigravity/antigravity-cli#1493). A person may switch it on from its provider page, at their
-  // own risk; the overlay's choice wins over this default (`activeProfiles`).
-  disabled: true,
+  // On by default, like the other agents. Section 6 of Google's Antigravity terms permits running the
+  // unmodified `agy` through its supported interfaces: wrapped by a third-party UI over ACP, called as a
+  // tool or subagent from another harness, in headless mode. It forbids using its OAuth tokens outside
+  // `agy`, modifying it or using it as a raw model proxy, and sharing one person's plan between several
+  // users: Timon never reads the token and drives `agy acp` as an agent. A person may still switch it
+  // off from its provider page; the overlay's choice wins (`activeProfiles`).
   subscription: {
     note: 'Calls go through the personal Google account `agy` is signed in to '
       + `(\`${antigravitySignInCommand(process.platform)}\` on the host; Free, Google AI Pro or Ultra plan). `

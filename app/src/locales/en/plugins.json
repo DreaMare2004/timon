@@ -752,6 +752,14 @@
       "set": "Set",
       "replace": "Replace",
       "field": "Token"
+    },
+    "antigravityQuota": {
+      "title": "Quota gauge",
+      "experimental": "Experimental",
+      "on": "Read through an internal interface of agy that Google does not document.",
+      "off": "Off: Timon starts no agy to read the quota.",
+      "turnedOn": "Quota gauge turned on.",
+      "turnedOff": "Quota gauge turned off."
     }
   },
   "providerList": {

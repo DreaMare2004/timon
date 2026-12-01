@@ -50,8 +50,6 @@ assert.deepEqual(config().pluginPolicy.exec.allow, [], 'the witness runs under t
   const mounted = await mountOfficialProviders();
   assert.ok(mounted.includes('provider-acp') && mounted.includes('provider-qwen'));
 }
-// Antigravity ships off (Google's terms): these tests switch it on, as a person does from its provider page.
-(await import('../backends/overlays.js')).saveBackendOverlay('antigravity', { disabled: false });
 
 const AGENTS = [
   { backend: 'opencode', args: ['acp'] },

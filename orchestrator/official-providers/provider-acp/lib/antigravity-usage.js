@@ -65,8 +65,11 @@ const PORT_CHECK_MS = 500;
 const LEFTOVER_WAIT_MS = 2_000;
 const LEFTOVER_POLL_MS = 50;
 
-/** A weekly quota moves turn by turn; each reading is an `agy` process. */
-const CACHE_TTL_MS = 5 * 60_000;
+/**
+ * A weekly quota moves slowly, and each reading is an `agy` process and a session: one every 15 minutes
+ * at most keeps the probe's footprint close to a person's use. A person's ↻ still reads at once.
+ */
+const CACHE_TTL_MS = 15 * 60_000;
 /** A failure is asked again sooner, but never at the gauge's polling rate. */
 const ERROR_TTL_MS = 60_000;
 /** Not signed in changes only when the person signs in, and then presses ↻: no need to ask every minute. */

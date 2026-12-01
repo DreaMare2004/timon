@@ -58,13 +58,23 @@ export function withOpencodeStateFolders(definition, scratch) {
   }
 }
 
+/**
+ * The `quotaGauge` setting, read at each reading so that the switch on the provider page acts at once.
+ * Anything but an explicit `false` keeps the gauge on, its declared default.
+ *
+ * @param {import('@timon-ai/sdk/provider').ProviderPluginContext} ctx
+ */
+export function quotaGaugeOn(ctx) {
+  return ctx.settings.get('quotaGauge') !== false
+}
+
 /** @param {import('@timon-ai/sdk/provider').ProviderPluginContext} ctx */
 export function apply(ctx) {
   const { acp } = ctx.provider.runtime
   for (const agent of ACP_AGENTS) {
     const definition = acp.defineProvider(ctx.provider, agent)
     // Only Antigravity reports a quota; the row has no field for it (`agents.js`).
-    if (agent.id === 'antigravity') ctx.provider.registerProvider({ ...definition, usage: antigravityUsage(ctx.provider) })
+    if (agent.id === 'antigravity') ctx.provider.registerProvider({ ...definition, usage: antigravityUsage(ctx.provider, () => quotaGaugeOn(ctx)) })
     else if (agent.id === 'opencode') ctx.provider.registerProvider(withOpencodeStateFolders(definition, ctx.provider.scratch))
     else ctx.provider.registerProvider(definition)
   }
