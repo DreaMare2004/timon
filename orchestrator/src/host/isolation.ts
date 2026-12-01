@@ -74,11 +74,6 @@ export function sandboxSupported(kind: LauncherKind): boolean {
   return kind === 'service';
 }
 
-/** Why a scope cannot carry the masking, in one line, for logs and docs. */
-export const SCOPE_SANDBOX_REASON =
-  'a systemd --scope executes the payload itself and rejects Exec* sandboxing directives '
-  + '(“Unknown assignment”), which would break the launch of every mission';
-
 /**
  * The credential folders PROVIDERS declared (C2, `backends/provider-declarations.ts`),
  * by backend: the registry installs the source, this module asks. They join the
