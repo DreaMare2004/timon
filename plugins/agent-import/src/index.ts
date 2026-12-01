@@ -29,8 +29,12 @@ export * from './manifest.js';
 export { createEngine, readManifestFromZip, MANIFEST_MAX_BYTES, type Engine } from './engine.js';
 export { MEMORY_RULES_PER_AGENT, ROUTINE_PROMPT_MAX, planImport, suggestCwd, type EngineContext, type ImportPlan, type AgentPlan } from './plan.js';
 export { applyPlan } from './apply.js';
-export { buildExport, keyOf, ExportError, EXPORT_SOURCE_APP, EXPORT_MAX_AGENTS, type ExportRequest, type ExportResult } from './export.js';
+export {
+  buildExport, buildPackExport, keyOf, previewPackExport, ExportError, EXPORT_SOURCE_APP, EXPORT_MAX_AGENTS, PACK_INCLUDE_DEFAULTS,
+  type ExportRequest, type ExportResult,
+} from './export.js';
 export { createRecords, type Records, type ImportRecord } from './records.js';
+export { packSourceApp } from './pack.js';
 export { stripAllowedTools } from './skill-text.js';
 export { detectHermes, hermesRootCandidate, HERMES_PROFILE_RE, type HermesInstallation, type HermesProfile, type HermesPlatform } from './hermes/detect.js';
 export { parseEnvNames, readEnvNames, ENV_FILE_MAX_BYTES, ENV_NAMES_MAX, type EnvNames } from './hermes/env-names.js';
@@ -40,7 +44,7 @@ export {
 } from './hermes/manifest.js';
 export { readHermesManifest, readHermesProfile } from './hermes/source.js';
 export { readDirSource } from './readers/dir.js';
-export { redactArgs, sanitizeUrl } from './redact.js';
+export { redactArgs, sanitizeUrl, scrubText } from './redact.js';
 
 export function apply(ctx: PluginContext): void {
   registerAppliedEvent(ctx);

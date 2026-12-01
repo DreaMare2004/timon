@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { openChat } from '@/lib/chat-navigation';
 import { chatHref } from '@/lib/chat-island-params';
 import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
 import { SlotRegion } from '@/lib/plugin-host/render';
+import { TeamPackPicker } from '@/components/team-pack-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as d3 from 'd3';
@@ -248,6 +249,15 @@ export function AgentsClient() {
   /** Current workspace read by the D3 closure (a ref, not React state, so
    *  it stays accessible from the big effect with `[]` deps). */
   const workspaceRef = useRef<string>('all');
+  /** `?project=` not framed yet ("Show the team" of a team pack): the next
+   *  fit frames that project's agents instead, once they are drawn. */
+  const projectParam = useSearchParams().get('project');
+  const projectFocusRef = useRef<string | null>(null);
+  const focusProjectRef = useRef<(() => boolean) | null>(null);
+  useEffect(() => {
+    projectFocusRef.current = projectParam?.toLowerCase() || null;
+    focusProjectRef.current?.();
+  }, [projectParam]);
 
   // Stats panel removed from the navbar — we keep the computation (feeds
   // other potential derivatives and the missions polling) but the value is
@@ -837,14 +847,16 @@ export function AgentsClient() {
       render();
       repaintActive();
       paintStatesRef.current();
-      // After an edit made on this page the camera stays where the user is.
-      if (!refit) return;
+      // After an edit made on this page the camera stays where the user is,
+      // unless a project asked for by the URL is still waiting for its agents.
+      if (!refit && !projectFocusRef.current) return;
       // Reframes the view AFTER the forces have settled (otherwise we'd
       // frame the tight seed, then the constellation would spread and
       // overflow). Deferred + deduplicated via fitTimer. In "all" → global
       // fit; otherwise we (re)focus the current workspace's zone.
       if (fitTimer != null) window.clearTimeout(fitTimer);
       fitTimer = window.setTimeout(() => {
+        if (focusProject() || !refit) return;
         if (workspaceRef.current === 'all') fitToView(true);
         else focusWorkspace();
       }, 750);
@@ -1368,6 +1380,17 @@ export function AgentsClient() {
         .style('opacity', linkOp);
     }
 
+    /** Frames the agents of the project the URL names, once: `false` while none is drawn. */
+    function focusProject(): boolean {
+      const slug = projectFocusRef.current;
+      if (!slug) return false;
+      const zone = viewNodes.filter((n) => n.project?.toLowerCase() === slug);
+      if (!zone.length) return false;
+      projectFocusRef.current = null;
+      fitNodes(zone, true, 1.1);
+      return true;
+    }
+
     // Workspace toggle: reframes the camera on the zone + dims the rest,
     // WITHOUT re-layouting (positions are stable). 'all' = global fit,
     // everything at full opacity. A named workspace with no node →
@@ -1476,6 +1499,7 @@ export function AgentsClient() {
     // constellation.
     redrawRef.current = focusWorkspace;
     fitRef.current = () => fitToView(true);
+    focusProjectRef.current = focusProject;
 
     // ─── load live agents and seed nodes ───
     // Rebuilds the master from the daemon: at mount, and after every edit made
@@ -1667,6 +1691,7 @@ export function AgentsClient() {
       if (frame) cancelAnimationFrame(frame);
       if (settleTimer != null) window.clearTimeout(settleTimer);
       redrawRef.current = null;
+      focusProjectRef.current = null;
     };
   }, []);
 
@@ -1869,6 +1894,7 @@ export function AgentsClient() {
         </Button>
         {/* Controls of plugins (agent import, export): nothing painted when empty. */}
         <SlotRegion name="agents.toolbar" className="flex shrink-0 items-center gap-2" />
+        <TeamPackPicker />
         <Button
           size="sm"
           variant={orgOpen ? 'default' : 'ghost'}

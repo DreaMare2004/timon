@@ -69,3 +69,14 @@ export function unsignedPluginsAllowed(
   if (!licenseCurrentlyValid(state) || fixedComposition(state)) return false;
   return setting ?? keys.length === 0;
 }
+
+/**
+ * An unsigned pure team pack loads without developer mode (decision of the
+ * maintainer, 29/11/2026): it is data only, and every text it holds is shown
+ * before anything is written. Only a fixed composition refuses it, as the
+ * loader does for every external package. What the install preview and
+ * `timon plugin add` ask; the loader applies the same rule on its own.
+ */
+export function unsignedTeamPackLoads(state: LicenseState = mutationLicenseState()): boolean {
+  return !fixedComposition(state);
+}

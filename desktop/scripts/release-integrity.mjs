@@ -13,6 +13,7 @@ export const protectedRoots = ['dist', 'bin', 'scripts', 'presets', 'package.jso
 // edited in an installed package; a release prepared before it stays valid.
 // `native/` holds the Linux mission launcher (timon-fence): signed, so a
 // replaced launcher fails the boot check instead of unfencing the missions.
+// On Windows it holds the job launcher (timon-job-run.exe), signed the same way.
 export const optionalRoots = ['builtin-plugins', 'builtin-plugins.json', 'build-info.json', 'native'];
 // Files the daemon only runs when executable, so their mode is part of what a
 // release guarantees, not only their bytes: a launcher stripped of its execute

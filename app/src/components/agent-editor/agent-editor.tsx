@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { TriangleAlert, X } from 'lucide-react';
+import { Package, TriangleAlert, X } from 'lucide-react';
 import { ProjectBadge } from '@/components/project-badge';
 import { resolveRole } from '@/lib/roles';
 import { agentToOpen } from '@/lib/main-agent';
@@ -30,12 +30,15 @@ import { agentPermissionMode, PermissionModeField } from './permission-mode-fiel
 import { AgentApprovals } from '@/components/agent-editor/agent-approvals';
 import { BackendLimitsBadge } from '@/components/backend-limits-badge';
 import { t } from '@/lib/i18n';
-import { ComputerJournal, ComputerUseSetup } from './computer-use-setup';
+import { ComputerJournal } from './computer-use-setup';
+import { ComputerUseTarget } from './computer-use-target';
 import { ComputerUseApps } from './computer-use-apps';
 import { ComputerUseAllApps } from './computer-use-all-apps';
 import { ComputerUseMode } from './computer-use-mode';
 import { excludedAppsToSave, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp } from '@/lib/computer-use';
 import { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
+import { formatDate } from '@/lib/intl';
+import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
 import { renameFollowUps } from '@/lib/agent-rename';
 import { agentSaveWarnings } from '@/lib/agent-save-warnings';
 import { TRIGGERS_ROUTE } from '@/plugins-client/triggers/model';
@@ -109,6 +112,8 @@ type AgentSummary = {
   /** The applications the agent may click and type in (absent or empty = none). */
   computer_use_apps?: (string | { app: string; mode: 'foreground' | 'background' })[];
   computer_use_mode?: 'foreground' | 'background';
+  /** Device id of the computer it controls; absent: the one the daemon runs on. */
+  computer_use_machine?: string | null;
   /** Every application but the excluded ones (absent = off); only a person turns it on. */
   computer_use_all_apps?: boolean;
   /** Never driven while all applications are allowed; the daemon serves the defaults until a person edits them. */
@@ -213,6 +218,8 @@ type Draft = {
   computerUse: boolean;
   computerUseApps: AllowedApp[];
   computerUseMode: 'foreground' | 'background';
+  /** '' = this computer. */
+  computerUseMachine: string;
   computerUseAllApps: boolean;
   computerUseExcludedApps: string[];
 };
@@ -335,6 +342,7 @@ function toDraft(a: AgentSummary): Draft {
     computerUse: a.computer_use ?? false,
     computerUseApps: normalizeAllowedApps(a.computer_use_apps, a.computer_use_mode === 'background' ? 'background' : 'foreground'),
     computerUseMode: a.computer_use_mode === 'background' ? 'background' : 'foreground',
+    computerUseMachine: a.computer_use_machine ?? '',
     computerUseAllApps: a.computer_use_all_apps === true,
     computerUseExcludedApps: normalizeExcludedApps(a.computer_use_excluded_apps),
   };
@@ -911,6 +919,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           // Always sent too: an empty list must say so, or the stored one is kept.
           computer_use_apps: draft.computerUseApps,
           computer_use_mode: draft.computerUseMode,
+          // Always sent: back to this computer must say null, or the stored target is kept.
+          computer_use_machine: draft.computerUseMachine || null,
           computer_use_all_apps: draft.computerUseAllApps,
           // null while the list is the default one: the agent keeps following the product's defaults.
           computer_use_excluded_apps: excludedAppsToSave(draft.computerUseExcludedApps),
@@ -996,6 +1006,11 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     }
   }
 
+  // The team pack the saved agent came from, if any: said under its name.
+  const savedName = selected && selected !== BLANK_AGENT ? selected.name : null;
+  const packInstallations = usePackInstallations(savedName !== null);
+  const fromPack = savedName ? provenanceByAgent(packInstallations ?? []).get(savedName) ?? null : null;
+
   if (!draft || !selected) {
     return (
       <div className="grid h-full place-items-center text-[12.5px] text-muted-foreground">
@@ -1039,7 +1054,26 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           >
             <AgentAvatar identity={draftIdentity} size="lg" roleBadge={false} />
           </button>
-          <h1 className="m-0 min-w-0 truncate text-[18px] font-semibold">{draft.name || 'New agent'}</h1>
+          <div className="min-w-0">
+            <h1 className="m-0 truncate text-[18px] font-semibold">{draft.name || 'New agent'}</h1>
+            {fromPack && (
+              <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                <Link
+                  href={`/plugins?t=team&q=${encodeURIComponent(fromPack.id)}`}
+                  className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/15"
+                >
+                  <Package className="size-3" aria-hidden />
+                  {packOrigin(fromPack)}
+                </Link>
+                <span>
+                  {t('pluginsPage.team.fromDetail', {
+                    name: fromPack.author ?? t('pluginsPage.authorUnknown'),
+                    date: formatDate(fromPack.installedAt, { month: 'short', day: 'numeric' }),
+                  })}
+                </span>
+              </p>
+            )}
+          </div>
           <div className="ml-auto flex items-center gap-2">
             {onClose && (
               <button
@@ -1475,7 +1509,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                     </ul>
                   </div>
                 </label>
-                {draft.computerUse && <ComputerUseSetup />}
+                {draft.computerUse && <ComputerUseTarget machine={draft.computerUseMachine} onChange={(next) => updateDraft('computerUseMachine', next)} />}
                 {draft.computerUse && draft.name && <ComputerJournal agent={draft.name} />}
                 {draft.computerUse && <ComputerUseMode value={draft.computerUseMode} onChange={(next) => updateDraft('computerUseMode', next)} />}
                 {draft.computerUse && (

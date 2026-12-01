@@ -95,7 +95,7 @@ test('a later launch keeps its diagnostic, in its own palette', () => {
 
 test('after the app\'s own Windows update, the card goes on with the steps its progress window showed', async () => {
   const { UPDATE_STEPS, updateStepLabels } = await import('./update-steps.js');
-  const html = waitingPage('en', 'dark', 'service', false, false, true);
+  const html = waitingPage('en', 'dark', 'service', false, false, false, true);
   const labels = updateStepLabels('en');
   // Every step of the installer done, in the window's order, then the page's own two.
   const installed = UPDATE_STEPS.slice(0, UPDATE_STEPS.indexOf('service'));
@@ -109,7 +109,15 @@ test('after the app\'s own Windows update, the card goes on with the steps its p
   assert.match(html, /<p class="card-title">Finishing the update…<\/p>/);
   assert.doesNotMatch(html, /The first launch can take a moment/);
   // The same words as the watcher's window, in the person's language.
-  assert.match(waitingPage('fr', 'dark', 'interface', false, false, true), /Décompression des fichiers[\s\S]*Démarrage de l’interface…/);
+  assert.match(waitingPage('fr', 'dark', 'interface', false, false, false, true), /Décompression des fichiers[\s\S]*Démarrage de l’interface…/);
   // Without an update, nothing changes.
   assert.doesNotMatch(waitingPage('en', 'dark', 'service'), /Moving the files into place|Finishing the update/);
+});
+
+test('a window without a system title bar keeps a strip to move it by, and only then', () => {
+  const frameless = waitingPage('en', 'dark', 'service', false, false, true);
+  assert.match(frameless, /<div class="drag" aria-hidden="true"><\/div>/);
+  assert.match(frameless, /\.drag\{[^}]*-webkit-app-region:drag/);
+  assert.doesNotMatch(waitingPage('en', 'dark', 'service'), /class="drag"/);
+  assert.ok(decodeURIComponent(waitingUrl('en', 'dark', 'failed', false, false, true)).includes('class="drag"'), 'the failure page too');
 });

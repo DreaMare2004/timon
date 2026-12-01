@@ -17,6 +17,10 @@ The client imports React from the platform and returns the disposer from `ctx.sl
 
 ## Install and inspect
 
+:::note Work outside `~/.timon`
+Keep your plugin's source in a folder of your own, such as `~/Documents/my-plugin`, never inside the Timon home (`~/.timon`: an agent's folder, a subfolder of `plugins/`). Timon refuses to install from there: the Plugins page answers that the folder is part of Timon's own files. The one exception is the drop folder, `~/.timon/plugins`: a plugin folder placed directly in it is accepted. An agent that creates a plugin should work outside `~/.timon` too.
+:::
+
 :::warning Timon 0.1.7 and earlier
 In Timon 0.1.7 and earlier, a Free installation installs an unsigned plugin but does not load it, whatever the value of `developer.unsignedPlugins`. Loading it on Free needs a later version; until you have one, an unsigned plugin loads only on an installation where a licence key is activated.
 :::

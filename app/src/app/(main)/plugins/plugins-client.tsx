@@ -32,6 +32,7 @@ import { awaitingLocalApproval } from '@/lib/plugin-host/remote-plugins';
 import { activeMachineId } from '@/lib/machines/machine-storage';
 import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
 import { cn } from '@/lib/utils';
+import { openTeamAssistantOnFirstEnable } from '@/lib/team-packs';
 
 const PROVENANCE_VALUES = ['all', ...GALLERY_PROVENANCES] as const;
 type ProvenanceTab = (typeof PROVENANCE_VALUES)[number];
@@ -135,6 +136,8 @@ export function PluginsClient(): React.ReactElement {
   );
 
   const toggle = async (id: string, enabled: boolean): Promise<void> => {
+    // Read before the first await: the list is replaced while the toggle runs.
+    const team = enabled ? plugins?.find((p) => p.id === id && p.kind.includes('team')) : undefined;
     setFailure(null);
     setBusy(id);
     try {
@@ -190,6 +193,7 @@ export function PluginsClient(): React.ReactElement {
           description: t('pluginsPage.toggleSyncFailed'),
         });
       }
+      if (team) void openTeamAssistantOnFirstEnable(id, team.label ?? id);
     } finally {
       setBusy(null);
     }
