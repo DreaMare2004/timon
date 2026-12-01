@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-47 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+48 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 Obtain the example tree with your developer distribution. There is no public repository link. Use a licensed test instance and follow [Testing](testing.md) before installing third-party code.
 
@@ -418,6 +418,79 @@ export const name = 'example-bundle'
 export const inject = []
 
 export function apply() {}
+```
+
+## A team pack without code {#team}
+
+Source: `examples/plugin-team`. Manifest ID: `example-team`. Minimum API: **21**.
+
+API 21. A pure team pack: the package holds no JavaScript and no permission, only team.json, a timon-agent-import v1 document of three agents (an editor, a writer and a proofreader) in one team. The manifest names that file in timon.team.manifest. Each agent brings its identity, its instructions and a proposed role; the editor also brings a text-only skill, an MCP server reached over HTTP that names its secret without its value, and a weekly routine. The document also names the project roles each agent holds and ships one pipeline of the three agents, and the identity of the editor writes `{{team.name}}` and `{{project.name}}`, replaced once at install. Turning the pack on opens the team assistant, which asks where the team goes; the MCP server and the routine are created switched off, the roles are set only on a project the team creates, and the pipeline runs only when somebody runs it. Replace the example address of the MCP server before you share a pack of your own.
+
+Permissions: none. Read the [related guide](team.md).
+
+`timon plugin add ./examples/plugin-team` installs this package on the target instance.
+
+From `examples/plugin-team/package.json`, line 1:
+
+```json
+{
+  "name": "@timon-ai/plugin-team",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "files": ["team.json", "README.md", "SIGNATURE"],
+  "timon": {
+    "id": "example-team",
+    "apiVersion": 21,
+    "kind": "team",
+    "label": "Writing team",
+    "description": "An editor, a writer and a proofreader who turn a brief into a finished article.",
+    "author": "Timon",
+    "permissions": [],
+    "team": { "manifest": "team.json" },
+    "settings": [],
+    "license": { "required": false }
+  }
+}
+```
+
+From `examples/plugin-team/team.json`, line 19 (excerpt):
+
+```json
+      "mcpServers": [
+        {
+          "name": "style-reference",
+          "transport": "http",
+          "url": "https://mcp.example.com/style-reference",
+          "secretNames": ["STYLE_REFERENCE_TOKEN"]
+        }
+      ],
+      "routines": [
+        {
+          "name": "Weekly planning",
+          "instruction": "List the briefs waiting for an outline and the drafts waiting for review, and propose the week's order.",
+          "schedule": { "kind": "weekly", "days": ["mon"], "time": "09:00" },
+          "enabledInSource": true
+        }
+      ],
+```
+
+From `examples/plugin-team/team.json`, line 64 (excerpt):
+
+```json
+  "roles": { "research": "editor", "code": "writer", "review": "proofreader" },
+  "pipelines": [
+    {
+      "name": "Brief to article",
+      "description": "The editor outlines the brief, the writer drafts it, the proofreader corrects the draft.",
+      "steps": [
+        { "id": "outline", "agent": "editor", "type": "research", "prompt": "Write the outline of this brief: {{input.brief}}" },
+        { "id": "draft", "agent": "writer", "type": "code", "prompt": "Write the draft from the outline of this brief: {{input.brief}}", "deps_on": ["outline"] },
+        { "id": "proofread", "agent": "proofreader", "type": "review", "prompt": "Proofread the draft of this brief: {{input.brief}}", "deps_on": ["draft"] }
+      ]
+    }
+  ]
+}
 ```
 
 ## A provider pack without code {#provider-pack}

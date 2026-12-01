@@ -32,6 +32,7 @@
     "already_dismissed": "Nie znaleziono lub już odrzucono.",
     "mcp_not_found": "Nie znaleziono serwera MCP.",
     "plugin_unknown": "Nieznana wtyczka.",
+    "team_document_invalid": "Nie można odczytać dokumentu tego pakietu zespołu.",
     "backend_unknown": "Nieznany backend.",
     "backend_file_write_failed": "Nie udało się zapisać pliku backendu.",
     "account_unknown": "Nieznane konto.",

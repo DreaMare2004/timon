@@ -32,6 +32,7 @@
     "already_dismissed": "見つからないか、すでに閉じられています。",
     "mcp_not_found": "MCP サーバーが見つかりません。",
     "plugin_unknown": "不明なプラグインです。",
+    "team_document_invalid": "このチームパックのドキュメントを読み取れません。",
     "backend_unknown": "不明なバックエンドです。",
     "backend_file_write_failed": "バックエンドのファイルを書き込めませんでした。",
     "account_unknown": "不明なアカウントです。",

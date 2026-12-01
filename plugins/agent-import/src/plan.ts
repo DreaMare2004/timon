@@ -15,7 +15,7 @@ import { isAbsolute, join } from 'node:path';
 import type { PluginContext } from '@timon-ai/sdk';
 import {
   DEFAULT_IMPORT_ROLE, IMPORT_ELEMENTS,
-  type AgentChoice, type ImportElement, type ImportOptions, type ImportPreview, type PreviewAgent,
+  type AgentChoice, type ImportElement, type ImportOptions, type ImportPreview, type PackProvenance, type PreviewAgent,
   type PreviewAgentAction, type PreviewElement,
 } from './contract.js';
 import type { AgentImportManifest, ManifestAgent, ManifestGroup } from './manifest.js';
@@ -24,6 +24,7 @@ import { redactArgs, sanitizeUrl } from './redact.js';
 import { mapSchedule, type SourceSchedule } from './schedule-map.js';
 import { stripAllowedTools } from './skill-text.js';
 import { sourceRefAliases } from './source-ref.js';
+import { expandAgent, expandPipelines, type PackVariables } from './variables.js';
 
 /** The facades the engine uses, nothing more. */
 export type EngineContext = Pick<
@@ -76,6 +77,16 @@ export type McpPlan = { name: string; finalId: string; url: string };
 export type RoutinePlan = { name: string; instruction: string; cron: string; tz: string | null; enabled: boolean };
 export type TeamPlan = { groupKey: string; name: string; color: string | null; existingId: string | null };
 
+/**
+ * A team pack's install, stricter than an import: routines off whatever the
+ * source says, MCP servers declared but not attached (off until the user
+ * turns one on), no working folder and no backend or model from the pack
+ * (shown as a suggestion), every agent on the target's project.
+ * `project`: `null` while no target is chosen (a preview). `variables`:
+ * replaced in the agents' texts (`variables.ts`), `agent.name` added per agent.
+ */
+export type PackRules = { project: string | null; variables?: PackVariables };
+
 export type AgentPlan = {
   source: ManifestAgent;
   action: PreviewAgentAction;
@@ -109,6 +120,10 @@ export type AgentPlan = {
   selected: Record<ImportElement, boolean>;
   skills: SkillPlan[];
   mcp: McpPlan[];
+  /** `false` for a team pack: its servers are declared, not attached to the agent. */
+  attachMcp: boolean;
+  /** A team pack only: the secrets to enter, by name. */
+  secretsToProvide: string[] | null;
   memories: Array<{ text: string; kind: 'preference' | 'decision' | 'pitfall' }>;
   routines: RoutinePlan[];
   team: TeamPlan | null;
@@ -119,6 +134,8 @@ export type AgentPlan = {
 
 export type ImportPlan = {
   sourceApp: string;
+  /** A team pack's install: written on each agent's record (`apply.ts`). */
+  provenance?: PackProvenance;
   agents: AgentPlan[];
   warnings: string[];
   preview: ImportPreview;
@@ -224,13 +241,17 @@ export async function planImport(
   records: Records,
   manifest: AgentImportManifest,
   options: ImportOptions = {},
+  pack?: PackRules,
+  /** The memories box when the user did not touch it: the `importMemoriesByDefault` setting. */
+  memoryByDefault = true,
 ): Promise<ImportPlan> {
   const sourceApp = manifest.source.app;
   const origin = `plugin:${ctx.id}`;
   const superadmin = ctx.user()?.is_superadmin === true;
   // What another account imported is never built on: its records, skills and
-  // servers stay its own (a superadmin aside).
-  const caller: RecordCaller = { userId: ctx.user()?.id ?? null, superadmin };
+  // servers stay its own (a superadmin aside). A team pack is installed per
+  // account, so not even a superadmin's install reaches another account's.
+  const caller: RecordCaller = { userId: ctx.user()?.id ?? null, superadmin: superadmin && !pack };
   const holds = (permission: string): boolean => {
     try { ctx.assertPermission(permission); return true; } catch { return false; }
   };
@@ -250,7 +271,7 @@ export async function planImport(
   const servers = new Map((await ctx.mcpServers.list()).map((s) => [s.id, s]));
   const teams = await ctx.agents.teams.list();
   let catalog: BackendCatalog | null = null;
-  if (manifest.agents.some((a) => a.hints?.backend)) {
+  if (!pack && manifest.agents.some((a) => a.hints?.backend)) {
     try {
       catalog = await ctx.backends.list();
     } catch {
@@ -332,11 +353,12 @@ export async function planImport(
   const plans: AgentPlan[] = [];
   /** What only the preview shows: a proposal and what this Timon lacks. */
   const extra = new Map<AgentPlan, { cwdSuggestion: string | null; backendMissing: boolean; modelMissing: boolean; activeRoutines: number }>();
-  for (const source of manifest.agents) {
-    const choice: AgentChoice | undefined = choices.get(source.sourceRef);
+  const unknownVariables = new Set<string>();
+  for (const raw of manifest.agents) {
+    const choice: AgentChoice | undefined = choices.get(raw.sourceRef);
     const notes: string[] = [];
-    const aliases = sourceRefAliases(sourceApp, source);
-    const found = await records.find(sourceApp, source.sourceRef, caller, aliases);
+    const aliases = sourceRefAliases(sourceApp, raw);
+    const found = await records.find(sourceApp, raw.sourceRef, caller, aliases);
     const record = found?.record ?? null;
     const current = record ? byName.get(lower(record.agent)) : undefined;
     const previous = record && current && current.mine ? record : null;
@@ -344,7 +366,7 @@ export async function planImport(
     let action: PreviewAgentAction = previous ? 'update' : 'create';
     let finalName = previous ? current!.name : '';
     if (!previous) {
-      let base = clipAgentName(`${prefix}.${source.key}`, AGENT_NAME_MAX_BYTES);
+      let base = clipAgentName(`${prefix}.${raw.key}`, AGENT_NAME_MAX_BYTES);
       if (choice?.name !== undefined) {
         const chosen = choice.name.normalize('NFC');
         if (validAgentName(chosen)) base = chosen;
@@ -365,6 +387,10 @@ export async function planImport(
       notes.push(`Already imported as ${finalName}: the name stays.`);
     }
     if (action !== 'skip') taken.add(lower(finalName));
+    // Once the name is known: a pack's texts may say it.
+    const cut: string[] = [];
+    const source = pack?.variables ? expandAgent(raw, { ...pack.variables, 'agent.name': finalName }, unknownVariables, cut) : raw;
+    if (cut.length > 0) notes.push(`${finalName}: ${listOf(cut)} grew past the length a pack may carry once its variables were replaced, and is cut to it.`);
 
     if (choice?.include === false) {
       action = 'skip';
@@ -383,12 +409,13 @@ export async function planImport(
       role = DEFAULT_IMPORT_ROLE;
     }
     if (hints.main) notes.push('This was the main agent at the source: it is imported as an ordinary agent, the main agent here stays the same.');
-    const projectFromSource = choice?.project === undefined && !previous && hints.project !== undefined;
-    const project = projectFromSource ? hints.project : choice?.project;
+    const projectFromSource = !pack && choice?.project === undefined && !previous && hints.project !== undefined;
+    const project = pack ? pack.project ?? undefined : projectFromSource ? hints.project : choice?.project;
 
     // The working directory: the user's choice, else the source's if it exists here.
-    const sourceCwd = hints.cwd ?? null;
-    let cwd: string | null = choice?.cwd ?? null;
+    // A team pack has no folder of its own: its agents work in the project's.
+    const sourceCwd = pack ? null : hints.cwd ?? null;
+    let cwd: string | null = pack ? null : choice?.cwd ?? null;
     let cwdFromSource = false;
     let cwdSuggestion: string | null = null;
     if (choice?.cwd === undefined && sourceCwd !== null) {
@@ -429,11 +456,13 @@ export async function planImport(
           }
         }
       }
+    } else if (pack && (hints.backend !== undefined || hints.model !== undefined)) {
+      notes.push(`The pack suggests ${[hints.backend, hints.model].filter(Boolean).join(' / ')}: not applied, the agent uses Timon's default until you choose.`);
     } else if (hints.backend === undefined && hints.model) {
       notes.push(`The model at the source (${hints.model}) is not carried over: the agent uses Timon's default.`);
     }
 
-    const wants = (element: ImportElement): boolean => choice?.elements?.[element] ?? true;
+    const wants = (element: ImportElement): boolean => choice?.elements?.[element] ?? (element === 'memory' ? memoryByDefault : true);
 
     // Skills: text only in v1, and never with pre-authorised tools.
     const skillPlans: SkillPlan[] = [];
@@ -497,7 +526,14 @@ export async function planImport(
       }
       mcpPlans.push({ name: server.name, finalId: id, url: url.href });
     }
-    if (secretNames.size > 0) notes.push(`Secrets to enter again in the vault: ${listOf([...secretNames])}.`);
+    if (pack && mcpPlans.length > 0) {
+      notes.push(`MCP servers of a team pack are created switched off: turn ${listOf(mcpPlans.map((m) => m.name))} on for the agent once you trust it.`);
+    }
+    if (secretNames.size > 0) {
+      notes.push(pack
+        ? `Secrets to provide in the vault: ${listOf([...secretNames])}.`
+        : `Secrets to enter again in the vault: ${listOf([...secretNames])}.`);
+    }
 
     const memories = (source.memories ?? []).slice(0, MEMORY_RULES_PER_AGENT);
     const dropped = (source.memories?.length ?? 0) - memories.length;
@@ -505,7 +541,8 @@ export async function planImport(
 
     const routinePlans: RoutinePlan[] = [];
     let activeRoutines = 0;
-    const keepActive = choice?.keepRoutinesActive === true;
+    // A team pack's routines always start off: nobody chose them on this machine.
+    const keepActive = !pack && choice?.keepRoutinesActive === true;
     for (const routine of source.routines ?? []) {
       const mapped = mapSchedule({
         schedule: routine.schedule as SourceSchedule,
@@ -525,7 +562,9 @@ export async function planImport(
       // On only by the user's choice: an archive alone never schedules tasks.
       routinePlans.push({ name: routine.name, instruction: routine.instruction, cron: mapped.cron, tz: mapped.tz, enabled: mapped.enabled && keepActive });
     }
-    if (activeRoutines > 0 && !keepActive) {
+    if (pack && routinePlans.length > 0) {
+      notes.push(`Routines of a team pack are created switched off: turn them on from the triggers once you have read them.`);
+    } else if (activeRoutines > 0 && !keepActive) {
       notes.push(`${activeRoutines} routine(s) switched on at the source are imported switched off: choose to keep them active to have them run.`);
     }
 
@@ -588,6 +627,8 @@ export async function planImport(
       selected,
       skills: selected.skills ? skillPlans : [],
       mcp: selected.mcp ? mcpPlans : [],
+      attachMcp: !pack,
+      secretsToProvide: pack ? [...secretNames] : null,
       memories: selected.memory ? memories : [],
       routines: selected.routines ? routinePlans : [],
       team: selected.team ? team : null,
@@ -598,9 +639,25 @@ export async function planImport(
     extra.set(agentPlan, { cwdSuggestion, backendMissing, modelMissing, activeRoutines });
   }
 
+  if (pack?.variables && manifest.pipelines?.length) {
+    // The install replaces them the same way (`pack.ts`): here for what the preview says.
+    const cut: string[] = [];
+    expandPipelines(manifest.pipelines, pack.variables, new Map(plans.map((p) => [p.source.key, p.finalName])), unknownVariables, cut);
+    if (cut.length > 0) warnings.push(`${listOf(cut)}: the prompt grew past the length a pack may carry once its variables were replaced, and is cut to it.`);
+  }
+
+  let unknown: ImportPreview['unknownVariables'];
+  if (unknownVariables.size > 0) {
+    const names = [...unknownVariables].slice(0, 10);
+    const more = unknownVariables.size > names.length;
+    unknown = { names, more, warning: `The pack writes ${listOf(names)}${more ? '…' : ''}: not a variable Timon knows, left as written.` };
+    warnings.push(unknown.warning);
+  }
+
   const preview: ImportPreview = {
     source: { app: sourceApp, exportedAt: manifest.source.exportedAt ?? null },
     warnings,
+    ...(unknown ? { unknownVariables: unknown } : {}),
     agents: plans.map((p): PreviewAgent => {
       const elements = Object.fromEntries(IMPORT_ELEMENTS.map((e) => [e, { count: p.counts[e], selected: p.selected[e] } satisfies PreviewElement]));
       const choice = choices.get(p.source.sourceRef);
@@ -612,8 +669,8 @@ export async function planImport(
         finalName: p.finalName,
         role: p.role,
         project: p.project ?? null,
-        cwd: choice?.cwd ?? p.cwd,
-        cwdMissing: (choice?.cwd ?? null) !== null && p.cwd === null,
+        cwd: pack ? null : choice?.cwd ?? p.cwd,
+        cwdMissing: !pack && (choice?.cwd ?? null) !== null && p.cwd === null,
         sourceCwd: p.source.hints?.cwd ?? null,
         cwdSuggestion: extra.get(p)?.cwdSuggestion ?? null,
         backend: p.backend,
@@ -622,6 +679,11 @@ export async function planImport(
         modelMissing: extra.get(p)?.modelMissing ?? false,
         activeRoutines: extra.get(p)?.activeRoutines ?? 0,
         elements,
+        ...(pack ? {
+          suggestedBackend: p.source.hints?.backend ?? null,
+          suggestedModel: p.source.hints?.model ?? null,
+          secretsToProvide: p.secretsToProvide ?? [],
+        } : {}),
       };
     }),
   };

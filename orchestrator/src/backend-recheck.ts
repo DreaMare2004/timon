@@ -57,9 +57,26 @@ export type UsageVerdict =
   | { state: 'dry'; resetsAt: number; window: string };
 
 /**
+ * Whether the account can still be served past a full window: billed overage
+ * switched on, and not itself at its monthly cap. The balance behind it is not
+ * reported, so this says "may", never "will".
+ */
+function overageAvailable(extra: AccountUsage['extra']): boolean {
+  if (!extra?.is_enabled) return false;
+  if (extra.utilization >= 100) return false;
+  // No cap (absent or zero) means the provider sets no monthly ceiling.
+  return !(extra.monthly_limit > 0 && extra.used_credits >= extra.monthly_limit);
+}
+
+/**
  * What a usage reading says about the quota, or null when it says nothing
  * (no window reported). A window counts as full at 100 % with a reset still
  * ahead; the latest such reset is when the account reopens.
+ *
+ * A full window on an account whose billed overage is available also says
+ * nothing: the provider may serve the next turn from that credit, and only a
+ * spawn can tell. Calling it dry kept an account that had just bought credit
+ * sidelined until its window reopened.
  */
 export function usageVerdict(usage: AccountUsage, now = Date.now()): UsageVerdict | null {
   let known = false;
@@ -71,7 +88,7 @@ export function usageVerdict(usage: AccountUsage, now = Date.now()): UsageVerdic
     if (w.utilization < 100 || !Number.isFinite(resetsAt) || resetsAt <= now) continue;
     if (!dry || resetsAt > dry.resetsAt) dry = { resetsAt, window };
   }
-  if (dry) return { state: 'dry', ...dry };
+  if (dry) return overageAvailable(usage.extra) ? null : { state: 'dry', ...dry };
   return known ? { state: 'open' } : null;
 }
 

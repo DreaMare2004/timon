@@ -295,7 +295,7 @@ export const GALLERY_PROVENANCES: readonly PluginProvenance[] = ['timon', 'marke
 
 /** Kind chips, same order as `PLUGIN_KINDS`. `behavior` displays as Backend. */
 export const GALLERY_TYPES = [
-  'widget', 'page', 'island', 'overlay', 'theme', 'composer', 'layout', 'behavior', 'provider', 'dictation', 'bundle',
+  'widget', 'page', 'island', 'overlay', 'theme', 'composer', 'layout', 'behavior', 'provider', 'dictation', 'bundle', 'team',
 ] as const;
 export type GalleryType = (typeof GALLERY_TYPES)[number];
 

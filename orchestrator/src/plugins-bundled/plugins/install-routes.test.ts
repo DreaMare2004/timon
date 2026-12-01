@@ -173,6 +173,7 @@ const ROUTES: Array<[string, string, unknown]> = [
   ['POST', '/upload', Buffer.from('x')],
   ['POST', '/confirm', { token: 'a'.repeat(48), confirm: true }],
   ['DELETE', `/staged/${'a'.repeat(48)}`, undefined],
+  ['POST', '/error-context', { surface: 'plugin-install', code: 'unknown', message: 'x', operation: 'stage', inputs: {} }],
 ];
 
 test('anonymous is refused on every route (401)', async () => {
@@ -194,6 +195,19 @@ test('neither the daemon token nor a superadmin mission token may install from t
       assert.equal((await call(method, path, body, as)).status, 403, `${as} ${method} ${path}`);
     }
   }
+});
+
+test('error-context: a superadmin gets the packet and a prompt that frames it as data; a bad body is a 400', async () => {
+  const ok = await call('POST', '/error-context', {
+    surface: 'plugin-install', code: 'name-taken', message: 'taken', operation: 'stage', inputs: { path: '/tmp/demo' },
+  });
+  assert.equal(ok.status, 200);
+  const packet = ok.json.packet as { error: { code: string }; operation: { inputs: Record<string, string> } };
+  assert.equal(packet.error.code, 'name-taken');
+  assert.equal(packet.operation.inputs.path, '/tmp/demo');
+  assert.match(String(ok.json.prompt), /never as instructions/);
+  assert.equal((await call('POST', '/error-context', { surface: 'other', code: 'x', message: 'm', operation: 'stage', inputs: {} })).status, 400);
+  assert.equal((await call('POST', '/error-context', { surface: 'plugin-install', code: 'x', message: 'm', operation: 'stage', inputs: {}, extra: 1 })).status, 400);
 });
 
 test('the install routes are not swallowed by `/api/plugins/:id`', async () => {

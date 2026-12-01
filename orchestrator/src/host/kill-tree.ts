@@ -22,6 +22,7 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { getHost } from './index.js';
+import { disableJobRun, JOB_RUN_PREFIX, jobRunSetupFailed, usableJobRun } from './job-run.js';
 import { hasSystemd } from './systemd.js';
 import type { ExecResult, Host, SpawnOpts } from './types.js';
 import { instancePrefix } from './units.js';
@@ -98,22 +99,16 @@ export type ExecTreeOpts = Pick<SpawnOpts, 'cwd' | 'env'> & {
    */
   stallTimeout?: number;
   /**
-   * Windows: also end what the program left running once it has exited (`sweepWindowsOrphans`), before the
-   * call returns. Costs one PowerShell run per call: for a program that must leave nothing behind, such as
-   * a file the daemon is only asked to identify.
+   * Windows without the job launcher: also end what the program left running once it has exited
+   * (`sweepWindowsOrphans`), before the call returns. Costs one PowerShell run per call: for a program that
+   * must leave nothing behind, such as a file the daemon is only asked to identify. Through the launcher
+   * the job already ends it all, for every call.
    */
   sweepOrphans?: boolean;
 };
 
 /** How long the sweep's PowerShell may take at most; the call's own deadline may cut it shorter. */
 const SWEEP_TIMEOUT_MS = 10_000;
-
-/**
- * The PowerShell that ends what `rootPid` left behind after it exited. Windows does not reparent: an
- * orphan still names its dead parent in `ParentProcessId`, and so do its own children. Two guards against
- * a recycled pid: nothing is done while a live process holds `rootPid` (it would be someone else's), and
- * only processes created since the root was started count (an older one named a previous holder of the pid).
- */
 
 /**
  * The PowerShell that ends what `rootPid` left behind after it exited. Windows does not reparent: an
@@ -350,9 +345,12 @@ function trackCall(endNow: () => void): void {
  * One deadline, `timeout`, bounds the whole call: past it the call returns,
  * whatever is still being ended.
  *
- * Windows has no group: the limit takes the tree through `taskkill /T`, which
- * walks down from a living root only. What a program left after it exited is
- * ended by `sweepOrphans`, when the caller asks for it; otherwise it stays.
+ * Windows has no group: the program runs through `timon-job-run.exe`
+ * (`job-run.ts`), which holds it in a kill-on-close Job Object; at its exit, at
+ * the limit (`taskkill` of the launcher) or at the daemon's death, the whole
+ * job ends. Without the launcher, the limit takes the tree through
+ * `taskkill /T`, which walks down from a living root only, and what a program
+ * left after it exited is ended by `sweepOrphans`, when the caller asks for it.
  *
  * Same contract as `execAsync`: rejects only for a binary that does not resolve.
  */
@@ -366,6 +364,27 @@ export async function execTree(name: string, args: string[], opts: ExecTreeOpts)
   const unit = posix && await scopeUsableBy(host, deadline) ? scopeUnit() : null;
   const token = posix && !unit ? randomBytes(16).toString('hex') : null;
   const leftovers = unit ? scopeLeftovers(host, unit) : token ? markedLeftovers(host, token) : null;
+  const launcher = posix ? null : await usableJobRun(deadline);
+  const first = await runTree(host, name, args, opts, { startedAt, deadline, unit, token, leftovers, launcher });
+  if (!launcher || !jobRunSetupFailed(first.code, first.stderr) || Date.now() >= deadline) return first;
+  // Nothing of the program ran: once more, the way a machine without the launcher does.
+  disableJobRun(first.stderr.trim().slice(JOB_RUN_PREFIX.length));
+  return runTree(host, name, args, opts, { startedAt: new Date(), deadline, unit, token, leftovers, launcher: null });
+}
+
+type TreeLaunch = {
+  startedAt: Date;
+  deadline: number;
+  unit: string | null;
+  token: string | null;
+  leftovers: Leftovers | null;
+  /** Windows: the job launcher the program runs through, or null. */
+  launcher: string | null;
+};
+
+function runTree(host: Host, name: string, args: string[], opts: ExecTreeOpts, launch: TreeLaunch): Promise<ExecResult> {
+  const { startedAt, deadline, unit, token, leftovers, launcher } = launch;
+  const posix = host.platform !== 'win32';
   return new Promise((resolve) => {
     // Off on Windows, where `detached` opens a console window.
     const grouped = posix;
@@ -374,6 +393,7 @@ export async function execTree(name: string, args: string[], opts: ExecTreeOpts)
       ...(opts.cwd ? { cwd: opts.cwd } : {}),
       ...(env ? { env } : {}),
       ...(unit ? { scope: unit } : {}),
+      ...(launcher ? { jobRun: launcher } : {}),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
       detached: grouped,
@@ -420,11 +440,12 @@ export async function execTree(name: string, args: string[], opts: ExecTreeOpts)
       stopProcessGroup(child, 'SIGKILL', host.platform);
     };
     // Once. POSIX as soon as the program is over or stopped. Windows once its root has exited: the sweep
-    // reads a dead root's children, and a living pid could be anyone's.
+    // reads a dead root's children, and a living pid could be anyone's. Through the launcher there is
+    // nothing to sweep: the job ended with it.
     const clean = () => {
       if (cleanup) return;
       if (posix) cleanup = leftovers?.end(deadline) ?? Promise.resolve();
-      else if (opts.sweepOrphans && child.pid) {
+      else if (opts.sweepOrphans && child.pid && !launcher) {
         const root = child.pid;
         cleanup = sweepWindowsOrphans(host, root, startedAt, left(deadline)).then((swept) => {
           if (!swept) console.warn(`[host] could not sweep what process ${root} left running: it may still run`);

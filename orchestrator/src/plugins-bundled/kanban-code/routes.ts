@@ -16,6 +16,7 @@ import { scopedDb } from '../../users/scoped-db.js';
 import { createTaskWorktree, detachTaskWorktree, disposeTaskWorktree, WorktreeServiceError } from '../../worktree-service.js';
 import { rejectIfDenied, requireAuth, viewerFromRequest } from '../../users/identity.js';
 import { isOwnMissionTask } from '../kanban/own-task.js';
+import { rejectCrossProject } from '../kanban/project-fence.js';
 import { mergeCloseRefusal, pullRequestCloseRefusal } from '../kanban/routes.js';
 import { parseEmptyBody, parseMergedShaBody, parseWorktreeCreateBody } from '../kanban/task-write-bodies.js';
 import { apiError } from '../../api-error.js';
@@ -36,6 +37,7 @@ export function registerRoutes(app: Router): void {
     if (!parsed.ok) { res.status(400).json(apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const task = scopedDb(viewerFromRequest(req)).getTask(req.params.id);
     if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
+    if (rejectCrossProject(req, res, task)) return;
     const base = parsed.value.base;
     try {
       res.json({ worktree: await createTaskWorktree(task, base) });
@@ -51,6 +53,7 @@ export function registerRoutes(app: Router): void {
     if (!isOwnMissionTask(req, req.params.id) && rejectIfDenied(req, res, 'kanban:write')) return;
     const task = scopedDb(viewerFromRequest(req)).getTask(req.params.id);
     if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
+    if (rejectCrossProject(req, res, task)) return;
     try {
       // Idempotent: no worktree to dispose is fine (`disposed: false`). A
       // `force` query from an older client is ignored: nothing is forced.
@@ -66,6 +69,7 @@ export function registerRoutes(app: Router): void {
     if (!parsed.ok) { res.status(400).json(apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const task = scopedDb(viewerFromRequest(req)).getTask(req.params.id);
     if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return; }
+    if (rejectCrossProject(req, res, task)) return;
     try {
       res.json({ ok: true, ...(await detachTaskWorktree(task)) });
     } catch (err) { answer(res, err); }
@@ -81,6 +85,7 @@ export function registerRoutes(app: Router): void {
     const scope = scopedDb(viewerFromRequest(req));
     const task = scope.getTask(req.params.id);
     if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
+    if (rejectCrossProject(req, res, task)) return;
     const sha = typeof parsed.value.sha === 'string' ? parsed.value.sha : undefined;
     if (!sha || !/^[0-9a-f]{7,40}$/i.test(sha)) {
       res.status(400).json(apiError('sha_invalid', 'sha (7-40 hex chars) required'));

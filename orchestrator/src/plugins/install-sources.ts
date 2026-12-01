@@ -48,10 +48,11 @@ import { resolveBuiltins } from './builtin.js';
 import { resolveCoverFile } from './covers.js';
 import { checkProviderBinaries, ExecGrantError, grantProviderBinaries, providerBinaryRequests, removeAllowEntries, type ProviderBinaryRequest } from './exec-grants.js';
 import { addPlugin, PluginEngineError, type AddResult, type InstallOptions } from './install.js';
-import { dictationModelsProblem, discoverPlugins, hasHostHalf, installedPackages } from './loader.js';
+import { dictationModelsProblem, discoverPlugins, hasHostHalf, installedPackages, isPureTeamPack, readTeamDocument, teamDocumentProblem } from './loader.js';
+import type { TeamDocument } from './team-document.js';
 import { currentNodeRuntime, nodeEngineProblem } from './node-engine.js';
 import { dictationEgressLines, readManifest, type PluginDictationEngineDecl, type PluginManifest } from './manifest.js';
-import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, type PluginPublicKey } from './pubkey.js';
+import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, unsignedTeamPackLoads, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory } from './signature.js';
 import {
   applyVaultGrants, planChildVaultGrants, planVaultGrants, pluginVaultRequests, rollbackVaultGrants, vaultRequestsKey, VaultGrantError,
@@ -99,6 +100,8 @@ export type BundleChildPreview = {
   version: string | null;
   label: string | null;
   state: 'install' | 'kept' | 'unreadable' | 'unresolved';
+  /** The child's kinds, empty unless `install`: the sheet needs them to tell a pure team pack (data) from code. */
+  kind: string[];
   permissions: string[];
   /** `null` unless `install`. */
   signature: SignatureVerdict | null;
@@ -133,6 +136,34 @@ export type ChildExecOutcome = { id: string } & (
   /** `not-installed`: it did not land; `changed`: what landed is not what was shown; `grant-failed`: the file could not be written. */
   | { granted: null; refused: 'not-installed' | 'changed' | 'grant-failed' }
 );
+
+/**
+ * The team document of a team pack, as the install sheet shows it: what each
+ * agent is and what it brings, never its texts. Secrets are names only.
+ */
+export type TeamPreview = {
+  agents: Array<{
+    displayName: string;
+    title: string | null;
+    /** The role the author gave it (`hints.role`): a suggestion. */
+    role: string | null;
+    hasAvatar: boolean;
+    skills: number;
+    mcpServers: number;
+    routines: number;
+    /** What the counts count, by the name the sheet shows: plain text, {@link PREVIEW_NAMES_MAX} at most each. */
+    skillNames: string[];
+    mcpServerNames: string[];
+    routineNames: string[];
+  }>;
+  /** Every secret name the agents and their MCP servers ask for, once each. */
+  secretNames: string[];
+  /** The project roles it names (task role → the display name of its agent); set only when the assistant is asked. */
+  roles: Array<{ role: string; agent: string }>;
+  /** The pipelines it ships, created switched off: their name and step count. */
+  pipelines: Array<{ name: string; steps: number }>;
+  warnings: string[];
+};
 
 export type PluginPreview = {
   token: string;
@@ -177,6 +208,8 @@ export type PluginPreview = {
   vault: PluginVaultRequests | null;
   /** `kind: bundle` only: its `contains`, each with what it names. Empty otherwise. */
   children: BundleChildPreview[];
+  /** `kind: team` only: the agents its document will create, read before anything lands. */
+  team: TeamPreview | null;
   licenseRequired: boolean;
   /** `data:` URLs, never a path. */
   icon: string | null;
@@ -568,19 +601,19 @@ export class PluginInstallSources {
       const json = packageJsonOf(dir);
       const res = json ? readManifest(json) : null;
       // A `models` pack a link takes out of the package: the loader refuses it like a bad manifest.
-      if (!res?.ok || dictationModelsProblem(dir, res.manifest)) continue;
+      if (!res?.ok || dictationModelsProblem(dir, res.manifest) || teamDocumentProblem(dir, res.manifest)) continue;
       // Last one wins, as in `expandBundle`.
       provided.set(res.manifest.id, { pkg: name, dir, json, version: typeof json?.version === 'string' ? json.version : '0.0.0', manifest: res.manifest });
     }
     const installed = this.installedIndex().ids;
-    const empty = { pkg: null, version: null, label: null, permissions: [], signature: null, vault: null, provider: null, dictation: null, replaces: null, engineError: null };
+    const empty = { pkg: null, version: null, label: null, kind: [], permissions: [], signature: null, vault: null, provider: null, dictation: null, replaces: null, engineError: null };
     const runtime = this.opts.install?.runtime ?? currentNodeRuntime();
     return [...new Set(bundle.contains)].map((id): ChildRead => {
       if (id === bundle.id) return { preview: { ...empty, id, state: 'unresolved' }, manifest: null, takenOver: false };
       if (installed.has(id)) return { preview: { ...empty, id, state: 'kept' }, manifest: null, takenOver: false };
       const child = provided.get(id);
       if (!child) return { preview: { ...empty, id, state: unread ? 'unreadable' : 'unresolved' }, manifest: null, takenOver: false };
-      const signature = this.signatureOf(child.dir);
+      const signature = this.signatureOf(child.dir, child.manifest);
       // The loader's rule, as for the package itself: only a host half runs on the daemon's Node.
       const engineError = hasHostHalf(child.dir, child.json, child.manifest)
         ? nodeEngineProblem(child.json, id, runtime)
@@ -597,6 +630,7 @@ export class PluginInstallSources {
           version: child.version,
           label: child.manifest.label ?? null,
           state: 'install',
+          kind: [...child.manifest.kind],
           permissions: [...child.manifest.permissions],
           signature,
           vault: loads ? pluginVaultRequests(child.manifest, { takenOver }) : null,
@@ -628,10 +662,13 @@ export class PluginInstallSources {
     return realFolderWithin(join(source.dir, 'node_modules', name), source.dir);
   }
 
-  private signatureOf(dir: string): SignatureVerdict {
+  private signatureOf(dir: string, manifest: PluginManifest | null = null): SignatureVerdict {
     const verdict = verifyPluginDirectory(dir, this.keys);
     if (verdict.ok) return { state: 'signed', keyId: verdict.signature.keyId };
-    return verdict.code === 'tampered' ? { state: 'tampered' } : { state: 'unsigned', loads: this.unsignedLoads() };
+    if (verdict.code === 'tampered') return { state: 'tampered' };
+    // The loader's rule: a pure team pack with no SIGNATURE at all does not wait for developer mode.
+    const pureTeam = manifest !== null && isPureTeamPack(manifest) && verdict.message === 'SIGNATURE absent';
+    return { state: 'unsigned', loads: pureTeam ? unsignedTeamPackLoads() : this.unsignedLoads() };
   }
 
   /** Checks a child's consent against what the staged package says now; writes nothing. */
@@ -902,8 +939,11 @@ export class PluginInstallSources {
     // A `models` pack a link takes out of the package is refused like a bad manifest:
     // the form of the path was checked, not where it leads.
     const modelsProblem = res.ok ? dictationModelsProblem(dir, res.manifest) : null;
-    const manifest: PluginManifest | null = res.ok && !modelsProblem ? res.manifest : null;
-    const signature = this.signatureOf(dir);
+    // The team document too: admission reads it, pack rules included, before anything lands.
+    const team = res.ok && !modelsProblem ? readTeamDocument(dir, res.manifest) : null;
+    const packageProblem = modelsProblem ?? team?.problem ?? null;
+    const manifest: PluginManifest | null = res.ok && !packageProblem ? res.manifest : null;
+    const signature = this.signatureOf(dir, manifest);
     const installed = this.installedVersion(pkg, manifest?.id ?? null);
     // The daemon's own Node is this process's: it is the one that will import the host half.
     const engineError = manifest && hasHostHalf(dir, json, manifest)
@@ -934,11 +974,12 @@ export class PluginInstallSources {
       dictation: manifest ? dictationPreview(manifest) : null,
       vault: manifest ? pluginVaultRequests(manifest, { takenOver }) : null,
       children: manifest?.kind.includes('bundle') ? this.readChildren(source, manifest).map((c) => c.preview) : [],
+      team: team?.document ? teamPreview(team.document) : null,
       licenseRequired: manifest?.license.required ?? false,
       icon: manifest?.icon ? inlineImage(dir, manifest.icon, ICON_MAX_BYTES) : null,
       cover: manifest?.cover ? inlineImage(dir, manifest.cover, COVER_MAX_BYTES) : null,
       signature,
-      manifestError: res.ok ? modelsProblem : res.message,
+      manifestError: res.ok ? packageProblem : res.message,
       engineError,
       installed,
       replaces: takenOver ? boundPluginPackage(manifest.id)?.pkg ?? null : null,
@@ -1065,6 +1106,65 @@ function providerPreview(manifest: PluginManifest): PluginPreview['provider'] {
     osCredentials: [...(manifest.provider?.osCredentials ?? [])],
     credentialDirs: [...(manifest.provider?.credentialDirs ?? [])],
   };
+}
+
+/** Names shown per list and agent: the counts stay exact, the sheet lists the first ones. */
+export const PREVIEW_NAMES_MAX = 12;
+const PREVIEW_NAME_LENGTH = 60;
+
+/**
+ * A text a pack's author wrote, as the sheet may show it: control and format
+ * characters (zero-width, bidirectional overrides) gone, spaces collapsed,
+ * capped. Empty when nothing visible is left.
+ */
+function plainText(raw: string, max: number): string {
+  const clean = raw.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}
+
+/**
+ * The names of a list, as `plainText`. Skill and routine entries are only
+ * judged by the import, so anything not a string name is left out, never guessed.
+ */
+function previewNames(entries: readonly unknown[] | undefined, field: 'id' | 'name'): string[] {
+  const names: string[] = [];
+  for (const entry of entries ?? []) {
+    if (names.length >= PREVIEW_NAMES_MAX) break;
+    const raw = (entry as Record<string, unknown> | null)?.[field];
+    if (typeof raw !== 'string') continue;
+    const clean = plainText(raw, PREVIEW_NAME_LENGTH);
+    if (clean) names.push(clean);
+  }
+  return names;
+}
+
+function teamPreview(document: TeamDocument): TeamPreview {
+  const secrets = new Set<string>();
+  const addSecret = (name: string) => { const clean = plainText(name, 100); if (clean) secrets.add(clean); };
+  const agents = document.agents.map((agent) => {
+    for (const name of agent.hints?.secretNames ?? []) addSecret(name);
+    for (const server of agent.mcpServers ?? []) for (const name of server.secretNames ?? []) addSecret(name);
+    return {
+      displayName: plainText(agent.displayName, 100) || agent.key,
+      title: plainText(agent.title ?? '', 120) || null,
+      role: plainText(agent.hints?.role ?? '', 32) || null,
+      hasAvatar: Boolean(agent.avatar),
+      skills: agent.skills?.length ?? 0,
+      mcpServers: agent.mcpServers?.length ?? 0,
+      routines: agent.routines?.length ?? 0,
+      skillNames: previewNames(agent.skills, 'id'),
+      mcpServerNames: previewNames(agent.mcpServers, 'name'),
+      routineNames: previewNames(agent.routines, 'name'),
+    };
+  });
+  const nameOf = new Map(document.agents.map((agent, i) => [agent.key, agents[i]!.displayName]));
+  const roles = Object.entries(document.roles ?? {}).flatMap(([role, key]) => (key ? [{ role, agent: nameOf.get(key) ?? key }] : []));
+  const pipelines = (document.pipelines ?? []).flatMap((p) => {
+    const name = plainText(p.name, PREVIEW_NAME_LENGTH);
+    return name ? [{ name, steps: p.steps.length }] : [];
+  });
+  const warnings = (document.warnings ?? []).map((w) => plainText(w, 500)).filter(Boolean);
+  return { agents, secretNames: [...secrets].sort(), roles, pipelines, warnings };
 }
 
 function dictationPreview(manifest: PluginManifest): PluginPreview['dictation'] {

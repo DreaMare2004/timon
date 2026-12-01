@@ -8,6 +8,7 @@ import { FRAGMENTS_DIR, readFragments, withUnreleased } from '../../scripts/chan
 import { RELEASE_MANIFEST_VERSION, digest, productFiles, verifyRelease } from './release-integrity.mjs';
 import { BUILD_INFO_FILE, buildInfoPath, readBuildInfo } from './build-info.mjs';
 import { buildFence } from '../../native/timon-fence/build.mjs';
+import { buildJobRun } from '../../native/timon-job-run/build.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = resolve(desktop, '..');
@@ -145,6 +146,23 @@ export function stageFence(target, platform = process.platform, arch = process.a
 }
 
 /**
+ * Builds timon-job-run.exe, the Windows launcher that runs each program the
+ * daemon only asks a question (`execTree`) inside a kill-on-close Job Object,
+ * into `native/` of the daemon release, where `sealTree` signs it and the
+ * daemon looks first (`orchestrator/src/host/job-run.ts`). Built on the
+ * Windows build machine, for its architecture. Without it, what such a program
+ * starts can outlive it: no compiler is an error, not a skip.
+ */
+export function stageJobRun(target, platform = process.platform, arch = process.arch, build = buildJobRun) {
+  if (platform !== 'win32') return null;
+  const out = join(target, 'native', 'timon-job-run.exe');
+  if (!build(arch, out)) {
+    throw new Error('No C compiler for timon-job-run on this Windows build machine: install the Visual Studio Build Tools with the C++ workload');
+  }
+  return out;
+}
+
+/**
  * The user documentation as Markdown, for the MCP tools docs_search/docs_read
  * (orchestrator/bin/docs-local.mjs): agents read the version they run, offline.
  * Public content, so it sits outside the signed roots.
@@ -189,6 +207,8 @@ export async function prepareDaemonRelease() {
     await exportDocs(join(stage, 'public-docs'));
     const fence = stageFence(stage);
     if (fence) console.log(`[release] mission launcher staged: ${fence}`);
+    const jobRun = stageJobRun(stage);
+    if (jobRun) console.log(`[release] job launcher staged: ${jobRun}`);
     const count = sealTree(stage, keys);
     rmSync(releaseDir, { recursive: true, force: true });
     renameSync(stage, releaseDir);

@@ -31,6 +31,13 @@ export type SpawnOpts = SpawnOptions & {
    * accepts scopes: elsewhere it is ignored.
    */
   scope?: string;
+  /**
+   * Windows: the job launcher (`timon-job-run.exe`, `job-run.ts`) to start the
+   * command through. Everything it starts stays in a kill-on-close Job Object,
+   * so the caller can end it all at once (`kill-tree.ts`). Only for a caller
+   * that checked the launcher runs here: elsewhere it is ignored.
+   */
+  jobRun?: string;
 };
 
 /**
