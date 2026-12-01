@@ -31,6 +31,7 @@ import { isDeviceToken, lookupDevice } from '../../users/devices.js';
 import { rejectConversionRoute } from '../../users/conversion-mission.js';
 import { auditDeadDeviceUse, deviceTransportAllowed, noteDeviceUse, sendDeviceRequiresTls } from '../../users/devices-http.js';
 import { apiError } from '../../api-error.js';
+import { gateChromeExtension, isChromeExtensionTokenPath } from '../../chrome-extension/auth.js';
 import { daemonHostPolicy, hostAllowed, type HostPolicy } from '../../http-host.js';
 
 export { DAEMON_TOKEN_FILE };
@@ -248,6 +249,11 @@ export function createDaemonAuthMiddleware(opts: {
     // (`remote-mcp/auth.ts`): decided before any other credential is read.
     if (isRemoteMcpPath(req.path)) {
       if (authenticateRemoteMcp(req, res)) next();
+      return;
+    }
+    // The Chrome extension's routes take its own token and nothing else, and answer its CORS.
+    if (isChromeExtensionTokenPath(req.path)) {
+      gateChromeExtension(req, res, next, hostAllowed(req.headers.host, hostPolicy()));
       return;
     }
     const given = extractToken(req);

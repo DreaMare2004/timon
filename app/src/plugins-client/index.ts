@@ -42,6 +42,7 @@ import { browserRecordingClient } from './browser-recording';
 import { browserAnnotationsClient } from './browser-annotations';
 import { uiDocumentsClient } from './ui-documents';
 import { machinesClient } from './machines';
+import { chromeExtensionClient } from './chrome-extension';
 import { telemetryClient } from './telemetry';
 import { updatesClient } from './updates';
 
@@ -81,6 +82,7 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   widgetCardIslandClient,
   uiDocumentsClient,
   machinesClient,
+  chromeExtensionClient,
   telemetryClient,
   updatesClient,
 ];

@@ -17,6 +17,9 @@
  */
 import { ASK_MCP_SERVER, LEGACY_ASK_MCP_SERVER } from './ask-mcp.js';
 
+/** The agent's own Chrome window (`bin/chrome-mcp.mjs`): tools named `mcp__chrome__…`. */
+export const CHROME_AGENT_MCP_KEY = 'chrome';
+
 /** Every server key a dialect registers by itself, as the claude CLI names it. */
 export const INJECTED_MCP_SERVERS: readonly string[] = [
   'timon',
@@ -25,6 +28,8 @@ export const INJECTED_MCP_SERVERS: readonly string[] = [
   LEGACY_ASK_MCP_SERVER,
   // The project's embedded browser (`CHROME_DEVTOOLS_MCP_KEY`).
   'timon-browser',
+  // The agent's own Chrome window, served by the Chrome extension module.
+  CHROME_AGENT_MCP_KEY,
   // The screen, mouse and keyboard of the user's machine, for an agent with computer use on.
   'timon-computer',
   // The project's semantic index. Reserved as a whole: the dialects drop an

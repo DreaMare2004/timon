@@ -1,0 +1,140 @@
+/* The Timon palette, for the side panel.
+ *
+ * A COPY of the tokens of the built-in Timon theme (plugins/theme-timon/lib/client.js, mirrored in
+ * app/src/plugins-client/theme-timon-floor.ts): same names, same values, dark first, light under
+ * `data-theme="light"` on the root (set by appearance.js from the person's choice in Timon or in Settings; without
+ * it, prefers-color-scheme). Colours are HSL triples ("h s% l%") used as hsl(var(--token) / alpha), exactly as in
+ * the web app, so a surface here is the surface there. Keep it in step when the theme changes.
+ * The page measures (--timon-island-*) are the ones of app/src/styles/globals.css. */
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* code-font: the face of code blocks and inline code in the answers. */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Cascadia Code", "DejaVu Sans Mono", "Liberation Mono", monospace;
+
+  --surface-0: 266 15% 10.5%;
+  --surface-1: 268 13% 13.5%;
+  --surface-2: 270 12% 16%;
+  --surface-3: 271 11% 18.5%;
+  --surface-4: 272 10% 22%;
+  --surface-sunken: 266 18% 7.5%;
+  --chrome: 266 22% 4.5%;
+  --surface-chip: var(--surface-3);
+
+  --shadow-1: 0 1px 2px hsl(266 40% 2% / 0.5);
+  --shadow-2: 0 6px 18px -6px hsl(266 40% 2% / 0.62), 0 2px 6px -2px hsl(266 40% 2% / 0.42);
+
+  --background: var(--surface-0);
+  --foreground: 30 50% 93.7%;
+  --card: var(--surface-1);
+  --card-foreground: 30 50% 93.7%;
+  --popover: var(--surface-3);
+  --primary: 24 90% 77.3%;
+  --primary-foreground: 266 15% 10.5%;
+  --secondary: var(--surface-4);
+  --secondary-foreground: 30 50% 93.7%;
+  --muted: var(--surface-2);
+  --muted-foreground: 20 15% 69%;
+  --accent: var(--primary);
+  --accent-foreground: 266 15% 10.5%;
+  --destructive: 0 64% 68%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 268 10% 25.5%;
+  --input: 268 10% 25.5%;
+  --ring: var(--primary);
+  --radius: 0.75rem;
+  --success: 128 49% 66%;
+  --warning: 34 67% 63%;
+  --info: 212 62% 68%;
+
+  --bubble-user: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--card)));
+  --bubble-user-border: color-mix(in srgb, hsl(var(--primary)) 30%, hsl(var(--card)));
+  --timon-scrollbar-thumb: hsl(var(--primary) / 0.26);
+  --timon-scrollbar-thumb-hover: hsl(var(--primary) / 0.45);
+
+  /* Islands: the content is a rounded panel on the chrome colour, which is the only separator. */
+  --timon-island-gap: 8px;
+  --timon-island-radius: 16px;
+}
+
+/* Light: chosen (data-theme), or the system's while nothing is chosen. The two blocks are the same tokens. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --surface-0: 33 32% 93.2%;
+  --surface-1: 35 38% 97.6%;
+  --surface-2: 33 30% 91.4%;
+  --surface-3: 35 40% 98.8%;
+  --surface-4: 32 30% 88.4%;
+  --surface-sunken: 33 30% 91.4%;
+  --chrome: 32 24% 87.8%;
+  --surface-chip: var(--surface-2);
+
+  --shadow-1: 0 1px 2px hsl(15 30% 20% / 0.08);
+  --shadow-2: 0 6px 18px -6px hsl(15 30% 20% / 0.14), 0 2px 6px -2px hsl(15 30% 20% / 0.08);
+
+  --foreground: 345 12% 13%;
+  --card-foreground: 345 12% 13%;
+  --primary: 21 48% 47.8%;
+  --primary-foreground: 30 60% 97.5%;
+  --secondary-foreground: 345 12% 13%;
+  --muted-foreground: 18 10% 30%;
+  --accent-foreground: 30 60% 97.5%;
+  --destructive: 4 62% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 30 24% 81.5%;
+  --input: 30 24% 81.5%;
+  --success: 144 50% 36%;
+  --warning: 39 100% 32%;
+  --info: 212 60% 41%;
+
+  --bubble-user: color-mix(in srgb, hsl(var(--primary)) 3%, hsl(var(--surface-2)));
+  --bubble-user-border: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--surface-2)));
+  --timon-scrollbar-thumb: hsl(var(--primary) / 0.28);
+  --timon-scrollbar-thumb-hover: hsl(var(--primary) / 0.48)
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --surface-0: 33 32% 93.2%;
+    --surface-1: 35 38% 97.6%;
+    --surface-2: 33 30% 91.4%;
+    --surface-3: 35 40% 98.8%;
+    --surface-4: 32 30% 88.4%;
+    --surface-sunken: 33 30% 91.4%;
+    --chrome: 32 24% 87.8%;
+    --surface-chip: var(--surface-2);
+  
+    --shadow-1: 0 1px 2px hsl(15 30% 20% / 0.08);
+    --shadow-2: 0 6px 18px -6px hsl(15 30% 20% / 0.14), 0 2px 6px -2px hsl(15 30% 20% / 0.08);
+  
+    --foreground: 345 12% 13%;
+    --card-foreground: 345 12% 13%;
+    --primary: 21 48% 47.8%;
+    --primary-foreground: 30 60% 97.5%;
+    --secondary-foreground: 345 12% 13%;
+    --muted-foreground: 18 10% 30%;
+    --accent-foreground: 30 60% 97.5%;
+    --destructive: 4 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 30 24% 81.5%;
+    --input: 30 24% 81.5%;
+    --success: 144 50% 36%;
+    --warning: 39 100% 32%;
+    --info: 212 60% 41%;
+  
+    --bubble-user: color-mix(in srgb, hsl(var(--primary)) 3%, hsl(var(--surface-2)));
+    --bubble-user-border: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--surface-2)));
+    --timon-scrollbar-thumb: hsl(var(--primary) / 0.28);
+    --timon-scrollbar-thumb-hover: hsl(var(--primary) / 0.48)
+  }
+}

@@ -125,6 +125,10 @@
         "label": "Notifications",
         "description": "In-app notification centre. The channel agents use to alert you."
       },
+      "@timon/chrome-extension": {
+        "label": "Chrome extension",
+        "description": "Pairs the Timon extension for Chrome: a side panel to talk to your agents, pages you attach, and tabs you lend to an agent."
+      },
       "@timon/web-push": {
         "label": "Web push",
         "description": "System notifications on your phone, over Web Push. Needs the notification centre and VAPID keys."

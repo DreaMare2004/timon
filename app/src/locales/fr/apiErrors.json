@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "image_refused": "L'image a été refusée ({reason}).",
     "mission_fence_refused": "Timon a refusé de lancer cette mission : l'isolation des missions est réglée sur obligatoire, et cette machine ne peut pas la clôturer. Changez le mode dans les réglages de sécurité, ou corrigez ce que signale le diagnostic.",
     "mission_fence_blocked": "Timon n’a pas lancé cette mission : la clôture des missions ({mechanism}) ne la laisse pas {access, select, read {lire} other {écrire dans}} {path}, dont sa CLI a besoin. Voir l’isolation des missions dans les réglages de sécurité.",
     "extra_dir_refused": "Timon ne peut pas ouvrir {path} à un agent : le dossier est absent, trop large (un dossier personnel ou un disque entier), ou contient le home Timon ou des identifiants.",
@@ -718,6 +719,21 @@
     "conflict_unresolved": "Des fichiers ne sont pas encore résolus : {detail}",
     "conflict_outside_files": "La résolution change plus que les fichiers en conflit : {detail}",
     "conflict_suggest_unavailable": "Aucun agent ne peut proposer de résolution sans outils ici : {detail}",
-    "conflict_suggest_failed": "La proposition a échoué : {detail}"
+    "conflict_suggest_failed": "La proposition a échoué : {detail}",
+    "tts_unavailable": "Cette installation n'a pas de service de synthèse vocale.",
+    "tts_failed": "Le service de synthèse vocale n'a pas répondu.",
+    "clips_limit": "Trop de pages gardées : supprimez-en d'abord.",
+    "no_agent_for_project": "Aucun agent ne peut prendre ce type de tâche dans ce projet.",
+    "clip_not_found": "Cette page gardée n'existe plus.",
+    "permission_denied": "Ce compte n'a pas le droit de faire cela ({permission}).",
+    "secret_in_steps": "Une valeur saisie ressemble à un secret : faites-en une variable.",
+    "card_gone": "Cette carte a déjà reçu une réponse ou a expiré.",
+    "card_app_only": "Ce formulaire se remplit dans l'application Timon.",
+    "answers_invalid": "Les réponses ne correspondent pas à ce formulaire.",
+    "choice_not_offered": "Ce choix n'est pas proposé pour cette carte.",
+    "remote_requires_https": "Un Chrome sur un autre ordinateur ne peut s’appairer qu’en HTTPS.",
+    "remote_origin_required": "Un Chrome qui s'appaire par l'adresse de l'application doit indiquer l'adresse HTTPS qu'il utilise.",
+    "local_only_route": "Cette route est réservée au Chrome de l'ordinateur où tourne Timon.",
+    "relay_requires_remote_pairing": "Cette extension a été appairée sur l'ordinateur où tourne Timon : appairez-la de nouveau par cette adresse."
   }
 }

@@ -1,0 +1,344 @@
+// End-to-end check of the autonomous agents, in a throwaway Chromium profile, against a fake daemon written in this file:
+// the extension connects to its stream, the agent's commands arrive as frames, run in a REAL window with a real tab group
+// and real chrome.debugger input, and the answers are posted back. No agent runs, no npm dependency.
+//
+// Usage:  CHROMIUM_BIN=/path/to/chromium node extensions/chrome/e2e/agents.mjs [out-dir]
+//   out-dir  where the screenshots (S-*.png) go, outside the repository (optional)
+// CHROMIUM_NO_SANDBOX=1 adds --no-sandbox (throwaway profile only). Never point it at a personal profile.
+import { spawn } from "node:child_process";
+import { englishExtension, hostRules, PRESENT_DIR, makeRenderer, pages, snap } from "./present.mjs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const bin = process.env.CHROMIUM_BIN;
+if (!bin) {
+  console.log("skipped: set CHROMIUM_BIN to a Chromium / Chrome for Testing binary");
+  process.exit(0);
+}
+const out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+const extension = process.env.PRESENT_DIR ? englishExtension(resolve(import.meta.dirname, ".."), { hosts: ["stride.example"] }) : resolve(import.meta.dirname, "..");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const cleanups = [];
+const step = (msg) => console.log(`ok: ${msg}`);
+const check = (cond, msg) => { if (!cond) throw new Error(msg); };
+async function until(what, fn, ms = 20_000) {
+  const deadline = Date.now() + ms;
+  let last;
+  while (Date.now() < deadline) {
+    try { const v = await fn(); if (v) return v; } catch (e) { last = e; }
+    await sleep(150);
+  }
+  throw new Error(`timed out waiting for ${what}${last ? ` (${last.message})` : ""}`);
+}
+async function stop(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((r) => child.once("exit", r));
+  child.kill("SIGTERM");
+  const timer = setTimeout(() => child.kill("SIGKILL"), 5_000);
+  await exited;
+  clearTimeout(timer);
+}
+async function attach(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("devtools socket failed")); });
+  let id = 0;
+  const pending = new Map();
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    const p = pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result);
+  };
+  const send = (method, params = {}) => new Promise((res, rej) => {
+    id += 1;
+    pending.set(id, { resolve: res, reject: rej });
+    setTimeout(() => rej(new Error(`${method} got no answer`)), 20_000).unref();
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  cleanups.push(async () => ws.close());
+  return {
+    send,
+    async eval(expression) {
+      const o = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (o.exceptionDetails) throw new Error(o.exceptionDetails.exception?.description ?? o.exceptionDetails.text);
+      return o.result.value;
+    },
+    async shot(file, width = 380, height = 900) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false });
+      writeFileSync(file, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+    },
+  };
+}
+
+// ── The fake daemon: the stream, presence and result routes, and just enough of the rest for the panel ──
+const ADA_LOOK = { shape: "cloud", color: "#ff8a2a", eyes: "happy", acc: "quill" };
+const TOKEN = "tcx_" + "e".repeat(40);
+const streams = new Set();
+const presences = [];
+const results = new Map();
+const waiters = new Map();
+const daemon = createServer((req, res) => {
+  res.setHeader("access-control-allow-origin", req.headers.origin ?? "*");
+  res.setHeader("access-control-allow-headers", "authorization, content-type");
+  if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
+  if (req.headers.authorization !== `Bearer ${TOKEN}`) { res.writeHead(401).end("{}"); return; }
+  const path = new URL(req.url, "http://x").pathname.replace("/api/chrome-extension", "");
+  if (process.env.E2E_DEBUG) console.log("daemon", req.method, path);
+  let body = "";
+  req.on("data", (c) => { body += c; });
+  req.on("end", () => {
+    const json = (o, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
+    if (path === "/autonomous/stream") {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write("event: ready\ndata: {}\n\n");
+      streams.add(res);
+      res.on("close", () => streams.delete(res)); // not req: a request "closes" once its body is read
+      return;
+    }
+    if (path === "/control/stream") { res.writeHead(200, { "content-type": "text/event-stream" }); res.write("event: ready\ndata: {}\n\n"); return; }
+    if (path === "/autonomous/presence") { presences.push(JSON.parse(body)); return json({ ok: true }); }
+    if (path === "/autonomous/result") {
+      const r = JSON.parse(body);
+      results.set(r.command_id, r);
+      waiters.get(r.command_id)?.(r);
+      return json({ ok: true });
+    }
+    if (path === "/me") return json({ user: { name: "E2E" }, appearance: { scheme: "light", theme: "timon" } });
+    if (path === "/projects") return json({ projects: [] });
+    // The presentation run gives Ada a look and a running mission, so the control room shows what she is doing.
+    if (path === "/agents") return json({ agents: [PRESENT_DIR ? { name: "Ada", project: "site", emoji: null, color: "#e0b15f", icon_url: null, look: ADA_LOOK, avatar: "mascot" } : { name: "Ada" }, { name: "Bob" }] });
+    if (path === "/control") return json({ missions: PRESENT_DIR ? [{ id: "m-ada", agent: "Ada", title: "Filling the waitlist form", kind: "delegated", started_at: Date.now() - 90e3, waiting: false }] : [], tasks: [], notifications: [] });
+    if (path === "/pending") return json({ cards: [] });
+    json({});
+  });
+});
+await new Promise((r) => daemon.listen(0, "127.0.0.1", r));
+cleanups.push(async () => { for (const s of streams) s.end(); daemon.close(); });
+const base = `http://127.0.0.1:${daemon.address().port}`;
+
+let seq = 0;
+/** Sends one command down the stream, resolves with the extension's posted answer. */
+async function command(agent, tool, args = {}) {
+  check(streams.size > 0, "the extension has no open stream");
+  const id = crypto.randomUUID();
+  seq += 1;
+  const answer = new Promise((resolve_, reject) => {
+    waiters.set(id, resolve_);
+    setTimeout(() => reject(new Error(`no answer to ${tool} in 40 s`)), 40_000).unref();
+  });
+  for (const s of streams) s.write(`event: autonomous-command\ndata: ${JSON.stringify({ id, agent, tool, args, deadline: Date.now() + 120_000 })}\n\n`);
+  return answer;
+}
+const textOf = (r) => (r.data?.content ?? []).map((c) => c.text ?? `[${c.type}]`).join("\n");
+
+// A page with a button that changes its own title, a text field and a password field.
+const page = createServer((req, res) => {
+  res.setHeader("content-type", "text/html; charset=utf-8");
+  res.end(pages.waitlist().replace("<title>Join the waitlist · Stride</title>", `<title>Join the waitlist · Stride${PRESENT_DIR ? "" : ` ${req.url}`}</title>`));
+});
+await new Promise((r) => page.listen(0, "127.0.0.1", r));
+cleanups.push(async () => page.close());
+const site = PRESENT_DIR ? "http://stride.example" : `http://127.0.0.1:${page.address().port}`;
+
+const profile = mkdtempSync(join(tmpdir(), "timon-agents-e2e-"));
+cleanups.push(async () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
+const port = 9222 + Math.floor(Math.random() * 500);
+const browser = spawn(bin, [
+  `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${extension}`,
+  `--disable-extensions-except=${extension}`, ...hostRules({ "stride.example": page.address().port }), "--no-first-run", `--lang=${process.env.CAPTURE_LANG ?? "en-US"}`, "--no-default-browser-check", "--headless=new",
+  ...(process.env.CHROMIUM_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "about:blank",
+], { stdio: "ignore" });
+cleanups.push(() => stop(browser));
+const cdp = `http://127.0.0.1:${port}`;
+const targets = async () => (await fetch(`${cdp}/json/list`)).json();
+
+let failed = false;
+try {
+  const worker = await until("the service worker", async () => (await targets()).find((t) => t.type === "service_worker" && t.url.endsWith("/src/background.js")));
+  const extId = new URL(worker.url).host;
+  const sw = await attach(worker.webSocketDebuggerUrl);
+  await until("the worker's extension context", async () => (await sw.eval("typeof chrome")) === "object" && (await sw.eval("typeof chrome.storage")) === "object");
+
+  // Pair by writing the connection (the pairing flow itself has its own e2e), settings left at their defaults.
+  await sw.eval(`chrome.storage.local.set({ 'timon.connection': { baseUrl: ${JSON.stringify(base)}, token: ${JSON.stringify(TOKEN)} } })`);
+  // The service worker cannot message itself: it creates the offscreen document the way ensureOffscreen() does.
+  await sw.eval("chrome.offscreen.createDocument({ url: 'src/offscreen.html', reasons: ['WORKERS'], justification: 'e2e' })");
+  await until("the stream of commands", () => streams.size > 0, 30_000).catch(async (e) => {
+    const off = (await targets()).find((t) => t.url.includes("offscreen.html"));
+    const msg = off ? await (await attach(off.webSocketDebuggerUrl)).eval(`(async () => { const c = await chrome.runtime.sendMessage({ type: 'get-connection' }); try { const r = await fetch(c.connection.baseUrl + '/api/chrome-extension/me', { headers: { authorization: 'Bearer ' + c.connection.token } }); return 'me ' + r.status + ' ' + JSON.stringify(c); } catch (x) { return 'fetch failed: ' + x.message + ' ' + JSON.stringify(c); } })()`) : "no offscreen document";
+    throw new Error(`${e.message}; ${msg}`);
+  });
+  step("the extension followed the daemon's stream of commands");
+
+  // 1. off by default
+  await until("a presence", () => presences.length > 0, 60_000);
+  let r = await command("Ada", "tabs_create", { url: `${site}/a` });
+  check(!r.ok && /switched off/.test(r.error), `the mode must be off by default: ${JSON.stringify(r)}`);
+  const windowsBefore = (await targets()).filter((t) => t.type === "page").length;
+  check(windowsBefore === 1, "a window was opened while the mode was off");
+  step("off by default: the agent is told so and no window opens");
+
+  // 2. switch it on
+  await sw.eval(`chrome.storage.local.set({ 'timon.agents.enabled': true, 'timon.agents.label': 'Work', 'timon.agents.account': 'e2e@work.test' })`);
+  await until("the presence that says it is on", () => presences.at(-1)?.enabled === true && presences.at(-1)?.label === "Work");
+  step("presence tells the daemon the mode is on, with the profile name and account");
+
+  // 3. one window and one tab group per agent
+  r = await command("Ada", "tabs_create", { url: `${site}/a` });
+  check(r.ok, `tabs_create: ${JSON.stringify(r)}`);
+  r = await command("Bob", "tabs_create", { url: `${site}/b` });
+  check(r.ok, `tabs_create Bob: ${JSON.stringify(r)}`);
+  const state = await sw.eval(`(async () => {
+    const groups = await chrome.tabGroups.query({});
+    const wins = await chrome.windows.getAll({ populate: true });
+    return { groups: groups.map((g) => g.title).sort(), windows: wins.length };
+  })()`);
+  check(JSON.stringify(state.groups) === JSON.stringify(["Timon · Ada", "Timon · Bob"]), `tab groups: ${JSON.stringify(state)}`);
+  check(state.windows >= 3, `each agent has its own window: ${JSON.stringify(state)}`);
+  step(`one window and one tab group per agent: ${state.groups.join(", ")}`);
+
+  // 4. the agents never see each other's tabs
+  const adaTabs = textOf(await command("Ada", "tabs_context"));
+  check(adaTabs.includes(`${site}/a`) && !adaTabs.includes(`${site}/b`), `Ada sees: ${adaTabs}`);
+  const bobTabId = Number(textOf(await command("Bob", "tabs_context")).match(/tabId=(\d+)/)[1]);
+  r = await command("Ada", "get_page_text", { tabId: bobTabId });
+  check(!r.ok && /does not belong to Ada/.test(r.error), `Ada reached Bob's tab: ${JSON.stringify(r)}`);
+  step("an agent cannot read or touch another agent's tab");
+
+  // 5. read the page, find, real click through chrome.debugger
+  r = await command("Ada", "get_page_text");
+  check(r.ok && /waitlist/.test(textOf(r)), `get_page_text: ${textOf(r)}`);
+  r = await command("Ada", "find", { query: "Join the waitlist" });
+  const ref = textOf(r).match(/\[(ref_\d+)\]/)?.[1];
+  check(ref, `find gave no ref: ${textOf(r)}`);
+  r = await command("Ada", "computer", { action: "left_click", ref });
+  check(r.ok, `click: ${JSON.stringify(r)}`);
+  r = await command("Ada", "tabs_context");
+  check(/clicked/.test(textOf(r)), `the real click did not reach the page: ${textOf(r)}`);
+  step("find returned a ref, and a real click (chrome.debugger) changed the page");
+
+  // 6. typing: a text field takes it, a password field never does
+  r = await command("Ada", "find", { query: "Your name" });
+  const field = textOf(r).match(/\[(ref_\d+)\]/)[1];
+  await command("Ada", "computer", { action: "left_click", ref: field });
+  r = await command("Ada", "computer", { action: "type", text: "Ada" });
+  check(r.ok, `type in a text field: ${JSON.stringify(r)}`);
+  r = await command("Ada", "find", { query: "Secret" });
+  const secret = textOf(r).match(/\[(ref_\d+)\]/)[1];
+  r = await command("Ada", "form_input", { ref: secret, value: "hunter2" });
+  check(!r.ok && /Password fields are off limits/.test(r.error), `form_input in a password field: ${JSON.stringify(r)}`);
+  await command("Ada", "computer", { action: "left_click", ref: secret });
+  r = await command("Ada", "computer", { action: "type", text: "hunter2" });
+  check(!r.ok && /Password fields are off limits/.test(r.error), `type in a password field: ${JSON.stringify(r)}`);
+  r = await command("Ada", "computer", { action: "key", text: "h" });
+  check(!r.ok && /Password fields are off limits/.test(r.error), `key in a password field: ${JSON.stringify(r)}`);
+  step("typing works in a text field and is refused in a password field (text, key and form_input)");
+
+  {
+    const adaTab = (await targets()).find((t) => t.type === "page" && t.url === `${site}/a`);
+    const adaPage = await attach(adaTab.webSocketDebuggerUrl);
+    check(await adaPage.eval("!!document.getElementById('__timon_halo')"), "the extension shows the halo on the agent's page");
+    step("the agent's page shows the halo while it acts");
+  }
+  if (PRESENT_DIR) {
+    // The set's picture: Ada's own window (halo, her mascot, the name typed, the secret left empty) next to the control
+    // room that says what she is doing. Nothing is staged: the halo is what the extension draws for an autonomous agent.
+    // A panel of its own for the picture, opened now: later steps add tabs and windows to what the control room lists.
+    const shotTarget = await (await fetch(`${cdp}/json/new?${encodeURIComponent(`chrome-extension://${extId}/src/sidepanel.html`)}`, { method: "PUT" })).json();
+    const panel = await attach(shotTarget.webSocketDebuggerUrl);
+    await until("the panel", () => panel.eval("!!document.querySelector('#app')?.children.length"));
+    await panel.eval(`(async () => { const { go } = await import('./views/router.js'); go('control'); })()`).catch(() => {});
+    await until("Ada in the control room", () => panel.eval("document.body.innerText.includes('Filling the waitlist form')"), 20_000);
+    const tab = (await targets()).find((t) => t.type === "page" && t.url === `${site}/a`);
+    const win = await attach(tab.webSocketDebuggerUrl);
+    // The halo and Ada's mascot are the product's: the extension drew them on the page while Ada acted. The mascot
+    // goes next to the name field she filled.
+    r = await command("Ada", "computer", { action: "hover", ref: field });
+    check(r.ok, `hover: ${JSON.stringify(r)}`);
+    check((await win.eval("document.getElementById('u').value")) === "Ada" && (await win.eval("document.getElementById('p').value")) === "", "the name is filled and the secret is empty");
+    await win.eval("document.activeElement?.blur(); document.title = 'Join the waitlist · Stride'"); // the test page retitles itself on click: the picture shows the real one
+    await panel.eval("true");
+    await new Promise((r) => setTimeout(r, 2500)); // the Control view repaints its agent rows on a timer
+    const renderer = await makeRenderer({ cdpBase: cdp, attach, openTab: async (u) => (await fetch(`${cdp}/json/new?${encodeURIComponent(u)}`, { method: "PUT" })).json() });
+    await snap({ name: "agent-window", panel, page: win, title: "Join the waitlist · Stride", url: "stride.example/waitlist", renderer, group: "Timon · Ada" });
+    await renderer.close();
+    await fetch(`${cdp}/json/close/${shotTarget.id}`).catch(() => {});
+  }
+  // 7. screenshot
+  r = await command("Ada", "computer", { action: "screenshot" });
+  check(r.ok && r.data.content.some((c) => c.type === "image" && c.data.length > 1000), "no screenshot image");
+  step("screenshot returned an image");
+
+  // 8. javascript_exec: its own switch, isolated world
+  r = await command("Ada", "javascript_exec", { code: "document.title" });
+  check(!r.ok && /switched off/.test(r.error), `javascript_exec must be off by default: ${JSON.stringify(r)}`);
+  await sw.eval("chrome.storage.local.set({ 'timon.agents.javascript': true })");
+  await until("the javascript switch in presence", () => presences.at(-1)?.javascript === true);
+  r = await command("Ada", "javascript_exec", { code: "document.querySelectorAll('button').length + (typeof window.pageGlobal)" });
+  check(r.ok, `javascript_exec: ${JSON.stringify(r)}`);
+  step(`javascript_exec refused by default, then works once switched on: ${textOf(r).replaceAll("\n", " ")}`);
+
+  // 9. blocked sites, subdomains included
+  await sw.eval("chrome.storage.local.set({ 'timon.agents.blocked': { 'localhost': { agent: 'user', at: 'x' } } })");
+  r = await command("Ada", "tabs_create", { url: "http://sub.localhost:1/" });
+  check(!r.ok && /blocked sub\.localhost/.test(r.error), `a subdomain of a blocked site: ${JSON.stringify(r)}`);
+  await sw.eval("chrome.storage.local.set({ 'timon.agents.blocked': {} })");
+  step("a blocked site refuses its subdomains");
+
+  // 10. ask before each new site: the window, and the 3 answers
+  await sw.eval("chrome.storage.local.set({ 'timon.agents.ask': true })");
+  await until("ask in presence", async () => true);
+  const asking = command("Ada", "tabs_create", { url: "http://localhost:" + page.address().port + "/ask" });
+  const approve = await until("the approval window", async () => (await targets()).find((t) => t.url.includes("/src/agents/approve.html")));
+  const dlg = await attach(approve.webSocketDebuggerUrl);
+  await until("approval buttons", () => dlg.eval("!!document.getElementById('always')?.textContent"));
+  const texts = await dlg.eval("['always','once','deny'].map((i) => document.getElementById(i).textContent)");
+  check(texts.every(Boolean), `approval labels: ${texts}`);
+  if (out) await dlg.shot(join(out, "S-approve.png"), 480, 360);
+  await dlg.eval("document.getElementById('once').click()");
+  r = await asking;
+  check(r.ok, `after "only this time": ${JSON.stringify(r)}`);
+  step("the approval window asked, \"Only this time\" let the agent in");
+  await sw.eval("chrome.storage.local.set({ 'timon.agents.ask': false })");
+
+  // 11. the panel: settings and the control room, then the stop
+  const panelTarget = await (await fetch(`${cdp}/json/new?${encodeURIComponent(`chrome-extension://${extId}/src/sidepanel.html`)}`, { method: "PUT" })).json();
+  const panel = await attach(panelTarget.webSocketDebuggerUrl);
+  await until("the panel", () => panel.eval("!!document.querySelector('#app')?.children.length"));
+  await panel.eval(`(async () => { const { go } = await import('./views/router.js'); go('control'); })()`).catch(() => {});
+  await until("the control room's running agents", () => panel.eval("document.body.innerText.includes('Ada')"), 20_000).catch(() => {});
+  if (out) await panel.shot(join(out, "S-control.png"));
+  const listed = await panel.eval("document.body.innerText");
+  check(/Ada/.test(listed) && /Bob/.test(listed), `the control room does not list the running agents: ${listed.slice(0, 300)}`);
+  step("the control room lists the autonomous agents that are working");
+  await panel.eval(`(async () => { const { go } = await import('./views/router.js'); go('settings'); })()`).catch(() => {});
+  await until("the settings section", () => panel.eval("!!document.getElementById('agents-settings')"));
+  if (out) { await panel.eval("document.getElementById('agents-settings').scrollIntoView()"); await panel.shot(join(out, "S-settings.png"), 380, 900); }
+  step("the settings section shows");
+  r = await panel.eval("chrome.runtime.sendMessage({ type: 'agents-stop', agent: 'Bob' })");
+  await until("Bob's window to close", async () => !textOf(await command("Bob", "tabs_context")).includes("tabId="));
+  check((await sw.eval("chrome.tabGroups.query({}).then((g) => g.map((x) => x.title).sort())")).join() === "Timon · Ada", "stopping Bob must leave Ada alone");
+  step("stop closes one agent's window and leaves the others");
+
+  // 12. pause refuses, resume lets through
+  await sw.eval("chrome.storage.local.set({ 'timon.agents.paused': true })");
+  r = await command("Ada", "tabs_context");
+  check(!r.ok && /paused/.test(r.error), `pause: ${JSON.stringify(r)}`);
+  await sw.eval("chrome.storage.local.set({ 'timon.agents.paused': false })");
+  step("pause refuses with an error, resuming lets agents through");
+
+  // 13. switching the mode off closes every agent's window
+  await sw.eval("chrome.storage.local.set({ 'timon.agents.enabled': false })");
+  await until("windows to close", async () => (await sw.eval("chrome.tabGroups.query({}).then((g) => g.length)")) === 0);
+  step("switching the mode off closes the agents' windows");
+} catch (err) {
+  failed = true;
+  console.error(`fail: ${err.message}`);
+} finally {
+  for (const fn of cleanups.reverse()) await fn().catch(() => {});
+}
+process.exit(failed ? 1 : 0);

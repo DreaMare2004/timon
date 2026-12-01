@@ -12,6 +12,7 @@ packages; the installed app ships them with the code.
 | `app/src/vendor/vault-graph/` | Sigma.js, graphology | MIT | [NOTICE.md](app/src/vendor/vault-graph/NOTICE.md) |
 | `app/src/styles/fonts/SymbolsNerdFontMono-Regular.woff2` | Symbols Nerd Font Mono 3.5.1 | MIT | [NOTICE.md](app/src/styles/fonts/NOTICE.md), [LICENSE-nerd-fonts](app/src/styles/fonts/LICENSE-nerd-fonts) |
 | `app/src/styles/fonts/InterVariable.woff2` | Inter 4.1 | OFL-1.1 | [NOTICE.md](app/src/styles/fonts/NOTICE.md), [LICENSE-inter](app/src/styles/fonts/LICENSE-inter) |
+| `extensions/chrome/src/agents/` (`lib.js`, `page-scripts.js`, parts of `sessions.js`, `tools.js`, `cdp.js`), `orchestrator/bin/chrome-mcp.mjs` | "Timon in Chrome" 0.5.0 by Florent BL (tool names, schemas, page scripts, key parsing, window and tab-group handling), adapted | MIT | Copyright (c) Florent BL; each file says so in its header |
 | `plugins/hermes-gateway/` | run handling ported from Hermes Web UI (`api/gateway_chat.py`) | MIT | [NOTICE](plugins/hermes-gateway/NOTICE) |
 
 ## Dependencies that call for a notice

@@ -30,6 +30,7 @@ import * as navigateTools from './mcp-tools-navigate.mjs';
 import * as onboardingTools from './mcp-tools-onboarding.mjs';
 import * as setupTools from './mcp-tools-setup.mjs';
 import * as uiDocumentTools from './mcp-tools-ui-documents.mjs';
+import * as chromeTools from './mcp-tools-chrome.mjs';
 
 const ORCH = process.env.TIMON_ORCH_URL || 'http://localhost:3000';
 
@@ -1418,7 +1419,7 @@ const DEPRECATED_TOOL_ALIASES = {
   todo_later_delete: 'project_todo_delete',
 };
 
-const EXTRA_MODULES = [agentTools, missionTools, kanbanTools, projectTools, systemTools, widgetTools, computerUseTools, islandTools, navigateTools, onboardingTools, setupTools, uiDocumentTools];
+const EXTRA_MODULES = [agentTools, missionTools, kanbanTools, projectTools, systemTools, widgetTools, computerUseTools, islandTools, navigateTools, onboardingTools, setupTools, uiDocumentTools, chromeTools];
 const EXTRA_HANDLERS = Object.assign({}, ...EXTRA_MODULES.map((m) => m.handlers));
 for (const m of EXTRA_MODULES) TOOLS.push(...m.tools);
 

@@ -1,0 +1,128 @@
+{
+  "chromeExtension": {
+    "title": "Extension Chrome",
+    "description": "Parlez à vos agents depuis le panneau latéral de Chrome. Autorisez l'extension une fois : cette page lui remet un jeton qui lui est propre, que vous pouvez révoquer à tout moment.",
+    "authorize": {
+      "title": "Autoriser l'extension Chrome",
+      "notChrome": "Ce navigateur ne peut pas joindre l'extension. Ouvrez cette page dans Chrome, ou utilisez un code à usage unique ci-dessous.",
+      "idLabel": "Identifiant de l'extension (32 lettres, de a à p)",
+      "nameLabel": "Nom (facultatif)",
+      "namePlaceholder": "Chrome sur mon portable",
+      "submit": "Autoriser",
+      "working": "Autorisation…",
+      "success": "L'extension est autorisée.",
+      "errors": {
+        "invalid_id": "Un identifiant d'extension compte 32 lettres de a à p.",
+        "unavailable": "Ce navigateur ne peut pas écrire aux extensions. Ouvrez cette page dans Chrome, ou utilisez un code à usage unique.",
+        "no_extension": "L'extension n'a pas répondu. Vérifiez son identifiant, qu'elle est installée et activée, puis réessayez.",
+        "rejected": "L'extension a refusé l'appairage. Vérifiez qu'elle vient de ce Timon.",
+        "rejected_origin": "L'extension a refusé l'appairage : cette page n'est pas une page Timon locale.",
+        "rejected_verify": "L'extension n'a pas pu faire confirmer le jeton par le daemon Timon. Réessayez, ou utilisez un code à usage unique.",
+        "rejected_unreachable": "L'extension n'a pas pu joindre le daemon Timon. Vérifiez qu'il tourne, puis réessayez.",
+        "rejected_existing": "L'extension est déjà connectée à un autre Timon. Déconnectez-la d'abord dans l'extension, puis autorisez à nouveau.",
+        "request": "Timon n'a pas pu autoriser l'extension. Réessayez."
+      }
+    },
+    "code": {
+      "title": "Code à usage unique",
+      "hint": "Si le bouton ci-dessus ne marche pas, générez un code et saisissez-le dans l'extension. Il est valable 5 minutes et ne sert qu'une fois.",
+      "generate": "Générer un code",
+      "error": "Le code n'a pas pu être généré. Au plus 5 peuvent attendre en même temps.",
+      "address": "Adresse à saisir dans l'extension :",
+      "expires": "Expire le {date}",
+      "remoteAddress": "Un Chrome sur un autre ordinateur utilise plutôt cette adresse :",
+      "remoteHint": "Dans ce Chrome, ouvrez l’extension Timon, choisissez « Timon sur un autre ordinateur », saisissez cette adresse HTTPS et le code. Un Timon sur cette machine pourra alors lire et agir dans ce Chrome selon vos réglages : n’activez l’autonomie que pour un Chrome de confiance."
+    },
+    "list": {
+      "title": "Extensions appairées",
+      "empty": "Aucune extension n'est appairée.",
+      "loadError": "Les extensions appairées n'ont pas pu être chargées.",
+      "extensionId": "ID {id}",
+      "lastSeen": "Dernière activité {date}",
+      "neverSeen": "Aucune activité pour l'instant",
+      "revoke": "Révoquer",
+      "revoked": "Extension révoquée.",
+      "revokeError": "L'extension n'a pas pu être révoquée.",
+      "remote": "Chrome sur un autre ordinateur · {origin}"
+    },
+    "all": {
+      "requestsTitle": "Un profil Chrome demande à se connecter",
+      "requestText": "Le profil Chrome « {label} » demande à se connecter à Timon sur cet ordinateur.",
+      "allow": "Autoriser",
+      "deny": "Refuser",
+      "requestGone": "Cette demande a déjà été traitée ou a expiré."
+    },
+    "connect": {
+      "title": "Connecter Chrome",
+      "intro": "Timon travaille dans votre Chrome grâce à une petite extension. Ajoutez-la à chaque profil que vous utilisez : un clic par profil, rien à saisir.",
+      "none": "Aucun profil Chrome trouvé sur cet ordinateur. Installez Chrome, ouvrez-le une fois, puis revenez.",
+      "loadError": "Timon n’a pas pu lire vos profils Chrome.",
+      "refresh": "Actualiser",
+      "state": {
+        "connected": "Connecté",
+        "paired": "Connecté (fenêtre fermée)",
+        "installed": "Extension installée, pas connectée",
+        "not_installed": "Extension non ajoutée",
+        "removed": "Extension retirée de ce profil"
+      },
+      "action": {
+        "add": "Ajouter à ce profil",
+        "pair": "Connecter ce profil",
+        "waiting": "En attente de l’extension…",
+        "retry": "Réessayer"
+      },
+      "waitingHint": "Ajoutez l’extension dans ce profil (Chrome vous demande de l’activer) : cette ligne passe à « Connecté » toute seule.",
+      "failedHint": "L’extension n’est pas apparue à temps.",
+      "browserProfile": "{name} ({browser})",
+      "store": {
+        "title": "Depuis le Chrome Web Store",
+        "body": "« Ajouter à ce profil » ouvre la page de l’extension Timon dans ce profil."
+      },
+      "provisional": {
+        "title": "Provisoire : pas encore sur le Chrome Web Store",
+        "body": "Tant que l’extension n’est pas publiée, « Ajouter à ce profil » ouvre une page d’aide pour les contributeurs (mode développeur, charger l’extension non empaquetée). Elle n’est pas encore destinée à tout le monde."
+      },
+      "autonomy": {
+        "title": "Laisser mes agents naviguer seuls",
+        "intro": "Un seul interrupteur pour tous vos profils connectés. Désactivé par défaut.",
+        "on": "Les agents peuvent naviguer seuls dans tous les profils connectés.",
+        "off": "Les agents ne peuvent pas naviguer seuls.",
+        "applied": "{count} profils connectés sur {total} l’appliquent.",
+        "enable": "Activer…",
+        "disable": "Désactiver",
+        "consentTitle": "Ce que les agents pourront faire",
+        "consentBody": "Les agents lancés par Timon (routines, tâches, autres agents) ouvriront des sites dans une fenêtre à eux, dans vos profils Chrome connectés, avec les comptes où vous êtes connecté, et cliqueront et saisiront sans que vous soyez devant l’écran. Ils ne saisissent jamais dans un champ de mot de passe et ne voient jamais vos autres onglets.",
+        "guardrails": "Vos limites : bloquer des sites, demander avant chaque nouveau site, désactiver JavaScript, mettre en pause ou tout arrêter depuis l’extension. Un agent ne peut jamais l’activer lui-même : vous seul, ici ou dans l’extension.",
+        "agree": "J’ai compris et j’accepte",
+        "confirm": "Activer",
+        "cancel": "Annuler",
+        "error": "Le réglage n’a pas pu être modifié."
+      },
+      "advanced": {
+        "title": "Avancé",
+        "hint": "Appairage par identifiant d’extension ou code à usage unique, et extensions appairées à révoquer. La plupart des gens n’en ont jamais besoin."
+      },
+      "card": {
+        "title": "Connecter Chrome",
+        "body": "Laissez vos agents travailler dans votre navigateur. Une minute, rien à saisir.",
+        "action": "Connecter Chrome",
+        "pending": "Un profil Chrome demande à se connecter. Autorisez-le ci-dessous."
+      },
+      "everywhere": {
+        "title": "Tous mes profils d’un coup",
+        "intro": "Un clic propose l’extension à chaque profil des navigateurs basés sur Chrome de cet ordinateur. Chrome vous demandera d’activer l’extension dans chaque profil ; chaque ligne ci-dessous passe à « Connecté » au fur et à mesure.",
+        "unavailable": "Disponible dès la publication sur le Chrome Web Store.",
+        "add": "Ajouter à tous mes profils",
+        "placed": "C’est fait : vos navigateurs proposent maintenant l’extension dans chaque profil.",
+        "waiting": "En attente de votre activation dans {count} profil(s).",
+        "remove": "Retirer de tous mes profils",
+        "removeHint": "Cela arrête de proposer l’extension. Une extension déjà installée reste en place tant que vous ne la retirez pas depuis Chrome (chrome://extensions).",
+        "error": "Les navigateurs n’ont pas pu être mis à jour."
+      },
+      "remote": {
+        "label": "{name} · sur un autre ordinateur ({origin})",
+        "note": "Ce Chrome est sur un autre ordinateur : seuls ses profils connectés sont pilotables. Timon ne peut pas y ouvrir ni y ajouter de profil."
+      }
+    }
+  }
+}

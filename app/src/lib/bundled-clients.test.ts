@@ -171,6 +171,8 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       // The bell: one widget, first placed on the top bar's line; a button in
       // a sidebar, a card of the dropdown's list in a wide zone.
       ['plugin:@timon/notifications:bell', 'Notification bell', 'topbar.widget', 320, 160],
+      // Home card while no Chrome profile is connected (it hides itself once one is).
+      ['plugin:@timon/chrome-extension:connect', 'Connect Chrome', 'gauche', 220, 150],
     ],
   );
 });

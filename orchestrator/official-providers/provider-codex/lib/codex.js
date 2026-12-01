@@ -218,10 +218,25 @@ function withoutToken(plan) {
 }
 
 /**
- * The servers that ask codex for the mission's token, by name: Timon's own, the project's browser and
- * computer use. A server left out starts without a token, and the daemon refuses every call it makes.
+ * The names of the servers that ask codex for the mission's token: every Timon-composed stdio server
+ * whose environment carried it in the plan (Timon's own, forms, the project's browser, computer use,
+ * the agent's Chrome window). Read from the plan, not from a list of roles kept here: a role added
+ * to the daemon would otherwise start without a token, and the daemon would refuse every call it makes.
+ *
+ * @param {import('@timon-ai/sdk/provider').ProviderMcpPlan} plan
+ * @returns {Set<string>}
  */
-const TOKEN_ASKERS = new Set(['timon', 'forms', 'browser', 'computer']);
+function tokenAskers(plan) {
+    const tokenRef = plan.identityEnv.TIMON_API_TOKEN;
+    const names = new Set();
+    if (tokenRef === undefined)
+        return names;
+    for (const server of plan.servers) {
+        if (server.type === 'stdio' && server.role !== 'user' && Object.values(server.env).includes(tokenRef))
+            names.add(server.name);
+    }
+    return names;
+}
 
 /** MIME → file extension for attached images. Codex infers the format from the
  *  content, but a correct extension avoids ambiguity. */
@@ -361,8 +376,9 @@ export function createCodexProvider(services, log) {
         // CLI's parser. `permissionPrompt` stays off: codex has no `--permission-prompt-tool`, so the
         // forms server only serves its forms (a question, the Kanban planner).
         const plan = await services.mcp(opts);
+        const askers = tokenAskers(plan);
         const servers = runtime.mcp.serializeCodexMcpToml(withoutToken(plan), {
-            forward: (server) => (TOKEN_ASKERS.has(server.role) ? ['TIMON_API_TOKEN'] : []),
+            forward: (server) => (askers.has(server.name) ? ['TIMON_API_TOKEN'] : []),
         });
         // config.toml. Rewritten every spawn so MCP toggles take effect on the next turn without
         // surgery. The provider's root key first (a TOML constraint), then the Windows sandbox, the

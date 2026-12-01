@@ -111,6 +111,22 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // screens did not: one value of the launching account, nothing runs.
   'mcp__timon__onboarding_profile_get',
   'mcp__timon__onboarding_profile_set',
+  // The agent's own Chrome window (`bin/chrome-mcp.mjs`). The authority is not an Allow/Deny card, which in an
+  // unattended mission would resolve into a refusal and kill the feature: it is the person's setting in Chrome
+  // (autonomous agents OFF by default, blocked sites, per-site approval, pause, no password fields,
+  // `javascript_exec` on its own switch), enforced by the extension, plus the daemon's refusal while the mode is off.
+  'mcp__chrome__list_profiles',
+  'mcp__chrome__switch_profile',
+  'mcp__chrome__tabs_context',
+  'mcp__chrome__tabs_create',
+  'mcp__chrome__tabs_close',
+  'mcp__chrome__navigate',
+  'mcp__chrome__get_page_text',
+  'mcp__chrome__read_page',
+  'mcp__chrome__find',
+  'mcp__chrome__computer',
+  'mcp__chrome__form_input',
+  'mcp__chrome__javascript_exec',
 ]);
 
 /** A tool name a harness reports for one MCP tool: no wildcard, no shell syntax. */

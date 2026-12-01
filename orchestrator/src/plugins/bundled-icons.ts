@@ -57,6 +57,8 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   '@timon/web-push':
     '<rect x="6.5" y="3" width="11" height="18" rx="2.2"/><path d="M10.5 18h3"/><path d="M12 6.5v6M9.5 10l2.5 2.5 2.5-2.5"/>',
+  '@timon/chrome-extension':
+    '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M14.5 5v14"/><path d="M17 9h.01"/>',
   '@timon/memory':
     '<path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z"/><path d="M3.5 12l8.5 4.5 8.5-4.5"/><path d="M3.5 16l8.5 4.5 8.5-4.5"/>',
   '@timon/kanban':

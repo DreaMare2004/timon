@@ -51,6 +51,7 @@ const sidebars: SidebarsConfig = {
         "usage/network-activity",
         "usage/terminal",
         "usage/machines",
+        "usage/chrome-extension",
         "usage/connected-devices",
         "usage/git",
         "usage/projects",
