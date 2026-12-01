@@ -29,7 +29,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const { getHost } = await import('./host/index.js');
 await import('../tests/helpers/claude-provider.js');
 
-const { spawnAgent, upsertAgent } = await import('./agent.js');
+const { isRunning, spawnAgent, upsertAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { startWake } = await import('./wake.js');
 
@@ -194,6 +194,11 @@ test('a request an agent sends from a task mission is never redirected to the se
       toAgent: '_main', kind: 'request', payload: 'Which branch is the base of this series?' });
     await until(() => dbApi.getMessage(request.id)?.status === 'picked', 'the request to be picked');
     assert.equal(dbApi.listMissions(50, ['_main']).length, wakesBefore + 1, 'the addressee answers it');
+    // Nested under the mission that asked, never under the pilot, and for
+    // placement only: no parent agent, so no delegation return.
+    const answer = dbApi.listMissions(50, ['_main'])[0];
+    assert.equal(answer?.parent_mission_id, from, 'its wake is nested under the asking mission');
+    assert.equal(answer?.parent_agent, null);
     assert.ok(!deliveredInto(setup.pilot, 'Which branch is the base'), 'the pilot never sees it');
     assert.equal(dbApi.getTask(setup.sibling)?.creator_mission_id, setup.pilot, 'answering it does not take the helm');
   } finally {
@@ -214,14 +219,66 @@ test('a pilot that cannot be resumed still hands the series to the wake mission'
   try {
     // No session: the pilot cannot be resurrected in place.
     const setup = await seriesWithStaleLineage(h, 'doc', 'TIMON.librarian', false);
-    const wakesBefore = dbApi.listMissions(50, ['_main']).length;
+    // Its process is gone too: a live pilot takes the recap in place.
+    h.children.get(setup.pilot)!.kill();
+    await until(() => !isRunning(setup.pilot), 'the pilot process to end');
+    // The pilot's agent is woken, not the stale `_main` of the lineage: a
+    // blocked task belongs to whoever pilots its series.
+    const wakesBefore = dbApi.listMissions(50, ['timon.main']).length;
+    const staleBefore = dbApi.listMissions(50, ['_main']).length;
     dbApi.updateTaskStatus(setup.taskId, 'BLOCKED', { blockedReason: 'vault offline' });
-    await until(() => dbApi.listMissions(50, ['_main']).length > wakesBefore, 'a wake mission');
+    await until(() => dbApi.listMissions(50, ['timon.main']).length > wakesBefore, 'a wake mission');
     await until(() => remaps.length > 0, 'the series to be adopted');
-    const wake = dbApi.listMissions(50, ['_main'])[0]!.id;
+    const wake = dbApi.listMissions(50, ['timon.main'])[0]!.id;
+    assert.notEqual(wake, setup.pilot);
+    assert.equal(dbApi.listMissions(50, ['_main']).length, staleBefore, 'the stale lineage agent is not woken');
     assert.deepEqual(remaps, [wake]);
     assert.equal(dbApi.getTask(setup.sibling)?.creator_mission_id, wake);
     assert.ok(!deliveredInto(setup.pilot, 'vault offline'));
+    // Nested under the pilot it continues, for the Missions widget only: no
+    // parent agent, so its end is never sent back as a delegation return.
+    const row = dbApi.getMission(wake)!;
+    assert.equal(row.parent_mission_id, setup.pilot);
+    assert.equal(row.parent_agent, null);
+  } finally {
+    stop();
+    dbApi.remapSeriesOrchestratorMission = realRemap;
+    h.restore();
+  }
+});
+
+test('a task blocked before any mission ran it hands its series to the wake mission', { timeout: 20000 }, async () => {
+  const h = fakeHost();
+  const remaps: string[] = [];
+  const realRemap = dbApi.remapSeriesOrchestratorMission;
+  dbApi.remapSeriesOrchestratorMission = (seriesId, oldId, newId) => {
+    remaps.push(newId);
+    return realRemap.call(dbApi, seriesId, oldId, newId);
+  };
+  const stop = startWake();
+  try {
+    // A pilot with no session whose process is gone: it cannot take the recap.
+    const pilot = await spawnAgent('timon.main', 'Plan the series.');
+    h.emit(pilot, { type: 'result', subtype: 'success', is_error: false, result: 'Tasks queued.' });
+    h.children.get(pilot)!.kill();
+    await until(() => !isRunning(pilot), 'the pilot process to end');
+    // No task mission: the recap leaves from the system mission, whose
+    // `from_mission` names no series.
+    const taskId = randomUUID();
+    dbApi.createTask(taskId, 'feat of the series', 'ext.reviewer', { type: 'code', creatorMissionId: pilot });
+    const sibling = randomUUID();
+    dbApi.createTask(sibling, 'next step of the series', 'ext.reviewer', { type: 'code', creatorMissionId: pilot });
+    assert.equal(dbApi.getTask(taskId)?.mission_id ?? null, null);
+
+    const wakesBefore = dbApi.listMissions(50, ['timon.main']).length;
+    dbApi.updateTaskStatus(taskId, 'BLOCKED', { blockedReason: 'integration branch already exists' });
+    await until(() => dbApi.listMissions(50, ['timon.main']).length > wakesBefore, 'a wake mission');
+    await until(() => remaps.length > 0, 'the series to be adopted');
+    const wake = dbApi.listMissions(50, ['timon.main'])[0]!.id;
+    assert.notEqual(wake, pilot);
+    assert.deepEqual(remaps, [wake]);
+    assert.equal(dbApi.getTask(sibling)?.creator_mission_id, wake, 'the wake mission pilots the series');
+    assert.equal(dbApi.getMission(wake)?.parent_mission_id, pilot, 'nested under the pilot named by the recap');
   } finally {
     stop();
     dbApi.remapSeriesOrchestratorMission = realRemap;

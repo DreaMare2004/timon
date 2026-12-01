@@ -158,6 +158,7 @@
       "wait": "Attendre",
       "approveAnyway": "Mettre à jour quand même",
       "adminPrompt": "Timon a besoin de votre mot de passe pour installer la version {version}.",
+      "installingDetail": "Timon installe la version {version}. Cela prend quelques minutes : Timon est fermé pendant ce temps et se rouvre tout seul.",
       "notes": "Notes de version",
       "changelog": "Voir le changelog",
       "downgrade": "Revenir à la version précédente",

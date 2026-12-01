@@ -14,6 +14,11 @@
  * The card is a summary. Clicking it opens the detail sheet (author, long
  * copy, slots, settings). The switch stays on the card so a scan-and-toggle
  * does not have to open anything.
+ *
+ * A team pack reads its agents itself (`useTeamAgents`): with no cover the
+ * card shows their faces, and a quiet line says who they are and where the
+ * pack is set up. A marketplace entry simply finds no document and keeps the
+ * generic picture.
  */
 import { useState } from 'react';
 import { Blocks } from 'lucide-react';
@@ -22,7 +27,9 @@ import { PluginKindBadge } from '@/components/plugin-kind-badge';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
 import { Picto } from '@/components/picto';
 import { Switch } from '@/components/ui/switch';
+import { TeamAvatars } from '@/components/team-avatars';
 import { t } from '@/lib/i18n';
+import { usePackInstallations, useTeamAgents } from '@/lib/team-packs';
 import { cn } from '@/lib/utils';
 
 export type PluginCardData = {
@@ -113,6 +120,16 @@ export function PluginCard({ plugin, catalog, onToggle, busyId }: PluginCardProp
   const blocked = plugin.blockedReason !== null;
   const locked = plugin.locked === true;
   const busy = busyId === plugin.id;
+  const isTeam = plugin.kinds.includes('team') && plugin.enabled === true;
+  const teamAgents = useTeamAgents(plugin.id, isTeam);
+  const installations = usePackInstallations(isTeam);
+  const teamNames = teamAgents.map((a) => a.displayName);
+  const teamLine = teamNames.length > 0 && installations !== null
+    ? t('pluginsPage.team.cardLine', {
+      names: teamNames.join(', '),
+      count: new Set(installations.filter((i) => i.id === plugin.id).map((i) => i.project)).size,
+    })
+    : null;
 
   return (
     <>
@@ -135,9 +152,11 @@ export function PluginCard({ plugin, catalog, onToggle, busyId }: PluginCardProp
               // loader — an indirection for nothing on a local asset.
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={plugin.coverUrl} alt="" className="h-full w-full object-cover" />
-              : plugin.iconUrl
-                ? <Picto icon={plugin.iconUrl} className="size-10 text-foreground/70" />
-                : <Blocks className="h-8 w-8 text-muted-foreground/50" aria-hidden />}
+              : teamNames.length > 0
+                ? <TeamAvatars names={teamNames} size="md" />
+                : plugin.iconUrl
+                  ? <Picto icon={plugin.iconUrl} className="size-10 text-foreground/70" />
+                  : <Blocks className="h-8 w-8 text-muted-foreground/50" aria-hidden />}
           </div>
           <div className="flex w-full flex-1 flex-col gap-2 p-3.5 pr-14">
             <div className="min-w-0">
@@ -151,8 +170,8 @@ export function PluginCard({ plugin, catalog, onToggle, busyId }: PluginCardProp
             )}
             {/* The note sits above the tags, so every card ends on its tag row
                 and the rows line up across the grid. */}
-            {plugin.note && (
-              <p className="m-0 text-[11px] text-muted-foreground">{plugin.note}</p>
+            {(plugin.note ?? teamLine) && (
+              <p className="m-0 text-[11px] text-muted-foreground">{plugin.note ?? teamLine}</p>
             )}
             <div className="mt-auto flex flex-wrap gap-1.5">
               {plugin.kinds.map((kind) => <PluginKindBadge key={kind} kind={kind} />)}

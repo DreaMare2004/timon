@@ -22,7 +22,7 @@ On Linux, the fence is applied by a small launcher that ships with Timon and run
 
 Inside the fence, a mission:
 
-- cannot read or change Timon's private files: tokens and keys, the database, the configuration file, licences, browser profiles, the accounts of other backends, and the folders of other agents and missions. It keeps what it needs: its working folder and its repository, its own agent's memory, the skills, and its own temporary folder. In the desktop app, it can also read and run the files of the Timon version that is running, which start Timon's tools in the mission, but never change them;
+- cannot read or change Timon's private files: tokens and keys, the database, the configuration file, licences, browser profiles, the accounts of other backends, and the folders of other agents and missions. It keeps what it needs: its working folder and its repository, its own agent's memory, the skills, and its own temporary folder. In the desktop app, it can also read and run the files of the Timon version that is running, which start Timon's tools in the mission, but never change them. A mission on an agent installed from the ACP registry can read and run that agent's installed version, and no other agent's, but never change it;
 - cannot read your SSH and GPG keys, your AWS and Google Cloud credentials, or the sign-in of the other coding CLIs: only the backend it runs on is visible to it;
 - can read the rest of your home folder, but not write it, except a few folders you add yourself (see [Exceptions](#exceptions)). A mission therefore cannot change your shell profile, your git settings or the programs your account runs at sign-in;
 - cannot open Unix sockets: Docker, `ssh-agent` (so no `git push` over SSH from a mission), the desktop session bus and the display server are out of its reach, because each of them would run what the mission asks for outside the fence. On Linux the session bus is also the way to the system keychain, so a CLI that keeps its sign-in only there finds none in a mission: Antigravity is signed in with a command that saves its sign-in in its own folder instead ([Antigravity](antigravity.md#set-it-up)). Hermes reaches its own background process through one, so it does not answer in a fenced mission ([Hermes](hermes.md#limitations)). An exception opens them for one agent or project;
@@ -40,7 +40,7 @@ The fence protects Timon and your computer from a mission. It does not make what
 - **The configuration folder of the backend it uses.** If missions share the backend account you use yourself in a terminal, a mission can change settings that the CLI applies the next time you start it. Give missions their own backend accounts ([Subscription accounts](subscription-accounts.md)).
 - **Missions of the same agent.** They share the agent's package cache (below): a mission can leave a package there that a later mission of the same agent runs. Other agents are not affected.
 - **Shared temporary folders.** `/tmp` on Linux and macOS, and the per-user temporary folder of macOS, stay readable and writable by missions, as by any program. Keep nothing secret there.
-- **macOS system services.** The fence covers files and sockets, not the services macOS offers to every program of your session. In particular, a mission can still ask your login keychain for an item it holds, as any program you run can. It cannot add, change or delete an item, though: a command-line tool that saves its sign-in only there cannot renew it from a mission. For Claude subscription accounts, Timon moves the sign-in into the account's own folder before the mission starts ([Subscription accounts](subscription-accounts.md#sign-in)). A Claude sign-in made in Timon (**Sign in** on the Claude page, see [Settings](settings.md)) is moved the same way. The sign-in of Claude Code in your terminal stays in the keychain: if it says *OAuth token revoked* after missions ran, give Timon a long-lived token (**Settings › AI models › Providers › Claude**, row **Long-lived token**, **Create**), which missions use without renewing anything.
+- **macOS system services.** The fence covers files and sockets, not the services macOS offers to every program of your session. In particular, a mission can still ask your login keychain for an item it holds, as any program you run can. It cannot add, change or delete an item, though: a command-line tool that saves its sign-in only there cannot renew it from a mission. For Claude subscription accounts, Timon moves the sign-in into the account's own folder before the mission starts ([Subscription accounts](subscription-accounts.md#sign-in)). A Claude sign-in made in Timon (**Sign in** on the Claude page, see [Settings](settings.md)) is moved the same way. The sign-in of Claude Code in your terminal stays in the keychain, so a mission that renews it cannot save it: without a long-lived token, it can end up revoked (*OAuth token revoked* in the terminal). Give Timon a long-lived token (**Settings › AI models › Providers › Claude**, row **Long-lived token**, **Create**), which missions use without renewing anything, or sign in from the app (**Sign in with the browser instead** in the **…** menu of the **This computer** row); see [Troubleshooting](../installation/troubleshooting.md#macos-the-claude-sign-in-of-the-terminal-is-revoked).
 
 ## Choosing the mode
 
@@ -72,6 +72,8 @@ Some work needs more than the fence allows: a mission that builds Docker images,
 ```
 
 Every exception widens what a mission can do: allowing Unix sockets lets that mission run commands outside the fence through Docker or the session bus. `timon doctor` lists each opening in force. Prefer an exception for one agent to a setting for every mission.
+
+Timon never runs a program from a folder missions may write, since a mission could replace it with its own: never give a writable exception to the folder an AI CLI or another program is installed in. A backend whose program sits in such a folder is not started, and the error names the folder and the exception to remove. With the **Mode** set to **Off**, no folder is kept from missions, so writable exceptions no longer stop a program from running.
 
 Every object of the `host.isolation` block is strict: a key Timon does not know, or a misspelt one (`writeable`, `unixSocket`), makes the configuration invalid, and the daemon refuses to start rather than run missions with a fence other than the one you wrote. `timon doctor` prints the error with the key at fault, as does the daemon log ([Configuration](../installation/configuration.md)).
 
@@ -117,6 +119,29 @@ These folders never open what the fence protects: Timon's own folder, a folder t
 A folder several agents of one project need, a second repository or a shared data folder, can be given to the whole project instead of to each agent: in the project's settings, **Agent folders**, **Manage**, then **Add a folder** with **Whole project** chosen. The row is there even before the project has an agent, so a folder can be prepared first. Every mission of the project's agents gets it, beside its agent's own folders; when both name the same folder, the wider access wins. The same checks apply as for an agent's folders, and only a person signed in to the app can change the list: an agent, a script or the `timon` command cannot. Changing it takes the right to manage projects and the right to change privileged agent settings.
 
 Without a fence (Windows, or **Off**), a read-only folder is only a request to the AI CLI: Claude Code is not given it at all, so an edit there stays a question for you, and nothing stops a shell command from writing in it.
+
+## Writing into another project
+
+A mission works for its project. When it is about to write into the folder of **another project Timon knows**, outside its agent's and its project's read-and-write extra folders, Timon steps in:
+
+- **In a conversation**, a card asks you first. It names the other project and the files, and offers no "allow for the session" or "always": your answer covers that one write.
+- **On a mission nobody watches** (a Kanban task, a routine, a mission another agent started), the write is refused at once, with no card, and the conversation shows a line saying so. The agent is told to report it instead: an agent of that project should make the change, or you can add the folder to the agent's extra folders.
+- **In the Bypass permission mode** (`bypassPermissions`), Timon lets the write through, in a conversation or on a mission nobody watches, and only shows a line in the conversation saying which project it wrote into. Pick it for a mission meant to work across folders, such as moving another tool's setup into Timon.
+
+A write counts as one when a file tool names a file in that folder, or when a shell command runs there or writes there as far as its line says: `cd ../other-project && git commit`, `git -C`, a redirection, `rm`, `mv`, `cp` to it, `sed -i`. Reading another project never asks anything. A script that decides on its own where to write is not seen: this is a guard rail against an agent drifting into the wrong repository, not a sandbox. The fence above is what confines a process.
+
+A write that went through is also recorded against the project it touched. In **Missions**, the mission carries that project's badge, and filtering on that project lists it too, so the conversation can be found from either side.
+
+How each AI CLI is covered:
+
+| CLI | Before the write | Recorded afterwards |
+|---|---|---|
+| Claude Code, and the providers that run on it (GLM, Kimi) | yes, for every file tool and shell command, in every permission mode (Bypass only records it) | yes |
+| opencode, Hermes, Antigravity, Qwen Code, Pi | only for the calls the agent itself asks you about: in a mode where it asks nothing, it writes without a card | yes |
+| Codex (Ollama Cloud included), GitHub Copilot, Grok | no: these CLIs ask nothing during a turn. Their own sandbox and the fence keep them in their folders | yes |
+| LLMTR, which has no permission system | no | yes, when it reports its tool calls |
+
+With Claude Code, the check is a hook Timon adds to each mission. Organisation settings that disable hooks (`disableAllHooks`, or `allowManagedHooksOnly`) turn it off.
 
 ## Package caches
 

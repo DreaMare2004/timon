@@ -25,7 +25,7 @@ import { bootLicenseState } from '../license/refresh.js';
 import { requestsRoot, whiteLabelRefusal } from './loader.js';
 import { getHost } from '../host/index.js';
 import { PLUGINS_DIR } from '../paths.js';
-import { discoverPlugins, engineRefusal, hasHostHalf, installedPackages } from './loader.js';
+import { discoverPlugins, engineRefusal, hasHostHalf, installedPackages, isPureTeamPack } from './loader.js';
 import { readManifest, type PluginManifest, type PluginPermission } from './manifest.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory } from './signature.js';
@@ -583,7 +583,7 @@ export function registryEngineProblem(answer: unknown, runtime: NodeRuntimeFacts
 function releaseEngineProblem(release: unknown, runtime: NodeRuntimeFacts): string | null {
   if (typeof release !== 'object' || release === null || Array.isArray(release)) return null;
   const res = readManifest(release);
-  if (!res.ok || res.manifest.backends !== undefined) return null;
+  if (!res.ok || res.manifest.backends !== undefined || isPureTeamPack(res.manifest)) return null;
   // `hasHostHalf` looks for `index.js` on disk when `main` is absent: only a
   // browser half then says nothing, so the registry answer cannot either.
   const main = (release as { main?: unknown }).main;

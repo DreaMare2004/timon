@@ -10,6 +10,11 @@
  * administrator's gesture, and neither the daemon token nor a mission token
  * may start one. The body never names a command: the path names a CLI from a
  * closed list, and the daemon derives what to run from its own table.
+ *
+ * One exception, read-only: the operator's own CLI may read the list with the
+ * daemon token (`timon init --verbose` on a home that already has an account,
+ * TODO #1268). Only `GET /api/host/provider-clis`, and only for a caller that
+ * is neither a mission nor a browser.
  */
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
@@ -22,6 +27,7 @@ import { whichBin } from '../../doctor.js';
 import { ensureCliVersionsChecked, installedBeyondSupportedMajor, refreshCliVersions } from '../../provider-cli-versions.js';
 import { settingBool } from '../../settings.js';
 import { auditRequest } from '../../users/audit-actor.js';
+import { carriesBrowserMetadata } from '../../machines/relay-proof.js';
 import { requireSessionProvidersManager } from './binary-routes.js';
 
 const NameParam = z.enum(PROVIDER_CLI_NAMES as [string, ...string[]]);
@@ -54,6 +60,19 @@ async function list(res: Response): Promise<void> {
   }
 }
 
+/**
+ * The operator at a terminal on this machine, reading: the daemon token, sent
+ * by neither a mission (`X-TIMON-Mission`, the CLI inside an agent) nor a
+ * browser (fetch metadata a page cannot drop). The Next proxy never sends the
+ * daemon token (`app/src/lib/ui/proxy-auth.ts`), so a browser request without
+ * a session cookie stays anonymous there.
+ */
+function operatorCliRead(req: Request): boolean {
+  return req.auth?.kind === 'daemon-token'
+    && !req.header('X-TIMON-Mission')
+    && !carriesBrowserMetadata(req.headers);
+}
+
 type RouteDeps = InstallDeps & {
   /** Reads the version of the binary at this exact path (the guard against another generation). */
   readVersion?: (path: string) => Promise<string | null>;
@@ -63,7 +82,7 @@ export function registerProviderCliRoutes(router: Router, deps: RouteDeps = {}):
   const { readVersion, ...installDeps } = deps;
   const locate = deps.locate ?? ((name: string) => whichBin(name, config().host.binaries).path);
   router.get('/api/host/provider-clis', async (req, res) => {
-    if (!requireSessionProvidersManager(req, res)) return;
+    if (!operatorCliRead(req) && !requireSessionProvidersManager(req, res)) return;
     // Never waits for the vendors: the first read of a fresh daemon starts the check and answers.
     ensureCliVersionsChecked();
     await list(res);

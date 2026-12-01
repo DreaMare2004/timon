@@ -26,7 +26,10 @@ type CspModule = {
 const LOOSE = 'default-src * data: blob: \'unsafe-inline\'';
 
 // The page's own logic carries the response's nonce, as Next's scripts do;
-// the second script, without it, must never run (TODO #1002).
+// the second script, without it, must never run (TODO #1002). The framed
+// route answers before the form is submitted: the form targets that frame, and
+// its navigation, refused or not, cancels a frame still loading, whose script
+// then never runs (TODO #1231).
 function page(outside: string, nonce: string): string {
   return `<!doctype html><meta charset="utf-8"><iframe id="f" name="f" src="/loose-frame"></iframe><script nonce="${nonce}">
 const out=${JSON.stringify(outside)};const r={};window.__r=r;window.violations=[];
@@ -41,13 +44,13 @@ const settle=(p,ms=1500)=>Promise.race([p.then(()=>'sent',()=>'blocked'),new Pro
   r.image=await settle(new Promise((ok,ko)=>{const i=new Image();i.onload=ok;i.onerror=ko;i.src=out+'/img'}));
   r.websocket=await settle(new Promise((ok,ko)=>{try{const w=new WebSocket(out.replace('http','ws')+'/ws');w.onopen=ok;w.onerror=ko}catch(e){ko(e)}}));
   r.eventsource=await settle(new Promise((ok,ko)=>{const s=new EventSource(out+'/sse');s.onopen=ok;s.onerror=()=>{s.close();ko()}}));
+  r.looseFrame=await Promise.race([frameResult,new Promise(res=>setTimeout(()=>res('silent'),5000))]);
   const form=document.createElement('form');form.method='POST';form.action=out+'/form';form.target='f';document.body.append(form);
   try{form.submit()}catch{}
   const blob=new Worker(URL.createObjectURL(new Blob(['fetch('+JSON.stringify(out+'/blob-worker')+',{mode:"no-cors"}).then(()=>postMessage("sent"),()=>postMessage("blocked"))'],{type:'text/javascript'})));
   r.blobWorker=await new Promise(res=>blob.onmessage=e=>res(e.data));
   const loose=new Worker('/loose-worker.js');
   r.looseWorker=await new Promise(res=>{loose.onmessage=e=>res(e.data);loose.onerror=()=>res('refused')});
-  r.looseFrame=await Promise.race([frameResult,new Promise(res=>setTimeout(()=>res('silent'),1500))]);
   await new Promise(res=>setTimeout(res,500));
   r.inlineRan=window.__inlineRan===true;
   window.__done=r;

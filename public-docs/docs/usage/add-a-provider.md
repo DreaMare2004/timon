@@ -173,7 +173,7 @@ An OpenAI Responses provider also declares how the Codex CLI reaches it:
 |---|---|
 | `id` | Lowercase letters, digits and dashes. Must equal the file name. It cannot be the id of a built-in backend (`claude`, `codex`, …) or of one a plugin provides. |
 | `dialect` | `claude` (Anthropic protocol) or `codex` (OpenAI Responses), or a dialect an installed plugin provides. |
-| `label`, `vendor`, `brand` | Display name, vendor column and logo key in the selectors. |
+| `label`, `vendor`, `brand` | Display name, vendor column and logo key in the selectors. The list of providers names a row by its `vendor`; when two providers share one, each row shows its `label` instead. |
 | `env` | Environment of the mission process. A value is either a plain, non-secret string or a reference to a vault entry: `{ "secret": "NAME" }`. |
 | `providerConfig` | `codex` dialect only. Choose an `id` that is not one of Codex's built-in providers (`openai`, `ollama`, …). `envKey` names the variable of `env` that holds the key. |
 | `defaultModel`, `models` | Models offered in the selectors. `models` may be empty: the model field is then free text. |

@@ -31,12 +31,12 @@ import { homedir, hostname, userInfo } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { isLocalDaemonUrl, resolveApiUrl } from './cli-api.mjs';
 import { isBundledNode, packagedLauncher } from './cli-runtime.mjs';
-import { aiToolLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
+import { aiToolLines, finishSetupLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
 import { readAvatarFile } from './avatar-file.mjs';
 import { installConsoleAscii } from './console-ascii.mjs';
 import { PRESERVED_ON_REWRITE } from './mcp-tools-agents.mjs';
 import { cmdDevice } from './cli-device.mjs';
-import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport } from './cli-agent-transfer.mjs';
+import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport, cmdTeam } from './cli-agent-transfer.mjs';
 import { backendProfilesReport, cmdBackend, formatBackendProfiles } from './cli-backend.mjs';
 import { PROMPT_CANCELLED, readHiddenLine } from './cli-prompt.mjs';
 import { spawnSync } from 'node:child_process';
@@ -126,9 +126,25 @@ async function cmdOverview(remote) {
       const me = await httpRaw('GET', '/api/auth/me', undefined, 2500);
       if (me.ok && typeof me.body?.needsSetup === 'boolean') state.needsSetup = me.body.needsSetup;
     } catch { /* Account state unknown. */ }
+    if (state.needsSetup === false) state.firstRun = await daemonFirstRun(2500);
   }
   if (local) Object.assign(state, await localWebInterface(state.version));
   process.stdout.write(overviewLines(state).join('\n') + '\n');
+}
+
+/**
+ * `capabilities.firstRun` of the daemon: no `timon.config.json` yet, so the web
+ * onboarding has not ended and every page of the interface opens on it. Asked
+ * of the daemon rather than read from this home: it is the daemon's file that
+ * the interface's guard looks at. `null` when it does not say.
+ */
+async function daemonFirstRun(timeoutMs) {
+  try {
+    const caps = await httpRaw('GET', '/api/capabilities', undefined, timeoutMs);
+    return caps.ok && typeof caps.body?.firstRun === 'boolean' ? caps.body.firstRun : null;
+  } catch {
+    return null;
+  }
 }
 
 /** This machine's web interface when its daemon serves it, and the SSH session to tunnel from. */
@@ -187,12 +203,13 @@ async function askLine(question) {
  * an argument, which any process could read.
  */
 async function cmdInit(argv, remote) {
-  const usage = 'usage: timon init [--email ADDRESS] [--name NAME] [--password-stdin] [--yes]\n';
+  const usage = 'usage: timon init [--email ADDRESS] [--name NAME] [--password-stdin] [--yes] [--verbose]\n';
   const email0 = takeFlag(argv, 'email');
   const name0 = takeFlag(argv, 'name');
   const passwordStdin = argv.includes('--password-stdin');
   const yes = argv.includes('--yes') || argv.includes('-y');
-  const unknown = argv.filter((a) => !['--password-stdin', '--yes', '-y'].includes(a));
+  const verbose = argv.includes('--verbose');
+  const unknown = argv.filter((a) => !['--password-stdin', '--yes', '-y', '--verbose'].includes(a));
   if (unknown.length) { process.stderr.write(`timon init: unknown argument ${unknown[0]}\n${usage}`); process.exit(64); }
   const interactive = Boolean(process.stdin.isTTY) && !passwordStdin;
   if (remote || !isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() })) {
@@ -252,7 +269,18 @@ async function cmdInit(argv, remote) {
   const web = await localWebInterface(null);
   if (me.body?.needsSetup === false) {
     process.stdout.write('This Timon already has an account.\n');
-    for (const line of overviewLines({ api: API, reachable: true, needsSetup: false, ...web }).slice(2)) process.stdout.write(line + '\n');
+    // The account's session is gone by now: the operator's daemon token reads the
+    // list instead, the one read the route grants it (TODO #1268).
+    if (verbose) {
+      const tools = await httpRaw('GET', '/api/host/provider-clis', undefined, 20_000).catch(() => null);
+      if (tools?.ok && Array.isArray(tools.body?.backends)) {
+        process.stdout.write('\n' + aiToolLines(tools.body.backends, { verbose }).join('\n') + '\n\n');
+      } else {
+        process.stderr.write(`timon init: could not read the AI tools${tools ? ` (${tools.status})` : ''}; the web interface lists them in Settings > AI models > Providers.\n`);
+      }
+    }
+    const firstRun = await daemonFirstRun(5000);
+    for (const line of overviewLines({ api: API, reachable: true, needsSetup: false, firstRun, ...web }).slice(2)) process.stdout.write(line + '\n');
     return;
   }
 
@@ -318,27 +346,24 @@ async function cmdInit(argv, remote) {
   // The route opened a session for the new account: the AI tools are a
   // superadmin's view, read once with it, then the session is closed.
   const cookie = (r.headers.get('set-cookie') ?? '').split(';')[0];
+  // Unknown (`null`) unless the tools were read: the closing lines then say nothing about them.
+  let aiReady = null;
   if (cookie.startsWith('timon_session=')) {
     try {
       const tools = await fetch(`${API}/api/host/provider-clis`, { headers: { cookie }, signal: AbortSignal.timeout(20_000) });
       if (tools.ok) {
         const listing = await tools.json();
-        process.stdout.write(aiToolLines(listing?.backends).join('\n') + '\n\n');
+        process.stdout.write(aiToolLines(listing?.backends, { verbose }).join('\n') + '\n\n');
+        if (Array.isArray(listing?.backends)) aiReady = listing.backends.some((b) => b?.signedIn === true);
       }
     } catch { /* The web interface shows them too. */ }
     await fetch(`${API}/api/auth/logout`, { method: 'POST', headers: { cookie }, signal: AbortSignal.timeout(5000) }).catch(() => {});
   }
 
-  if (web.appUrl && web.ssh && web.appLocalOnly) {
-    const port = new URL(web.appUrl).port || '80';
-    process.stdout.write('Meet your main agent in the web interface. From your computer, open a tunnel:\n');
-    process.stdout.write(`  ssh -N -L ${port}:127.0.0.1:${port} ${web.ssh.user}@${web.ssh.host}\n`);
-    process.stdout.write(`then open http://127.0.0.1:${port} and sign in as ${email}.\n`);
-  } else if (web.appUrl) {
-    process.stdout.write(`Meet your main agent in the web interface: open ${web.appUrl} and sign in as ${email}.\n`);
-  } else {
-    process.stdout.write('Meet your main agent in the Timon app, signed in with this account.\n');
-  }
+  // The account is not the whole setup: the web onboarding goes on from its
+  // AI step and writes `timon.config.json` at its end. Saying so here is what
+  // keeps a server's owner from taking that screen for a fault.
+  process.stdout.write(finishSetupLines({ ...web, email, aiReady }).join('\n') + '\n');
 }
 
 function isHttpUrl(s) {
@@ -762,8 +787,11 @@ function help() {
 
 Getting started:
   timon                                   where this installation stands, and the next command
-  timon init [--email A] [--name N]       finish the setup from the terminal: background service,
-             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden)
+  timon init [--email A] [--name N]       start the setup from the terminal: background service,
+             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden;
+             [--verbose]                  --verbose prints the full installer commands, and lists
+                                          the AI tools again once the account exists); the
+                                          web interface finishes it (your AI, your main agent)
 
 Updates (run on the daemon host):
   timon update check [--json]            ask timon-ai.com whether a newer Timon is published
@@ -847,6 +875,20 @@ Agents & missions:
   timon agent export-skill [--out FILE] [--force]
                                          prints the timon-export skill: give it to Hermes, Grok Bot
                                          or another agent, which then writes a zip to import
+  timon agent export --pack --id ID --label TEXT (--agents A,B | --team ID | --all)
+             [--description TEXT] [--author TEXT] [--version X.Y.Z]
+             [--memories] [--identity-docs] [--secret-names] [--out FILE] [--force] [--dry-run]
+                                         a team pack others install: no working folder, no path,
+                                         no secret value; --dry-run shows what leaves this machine
+  timon team install <plugin-id> --project SLUG | --new-project SLUG [--name TEXT] [--cwd PATH]
+             | --workspace NAME [--installation N | --new] [--memories | --no-memories] [--yes]
+                                         shows the agents, roles, what arrives off and the secrets
+                                         to enter, asks, then installs; a person's credential only
+                                         (a paired device's --daemon profile), never an agent mission
+  timon team list [<plugin-id>]           installations and the agents each one made
+  timon team remove <plugin-id> --installation N [--remove-agents]
+                                         forgets an installation; its agents stay unless
+                                         --remove-agents moves them to the agent trash
 
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
@@ -1132,17 +1174,12 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
 
-Project's embedded browser (NEVER a local Chrome — see system prompt):
-  timon browser status [<slug>] [--json]     does the project have a browser up?
-  timon browser start  [<slug>]              starts it (persistent profile, sessions kept)
-  timon browser stop   [<slug>]              stops it (the profile itself survives)
-  timon browser list   [--json]              all known sessions
+Built-in browser recordings and annotations:
   timon browser recording get <id>           the recording your conversion mission learns (that mission only)
   timon browser annotations get [<id>] [--batch <bab-…>] [--status pending|resolved|dismissed] [--json]
                                              annotations the user sent this mission (or its agent)
   timon browser annotations resolve <id> --summary "<what you changed>"
   timon browser annotations dismiss <id> --reason "<why not>"
-    default slug: $TIMON_PROJECT, otherwise derived from cwd.
 
 Widget arrangement of the user's screen (an agent's mission owner):
   timon widgets get [--view PATH] [--project SLUG]
@@ -1880,7 +1917,7 @@ async function cmdAgentExtraDirs(argv) {
   }
 }
 
-/** What `timon agent export|import` needs from this CLI: the daemon, files, a question. */
+/** What `timon agent export|import` and `timon team` need from this CLI: the daemon, files, a question. */
 function agentTransferIo() {
   return {
     api: () => API,
@@ -1890,6 +1927,7 @@ function agentTransferIo() {
     readFile: (path) => fs.readFileSync(path),
     writeFile: (path, bytes, opts) => fs.writeFileSync(path, bytes, opts),
     isTTY: () => process.stdin.isTTY === true,
+    inMission: () => Boolean(process.env.TIMON_MISSION_ID),
     ask: async (question) => {
       const readline = await import('node:readline/promises');
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -3701,118 +3739,7 @@ async function cmdNotify(argv) {
   process.stdout.write(`notification created: ${id}\n`);
 }
 
-/* ─── embedded browser ──────────────────────────────────────────────────────
-   One Chromium container per project, with a PERSISTENT profile (sessions,
-   cookies, 2FA already validated). This is the only browser an agent should
-   drive: it is wired as the `timon-browser` MCP; the user's own `chrome-devtools`
-   (a LOCAL Chrome with no session) is a separate server Timon leaves alone. */
-
-/** Project slug targeted by a `timon browser` command.
- *
- *  Same precedence as `taskProjectSlug` on the orchestrator side: explicit
- *  argument > agent's declared project (injected in env at spawn) > cwd. cwd
- *  comes last because a `code` task runs in a worktree
- *  `~/.timon/worktrees/<id>` from which no slug can be inferred. */
-async function browserSlug(argv) {
-  const explicit = takeFlag(argv, 'project') ?? (argv[0] && !argv[0].startsWith('-') ? argv.shift() : undefined);
-  if (explicit) return explicit;
-  if (process.env.TIMON_PROJECT) return process.env.TIMON_PROJECT;
-
-  // A project's slug is NOT its folder name: `acme` may live in `acme-site`,
-  // and `blog` be nested under `websites/`. Deriving the slug from the path therefore gave a
-  // nonexistent project, and `browser status` answered "STOPPED" on a
-  // browser that might well have been running. We query the projects table
-  // and keep the longest declared path that contains the cwd — the most
-  // specific one wins, for nested projects.
-  const cwd = process.cwd();
-  try {
-    const j = await http('GET', '/api/projects');
-    const projects = (j.projects || j || []).filter((p) => p && p.cwd);
-    let winner = null;
-    for (const p of projects) {
-      if (cwd !== p.cwd && !cwd.startsWith(p.cwd + '/')) continue;
-      if (!winner || p.cwd.length > winner.cwd.length) winner = p;
-    }
-    if (winner) return winner.slug;
-  } catch {
-    // Orchestrator unreachable: fall back to the folder name, which stays
-    // correct for most projects.
-  }
-
-  const m = /\/projects\/([A-Za-z0-9._-]+)(?:\/|$)/.exec(cwd);
-  if (m) return m[1];
-  process.stderr.write(
-    'timon browser: could not find a project from cwd — pass the slug: timon browser status <slug>\n',
-  );
-  process.exit(64);
-}
-
-function printBrowser(session, slug, json) {
-  if (json) {
-    process.stdout.write(JSON.stringify(session ?? null, null, 2) + '\n');
-    return;
-  }
-  if (!session || session.status !== 'running') {
-    process.stdout.write(
-      `browser ${slug}: STOPPED\n` +
-      `  → start it with: timon browser start ${slug}\n` +
-      '  (then restart your mission/task: the timon-browser MCP config is frozen at spawn)\n',
-    );
-    return;
-  }
-  const out = [`browser ${slug}: RUNNING`];
-  out.push(`  CDP        : ${session.cdp_url}`);
-  if (session.url) out.push(`  desktop    : ${session.url}`);
-  out.push(`  container  : ${session.container_name}`);
-  process.stdout.write(out.join('\n') + '\n');
-}
-
-async function cmdBrowserStatus(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  const j = await http('GET', `/api/browser/${encodeURIComponent(slug)}/status`);
-  printBrowser(j.session, slug, json);
-}
-
-async function cmdBrowserStart(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  // First start pulls the Chromium image: can take several minutes.
-  const j = await http('POST', `/api/browser/${encodeURIComponent(slug)}/start`, {});
-  printBrowser(j.session, slug, json);
-  if (!json && j.session && j.session.status === 'running') {
-    process.stdout.write(
-      '  ⚠ If your mission was ALREADY running before this start, the timon-browser\n' +
-      '    tools are not wired yet: they appear at the next spawn of your mission.\n',
-    );
-  }
-}
-
-async function cmdBrowserStop(argv) {
-  const json = argv.includes('--json');
-  const slug = await browserSlug(argv);
-  const j = await http('POST', `/api/browser/${encodeURIComponent(slug)}/stop`, {});
-  if (json) process.stdout.write(JSON.stringify(j.session ?? null, null, 2) + '\n');
-  else process.stdout.write(`browser ${slug}: stopped (profile kept)\n`);
-}
-
-async function cmdBrowserList(argv) {
-  const j = await http('GET', '/api/browser');
-  const sessions = j.sessions || [];
-  if (argv.includes('--json')) {
-    process.stdout.write(JSON.stringify(sessions, null, 2) + '\n');
-    return;
-  }
-  if (!sessions.length) {
-    process.stdout.write('no known browser\n');
-    return;
-  }
-  for (const s of sessions) {
-    process.stdout.write(
-      `${s.status === 'running' ? '●' : '○'} ${s.project.padEnd(20)} ${s.status.padEnd(9)} ${s.cdp_url ?? ''}\n`,
-    );
-  }
-}
+/* ─── built-in browser: recordings and annotations ─────────────────────────── */
 
 /** `timon browser recording get <id>` — same route as the MCP tool `browser_recording_get`:
  *  the daemon answers only to the conversion mission the recording names. */
@@ -3868,15 +3795,20 @@ async function cmdBrowserAnnotations(argv) {
 async function cmdBrowser(argv) {
   const [sub, ...rest] = argv;
   switch (sub) {
-    case undefined:
-    case 'status': return cmdBrowserStatus(rest);
-    case 'start':  return cmdBrowserStart(rest);
-    case 'stop':   return cmdBrowserStop(rest);
-    case 'list':   return cmdBrowserList(rest);
     case 'recording': return cmdBrowserRecording(rest);
     case 'annotations': return cmdBrowserAnnotations(rest);
+    // The per-project container browser these drove is gone: say so rather than a bare usage line.
+    case 'status':
+    case 'start':
+    case 'stop':
+    case 'list':
+      process.stderr.write(
+        `timon browser ${sub}: the per-project container browser was removed. Agents use the built-in browser,\n` +
+        'which needs no start: check it with "timon doctor --browser".\n',
+      );
+      process.exit(64);
     default:
-      process.stderr.write('usage: timon browser status|start|stop|list [<slug>] [--json] | recording get <id> | annotations get|resolve|dismiss\n');
+      process.stderr.write('usage: timon browser recording get <id> | annotations get|resolve|dismiss\n');
       process.exit(64);
   }
 }
@@ -4097,7 +4029,8 @@ function printBackupStatus(s) {
 /**
  * `timon computer propose` — asks the user to let an agent control the
  * computer, as the MCP tool `computer_use_propose` does: a card in the
- * mission's conversation, applied only by a person.
+ * mission's conversation, applied only by a person (at once for a mission
+ * that runs in bypassPermissions, whose account may allow it).
  */
 async function cmdComputer(argv) {
   const [sub, ...rest] = argv;
@@ -4907,9 +4840,14 @@ async function cmdPlugin(argv) {
       // saying "loads within the second" when admission will reject it sends
       // the user looking for the bug everywhere except where it is.
       const { config } = await loadDist('config/load');
-      const { unsignedPluginsAllowed } = await loadDist('plugins/pubkey');
+      const { unsignedPluginsAllowed, unsignedTeamPackLoads } = await loadDist('plugins/pubkey');
       const devMode = config().developer.unsignedPlugins;
-      const admitted = result.signature.ok || unsignedPluginsAllowed(devMode);
+      // A pure team pack (data only) with no SIGNATURE needs no developer mode;
+      // the guard covers a `dist/` built before that rule.
+      const kinds = result.manifest.kind;
+      const pureTeam = kinds.length === 1 && kinds[0] === 'team'
+        && result.signature.message === 'SIGNATURE absent' && typeof unsignedTeamPackLoads === 'function';
+      const admitted = result.signature.ok || (pureTeam ? unsignedTeamPackLoads() : unsignedPluginsAllowed(devMode));
       // The two reasons an unsigned package stays unloaded need two different
       // gestures. Ask the gate itself whether `true` would admit it: if not,
       // the licence or the lock refuses it, and switching developer mode on
@@ -6108,6 +6046,9 @@ async function main() {
         break;
       case 'agent':
         await cmdAgent(rest);
+        break;
+      case 'team':
+        await cmdTeam(rest, agentTransferIo());
         break;
       case 'mission':
         await cmdMission(rest);

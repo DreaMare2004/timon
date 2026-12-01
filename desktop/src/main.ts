@@ -29,6 +29,9 @@ import { app, BrowserWindow, Menu, Tray, WebContentsView, clipboard, dialog, she
 import { parseWindowSchemeReport, recordMachineScheme, WINDOW_BACKGROUND, WINDOW_SCHEME_CHANNEL, windowScheme, type Scheme } from './appearance.js';
 import { DOCK_ICON_CHANNELS, dockIconPath, parseDockIconRequest, readDockIcon, writeDockIcon, type DockIcon } from './dock-icon.js';
 import {
+  framelessWindowOptions, parseWindowFrameAction, runWindowFrameAction, WINDOW_FRAME_CHANNELS, windowFrameless, windowFrameState, type WindowFrameState,
+} from './window-frame.js';
+import {
   cascadeFrom, placeSavedWindows, readWindowLayout, routeOfUrl, WindowLayoutKeeper, writeWindowLayout, type DisplayArea, type SavedWindow, type WindowOpening,
 } from './window-layout.js';
 import {
@@ -44,7 +47,7 @@ import {
 import { queueAppImageRelaunch } from './appimage-restart.js';
 import { LEAVE as UNLOAD_LEAVE, unloadPrompt } from './unload-prompt.js';
 import { daemonEnvOverrides, loadDesktopConfig, originOf, packagedFirstRun, resolveTimonHome, type DesktopConfig } from './config.js';
-import { isTimon, probeHealth, waitForHealth, type HealthResult } from './health.js';
+import { confirmForeign, isTimon, probeHealth, unidentified, waitForHealth, type HealthResult } from './health.js';
 import {
   daemonEntryOf,
   daemonInstallDirOf,
@@ -167,6 +170,10 @@ let updateStage: UpdateStage = 'none';
 let desktopHome = '';
 /** The size of the interface on this screen, every page of every window alike; read from `ui-zoom.json` at launch. */
 let currentUiZoom: UiZoomFactor = DEFAULT_UI_ZOOM;
+/** The main windows have no system title bar unless `TIMON_SYSTEM_TITLE_BAR=1`; read once, a window cannot change frames. */
+const framelessWindows = windowFrameless(process.env);
+/** Window id → the machine name its system title carries: the frameless top bar shows it too. */
+const machineNames = new Map<number, string | null>();
 /**
  * A packaged install without `timon.config.json`: the onboarding comes next.
  * The windows then wait in its look rather than with the startup diagnostic.
@@ -371,7 +378,11 @@ async function refreshTitle(record: AppWindow): Promise<void> {
       name = res.ok ? machineNameIn(await res.json().catch(() => null), id) : null;
     }
     // The window may have closed, or moved to another machine, meanwhile.
-    if (!w.isDestroyed() && record.machineId === pinned) w.setTitle(windowTitle(DISPLAY_NAME, name));
+    if (!w.isDestroyed() && record.machineId === pinned) {
+      w.setTitle(windowTitle(DISPLAY_NAME, name));
+      machineNames.set(record.id, name);
+      sendWindowFrame(record);
+    }
   } catch (error) {
     console.log(`[desktop] window title: machine name unavailable (${(error as Error).message})`);
   }
@@ -379,6 +390,24 @@ async function refreshTitle(record: AppWindow): Promise<void> {
 
 /** The webContents of a page. */
 function contentsOf(page: Page): Electron.WebContents { return page.view.view.webContents; }
+
+/** What the top bar of a page of `record` draws in place of the system title bar. */
+function frameStateOf(record: AppWindow, page: Page): WindowFrameState {
+  const w = record.window;
+  return windowFrameState(process.platform, framelessWindows, {
+    maximized: w.isMaximized(), fullScreen: w.isFullScreen(), machineName: machineNames.get(record.id) ?? null,
+    active: record.pages.isActive(page.contentsId),
+  });
+}
+
+/** Every page of the window hears it, hidden ones included: a page put back on screen draws the right button at once. */
+function sendWindowFrame(record: AppWindow): void {
+  if (!framelessWindows || record.window.isDestroyed()) return;
+  for (const page of record.pages.list()) {
+    const contents = contentsOf(page);
+    if (!contents.isDestroyed()) contents.send(WINDOW_FRAME_CHANNELS.changed, frameStateOf(record, page));
+  }
+}
 
 /** The page on screen in a window, with its window. */
 function activeCaller(record: AppWindow | null): Caller | null {
@@ -487,6 +516,8 @@ function showPage(record: AppWindow, page: Page): void {
   record.route = page.view.route;
   layoutPages(record);
   page.view.view.setVisible(true);
+  // The page on screen takes the drag areas back; the one it replaces drops them.
+  sendWindowFrame(record);
   focusActivePage(record, 'shown', 'any');
 }
 
@@ -606,13 +637,15 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
   // interface once it answers, instead of sitting on its background colour.
   const startup = new StartupView(contents, url, {
     // The machine's mode as recorded now: the account made during onboarding writes it.
-    locale: uiLocale, scheme: () => windowScheme(desktopHome, machineId), firstRun,
+    locale: uiLocale, scheme: () => windowScheme(desktopHome, machineId), firstRun, frameless: framelessWindows,
     probe: probeUi,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     now: Date.now,
     onGiveUp: () => {
       void settleGiveUp(startup, url).catch((error: unknown) => console.error('[desktop] startup give-up failed', error));
     },
+    // Read by scripts/release/smoke-package.mjs: keep the wording.
+    onLoaded: (loaded) => { console.log(`[desktop] interface loaded: ${new URL(loaded).origin}`); },
   });
   const page: Page = { contentsId: id, machineId, view: { view, startup, closed: null, settle: null, route: routeOfUrl(url, record.origin) } };
   if (process.env.TIMON_RENDERER_DIAGNOSTICS === '1') {
@@ -809,6 +842,8 @@ function createWindow(url: string, begin: 'service' | 'interface', opening: Wind
     icon: APP_ICON_PATH,
     backgroundColor: windowBackground(scheme),
     autoHideMenuBar: true,
+    // The top bar of the interface is the title bar (`window-frame.ts`).
+    ...framelessWindowOptions(process.platform, framelessWindows),
     // The window's own webContents stays blank under its pages: no preload, no bridge.
     webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true },
   });
@@ -840,6 +875,13 @@ function createWindow(url: string, begin: 'service' | 'interface', opening: Wind
   w.on('unmaximize', relayoutSettled);
   w.on('enter-full-screen', relayoutSettled);
   w.on('leave-full-screen', relayoutSettled);
+  // The drawn maximize button reads "restore" once the window fills the screen, whoever maximized it (the button, a double click on the bar, a snap).
+  const frameChanged = () => sendWindowFrame(record);
+  w.on('maximize', frameChanged);
+  w.on('unmaximize', frameChanged);
+  w.on('enter-full-screen', frameChanged);
+  w.on('leave-full-screen', frameChanged);
+  w.on('restore', frameChanged);
   w.on('restore', relayout);
   w.on('move', () => layoutKeeper?.changed());
   watchDisplays();
@@ -868,6 +910,7 @@ function createWindow(url: string, begin: 'service' | 'interface', opening: Wind
     const owner = browserOwners.get(id);
     if (owner !== undefined) detachBrowser(owner);
     windows.remove(id);
+    machineNames.delete(id);
     // A view's webContents outlives its window: one still there (a window destroyed outright) is closed, unasked.
     for (const page of record.pages.everyPage()) if (!contentsOf(page).isDestroyed()) contentsOf(page).close();
     layoutKeeper?.save();
@@ -1161,7 +1204,7 @@ async function startEmbeddedDaemon(cfg: DesktopConfig, uiUrl: string): Promise<v
 
   // Last-moment lock: between the first probe and here, a service could have
   // come up. Two daemons on one TIMON_HOME write the same database.
-  const raced = await probeHealth(originOf(cfg.daemon.listen));
+  const raced = await settledHealth(originOf(cfg.daemon.listen));
   if (isTimon(raced, cfg.home)) {
     await completeApprovedUpdate(cfg);
     daemonUp = true;
@@ -1173,6 +1216,7 @@ async function startEmbeddedDaemon(cfg: DesktopConfig, uiUrl: string): Promise<v
   // Not ours, but the port is taken: spawning here would give a daemon that
   // cannot bind, then five restarts and a crash dialog blaming the daemon.
   if (raced.ok) {
+    console.log(`[desktop] last-moment probe: ${describeHealth(raced, cfg.home)}`);
     reportForeignDaemon(cfg);
     return;
   }
@@ -1464,6 +1508,19 @@ async function verifyInstalledRelease(): Promise<void> {
     releasePending = false;
     console.log(`[desktop] release check: ${Date.now() - started} ms`);
   }
+}
+
+/**
+ * One probe, and an unidentified answer checked again before the startup
+ * reads it as another service holding the port: a daemon restarting answers
+ * 404 for a moment, and the advice to change the port broke a working setup.
+ */
+async function settledHealth(origin: string): Promise<HealthResult> {
+  const first = await probeHealth(origin);
+  if (!unidentified(first)) return first;
+  // The verdict is logged by the caller, with the home it is compared to.
+  console.log(`[desktop] ${origin} answered without naming itself (HTTP ${first.ok ? first.status : '-'}): checking again before calling the port taken`);
+  return confirmForeign(first, () => probeHealth(origin));
 }
 
 /** One line for the desktop log: what answered, and whether it is this home's Timon. */
@@ -1783,12 +1840,12 @@ async function main(): Promise<void> {
   reportSilentInstallFailure(cfg.home);
   if (restoreId) await waitForRestoreBoot(cfg, restoreId);
   let daemonOrigin = originOf(cfg.daemon.listen);
-  let health = await probeHealth(daemonOrigin);
+  let health = await settledHealth(daemonOrigin);
   if (cfg.packagedDefaults && !hasDesktopService(cfg.home)
     && (!health.ok || (health.identity === 'timon' && health.instance && !isTimon(health, cfg.home)))) {
     await assignBootstrapPorts(cfg);
     daemonOrigin = originOf(cfg.daemon.listen);
-    health = await probeHealth(daemonOrigin);
+    health = await settledHealth(daemonOrigin);
   }
   const uiUrl = originOf(cfg.app.listen);
   interfaceUrl = uiUrl;
@@ -2181,6 +2238,10 @@ function startShell(): void {
       // The window the person clicked "Update" in owns the Windows permission prompt, which then shows in front.
       silentInstall: (input) => silentInstall(input, nodeInstallerSystem(process.execPath, process.env, process.platform, () => windowHandle(BrowserWindow.getFocusedWindow()?.getNativeWindowHandle()))),
       adminPrompt: (version) => shellText(uiLocale())('update.adminPrompt', { version }),
+      installProgress: (version) => {
+        const t = shellText(uiLocale());
+        return { title: t('update.progressTitle', { to: version }), detail: t('update.installingDetail', { version }), starting: t('update.ready') };
+      },
       relaunch: () => { app.relaunch({ args: relaunchOptions(process.platform, process.env, process.argv).args }); },
       consent: {
         grant: (transition) => { grantUpdateConsent(loadDesktopConfig(desktopHome, { packaged: app.isPackaged }).home, transition); },
@@ -2402,6 +2463,24 @@ function startShell(): void {
     if (!report) throw new Error('A mode is light or dark.');
     paintPageScheme(caller, report.scheme);
     return { recorded: recordMachineScheme(desktopHome, caller.page.machineId ?? report.machineId, report.scheme) };
+  });
+
+  // The window's own buttons, drawn in the top bar (`window-frame.ts`). Any
+  // page of the window reads its state, a page of another machine included:
+  // it draws the same bar. Only the page on screen moves or closes the window.
+  ipcMain.handle(WINDOW_FRAME_CHANNELS.get, (event) => {
+    const caller = senderPage(event);
+    if (!caller || !canReadAppInfo(senderOf(event), caller.record.origin)) throw new Error('Only a Timon window reads its frame.');
+    return frameStateOf(caller.record, caller.page);
+  });
+  ipcMain.handle(WINDOW_FRAME_CHANNELS.action, (event, input: unknown) => {
+    const caller = senderPage(event);
+    if (!caller || !canReadAppInfo(senderOf(event), caller.record.origin)) throw new Error('Only a Timon window moves its frame.');
+    if (!caller.record.pages.isActive(caller.page.contentsId)) throw new Error('Only the page on screen moves its window.');
+    const action = parseWindowFrameAction(input);
+    if (!action) throw new Error('A window is minimized, maximized or closed.');
+    runWindowFrameAction(caller.record.window, action);
+    return { done: true };
   });
 
   // The Dock icon (macOS): a preference of this computer's shell, so a page

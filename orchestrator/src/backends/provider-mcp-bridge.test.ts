@@ -2,7 +2,8 @@
  * TODO #1071 — the daemon runs a stdio MCP server with variables behind its relay only for an
  * agent that can be handed an HTTP server. An ACP agent (opencode, Hermes) is declared the stdio
  * servers alone (`serializeAcpMcpServers`): there it keeps the server, its variables sealed on the
- * plugin's side, as with the setting off. With the setting off, every backend gets that.
+ * plugin's side, as with the setting off. With the setting off, every backend gets that. An ACP
+ * provider that affirms its agent takes HTTP servers (`mcpHttp: 'always'`, TODO #1223) gets the bridge.
  */
 import '../test-home.js';
 import { test, after } from 'node:test';
@@ -59,6 +60,12 @@ const acp = defineProvider({ mcp: async () => { throw new Error('not called here
 });
 registerProvider(OWNER, { ...acp });
 registerProfile(OWNER, { id: 'choice-acp-profile', label: 'ACP', vendor: 'Acme', dialect: 'choice-acp', models: [], defaultModel: null });
+// The same row, whose provider affirms the agent takes HTTP servers whatever it announces (Hermes, agy).
+const acpHttp = defineProvider({ mcp: async () => { throw new Error('not called here'); } }, {
+  id: 'choice-acp-http', args: ['acp'], binary: { names: ['choice-acp-http'] }, mcpHttp: 'always',
+});
+registerProvider(OWNER, { ...acpHttp });
+registerProfile(OWNER, { id: 'choice-acp-http-profile', label: 'ACP http', vendor: 'Acme', dialect: 'choice-acp-http', models: [], defaultModel: null });
 
 const cwd = mkdtempSync(join(tmpdir(), 'timon-bridge-choice-cwd-'));
 let n = 0;
@@ -99,6 +106,7 @@ test('the registry reads the ACP mark off the codec, a spread definition include
   assert.equal(backendTakesHttpMcp('choice-acp-profile'), false);
   assert.equal(backendTakesHttpMcp('choice-acp-profile@0123456789'), false, 'an account instance reads its backend');
   assert.equal(backendTakesHttpMcp('choice-lines-profile'), true);
+  assert.equal(backendTakesHttpMcp('choice-acp-http-profile'), true, 'mcpHttp: always lifts the mark');
   assert.equal(backendTakesHttpMcp('nobody-registered-this'), true);
 });
 
@@ -124,6 +132,18 @@ test('an ACP backend gets the stdio server with its variables, sealed, and no br
   assert.deepEqual(skipped, []);
   assert.equal(servers.length, 1, 'declared in session/new');
   assert.equal(stdioBridges.get(missionId, 'choice-stdio'), undefined);
+});
+
+test('an ACP backend whose provider affirms HTTP servers gets the stdio server through the relay', async () => {
+  setBridge(undefined);
+  const { server, missionId } = await planFor('choice-acp-http-profile');
+  assert.equal(server.type, 'http');
+  assert.ok(server.type === 'http' && server.url.includes('/mcp-relay/'), 'the daemon\'s relay');
+  assert.equal(JSON.stringify(server).includes(SECRET), false);
+  const { servers, skipped } = serializeAcpMcpServers([server], { http: true });
+  assert.deepEqual(skipped, []);
+  assert.equal(servers.length, 1, 'declared in session/new');
+  assert.ok(stdioBridges.get(missionId, 'choice-stdio')?.alive, 'the daemon started the server');
 });
 
 test('the setting off: every backend gets the stdio server with its variables, as before', async () => {

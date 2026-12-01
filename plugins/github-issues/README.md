@@ -14,6 +14,8 @@ nothing is written on GitHub.
   or not, with its text cut as the idea will keep it, and the idea it became.
 - `POST import { project, issue }`: one issue, one idea. The idea links to the
   issue (`github`, `owner/repo#n`); a second import answers the same idea.
+  Reserved to a person: a mission's or a service's token gets 403
+  `person_required` (on a daemon with `ctx.caller`, API 20).
 - `GET project?project=<slug>`, `PUT project { project, label?, enabled? }`:
   the project's label (`label: null` goes back to the plugin's setting) and
   whether it lists its issues at all (`enabled: false`: nothing is read on

@@ -540,31 +540,6 @@
       "label": "公开应用 URL",
       "description": "完成 OAuth 流程后，用户返回的地址。"
     },
-    "TIMON_TRAEFIK_HOST": {
-      "label": "Traefik 容器名称",
-      "description": "从 Docker 网络可访问的 Traefik 主机。"
-    },
-    "TIMON_BROWSER_IMAGE": {
-      "label": "内置浏览器镜像"
-    },
-    "TIMON_BROWSER_PROXY_IMAGE": {
-      "label": "CDP 中继镜像"
-    },
-    "TIMON_BROWSER_NETWORK": {
-      "label": "浏览器 Docker 网络"
-    },
-    "TIMON_BROWSER_HOSTS": {
-      "label": "浏览器流的可路由主机",
-      "description": "以逗号分隔。"
-    },
-    "TIMON_BROWSER_WEB_PORT": {
-      "label": "浏览器容器 Web 端口"
-    },
-    "TIMON_BROWSER_IDLE_MINUTES": {
-      "label": "浏览器空闲后自动关闭的等待时长",
-      "description": "≤ 0 时禁用自动关闭。",
-      "unit": "分钟"
-    },
     "TIMON_BROWSER_RECORDING_RETENTION_DAYS": {
       "label": "未转为技能的浏览器录制保留期限",
       "description": "未转为技能的录制达到此天数后会被删除。≤ 0 时保留至手动删除。",
@@ -579,9 +554,6 @@
       "label": "已处理的浏览器批注保留期限",
       "description": "批注标记为已解决或已忽略后，达到此天数即删除。≤ 0 时保留至手动删除。",
       "unit": "天"
-    },
-    "TIMON_CHROME_DEVTOOLS_MCP": {
-      "label": "chrome-devtools MCP npm 包"
     },
     "TIMON_VAPID_SUBJECT": {
       "label": "VAPID 主题（Web Push）"

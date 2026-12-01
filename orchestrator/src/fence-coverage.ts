@@ -44,7 +44,7 @@ import { fenceAccess, missionTmpDir, resolveFence, type FencePolicy, type FenceT
 import { nodeRuntime } from './host/node-runtime.js';
 import type { HostFence } from './host/types.js';
 import { witnessFenceAccess, type FenceAccessWitness } from './host/fence-witness.js';
-import { daemonRuntimePaths } from './mission-fence-target.js';
+import { daemonRuntimePaths, installedProgramOf } from './mission-fence-target.js';
 import { fencePolicyFile, hostFenceStatus } from './resources.js';
 import { launchFenceNeeds, realPathOf } from './fence-refusal.js';
 import { DAEMON_TOKEN_FILE, SECRET_KEY_FILE, TIMON_HOME } from './paths.js';
@@ -210,7 +210,7 @@ async function profileCoverage(profile: string, ctx: {
       launchError = (err as Error).message;
     }
     const target: FenceTarget = {
-      timonHome, home, missionId, backend: profile, runtime: ctx.runtime,
+      timonHome, home, missionId, backend: profile, runtime: ctx.runtime, installedProgram: installedProgramOf(profile),
       ...(account ? { account } : {}), ...(plugin ? { providerPlugin: plugin } : {}), ...(providerProfile ? { providerProfile } : {}),
     };
     const policy: FencePolicy = resolveFence(

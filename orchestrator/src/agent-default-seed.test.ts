@@ -39,6 +39,7 @@ test('a fresh install is seeded _main and no other agent', () => {
   emptyAgents();
   seedDefaultAgent();
   assert.ok(getAgent('_main'), '_main is the technical orchestrator');
+  assert.equal(getAgent('_main')?.model, null, 'no model written: the backend default applies at every spawn');
   assert.deepEqual(listAgents().map((agent) => agent.name), ['_main'], 'nothing else is written by the product');
   // A second boot does not overwrite a customisation.
   upsertAgent({ name: '_main', system_prompt: '# customised\n' });
@@ -63,8 +64,9 @@ test('the seed migrates from implicit Claude to the only installed backend', () 
     seedDefaultAgent();
 
     assert.equal(getAgent('_main')?.backend, 'codex');
-    assert.equal(getAgent('_main')?.model, 'gpt-5.6-sol');
+    assert.equal(getAgent('_main')?.model, null, 'the stock model goes: codex runs its own default');
     assert.equal(getAgent('alice.main')?.backend, 'claude', 'an explicit choice is never migrated');
+    assert.equal(getAgent('alice.main')?.model, 'sonnet');
   } finally {
     host.bin = originalBin;
   }
@@ -96,7 +98,7 @@ test('the kernel plans with no removed module: nothing left PENDING', () => {
   assert.equal(CATALOG.some((m) => m.id === '@timon/backlog'), false);
   const decisions = planEntries(CATALOG, {
     config: config(),
-    capabilities: ['systemd', 'containers', 'traefik', 'git', 'grepai', 'uvx', 'gui'],
+    capabilities: ['systemd', 'containers', 'git', 'grepai', 'uvx', 'gui'],
     licensed: CATALOG.filter((m) => m.licensed).map((m) => m.id),
   });
   assert.equal(decisions.some((d) => d.id === '@timon/backlog'), false);

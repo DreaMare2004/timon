@@ -41,6 +41,28 @@ test('proxyJson passes a JSON response through unchanged', async () => {
   assert.deepEqual(data, { ok: true });
 });
 
+test('proxyJson never sends the daemon token: a browser without a session reaches the daemon anonymous', async () => {
+  // `/api/host/provider-clis` takes the daemon token as the operator's CLI (TODO #1268); the
+  // proxy must never hand it to a browser, even when the app's server holds it.
+  const before = process.env.TIMON_DAEMON_TOKEN;
+  process.env.TIMON_DAEMON_TOKEN = 'held-by-the-app-server';
+  let seen: IncomingMessage['headers'] = {};
+  handler = (req, res) => {
+    seen = req.headers;
+    res.writeHead(401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'unauthorized' }));
+  };
+  try {
+    const res = await proxyJson('GET', '/api/host/provider-clis');
+    assert.equal(res.status, 401);
+    assert.equal(seen.authorization, undefined);
+    assert.equal(seen.cookie, undefined);
+  } finally {
+    if (before === undefined) delete process.env.TIMON_DAEMON_TOKEN;
+    else process.env.TIMON_DAEMON_TOKEN = before;
+  }
+});
+
 test('proxyJson relays the daemon\'s Server-Timing and adds its own hop', async () => {
   handler = (_req, res) => {
     res.writeHead(200, { 'content-type': 'application/json', 'server-timing': 'db;dur=1.5, serialize;dur=0.4' });

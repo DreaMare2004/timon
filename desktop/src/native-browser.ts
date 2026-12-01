@@ -48,6 +48,12 @@ interface BrowserTab {
   devtools: DevtoolsLog | null; trace: Array<{ name: string; value: number }> | null;
   /** The identity applied to the tab's current document (see `identityForUrl`). */
   identity: BrowserIdentity;
+  /** What waits on the tab's renderer, failed at once when it dies (`render-process-gone`). */
+  crashWaiters: Set<(error: BrowserCommandError) => void>;
+  /** Set from a renderer's death to the next main-frame navigation: renderer work fails at once meanwhile. */
+  crash: BrowserCommandError | null;
+  /** When the renderer died lately, to cap the automatic reloads. */
+  crashes: number[];
 }
 interface BrowserDialog {
   id: string; tabId: string; type: string; message: string; defaultPrompt: string; url: string;
@@ -157,6 +163,9 @@ function conversationOf(value: unknown): BubbleConversation | null {
 }
 
 const MAX_TABS = 24;
+/** A crashed tab is reloaded at most this many times a minute; past it, only a navigation brings it back. */
+const CRASH_RELOADS = 3;
+const CRASH_WINDOW_MS = 60_000;
 // Chromium commits cookies on its own roughly every 30 s; a kill inside that window loses a fresh sign-in.
 const COOKIE_FLUSH_DELAY_MS = 2_000;
 const STORAGE_FLUSH_MS = 30_000;
@@ -666,17 +675,28 @@ export class NativeBrowserEngine {
     if (body.preview !== undefined && typeof body.preview !== 'boolean') throw new BrowserCommandError('Invalid preview flag.');
     const preview = body.preview === true;
     session.touch();
+    // A renderer that died, or is reloading after it, has no preload to answer.
+    if (tab.crash) throw tab.crash;
     const requestId = randomUUID();
-    const answer = await new Promise<unknown>((resolve) => {
-      const timer = setTimeout(() => { profile.annotationWaiters.delete(requestId); resolve(null); }, ANNOTATION_PICK_TIMEOUT_MS);
-      timer.unref?.();
-      profile.annotationWaiters.set(requestId, (payload) => {
+    const answer = await new Promise<unknown>((resolve, reject) => {
+      const settle = () => {
         clearTimeout(timer);
         profile.annotationWaiters.delete(requestId);
-        resolve(payload);
-      });
+        tab.crashWaiters.delete(crashed);
+      };
+      const timer = setTimeout(() => { settle(); resolve(null); }, ANNOTATION_PICK_TIMEOUT_MS);
+      timer.unref?.();
+      // Waiters are kept by profile, but only this tab's death fails this point at once.
+      const crashed = (error: BrowserCommandError) => { settle(); reject(error); };
+      tab.crashWaiters.add(crashed);
+      profile.annotationWaiters.set(requestId, (payload) => { settle(); resolve(payload); });
       tab.view.webContents.send(BROWSER_ANNOTATE_PICK_AT_CHANNEL, { requestId, x, y, preview });
     });
+    // Annotate mode ended while the page was asked (tab closed, stopped): no element to blame.
+    if (!session.active) {
+      throw new BrowserCommandError(session.stoppedReason === 'tab-closed'
+        ? 'The annotated tab was closed.' : 'Annotating ended before the page answered.', 409);
+    }
     if (answer === null) throw new BrowserCommandError('The page did not answer the annotation point.', 504);
     if (preview) {
       const hover = normalizeAnnotationHover(answer);
@@ -1085,10 +1105,11 @@ export class NativeBrowserEngine {
         // Not Page.captureScreenshot: on a page that paints nothing new, one call in two never
         // answers (TODO #473). capturePage reads the last composited frame, painted or not.
         if (contents.isDestroyed()) throw new BrowserCommandError('The browser tab was closed.', 409);
+        if (tab.crash) throw tab.crash;
         const { width, height } = profile.viewport;
         let timeout: ReturnType<typeof setTimeout> | undefined;
         let image = await Promise.race([
-          captureFrame(contents),
+          this.untilCrash(tab, captureFrame(contents)),
           new Promise<never>((_resolve, reject) => {
             timeout = setTimeout(() => reject(new BrowserCommandError('The browser command timed out.', 504)), 15_000);
             timeout.unref();
@@ -1279,7 +1300,8 @@ export class NativeBrowserEngine {
       // One bounded prompt capability; never the Timon UI preload or a CDP endpoint.
       preload: fileURLToPath(new URL('./native-browser-preload.cjs', import.meta.url)),
     } });
-    const tab: BrowserTab = { id: randomUUID(), view, uiWaiters: new Set(), prepared: null, devtools: null, trace: null, identity: 'chrome' };
+    const tab: BrowserTab = { id: randomUUID(), view, uiWaiters: new Set(), prepared: null, devtools: null, trace: null, identity: 'chrome',
+      crashWaiters: new Set(), crash: null, crashes: [] };
     profile.tabs.set(tab.id, tab);
     if (!profile.activeTabId) profile.activeTabId = tab.id;
     this.recordStep(profile, { t: Date.now(), type: 'newTab', tabId: tab.id, ...(openerTabId ? { openerTabId } : {}) });
@@ -1288,6 +1310,7 @@ export class NativeBrowserEngine {
     const contents = view.webContents;
     contents.setAudioMuted(profile.audioMuted);
     this.installInteractionHandlers(profile, tab);
+    this.watchRenderer(profile, tab);
     contents.on('will-navigate', (event, url) => {
       try { browserUrlOf(url); } catch { event.preventDefault(); }
     });
@@ -1305,8 +1328,8 @@ export class NativeBrowserEngine {
             preload: fileURLToPath(new URL('./native-browser-preload.cjs', import.meta.url)) },
         },
         createWindow: (options) => {
-          // Electron supplies the popup's existing contents (not present in its v33
-          // public option type). Adopting it preserves window.opener and the navigation.
+          // Electron supplies the popup's existing contents (absent from its public
+          // option type, in 33 as in 45). Adopting it preserves window.opener and the navigation.
           const guest = (options as typeof options & { webContents?: WebContents }).webContents;
           const popup = this.createTab(profile, options.webPreferences, guest, tab.id);
           // Its first requests come before any DevTools command can reach it: the session's header
@@ -1360,6 +1383,41 @@ export class NativeBrowserEngine {
     return tab;
   }
 
+  /**
+   * A dead renderer answers nothing: without this, the next command waits for its own timeout and
+   * a screenshot finds no frame, until something navigates. On a machine with no screen nobody
+   * sees the tab die, so it is reloaded here, a few times a minute at most (a page that kills its
+   * renderer on load must not reload forever).
+   */
+  private watchRenderer(profile: BrowserProfile, tab: BrowserTab): void {
+    const contents = tab.view.webContents;
+    contents.on('render-process-gone', (_event, details) => {
+      if (profile.stopping || contents.isDestroyed()) return;
+      const now = Date.now();
+      tab.crashes = tab.crashes.filter((at) => now - at < CRASH_WINDOW_MS);
+      tab.crashes.push(now);
+      const reload = tab.crashes.length <= CRASH_RELOADS;
+      console.warn(`[native-browser] A tab's page renderer is gone (${details.reason}, exit code ${details.exitCode}): `
+        + (reload ? 'reloading the tab.' : `not reloading it again after ${CRASH_RELOADS} crashes within a minute.`));
+      tab.crash = reload
+        ? new BrowserCommandError('The page crashed and is reloading: try again in a moment.', 503)
+        : new BrowserCommandError('The page keeps crashing and was not reloaded: navigate to load it again.', 503);
+      for (const fail of tab.crashWaiters) fail(tab.crash);
+      tab.crashWaiters.clear();
+      if (reload) contents.reload();
+    });
+    // The new document runs in a new renderer: commands reach it again.
+    contents.on('did-start-navigation', (_event, _url, inPlace, mainFrame) => { if (mainFrame && !inPlace) tab.crash = null; });
+    contents.on('dom-ready', () => { tab.crash = null; });
+  }
+
+  /** `work`, failed as soon as the tab's renderer dies rather than when its own timeout runs out. */
+  private untilCrash<T>(tab: BrowserTab, work: Promise<T>): Promise<T> {
+    let fail: ((error: BrowserCommandError) => void) | undefined;
+    const crashed = new Promise<never>((_resolve, reject) => { fail = reject; tab.crashWaiters.add(reject); });
+    return Promise.race([work, crashed]).finally(() => { if (fail) tab.crashWaiters.delete(fail); });
+  }
+
   private signalUi(tab: BrowserTab): void {
     for (const resolve of tab.uiWaiters) resolve();
     tab.uiWaiters.clear();
@@ -1389,9 +1447,10 @@ export class NativeBrowserEngine {
 
   private installInteractionHandlers(profile: BrowserProfile, tab: BrowserTab): void {
     const contents = tab.view.webContents;
-    // Electron 33 has no public dialog delegate. Its internal handler otherwise
-    // opens native message boxes (and refuses prompt()). Keep this adapter covered
-    // by the real Electron smoke when upgrading the pinned runtime.
+    // Electron has no public dialog delegate (33, still 45.3.2, which emits the same
+    // internal event with the same fields). Its internal handler otherwise opens
+    // native message boxes (and refuses prompt()). Keep this adapter covered by the
+    // real Electron smoke when upgrading the pinned runtime.
     contents.removeAllListeners('-run-dialog');
     (contents as unknown as EventEmitter).on('-run-dialog', (info: any, callback: (accepted: boolean, prompt: string) => void) => {
       this.exposeDialog(profile, tab, { type: String(info.dialogType),
@@ -1622,12 +1681,14 @@ export class NativeBrowserEngine {
   private async cdp(tab: BrowserTab, method: string, parameters?: Record<string, unknown>): Promise<any> {
     const contents = tab.view.webContents;
     if (contents.isDestroyed()) throw new BrowserCommandError('The browser tab was closed.', 409);
+    // A navigation is what brings a dead renderer back: everything else would wait for nothing.
+    if (tab.crash && method !== 'Page.navigate') throw tab.crash;
     if (!contents.debugger.isAttached()) contents.debugger.attach('1.3');
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let uiReady: (() => void) | undefined;
     try {
       return await Promise.race([
-        contents.debugger.sendCommand(method, parameters),
+        this.untilCrash(tab, contents.debugger.sendCommand(method, parameters)),
         ...(method.startsWith('Input.') ? [new Promise<Record<string, never>>((resolve) => {
           uiReady = () => resolve({}); tab.uiWaiters.add(uiReady);
         })] : []),
@@ -1746,7 +1807,8 @@ ${CHROME_SHIM_SOURCE}`, runImmediately: true,
   }
 
   private async applyViewport(profile: BrowserProfile, tab: BrowserTab): Promise<void> {
-    // Electron 33 can crash in device emulation before a WebContents has its first document.
+    // A WebContents needs a first document before DevTools: Electron 33 could crash in device
+    // emulation, and on 45.3.2 the first command (Page.enable) never answers at all (probed headless).
     if (!tab.view.webContents.getURL()) await tab.view.webContents.loadURL('about:blank');
     await this.cdp(tab, 'Page.enable');
     await this.cdp(tab, 'Page.setInterceptFileChooserDialog', { enabled: true });

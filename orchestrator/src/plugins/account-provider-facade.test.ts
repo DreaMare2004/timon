@@ -14,6 +14,7 @@ const { createAccountProviderFacade, accountProviderHolder, AccountProviderError
 const { hashSessionToken } = await import('../users/session.js');
 const { verifyPassword } = await import('../users/password.js');
 const { PluginPermissionError } = await import('./context.js');
+const { resolveDirectory } = await import('../users/directory.js');
 
 type Facade = ReturnType<typeof createAccountProviderFacade>;
 
@@ -254,4 +255,57 @@ test('the holder writes and reads the audit log in its own name, bounded', () =>
     assert.throws(() => provider.auditLog(limit), (err: unknown) => err instanceof AccountProviderError && err.code === 'invalid');
   }
   unload();
+});
+
+test('the holder serves the people directory: existing accounts only, id and name only', () => {
+  const core = () => dbApi.listUsers().map((u) => ({ id: u.id, name: u.name }));
+  assert.deepEqual(resolveDirectory(null), core(), 'no plugin serves it: the core answers');
+  const { provider, unload } = facade('directory-server');
+  const ada = provider.provision({ email: 'dir-ada@example.com', name: 'Ada', password: 'long-enough' });
+  const bob = provider.provision({ email: 'dir-bob@example.com', name: 'Bob', password: 'long-enough' });
+  const viewers: Array<string | null> = [];
+  const stop = provider.serveDirectory((viewer) => {
+    viewers.push(viewer.userId);
+    return [
+      { id: bob.id, name: ' Bob (ops) ', email: 'leak@example.com' } as never,
+      { id: 'no-such-account', name: 'Ghost' },
+      { id: bob.id, name: 'Bob twice' },
+      { id: ada.id, name: 'x'.repeat(201) },
+      null as never,
+      { id: 42, name: 'Not an id' } as never,
+    ];
+  });
+  assert.deepEqual(resolveDirectory('viewer-1'), [{ id: bob.id, name: 'Bob (ops)' }, { id: ada.id, name: 'Ada' }],
+    'ordered as served, once each, unknown ids dropped, an oversized name replaced by the account\'s own');
+  assert.deepEqual(viewers, ['viewer-1']);
+
+  provider.serveDirectory(() => { throw new Error('plugin database closed'); });
+  assert.deepEqual(resolveDirectory(null), core(), 'a directory that throws: the core answers');
+  provider.serveDirectory(() => Promise.resolve([]) as never);
+  assert.deepEqual(resolveDirectory(null), core(), 'not an array: the core answers');
+
+  const latest = provider.serveDirectory(() => [{ id: ada.id, name: 'Ada' }]);
+  stop();
+  assert.deepEqual(resolveDirectory(null), [{ id: ada.id, name: 'Ada' }], 'an earlier handle does not stop a later directory');
+  latest();
+  assert.deepEqual(resolveDirectory(null), core(), 'stopped: the core answers');
+
+  assert.throws(() => provider.serveDirectory(42 as never), (err: unknown) => err instanceof AccountProviderError && err.code === 'invalid');
+  provider.serveDirectory(() => []);
+  assert.deepEqual(resolveDirectory(null), []);
+  unload();
+  assert.deepEqual(resolveDirectory(null), core(), 'released with the provider when the plugin unloads');
+});
+
+test('only the holder, signed and granted, serves the directory', () => {
+  const holder = facade('directory-holder');
+  holder.provider.list();
+  const other = facade('directory-other');
+  assert.throws(() => other.provider.serveDirectory(() => []), (err: unknown) => err instanceof AccountProviderError && err.code === 'held');
+  holder.unload();
+  const unsigned = facade('directory-unsigned', { trusted: false });
+  assert.throws(() => unsigned.provider.serveDirectory(() => []), (err: unknown) => err instanceof AccountProviderError && err.code === 'not_trusted');
+  const denied = facade('directory-denied', { granted: false });
+  assert.throws(() => denied.provider.serveDirectory(() => []), PluginPermissionError);
+  assert.equal(accountProviderHolder(), null);
 });

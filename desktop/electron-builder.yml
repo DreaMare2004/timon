@@ -254,6 +254,11 @@ pkg:
   # previous version to go back would report success and change nothing.
   isVersionChecked: false
 win:
+  # The job launcher (timon-job-run.exe), built and signed with the daemon
+  # release by prepare-daemon-release.mjs; Windows only, hence here.
+  extraResources:
+    - from: build-resources/daemon-release/native
+      to: orchestrator/native
   target:
     - nsis
 nsis:

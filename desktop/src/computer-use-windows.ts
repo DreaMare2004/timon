@@ -21,7 +21,13 @@ export interface AppIdentity {
 }
 
 export interface WindowInfo { id: string; title: string; app: string; focused: boolean }
-interface WindowEntry extends WindowInfo { identity: AppIdentity }
+/** A window's rectangle in points of the virtual desktop, the coordinates Electron gives the displays in. */
+export interface WindowBounds { x: number; y: number; width: number; height: number }
+export interface WindowEntry extends WindowInfo {
+  identity: AppIdentity;
+  /** Read with the list where it costs nothing (macOS); elsewhere `windowBounds` asks for it. */
+  bounds?: WindowBounds;
+}
 
 const MAX_WINDOWS = 60;
 
@@ -82,12 +88,23 @@ function pickWindow(app, pid, number) {
 
 // ── macOS ──────────────────────────────────────────────────────────────────
 
+// The title of the focused window comes from the Accessibility API the input already needs: the window
+// server only gives titles under Screen Recording, and a browser's AXTitle is its page's title.
 const MAC_FOREGROUND_SCRIPT = `
 ObjC.import('AppKit');
+ObjC.import('ApplicationServices');
 function run() {
   const app = $.NSWorkspace.sharedWorkspace.frontmostApplication;
   const text = (value) => { const v = value ? ObjC.unwrap(value) : ''; return typeof v === 'string' ? v : ''; };
-  return JSON.stringify({ bundle: text(app.bundleIdentifier), name: text(app.localizedName), exe: text(app.executableURL ? app.executableURL.lastPathComponent : null) });
+  let title = '';
+  try {
+    const win = Ref();
+    if ($.AXUIElementCopyAttributeValue($.AXUIElementCreateApplication(Number(app.processIdentifier)), $('AXFocusedWindow'), win) === 0 && win[0]) {
+      const name = Ref();
+      if ($.AXUIElementCopyAttributeValue(ObjC.castRefToObject(win[0]), $('AXTitle'), name) === 0 && name[0]) title = text(ObjC.castRefToObject(name[0]));
+    }
+  } catch (e) { title = ''; }
+  return JSON.stringify({ bundle: text(app.bundleIdentifier), name: text(app.localizedName), exe: text(app.executableURL ? app.executableURL.lastPathComponent : null), title });
 }
 `.trim();
 
@@ -114,7 +131,9 @@ function run() {
     // The window list is ordered front to back: the first window of the front application is the focused one.
     const focused = pid === frontPid && !frontSeen;
     if (focused) frontSeen = true;
-    out.push({ id: pid + ':' + info.kCGWindowNumber, title: info.kCGWindowName || '', app: info.kCGWindowOwnerName || '', bundle, focused });
+    const b = info.kCGWindowBounds;
+    const bounds = b ? { x: b.X, y: b.Y, width: b.Width, height: b.Height } : null;
+    out.push({ id: pid + ':' + info.kCGWindowNumber, title: info.kCGWindowName || '', app: info.kCGWindowOwnerName || '', bundle, focused, bounds });
     if (out.length >= ${MAX_WINDOWS}) break;
   }
   return JSON.stringify(out);
@@ -138,6 +157,50 @@ function run(argv) {
 }
 `.trim();
 
+/**
+ * The window a click at a point of the screen reaches. The window server lists the on-screen windows
+ * front to back; those above the normal level (a layer above 0) are skipped: the menu bar, the Dock,
+ * and Timon's own click-through sheet for the ghost pointer, which covers the whole display at the
+ * screen-saver level and would hide every window under it. AXUIElementCopyElementAtPosition was the
+ * other way, but the Accessibility hit test may stop on that sheet, and it waits on a busy application.
+ * The title is the window's AXTitle (a browser's page title), the window server's name otherwise.
+ */
+const MAC_WINDOW_AT_SCRIPT = `
+ObjC.import('CoreGraphics');
+ObjC.import('ApplicationServices');
+${MAC_PICK_WINDOW_JS}
+function run(argv) {
+  const [x, y] = JSON.parse(argv[0]);
+  const infos = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
+  for (const info of infos) {
+    if (info.kCGWindowLayer !== 0 || info.kCGWindowAlpha === 0) continue;
+    const b = info.kCGWindowBounds;
+    if (!b || x < b.X || y < b.Y || x >= b.X + b.Width || y >= b.Y + b.Height) continue;
+    let title = '';
+    try {
+      const list = axGet($.AXUIElementCreateApplication(info.kCGWindowOwnerPID), 'AXWindows');
+      const wanted = { x: b.X, y: b.Y, w: b.Width, h: b.Height };
+      const count = list === null ? 0 : Number(list.count);
+      for (let i = 0; i < count && !title; i++) { const w = list.objectAtIndex(i); if (sameBox(axBox(w), wanted)) title = axText(w, 'AXTitle'); }
+    } catch (e) { title = ''; }
+    return JSON.stringify({ title: title || info.kCGWindowName || '' });
+  }
+  return JSON.stringify({ title: '' });
+}
+`.trim();
+
+/** The AXTitle of window `<pid>:<CGWindowID>`, picked as the accessibility actions pick it. */
+const MAC_WINDOW_TITLE_SCRIPT = `
+ObjC.import('CoreGraphics');
+ObjC.import('ApplicationServices');
+${MAC_PICK_WINDOW_JS}
+function run(argv) {
+  const [pid, number] = JSON.parse(argv[0]);
+  const window = pickWindow($.AXUIElementCreateApplication(pid), pid, number);
+  return JSON.stringify({ title: window === null ? '' : axText(window, 'AXTitle') });
+}
+`.trim();
+
 // ── Parsing ────────────────────────────────────────────────────────────────
 
 function parseJson(stdout: string): unknown {
@@ -145,6 +208,16 @@ function parseJson(stdout: string): unknown {
 }
 
 const str = (value: unknown): string => typeof value === 'string' ? value : '';
+
+/** A rectangle as a script printed it: four finite numbers and a size of at least one point, or nothing. */
+function boundsOf(value: unknown): WindowBounds | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { x, y, width, height } = value as Record<string, unknown>;
+  const all = [x, y, width, height];
+  if (!all.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 1_000_000)) return undefined;
+  if ((width as number) < 1 || (height as number) < 1) return undefined;
+  return { x: x as number, y: y as number, width: width as number, height: height as number };
+}
 
 function identityOf(value: unknown): AppIdentity | null {
   if (!value || typeof value !== 'object') return null;
@@ -165,7 +238,10 @@ function entriesOf(value: unknown): WindowEntry[] {
     if (!/^[A-Za-z0-9:_.-]{1,64}$/.test(id)) continue;
     const identity = identityOf({ name: raw.app, bundle: raw.bundle, exe: raw.exe });
     if (!identity) continue;
-    out.push({ id, title: str(raw.title), app: identity.name || identity.exe || identity.bundle || '', focused: raw.focused === true, identity });
+    const entry: WindowEntry = { id, title: str(raw.title), app: identity.name || identity.exe || identity.bundle || '', focused: raw.focused === true, identity };
+    const bounds = boundsOf(raw.bounds);
+    if (bounds) entry.bounds = bounds;
+    out.push(entry);
   }
   return out;
 }
@@ -213,15 +289,39 @@ async function linuxIdentity(exec: Exec, windowId: string): Promise<AppIdentity 
   return identityOf({ name: className || exe, exe });
 }
 
+/**
+ * The windows the window manager manages (_NET_CLIENT_LIST on the root window), as decimal ids like
+ * xdotool's, or null when it cannot be read: no xprop, or no window manager publishing it.
+ */
+async function linuxClientWindows(exec: Exec): Promise<Set<string> | null> {
+  const out = await tryTool(exec, { file: 'xprop', args: ['-root', '_NET_CLIENT_LIST'] });
+  // "_NET_CLIENT_LIST(WINDOW): window id # 0x1e00003, 0x2400007"; without a window manager: "not found."
+  const listed = out?.match(/^_NET_CLIENT_LIST\(WINDOW\): window id #(.*)$/m)?.[1];
+  if (listed === undefined) return null;
+  const ids = (listed.match(/0x[0-9a-fA-F]{1,8}/g) ?? []).map((hex) => String(Number.parseInt(hex, 16)));
+  return ids.length ? new Set(ids) : null;
+}
+
+/**
+ * Processes and classes that only draw another window's decorations. Mutter (GNOME 44+ under X11)
+ * draws server-side frames from a separate client, mutter-x11-frames, whose frame windows carry the
+ * client's title: listed, every decorated window came out twice. The client list already leaves them
+ * out; this catches them when that list cannot be read.
+ */
+const FRAME_APPS = new Set(['mutter-x11-frames']);
+const isFrame = (identity: AppIdentity): boolean => [identity.name, identity.exe].some((name) => !!name && FRAME_APPS.has(name.toLowerCase()));
+
 async function linuxWindows(exec: Exec): Promise<WindowEntry[]> {
   const active = (await exec(xdotool('getactivewindow')).catch(() => ({ stdout: '' }))).stdout.trim();
   const found = await exec(xdotool('search', '--onlyvisible', '--name', '.'));
+  const clients = await linuxClientWindows(exec);
   const out: WindowEntry[] = [];
-  for (const id of found.stdout.split('\n').map((line) => line.trim()).filter((line) => /^\d{1,20}$/.test(line)).slice(0, MAX_WINDOWS)) {
+  const ids = found.stdout.split('\n').map((line) => line.trim()).filter((line) => /^\d{1,20}$/.test(line));
+  for (const id of ids.filter((candidate) => !clients || clients.has(candidate)).slice(0, MAX_WINDOWS)) {
     let title = '';
     try { title = (await exec(xdotool('getwindowname', id))).stdout.trim(); } catch { continue; }
     const identity = await linuxIdentity(exec, id);
-    if (!identity) continue;
+    if (!identity || isFrame(identity)) continue;
     out.push({ id, title, app: identity.name || identity.exe || '', focused: id === active, identity });
   }
   return out;
@@ -244,22 +344,152 @@ async function linuxFocus(exec: Exec, id: string): Promise<boolean> {
   throw new Error('The window did not become active.');
 }
 
+const numberAfter = (text: string, label: RegExp): number | null => {
+  const match = text.match(label);
+  return match ? Number(match[1]) : null;
+};
+
+/**
+ * The window's rectangle in X11 pixels, frame included. xwininfo gives the absolute position of the
+ * client area (xdotool getwindowgeometry adds the frame's offset twice under a reparenting window
+ * manager, so it is only the fallback); _NET_FRAME_EXTENTS adds the title bar and the borders the
+ * window manager draws around it. An unmapped (minimised) window has no rectangle.
+ */
+async function linuxBounds(exec: Exec, id: string): Promise<WindowBounds | null> {
+  let rect: WindowBounds | null = null;
+  const info = await tryTool(exec, { file: 'xwininfo', args: ['-id', id] });
+  if (info !== null) {
+    if (/Map State:\s*Is(UnMapped|Unviewable)/.test(info)) return null;
+    const x = numberAfter(info, /Absolute upper-left X:\s*(-?\d+)/);
+    const y = numberAfter(info, /Absolute upper-left Y:\s*(-?\d+)/);
+    const width = numberAfter(info, /\n\s*Width:\s*(\d+)/);
+    const height = numberAfter(info, /\n\s*Height:\s*(\d+)/);
+    if (x !== null && y !== null && width !== null && height !== null) rect = { x, y, width, height };
+  }
+  if (!rect) {
+    const shell = await tryTool(exec, xdotool('getwindowgeometry', '--shell', id));
+    if (shell === null) return null;
+    const read = (name: string) => numberAfter(shell, new RegExp(`^${name}=(-?\\d+)$`, 'm'));
+    const [x, y, width, height] = [read('X'), read('Y'), read('WIDTH'), read('HEIGHT')];
+    if (x === null || y === null || width === null || height === null) return null;
+    rect = { x, y, width, height };
+  }
+  const extents = await tryTool(exec, { file: 'xprop', args: ['-id', id, '_NET_FRAME_EXTENTS'] });
+  const sides = extents?.match(/=\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)/);
+  if (sides) {
+    const [left, right, top, bottom] = sides.slice(1, 5).map(Number) as [number, number, number, number];
+    rect = { x: rect.x - left, y: rect.y - top, width: rect.width + left + right, height: rect.height + top + bottom };
+  }
+  return boundsOf(rect) ?? null;
+}
+
+/** The managed windows from the bottom of the stack to its top (_NET_CLIENT_LIST_STACKING), as decimal ids; null when unreadable. */
+export function parseClientStacking(out: string | null): string[] | null {
+  const listed = out?.match(/^_NET_CLIENT_LIST_STACKING\(WINDOW\): window id #(.*)$/m)?.[1];
+  if (listed === undefined) return null;
+  const ids = (listed.match(/0x[0-9a-fA-F]{1,8}/g) ?? []).map((hex) => String(Number.parseInt(hex, 16)));
+  return ids.length ? ids : null;
+}
+
+/**
+ * The title of the window under X11 pixel (`x`, `y`): the topmost managed, visible and titled window
+ * whose frame holds it. X11 has no "window at a point" short of moving the pointer there
+ * (`xdotool getmouselocation`), which would hover, or focus under focus-follows-mouse, before the
+ * verdict. Untitled windows are skipped as the window list skips them: Timon's ghost pointer sheet
+ * is one, click-through and covering the display. Null when the stacking order cannot be read (no
+ * xprop, no window manager publishing it); '' when no window holds the point.
+ */
+async function linuxTitleAt(exec: Exec, x: number, y: number): Promise<string | null> {
+  const stack = parseClientStacking(await tryTool(exec, { file: 'xprop', args: ['-root', '_NET_CLIENT_LIST_STACKING'] }));
+  if (!stack) return null;
+  const found = await tryTool(exec, xdotool('search', '--onlyvisible', '--name', '.'));
+  if (found === null) return null;
+  const visible = new Set(found.split('\n').map((line) => line.trim()).filter((line) => /^\d{1,20}$/.test(line)));
+  for (const id of stack.reverse().filter((candidate) => visible.has(candidate)).slice(0, MAX_WINDOWS)) {
+    const rect = await linuxBounds(exec, id);
+    if (!rect || x < rect.x || y < rect.y || x >= rect.x + rect.width || y >= rect.y + rect.height) continue;
+    const title = await tryTool(exec, xdotool('getwindowname', id));
+    return title === null ? null : title.trim();
+  }
+  return '';
+}
+
 // ── Per-OS entry points ────────────────────────────────────────────────────
 
-/** The application in front, or null when the system cannot tell. */
-export async function readForegroundApp(platform: InputPlatform, exec: Exec): Promise<AppIdentity | null> {
+/** A point of the virtual desktop, in points: the coordinates Electron gives the displays in. */
+export interface ScreenPoint { x: number; y: number }
+
+/** A script's answer `{ title }`: the title, or null when the script printed nothing readable. */
+function titleOf(stdout: string): string | null {
+  const value = parseJson(stdout);
+  if (!value || typeof value !== 'object') return null;
+  const title = (value as Record<string, unknown>).title;
+  return typeof title === 'string' ? title : null;
+}
+
+/**
+ * The title of the top-level window a click at `point` reaches, '' when no window is there, null when
+ * the system cannot tell. `scaleFactor` turns points into the physical pixels Windows (once DPI-aware)
+ * and X11 work in; macOS answers in points.
+ */
+export async function readWindowTitleAt(platform: InputPlatform, exec: Exec, point: ScreenPoint, scaleFactor: number): Promise<string | null> {
+  const scale = scaleFactor > 0 ? scaleFactor : 1;
+  const px = { x: Math.round(point.x * scale), y: Math.round(point.y * scale) };
   try {
-    if (platform === 'darwin') return identityOf(parseJson((await exec(macCommand(MAC_FOREGROUND_SCRIPT))).stdout));
-    if (platform === 'win32') return identityOf(parseJson((await exec(windowsQueryCommand({ q: 'foreground' }))).stdout));
+    if (platform === 'darwin') return titleOf((await exec(macCommand(MAC_WINDOW_AT_SCRIPT, [point.x, point.y]))).stdout);
+    if (platform === 'win32') return titleOf((await exec(windowsQueryCommand({ q: 'at', x: px.x, y: px.y }))).stdout);
+    return await linuxTitleAt(exec, px.x, px.y);
+  } catch (error) {
+    if (process.env.TIMON_COMPUTER_USE_DEBUG === '1') console.error(`[computer-use] reading the window under a point failed: ${error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300)}`);
+    return null;
+  }
+}
+
+/**
+ * macOS: the AXTitle of window `id` (`<pid>:<CGWindowID>`), the window an accessibility action
+ * touches. The window list names it from the window server, which only gives titles under Screen
+ * Recording; null elsewhere, or when it cannot be read.
+ */
+export async function readAccessibilityTitle(platform: InputPlatform, exec: Exec, id: string): Promise<string | null> {
+  if (platform !== 'darwin') return null;
+  const [pid, number] = id.split(':').map(Number);
+  if (!Number.isInteger(pid) || !Number.isInteger(number)) return null;
+  try { return titleOf((await exec(macCommand(MAC_WINDOW_TITLE_SCRIPT, [pid, number]))).stdout); } catch { return null; }
+}
+
+/** The window in front: its application (null when the system cannot tell) and its title ('' when unreadable). */
+export interface ForegroundWindow { app: AppIdentity | null; title: string }
+
+/** A script's answer: the application, and the title it printed beside it. */
+function foregroundOf(stdout: string): ForegroundWindow {
+  const value = parseJson(stdout);
+  const title = value && typeof value === 'object' ? str((value as Record<string, unknown>).title) : '';
+  return { app: identityOf(value), title };
+}
+
+/** The window in front, read in one go: the allowed applications are judged on its application, the Timon page guard on its title. */
+export async function readForegroundWindow(platform: InputPlatform, exec: Exec): Promise<ForegroundWindow> {
+  try {
+    if (platform === 'darwin') return foregroundOf((await exec(macCommand(MAC_FOREGROUND_SCRIPT))).stdout);
+    if (platform === 'win32') return foregroundOf((await exec(windowsQueryCommand({ q: 'foreground' }))).stdout);
     // Without a window manager there is no active window: the window holding the input focus is the next best.
     let active = (await exec(xdotool('getactivewindow')).catch(() => ({ stdout: '' }))).stdout.trim();
     if (!/^\d+$/.test(active)) active = (await exec(xdotool('getwindowfocus'))).stdout.trim();
-    return /^\d+$/.test(active) ? await linuxIdentity(exec, active) : null;
+    if (!/^\d+$/.test(active)) return { app: null, title: '' };
+    const app = await linuxIdentity(exec, active);
+    let title = '';
+    try { title = (await exec(xdotool('getwindowname', active))).stdout.trim(); } catch { /* untitled */ }
+    return { app, title };
   } catch (error) {
     // Diagnostic mode only: a null here becomes a refusal ("could not be read"), which said nothing about why.
     if (process.env.TIMON_COMPUTER_USE_DEBUG === '1') console.error(`[computer-use] reading the foreground application failed: ${error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300)}`);
-    return null;
+    return { app: null, title: '' };
   }
+}
+
+/** The application in front, or null when the system cannot tell. */
+export async function readForegroundApp(platform: InputPlatform, exec: Exec): Promise<AppIdentity | null> {
+  return (await readForegroundWindow(platform, exec)).app;
 }
 
 async function entries(platform: InputPlatform, exec: Exec): Promise<WindowEntry[]> {
@@ -276,6 +506,25 @@ async function entries(platform: InputPlatform, exec: Exec): Promise<WindowEntry
 /** The open windows, front to back as far as the system says. */
 export async function listWindows(platform: InputPlatform, exec: Exec): Promise<WindowInfo[]> {
   return (await entries(platform, exec)).map(({ id, title, app, focused }) => ({ id, title, app, focused }));
+}
+
+/** Window `id`, or the window in front when `id` is null; null when there is no such window. */
+export async function findWindow(platform: InputPlatform, exec: Exec, id: string | null): Promise<WindowEntry | null> {
+  const all = await entries(platform, exec);
+  return (id === null ? all.find((entry) => entry.focused) : all.find((entry) => entry.id === id)) ?? null;
+}
+
+/**
+ * The window's rectangle in points of the virtual desktop, or null when the system has none to give
+ * (minimised, gone). `scaleFactor` turns the X11 pixels of Linux into points; macOS and Windows answer in points.
+ */
+export async function windowBounds(platform: InputPlatform, exec: Exec, entry: WindowEntry, scaleFactor: number): Promise<WindowBounds | null> {
+  if (platform === 'darwin') return entry.bounds ?? null;
+  if (platform === 'win32') return boundsOf(parseJson((await exec(windowsQueryCommand({ q: 'rect', id: entry.id }))).stdout)) ?? null;
+  const pixels = await linuxBounds(exec, entry.id);
+  if (!pixels) return null;
+  const scale = scaleFactor > 0 ? scaleFactor : 1;
+  return { x: pixels.x / scale, y: pixels.y / scale, width: pixels.width / scale, height: pixels.height / scale };
 }
 
 /** The application owning window `id`, or null when no such window is open. */
@@ -305,13 +554,35 @@ const normalize = (value: string): string => value.trim().toLowerCase().replace(
 type AllowedEntry = string | { app: string; mode: 'foreground' | 'background' };
 
 /**
+ * "All applications", as the daemon sends it: every application is allowed, the unlisted ones in
+ * `mode`, except `excluded`, which always wins, an explicit entry included.
+ */
+export interface AllAppsScope { mode: 'foreground' | 'background'; excluded: readonly string[] }
+
+const namesOf = (app: AppIdentity): string[] => [app.bundle, app.name, app.exe].filter((name): name is string => !!name).map(normalize);
+
+/** Whether `excluded` names this application by any of its three names. */
+export function isAppExcluded(app: AppIdentity | null, excluded: readonly string[]): boolean {
+  if (!app) return false;
+  const names = namesOf(app);
+  return excluded.some((entry) => { const wanted = normalize(entry); return !!wanted && names.includes(wanted); });
+}
+
+/**
  * How the list allows this application: the mode of the entries that name it (any of its three names),
  * or null when none does. An empty or absent list allows nothing. When two entries name the same
  * application with different modes, the background one wins: the stricter reading.
+ *
+ * With `everything` ("All applications"), an excluded application is refused whatever the list says,
+ * a listed one keeps its mode and any other takes the scope's mode. An unreadable application is
+ * still refused.
  */
-export function appMode(app: AppIdentity | null, allowed: readonly AllowedEntry[], fallback: 'foreground' | 'background' = 'foreground'): 'foreground' | 'background' | null {
+export function appMode(
+  app: AppIdentity | null, allowed: readonly AllowedEntry[], fallback: 'foreground' | 'background' = 'foreground', everything: AllAppsScope | null = null,
+): 'foreground' | 'background' | null {
   if (!app) return null;
-  const names = [app.bundle, app.name, app.exe].filter((name): name is string => !!name).map(normalize);
+  if (everything && isAppExcluded(app, everything.excluded)) return null;
+  const names = namesOf(app);
   let found: 'foreground' | 'background' | null = null;
   for (const entry of allowed) {
     const { app: listed, mode } = typeof entry === 'string' ? { app: entry, mode: fallback } : entry;
@@ -320,12 +591,12 @@ export function appMode(app: AppIdentity | null, allowed: readonly AllowedEntry[
     if (mode === 'background') return 'background';
     found = 'foreground';
   }
-  return found;
+  return found ?? everything?.mode ?? null;
 }
 
 /** The list is explicit: an empty or absent one allows nothing. Any of the app's three names may be listed, in any mode. */
-export function isAppAllowed(app: AppIdentity | null, allowed: readonly AllowedEntry[]): boolean {
-  return appMode(app, allowed) !== null;
+export function isAppAllowed(app: AppIdentity | null, allowed: readonly AllowedEntry[], everything: AllAppsScope | null = null): boolean {
+  return appMode(app, allowed, 'foreground', everything) !== null;
 }
 
 /** How an application is named in a refusal: what the agent can read back into the list. */

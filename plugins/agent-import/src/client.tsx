@@ -16,9 +16,11 @@ import {
   agentImportContext, SOURCE_SLOT, type AgentImportSource, type AgentImportState, type AgentImportValue,
 } from './hooks.js';
 import {
-  IMPORT_ELEMENTS, type AgentChoice, type ApplyResponse, type HermesDetectResponse, type ImportElement,
-  type ImportResultStatus, type PreviewAgent, type PreviewResponse, type StageResponse,
+  IMPORT_ELEMENTS, type AddTeamRequest, type AgentChoice, type ApplyResponse, type HermesDetectResponse, type ImportElement,
+  type ImportResultStatus, type PackPreview, type PackTarget, type PreviewAgent, type PreviewResponse, type StageResponse,
 } from './contract.js';
+import { packApplyOptions, withPackChoices } from './team-state.js';
+import { AddTeamEntry, listenForTeams } from './team-assistant.js';
 import {
   IMPORT_ROLES, applySummary, failureOf, fileFailure, importOptions, mergeChoices, projectOptions, requestBody, shownChoice,
   type ImportFailure,
@@ -89,11 +91,11 @@ const INITIAL: AgentImportState = {
   choices: {}, result: null, busy: false, error: null,
 };
 
-function say(failure: ImportFailure): string {
+export function say(failure: ImportFailure): string {
   return 'text' in failure ? failure.text : t(failure.key, failure.vars);
 }
 
-class CallFailure extends Error {
+export class CallFailure extends Error {
   constructor(readonly failure: ImportFailure) {
     super('agent import call failed');
     this.name = 'CallFailure';
@@ -102,7 +104,7 @@ class CallFailure extends Error {
 
 const networkFailure: ImportFailure = { key: 'errors.network' };
 
-async function readJson(response: Response): Promise<unknown> {
+export async function readJson(response: Response): Promise<unknown> {
   try {
     return await response.json() as unknown;
   } catch {
@@ -155,9 +157,16 @@ async function stageHermes(api: Api, profiles: string[]): Promise<StageResponse>
 }
 
 /** The assistant's own controls, next to the public hook value; not shared with adapters. */
-type Controls = {
+export type Controls = {
   setChoice(sourceRef: string, patch: Partial<AgentChoice>): void;
-  refresh(): Promise<void>;
+  /** Replaces every choice at once (the team assistant's memories box). */
+  setChoices(choices: Record<string, AgentChoice>): void;
+  /** A team pack's staging, once previewed; `null` for any other import. */
+  pack: PackPreview | null;
+  /** Where a team pack goes and the roles it sets (`ImportOptions.roles`): sent with the next preview and with `apply`. */
+  setTarget(target: PackTarget | null, roles?: string[]): void;
+  /** Previews the current choices again; `false` when the daemon refused them (the error is shown). */
+  refresh(): Promise<boolean>;
   apply(): Promise<void>;
   reset(): void;
   /** The user changed a choice since the last preview. */
@@ -166,10 +175,19 @@ type Controls = {
 
 const ControlsContext = React.createContext<Controls | null>(null);
 
-function AgentImportProvider({ api, children }: { api: Api; children: ReactNode }) {
+/**
+ * `team`: the provider holds a team pack's staging. Its preview and `apply`
+ * then carry the target, `apply` asks no confirmation (the assistant's
+ * Install is the confirmation), and the digest it sends is fetched again
+ * through `team.load` right before (`packApplyOptions`).
+ */
+export function AgentImportProvider({ api, team, children }: { api: Api; team?: AddTeamRequest; children: ReactNode }) {
   const [state, setState] = React.useState<AgentImportState>(INITIAL);
   const [sources, setSources] = React.useState<readonly AgentImportSource[]>([TIMON_SOURCE]);
   const [dirty, setDirty] = React.useState(false);
+  const [pack, setPack] = React.useState<PackPreview | null>(null);
+  const target = React.useRef<PackTarget | null>(null);
+  const roles = React.useRef<string[] | undefined>(undefined);
   const token = React.useRef<string | null>(null);
   const latest = React.useRef(state);
   latest.current = state;
@@ -212,6 +230,7 @@ function AgentImportProvider({ api, children }: { api: Api; children: ReactNode 
   const submitStaged = React.useCallback(async (sourceId: string, stage: () => Promise<StageResponse>) => {
     discard();
     setDirty(false);
+    setPack(null);
     setState({ ...INITIAL, sourceId, busy: true });
     try {
       const staged = await stage();
@@ -219,6 +238,7 @@ function AgentImportProvider({ api, children }: { api: Api; children: ReactNode 
       const archive = { sha256: staged.sha256, size: staged.size, expiresAt: staged.expiresAt };
       setState((current) => ({ ...current, staged: archive }));
       const answer = await post('preview', { token: staged.token }) as PreviewResponse;
+      setPack(answer.pack ?? null);
       setState((current) => ({
         ...current,
         step: 'preview',
@@ -251,13 +271,24 @@ function AgentImportProvider({ api, children }: { api: Api; children: ReactNode 
     });
   }, []);
 
+  const setChoices = React.useCallback((choices: Record<string, AgentChoice>) => {
+    setDirty(true);
+    setState((current) => ({ ...current, choices }));
+  }, []);
+
+  const setTarget = React.useCallback((next: PackTarget | null, nextRoles?: string[]) => {
+    target.current = next;
+    roles.current = nextRoles;
+  }, []);
+
   const refresh = React.useCallback(async () => {
     const held = token.current;
     const now = latest.current;
-    if (!held || !now.preview) return;
+    if (!held || !now.preview) return false;
     setState((current) => ({ ...current, busy: true, error: null }));
     try {
-      const body = requestBody(held, now.ready, importOptions(now.sourceId, now.preview, now.choices));
+      const options = importOptions(now.sourceId, now.preview, now.choices);
+      const body = requestBody(held, now.ready, team && target.current ? withPackChoices(options, target.current, roles.current) : options);
       const answer = await post('preview', body) as PreviewResponse;
       setDirty(false);
       setState((current) => ({
@@ -268,10 +299,12 @@ function AgentImportProvider({ api, children }: { api: Api; children: ReactNode 
         ready: answer.ready,
         choices: mergeChoices(current.choices, answer.preview),
       }));
+      return true;
     } catch (err) {
       fail(err);
+      return false;
     }
-  }, [fail, post]);
+  }, [fail, post, team]);
 
   const apply = React.useCallback(async () => {
     const held = token.current;
@@ -279,30 +312,43 @@ function AgentImportProvider({ api, children }: { api: Api; children: ReactNode 
     if (!held || !now.preview || !now.ready) return;
     const { included, updated } = applySummary(now.preview, now.choices);
     if (included === 0) return;
-    const description = updated > 0
-      ? `${t('confirm.body')} ${t('confirm.bodyUpdate', { updated })}`
-      : t('confirm.body');
-    const yes = await ui.confirmAction({
-      title: t('confirm.title', { count: included }),
-      description,
-      confirmLabel: t('confirm.yes'),
-    });
-    if (!yes) return;
+    if (!team) {
+      const description = updated > 0
+        ? `${t('confirm.body')} ${t('confirm.bodyUpdate', { updated })}`
+        : t('confirm.body');
+      const yes = await ui.confirmAction({
+        title: t('confirm.title', { count: included }),
+        description,
+        confirmLabel: t('confirm.yes'),
+      });
+      if (!yes) return;
+    }
     setState((current) => ({ ...current, busy: true, error: null }));
+    let options = importOptions(now.sourceId, now.preview, now.choices);
+    if (team) {
+      // Before the token is spent: a pack that cannot be read now leaves the preview to try again.
+      try {
+        options = await packApplyOptions(options, target.current, team.load, roles.current);
+      } catch {
+        setState((current) => ({ ...current, busy: false, error: t('team.errors.unavailable') }));
+        return;
+      }
+    }
     // `apply` spends the token whatever comes back: never sent twice.
     token.current = null;
     try {
-      const result = await post('apply', requestBody(held, now.ready, importOptions(now.sourceId, now.preview, now.choices))) as ApplyResponse;
+      const result = await post('apply', requestBody(held, now.ready, options)) as ApplyResponse;
       setState((current) => ({ ...current, step: 'result', busy: false, staged: null, result }));
     } catch (err) {
       setState((current) => ({ ...INITIAL, sourceId: current.sourceId }));
       fail(err);
     }
-  }, [fail, post]);
+  }, [fail, post, team]);
 
   const reset = React.useCallback(() => {
     discard();
     setDirty(false);
+    setPack(null);
     setState(INITIAL);
   }, [discard]);
 
@@ -311,8 +357,8 @@ function AgentImportProvider({ api, children }: { api: Api; children: ReactNode 
     [state, sources, addWarning, registerSource, submitFile, submitStaged],
   );
   const controls = React.useMemo<Controls>(
-    () => ({ setChoice, refresh, apply, reset, dirty }),
-    [setChoice, refresh, apply, reset, dirty],
+    () => ({ setChoice, setChoices, pack, setTarget, refresh, apply, reset, dirty }),
+    [setChoice, setChoices, pack, setTarget, refresh, apply, reset, dirty],
   );
   const Context = agentImportContext();
   return (
@@ -322,7 +368,7 @@ function AgentImportProvider({ api, children }: { api: Api; children: ReactNode 
   );
 }
 
-function useImport(): { value: AgentImportValue; controls: Controls } {
+export function useImport(): { value: AgentImportValue; controls: Controls } {
   const value = React.useContext(agentImportContext());
   const controls = React.useContext(ControlsContext);
   if (!value || !controls) throw new Error('The import assistant is rendered outside of its provider.');
@@ -339,7 +385,7 @@ function formatTime(epochMs: number): string {
   return new Date(epochMs).toLocaleTimeString(ui.getLocale(), { hour: '2-digit', minute: '2-digit' });
 }
 
-function Notice({ tone = 'muted', children }: { tone?: 'muted' | 'warning' | 'error'; children: ReactNode }) {
+export function Notice({ tone = 'muted', children }: { tone?: 'muted' | 'warning' | 'error'; children: ReactNode }) {
   const toneClass = tone === 'error'
     ? 'bg-destructive/10 text-destructive'
     : tone === 'warning' ? 'bg-amber-500/10 text-foreground' : 'bg-muted/40 text-muted-foreground';
@@ -350,7 +396,7 @@ function Notice({ tone = 'muted', children }: { tone?: 'muted' | 'warning' | 'er
   );
 }
 
-function WarningList({ items }: { items: readonly string[] }) {
+export function WarningList({ items }: { items: readonly string[] }) {
   if (items.length === 0) return null;
   return (
     <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
@@ -426,7 +472,7 @@ const ACTION_CLASS: Record<PreviewAgent['action'], string> = {
   skip: 'bg-muted text-muted-foreground',
 };
 
-function Chip({ className, children }: { className: string; children: ReactNode }) {
+export function Chip({ className, children }: { className: string; children: ReactNode }) {
   return <span className={ui.cn('shrink-0 rounded-full px-2 py-0.5 text-xs', className)}>{children}</span>;
 }
 
@@ -457,7 +503,8 @@ function ElementToggle({ element, count, on, disabled, onToggle }: {
 /** The list's "no project" entry: a value no project slug can take (a slug has no colon). */
 const NO_PROJECT = ':none';
 
-function AgentCard({ agent }: { agent: PreviewAgent }) {
+/** `team`: a team pack's agent, whose project comes from step 1 and which has no folder of its own. */
+export function AgentCard({ agent, team = false }: { agent: PreviewAgent; team?: boolean }) {
   const { value, controls } = useImport();
   const choice = value.choices[agent.sourceRef];
   const shown = shownChoice(agent, choice);
@@ -509,6 +556,8 @@ function AgentCard({ agent }: { agent: PreviewAgent }) {
               </SelectContent>
             </Select>
           </div>
+          {/* A team pack's agents all go to the project of step 1, and work in its folder. */}
+          {!team && (<>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-project`} className="text-xs">{t('agent.project')}</Label>
             {projects ? (
@@ -551,6 +600,7 @@ function AgentCard({ agent }: { agent: PreviewAgent }) {
               onChange={(event) => controls.setChoice(agent.sourceRef, { cwd: event.target.value })}
             />
           </div>
+          </>)}
         </div>
       )}
 
@@ -593,7 +643,12 @@ function AgentCard({ agent }: { agent: PreviewAgent }) {
         </div>
       )}
 
-      {included && (agent.activeRoutines ?? 0) > 0 && shown.elements.routines === true && (
+      {team && included && (shown.elements.mcp === true || shown.elements.routines === true) && (
+        <p className="text-xs text-muted-foreground">{t('team.createdOff')}</p>
+      )}
+
+      {/* A team pack's routines are always created switched off: nothing to keep on. */}
+      {!team && included && (agent.activeRoutines ?? 0) > 0 && shown.elements.routines === true && (
         <div className="flex items-start gap-3">
           <Switch
             id={`${id}-routines`}
@@ -875,6 +930,8 @@ export function apply(ctx: ClientContext): () => void {
   const api: Api = (path, init) => ctx.api(path, init);
   const Settings = () => <AgentImportSettings api={api} />;
   const Toolbar = () => <ToolbarEntry api={api} />;
+  const navigate = (href: string) => ctx.navigate(href);
+  const AddTeam = () => <AddTeamEntry api={api} navigate={navigate} />;
   const Onboarding = () => <OnboardingEntry api={api} />;
   const Export = () => <ExportEntry api={api} />;
   const Rail = () => <RailEntry api={api} />;
@@ -884,12 +941,15 @@ export function apply(ctx: ClientContext): () => void {
   const stage = (profiles: string[]) => stageHermes(api, profiles);
   const HermesEntry = () => <HermesSource detect={detect} stage={stage} />;
   const OtherAgents = () => <OpenBotEntry api={api} />;
+  // Kept from the first event on: the app may ask for the assistant before the Agents page paints it.
+  ctx.effect(listenForTeams);
   const disposers = [
     ctx.slots.register({ slot: 'settings.section', children: { [SOURCE_SLOT]: 'list' } }, Settings),
     // After the section: the socket only exists while the section holds it open.
     ctx.slots.register({ slot: SOURCE_SLOT }, OtherAgents),
     ctx.slots.register({ slot: SOURCE_SLOT }, HermesEntry),
     ctx.slots.register({ slot: ENTRY_SLOTS[0] }, Toolbar),
+    ctx.slots.register({ slot: ENTRY_SLOTS[0] }, AddTeam),
     ctx.slots.register({ slot: ENTRY_SLOTS[0] }, Export),
     ctx.slots.register({ slot: ENTRY_SLOTS[1] }, Onboarding),
     ctx.slots.register({ slot: RAIL_SLOT }, Rail),

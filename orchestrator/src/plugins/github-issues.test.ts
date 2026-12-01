@@ -68,12 +68,18 @@ mock.method(getHost(), 'execAsync', async (name: string, args: string[], _opts: 
 });
 
 /** `x-test-who`: `person` a session, `agent` a mission token without
- *  `projects:manage`, `daemon` the daemon token, none = anonymous. */
+ *  `projects:manage`, `mission` one with it, `service` a non-mission token
+ *  with it, `daemon` the daemon token, none = anonymous. */
 const auth: express.RequestHandler = (req, _res, next) => {
   const who = req.header('x-test-who');
   if (who === 'person') req.auth = { kind: 'session', user: ada, isSuperadmin: true };
   else if (who === 'agent') {
     req.auth = { kind: 'api-token', user: ada, isSuperadmin: false, permissions: [`plugin:${PLUGIN}`], missionId: 'm-1' };
+  } else if (who === 'mission' || who === 'service') {
+    req.auth = {
+      kind: 'api-token', user: ada, isSuperadmin: false, permissions: ['projects:manage', `plugin:${PLUGIN}`],
+      ...(who === 'mission' ? { missionId: 'm-2' } : {}),
+    };
   } else if (who === 'daemon') req.auth = { kind: 'daemon-token', user: null, isSuperadmin: true };
   next();
 };
@@ -191,6 +197,22 @@ test('lists the labelled issues and imports one, once, its text kept as outside 
     assert.equal((await send(url('/import'), 'POST', 'person', { project: 'acme', issue: -1 })).status, 400);
     assert.equal((await send(url('/import'), 'POST', 'person', { project: 'local', issue: 7 })).status, 409, 'no GitHub repository');
     assert.equal((await send(url('/import'), 'POST', 'person', { project: 'nope', issue: 7 })).status, 409);
+  });
+});
+
+test('an agent\'s mission reads the issues with its account but imports none: a person picks them', async () => {
+  calls.length = 0;
+  await withPlugin(async (url) => {
+    const listed = await send(url('/candidates?project=acme'), 'GET', 'mission');
+    assert.equal(listed.status, 200, 'the mission holds the account\'s rights');
+    const before = calls.length;
+    for (const who of ['mission', 'service']) {
+      const refused = await send(url('/import'), 'POST', who, { project: 'acme', issue: 9 });
+      assert.equal(refused.status, 403, who);
+      assert.deepEqual(await refused.json(), { error: 'person_required' }, who);
+    }
+    assert.equal(calls.length, before, 'a refused import reads nothing on GitHub');
+    assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM todo_external_ref WHERE ref = 'acme/widgets#9'`).get() as { n: number }).n, 0);
   });
 });
 

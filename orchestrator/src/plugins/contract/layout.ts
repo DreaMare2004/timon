@@ -37,7 +37,8 @@ export type ScopedChat = {
 // Moved from `db.ts`, which re-exports it (TODO #512, volet 3).
 export type LayoutProposalStatus = 'pending' | 'applied' | 'dismissed';
 
-export type CommandRequestStatus = 'pending' | 'allow' | 'paste' | 'deny';
+/** `done`: the owner ran a pasted command and said so (optionally with its output). */
+export type CommandRequestStatus = 'pending' | 'allow' | 'paste' | 'deny' | 'done';
 
 export type PluginMediaInput = {
   missionId: string;
@@ -60,7 +61,7 @@ export type PluginCommandInput = {
 
 export type PluginCommandReceipt = Readonly<{ id: string; status: 'pending'; choices: readonly string[] }>;
 
-/** A command card this plugin raised: its state and the owner's answer (`paste` = they run it, `deny` = dismissed). */
+/** A command card this plugin raised: its state and the owner's answer (`paste` = they run it, `done` = they ran it and reported back, `deny` = dismissed). */
 export type PluginCommandRequest = Readonly<{
   id: string;
   missionId: string;

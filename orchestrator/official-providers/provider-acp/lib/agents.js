@@ -200,6 +200,9 @@ export const ACP_AGENTS = Object.freeze([
       },
       fallback: `run \`hermes setup\` in a terminal on this machine, then retry the mission (${HERMES_ACP_NOTE})`,
     },
+    // `hermes-acp` announces no `mcpCapabilities`, yet takes an `McpServerHttp` and connects with its headers
+    // (hermes-agent 0.22.5, verified against a loopback HTTP server): it gets the user's remote servers.
+    mcpHttp: 'always',
     binary: HERMES.binary,
     declares: { credentialDirs: HERMES.credentialDirs },
   },
@@ -221,6 +224,8 @@ export const ACP_AGENTS = Object.freeze([
       byMethod: { [ANTIGRAVITY_AUTH_METHOD]: ANTIGRAVITY_SIGN_IN },
       fallback: ANTIGRAVITY_SIGN_IN,
     },
+    // Like Hermes, `agy` announces no `mcpCapabilities` yet takes an `McpServerHttp` with its headers.
+    mcpHttp: 'always',
     binary: ANTIGRAVITY.binary,
     declares: { credentialDirs: ANTIGRAVITY.credentialDirs },
   },

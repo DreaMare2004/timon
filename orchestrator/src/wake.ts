@@ -86,6 +86,7 @@ import {
   isRunning,
   isResumableBackend,
   isResumableBackendName,
+  oneShotStillExiting,
   respawnWithResume,
   sendToAgent,
   spawnAgent,
@@ -196,14 +197,56 @@ function digestDisplayName(sender: string): string {
   return mainAgentName() ?? sender;
 }
 
-/** The orchestrator that launched this task = its mission's parent_agent, or
- *  the singleton manager as a fallback. */
-function orchestratorForTask(task: TaskRow): string {
-  if (task.mission_id) {
-    const m = dbApi.getMission(task.mission_id);
-    if (m?.parent_agent) return m.parent_agent;
+/** Who hears about a task: the agent, the mission to deliver into when one
+ *  can take it in place, and what to tell a main agent standing in for a
+ *  pilot it is not (empty otherwise). */
+export type TaskRecipient = { agent: string; toMission: string | null; standIn: string };
+
+/**
+ * The pilot of a task's series, else the orchestrator that launched it, else
+ * the instance's main agent.
+ *
+ * The series pilot comes first because it is the one reader of what its tasks
+ * produce. Resolving from the task mission's `parent_agent` alone sent every
+ * task blocked before its mission existed to the main agent: on 29/11/2026, 23
+ * "Task blocked" recaps of a series piloted by a live `timon.main` mission
+ * woke `acme.main`, another project's orchestrator, which then requeued the
+ * tasks of a series it did not pilot.
+ *
+ * A pilot mission that runs, or that can be resumed in place, is named as the
+ * mission to deliver into: a recap leaving from the system mission carries no
+ * series for routing-by-mission to recover. One that cannot be resumed still
+ * names its agent, whose wake mission then takes the helm.
+ */
+export function recipientForTask(task: TaskRow): TaskRecipient {
+  const pilotId = task.creator_mission_id
+    ?? (task.series_id ? dbApi.seriesPilotMission(task.series_id) : null)
+    // A series is named after the mission that opened it.
+    ?? (task.series_id && dbApi.getMission(task.series_id) ? task.series_id : null);
+  const pilot = pilotId ? dbApi.getMission(pilotId) : null;
+  if (pilot && agentExists(pilot.agent_name)) {
+    const inPlace = isRunning(pilot.id) || resumablePilot(pilot.id) !== null;
+    return { agent: pilot.agent_name, toMission: inPlace ? pilot.id : null, standIn: '' };
   }
-  return managerAgent();
+  if (task.mission_id) {
+    const parent = dbApi.getMission(task.mission_id)?.parent_agent;
+    if (parent) return { agent: parent, toMission: null, standIn: '' };
+  }
+  return { agent: managerAgent(), toMission: null, standIn: standInNotice(task, pilotId, pilot) };
+}
+
+/** Told to the main agent when it receives a task it does not pilot, so it
+ *  does not mistake another orchestrator's plan for its own. */
+function standInNotice(task: TaskRow, pilotId: string | null, pilot: MissionRow | null | undefined): string {
+  const series = task.series_id ? `series \`${task.series_id}\`` : null;
+  const subject = task.series_id ? `Its series \`${task.series_id}\`` : 'This task';
+  let who: string;
+  if (pilot) who = `${subject} is piloted by \`${pilot.agent_name}\` (mission \`${pilot.id}\`), an agent that no longer exists.`;
+  else if (pilotId) who = `${subject} was piloted by mission \`${pilotId}\`, which no longer exists.`;
+  else if (series) who = `The task belongs to ${series}, which names no pilot mission.`;
+  else who = 'The task belongs to no series and names no orchestrator.';
+  return `You receive this as the instance's main agent, not as its pilot. ${who} `
+    + 'Take it over only if this work is yours to carry on; otherwise escalate to the user.';
 }
 
 function ensureWakeSystemMission(): string {
@@ -228,6 +271,7 @@ function enqueueRecap(
   body: string,
   taskId: string | null,
   ownerUserId?: string | null,
+  toMission: string | null = null,
 ): void {
   const src = fromMission && dbApi.getMission(fromMission) ? fromMission : ensureWakeSystemMission();
   dbApi.enqueueMessage({
@@ -237,6 +281,7 @@ function enqueueRecap(
     ownerUserId: ownerUserId ?? undefined,
     fromAgent: WAKE_SENDER,
     toAgent,
+    toMission,
     kind: 'notification',
     payload: JSON.stringify({ kind: 'wake_recap', title, body, task_id: taskId }),
   });
@@ -273,6 +318,10 @@ type WakeState = {
    *  (wakeMissions still empty) → two wake missions for the same agent, same
    *  content. The flag closes that window. */
   flushing: boolean;
+  /** A flush was asked for while another one ran (a one-shot process exiting
+   *  while the previous flush deferred its delivery): run it once that one
+   *  ends, instead of leaving the batch to the recurring sweep. */
+  rerun: boolean;
   /** Consecutive failed wake spawns for this agent; reset by a spawn that works
    *  or when nothing is left to deliver. */
   spawnFailures: number;
@@ -302,6 +351,7 @@ function stateFor(agent: string): WakeState {
       backpressureEscalated: false,
       heldCount: 0,
       flushing: false,
+      rerun: false,
       spawnFailures: 0,
       retryAfter: 0,
     };
@@ -425,6 +475,41 @@ function seriesPilotOf(
 }
 
 /**
+ * The series a work return belongs to: the one of its source task mission
+ * (`seriesPilotOf`), else, for a recap the wake-loop wrote, the one of the task
+ * its payload names.
+ *
+ * A recap about a task that never had a mission (blocked at dispatch) leaves
+ * from the system mission, so `from_mission` carries no series. Without this
+ * fallback, the wake mission spawned for it when the pilot cannot be resumed
+ * never adopted the series: it stayed pointed at a dead mission until the next
+ * return of a task that had one.
+ */
+function workSeriesOf(
+  msg: AgentMessageRow,
+  agent: string,
+): { seriesId: string; pilotMissionId: string | null } | null {
+  const fromMission = seriesPilotOf(msg, agent);
+  if (fromMission || msg.from_agent !== WAKE_SENDER) return fromMission;
+  let taskId: unknown;
+  try {
+    const p: unknown = JSON.parse(msg.payload);
+    if (typeof p !== 'object' || p === null || (p as { kind?: unknown }).kind !== 'wake_recap') return null;
+    taskId = (p as { task_id?: unknown }).task_id;
+  } catch {
+    return null;
+  }
+  const task = typeof taskId === 'string' ? dbApi.getTask(taskId) : null;
+  if (!task?.series_id) return null;
+  const pilotId = task.creator_mission_id ?? dbApi.seriesPilotMission(task.series_id);
+  const pilot = pilotId ? dbApi.getMission(pilotId) : null;
+  return {
+    seriesId: task.series_id,
+    pilotMissionId: pilot && pilotServes(msg, agent, pilot) ? pilot.id : null,
+  };
+}
+
+/**
  * May the series pilot receive `msg`, addressed to `agent`?
  *
  * Its own agent's messages, always. Case-insensitive comparison: the same agent
@@ -491,7 +576,7 @@ function adoptSeries(messages: AgentMessageRow[], agent: string, newMissionId: s
     // anything: taking the helm there stole it from the real pilot, by
     // another door than the ping-pong of 2026-10-01.
     if (!isWorkReturn(msg)) continue;
-    const s = seriesPilotOf(msg, agent);
+    const s = workSeriesOf(msg, agent);
     if (!s || seen.has(s.seriesId) || s.pilotMissionId === newMissionId) continue;
     seen.add(s.seriesId);
     // The outgoing pilot keeps the helm if it can still be resumed in place:
@@ -588,28 +673,41 @@ async function routeToOwnerMissions(
     else byMission.set(owner, [msg]);
   }
 
+  // The mission cannot take the batch now: it stays `pending` for the next
+  // flush — unless that lasts too long, in which case it falls back to spawn.
+  const defer = (missionId: string, msgs: AgentMessageRow[], exactReply: boolean, why: string): void => {
+    const tries = (routeDeferrals.get(missionId) ?? 0) + 1;
+    routeDeferrals.set(missionId, tries);
+    if (exactReply || tries <= MAX_ROUTE_DEFERRALS) {
+      console.log(
+        `[wake] ${agent}: mission ${missionId.slice(0, 8)} busy (${why}) — delivery deferred ` +
+        `(${tries}/${MAX_ROUTE_DEFERRALS}, ${msgs.length} msg)`,
+      );
+      return;
+    }
+    console.warn(
+      `[wake] ${agent}: mission ${missionId.slice(0, 8)} busy (${why}) after ${tries} ` +
+      `attempts; falling back to a new wake mission`,
+    );
+    routeDeferrals.delete(missionId);
+    unrouted.push(...msgs);
+  };
+
   for (const [missionId, batch] of byMission) {
     const msgs = requestDeliveryBatch(batch);
     const exactReply = msgs.some(isPinnedExchange);
     // Turn in progress: injecting now would clobber the turn accounting
-    // (turnActive/turnSince), the very one the hung and turn budget reaps read. We
-    // defer — unless it lasts too long, in which case we fall back to spawn.
+    // (turnActive/turnSince), the very one the hung and turn budget reaps read.
     if (getTurnState(missionId)?.turnActive) {
-      const tries = (routeDeferrals.get(missionId) ?? 0) + 1;
-      routeDeferrals.set(missionId, tries);
-      if (exactReply || tries <= MAX_ROUTE_DEFERRALS) {
-        console.log(
-          `[wake] ${agent}: mission ${missionId.slice(0, 8)} busy — delivery deferred ` +
-          `(${tries}/${MAX_ROUTE_DEFERRALS}, ${msgs.length} msg)`,
-        );
-        continue;
-      }
-      console.warn(
-        `[wake] ${agent}: mission ${missionId.slice(0, 8)} busy after ${tries} ` +
-        `attempts; falling back to a new wake mission`,
-      );
-      routeDeferrals.delete(missionId);
-      unrouted.push(...msgs);
+      defer(missionId, msgs, exactReply, 'turn in progress');
+      continue;
+    }
+    // A one-shot backend publishes `turn_complete` on its `result`, while its
+    // process stays registered until it exits: neither a send nor a resume
+    // can reach the mission before that. Its exit wakes this agent again
+    // (`turn_complete` or `mission_complete`), so the batch leaves then.
+    if (oneShotStillExiting(missionId)) {
+      defer(missionId, msgs, exactReply, 'process still exiting');
       continue;
     }
 
@@ -638,13 +736,29 @@ async function routeToOwnerMissions(
         dbApi.seriesIdForMission(missionId),
         origin,
       );
-      // The chat names the real author of the return, not the human.
-      if (!delivered) delivered = (await sendToAgent(missionId, prompt, undefined, origin)) === 'delivered';
+      if (!delivered) {
+        // The chat names the real author of the return, not the human.
+        const sent = await sendToAgent(missionId, prompt, undefined, origin);
+        // A live mission that cannot take input right now is busy, not lost:
+        // resuming it would be refused and the batch would wrongly leave for
+        // a wake mission, outside the pilot's conversation.
+        if (sent === 'turn_in_flight') {
+          defer(missionId, msgs, exactReply, 'turn in flight');
+          continue;
+        }
+        delivered = sent === 'delivered';
+      }
       if (!delivered) {
         // Dead process (idle reap, crash, orchestrator restart): resume
         // the mission IN PLACE — same id, same session — to recover the
         // plan context. Age does not matter: that is the whole point.
         delivered = await respawnWithResume(missionId, prompt, undefined, origin);
+      }
+      if (!delivered && isRunning(missionId)) {
+        // A process came back or has not exited yet: the resume was refused
+        // because it is alive, which says nothing about the session.
+        defer(missionId, msgs, exactReply, 'process still exiting');
+        continue;
       }
       if (!delivered) {
         console.warn(
@@ -762,12 +876,20 @@ async function flushWake(agent: string): Promise<void> {
   const st = stateFor(agent);
   // Synchronous in-flight guard: closes the race window before
   // `wakeMissions` is populated (see WakeState.flushing). Set BEFORE any await.
-  if (st.flushing) return;
+  if (st.flushing) {
+    st.rerun = true;
+    return;
+  }
   st.flushing = true;
   try {
     await flushWakeInner(agent, st);
   } finally {
     st.flushing = false;
+    // A stopped wake loop dropped this state: nothing to run again.
+    if (st.rerun && wakeStates.get(agent) === st) {
+      st.rerun = false;
+      scheduleWake(agent);
+    }
   }
 }
 
@@ -927,7 +1049,12 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     // missions on 2026-08-20 (each return woke a `.main` with no quota).
     // The series these returns come from may carry an orchestrator-specific
     // fallback plan; failing that we fall back to the global setting.
-    const wakeSeries = deliverable.map((m) => seriesPilotOf(m, agent)?.seriesId).find(Boolean) ?? null;
+    const series = deliverable.map((m) => workSeriesOf(m, agent));
+    const wakeSeries = series.map((s) => s?.seriesId).find(Boolean) ?? null;
+    // The mission piloting the series these returns come from: the wake is
+    // its continuation, so the Missions widget nests it there. Outside a
+    // series, a wake answering a request goes under the mission that asked.
+    const wakeParent = series.map((s) => s?.pilotMissionId).find(Boolean) ?? requestSenderMission(deliverable);
     const redirect = await redirectIfStillDry(loadConfig(agent).backend ?? null, {
       seriesId: wakeSeries,
       scope: 'orchestrator',
@@ -955,6 +1082,9 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
       },
     );
     if (resumesUserSession) dbApi.markMissionUserEngaged(missionId);
+    // Placement only: no `parentAgent`, so `enqueueMissionReturn` never sends
+    // the end of this wake back to its own agent as a delegation return.
+    if (wakeParent && wakeParent !== missionId) dbApi.setMissionLineage(missionId, { parentMissionId: wakeParent });
     // Delivery = injection into the prompt. `spawnAgent` did NOT throw → the first
     // turn was dispatched → the content is in the agent's transcript (durable).
     // So we mark picked RIGHT NOW: that is the correct "delivered" signal.
@@ -979,6 +1109,18 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
   } catch (err) {
     recordSpawnFailure(agent, st, deliverable, err);
   }
+}
+
+/**
+ * The mission that sent the one request of a wake batch (`requestDeliveryBatch`
+ * never mixes a request with anything), when it is a conversation of the same
+ * account. The daemon's own `system` rows are not: they only hold what it sends.
+ */
+function requestSenderMission(batch: AgentMessageRow[]): string | null {
+  const [request] = batch;
+  if (batch.length !== 1 || !request || request.kind !== 'request' || request.from_agent === WAKE_SENDER) return null;
+  const sender = dbApi.getMission(request.from_mission);
+  return sender && sender.source_channel !== 'system' && sender.owner_user_id === request.owner_user_id ? sender.id : null;
 }
 
 function agentExists(agent: string): boolean {
@@ -1096,7 +1238,7 @@ export function handleTaskBlocked(taskId: string, reason: string | null, opts: {
     console.log(`[wake] task ${taskId} blocked by a person: the pilot is not woken`);
     return;
   }
-  const agent = orchestratorForTask(task);
+  const { agent, toMission, standIn } = recipientForTask(task);
   const counterKey = task.group_id ?? `task:${taskId}`;
   const wakes = bumpBlockedCounter(counterKey);
 
@@ -1142,9 +1284,10 @@ export function handleTaskBlocked(taskId: string, reason: string | null, opts: {
     ``,
     `Decide what comes next: fix/re-queue, reassign, spawn a diagnostic coder,`,
     `abandon, or escalate through notifyUser.`,
+    standIn ? `\n${standIn}` : '',
   ].filter(Boolean).join('\n');
 
-  enqueueRecap(agent, task.mission_id, `Task blocked: ${task.title}`, body, taskId, task.owner_user_id);
+  enqueueRecap(agent, task.mission_id, `Task blocked: ${task.title}`, body, taskId, task.owner_user_id, toMission);
   // The pilot has been served: the `mission_complete` that this mission's death
   // will produce (sometimes 10 min later) would have nothing more to tell it.
   dbApi.markTaskReturnNotified(taskId);
@@ -1307,7 +1450,7 @@ export function handleTaskDone(taskId: string): void {
   // Kanban move and never learnt what the work produced. We fall back to the
   // orchestrator resolved for the task, exactly like the `task_blocked` recap
   // right above — so DONE and BLOCKED now report symmetrically.
-  const recipient = orchestratorForTask(task);
+  const recipient = recipientForTask(task).agent;
   // No self-wake: an orchestrator that closes its own task would wake itself in
   // a loop. `mission.agent_name` when the task ran in a mission, the assignee
   // otherwise.
@@ -1496,7 +1639,7 @@ export function evaluateGroupCompleteForTask(taskId: string): void {
   const tasks = dbApi.listTasksByGroup(gid);
   const done = tasks.filter((t) => t.status === 'DONE');
   const blocked = tasks.filter((t) => t.status === 'BLOCKED');
-  const agent = orchestratorForTask(task);
+  const { agent, toMission, standIn } = recipientForTask(task);
 
   const lines: string[] = [
     `Group \`${gid}\` complete: ${done.length} done / ${blocked.length} blocked of ${tasks.length} tasks.`,
@@ -1519,9 +1662,10 @@ export function evaluateGroupCompleteForTask(taskId: string): void {
       ? `Tasks are BLOCKED: decide what to do (re-queue, diagnose, escalate).`
       : `Everything is done: continue the plan or close the project.`,
   );
+  if (standIn) lines.push('', standIn);
 
   enqueueRecap(agent, task.mission_id, `Group complete: ${done.length}/${tasks.length} done`, lines.join('\n'), null,
-    tasks.find((t) => t.owner_user_id)?.owner_user_id);
+    tasks.find((t) => t.owner_user_id)?.owner_user_id, toMission);
   scheduleWake(agent);
 }
 

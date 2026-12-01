@@ -14,7 +14,7 @@ import type { PluginPermission } from './permissions.js';
  * to the daemon's own constant by `plugins/manifest-contract-guards.ts`: bump
  * both together (the history of each version is beside the daemon's).
  */
-export const PLUGIN_API_VERSION = 20;
+export const PLUGIN_API_VERSION = 21;
 
 /**
  * What a plugin is; spelled out from `PLUGIN_KINDS`. Not exported by the SDK:
@@ -32,7 +32,8 @@ export type PluginKind =
   | 'behavior'
   | 'provider'
   | 'dictation'
-  | 'bundle';
+  | 'bundle'
+  | 'team';
 
 /** A setting the plugin declares, edited in `/settings`. */
 export type PluginSetting = {
@@ -180,6 +181,10 @@ export type PluginManifest = {
   provider?: PluginProviderDecl | undefined;
   dictation?: PluginDictationDecl | undefined;
   mascot?: PluginMascotDecl | undefined;
+  /** API 21 — `kind: team` only: the package file holding its `timon-agent-import` document. */
+  team?: {
+    manifest: string;
+  } | undefined;
   secrets?: PluginSecretDecl[] | undefined;
   http?: PluginHttpDecl | undefined;
   /** API 15 — folder of the package holding the migrations of `ctx.sql` (`NNN-name.sql`). Requires `storage:sql`. */

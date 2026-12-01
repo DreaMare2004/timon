@@ -11,7 +11,7 @@ Timon runs on Linux on x86-64 processors only. ARM servers (aarch64, arm64) are 
 
 :::tip The short version
 1. Install Timon on the server, as the account that will own it: `curl -fsSL https://timon-ai.com/install.sh | sh`. On a Debian or Ubuntu server it installs the package, the background service (kept running after you log out) and the [built-in browser](#6-the-built-in-browser-on-a-server), with nothing to set up by hand.
-2. Create your account on the server, before opening any access: `timon init`.
+2. Create your account on the server, before opening any access: `timon init`. Sign in to an AI tool there, then finish the setup in the web interface through an SSH tunnel (choose your AI, meet your main agent).
 3. Publish it on your private Tailscale network with `tailscale serve`, over **HTTPS**.
 4. On your computer, turn on the **Machines** plugin and pair the server with a one-time code (`timon device pair` on the server prints one): the interface you already use switches to it in the same window. See [Machines](../usage/machines.md).
 5. To update, install the new package, then on the server: `timon update apply` (moves the service onto it), `timon update status`, and `timon update approve <daemon-version>`.
@@ -55,7 +55,9 @@ The web interface and the daemon only listen on the server itself (the loopback)
 timon init
 ```
 
-It asks for your first name, your email and a password (typed hidden, twice), creates the account, and shows which AI tools (`claude`, `codex`…) are ready, installed but not signed in, or missing. If the background service is not installed yet, it offers to install it first. For a script, pipe the password instead of typing it: `printf '%s\n' "$PASSWORD" | timon init --email you@example.com --password-stdin`. The password is never accepted as an argument.
+It asks for your first name, your email and a password (typed hidden, twice), creates the account, and shows which AI tools (`claude`, `codex`…) are ready, installed but not signed in, or missing. For a missing one it prints the vendor's install command, or its installation page when that command is a long script; `timon init --verbose` prints every install command in full, and once the account exists it lists the AI tools again. If the background service is not installed yet, it offers to install it first. For a script, pipe the password instead of typing it: `printf '%s\n' "$PASSWORD" | timon init --email you@example.com --password-stdin`. The password is never accepted as an argument.
+
+The account is not the whole setup. Choosing your AI and meeting your main agent happen in the web interface: `timon init` ends by saying how to open it (through an SSH tunnel when the interface only listens on the server), and until that last step is done, every page of the interface opens on it, at **Choose your LLM**. This is expected, not a fault: the configuration file (`timon.config.json`) is written at the end of those steps, so do not create it by hand to get past them. Sign in to an AI tool first, in the server's terminal (for example `claude`, then `/login`): the web interface reads the tools live, so one signed in over SSH shows as ready there (**Refresh** if the page was already open), and the last step refuses to finish while none is. Until then, `timon` on its own shows a **Setup** row, *to finish in the web interface*.
 
 `timon init` only works on the server itself, as the account that owns Timon's data: it proves who you are with that account's daemon token, so it asks neither for the one-time setup token nor for an email code.
 

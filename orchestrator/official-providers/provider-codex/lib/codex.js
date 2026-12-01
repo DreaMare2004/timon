@@ -37,7 +37,7 @@ import { codexApiKey, codexAuthPath, inspectCodexAuth } from './auth.js';
 import { compactCodexThread } from './compact.js';
 import { codexContextSnapshot } from './context.js';
 import { mapCodexEvent } from './events.js';
-import { codexAccountLevels, codexAccountSlugs } from './models-cache.js';
+import { codexAccountLevels, codexAccountModels, codexAccountSlugs } from './models-cache.js';
 import { createCodexUsage } from './usage.js';
 import { codexLoginDriver } from './login.js';
 import { manifestBackend } from './manifest.js';
@@ -676,7 +676,7 @@ export function createCodexProvider(services, log) {
                 return { ok: report.ok, detail: report.detail, signInCommand: report.ok ? null : 'codex login', path: report.path, source: report.source };
             },
             // The models the CLI lists for the signed-in account, read from the file it keeps beside its login.
-            modelCache: { slugs: codexAccountSlugs, levels: codexAccountLevels },
+            modelCache: { slugs: codexAccountSlugs, levels: codexAccountLevels, models: codexAccountModels },
             // The host's own sign-in can be kept by Timon too (`accounts.host`): signed in from the browser with
             // the accounts' driver, into a folder of Timon's, whose `auth.json` the base profile's missions then
             // link instead of `~/.codex`'s. No long-lived token: the ChatGPT sign-in refreshes itself.

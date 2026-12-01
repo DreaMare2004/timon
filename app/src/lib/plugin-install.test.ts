@@ -10,6 +10,7 @@ import {
   previewImage,
   signatureSummary,
   stageDetected,
+  stagePath,
   stageUpload,
 } from './plugin-install';
 
@@ -90,6 +91,22 @@ test('the zip refusals have sentences of their own, not the daemon message', () 
     assert.notEqual(text, 'daemon says', code);
     assert.notEqual(text, `pluginsPage.install.errors.${code}`, `${code} has a locale entry`);
   }
+});
+
+test('a folder refused inside the Timon home says why, how to get out, and which folder (#235)', async () => {
+  const mock = mockFetch(() => Response.json({ error: 'forbidden-path', message: 'this folder is not a place a plugin is installed from' }, { status: 400 }));
+  try {
+    await assert.rejects(stagePath('/home/me/.timon/agents/tim/my-plugin'), (err) => {
+      assert.ok(err instanceof PluginInstallError);
+      assert.equal(err.code, 'forbidden-path');
+      assert.match(err.message, /~\/\.timon/);
+      assert.match(err.message, /Documents/);
+      assert.match(err.message, /~\/\.timon\/plugins/);
+      assert.ok(err.message.includes('/home/me/.timon/agents/tim/my-plugin'));
+      return true;
+    });
+  } finally { mock.restore(); }
+  assert.ok(!installErrorMessage(400, { error: 'forbidden-path' }).includes('{path}'));
 });
 
 test('signature tones: signed is calm, unsigned warns, tampered alarms', () => {

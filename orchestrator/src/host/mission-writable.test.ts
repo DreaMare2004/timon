@@ -8,7 +8,7 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-mission-writable-'));
 const HOME = process.env.TIMON_HOME;
 
 const { TimonConfigSchema } = await import('../config/schema.js');
-const { fenceWritableRoots, missionWritableProblem, setMissionWritableRootsSource } = await import('./mission-writable.js');
+const { fenceWritableRoots, missionWritableCause, missionWritableProblem, setMissionWritableRootsSource, writableRootKeys } = await import('./mission-writable.js');
 
 test('the Timon home holds executables only in the folders the daemon installs', () => {
   assert.equal(missionWritableProblem(join(HOME, 'plugins', 'p', 'bin', 'x')), null);
@@ -38,6 +38,42 @@ test('the home folders the fence lets missions write are refused too', { skip: p
   assert.ok(missionWritableProblem('/home/u/shared-bin/git', { platform: 'linux' }));
   assert.ok(missionWritableProblem('/opt/agent-tools/bin/git', { platform: 'linux' }));
   assert.equal(missionWritableProblem('/home/u/.local/bin/git', { platform: 'linux' }), null);
+});
+
+// TODO #1277: with no fence, the write list is part of a home every mission already writes.
+test('with the isolation off, the write list refuses nothing; on, it still does', { skip: process.platform === 'win32' }, () => {
+  const isolation = {
+    writable: ['~/shared-bin'],
+    exceptions: { agents: { a: { writable: ['/opt/agent-tools'] } }, projects: {} },
+  };
+  const off = TimonConfigSchema.parse({ host: { isolation: { ...isolation, filesystem: 'off' } } });
+  assert.deepEqual(fenceWritableRoots(off, '/home/u'), []);
+  for (const filesystem of ['auto', 'enforce'] as const) {
+    const on = TimonConfigSchema.parse({ host: { isolation: { ...isolation, filesystem } } });
+    assert.deepEqual(fenceWritableRoots(on, '/home/u'), ['/home/u/shared-bin', '/opt/agent-tools'], filesystem);
+  }
+});
+
+test('a refusal names its cause and the configuration keys that list its folder', { skip: process.platform === 'win32' }, () => {
+  const config = TimonConfigSchema.parse({
+    host: {
+      isolation: {
+        writable: ['~/shared'],
+        exceptions: { agents: { 'x.coder': { writable: ['~/shared/', '/opt/tools'] } }, projects: { p: { writable: ['~/shared'] } } },
+      },
+    },
+  });
+  const roots = fenceWritableRoots(config, '/home/u');
+  assert.deepEqual(missionWritableCause('/home/u/shared/bin/tool', { platform: 'linux', extraRoots: roots }), { kind: 'write-list', root: '/home/u/shared' });
+  assert.deepEqual(missionWritableCause(join(HOME, 'tmp', 'tool')), { kind: 'timon-home' });
+  assert.deepEqual(missionWritableCause('tool'), { kind: 'relative' });
+  assert.deepEqual(missionWritableCause('/srv/x/tool', { platform: 'linux', extraRoots: [], alsoRoots: ['/srv/x'] }), { kind: 'also', root: '/srv/x' });
+  assert.equal(missionWritableCause('/usr/bin/tool', { platform: 'linux', extraRoots: roots }), null);
+  assert.deepEqual(writableRootKeys(config, '/home/u/shared', '/home/u', 'linux'), [
+    'host.isolation.writable', 'host.isolation.exceptions.agents.x.coder.writable', 'host.isolation.exceptions.projects.p.writable',
+  ]);
+  assert.deepEqual(writableRootKeys(config, '/opt/tools', '/home/u', 'linux'), ['host.isolation.exceptions.agents.x.coder.writable']);
+  assert.deepEqual(writableRootKeys(config, '/opt', '/home/u', 'linux'), [], 'a parent folder is not the entry');
 });
 
 // Pure win32 arithmetic, whatever the system running the test.

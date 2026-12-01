@@ -9,6 +9,7 @@
 import { WINDOWS_UIA_LIB } from './computer-use-a11y-win32-script.js';
 import { ComputerCommandError, type MouseButton } from './computer-use-protocol.js';
 import type { DisplayInfo } from './computer-use-geometry.js';
+import { pointerPath, type PointerPath } from './computer-use-pointer.js';
 
 export interface SystemCommand {
   file: string;
@@ -30,6 +31,18 @@ export type InputAction =
   | { kind: 'type'; text: string }
   | { kind: 'key'; keys: string }
   | { kind: 'scroll'; x: number; y: number; deltaX: number; deltaY: number };
+
+/**
+ * Where the pointer is before a `move` or a `click` and how long it takes to reach the target, in
+ * the same points as the action. Absent: the pointer jumps, as it always did.
+ */
+export interface PointerMotion { fromX: number; fromY: number; durationMs: number }
+
+/** The glide of an action, or nothing for the actions that do not take one. */
+function glideOf(action: InputAction, motion: PointerMotion | undefined): PointerPath {
+  if (!motion || (action.kind !== 'move' && action.kind !== 'click')) return { points: [], stepMs: 0 };
+  return pointerPath(motion.fromX, motion.fromY, action.x, action.y, motion.durationMs);
+}
 
 // ── Key names ──────────────────────────────────────────────────────────────
 
@@ -85,6 +98,8 @@ const MAC_KEYCODES: Record<string, number> = {
 const MAC_FLAGS: Record<Modifier, number> = { shift: 0x20000, ctrl: 0x40000, alt: 0x80000, meta: 0x100000 };
 /** Virtual key codes of the left-hand modifier keys. */
 const MAC_MODIFIER_KEYCODES: Record<Modifier, number> = { shift: 56, ctrl: 59, alt: 58, meta: 55 };
+/** System Events' names for the modifiers of a keystroke, which follows the keyboard layout. */
+const MAC_USING: Record<Modifier, string> = { shift: 'shift down', ctrl: 'control down', alt: 'option down', meta: 'command down' };
 
 const WIN_VK: Record<string, number> = {
   enter: 0x0d, tab: 0x09, escape: 0x1b, backspace: 0x08, delete: 0x2e, space: 0x20, left: 0x25, up: 0x26, right: 0x27, down: 0x28,
@@ -150,6 +165,7 @@ function run(argv) {
     }
     else if (step.t === 'text') events.keystroke(step.s);
     else if (step.t === 'keycode') events.keyCode(step.code);
+    else if (step.t === 'chord') events.keystroke(step.s, { using: step.using });
     else if (step.t === 'sleep') pause(step.ms);
   }
   return 'ok';
@@ -172,7 +188,8 @@ type MacStep =
   | { t: 'down' | 'up'; b: MouseButton; n: number }
   | { t: 'wheel'; dx: number; dy: number }
   | { t: 'key'; code: number; flags: number; down: boolean }
-  | { t: 'text'; s: string } | { t: 'keycode'; code: number } | { t: 'sleep'; ms: number };
+  | { t: 'text'; s: string } | { t: 'keycode'; code: number } | { t: 'sleep'; ms: number }
+  | { t: 'chord'; s: string; using: string[] };
 
 /** Pieces of text are typed by System Events; line breaks and tabs are real key presses. */
 function splitText(text: string): Array<{ text: string } | { control: 'enter' | 'tab' }> {
@@ -186,7 +203,12 @@ function splitText(text: string): Array<{ text: string } | { control: 'enter' | 
   return out;
 }
 
-function macSteps(action: InputAction): MacStep[] {
+function macSteps(action: InputAction, glide: PointerPath): MacStep[] {
+  const approach = glide.points.flatMap((point): MacStep[] => [{ t: 'move', x: point.x, y: point.y }, { t: 'sleep', ms: glide.stepMs }]);
+  return [...approach, ...macActionSteps(action)];
+}
+
+function macActionSteps(action: InputAction): MacStep[] {
   switch (action.kind) {
     case 'move': return [{ t: 'move', x: action.x, y: action.y }];
     case 'click': {
@@ -209,6 +231,12 @@ function macSteps(action: InputAction): MacStep[] {
       return splitText(action.text).map((piece): MacStep => 'text' in piece ? { t: 'text', s: piece.text } : { t: 'keycode', code: MAC_KEYCODES[piece.control]! });
     case 'key': {
       const { modifiers, key } = parseKeys(action.keys);
+      // A character key goes by the character, through the current keyboard layout: key codes are
+      // physical positions, and on an AZERTY Mac the code of "a" is the Q key, so cmd+a quit the app
+      // (live test, 30/11). Named keys (Enter, arrows, F1…) and space sit at the same place everywhere.
+      if (key.length === 1 && key !== ' ' && modifiers.length > 0) {
+        return [{ t: 'chord', s: key === '+' ? '+' : key, using: modifiers.map((modifier) => MAC_USING[modifier]) }];
+      }
       const code = MAC_KEYCODES[key];
       if (code === undefined) throw new ComputerCommandError(`Unsupported key "${key}".`);
       const held: Modifier[] = key === '+' && !modifiers.includes('shift') ? [...modifiers, 'shift'] : [...modifiers];
@@ -235,7 +263,16 @@ function macSteps(action: InputAction): MacStep[] {
 // ── Windows: PowerShell + SendInput ────────────────────────────────────────
 
 /**
- * Fixed text, shared by the one-shot and the persistent forms. Compiling the C# helper is what costs
+ * Fixed text, shared by the one-shot and the persistent forms. Comments stay out of it: the worker
+ * form travels in an environment variable, capped at 32 767 characters.
+ *
+ * `Rect` gives a window as drawn (DWM extended frame bounds, without the invisible resize border that
+ * GetWindowRect counts; composition is always on since Windows 8, the oldest an Electron 45 app runs
+ * on), in physical pixels once the process is DPI-aware, divided by the system scale into the points
+ * Electron uses, as the accessibility bounds are; null for a minimised or gone window. `At` gives the
+ * top-level window a click at a physical pixel reaches (WindowFromPoint, then GetAncestor GA_ROOT),
+ * walking down the Z order past a window that cannot take it: click-through (WS_EX_TRANSPARENT, as
+ * Timon's ghost pointer sheet over the whole display), cloaked, hidden or minimised. Compiling the C# helper is what costs
  * (hundreds of milliseconds per `powershell.exe`), so the persistent form does it once.
  */
 const WINDOWS_INPUT_LIB = `
@@ -272,6 +309,16 @@ public static class TimonInput {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr l);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s);
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern uint GetDpiForSystem();
+  public struct PT { public int X, Y; }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
   public static long Foreground() { return GetForegroundWindow().ToInt64(); }
   public static uint Pid(long h) { uint pid; GetWindowThreadProcessId(new IntPtr(h), out pid); return pid; }
   public static string Title(long h) {
@@ -293,6 +340,21 @@ public static class TimonInput {
     keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
     SetForegroundWindow(h);
     return GetForegroundWindow() == h;
+  }
+  public static double[] Rect(long n) {
+    IntPtr h = new IntPtr(n); RECT r; double s = 1;
+    if (!IsWindow(h) || IsIconic(h)) return null;
+    try { SetProcessDPIAware(); s = GetDpiForSystem() / 96.0; } catch (Exception) { }
+    if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) return null;
+    return new double[] { r.L / s, r.T / s, (r.R - r.L) / s, (r.B - r.T) / s };
+  }
+  public static long At(int x, int y) {
+    PT p; p.X = x; p.Y = y; RECT r; int c;
+    SetProcessDPIAware();
+    for (IntPtr h = GetAncestor(WindowFromPoint(p), 2); h != IntPtr.Zero; h = GetWindow(h, 2))
+      if (IsWindowVisible(h) && !IsIconic(h) && (GetWindowLong(h, -20) & 32) == 0 && (DwmGetWindowAttribute(h, 14, out c, 4) != 0 || c == 0)
+        && DwmGetWindowAttribute(h, 9, out r, 16) == 0 && x >= r.L && x < r.R && y >= r.T && y < r.B) return h.ToInt64();
+    return 0;
   }
 }
 "@
@@ -327,12 +389,14 @@ ${WINDOWS_UIA_LIB}
 function Invoke-TimonQuery($q) {
   $result = $null
   switch ($q.q) {
-    'foreground' { $result = Get-TimonApp ([TimonInput]::Foreground()) }
+    'foreground' { $fg = [TimonInput]::Foreground(); $result = Get-TimonApp $fg; $result.title = [TimonInput]::Title($fg) }
     'windows' {
       $fg = [TimonInput]::Foreground()
       $result = @(foreach ($h in [TimonInput]::Visible()) { $a = Get-TimonApp $h; @{ id = [string]$h; title = [TimonInput]::Title($h); app = $a.name; exe = $a.exe; focused = ($h -eq $fg) } })
     }
     'focus' { $result = @{ ok = [TimonInput]::Focus([long]$q.id) } }
+    'at' { $h = [TimonInput]::At([int]$q.x, [int]$q.y); $result = @{ title = '' }; if ($h -ne 0) { $result.title = [TimonInput]::Title($h) } }
+    'rect' { $r = [TimonInput]::Rect([long]$q.id); if ($r) { $result = @{ x = $r[0]; y = $r[1]; width = $r[2]; height = $r[3] } } }
     'a11y_probe' { try { Initialize-TimonUia; $result = @{ ok = $true } } catch { $result = @{ ok = $false } } }
     'a11y_tree' { $result = Invoke-TimonUiaTree $q }
     'a11y_act' { $result = Invoke-TimonUiaAct $q }
@@ -347,17 +411,23 @@ function Invoke-TimonQuery($q) {
 }
 `.trim();
 
+/**
+ * The comment lines stay in this source for its readers but never travel: the worker form is capped
+ * at 32 767 characters (an environment variable), and every character there is one less for code.
+ */
+const withoutComments = (script: string): string => script.replace(/^[ \t]*#.*(?:\r?\n|$)/gm, '');
+
 /** One-shot form: the steps arrive as JSON in TIMON_CU_STEPS. */
-export const WINDOWS_INPUT_SCRIPT = `${WINDOWS_INPUT_LIB}
+export const WINDOWS_INPUT_SCRIPT = withoutComments(`${WINDOWS_INPUT_LIB}
 Invoke-TimonSteps ($env:TIMON_CU_STEPS | ConvertFrom-Json)
-`;
+`);
 
 /**
  * Persistent form: one JSON array of steps per line on stdin, answered by one line, "ok" or "error".
  * The steps hold numbers and ASCII only (typed text is sent as UTF-16 unit numbers), so the console
  * code page cannot alter them, and nothing read here is ever evaluated as code.
  */
-export const WINDOWS_WORKER_SCRIPT = `${WINDOWS_INPUT_LIB}
+export const WINDOWS_WORKER_SCRIPT = withoutComments(`${WINDOWS_INPUT_LIB}
 [Console]::Out.WriteLine('ready')
 while ($true) {
   $line = [Console]::In.ReadLine()
@@ -379,7 +449,7 @@ while ($true) {
     [Console]::Out.WriteLine('error')
   }
 }
-`;
+`);
 
 type WinStep =
   | { t: 'move'; x: number; y: number } | { t: 'down' | 'up'; b: MouseButton }
@@ -398,8 +468,13 @@ const normalize = (value: number, points: number, scaleFactor: number): number =
   return Math.min(65535, Math.ceil(pixel * 65536 / physical));
 };
 
-function windowsSteps(action: InputAction, display: DisplayInfo): WinStep[] {
+function windowsSteps(action: InputAction, display: DisplayInfo, glide: PointerPath): WinStep[] {
   const at = (x: number, y: number): WinStep => ({ t: 'move', x: normalize(x, display.width, display.scaleFactor), y: normalize(y, display.height, display.scaleFactor) });
+  const approach = glide.points.flatMap((point): WinStep[] => [at(point.x, point.y), { t: 'sleep', ms: glide.stepMs }]);
+  return [...approach, ...windowsActionSteps(action, at)];
+}
+
+function windowsActionSteps(action: InputAction, at: (x: number, y: number) => WinStep): WinStep[] {
   switch (action.kind) {
     case 'move': return [at(action.x, action.y)];
     case 'click': {
@@ -448,12 +523,13 @@ function windowsSteps(action: InputAction, display: DisplayInfo): WinStep[] {
 }
 
 /** One-shot form of a query: the request arrives as JSON in TIMON_CU_QUERY and the answer is printed. */
-export const WINDOWS_QUERY_SCRIPT = `${WINDOWS_INPUT_LIB}
+export const WINDOWS_QUERY_SCRIPT = withoutComments(`${WINDOWS_INPUT_LIB}
 Write-Output (Invoke-TimonQuery ($env:TIMON_CU_QUERY | ConvertFrom-Json))
-`;
+`);
 
 export type WindowsQuery =
-  | { q: 'foreground' } | { q: 'windows' } | { q: 'focus'; id: string }
+  | { q: 'foreground' } | { q: 'windows' } | { q: 'focus'; id: string } | { q: 'rect'; id: string }
+  | { q: 'at'; x: number; y: number }
   | { q: 'a11y_probe' }
   | { q: 'a11y_tree'; id: string; maxDepth: number; maxNodes: number }
   | { q: 'a11y_act'; id: string; path: string; action: string; value?: string; background?: boolean };
@@ -493,11 +569,15 @@ function windowsCommand(steps: WinStep[]): SystemCommand {
 
 // ── Linux: xdotool under X11 ───────────────────────────────────────────────
 
-function linuxCommand(action: InputAction, display: DisplayInfo): SystemCommand {
+function linuxCommand(action: InputAction, display: DisplayInfo, glide: PointerPath): SystemCommand {
   const px = (value: number, origin: number | undefined): string => String(Math.round(((origin ?? 0) + value) * display.scaleFactor));
   const px2 = (x: number, y: number): string[] => [px(x, display.originX), px(y, display.originY)];
   const button = (name: MouseButton): string => name === 'left' ? '1' : name === 'middle' ? '2' : '3';
   const args: string[] = [];
+  // xdotool chains its commands in one process; its `sleep` takes seconds, read with the C locale's dot
+  // (libxdo only sets LC_CTYPE, so a French session does not turn "0.017" into 0).
+  const pause = (glide.stepMs / 1000).toFixed(3);
+  for (const point of glide.points) args.push('mousemove', ...px2(point.x, point.y), 'sleep', pause);
   switch (action.kind) {
     case 'move': args.push('mousemove', ...px2(action.x, action.y)); break;
     case 'click':
@@ -525,10 +605,11 @@ function linuxCommand(action: InputAction, display: DisplayInfo): SystemCommand 
 }
 
 /** The single entry point: one action → the one command that performs it on this platform. */
-export function buildInputCommand(platform: InputPlatform, action: InputAction, display: DisplayInfo): SystemCommand {
+export function buildInputCommand(platform: InputPlatform, action: InputAction, display: DisplayInfo, motion?: PointerMotion): SystemCommand {
+  const glide = glideOf(action, motion);
   switch (platform) {
-    case 'darwin': return macCommand(MAC_INPUT_SCRIPT, macSteps(action));
-    case 'win32': return windowsCommand(windowsSteps(action, display));
-    case 'linux': return linuxCommand(action, display);
+    case 'darwin': return macCommand(MAC_INPUT_SCRIPT, macSteps(action, glide));
+    case 'win32': return windowsCommand(windowsSteps(action, display, glide));
+    case 'linux': return linuxCommand(action, display, glide);
   }
 }

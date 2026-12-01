@@ -170,21 +170,40 @@ export function boundNotes(text, max = NOTES_MAX) {
  * channel already carries a strictly higher version (beta holding 0.1.8-rc.1
  * keeps it when 0.1.7 is published). Untouched channels are carried over.
  * Refuses a version that would change no channel at all.
+ *
+ * `targets` narrows the channels the entry may go to, never widens them: a
+ * final version published on `beta` alone reaches `stable` later, when
+ * `reissueReleasesPayload` promotes it (scripts/release/channels.mjs).
  */
-export function composeReleasesPayload({ previous = null, entry, now = new Date(), validDays = DEFAULT_VALID_DAYS }) {
+export function composeReleasesPayload({ previous = null, entry, now = new Date(), validDays = DEFAULT_VALID_DAYS, targets = null }) {
   if (!Number.isInteger(validDays) || validDays < 1 || validDays > 365) throw new Error('validity must be 1 to 365 days');
+  const allowed = channelsFor(entry.version);
+  const chosen = targets ?? allowed;
+  if (!Array.isArray(chosen) || !chosen.length) throw new Error('targets must name at least one channel');
+  for (const name of chosen) if (!allowed.includes(name)) throw new Error(`${entry.version} cannot go to the ${name} channel (only ${allowed.join(', ')})`);
   const channels = { ...(previous?.channels ?? {}) };
   const changed = [];
-  for (const name of channelsFor(entry.version)) {
+  for (const name of allowed.filter((channel) => chosen.includes(channel))) {
     const current = channels[name];
     if (current && compareVersions(current.version, entry.version) > 0) continue;
     channels[name] = entry;
     changed.push(name);
   }
-  if (!changed.length) throw new Error(`${entry.version} is older than every channel it targets (${channelsFor(entry.version).map((name) => `${name} ${channels[name].version}`).join(', ')}); nothing to publish`);
+  if (!changed.length) throw new Error(`${entry.version} is older than every channel it targets (${chosen.map((name) => `${name} ${channels[name].version}`).join(', ')}); nothing to publish`);
+  return { payload: reissueReleasesPayload({ channels, now, validDays }), changed };
+}
+
+/**
+ * The same channels, signed afresh: a new `issuedAt` (the clients' anti-rollback
+ * accepts it over the list in force) and a new validity. The promotion of a
+ * version from `beta` to `stable` and the withdrawal of a version go through
+ * here, with the channels they changed.
+ */
+export function reissueReleasesPayload({ channels, now = new Date(), validDays = DEFAULT_VALID_DAYS }) {
+  if (!Number.isInteger(validDays) || validDays < 1 || validDays > 365) throw new Error('validity must be 1 to 365 days');
   const issuedAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + validDays * 86_400_000).toISOString();
-  return { payload: validateReleasesPayload({ schema: RELEASES_SCHEMA, issuedAt, expiresAt, channels }), changed };
+  return validateReleasesPayload({ schema: RELEASES_SCHEMA, issuedAt, expiresAt, channels: { ...channels } });
 }
 
 const signedBytes = (payloadBytes) => Buffer.concat([Buffer.from(RELEASES_SIGNATURE_DOMAIN, 'utf8'), payloadBytes]);

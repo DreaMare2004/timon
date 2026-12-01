@@ -5,9 +5,11 @@
  *
  * The packaged daemon, and the Next app it spawns, run on the Node the package
  * ships in `resources/node` (`fetch-node.mjs`, version pinned in
- * `node-runtime.json`), no longer on Electron's own Node: Electron 33's Node 20
- * has no `node:sqlite`, which third-party plugins need. The natives are built,
- * and checked, for that Node's module ABI. The host's Node may differ (Windows
+ * `node-runtime.json`), no longer on Electron's own Node: the package's Electron
+ * does not run as Node at all (`RunAsNode` fuse off, TODO #764). The move was
+ * first made because Electron 33's Node 20 had no `node:sqlite`, which
+ * third-party plugins need; Electron 45's Node 24 has it, the fuse still
+ * decides. The natives are built, and checked, for that Node's module ABI. The host's Node may differ (Windows
  * builder on Node 24 → ABI 137): an artefact compiled for it fails at the first
  * `require`, the daemon crash-loops, and the shell shows "The daemon keeps
  * crashing". `node-pty` (terminals) and the app's own `better-sqlite3` (remote

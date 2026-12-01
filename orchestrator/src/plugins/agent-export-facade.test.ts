@@ -106,6 +106,18 @@ test('an account that reads agents exports one it did not create, without a secr
   } finally { await dispose(); }
 });
 
+test('the routines of a team pack, owned by the agent import, come out with their agent only', async () => {
+  const name = agentNamed('packed');
+  trigger(name, 'plugin:agent-import', 'Pack routine');
+  trigger(`${name}-other`, 'plugin:agent-import', 'Another agent of a pack');
+  trigger(name, 'plugin:someone-else', 'Another plugin');
+  const { plugin, dispose } = await pluginWith(['agents:export'], 'export-pack-routines');
+  try {
+    const out = await as(reader, () => plugin.agents.export(name));
+    assert.deepEqual(out.routines.map((r) => r.name), ['Pack routine']);
+  } finally { await dispose(); }
+});
+
 test('the main agent is told by mainAgentName(), whatever its name', async () => {
   const before = mainAgentName();
   const name = agentNamed('boss');

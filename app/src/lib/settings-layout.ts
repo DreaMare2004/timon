@@ -179,7 +179,6 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_ORCH_URL: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_API_URL: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_APP_URL: { category: 'network', tab: 'urls' },
-  TIMON_TRAEFIK_HOST: { category: 'network', tab: 'urls' },
   TIMON_ALLOW_HTTP: { category: 'network', tab: 'urls' },
   // Painted by the Voice pane itself (GptLiveSettings), next to its key.
   TIMON_GPT_LIVE_ENABLED: { category: 'interface', tab: 'voice' },
@@ -250,6 +249,12 @@ export type SettingsTab =
     keys?: string[];
     /** The plugin pane it paints below its own, when that plugin is there. */
     hosted?: { pluginId: string; origin: SettingsPluginOrigin };
+    /**
+     * The hosted plugin is installed but not running (turned off, refused,
+     * failed): its own half is not mounted, so the pane paints a stand-in row
+     * saying so instead of letting the setting vanish without a word.
+     */
+    hostedOff?: { pluginId: string; state: string };
   }
   | { id: string; kind: 'plugin'; pluginId: string; origin: SettingsPluginOrigin; label: string };
 
@@ -339,10 +344,15 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
           const plugin = pluginById.get(tab.hosts);
           if (plugin) placedPlugins.add(plugin.id);
           const keys = rowsByTab.get(tabKey) ?? [];
-          if (keys.length === 0 && !plugin) continue;
+          // Unknown to the catalogue (not loaded yet, or a daemon without the
+          // module) says nothing: only a known, stopped plugin gets its stand-in.
+          const offState = plugin ? undefined : input.pluginStates.get(tab.hosts);
+          const off = offState !== undefined && offState !== 'active' ? { pluginId: tab.hosts, state: offState } : undefined;
+          if (keys.length === 0 && !plugin && !off) continue;
           tabs.push({
             id: tab.id, kind: 'native', pane: tab.pane, grafts, keys,
             ...(plugin ? { hosted: { pluginId: plugin.id, origin: plugin.origin } } : {}),
+            ...(off ? { hostedOff: off } : {}),
           });
           continue;
         }

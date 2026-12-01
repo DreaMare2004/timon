@@ -409,6 +409,14 @@ export type FenceTarget = {
    * A path outside the Timon home needs nothing: the system is readable.
    */
   runtime?: readonly string[] | undefined;
+  /**
+   * The program the daemon itself installed for the mission's backend, as its
+   * launch provenance records it (`backends/launch-provenance.ts`): an agent of
+   * the ACP registry, under `providers/acp-registry/agents/<id>/<version>`.
+   * That version folder, and no other, is readable and executable, never
+   * writable. A program outside the Timon home needs nothing: the system is readable.
+   */
+  installedProgram?: string | undefined;
   /** Further paths under the Timon home the daemon hands the mission (chat attachments): readable. */
   timonRead?: readonly string[] | undefined;
   /**
@@ -535,12 +543,15 @@ export function agentPackageCacheDir(timonHome: string, agent: string): string {
  * - `config`: `host.isolation`, which grants nothing inside the Timon home;
  * - `runtime`: the release folder the daemon runs from, read-only, derived
  *   from the daemon's own executable and code, never from a mission;
+ * - `install`: the version folder of the ACP registry agent the mission runs
+ *   on, read-only, derived from the launch provenance the daemon recorded
+ *   when it installed and verified that agent, never from a mission;
  * - `agent-workspace`: the mission's working directory when it is the
  *   `workspace` folder itself AND the agent's configured folder. Checked as a
  *   `mission` grant, but for the depth of that one folder: agents set up by
  *   0.1.8 and earlier were given it, and lost their own folder to the fence.
  */
-type GrantSource = 'own' | 'own-memory' | 'mission' | 'config' | 'runtime' | 'agent-workspace';
+type GrantSource = 'own' | 'own-memory' | 'mission' | 'config' | 'runtime' | 'install' | 'agent-workspace';
 
 /** The Timon home's folder of shared working folders (`WORKSPACE_DIR` of `paths.ts`). */
 const WORKSPACE_ENTRY = 'workspace';
@@ -557,6 +568,29 @@ export function runtimeReleaseOf(timonHome: string, path: string): string | null
   if (!contains(releases, path) || path === releases) return null;
   const id = relative(releases, path).split(sep)[0] ?? '';
   return FENCE_SEGMENT.test(id) ? join(releases, id) : null;
+}
+
+/** Where the ACP registry provider extracts its agents, below the Timon home (`providers/acp-registry/store.ts`). */
+const ACP_REGISTRY_AGENTS = Object.freeze(['providers', 'acp-registry', 'agents']);
+/** An agent id and a version of the registry store (`InstalledAgentSchema`), a leading `.` refused. */
+const ACP_AGENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ACP_AGENT_VERSION = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
+
+/** `segments`, relative to the Timon home, name exactly one version folder of one registry agent. */
+function isAcpAgentInstall(segments: readonly string[]): boolean {
+  return segments.length === ACP_REGISTRY_AGENTS.length + 2
+    && ACP_REGISTRY_AGENTS.every((name, i) => segments[i] === name)
+    && ACP_AGENT_ID.test(segments[3] ?? '') && ACP_AGENT_VERSION.test(segments[4] ?? '');
+}
+
+/**
+ * The version folder `path` sits in, `<timonHome>/providers/acp-registry/agents/<id>/<version>`,
+ * or null when it sits in none. Pure path arithmetic on both arguments as given.
+ */
+export function acpAgentInstallOf(timonHome: string, path: string): string | null {
+  if (!contains(timonHome, path)) return null;
+  const segments = relative(timonHome, path).split(sep).slice(0, ACP_REGISTRY_AGENTS.length + 2);
+  return isAcpAgentInstall(segments) ? join(timonHome, ...segments) : null;
 }
 
 /**
@@ -607,6 +641,10 @@ function timonGrantProblem(timonHome: string, path: string, access: 'ro' | 'rw',
       && segments.length === 3 && FENCE_SEGMENT.test(segments[2] ?? '');
     if (!release) return 'only one release folder of the desktop runtime is opened, to run the daemon\'s own code';
     return access === 'ro' ? null : 'the release the daemon runs from is never writable';
+  }
+  if (source === 'install') {
+    if (!isAcpAgentInstall(segments)) return 'only the version folder of the ACP registry agent the mission runs on is opened';
+    return access === 'ro' ? null : 'the program the daemon installed is never writable';
   }
   const writable = MISSION_TIMON_ZONES.writable.includes(first);
   if (access === 'rw' && !writable && source !== 'own-memory') return `"${first}" is never writable from a mission`;
@@ -712,7 +750,7 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     // A folder the fence builds from the mission's identity is granted under
     // that name only: a link in it pointing elsewhere in the Timon home would
     // reopen what the identity checks closed.
-    const redirected = (source === 'own' || source === 'own-memory' || source === 'runtime')
+    const redirected = (source === 'own' || source === 'own-memory' || source === 'runtime' || source === 'install')
       && contains(foldedHome, folded) && folded !== fold(path);
     const problem = redirected
       ? 'a link leads it elsewhere in the Timon home'
@@ -821,6 +859,21 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     if (release === null || ro.has(release)) continue;
     const granted = grant(release, 'ro', 'runtime');
     if (granted) exec.add(granted);
+  }
+  // An agent of the ACP registry runs from the folder the daemon extracted it
+  // to, under `providers/`, which no zone opens: without it, the launch is
+  // refused before the program starts. Only the version folder of the agent
+  // the mission runs on is opened; the other agents and versions, the
+  // registry's state, its downloads and the rest of `providers/` stay refused.
+  if (target.installedProgram) {
+    const resolved = resolveLinks(resolve(target.installedProgram));
+    const install = resolved === null ? null : acpAgentInstallOf(timonHome, resolved);
+    if (install !== null) {
+      const granted = grant(install, 'ro', 'install');
+      if (granted) exec.add(granted);
+    } else if (resolved !== null && contains(foldedHome, fold(resolved))) {
+      ignored.push({ path: target.installedProgram, reason: 'only the version folder of an ACP registry agent is opened to run an installed program' });
+    }
   }
 
   // The backend's own state. With an account, the CLI is pointed at the

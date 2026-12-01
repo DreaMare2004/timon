@@ -1,0 +1,23 @@
+{
+  "fileSurface": {
+    "loading": "Chargement…",
+    "empty": "Dossier vide",
+    "noFolder": "Cet agent n'a pas encore de dossier. Donnez-lui-en un dans ses réglages pour voir ses fichiers ici.",
+    "newFile": "Nouveau fichier",
+    "newFolder": "Nouveau dossier",
+    "deleteEntry": "Supprimer {name}",
+    "listFailed": "Impossible de lister {path}",
+    "openFailed": "Impossible d'ouvrir {path}",
+    "requestFailed": "La requête sur le fichier a échoué : {error}",
+    "createFileFailed": "Impossible de créer le fichier",
+    "createFolderFailed": "Impossible de créer le dossier",
+    "deleteFailed": "Impossible de supprimer l'élément",
+    "renameFailed": "Impossible de renommer l'élément",
+    "moveFailed": "Impossible de déplacer l'élément",
+    "loadingEditor": "Chargement de l'éditeur…",
+    "saveFailed": "Échec de l'enregistrement : {error}",
+    "saved": "{path} enregistré",
+    "truncated": "Tronqué",
+    "binaryPreviewOmitted": "Fichier binaire : aperçu omis."
+  }
+}

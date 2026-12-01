@@ -1,4 +1,5 @@
 /** Public plugin types, extracted from the host implementations (TODO #512). */
+/** @deprecated Answered by `ctx.browser`, whose per-project browsers were removed: none is ever returned. */
 export type PluginBrowserSession = {
   /** The project slug: one browser per project. */
   project: string;

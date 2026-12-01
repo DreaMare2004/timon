@@ -4,7 +4,8 @@
  * and the signed update manifests the clients read.
  *
  *   node scripts/release/publish.mjs --version <x.y.z[-rc.N]> [--input <dir>] [--manifests-dir <dir>]
- *                                    [--previous <file>] [--valid-days N] [--draft] [--dry-run]
+ *                                    [--previous <file> | --previous-latest] [--channels <beta[,stable]>]
+ *                                    [--valid-days N] [--draft] [--dry-run]
  *
  *  1. reads `<input>/<version>/{linux,mac,windows}/`, the folders the per-OS
  *     build wrote (scripts/release/build-package.mjs): `build-summary.json`,
@@ -13,14 +14,21 @@
  *     hashed again. Any doubt stops the run before anything public is written;
  *  2. signs, in memory, the next `releases.json` (Ed25519 envelope) and
  *     `releases-install.json` (the same plus `p256`), and verifies both, with
- *     the keys pinned by the clients when the checkout pins them;
+ *     the keys pinned by the clients when the checkout pins them. The channels
+ *     carried over come from the lists in force: `--previous <file>`, or with
+ *     `--previous-latest` the lists attached to the latest published release
+ *     of the repository, which is what the site serves. `--channels beta`
+ *     puts a final version on `beta` only: the release workflow does, and
+ *     `scripts/release/channels.mjs promote` moves it to `stable` later;
  *  3. creates the release as a draft (or finds it, draft or published),
- *     uploads the installers it lacks, checks them back, then publishes it
- *     unless `--draft` is given. A draft is completed and published by a
- *     later run without `--draft`;
- *  4. once the release is public, writes the two manifests into
- *     `--manifests-dir` (the checkout root by default, where the site reads
- *     them on `main`). A draft gets none: its download URLs answer 404.
+ *     uploads the installers it lacks, checks them back, attaches the two
+ *     signed lists, then publishes it unless `--draft` is given. A draft is
+ *     completed and published by a later run without `--draft`. The lists go
+ *     public with the installers they name, in the same gesture: the site
+ *     relays `releases/latest/download/<list>`, and GitHub's latest release
+ *     is the newest final one (an rc stays a prerelease, never the latest);
+ *  4. writes a copy of the two lists into `--manifests-dir` (the checkout
+ *     root by default). A draft gets none: its download URLs answer 404.
  *
  * Environment, nothing else:
  *  - GITHUB_REPOSITORY (owner/name) and GH_TOKEN or GITHUB_TOKEN, a token
@@ -77,7 +85,9 @@ export const UPLOADS_URL = 'https://uploads.github.com';
 const PREFIX = 'release: ';
 /** The app's update window shows at most this many highlights (`app/src/lib/update-highlights.ts`). */
 export const HIGHLIGHTS_SHOWN = 5;
-const USAGE = 'Usage: node scripts/release/publish.mjs --version <x.y.z[-rc.N]> [--input <dir>] [--manifests-dir <dir>] [--previous <file>] [--valid-days N] [--draft] [--dry-run]';
+const USAGE = 'Usage: node scripts/release/publish.mjs --version <x.y.z[-rc.N]> [--input <dir>] [--manifests-dir <dir>] [--previous <file> | --previous-latest] [--channels <beta[,stable]>] [--valid-days N] [--draft] [--dry-run]';
+/** A signed list is a few kilobytes; anything far larger is not one. */
+const MAX_LIST_BYTES = 1024 * 1024;
 const OS_PREFIX = { linux: 'linux', mac: 'mac', windows: 'win' };
 const FORMATS = { linux: [['.appimage', 'appimage'], ['.deb', 'deb']], mac: [['.pkg', 'pkg'], ['.dmg', 'dmg']], windows: [['.exe', 'nsis']] };
 const ARCHS = { x64: 'x64', amd64: 'x64', x86_64: 'x64', arm64: 'arm64', aarch64: 'arm64', universal: 'universal' };
@@ -89,16 +99,18 @@ const PAGE = 100;
 const MAX_PAGES = 50;
 
 export function parseArgs(args, root = ROOT) {
-  const opts = { version: '', input: join(root, 'dist-release'), manifestsDir: root, previous: null, validDays: DEFAULT_VALID_DAYS, draft: false, dryRun: false };
+  const opts = { version: '', input: join(root, 'dist-release'), manifestsDir: root, previous: null, previousLatest: false, channels: null, validDays: DEFAULT_VALID_DAYS, draft: false, dryRun: false };
   const paths = { '--input': 'input', '--manifests-dir': 'manifestsDir', '--previous': 'previous' };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--draft') opts.draft = true;
-    else if (arg === '--version' || arg === '--valid-days' || Object.hasOwn(paths, arg)) {
+    else if (arg === '--previous-latest') opts.previousLatest = true;
+    else if (arg === '--version' || arg === '--valid-days' || arg === '--channels' || Object.hasOwn(paths, arg)) {
       const value = args[++i];
       if (!value || value.startsWith('--')) throw new Error(`${arg} requires a value\n${USAGE}`);
       if (arg === '--version') opts.version = value;
+      else if (arg === '--channels') opts.channels = [...new Set(value.split(','))];
       else if (arg === '--valid-days') {
         if (!/^[1-9]\d{0,2}$/.test(value) || Number(value) > 365) throw new Error('--valid-days must be 1 to 365');
         opts.validDays = Number(value);
@@ -106,6 +118,12 @@ export function parseArgs(args, root = ROOT) {
     } else throw new Error(`Unexpected argument: ${arg}\n${USAGE}`);
   }
   if (!isVersion(opts.version)) throw new Error(`--version must be x.y.z or x.y.z-rc.N\n${USAGE}`);
+  if (opts.channels) {
+    const allowed = channelsFor(opts.version);
+    const refused = opts.channels.filter((name) => !allowed.includes(name));
+    if (refused.length) throw new Error(`--channels: ${opts.version} can go to ${allowed.join(', ')} only, not ${refused.join(', ')}`);
+  }
+  if (opts.previousLatest && opts.previous) throw new Error(`--previous and --previous-latest name two different lists in force: give one\n${USAGE}`);
   opts.previous ??= join(opts.manifestsDir, RELEASES_FILE);
   return opts;
 }
@@ -313,6 +331,13 @@ export function readPrevious(file, keyring) {
   catch (error) { throw new Error(`cannot verify the last manifest ${file} (${error.message}); restore the published one, or move it aside to start the channels afresh`); }
 }
 
+/** The same check for the list downloaded from the latest release: `{ where, bytes }`, or null when there is none. */
+export function verifyPrevious(previous, keyring) {
+  if (!previous) return null;
+  try { return verifyReleaseManifest(previous.bytes, keyring, { allowExpired: true }); }
+  catch (error) { throw new Error(`cannot verify the list in force, ${previous.where} (${error.message}); nothing published`); }
+}
+
 /** The keyIds install.sh pins, or null where it pins none. */
 export function readPinnedKeyIds(root = ROOT) {
   const file = join(root, 'scripts', 'install.sh');
@@ -420,9 +445,39 @@ export function githubClient({ repo, token, fetch: fetchImpl = globalThis.fetch,
     throw new Error(`GitHub GET ${new URL(url).pathname}: more than ${MAX_PAGES} pages`);
   }
   return {
+    /** The latest published release (never a draft nor a prerelease), or null when there is none yet. */
+    latestRelease() {
+      return call('GET', `${base}/releases/latest`, { allow404: true });
+    },
+    /**
+     * An asset of a published release, read from its public download URL
+     * without the token: the URL redirects to another host, which must never
+     * see it. Only this repository's release downloads are fetched.
+     */
+    async downloadAsset(release, name) {
+      const asset = (release.assets ?? []).find((candidate) => candidate.name === name);
+      if (!asset) return null;
+      const url = String(asset.browser_download_url ?? '');
+      if (!url.startsWith(`https://github.com/${repo}/releases/download/`)) throw new Error(`${release.tag_name}/${name}: unexpected download URL`);
+      let response;
+      try { response = await fetchImpl(url, { method: 'GET', headers: { 'User-Agent': 'timon-release-publish' }, redirect: 'follow' }); }
+      catch (error) { throw new Error(`download of ${release.tag_name}/${name}: ${redact(error?.message ?? error)}`); }
+      if (!response.ok) throw new Error(`download of ${release.tag_name}/${name} answered ${response.status}`);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.length > MAX_LIST_BYTES) throw new Error(`${release.tag_name}/${name}: ${bytes.length} bytes, not a release list`);
+      return bytes;
+    },
+    /** Every release of the repository, drafts and prereleases included, newest first. */
+    releases() {
+      return pages(`${base}/releases`);
+    },
     /** The release of `tag`, drafts included (the by-tag endpoint hides drafts). */
     async findRelease(tag) {
       return (await pages(`${base}/releases`)).find((release) => release.tag_name === tag) ?? null;
+    },
+    /** The open issues carrying `label`; the endpoint lists pull requests too, left out. */
+    async openIssues(label) {
+      return (await pages(`${base}/issues?state=open&labels=${encodeURIComponent(label)}`)).filter((issue) => !issue.pull_request);
     },
     /** The commit a tag points to, or null when the tag does not exist yet. */
     async tagCommit(tag) {
@@ -441,10 +496,15 @@ export function githubClient({ repo, token, fetch: fetchImpl = globalThis.fetch,
     deleteAsset(id) {
       return call('DELETE', `${base}/releases/assets/${id}`, { ok: [204] });
     },
+    renameAsset(id, name) {
+      return call('PATCH', `${base}/releases/assets/${id}`, { body: { name } });
+    },
     // The installer is read whole: fetch then sends its exact length, which the
-    // upload endpoint requires, and the runner has the memory for it.
+    // upload endpoint requires, and the runner has the memory for it. A list
+    // comes as its bytes.
     uploadAsset(id, asset, file) {
-      return call('POST', `${UPLOADS_URL}/repos/${repo}/releases/${id}/assets?name=${encodeURIComponent(asset)}`, { body: readFileSync(file), contentType: 'application/octet-stream', ok: [201] });
+      const body = Buffer.isBuffer(file) ? file : readFileSync(file);
+      return call('POST', `${UPLOADS_URL}/repos/${repo}/releases/${id}/assets?name=${encodeURIComponent(asset)}`, { body, contentType: 'application/octet-stream', ok: [201] });
     },
     // The tag is created here, on the built commit: a draft made by an
     // earlier run may name another one.
@@ -473,13 +533,13 @@ function writeAtomic(file, text) {
  * Signs and verifies both manifests in memory. `keys` may be null in a dry
  * run only; `p256` too.
  */
-export function signManifests({ entry, previousFile, keys, p256, pins, now, validDays }) {
+export function signManifests({ entry, previousFile, previous: downloaded, keys, p256, pins, now, validDays, targets = null }) {
   if (pins?.ed25519 && keys && keys.keyId !== pins.ed25519) throw new Error(`${ED25519_KEY_ENV} is the key ${keys.keyId}, but the clients pin ${pins.ed25519}: no installed Timon would accept this manifest`);
   if (pins?.p256 && p256 && p256.keyId !== pins.p256) throw new Error(`${P256_KEY_ENV} is the key ${p256.keyId}, but the installers pin ${pins.p256}`);
   if (!keys) return { payload: null, envelope: null, installEnvelope: null, changed: [] };
   const keyring = [{ keyId: keys.keyId, publicKey: keys.publicKey }];
-  const previous = readPrevious(previousFile, keyring);
-  const { payload, changed } = composeReleasesPayload({ previous, entry, now, validDays });
+  const previous = downloaded === undefined ? readPrevious(previousFile, keyring) : verifyPrevious(downloaded, keyring);
+  const { payload, changed } = composeReleasesPayload({ previous, entry, now, validDays, targets });
   const envelope = signReleasesPayload(payload, keys);
   verifyReleaseManifest(envelope, keyring, { now });
   let installEnvelope = null;
@@ -494,7 +554,21 @@ export function signManifests({ entry, previousFile, keys, p256, pins, now, vali
  * Everything after the inputs are verified: sign, then (unless dry-run)
  * create or complete the release, publish it, and write the manifests.
  */
-export async function publish({ version, builds, config, keys, p256, pins = null, changelog, manifestsDir, previousFile, draft = false, dryRun = false, validDays = DEFAULT_VALID_DAYS, now = new Date() }, { fetch = globalThis.fetch, print = console.log, redact = (text) => text } = {}) {
+/**
+ * The lists in force, as the site serves them: the `releases.json` attached to
+ * the latest published release. null when nothing was ever published; a
+ * latest release without a list is refused, since starting the channels
+ * afresh would drop what they carry.
+ */
+export async function latestList(github) {
+  const latest = await github.latestRelease();
+  if (!latest) return null;
+  const bytes = await github.downloadAsset(latest, RELEASES_FILE);
+  if (!bytes) throw new Error(`the latest release ${latest.tag_name} carries no ${RELEASES_FILE}: attach the lists in force to it (RELEASING.md), or pass --previous <file>`);
+  return { where: `${RELEASES_FILE} of ${latest.tag_name}`, bytes };
+}
+
+export async function publish({ version, builds, config, keys, p256, pins = null, changelog, manifestsDir, previousFile, previousLatest = false, channels = null, draft = false, dryRun = false, validDays = DEFAULT_VALID_DAYS, now = new Date() }, { fetch = globalThis.fetch, print = console.log, redact = (text) => text } = {}) {
   const say = (text) => print(PREFIX + text);
   const tag = releaseTag(version);
   const prerelease = isPrerelease(version);
@@ -503,11 +577,19 @@ export async function publish({ version, builds, config, keys, p256, pins = null
   const notes = notesFor(changelog, version);
   const entry = channelEntry({ version, assets, notes, publishedAt: now.toISOString() });
   if (!dryRun && !draft && (!keys || !p256)) throw new Error(`both signing keys are required to publish: set ${ED25519_KEY_ENV} and ${P256_KEY_ENV}`);
-  const signed = signManifests({ entry, previousFile, keys, p256, pins, now, validDays });
+  const github = dryRun ? null : githubClient({ repo: config.repo, token: config.token, fetch, redact });
+  // A draft run signs nothing, so it needs no list in force; a dry run reads
+  // no network, so it carries over the local file.
+  let previous;
+  if (previousLatest && github && keys) {
+    previous = await latestList(github);
+    say(previous ? `lists in force: ${previous.where}` : 'no release published yet: the channels start afresh');
+  } else if (previousLatest && dryRun) say(`[dry-run] would carry over the lists of the latest release; ${previousFile} instead`);
+  const signed = signManifests({ entry, previousFile, previous, keys, p256, pins, now, validDays, targets: channels });
   const target = join(manifestsDir, RELEASES_FILE);
   const installTarget = join(manifestsDir, INSTALL_RELEASES_FILE);
 
-  say(`${config.repo}, release ${tag}${prerelease ? ' (prerelease)' : ''} at ${commit}, channel(s) ${channelsFor(version).join(' + ')}${draft ? ', kept as a draft' : ''}`);
+  say(`${config.repo}, release ${tag}${prerelease ? ' (prerelease)' : ''} at ${commit}, channel(s) ${(channels ?? channelsFor(version)).join(' + ')}${draft ? ', kept as a draft' : ''}`);
   for (const asset of assets) say(`  ${asset.key}: ${asset.asset} (${asset.size} bytes, sha256 ${asset.sha256})`);
   say(`notes: ${entry.notes ? `${entry.notes.split('\n').length} line(s) from the changelog` : 'none found in the changelog'}`);
   say(`highlights: ${highlightsLine(highlightsOf(entry.notes).length)}`);
@@ -519,12 +601,11 @@ export async function publish({ version, builds, config, keys, p256, pins = null
   else if (signed.envelope) say(`[dry-run] ${P256_KEY_ENV} not set: ${INSTALL_RELEASES_FILE} would not be signed`);
 
   if (dryRun) {
-    say(`[dry-run] would create or complete ${tag}, upload ${assets.length} installer(s)${draft ? ', keep it a draft and write no manifest' : `, publish it, and write ${target} and ${installTarget}`}`);
+    say(`[dry-run] would create or complete ${tag}, upload ${assets.length} installer(s)${draft ? ', keep it a draft and write no manifest' : `, attach ${RELEASES_FILE} and ${INSTALL_RELEASES_FILE}, publish it, and write ${target} and ${installTarget}`}`);
     say('[dry-run] no network used, nothing written');
     return { published: false, assets, ...signed };
   }
 
-  const github = githubClient({ repo: config.repo, token: config.token, fetch, redact });
   const tagged = await github.tagCommit(tag);
   if (tagged && tagged !== commit) throw new Error(`the tag ${tag} already points to ${tagged}, not to the built commit ${commit}`);
   let release = await github.findRelease(tag);
@@ -552,6 +633,8 @@ export async function publish({ version, builds, config, keys, p256, pins = null
   const after = new Map((await github.listAssets(release.id)).map((asset) => [asset.name, asset]));
   for (const asset of assets) if (!after.has(asset.asset) || !sameAsset(after.get(asset.asset), asset)) throw new Error(`${asset.asset} is not on ${tag} as uploaded; nothing published`);
 
+  if (!draft) await attachLists(github, release, after, signed, say);
+
   if (release.draft && !draft) {
     release = await github.publish(release.id, { commit, prerelease });
     say(`published ${tag}`);
@@ -564,8 +647,39 @@ export async function publish({ version, builds, config, keys, p256, pins = null
   say(`wrote ${installTarget}`);
   writeAtomic(target, serializeEnvelope(signed.envelope));
   say(`wrote ${target}`);
-  say(`the site serves them from main at ${RELEASES_URL} and ${INSTALL_RELEASES_URL}`);
+  say(prerelease
+    ? `${tag} is a prerelease: the site keeps serving the lists of the latest final release`
+    : `the site relays the lists of the latest release at ${RELEASES_URL} and ${INSTALL_RELEASES_URL}`);
   return { published: true, release, assets, target, installTarget, ...signed };
+}
+
+/**
+ * Attaches both signed lists to the release, before it is published: they go
+ * public with the installers they name. A draft's lists (an earlier run's)
+ * are replaced. A published release keeps the lists it already serves, which
+ * someone may have read; it gets only the ones it lacks (a release published
+ * by hand).
+ */
+async function attachLists(github, release, present, signed, say) {
+  const tag = release.tag_name;
+  const lists = [
+    { asset: INSTALL_RELEASES_FILE, bytes: Buffer.from(serializeEnvelope(signed.installEnvelope)) },
+    { asset: RELEASES_FILE, bytes: Buffer.from(serializeEnvelope(signed.envelope)) },
+  ].map((list) => ({ ...list, size: list.bytes.length, sha256: createHash('sha256').update(list.bytes).digest('hex') }));
+  for (const list of lists) {
+    const remote = present.get(list.asset);
+    if (remote && sameAsset(remote, list)) { say(`  ${list.asset}: already attached`); continue; }
+    if (remote && !release.draft && remote.state === 'uploaded') { say(`  ${list.asset}: ${tag} is published and already serves one, kept`); continue; }
+    if (remote) await github.deleteAsset(remote.id);
+    say(`  attaching ${list.asset} (${list.size} bytes)`);
+    await github.uploadAsset(release.id, list.asset, list.bytes);
+  }
+  const after = new Map((await github.listAssets(release.id)).map((asset) => [asset.name, asset]));
+  for (const list of lists) {
+    const remote = after.get(list.asset);
+    if (!remote || remote.state !== 'uploaded') throw new Error(`${list.asset} is not on ${tag} as attached; nothing published`);
+    if (release.draft && !sameAsset(remote, list)) throw new Error(`${list.asset} is not on ${tag} as attached; nothing published`);
+  }
 }
 
 export async function main(args = process.argv.slice(2), { env = process.env, root = ROOT, now = new Date(), fetch = globalThis.fetch, print = console.log, readChangelog = changelogAt, pins = undefined } = {}) {
@@ -582,7 +696,7 @@ export async function main(args = process.argv.slice(2), { env = process.env, ro
     const changelog = readChangelog(root, builds[0].commit, env);
     return await publish({
       version: opts.version, builds, config, ...keyPairs, pins: pins === undefined ? readPinnedKeyIds(root) : pins, changelog,
-      manifestsDir: opts.manifestsDir, previousFile: opts.previous, draft: opts.draft, dryRun: opts.dryRun, validDays: opts.validDays, now,
+      manifestsDir: opts.manifestsDir, previousFile: opts.previous, previousLatest: opts.previousLatest, channels: opts.channels, draft: opts.draft, dryRun: opts.dryRun, validDays: opts.validDays, now,
     }, { fetch, print: safePrint, redact });
   } catch (error) {
     throw new Error(redact(error?.message ?? error));

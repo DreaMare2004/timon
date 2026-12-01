@@ -1,7 +1,7 @@
 /**
- * The packaged daemon runs on the Node the package ships (Electron 33's Node 20
- * lacks `node:sqlite`, and the package's Electron no longer runs as Node:
- * RunAsNode fuse off, TODO #764); only the sources keep Electron.
+ * The packaged daemon runs on the Node the package ships (the package's Electron
+ * no longer runs as Node: RunAsNode fuse off, TODO #764); only the sources keep
+ * Electron.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

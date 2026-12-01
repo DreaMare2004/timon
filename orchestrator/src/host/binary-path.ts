@@ -5,7 +5,7 @@ import { isAbsolute, join, posix, win32 } from 'node:path';
 import { TIMON_HOME } from '../paths.js';
 import { installedByNpm } from './machine.js';
 import { resolveNpmShim, windowsShimLaunch } from './windows-shell.js';
-import { fencedSystemFolders, missionWritableProblem, pathWithin } from './mission-writable.js';
+import { fencedSystemFolders, missionWritableCause, missionWritableProblem, pathWithin, type MissionWritableCause } from './mission-writable.js';
 import { untrustedPathProblem, type TrustedTreeDeps } from './trusted-tree.js';
 import { declaredBinaries, declaredBinary } from './declared-binaries.js';
 import { runsOnNode } from './launch-path.js';
@@ -509,14 +509,38 @@ function firstExecutable(
   for (const candidate of candidates) {
     if (missionWritableProblem(candidate, { platform, ...(timonHome ? { timonHome } : {}) })) continue;
     if (refused(candidate)) continue;
-    try {
-      if (!statSync(candidate).isFile()) continue;
-      accessSync(candidate, platform === 'win32' ? constants.F_OK : constants.X_OK);
-      return candidate;
-    } catch (error) {
-      if (isAppExecutionAlias(candidate, error, platform)) return candidate;
-      /* try the next known location */
-    }
+    if (isExecutableFile(candidate, platform)) return candidate;
+  }
+  return null;
+}
+
+function isExecutableFile(candidate: string, platform: NodeJS.Platform): boolean {
+  try {
+    if (!statSync(candidate).isFile()) return false;
+    accessSync(candidate, platform === 'win32' ? constants.F_OK : constants.X_OK);
+    return true;
+  } catch (error) {
+    return isAppExecutionAlias(candidate, error, platform);
+  }
+}
+
+/**
+ * The program `findExecutableBinary` passed over for `name` because a mission
+ * can write where it lies, and why: a name that resolves to nothing must not
+ * be reported as "no program" when the program is there and refused (TODO
+ * #1277). Read only after the resolution failed, to explain it; it never
+ * makes the file usable. A relative location is not reported (it names no
+ * file of its own), and npm is not asked: on Windows that costs a process.
+ */
+export function missionWritableExecutable(
+  name: string,
+  options: BinarySearchOptions = {},
+): { file: string; cause: Exclude<MissionWritableCause, { kind: 'relative' }> } | null {
+  const platform = options.platform ?? process.platform;
+  for (const candidate of binaryCandidates(name, options)) {
+    const cause = missionWritableCause(candidate, { platform, ...(options.timonHome ? { timonHome: options.timonHome } : {}) });
+    if (!cause || cause.kind === 'relative') continue;
+    if (isExecutableFile(candidate, platform)) return { file: candidate, cause };
   }
   return null;
 }

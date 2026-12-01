@@ -33,6 +33,7 @@ import { dbApi } from '../db.js';
 import { buildEffectivePrompt, getAgent, loadConfig, upsertAgent } from '../agent.js';
 import { upsertSkill } from '../skills.js';
 import { getBackend, isBackendName } from '../backends/index.js';
+import { installedProfiles } from '../backends/registry.js';
 import { backendCapabilities } from '../backends/capabilities.js';
 import { catalogClaimsModel } from '../backends/catalog.js';
 import type { BuildSpawnOpts, NormalizedEvent } from '../backends/types.js';
@@ -164,6 +165,18 @@ test('apply registers a remote backend that declares what it cannot do, and its 
   assert.deepEqual(type?.configSchema.parse({ profile: 'coder' }), { profile: 'coder' });
   assert.deepEqual(type?.configSchema.parse({ profile: '' }), {}, 'empty = the default profile');
   assert.throws(() => type?.configSchema.parse({ profile: '../admin' }), 'a profile name never walks the URL');
+});
+
+test('the gateway is named apart from the Hermes agent the product runs over ACP, and wears the Nous mark', async () => {
+  await loaded();
+  const { HERMES_PROFILE } = await import('../../official-providers/provider-acp/lib/profiles.js') as { HERMES_PROFILE: { vendor?: string; label: string } };
+  const gateway = installedProfiles().find((profile) => profile.id === 'hermes-gateway');
+  assert.ok(gateway);
+  // The provider list and the model picker show `vendor ?? label`: two "Nous Research" rows otherwise.
+  const shown = gateway.vendor ?? gateway.label;
+  assert.equal(shown, 'Hermes Gateway');
+  assert.notEqual(shown, HERMES_PROFILE.vendor ?? HERMES_PROFILE.label);
+  assert.equal(gateway.brand, 'nous');
 });
 
 test('end to end: a mission of an account reaches ITS gateway, through the approved destination', async () => {

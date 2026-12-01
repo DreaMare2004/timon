@@ -45,13 +45,19 @@ export const ProfileSchema = z.enum(['linux-desktop', 'linux-server', 'macos', '
  *
  * A fixed `linux-desktop` default made every config-less home (a test home, a
  * first launch before the wizard writes the file) report a Linux profile on
- * macOS and Windows, in `doctor` and in the boot line. `linux-server` is never
- * guessed: nothing tells a headless Linux from a desktop one reliably.
+ * macOS and Windows, in `doctor` and in the boot line; and a Linux server with
+ * no desktop reported `linux-desktop` too. `hasDesktop` answers the second
+ * half: this file stays free of any probe (the documentation generator
+ * evaluates it in a sandbox), so the schema default assumes a desktop and
+ * `loadConfig` / the setup wizard pass `linuxHasDesktop`.
  */
-export function profileForPlatform(platform: NodeJS.Platform): z.infer<typeof ProfileSchema> {
+export function profileForPlatform(
+  platform: NodeJS.Platform,
+  hasDesktop: () => boolean = () => true,
+): z.infer<typeof ProfileSchema> {
   if (platform === 'darwin') return 'macos';
   if (platform === 'win32') return 'windows';
-  return 'linux-desktop';
+  return hasDesktop() ? 'linux-desktop' : 'linux-server';
 }
 export const EditionSchema = z.enum(['expert', 'lite']);
 
@@ -198,10 +204,8 @@ export const IsolationSchema = z.object({
 
 export const HostSchema = z.object({
   docker: z.enum(['auto', 'required', 'disabled']).default('auto').describe("Container capability policy."),
-  // Only the Linux server deployment ships a Traefik; elsewhere a `true` default
-  // claimed one that does not exist, and a Docker Desktop host then reconciled
-  // browser containers against it.
-  traefik: z.boolean().default(() => process.platform === 'linux').describe("Whether a Traefik deployment is available; defaults to true on Linux only."),
+  // `traefik` is gone with the container browser engine, its only reader (GH #127).
+  // The object is not strict, so an older file that still writes it keeps loading.
   gui: z.enum(['auto', 'disabled']).default('auto').describe("Native graphical integration policy."),
   /** Absolute path (or `~/…`) of a binary; `null`/absent = looked up in the PATH. */
   binaries: z.record(z.string(), z.string().nullable()).default({}).describe("Binary names mapped to absolute paths; null uses PATH discovery."),

@@ -42,6 +42,9 @@ type AvatarMime = NonNullable<PluginAgentExport['avatar']>['mime'];
 const ScheduleConfig = z.object({ cron: z.string().min(1), tz: z.string().optional() });
 const TaskAction = z.object({ type: z.literal('task'), agent: z.string(), prompt: z.string() });
 
+/** The owner of the triggers the agent import makes for a team pack (`context.ts`: a job is `plugin:<id>`). */
+const AGENT_IMPORT_OWNER = 'plugin:agent-import';
+
 const UID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
@@ -80,6 +83,9 @@ function routinesOf(agent: string, scope: AgentCallerScope): PluginAgentExportRo
   const viewer = scope.viewer ?? null;
   if (!viewer) return [];
   const rows = listTriggerRows({ source: 'schedule', ...(scope.superadmin ? {} : { ownerId: viewer.id }) });
+  // A team pack's routines belong to the agent import's job, not to the person who installed it.
+  // Only those whose task targets THIS agent are read below, an agent the account may already export.
+  if (!scope.superadmin) rows.push(...listTriggerRows({ source: 'schedule', ownerId: AGENT_IMPORT_OWNER }));
   const out: PluginAgentExportRoutine[] = [];
   for (const row of rows) {
     let config: unknown;

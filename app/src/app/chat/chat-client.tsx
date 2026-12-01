@@ -103,6 +103,8 @@ import {
 } from '@/lib/command-requests';
 import { scriptChangedOf, scriptPreviewsOf, type ScriptPreview } from '@/lib/script-preview';
 import { ScriptChangedNotice, ScriptPreviewList } from '@/components/chat/script-preview-list';
+import { CrossProjectNotice } from '@/components/chat/cross-project-notice';
+import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/lib/cross-project-writes';
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
 import { ChatSecretRequestSlot } from '@/components/chat/secret-request-card';
@@ -157,6 +159,8 @@ import { ChatFenceGrantSlot } from '@/components/chat/fence-grant-card';
 import { backendSwitchFailureNotice, type BackendSwitchFailedPayload } from '@/lib/backend-switch-failure-notice';
 import { modelNotAppliedNotice, type ModelNotAppliedPayload } from '@/lib/model-not-applied-notice';
 import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessionless-turn-notice';
+import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
+import { COMPUTER_USE_GRANTED_EVENT, computerUseGrantedNotice, type ComputerUseGrantedPayload } from '@/lib/computer-use-granted-notice';
 import { createStreamPresentation } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
@@ -560,6 +564,8 @@ type Msg = {
     script_previews?: ScriptPreview[];
     /** Files that changed between the card and the Allow, which was refused for it. */
     script_changed?: string[];
+    /** The other projects' files this call would write: the card says so before its buttons. */
+    cross_project?: CrossProjectTarget[];
   };
   /** A command the agent asks the user to decide (role === 'command'). */
   cmd?: CommandRequestView;
@@ -1740,11 +1746,20 @@ export function ChatClient({
   });
   // Missions list for this agent — drives the left rail.
   const [missions, setMissions] = useState<MissionSummary[]>([]);
+  // The parents those missions name outside the list (`?ancestors=1`): kept
+  // apart, so the bind and the ungrouped rail never pick one of them.
+  const [missionAncestors, setMissionAncestors] = useState<MissionSummary[]>([]);
+  // The person's pins older than the list (`?pinned=1`): kept apart too, for
+  // the same reason — the bind picks by activity, never a pin of long ago.
+  const [missionPins, setMissionPins] = useState<MissionSummary[]>([]);
   // A title the daemon writes (generated at the end of a first turn, renamed
   // from another tab) lands in the rail at once, without waiting for the poll.
   useEffect(() => sseOn('mission_title_changed', (ev) => {
     const change = parseMissionTitleChange(String(ev.data));
-    if (change) setMissions((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
+    if (!change) return;
+    setMissions((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
+    setMissionAncestors((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
+    setMissionPins((prev) => applyMissionTitleChange(prev, change) as MissionSummary[]);
   }), []);
   useEffect(() => {
     if (forcedAgent || compact) return;
@@ -2731,7 +2746,7 @@ export function ChatClient({
       // of a lightly-active cross-cutting agent (e.g. alice.main) don't
       // even show up to be filtered anymore, they disappear from the
       // rail.
-      const qs = new URLSearchParams({ limit: '300' });
+      const qs = new URLSearchParams({ limit: '300', ancestors: '1', pinned: '1' });
       if (projectSlug) qs.set('project', projectSlug);
       else qs.set('agent', agentId);
       // Shared while in flight: the bind, the poll and the project switch
@@ -2742,7 +2757,9 @@ export function ChatClient({
       const list: MissionSummary[] = j.missions || [];
       // Pure recency sort: the mission whose last message (any event) is the
       // most recent floats to the top, regardless of agent, role or whether
-      // it's a Kanban task or a direct chat. No pinning.
+      // it's a Kanban task or a direct chat. The person's pins are put first
+      // by the rail alone (`lib/mission-rail-groups.ts`), not here: the bind
+      // reads this order to pick the latest mission.
       list.sort((a, b) => {
         const ta = a.last_event_at ?? a.started_at;
         const tb = b.last_event_at ?? b.started_at;
@@ -2761,6 +2778,8 @@ export function ChatClient({
       if ((projectSlug || agentReadyRef.current) && fresh && !shrinks) {
         if (projectSlug) missionsProjectScoped.current = true;
         setMissions(list);
+        setMissionAncestors(Array.isArray(j.ancestors) ? j.ancestors : []);
+        setMissionPins(Array.isArray(j.pinned_missions) ? j.pinned_missions : []);
       }
       return list;
     } catch {
@@ -2770,6 +2789,8 @@ export function ChatClient({
 
   const refreshMissionsRef = useRef(refreshMissions);
   refreshMissionsRef.current = refreshMissions;
+  /** The rail's "read the list again", stable across renders. */
+  const reloadMissions = useCallback(() => { void refreshMissionsRef.current(); }, []);
   /** True while `bindMission` replays a mission's history through `ingest`. */
   const replaying = useRef(false);
 
@@ -3907,15 +3928,48 @@ export function ChatClient({
       ]);
       return;
     }
+    // A trigger the agent created switched on without a card (Bypass): what now runs
+    // on the machine is said here, or nowhere in the conversation.
+    if (meta.type === 'trigger_created_unattended') {
+      const notice = triggerUnattendedNotice(payload as TriggerUnattendedPayload);
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice,
+        },
+      ]);
+      return;
+    }
+    // Computer use granted without a card: the mission runs in bypassPermissions,
+    // and this line is all that tells the person what changed.
+    if (meta.type === COMPUTER_USE_GRANTED_EVENT) {
+      const notice = computerUseGrantedNotice(payload as ComputerUseGrantedPayload);
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice,
+        },
+      ]);
+      return;
+    }
     // Permission prompt: orchestrator emits these out-of-band when claude's
     // permission-prompt-tool MCP is invoked. We render a card with Allow/Deny.
     if (meta.type === 'permission_request') {
-      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown };
+      const p = payload as { id?: string; tool_name?: string; input?: unknown; scopes?: unknown; approval_motif?: unknown; shell_command?: unknown; choices?: unknown; expires_at?: unknown; script_previews?: unknown; cross_project?: unknown };
       if (!p.id || !p.tool_name) return;
       const scopes = approvalScopesOf(p.scopes);
       const motif = scopes.length && typeof p.approval_motif === 'string' ? p.approval_motif : null;
       const shell = shellCardOf(p);
       const scripts = scriptPreviewsOf(p.script_previews);
+      const crossProject = crossProjectTargetsOf(p.cross_project);
       setMessages((m) => {
         // Replay-safe: don't duplicate if we already have this card.
         if (m.some((x) => x.perm?.request_id === p.id)) return m;
@@ -3933,6 +3987,7 @@ export function ChatClient({
               ...(shell ?? {}),
               ...(typeof p.expires_at === 'number' ? { expires_at: p.expires_at } : {}),
               ...(scripts.length ? { script_previews: scripts } : {}),
+              ...(crossProject.length ? { cross_project: crossProject } : {}),
             },
           },
         ];
@@ -4082,6 +4137,28 @@ export function ChatClient({
           content: '',
           notice: i18n('chatPage.askUserUnrenderable', { defect: p.defect ?? i18n('chatPage.invalidPayload') }),
           noticeTone: 'alert',
+        },
+      ]);
+      return;
+    }
+    // A write into another project's folder settled with no card: refused on a mission nobody
+    // watches, let through in bypassPermissions. The thread says it, or the person would never
+    // learn it happened.
+    if (meta.type === 'cross_project_write_refused' || meta.type === 'cross_project_write_unguarded') {
+      const projects = projectsOf(crossProjectTargetsOf((payload as { writes?: unknown }).writes));
+      if (projects.length === 0) return;
+      const refused = meta.type === 'cross_project_write_refused';
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice: refused
+            ? i18n('chatSurface.crossProject.refused', { count: projects.length, projects: projects.join(', ') })
+            : i18n('chatSurface.crossProject.unguarded', { count: projects.length, projects: projects.join(', ') }),
+          noticeTone: refused ? 'alert' : 'info',
         },
       ]);
       return;
@@ -5824,6 +5901,8 @@ export function ChatClient({
       projectColor,
       projectIcon,
       missions: railMissions,
+      missionAncestors,
+      missionPins,
       delegations,
       currentMissionId,
       thinking,
@@ -5831,8 +5910,9 @@ export function ChatClient({
       onNew: nouvelleConversation,
       newMission,
       onKill: killMission,
+      onMissionsChanged: reloadMissions,
     }),
-    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission],
+    [agentId, agent, railSlug, agentRole, projectColor, projectIcon, railMissions, missionAncestors, missionPins, delegations, currentMissionId, thinking, choisirMission, nouvelleConversation, newMission, killMission, reloadMissions],
   );
 
   // What only the mission sheet reads: a separate memo so the cost and tokens,
@@ -7781,6 +7861,7 @@ function PermissionCard({
                   {request.rawName}
                 </code>
               )}
+              {perm.cross_project && <CrossProjectNotice targets={perm.cross_project} />}
               {inputPreview && inputPreview !== '{}' && (
                 // code-font: the call input, JSON
                 <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/30 p-2 font-mono text-[11px] leading-relaxed text-foreground/85">
