@@ -506,6 +506,15 @@ export function missionTmpDir(timonHome: string, missionId: string): string {
 export const PROVIDER_PROFILES = 'profiles';
 
 /**
+ * Keep shared downloads out of the tree that holds private profiles. Landlock
+ * cannot grant a directory to a mission while excluding one of its descendants.
+ * The dot prefix reserves this namespace from provider IDs.
+ */
+export function providerSharedCacheDir(timonHome: string, plugin: string): string {
+  return join(timonHome, 'provider-cache', '.shared', plugin);
+}
+
+/**
  * Folder of `provider-cache/` holding one package cache per agent. Its name
  * starts with `.` so that no provider plugin id, which `FENCE_SEGMENT` makes
  * start with a letter or a digit, can ever be granted it as its own cache.
@@ -599,7 +608,7 @@ export function acpAgentInstallOf(timonHome: string, path: string): string | nul
 const OWNER_ZONES: readonly (readonly string[])[] = Object.freeze([
   ['backend-accounts'], // backend-accounts/<account>: a sign-in, credentials included
   ['provider-runs'], // provider-runs/<plugin>/<mission>: a mission's provider home
-  ['provider-cache'], // provider-cache/<plugin>: shared by every mission of that provider, but its profiles/<profile>; .agents/<agent>: one agent's package cache
+  ['provider-cache'], // .shared/<plugin>, <plugin>/profiles/<profile>, .agents/<agent>
   ['codex-runs'], // codex-runs/<mission>: CODEX_HOME of one mission
   ['grok-runs'], // grok-runs/<mission>: GROK_HOME of one mission
   ['tmp', 'missions'], // tmp/missions/<mission>: TMPDIR of one mission
@@ -804,12 +813,9 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     grant(inTimon('grok-runs', missionId), 'rw', 'own');
     if (plugin) grant(inTimon('provider-runs', plugin, missionId), 'rw', 'own');
   }
-  // The plugin's cache is shared by its missions, but for the folder each profile keeps its
-  // CLI's sessions and settings in: a mission of one profile must neither read another's
-  // transcripts nor plant a hook its CLI would run. Refused whole, even before it exists
-  // (Landlock grants a folder's future entries), then the mission's own one is reopened.
-  const profiles = plugin ? inTimon('provider-cache', plugin, PROVIDER_PROFILES) : null;
-  if (plugin) grant(inTimon('provider-cache', plugin), 'rw', 'own');
+  // The home-wide deny protects every profile, including ones created after the
+  // launch. Only the mission's own profile and its plugin's separate cache open.
+  if (plugin) grant(providerSharedCacheDir(timonHome, plugin), 'rw', 'own');
   if (plugin && profile) grant(inTimon('provider-cache', plugin, PROVIDER_PROFILES, profile), 'rw', 'own');
   if (account) grant(inTimon('backend-accounts', account), 'rw', 'own');
   if (agent) {
@@ -926,7 +932,6 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
   }
   deny.add(timonHome);
   deny.add(lexicalHome);
-  if (profiles) deny.add(profiles);
 
   for (const path of rw) exec.add(path);
 

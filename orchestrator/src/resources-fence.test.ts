@@ -338,14 +338,17 @@ test('through every exec-ing layer and a stand-in launcher, the pid spawned is t
 test('the mission\'s own folders are made before the policy, so the fence grants them', () => {
   const fence = fakeFence({ available: true });
   const warnings: string[] = [];
-  const launch = fenceMissionCommand('/usr/bin/claude', [], 'unit-4', { ...TARGET, agent: 'coder' }, {
+  const launch = fenceMissionCommand('/usr/bin/opencode', [], 'unit-4', { ...TARGET, agent: 'coder', providerPlugin: 'provider-acp' }, {
     mode: 'auto', fence, warn: (l) => warnings.push(l),
   });
   const tmpDir = join(TH, 'tmp', 'missions', MISSION);
+  const cache = join(TH, 'provider-cache', '.shared', 'provider-acp');
   assert.ok(launch.fence?.state === 'fenced' && launch.fence.tmpDir === tmpDir);
   assert.ok(existsSync(tmpDir) && existsSync(join(TH, 'agents', 'coder', 'memory')));
   assert.ok(fence.policies[0]?.rw.includes(tmpDir));
   assert.ok(fence.policies[0]?.rw.includes(join(TH, 'agents', 'coder', 'memory')));
+  assert.ok(existsSync(cache) && fence.policies[0]?.rw.includes(cache), 'a cache nobody used yet is made and granted');
+  assert.equal(existsSync(join(TH, 'provider-cache', 'provider-acp', 'profiles')), false);
   // Scratch folders this provider never made are not worth a line at every turn.
   assert.deepEqual(warnings, []);
 });
