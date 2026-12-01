@@ -41,6 +41,7 @@ import {
   installBackendPlanFor,
   installerEnv,
   installPlanFor,
+  type InstallPlan,
   linuxRelease,
   readOsRelease,
   supervisorFor,
@@ -48,6 +49,7 @@ import {
   type Machine,
 } from './host/machine.js';
 import { isDesktopBuildPath } from './host/binary-path.js';
+import { npmGlobalCopy, npmUpdatePlan, type NpmGlobalCopy } from './host/npm-global-copy.js';
 import { installMacNodeUserLocal } from './host/macos-node-install.js';
 import { rememberWindowsNpmBinary } from './host/npm-install.js';
 import { applySessionMode, installService, sessionModeNeedsReinstall, statusService, type ServiceOpts } from './host/service-install.js';
@@ -294,14 +296,19 @@ export function setupBackends(
     // program is resolved on its own, since the card's path would run the wrong one (TIM-0159).
     const programPath = program === name ? path : locate(program);
     const version = versions(name, path);
+    const bundled = path ? desktopBundled(name, path, platform) : false;
     // A generation the provider does not support: its installer would replace it, so none is offered.
-    const plan = cli.installer && !version.unsupportedVersion ? installBackendPlanFor(name, platform) : null;
+    const found = cli.installer && !version.unsupportedVersion ? backendInstallPlan(name, platform, bundled ? null : path) : null;
+    // A newer copy the daemon does not run: the vendor's installer has put its copy there, and running
+    // it again would change nothing missions run (#263). npm, which updates the resolved copy in
+    // place, stays offered; the card says where each copy is instead.
+    const plan = found && !(version.otherCopy && found.via === 'vendor') ? found : null;
     return {
       name,
       label: cli.label,
       brand: installedProfiles().find((profile) => profile.id === cli.provider)?.brand ?? null,
       path,
-      bundled: path ? desktopBundled(name, path, platform) : false,
+      bundled,
       // Only a provider that can tell (C4) has an answer; for the others the daemon cannot know.
       signedIn: path ? signedIn(cli.provider) : null,
       installable: plan !== null,
@@ -328,9 +335,38 @@ export async function setupBackendsNow(): Promise<SetupBackend[]> {
     fresh.get(provider) ?? authStatusNow(provider, mainAgentAuthEnv() as Readonly<Record<string, string>>)?.ok ?? null);
 }
 
+/** What the Install or Update of an AI CLI runs: the vendor's installer, or npm for an npm copy. */
+export type BackendInstallPlan = InstallPlan & { via: 'vendor' | 'npm' };
+
 /**
- * Runs the vendor's installer for one AI CLI, then checks the daemon can now
- * find it. An installer that exits 0 into a directory the daemon never looks
+ * The copy of `name` an "Update" is meant for: the one the daemon resolves, `null` when it finds
+ * none or only a desktop app's own build (its card offers Install, for a standalone copy beside it).
+ */
+export function updatableCopy(name: string, platform: NodeJS.Platform, locate: (name: string) => string | null): string | null {
+  const found = locate(name);
+  return found && !desktopBundled(name, found, platform) ? found : null;
+}
+
+/**
+ * What the Install / Update button of `name` runs, given `resolved` (`updatableCopy`): npm, into the
+ * prefix the copy lives in, when that copy is a global npm install (#263); the vendor's standalone
+ * installer otherwise, which is also what decides whether the button exists on this OS at all.
+ */
+export function backendInstallPlan(
+  name: InstallableBackend,
+  platform: NodeJS.Platform,
+  resolved: string | null,
+  npmCopy: (name: string, file: string, options: { platform: NodeJS.Platform }) => NpmGlobalCopy | null = npmGlobalCopy,
+): BackendInstallPlan | null {
+  const vendor = installBackendPlanFor(name, platform);
+  if (!vendor) return null;
+  const copy = resolved ? npmCopy(name, resolved, { platform }) : null;
+  return copy ? { ...npmUpdatePlan(copy), via: 'npm' } : { ...vendor, via: 'vendor' };
+}
+
+/**
+ * Runs the vendor's installer for one AI CLI (npm for a copy npm installed,
+ * `backendInstallPlan`), then checks the daemon can now find it. An installer that exits 0 into a directory the daemon never looks
  * in would leave "Try again" failing behind a reported success.
  *
  * `exec` gets the installer's complete environment: the daemon's, plus the
@@ -344,11 +380,10 @@ export async function runInstallBackend(
   exec: (command: string, args: string[], env: NodeJS.ProcessEnv) => Promise<ExecResult>,
   locate: (name: string) => string | null,
 ): Promise<OnboardingResult> {
-  const plan = installBackendPlanFor(name, platform);
+  const resolved = updatableCopy(name, platform, locate);
+  const plan = backendInstallPlan(name, platform, resolved);
   if (!plan) return { ok: false, lines: [], command: null, reason: `${name} has no official installer on this operating system` };
   const [command, ...args] = plan.argv as [string, ...string[]];
-  const found = locate(name);
-  const resolved = found && !desktopBundled(name, found, platform) ? found : null;
   const res = await exec(command, args, installerEnv(process.env, resolved));
   if (res.code !== 0) {
     return { ok: false, lines: [`${plan.display} → ${res.code}`], command: plan.display, reason: failureReason(res) };

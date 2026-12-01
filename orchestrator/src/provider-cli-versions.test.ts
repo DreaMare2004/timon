@@ -12,7 +12,7 @@ import { delimiter, join } from 'node:path';
 
 const { whichBin } = await import('./doctor.js');
 const {
-  beyondSupportedMajor, cliVersionInfo, compareVersions, fetchLatestVersion, installedBeyondSupportedMajor, npmLatestUrl,
+  beyondSupportedMajor, cliVersionInfo, compareVersions, fetchLatestVersion, installedBeyondSupportedMajor, newerCopy, npmLatestUrl,
   parseCliVersion, refreshCliVersions, resetCliVersionsForTests, updateCheckIntervalMs, versionCheckedClis,
 } = await import('./provider-cli-versions.js');
 
@@ -61,13 +61,14 @@ test('an update is offered for the binary the daemon runs, and only for it', asy
   resetCliVersionsForTests();
   await refreshCliVersions(undefined, {
     locate: (name) => (name === 'claude' ? '/home/ann/.local/bin/claude' : null),
+    copies: () => [],
     readVersion: async () => '2.1.310',
     latest: async () => '2.1.312',
     enabled: ON,
   });
-  assert.deepEqual(cliVersionInfo('claude', '/home/ann/.local/bin/claude', ON), { version: '2.1.310', latest: '2.1.312', updateAvailable: true, unsupportedVersion: false });
+  assert.deepEqual(cliVersionInfo('claude', '/home/ann/.local/bin/claude', ON), { version: '2.1.310', latest: '2.1.312', updateAvailable: true, unsupportedVersion: false, otherCopy: null });
   // A second copy resolved instead (an npm install ahead on the PATH): its version was never read.
-  assert.deepEqual(cliVersionInfo('claude', '/usr/lib/node_modules/.bin/claude', ON), { version: null, latest: '2.1.312', updateAvailable: false, unsupportedVersion: false });
+  assert.deepEqual(cliVersionInfo('claude', '/usr/lib/node_modules/.bin/claude', ON), { version: null, latest: '2.1.312', updateAvailable: false, unsupportedVersion: false, otherCopy: null });
   assert.equal(cliVersionInfo('codex', null, ON).version, null);
 });
 
@@ -81,10 +82,10 @@ test('opencode 2 is another generation: no update offered over it, whatever the 
 
   resetCliVersionsForTests();
   const path = '/home/ann/.opencode/bin/opencode';
-  await refreshCliVersions(['opencode'], { locate: () => path, readVersion: async () => '2.0.1', latest: async () => '1.14.29', enabled: ON });
-  assert.deepEqual(cliVersionInfo('opencode', path, ON), { version: '2.0.1', latest: '1.14.29', updateAvailable: false, unsupportedVersion: true });
-  await refreshCliVersions(['opencode'], { locate: () => path, readVersion: async () => '1.3.0', latest: async () => '1.14.29', enabled: ON });
-  assert.deepEqual(cliVersionInfo('opencode', path, ON), { version: '1.3.0', latest: '1.14.29', updateAvailable: true, unsupportedVersion: false });
+  await refreshCliVersions(['opencode'], { locate: () => path, copies: () => [], readVersion: async () => '2.0.1', latest: async () => '1.14.29', enabled: ON });
+  assert.deepEqual(cliVersionInfo('opencode', path, ON), { version: '2.0.1', latest: '1.14.29', updateAvailable: false, unsupportedVersion: true, otherCopy: null });
+  await refreshCliVersions(['opencode'], { locate: () => path, copies: () => [], readVersion: async () => '1.3.0', latest: async () => '1.14.29', enabled: ON });
+  assert.deepEqual(cliVersionInfo('opencode', path, ON), { version: '1.3.0', latest: '1.14.29', updateAvailable: true, unsupportedVersion: false, otherCopy: null });
   // A provider that declared no bound is never held back, and is not even asked for its version here.
   let asked = false;
   assert.equal(await installedBeyondSupportedMajor('claude', '/x/claude', async () => { asked = true; return '9.0.0'; }), false);
@@ -98,13 +99,14 @@ test('the version is read at the path the daemon resolved, never under the bare 
   const asked: string[] = [];
   await refreshCliVersions(['claude'], {
     locate: () => pinned,
+    copies: () => [],
     // The bare name would answer for another copy, older.
     readVersion: async (path) => { asked.push(path); return path === pinned ? '2.1.312' : '2.0.0'; },
     latest: async () => '2.1.312',
     enabled: ON,
   });
   assert.deepEqual(asked, [pinned]);
-  assert.deepEqual(cliVersionInfo('claude', pinned, ON), { version: '2.1.312', latest: '2.1.312', updateAvailable: false, unsupportedVersion: false });
+  assert.deepEqual(cliVersionInfo('claude', pinned, ON), { version: '2.1.312', latest: '2.1.312', updateAvailable: false, unsupportedVersion: false, otherCopy: null });
 });
 
 test('a pinned binary outside the PATH answers for itself, not the copy on the PATH', { skip: process.platform === 'win32' }, async () => {
@@ -126,10 +128,12 @@ test('a pinned binary outside the PATH answers for itself, not the copy on the P
     // The real host reads `--version`: only the locate step is the test's.
     await refreshCliVersions(['claude'], {
       locate: (name) => whichBin(name, { claude: pinned }).path,
+      // The copy on the PATH is older: nothing to say about it.
+      copies: () => [onPath],
       latest: async () => '2.1.312',
       enabled: ON,
     });
-    assert.deepEqual(cliVersionInfo('claude', pinned, ON), { version: '2.1.312', latest: '2.1.312', updateAvailable: false, unsupportedVersion: false });
+    assert.deepEqual(cliVersionInfo('claude', pinned, ON), { version: '2.1.312', latest: '2.1.312', updateAvailable: false, unsupportedVersion: false, otherCopy: null });
     assert.equal(cliVersionInfo('claude', onPath, ON).version, null);
   } finally {
     process.env.PATH = before;
@@ -142,16 +146,58 @@ test('off, the vendors are not asked and no update is shown; the installed versi
   let asked = 0;
   await refreshCliVersions(undefined, {
     locate: () => '/home/ann/.local/bin/codex',
+    copies: () => [],
     readVersion: async () => '0.159.0',
     latest: async () => { asked += 1; return '0.165.0'; },
     enabled: OFF,
   });
   assert.equal(asked, 0);
-  assert.deepEqual(cliVersionInfo('codex', '/home/ann/.local/bin/codex', OFF), { version: '0.159.0', latest: null, updateAvailable: false, unsupportedVersion: false });
+  assert.deepEqual(cliVersionInfo('codex', '/home/ann/.local/bin/codex', OFF), { version: '0.159.0', latest: null, updateAvailable: false, unsupportedVersion: false, otherCopy: null });
 });
 
 test('the interval is one hour at the least', () => {
   assert.equal(updateCheckIntervalMs(0), 3_600_000);
   assert.equal(updateCheckIntervalMs(12), 43_200_000);
   assert.equal(updateCheckIntervalMs(Number.NaN), 43_200_000);
+});
+
+test('a newer copy the daemon does not run is kept beside the one it runs, for the card to name (#263)', async () => {
+  resetCliVersionsForTests();
+  const npm = 'C:\Users\ann\AppData\Roaming\npm\node_modules\@openai\codex\vendor\codex.exe';
+  const standalone = 'C:\Users\ann\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe';
+  const versions: Record<string, string> = { [npm]: '0.166.0', [standalone]: '0.172.0' };
+  await refreshCliVersions(['codex'], {
+    locate: () => npm,
+    readVersion: async (path) => versions[path] ?? null,
+    copies: (name, resolved) => (name === 'codex' && resolved === npm ? [standalone] : []),
+    latest: async () => '0.172.0',
+    enabled: ON,
+  });
+  assert.deepEqual(cliVersionInfo('codex', npm, ON), {
+    version: '0.166.0', latest: '0.172.0', updateAvailable: true, unsupportedVersion: false,
+    otherCopy: { path: standalone, version: '0.172.0' },
+  });
+  // Once the copy missions run is updated, the other one is no longer newer: nothing to say.
+  versions[npm] = '0.172.0';
+  await refreshCliVersions(['codex'], {
+    locate: () => npm, readVersion: async (path) => versions[path] ?? null, copies: () => [standalone], latest: async () => '0.172.0', enabled: ON,
+  });
+  assert.equal(cliVersionInfo('codex', npm, ON).otherCopy, null);
+  // The guard of the install route reads the version again: it keeps what the sweep found.
+  versions[npm] = '0.166.0';
+  await refreshCliVersions(['codex'], {
+    locate: () => npm, readVersion: async (path) => versions[path] ?? null, copies: () => [standalone], latest: async () => '0.172.0', enabled: ON,
+  });
+  await installedBeyondSupportedMajor('codex', npm, async () => '0.166.0');
+  assert.deepEqual(cliVersionInfo('codex', npm, ON).otherCopy, { path: standalone, version: '0.172.0' });
+});
+
+test('the newer copy: the newest readable one above the resolved version, none without that version', async () => {
+  const read = (table: Record<string, string | null>) => async (path: string) => table[path] ?? null;
+  assert.deepEqual(await newerCopy(['/a', '/b', '/c'], '1.0.0', read({ '/a': '1.2.0', '/b': '1.5.0', '/c': null })), { path: '/b', version: '1.5.0' });
+  assert.equal(await newerCopy(['/a'], '1.0.0', read({ '/a': '0.9.0' })), null);
+  assert.equal(await newerCopy(['/a'], '1.0.0', read({ '/a': '1.0.0' })), null);
+  let asked = false;
+  assert.equal(await newerCopy(['/a'], null, async () => { asked = true; return '9.0.0'; }), null);
+  assert.equal(asked, false, 'an unreadable resolved version asks nothing of the other copies');
 });
