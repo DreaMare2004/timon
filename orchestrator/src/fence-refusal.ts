@@ -53,7 +53,12 @@ export type FenceRefusal = {
   missionId: string;
   agent: string | null;
   backend: string;
-  /** The path lies in the Timon home: a defect of Timon, which no exception opens. */
+  /**
+   * The path lies in the Timon home, which no exception opens. At `launch` it
+   * is a defect of Timon (Timon itself handed the path to the CLI); at `run` it
+   * is the fence doing its job: the home's configuration, secrets and tokens
+   * are kept from missions on purpose.
+   */
   timonHome: boolean;
   /** Whether an exception may open it: never in the Timon home nor a credential folder. */
   grantable: boolean;
@@ -94,13 +99,42 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 /** Environment variables that name a folder the CLI keeps its state in, hence writes. */
 const WRITTEN_ENV = /(?:^|_)HOME$|^TMPDIR$/;
 
+/** The tool name a permission rule opens with, right before its parenthesis. */
+const RULE_TOOL = /[A-Za-z_][\w-]*$/;
+/** What may stand before a rule's tool name: the start of the text, a list separator, a JSON quote. */
+const RULE_BOUNDARY = /[\s,;=:"'[{]/;
+/** Characters a rule's parenthesised pattern never holds: a quote or a parenthesis means code, not a rule. */
+const NOT_IN_RULE = /[()"'`]/;
+/** The rest of a rule after the path: its closing parenthesis, before any quote or parenthesis. */
+const RULE_TAIL = /^[^()"'`]*\)/;
+
+/**
+ * Whether `text[start, end)` lies inside a permission rule `Tool(…)`
+ * (`Read(/x)`, `Edit(//x)`, `Bash(cat /x:*)`), alone or in a list, in an
+ * argument or a JSON configuration. Such a path is a pattern the CLI matches
+ * its tool calls against, an allowance or a ban, never a file it opens: an
+ * agent that bans `Read(~/.timon/secrets.env)` asks for nothing to be read.
+ */
+function insidePermissionRule(text: string, start: number, end: number): boolean {
+  const open = text.lastIndexOf('(', start - 1);
+  if (open <= 0 || NOT_IN_RULE.test(text.slice(open + 1, start))) return false;
+  const before = text.slice(Math.max(0, open - 256), open);
+  const tool = RULE_TOOL.exec(before);
+  if (!tool) return false;
+  const at = open - tool[0].length;
+  if (at > 0 && !RULE_BOUNDARY.test(text.charAt(at - 1))) return false;
+  return RULE_TAIL.test(text.slice(end));
+}
+
 /**
  * Every path under the Timon home a launch hands its CLI: in its arguments
  * (whole or inside a value, a JSON configuration included), its environment,
  * its program and its working directory. A state folder named by the
  * environment (`CODEX_HOME`, `TMPDIR`) and a writable working directory are
  * written to; anything else is read. The Timon home itself is never a need:
- * it stays refused, only folders inside it are reopened.
+ * it stays refused, only folders inside it are reopened. Neither is a path
+ * written inside a permission rule (`insidePermissionRule`): a refusal of the
+ * fence on a file an agent forbids itself would cancel every launch of it.
  */
 export function launchFenceNeeds(launch: {
   cmd?: string | null;
@@ -120,7 +154,10 @@ export function launchFenceNeeds(launch: {
     else if (access === 'write' && same.access === 'read') Object.assign(same, { access, why });
   };
   const scan = (text: string, access: FenceAccessKind, why: string): void => {
-    for (const match of text.matchAll(pattern)) add(match[0], access, why);
+    for (const match of text.matchAll(pattern)) {
+      if (insidePermissionRule(text, match.index, match.index + match[0].length)) continue;
+      add(match[0], access, why);
+    }
   };
   if (launch.cmd) scan(launch.cmd, 'read', 'the program of the CLI');
   launch.args.forEach((arg, i) => scan(arg, 'read', `argument ${i + 1} of the CLI`));
@@ -331,9 +368,15 @@ export function fenceRefusalMessage(refusal: FenceRefusal): string {
   const when = refusal.stage === 'launch' ? 'Mission not started: the' : 'The';
   const head = `${when} mission fence (${fenceMechanismName(refusal.mechanism)}) does not let this mission ${verb} ${refusal.display}, which its ${refusal.backend} CLI needs`;
   const dropped = refusal.dropped ? ` (${refusal.dropped} when the fence was computed)` : '';
-  if (refusal.timonHome) {
+  // Only a path Timon itself hands the CLI at launch is its defect. One a turn met while running
+  // (`timon doctor` reading the configuration) is the protection working: turning it off is no fix.
+  if (refusal.timonHome && refusal.stage === 'launch') {
     return `${head}${dropped}. This is a defect of Timon, not of your setup: please report it. `
       + 'Workaround: Settings › System › Security, set Mission isolation to Off, then start the mission again.';
+  }
+  if (refusal.timonHome) {
+    return `${head}${dropped}. This is intended: the fence always keeps Timon's own files (its configuration, `
+      + 'secrets and tokens) from missions; nothing needs to change.';
   }
   if (!refusal.grantable) {
     return `${head}${dropped}. The fence always keeps this folder from missions (credentials, or a path `
