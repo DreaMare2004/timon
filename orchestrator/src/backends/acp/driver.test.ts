@@ -168,6 +168,19 @@ test('a permission ask reaches the host as a neutral request; Allow selects allo
   assert.equal(said(events), 'selected:allow');
 });
 
+test('an ask that names only the call id takes its tool, kind and input from the call the turn announced', async () => {
+  const { driver, events, asks } = launch({ decide: async () => ({ allow: true }) });
+  await driver.start();
+  events.length = 0;
+  await driver.prompt('permbare');
+  assert.deepEqual(asks, [
+    { toolCallId: 't9', tool: 'mcp_timon.agent_list', title: 'mcp_timon.agent_list', input: { limit: 5 } },
+    // What the request says wins (title, kind); the empty input it sends falls back to the announced one.
+    { toolCallId: 't10', tool: 'run ls', title: 'run ls', input: { command: 'ls' } },
+  ]);
+  assert.equal(said(events), 'allow|allow');
+});
+
 test('the same ask refused: Deny selects the reject_once option', async () => {
   const { driver, events } = launch({ decide: async () => ({ allow: false }) });
   await driver.start();

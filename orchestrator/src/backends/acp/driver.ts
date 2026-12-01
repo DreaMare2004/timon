@@ -29,7 +29,7 @@ import {
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
-import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
+import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, isEmptyInput, toolName } from './events.js';
 import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
@@ -726,14 +726,19 @@ export class AcpSessionDriver implements SessionDriver {
     }
   }
 
+  /** What the request names wins; what it leaves out comes from the call the turn already announced. */
   private toRequest(req: AcpPermissionRequest): PermissionRequest {
     const call = req.toolCall;
-    const title = str(call.title);
+    const toolCallId = str(call.toolCallId);
+    const known = this.mapper.knownCall(toolCallId);
+    const title = str(call.title) ?? known?.title ?? null;
+    const kind = str(call.kind) ?? known?.kind ?? null;
+    const rawInput = isEmptyInput(call.rawInput) && known && !isEmptyInput(known.rawInput) ? known.rawInput : call.rawInput;
     return {
-      toolCallId: str(call.toolCallId),
-      tool: toolName({ kind: str(call.kind), title, rawInput: call.rawInput }),
+      toolCallId,
+      tool: toolName({ kind, title, rawInput }),
       title,
-      input: call.rawInput ?? {},
+      input: rawInput ?? {},
     };
   }
 

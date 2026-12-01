@@ -52,7 +52,7 @@ function blockText(content: unknown): string {
   return c && c.type === 'text' ? (str(c.text) ?? '') : '';
 }
 
-function isEmptyInput(v: unknown): boolean {
+export function isEmptyInput(v: unknown): boolean {
   if (v === undefined || v === null) return true;
   const r = asRecord(v);
   return r !== null && Object.keys(r).length === 0;
@@ -226,6 +226,15 @@ export class AcpEventMapper {
     } catch {
       return [];
     }
+  }
+
+  /**
+   * What the turn already announced of the call `id` (`tool_call` and its updates): an agent may ask permission
+   * for it naming nothing but its id (Mistral Vibe does), and the card must still say which tool and with what.
+   */
+  knownCall(id: string | null): { title: string | null; kind: string | null; rawInput: unknown } | null {
+    const t = id ? this.tools.get(id) : undefined;
+    return t ? { title: t.title, kind: t.kind, rawInput: t.rawInput } : null;
   }
 
   /** End of turn: flushes what is buffered and emits the ONE `result`. A second
