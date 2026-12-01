@@ -236,6 +236,7 @@ test('the Antigravity profile names its binary, invents no model and passes no v
   assert.ok(profile, 'the plugin registers the profile');
   assert.equal(profile.dialect, 'antigravity');
   assert.equal(profile.requiredBinary, 'agy');
+  assert.equal(profile.vendor, 'Antigravity (Google)', 'named after the product, not only its maker');
   assert.equal(profile.defaultModel, null);
   assert.deepEqual(profile.models, []);
   assert.equal(Object.keys(profile.envFrom ?? {}).length, 0, 'no key of the host environment reaches agy through the profile');

@@ -109,7 +109,10 @@ export const ANTIGRAVITY_PROFILE = {
   id: 'antigravity',
   dialect: 'antigravity',
   label: 'Antigravity (Google)',
-  vendor: 'Google',
+  // The provider list and the model pickers name a provider by its vendor. Plain `Google` read like a
+  // provider for every Google model, and could not be told from the ACP registry's own Antigravity agent:
+  // the product's name, with its maker, says which one this is.
+  vendor: 'Antigravity (Google)',
   brand: 'gemini',
   requiredBinary: manifestBackend('antigravity').binary?.names[0],
   // On by default, like the other agents. Section 6 of Google's Antigravity terms permits running the
