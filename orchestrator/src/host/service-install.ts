@@ -35,7 +35,7 @@
  * That is also why S4U costs nothing more: registering it needs the same
  * elevation, and no stored password.
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 as winPath } from 'node:path';
 import { browserHostUnit, runtimeDir } from './packaged-service.js';
@@ -134,6 +134,13 @@ export type ServiceOpts = {
   sessionMode?: ServiceSessionMode | null;
   /** macOS: where LaunchDaemons live. Tests point it at a temporary directory. */
   launchDaemonsDir?: string;
+  /**
+   * Windows: where this run stages the task definitions `schtasks /XML` reads.
+   * Absent: a directory of its own under the temporary folder, removed once
+   * the elevated batch is over (`openTaskStaging`). Given: used as it is and
+   * left in place, so a test can read what was registered.
+   */
+  stagingDir?: string;
   /** macOS: how the administrator prompt is shown. Default: `sudo` in a
    *  terminal, the system dialog (`osascript`) otherwise. */
   elevation?: 'osascript' | 'sudo';
@@ -194,8 +201,24 @@ export type ServiceResult = {
   lingering?: boolean;
   /** Linux `status` only: the built-in browser's unit next to the daemon, when one is installed. */
   browserHost?: { unit: string; state: string };
+  /**
+   * Windows `install` only: which side refused (`WindowsInstallFailure`), so
+   * the setup screen can say what to do in the user's language.
+   */
+  failure?: WindowsInstallFailure;
+  /** With `failure`: what the filesystem or `schtasks` said, as it said it. */
+  failureDetail?: string;
   reason?: string;
 };
+
+/**
+ * Why a Windows install failed before the task existed (issue #108).
+ * `task-file`: the task definition could not be written to the temporary
+ * folder, or was gone or changed when it was read back (security software
+ * quarantining it is the usual cause). `task-scheduler`: the definition was
+ * intact and Task Scheduler refused to register it (rights or policy).
+ */
+export type WindowsInstallFailure = 'task-file' | 'task-scheduler';
 
 /** Where the systemd user unit is written. */
 export function unitPath(homeDir: string, name = LINUX_UNIT): string {
@@ -311,16 +334,57 @@ ${Object.entries(environment).map(([key, value]) => `    <key>${escapeXml(key)}<
 `;
 }
 
-/** Where the task definition is staged before `schtasks /XML` reads it.
- *  Never under `TIMON_HOME`: that directory belongs to the user's data. */
-export function taskXmlPath(dir: string = tmpdir()): string {
-  return join(dir, `${WINDOWS_TASK}.xml`);
+/** Where the task definition is staged before `schtasks /XML` reads it, in
+ *  the run's staging directory (`openTaskStaging`). */
+export function taskXmlPath(dir: string): string {
+  return join(dir, 'task.xml');
 }
 
 /** Where the session task is staged next to an off-session one, for the
  *  fallback of `logonCheckStep` and `verifyTaskStartedStep`. */
-export function sessionTaskXmlPath(dir: string = tmpdir()): string {
-  return join(dir, `${WINDOWS_TASK}-session.xml`);
+export function sessionTaskXmlPath(dir: string): string {
+  return join(dir, 'session-task.xml');
+}
+
+/** Prefix of a run's staging directory under the temporary folder. */
+export const TASK_STAGING_PREFIX = 'timon-task-';
+
+export type TaskStaging = { dir: string; dispose: () => void };
+
+/**
+ * A directory of its own for one install or restore (issue #108). The task
+ * definition used to be one fixed file, `%TEMP%\TimonOrchestrator.xml`, that
+ * every run rewrote: security software that had flagged it once could keep
+ * blocking that very path, and a file left by an earlier run, or held open by
+ * a scanner, made the next write fail with EPERM. A fresh directory per run
+ * gives each write a path nothing holds yet, and removing it leaves nothing
+ * for a scanner to pick up later. A file rather than the definition inline:
+ * `schtasks /Create` only takes XML from a file, and the elevated batch has
+ * no other channel to hand it over. Never under `TIMON_HOME`: that directory
+ * belongs to the user's data.
+ */
+export function openTaskStaging(opts: Pick<ServiceOpts, 'stagingDir' | 'dryRun'>): TaskStaging {
+  if (opts.stagingDir) return { dir: opts.stagingDir, dispose: () => undefined };
+  if (opts.dryRun) return { dir: join(tmpdir(), `${TASK_STAGING_PREFIX}XXXXXX`), dispose: () => undefined };
+  const dir = mkdtempSync(join(tmpdir(), TASK_STAGING_PREFIX));
+  // Only the files this run wrote are in it: no link a recursive removal could follow.
+  return { dir, dispose: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+/**
+ * `null` when `file` holds exactly the definition just staged, otherwise what
+ * is wrong with it. Read back before the elevation and again after a refused
+ * `/Create`: a file removed or emptied in between is security software at
+ * work, not Task Scheduler.
+ */
+export function stagedTaskProblem(file: string, content: string): string | null {
+  let found: string;
+  try {
+    found = readFileSync(file, 'utf16le');
+  } catch (error) {
+    return (error as Error).message;
+  }
+  return found === `\ufeff${content}` ? null : `${file} was changed after it was written`;
 }
 
 /** Marks an exit code in the elevated transcript; `runElevated` reads them back. */
@@ -404,10 +468,10 @@ function runElevated(
   opts: ServiceOpts,
   lines: string[],
   steps: readonly ElevatedStep[],
-): { codes: Map<string, number>; output: string; cancelled: boolean } {
+): { codes: Map<string, number>; output: string; cancelled: boolean; finished: boolean } {
   if (opts.dryRun) {
     lines.push(`(dry-run) would elevate: ${steps.map((s) => `${s.program ?? 'schtasks'} ${s.args.join(' ')}`).join(', then ')}`);
-    return { codes: new Map(steps.map((s) => [s.label, 0])), output: '', cancelled: false };
+    return { codes: new Map(steps.map((s) => [s.label, 0])), output: '', cancelled: false, finished: true };
   }
   const log = elevatedLogPath();
   const script = elevatedScriptPath();
@@ -424,7 +488,23 @@ function runElevated(
     // No transcript at all: the elevated side never ran. The exit code carried
     // by `cancelled` is what says why.
   }
-  return { codes: parseElevatedTranscript(output), output, cancelled: res.code === UAC_CANCELLED };
+  const codes = parseElevatedTranscript(output);
+  const cancelled = res.code === UAC_CANCELLED;
+  return { codes, output, cancelled, finished: cancelled || elevatedBatchFinished(steps, codes) };
+}
+
+/**
+ * Did the batch get to its end, or stop at a guarded failure? Not when the
+ * outer call timed out while it ran: it may still read the files it was
+ * given, which must then stay where they are.
+ */
+export function elevatedBatchFinished(steps: readonly ElevatedStep[], codes: ReadonlyMap<string, number>): boolean {
+  for (const step of steps) {
+    const code = codes.get(step.label);
+    if (code === undefined) return false;
+    if (step.stopOnFailure && code !== 0) return true;
+  }
+  return true;
 }
 
 function escapeXmlText(s: string): string {
@@ -491,6 +571,11 @@ export function windowsServiceFiles(timonHome: string, joinPath: (...parts: stri
      *  account (`verifyTaskStartedStep`); removed by an install whose task runs
      *  and by an uninstall. */
     refused: joinPath(run, 'service-refused'),
+    /** The last install that failed before the task existed, and why
+     *  (`recordInstallFailure`), for `timon service status` and the
+     *  diagnostic report. Removed by an install that succeeds and by an
+     *  uninstall. */
+    installFailure: joinPath(run, 'service-install-failure.json'),
     log: joinPath(timonHome, 'tmp', 'daemon.log'),
   };
 }
@@ -1182,18 +1267,127 @@ function installWindows(opts: ServiceOpts, lines: string[]): ServiceResult {
     lines.push(`could not seal the session witness ${files.sessionWitness}: ${sealed.stderr.trim() || `exit ${sealed.code}`}`);
     return { ok: false, code: 1, lines, written: false };
   }
-  const file = taskXmlPath();
+  let staging: TaskStaging;
+  try {
+    staging = openTaskStaging(opts);
+  } catch (error) {
+    return windowsInstallFailed(opts, lines, 'task-file', (error as Error).message);
+  }
+  const batch = { finished: true };
+  try {
+    return registerWindowsTask(opts, lines, files, staging.dir, batch);
+  } finally {
+    // A batch cut by the outer timeout may still read its definitions: they
+    // stay, in a directory no later run reuses.
+    if (batch.finished) {
+      try { staging.dispose(); } catch { /* a scanner holding it: the temporary folder's own cleanup takes it */ }
+    }
+  }
+}
+
+/** The text a user reads when the task definition file was blocked (`WindowsInstallFailure`). */
+export function windowsTaskFileReason(detail: string): string {
+  return `Timon could not write or read back the definition of the ${WINDOWS_TASK} scheduled task in the temporary folder (${detail}). `
+    + 'Security software that quarantines or locks files usually causes this: check its quarantine and blocked-items lists '
+    + `for a file in a "${TASK_STAGING_PREFIX}" folder, allow Timon, then install the service again. Nothing was registered.`;
+}
+
+/** The text a user reads when Task Scheduler refused an intact definition (`WindowsInstallFailure`). */
+export function windowsTaskSchedulerReason(detail: string): string {
+  return `Windows Task Scheduler refused to register the ${WINDOWS_TASK} scheduled task (${detail}). `
+    + 'The task definition file was intact, so this is a rights or policy refusal: approve the administrator prompt with an account '
+    + 'allowed to create scheduled tasks, or ask whoever manages this computer whether a policy blocks Task Scheduler, then install the service again. '
+    + 'If security software is installed, also check whether it blocked schtasks.exe.';
+}
+
+/** What the elevated transcript says, without its step markers, on one bounded line. */
+function elevatedOutputDetail(output: string, code: number | undefined): string {
+  const said = output.split(/\r?\n/).map((line) => line.trim())
+    .filter((line) => line && !line.startsWith(ELEVATED_STEP)).join(' ').slice(0, 300);
+  return said || `exit ${code ?? 'unknown'}`;
+}
+
+export type InstallFailureRecord = { at: string; failure: WindowsInstallFailure; detail: string };
+
+/** The last recorded install failure (`recordInstallFailure`), `null` when none or unreadable. */
+export function readInstallFailure(timonHome: string): InstallFailureRecord | null {
+  const text = readIfPresent(windowsServiceFiles(timonHome, join).installFailure);
+  if (text === null) return null;
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== 'object' || value === null) return null;
+    const { at, failure, detail } = value as Record<string, unknown>;
+    if (typeof at !== 'string' || typeof detail !== 'string') return null;
+    if (failure !== 'task-file' && failure !== 'task-scheduler') return null;
+    return { at, failure, detail };
+  } catch {
+    return null;
+  }
+}
+
+/** One line for `timon service status` and the diagnostic report (issue #108). */
+export function installFailureLine(record: InstallFailureRecord): string {
+  const what = record.failure === 'task-file'
+    ? 'the task definition file could not be written or read (security software?)'
+    : 'Task Scheduler refused the registration (rights or policy)';
+  return `last install: failed ${record.at} - ${what}: ${record.detail}`;
+}
+
+/**
+ * Records why, then says it last: the setup screen and onboarding read the
+ * last line as the refusal. Recording is best effort: a home that cannot be
+ * written must not hide the reason itself.
+ */
+function windowsInstallFailed(opts: ServiceOpts, lines: string[], failure: WindowsInstallFailure, detail: string): ServiceResult {
+  if (!opts.dryRun) {
+    const record: InstallFailureRecord = { at: new Date().toISOString(), failure, detail };
+    try {
+      const file = windowsServiceFiles(opts.timonHome, join).installFailure;
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${JSON.stringify(record)}\n`, 'utf8');
+    } catch { /* the reason below still reaches the user */ }
+  }
+  const reason = failure === 'task-file' ? windowsTaskFileReason(detail) : windowsTaskSchedulerReason(detail);
+  lines.push(reason);
+  return { ok: false, code: 1, lines, written: false, failure, failureDetail: detail, reason };
+}
+
+/**
+ * Stages a definition and reads it back. UTF-16 with a BOM: `schtasks /XML`
+ * rejects a UTF-8 file with a parse error that names neither the encoding nor
+ * the file. `null` when it is in place, otherwise what went wrong.
+ */
+function stageTaskXml(file: string, content: string, dryRun: boolean, lines: string[]): string | null {
+  try {
+    writeTaskXml(file, content, dryRun, lines);
+  } catch (error) {
+    return (error as Error).message;
+  }
+  return dryRun ? null : stagedTaskProblem(file, content);
+}
+
+function registerWindowsTask(
+  opts: ServiceOpts,
+  lines: string[],
+  files: ReturnType<typeof windowsServiceFiles>,
+  dir: string,
+  batch: { finished: boolean },
+): ServiceResult {
+  const file = taskXmlPath(dir);
   const offSession = windowsKeepsRunning(opts, lines);
   const userId = windowsTaskUserId(opts);
-  // UTF-16 with a BOM: `schtasks /XML` rejects a UTF-8 file with a parse error
-  // that names neither the encoding nor the file.
-  writeTaskXml(file, renderTaskXml({ ...opts, userId, offSession }), opts.dryRun ?? false, lines);
+  const definition = renderTaskXml({ ...opts, userId, offSession });
+  const staged = stageTaskXml(file, definition, opts.dryRun ?? false, lines);
+  if (staged) return windowsInstallFailed(opts, lines, 'task-file', staged);
   // Staged before the elevation so the batch can fall back to it without a
   // second prompt: stored for the session, or never started, the off-session
   // task is replaced by this one (`logonCheckStep`, `verifyTaskStartedStep`).
-  const sessionFile = offSession ? sessionTaskXmlPath() : null;
-  if (sessionFile) writeTaskXml(sessionFile, renderTaskXml({ ...opts, userId, offSession: false }), opts.dryRun ?? false, lines);
-  const { codes, output, cancelled } = runElevated(opts, lines, [
+  const sessionFile = offSession ? sessionTaskXmlPath(dir) : null;
+  if (sessionFile) {
+    const session = stageTaskXml(sessionFile, renderTaskXml({ ...opts, userId, offSession: false }), opts.dryRun ?? false, lines);
+    if (session) return windowsInstallFailed(opts, lines, 'task-file', session);
+  }
+  const { codes, output, cancelled, finished } = runElevated(opts, lines, [
     { label: 'create', args: ['/Create', '/TN', WINDOWS_TASK, '/XML', file, '/F'], stopOnFailure: true },
     ...(sessionFile ? [logonCheckStep(sessionFile)] : []),
     // A reinstall replaces a daemon this launcher already holds: `/Run` alone
@@ -1206,6 +1400,7 @@ function installWindows(opts: ServiceOpts, lines: string[]): ServiceResult {
     { label: 'run', args: ['/Run', '/TN', WINDOWS_TASK], stopOnFailure: true },
     verifyTaskStartedStep(sessionFile ?? undefined),
   ]);
+  batch.finished = finished;
   if (cancelled) {
     lines.push(`elevation refused: Windows will not register a ${offSession ? 'boot' : 'logon'} task for a caller that is not elevated`);
     return { ok: false, code: 1, lines, written: false };
@@ -1213,8 +1408,16 @@ function installWindows(opts: ServiceOpts, lines: string[]): ServiceResult {
   const created = codes.get('create');
   if (created !== 0) {
     lines.push(`schtasks refused: ${output.trim() || `exit ${created ?? 'unknown'}`}`);
-    return { ok: false, code: 1, lines, written: false };
+    // Read back again: removed or emptied since the elevation was asked, the
+    // file is what failed, whatever schtasks made of its absence.
+    const problem = opts.dryRun ? null : stagedTaskProblem(file, definition);
+    const detail = elevatedOutputDetail(output, created);
+    return problem
+      ? windowsInstallFailed(opts, lines, 'task-file', `${problem}; schtasks: ${detail}`)
+      : windowsInstallFailed(opts, lines, 'task-scheduler', detail);
   }
+  // The task now exists: what stopped an earlier install is history.
+  if (!opts.dryRun) rmSync(files.installFailure, { force: true });
   const logon = codes.get('logon');
   if (logon === TASK_LOGON_FALLBACK_FAILED) {
     // A task stored for the session would have opened its console on the
@@ -1306,7 +1509,7 @@ function uninstallWindows(opts: ServiceOpts, lines: string[]): ServiceResult | n
   // task back after a reinstall of the very version that was declined. So does
   // `refused`: kept, doctor would report no supervisor and the setup would
   // offer only the portable mode, after the very command the notice names.
-  for (const file of [files.launcher, files.batchLauncher, files.legacyLauncher, files.sessionWitness, files.revision, files.repairDeclined, files.rewriteDeclined, files.refused]) {
+  for (const file of [files.launcher, files.batchLauncher, files.legacyLauncher, files.sessionWitness, files.revision, files.repairDeclined, files.rewriteDeclined, files.refused, files.installFailure]) {
     if (!opts.dryRun) rmSync(file, { force: true });
   }
   lines.push(`${opts.dryRun ? '(dry-run) would remove' : 'removed'} the task launcher and its session witness`);
@@ -1389,7 +1592,7 @@ function readWindowsDefinition(opts: ServiceOpts): string | null {
  * it was. `sessionFile`: the session task to fall back to when the previous
  * task asks for S4U and Windows stores it for the session only.
  */
-function windowsRestoreDefinition(opts: ServiceOpts, previous: string, lines: string[]): { definition: string; sessionFile: string | null } {
+function windowsRestoreDefinition(opts: ServiceOpts, previous: string, lines: string[], dir: string): { definition: string; sessionFile: string | null } {
   const shape = windowsTaskShape(previous);
   if (!shape || shape.logon === 'unknown') {
     lines.push(`could not read the logon of the previous ${WINDOWS_TASK} task: it is put back as it was`);
@@ -1409,21 +1612,35 @@ function windowsRestoreDefinition(opts: ServiceOpts, previous: string, lines: st
     return { definition: session, sessionFile: null };
   }
   if (shape.logon === 'InteractiveToken') return { definition: previous, sessionFile: null };
-  const sessionFile = sessionTaskXmlPath();
+  const sessionFile = sessionTaskXmlPath(dir);
   writeTaskXml(sessionFile, session, opts.dryRun ?? false, lines);
   return { definition: previous, sessionFile };
 }
 
 function restoreWindowsDefinition(opts: ServiceOpts, previous: string, lines: string[]): ServiceResult {
-  const file = taskXmlPath();
-  const { definition, sessionFile } = windowsRestoreDefinition(opts, previous, lines);
+  // Its own staging directory, as an install (`openTaskStaging`).
+  const staging = openTaskStaging(opts);
+  const batch = { finished: true };
+  try {
+    return restoreStagedDefinition(opts, previous, lines, staging.dir, batch);
+  } finally {
+    if (batch.finished) {
+      try { staging.dispose(); } catch { /* a scanner holding it: the temporary folder's own cleanup takes it */ }
+    }
+  }
+}
+
+function restoreStagedDefinition(opts: ServiceOpts, previous: string, lines: string[], dir: string, batch: { finished: boolean }): ServiceResult {
+  const file = taskXmlPath(dir);
+  const { definition, sessionFile } = windowsRestoreDefinition(opts, previous, lines, dir);
   writeTaskXml(file, definition, opts.dryRun ?? false, lines);
-  const { codes, output, cancelled } = runElevated(opts, lines, [
+  const { codes, output, cancelled, finished } = runElevated(opts, lines, [
     { label: 'create', args: ['/Create', '/TN', WINDOWS_TASK, '/XML', file, '/F'], stopOnFailure: true },
     ...(sessionFile ? [logonCheckStep(sessionFile)] : []),
     stopLauncherStep(opts.timonHome),
     { label: 'run', args: ['/Run', '/TN', WINDOWS_TASK] },
   ]);
+  batch.finished = finished;
   if (cancelled) return { ok: false, code: 1, lines, reason: 'elevation refused' };
   if (codes.get('create') !== 0) return { ok: false, code: 1, lines, reason: output.trim() || 'schtasks refused the previous task' };
   const logon = codes.get('logon');
@@ -2717,6 +2934,11 @@ export function statusService(opts: ServiceOpts): ServiceResult {
   if (existsSync(serviceStoppedMarker(opts.timonHome))) {
     res.lines.push('stopped   : by the user (timon service stop); it starts again when the app opens, or with timon service start');
   }
+  // Issue #108: which side refused the last install, blocked file or Task
+  // Scheduler, is what tells the two fixes apart. The diagnostic report
+  // prints these lines too.
+  const failed = opts.platform === 'win32' ? readInstallFailure(opts.timonHome) : null;
+  if (failed) res.lines.push(installFailureLine(failed));
   return res;
 }
 

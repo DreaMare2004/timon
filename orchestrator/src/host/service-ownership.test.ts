@@ -36,6 +36,9 @@ const OK: ExecResult = { code: 0, stdout: '', stderr: '' };
 /** The commands that only read: anything else recorded by a refusal is a bug. */
 const READ_ONLY = (call: string[]): boolean => call[0] === 'systemctl' ? call[2] === 'show' : call[0] === 'schtasks' ? call[1] === '/Query' : call[0] === 'powershell' && call.join(' ').includes('Export-ScheduledTask');
 
+/** Where every install of this file stages its task definitions, left in place to be read (`ServiceOpts.stagingDir`). */
+const STAGING = mkdtempSync(join(tmpdir(), 'timon-task-staging-test-'));
+
 function host(platform: Platform): Host {
   const homeDir = mkdtempSync(join(tmpdir(), 'timon-ownership-'));
   const installDir = join(homeDir, 'clone', 'orchestrator');
@@ -58,6 +61,7 @@ function host(platform: Platform): Host {
     port: 3010,
     nodePath: '/usr/bin/node',
     launchDaemonsDir: join(homeDir, 'LaunchDaemons'),
+    stagingDir: STAGING,
     elevation: 'osascript',
     pause: () => {},
     offSession: false,
@@ -584,7 +588,7 @@ test('win32: a task of this installation older than the SID is rewritten with it
 
   const upgraded = await upgradeDesktopService(upgradeDeps(o, true));
   assert.equal(upgraded.ok, true, upgraded.reason ?? '');
-  const xml = readFileSync(taskXmlPath(), 'utf16le');
+  const xml = readFileSync(taskXmlPath(STAGING), 'utf16le');
   assert.ok(xml.includes(`<UserId>${sid}</UserId>`), xml);
   assert.ok(!xml.includes('<UserId>tester</UserId>'), xml);
   assert.match(xml, /<LogonType>S4U<\/LogonType>/);
@@ -599,7 +603,7 @@ test('win32: the same rewrite through `timon service install` needs no --force e
   assert.equal(guard.replacing, null, 'nothing of another installation to take down');
   const installed = installService(o);
   assert.equal(installed.ok, true, installed.lines.join('\n'));
-  assert.ok(readFileSync(taskXmlPath(), 'utf16le').includes(`<UserId>${sid}</UserId>`));
+  assert.ok(readFileSync(taskXmlPath(STAGING), 'utf16le').includes(`<UserId>${sid}</UserId>`));
   assert.equal(readFileSync(revision, 'utf8').trim(), WINDOWS_SERVICE_REVISION);
   assert.ok(!readFileSync(elevatedScriptPath(), 'utf8').includes('stop-replaced'), 'its own launcher only');
 });
@@ -611,12 +615,12 @@ test('win32: a rewrite that does not answer puts the task back and stays due', a
   assert.equal(failed.ok, false);
   assert.equal(failed.fallback, false, 'the previous service serves: no built-in daemon');
   assert.match(failed.reason!, /previous service was restored/);
-  assert.equal(readFileSync(taskXmlPath(), 'utf16le').replace(/^﻿/, ''), previous);
+  assert.equal(readFileSync(taskXmlPath(STAGING), 'utf16le').replace(/^﻿/, ''), previous);
   assert.notEqual(readFileSync(revision, 'utf8').trim(), WINDOWS_SERVICE_REVISION, 'the next launch tries again');
 
   const retried = await upgradeDesktopService(upgradeDeps(o, true));
   assert.equal(retried.ok, true, retried.reason ?? '');
-  assert.ok(readFileSync(taskXmlPath(), 'utf16le').includes(`<UserId>${sid}</UserId>`));
+  assert.ok(readFileSync(taskXmlPath(STAGING), 'utf16le').includes(`<UserId>${sid}</UserId>`));
   assert.equal(readFileSync(revision, 'utf8').trim(), WINDOWS_SERVICE_REVISION);
 });
 
