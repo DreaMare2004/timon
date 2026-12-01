@@ -191,7 +191,7 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
       dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.add_everywhere', target: `browsers:${status.browsers.length}`, ip: auditIp(req) });
       res.json(status);
     } catch (err) {
-      if (err instanceof EverywhereError) { res.status(409).json(apiError(err.code === 'no_store_id' ? 'no_extension_source' : 'no_browser', err.message)); return; }
+      if (err instanceof EverywhereError) { res.status(409).json(err.code === 'no_store_id' ? apiError('no_extension_source', err.message) : apiError('no_browser', err.message)); return; }
       throw err;
     }
   });

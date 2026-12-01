@@ -61,7 +61,7 @@ Panel views are 400 px wide; “browser” views are 1440×900 and show the side
 All in English, light and dark. Demo data only (fictional pages, agents and conversations); the pages are served under
 demo names (stride.example, lumen.example…), never 127.0.0.1.
 
-| # | Files | Size | Légende (FR) | Caption (EN) |
+| # | Files | Size | Caption (French) | Caption (EN) |
 |---|---|---|---|---|
 ${table.join("\n")}
 

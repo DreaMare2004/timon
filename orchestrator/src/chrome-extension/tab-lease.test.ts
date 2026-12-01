@@ -1,6 +1,6 @@
 /** Lent tabs: grant, revocation, refusal after the tab closes, expiry, deadlines, and who may answer. */
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { after, afterEach, test } from 'node:test';
 import {
   PRESENCE_TTL_MS, TAB_ACTIONS, TabLeaseError, announce, complete, dispatch, endLease, endTokenLeases, isTabAction,
   listLent, resetLeases, subscribe, tabOfRef, tabRef, type TabCommand,
@@ -12,6 +12,10 @@ const M = '11111111-1111-4111-8111-111111111111';
 const T = 'token-a';
 const tab = (tabId: number) => ({ tabId, url: `https://example.com/${tabId}`, title: `t${tabId}` });
 afterEach(() => resetLeases());
+// Command deadlines are unref'd timers (a pending command must not keep the daemon alive). A test that awaits one
+// would then see the event loop empty and be cancelled by the runner; a referenced timer keeps it open for the file.
+const keepAlive = setInterval(() => {}, 1000);
+after(() => clearInterval(keepAlive));
 
 /** Connects a fake stream and returns what it received. */
 function connect(tokenId = T, missionId = M): TabCommand[] {
