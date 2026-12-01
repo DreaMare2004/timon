@@ -17,6 +17,7 @@ sidebar_position: 10
 | Feature or model missing | Host capabilities, enabled plugins and backend catalogue | Inspect `timon doctor`, `timon module list` and `timon backends` |
 | Scheduled task did not run overnight | Whether the computer slept, and `timon service status` | Turn off automatic sleep; see [Running in the background](background.md) |
 | Timon takes a minute to open on a work PC, or shows "Checking the installation…" | Antivirus scanning every file Timon reads | Exclude the Timon folders from real-time scanning; see [Slow start behind an antivirus](#slow-start-behind-an-antivirus) |
+| Windows: installing the background service fails (EPERM on a task file, or "Access denied") | The `last install:` line of `timon service status` | See [Windows: the background service cannot be installed](#windows-the-background-service-cannot-be-installed) |
 | Windows installer ends with code -1073741819 | Whether it was started from a PowerShell window opened with **Run as administrator** | Run the command again in a normal PowerShell window, or open the installer from File Explorer; see [The installer ends with code -1073741819](#windows-the-installer-ends-with-code--1073741819) |
 | Windows installer says Timon cannot be closed | Whether you allowed the permission prompt when the installer opened | Choose **Quit and stop the background service** in the tray icon menu before installing; or, in an administrator PowerShell, run `schtasks /End /TN TimonOrchestrator; Stop-Process -Name Timon -Force`, then choose Retry |
 | Windows installer says Timon is still running in the background or that its check did not run, or Timon says the running daemon is not the installed version | Whether you allowed the permission prompt | Choose **Retry** and allow the prompt, or restart the computer and install again; see [Updating while the background service runs](#windows-updating-while-the-background-service-runs) |
@@ -479,6 +480,15 @@ The versions that follow start the task without any script, which these antiviru
 3. Run `timon service install` in Timon's terminal, or in PowerShell, and allow the permission prompt. It writes the task again and starts it. Opening Timon also offers to reinstall a missing task.
 
 To check the result, open **Task Scheduler**: `TimonOrchestrator` is listed and **Running**. `%USERPROFILE%\.timon\tmp\daemon.log` then ends with a `starting the daemon` line.
+
+## Windows: the background service cannot be installed
+
+To register its background service, Timon writes the definition of the `TimonOrchestrator` scheduled task to a file in a folder of its own under your temporary folder (`%TEMP%\timon-task-…`), then asks Task Scheduler to register it, with one Windows permission prompt. The folder is removed once the task is registered. Two different things can stop it, and the setup screen and `timon service install` say which one:
+
+- **The task file could not be written or read.** The error names the file, often with `EPERM: operation not permitted`. Security software that quarantines or locks files is the usual cause. Open its quarantine and its list of blocked items, look for a file in a `timon-task-` folder, allow Timon, then install the service again.
+- **Task Scheduler refused the registration.** The file was intact, and Windows answered with a refusal such as "Access denied". This is a question of rights or policy: allow the permission prompt with an account that may create scheduled tasks, or, on a PC managed by your organisation, ask the IT department whether a policy blocks Task Scheduler. If security software is installed, also check whether it blocked `schtasks.exe`.
+
+To see which one happened after the fact, run `timon service status` in Timon's terminal or in PowerShell. After a failed install, it prints a `last install:` line with the date, the side that refused and what Windows said, for example `last install: failed 2026-12-01T10:00:00.000Z - Task Scheduler refused the registration (rights or policy): ERROR: Access is denied.` The diagnostic report (**Copy diagnostic** in the tray icon menu) includes the same line. It goes away once an install registers the task.
 
 ## Windows: a console window opens every few minutes
 
