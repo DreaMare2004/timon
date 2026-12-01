@@ -19,7 +19,8 @@ nothing is written on GitHub.
 - `GET project?project=<slug>`, `PUT project { project, label?, enabled? }`:
   the project's label (`label: null` goes back to the plugin's setting) and
   whether it lists its issues at all (`enabled: false`: nothing is read on
-  GitHub for it, and nothing is imported).
+  GitHub for it, and nothing is imported). The GET reads local configuration.
+  It returns `{ "repo": null }` when the project has no configured forge.
 - `POST dismiss { project, issue, title?, hidden? }`: hides an issue from the
   list, with the title the list showed; `hidden: false` shows it again.
 - `GET hidden?project=<slug>`: the issues the project hid, newest first.
