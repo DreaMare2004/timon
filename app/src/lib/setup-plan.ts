@@ -15,6 +15,7 @@
  * a service is mandatory on the three OSes; the machine dictates the answer and
  * this module states it.
  */
+import { t } from '@/lib/i18n';
 
 /** The provider behind an AI CLI, as the daemon declares it (`doctor.ts`): nothing about it is known here by name. */
 export type SetupProvider = {
@@ -244,7 +245,15 @@ export type OnboardingAnswer = {
   sessionModeSupported?: boolean;
   /** `service-status`, Linux: lingering is already on for the account, so "only while logged in" turns it off. */
   lingering?: boolean | null;
+  /** `install-service`, Windows: which side refused (issue #108) and what it said. */
+  failure?: { kind: 'task-file' | 'task-scheduler'; detail: string };
 };
+
+/** The translated text of a Windows install refusal, by the side that refused. */
+const INSTALL_FAILURE_KEYS = {
+  'task-file': 'setupPage.serviceTaskFileBlocked',
+  'task-scheduler': 'setupPage.serviceTaskSchedulerRefused',
+} as const;
 
 /**
  * What to display after an action: the reason it failed AND the command to
@@ -254,6 +263,11 @@ export type OnboardingAnswer = {
 export function answerMessage(answer: OnboardingAnswer): { text: string; command: string | null } {
   if (answer.error) return { text: answer.error, command: answer.command ?? null };
   if (answer.ok) return { text: (answer.lines ?? []).join('\n'), command: null };
+  // The daemon's reason is English: a refusal it could name is said in the
+  // reader's language, with the tool's own words kept as the detail.
+  if (answer.failure) {
+    return { text: t(INSTALL_FAILURE_KEYS[answer.failure.kind], { detail: answer.failure.detail }), command: answer.command ?? null };
+  }
   return {
     text: answer.reason ?? (answer.lines ?? []).join('\n'),
     command: answer.command ?? null,

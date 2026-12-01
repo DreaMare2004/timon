@@ -38,6 +38,8 @@
     "serviceShowDetails": "Mostra i dettagli dell’installazione",
     "serviceHideDetails": "Nascondi i dettagli dell’installazione",
     "serviceRecheck": "Controlla di nuovo",
+    "serviceTaskFileBlocked": "Timon non è riuscito a scrivere o a rileggere il file che descrive la sua attività pianificata ({detail}). Di solito la causa è un software di sicurezza che mette i file in quarantena o li blocca: cerca nella sua quarantena e nell'elenco degli elementi bloccati un file in una cartella «timon-task-» della tua cartella temporanea, consenti Timon e installa di nuovo il servizio.",
+    "serviceTaskSchedulerRefused": "L'Utilità di pianificazione di Windows ha rifiutato di registrare l'attività pianificata di Timon ({detail}). Il file dell'attività era intatto, quindi è un rifiuto dovuto ai diritti o a un criterio: approva la richiesta di amministratore con un account autorizzato a creare attività pianificate, oppure chiedi a chi gestisce questo computer se un criterio blocca l'Utilità di pianificazione, poi installa di nuovo il servizio. Se è installato un software di sicurezza, controlla anche che non abbia bloccato schtasks.exe.",
     "resumeTitle": "Questa macchina ospita già un’istanza di Timon",
     "resumeFound": "Trovati qui: {agents, plural, one {# agente tuo} other {# agenti tuoi}}, {projects, plural, one {# progetto} other {# progetti}} e {missions, plural, one {# missione} other {# missioni}}. Il suo file di configurazione manca, ed è l’unico motivo per cui sei su questa schermata.",
     "resume": "Riprendi da dove avevo lasciato",
