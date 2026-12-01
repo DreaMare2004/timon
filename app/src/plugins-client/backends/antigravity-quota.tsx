@@ -3,8 +3,10 @@
 /**
  * The quota gauge switch, a section of the Antigravity provider's page only:
  * the client half of the plugin that brings Antigravity (`provider-acp`)
- * registers it (`plugins-client/provider-acp.tsx`), and the same plugin brings
- * opencode and Hermes, whose pages show nothing of it.
+ * registers it (`plugins-client/provider-acp.tsx`). The same plugin brings
+ * other agents, whose pages show nothing of it: the section paints on the page
+ * of the plugin's backend that reports an account quota (`accountUsage` in the
+ * catalogue), never on a name the core would have to spell.
  *
  * One row: the gauge reads Antigravity's quota through an internal interface
  * of `agy` that Google does not document, so it says it is experimental, and
@@ -18,16 +20,12 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { useProviderPage } from '@/components/provider-page/provider-page-context';
+import { hasAccountUsage, useBackendCatalog } from '@/lib/backends';
 import { t } from '@/lib/i18n';
 
 const PLUGIN = 'provider-acp';
 const SETTING = 'quotaGauge';
 const API = `/api/ui/plugins/${PLUGIN}/settings`;
-/**
- * The backend whose provider page shows the section. The plugin is split into one provider per agent
- * (`provider-acp.antigravity`): the page is recognised by the backend it carries, not by that id.
- */
-export const ANTIGRAVITY_BACKEND = 'antigravity';
 
 type DeclaredSetting = { key: string; value?: unknown; default?: unknown };
 
@@ -44,7 +42,8 @@ export function quotaGaugeOn(settings: readonly DeclaredSetting[] | undefined): 
 
 export function AntigravityQuotaPanel(): ReactElement | null {
   const page = useProviderPage();
-  const here = page?.provider.backends.some((backend) => backend.id === ANTIGRAVITY_BACKEND) === true;
+  const catalog = useBackendCatalog();
+  const here = page?.provider.backends.some((backend) => hasAccountUsage(catalog, backend.id)) === true;
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
 

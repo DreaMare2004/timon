@@ -28,7 +28,7 @@ test('the gauge reads the declared setting, on by default', async () => {
   assert.equal(quotaGaugeOn(undefined), null);
 });
 
-test('the Antigravity page shows the gauge switch, marked experimental, and Hermes\' page does not', async () => {
+test('the page of the backend that reports a quota shows the gauge switch, marked experimental; Hermes\' page does not', async () => {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -63,6 +63,10 @@ test('the Antigravity page shows the gauge switch, marked experimental, and Herm
       return Response.json({ id: 'provider-acp', settings: [{ key: 'quotaGauge', type: 'boolean', label: 'Quota gauge', default: true, value: true, configured: false }] });
     }
     if (url === '/api/ui/backends/manage') return Response.json({ backends: [], protocols: [] });
+    // The catalogue: only the Antigravity backend reports an account quota.
+    if (url === '/api/ui/backends/catalog') {
+      return Response.json({ backends: [{ id: 'antigravity', label: 'Antigravity', accountUsage: true }, { id: 'hermes', label: 'Hermes' }], defaultBackend: 'antigravity' });
+    }
     return new Response(null, { status: 404 });
   });
 
