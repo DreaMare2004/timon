@@ -11,7 +11,15 @@
     "label": "ACP agents (opencode, Hermes, Antigravity)",
     "description": "Runs missions on opencode, Hermes or Google Antigravity over the Agent Client Protocol, with the agent's own sign-in and providers.",
     "author": "Timon",
-    "permissions": ["backends:register"],
+    "permissions": ["backends:register", "settings"],
+    "settings": [
+      {
+        "key": "quotaGauge",
+        "type": "boolean",
+        "label": "Antigravity quota gauge (experimental: read through an internal interface of agy)",
+        "default": true
+      }
+    ],
     "provider": {
       "binaries": [
         {
