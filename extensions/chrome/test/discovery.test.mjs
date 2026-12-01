@@ -17,6 +17,7 @@ test('only an answer that names Timon counts', () => {
   assert.equal(isHello({ product: 'timon', pairing: true }), true);
   assert.equal(isHello({ product: 'other', pairing: true }), false);
   assert.equal(isHello({ product: 'timon' }), false);
+  assert.equal(isHello({ product: 'timon', pairing: false }), false, 'the web app relaying to its daemon');
   assert.equal(isHello(null), false);
 });
 
@@ -33,6 +34,16 @@ test('findTimon returns the first candidate that answers, ignoring closed ports 
   assert.equal(await findTimon(['http://127.0.0.1:3000'], { fetchImpl: refused }), null);
   const notOk = async () => ({ ok: false, json: async () => ({}) });
   assert.equal(await findTimon(['http://127.0.0.1:3000'], { fetchImpl: notOk }), null);
+});
+
+test('the web app answering through its relay is skipped for the daemon behind it', async () => {
+  const answers = {
+    'http://127.0.0.1:3100': { product: 'timon', pairing: false },
+    'http://127.0.0.1:4000': { product: 'timon', pairing: true },
+  };
+  const fetchImpl = async (url) => ({ ok: true, json: async () => answers[url.replace('/api/chrome-extension/hello', '')] });
+  assert.equal(await findTimon(['http://127.0.0.1:3100', 'http://127.0.0.1:4000'], { fetchImpl }), 'http://127.0.0.1:4000');
+  assert.equal(await findTimon(['http://127.0.0.1:3100'], { fetchImpl }), null);
 });
 
 test('with two answers, the order of the candidates decides', async () => {
