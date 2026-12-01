@@ -214,6 +214,7 @@
     "manual": "将这条官方安装命令粘贴到终端：",
     "docs": "如何安装 {name}",
     "unsupportedVersion": "检测到 {name} {version}。Timon 的安装程序不支持此版本，因此不会改动它，也不会提供安装或更新选项。",
+    "otherCopy": "任务运行的是位于 {path} 的 {name} {version}。{otherPath} 有一个更新的副本（{otherVersion}），但 Timon 不会运行它：请卸载旧副本，或将新副本设为该程序的路径。",
     "signIn": "登录",
     "signInOutcome": {
       "terminal": "命令已输入到 Timon 的终端。请在终端按 Enter，按浏览器中的提示操作，然后点击“重试”。",

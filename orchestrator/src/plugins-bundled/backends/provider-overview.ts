@@ -34,6 +34,7 @@ import { LOCAL_BACKEND_ID_RE, listLocalBackends, secretNamesOf } from '../../bac
 import { probeProfileEnv } from '../../backends/credentials.js';
 import { dbApi, type BackendOverlayRow } from '../../db.js';
 import { providerClis, setupBackends, type SetupBackend } from '../../onboarding.js';
+import type { OtherCopy } from '../../provider-cli-versions.js';
 import { providerBinaryRequests, type ProviderBinaryRequest } from '../../plugins/exec-grants.js';
 import { canonicalPath } from '../../plugins/policy.js';
 import type { PluginStatus } from '../../plugins/loader.js';
@@ -83,6 +84,8 @@ export type ProviderProgramView = {
   latest: string | null;
   updateAvailable: boolean;
   unsupportedVersion: boolean;
+  /** A newer copy elsewhere on the machine, which launches do not run (`CliVersionInfo.otherCopy`). */
+  otherCopy: OtherCopy | null;
   /** Found inside a desktop application rather than installed on its own. */
   bundled: boolean;
   installable: boolean;
@@ -450,6 +453,7 @@ function buildProgram(
     latest: card?.latest ?? null,
     updateAvailable: card?.updateAvailable ?? false,
     unsupportedVersion: card?.unsupportedVersion ?? false,
+    otherCopy: card?.otherCopy ?? null,
     bundled: card?.bundled ?? false,
     installable: card?.installable ?? false,
     installCommand: card?.installCommand ?? null,

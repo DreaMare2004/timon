@@ -17,10 +17,10 @@ import type { ChildProcess } from 'node:child_process';
 import { config } from './config/load.js';
 import { whichBin } from './doctor.js';
 import { getHost } from './host/index.js';
-import { installBackendPlanFor, type InstallableBackend } from './host/machine.js';
+import type { InstallableBackend } from './host/machine.js';
 import { killProcessTree } from './host/kill-tree.js';
 import type { ExecResult } from './host/types.js';
-import { runInstallBackend, type OnboardingResult } from './onboarding.js';
+import { backendInstallPlan, runInstallBackend, updatableCopy, type OnboardingResult } from './onboarding.js';
 
 /** A large native binary on a slow link: well past the npm installs' five minutes. */
 export const INSTALL_TIMEOUT_MS = 900_000;
@@ -160,14 +160,15 @@ export function startCliInstall(name: InstallableBackend, deps: InstallDeps = {}
   const running = jobs.get(name);
   if (running && running.job.state === 'running') return snapshot(running);
   const platform = deps.platform ?? process.platform;
-  const plan = installBackendPlanFor(name, platform);
+  const locate = deps.locate ?? ((binary: string) => whichBin(binary, config().host.binaries).path);
+  // The line the job shows is the one `runInstallBackend` runs: npm for a copy npm installed.
+  const plan = backendInstallPlan(name, platform, updatableCopy(name, platform, locate));
   if (!plan) throw new Error(`${name} has no official installer on ${platform}`);
   const log = new ConsoleLog();
   const job: InstallJob = {
     name, command: plan.display, state: 'running', startedAt: Date.now(), finishedAt: null, lines: [], dropped: 0, result: null,
   };
   const exec = deps.exec ?? ((command, args, into, env) => streamingExec(command, args, into, { env }));
-  const locate = deps.locate ?? ((binary: string) => whichBin(binary, config().host.binaries).path);
   const done = runInstallBackend(name, platform, (command, args, env) => exec(command, args, log, env), locate)
     .catch((error: unknown): OnboardingResult => ({ ok: false, lines: [], command: plan.display, reason: (error as Error).message }))
     .then(async (result) => {

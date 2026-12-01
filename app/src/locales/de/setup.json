@@ -214,6 +214,7 @@
     "manual": "Das offizielle Installationsprogramm, zum Einfügen in ein Terminal:",
     "docs": "So installierst du {name}",
     "unsupportedVersion": "{name} {version} gefunden. Das Installationsprogramm von Timon unterstützt diese Version nicht und lässt sie in Ruhe: Weder Installation noch Update wird angeboten.",
+    "otherCopy": "Missionen starten {name} {version} unter {path}. Eine neuere Kopie ({otherVersion}) liegt unter {otherPath}, aber Timon startet sie nicht: Deinstalliere die ältere Kopie oder lege die neuere als Pfad des Programms fest.",
     "signIn": "Anmelden",
     "signInOutcome": {
       "terminal": "Im Terminal von Timon eingegeben: Drücke dort Enter und folge den Schritten im Browser, dann klicke auf Erneut versuchen.",

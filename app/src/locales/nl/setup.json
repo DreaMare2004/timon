@@ -214,6 +214,7 @@
     "manual": "Het officiële installatieprogramma, om in een terminal te plakken:",
     "docs": "Zo installeer je {name}",
     "unsupportedVersion": "{name} {version} gevonden. Het installatieprogramma van Timon ondersteunt deze versie niet en laat haar met rust: installeren noch bijwerken wordt aangeboden.",
+    "otherCopy": "Missies starten {name} {version}, in {path}. Een nieuwere kopie ({otherVersion}) staat in {otherPath}, maar Timon start die niet: verwijder de oudere kopie, of stel de nieuwere in als pad van het programma.",
     "signIn": "Aanmelden",
     "signInOutcome": {
       "terminal": "Getypt in de terminal van Timon: druk daar op Enter en volg de stappen in je browser, klik dan op Opnieuw proberen.",

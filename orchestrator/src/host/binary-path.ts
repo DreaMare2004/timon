@@ -811,3 +811,60 @@ export function pinnedBinaryCandidates(name: string, pin: string, options: Binar
   }
   return binaryCandidates(pin, options);
 }
+
+/* ── which install a resolved copy comes from ─────────────────────────────── */
+
+/**
+ * The npm package among `packages` that `file`, a resolved CLI, belongs to, and the real folder of
+ * that package: `file` is its native build (C1 `npmNative`), its npm shim on Windows, or a link to
+ * its Node launcher. Null for any other file, a standalone build first of all.
+ */
+export function npmPackageRoot(
+  file: string,
+  packages: readonly string[],
+  options: BinarySearchOptions = {},
+): { package: string; root: string } | null {
+  const platform = options.platform ?? process.platform;
+  const fs: NpmNativeFs = { ...diskNpmFs, ...options.npmFs };
+  const native = npmNativeOrigin(file, options);
+  const script = native ? pathsFor(platform, native.packageRoot).join(native.packageRoot, 'package.json')
+    : launcherScript(file, platform, fs, options.readHead);
+  if (!script) return null;
+  for (const pkg of packages) {
+    const root = enclosingPackage(script, pkg, platform, fs);
+    if (root) return { package: pkg, root };
+  }
+  return null;
+}
+
+/** One key per file, whatever the link or the case a Windows path is written in. */
+function fileKey(file: string, platform: NodeJS.Platform): string {
+  const real = diskNpmFs.realpath(file) ?? file;
+  return platform === 'win32' ? real.toLowerCase() : real;
+}
+
+/**
+ * The copies of `name` this machine has besides `resolved`, the one the daemon runs, in the order
+ * the resolution would try them: what explains an update that "did not take" (an installer that put
+ * its copy in a folder the resolution reaches later). Held to the same checks as the resolution (no
+ * folder a mission writes, no desktop app's own build), each named by what a launch of it would run.
+ */
+export function otherBinaryCopies(name: string, resolved: string, options: BinarySearchOptions = {}): string[] {
+  const platform = options.platform ?? process.platform;
+  const seen = new Set([fileKey(resolved, platform)]);
+  const out: string[] = [];
+  for (const candidate of binaryCandidates(name, options)) {
+    // Windows runs only what PATHEXT names: an extensionless npm shim is a shell script for Git Bash.
+    if (platform === 'win32' && !/\.(exe|cmd|bat)$/i.test(candidate)) continue;
+    if (isDesktopBuildPath(name, candidate, options)) continue;
+    // The macOS apps ship their CLI inside the bundle, declared or not (`onboarding.ts` `desktopBundled`).
+    if (platform === 'darwin' && candidate.includes('.app/Contents/')) continue;
+    if (!firstExecutable([candidate], platform, options.timonHome)) continue;
+    const file = preferNpmNative(name, candidate, options);
+    const key = fileKey(file, platform);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(file);
+  }
+  return out;
+}

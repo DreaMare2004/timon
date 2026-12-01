@@ -214,6 +214,7 @@
     "manual": "터미널에 붙여넣을 공식 설치 프로그램:",
     "docs": "{name} 설치 방법",
     "unsupportedVersion": "{name} {version}을(를) 찾았습니다. Timon의 설치 프로그램은 이 버전을 지원하지 않아 그대로 둡니다: 설치도 업데이트도 제안하지 않습니다.",
+    "otherCopy": "미션은 {path}에 있는 {name} {version}을(를) 실행합니다. 더 최신 사본({otherVersion})이 {otherPath}에 있지만 Timon은 이를 실행하지 않습니다. 이전 사본을 제거하거나 최신 사본을 프로그램 경로로 지정하세요.",
     "signIn": "로그인",
     "signInOutcome": {
       "terminal": "Timon 터미널에 입력했습니다: 거기서 Enter를 누르고 브라우저의 안내를 따른 뒤 다시 시도를 클릭하세요.",
