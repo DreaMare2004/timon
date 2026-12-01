@@ -58,6 +58,7 @@ const sidebars: SidebarsConfig = {
         "usage/cli",
         "usage/settings",
         "usage/privacy",
+        "usage/chrome-extension-privacy",
         "usage/voice-dictation",
         "usage/subscription-accounts",
         "usage/add-a-provider",
