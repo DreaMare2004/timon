@@ -30,6 +30,7 @@
     },
     "waiting": {
       "title": "Timon を起動中…",
+      "updateTitle": "アップデートを完了しています…",
       "hint": "初回の起動には少し時間がかかることがあります。",
       "restartTitle": "Timon を再起動中…",
       "restartHint": "Timon がバックグラウンドサービスに引き継いでいます。セットアップはまもなく続行します。",
@@ -163,6 +164,17 @@
       "downgrade": "以前のバージョンに戻す",
       "working": "承認しました。サービスを準備しています…",
       "progressTitle": "Timon を {to} に更新しています",
+      "steps": {
+        "verify": "ダウンロードしたファイルを確認中",
+        "pause": "Timon サービスを一時停止中",
+        "close": "Timon を終了中",
+        "aside": "以前のバージョンを退避中",
+        "extract": "ファイルを展開中",
+        "place": "ファイルを配置中",
+        "service": "Timon サービスを再起動中",
+        "launch": "Timon を起動中",
+        "percent": "{percent}%"
+      },
       "preparing": "更新を準備しています…",
       "waiting": "データをバックアップして移行しています。数分かかることがあります…",
       "ready": "Timon を起動中…",
