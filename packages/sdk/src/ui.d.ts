@@ -610,6 +610,8 @@ declare module '@timon/ui' {
       body?: string;
       actions?: readonly { label: string; onSelect?: () => void; href?: string; dismiss?: boolean }[];
       dismissible?: boolean;
+      /** Client API 21: waits until that many days after the account first opened Timon (0 to 365). */
+      afterDays?: number;
     }): void;
     remove(id: string): void;
   } | null;

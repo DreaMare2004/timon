@@ -89,6 +89,7 @@ export function apply(ctx) {
     body: 'Your boards sync every hour.', // optional, up to 400 characters
     actions: [{ label: 'Open Acme', href: '/acme' }], // two at most
     dismissible: true,            // default true: the × closes it for good
+    afterDays: 3,                 // optional (API 21): wait 3 days after the first opening
   })
 }
 ```
@@ -97,6 +98,7 @@ export function apply(ctx) {
 - `icon` shows a brand logo at the head of the card instead of the tone's icon, and colours the card's corner with it (a `warning` stays amber). Timon draws the logos itself: the value is one of the names above, never an image address.
 - An action needs `onSelect`, `href` or `dismiss: true`. `href` is a page of the app (`/settings`) or an `https:` address, opened in a new window; `dismiss: true` closes the card for good after the click. An action without it leaves the card up: call `ctx.notices.remove(id)` when you are done with it.
 - A closed card stays closed for the person's account, on every client: pushing the same `id` again shows nothing, until the person chooses **Show closed cards again** in Settings › System › Updates. Put a version in the `id` (`update-1.4.0`) for a card that must come back each version.
+- `afterDays` (API 21) holds the card until that many days have passed since the person's account first opened Timon: a whole number from 0 to 365, counted the same on every client. Timon shows the GitHub star this way the day after, and the Discord invitation three days after. A Timon older than API 21 ignores the field and shows the card at once: declare `apiVersion: 21` when the wait matters.
 - `remove(id)` takes the card off the screen without closing it for good. Your cards also leave when your plugin is switched off.
 - At most three cards show at once, warnings first: keep cards rare, short, and with one clear action.
 

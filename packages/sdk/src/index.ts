@@ -670,6 +670,12 @@ export type NoticeAction = {
  * plain text; two actions at most, labels up to 40. `tone` defaults to `info`,
  * `dismissible` to `true`: closing is remembered for the account, on every
  * client. `icon`: a brand logo instead of the tone's icon.
+ *
+ * `afterDays` (client API 21): the card waits until that many days have passed
+ * since the account first opened Timon (a whole number, 0 to 365), a date the
+ * daemon keeps per account, so every client counts the same. Without it, the
+ * card shows at once. A Timon older than API 21 ignores the field and shows
+ * the card at once: declare `apiVersion` 21 when the wait matters.
  */
 export type NoticeInput = {
   id: string;
@@ -679,6 +685,7 @@ export type NoticeInput = {
   body?: string;
   actions?: readonly NoticeAction[];
   dismissible?: boolean;
+  afterDays?: number;
 };
 
 /** Browser capabilities bound to the installed plugin identity. */

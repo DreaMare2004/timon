@@ -15,9 +15,15 @@
  * Nothing shows until that list has been read: a card the person closed must
  * not flash in at every load. No session (the sign-in page) means no list,
  * hence no card.
+ *
+ * A card may wait: `afterDays` holds it until that many days have passed
+ * since the account first opened the app, a date the daemon keeps per account
+ * (`/api/prefs/notices-first-opened`), so the count is the same on every
+ * client. Until that date is known, a waiting card does not show.
  */
 
 import { useMemo, useSyncExternalStore } from 'react';
+import { onAccountSwitch } from '@/lib/account-change';
 
 export type NoticeTone = 'info' | 'warning' | 'success';
 
@@ -41,7 +47,11 @@ export type NoticeAction = {
   dismiss?: boolean;
 };
 
-/** What a plugin pushes. `tone` defaults to `info`, `dismissible` to `true`; no `icon`: the tone's. */
+/**
+ * What a plugin pushes. `tone` defaults to `info`, `dismissible` to `true`; no
+ * `icon`: the tone's. `afterDays`: shown only once that many days have passed
+ * since the account first opened the app (0 to 365; none: at once).
+ */
 export type NoticeInput = {
   id: string;
   tone?: NoticeTone;
@@ -50,6 +60,7 @@ export type NoticeInput = {
   body?: string;
   actions?: readonly NoticeAction[];
   dismissible?: boolean;
+  afterDays?: number;
 };
 
 /** A notice as the card receives it: defaults applied, owner known. */
@@ -71,15 +82,26 @@ export const NOTICE_TITLE_MAX = 120;
 export const NOTICE_BODY_MAX = 400;
 export const NOTICE_ACTIONS_MAX = 2;
 export const NOTICE_LABEL_MAX = 40;
+export const NOTICE_AFTER_DAYS_MAX = 365;
 export const DISMISSED_NOTICES_ENDPOINT = '/api/ui/prefs/dismissed-notices';
+export const NOTICES_FIRST_OPENED_ENDPOINT = '/api/ui/prefs/notices-first-opened';
+const DAY_MS = 86_400_000;
+/** A waiting card is looked at again at least this often, so a sleeping laptop does not skip its day. */
+const DUE_CHECK_MAX_MS = 3_600_000;
 
 const TONES: readonly NoticeTone[] = ['info', 'warning', 'success'];
 
-type Entry = Notice & { origin: string; seq: number };
+type Entry = Notice & { origin: string; seq: number; afterDays: number | null };
 
 const entries = new Map<string, Entry>();
 /** `null` until the daemon's list was read once. */
 let dismissed: Set<string> | null = null;
+/** When the account first opened the app (ms); `null` until the daemon answered. */
+let firstOpenedAt: number | null = null;
+let firstOpenedAsked: Promise<void> | null = null;
+let dueTimer: ReturnType<typeof setTimeout> | null = null;
+/** Bumped when another account signs in on the page: an answer read for the previous one is dropped. */
+let accountEpoch = 0;
 /**
  * The demonstration cards of `/?notices-preview=1`, shown instead of the real
  * ones for the life of the page: closings are ignored and nothing is written.
@@ -92,7 +114,29 @@ const listeners = new Set<() => void>();
 
 function publish(): void {
   version += 1;
+  scheduleNextDue();
   for (const listener of listeners) listener();
+}
+
+/** When a card held by `afterDays` may show, or `null` while the start is unknown. */
+function dueAt(entry: Entry): number | null {
+  if (entry.afterDays === null) return 0;
+  return firstOpenedAt === null ? null : firstOpenedAt + entry.afterDays * DAY_MS;
+}
+
+/** Wakes the cards up when the next waiting one comes due, the page left open. */
+function scheduleNextDue(): void {
+  if (dueTimer !== null) { clearTimeout(dueTimer); dueTimer = null; }
+  const now = Date.now();
+  let next = Infinity;
+  for (const entry of entries.values()) {
+    const due = dueAt(entry);
+    if (due !== null && due > now) next = Math.min(next, due);
+  }
+  if (next === Infinity) return;
+  dueTimer = setTimeout(() => { dueTimer = null; publish(); }, Math.min(next - now, DUE_CHECK_MAX_MS));
+  // Node's timers (tests, server rendering) must not keep the process alive for a card.
+  (dueTimer as { unref?: () => void }).unref?.();
 }
 
 export function noticeKey(pluginId: string, id: string): string {
@@ -120,6 +164,9 @@ export function noticeProblem(input: unknown): string | null {
   if (typeof n.title !== 'string' || !n.title.trim() || n.title.length > NOTICE_TITLE_MAX) return `\`title\` must be 1-${NOTICE_TITLE_MAX} characters`;
   if (n.body !== undefined && (typeof n.body !== 'string' || n.body.length > NOTICE_BODY_MAX)) return `\`body\` must be at most ${NOTICE_BODY_MAX} characters`;
   if (n.dismissible !== undefined && typeof n.dismissible !== 'boolean') return '`dismissible` must be a boolean';
+  if (n.afterDays !== undefined && (!Number.isInteger(n.afterDays) || (n.afterDays as number) < 0 || (n.afterDays as number) > NOTICE_AFTER_DAYS_MAX)) {
+    return `\`afterDays\` must be a whole number of days, 0 to ${NOTICE_AFTER_DAYS_MAX}`;
+  }
   if (n.actions !== undefined) {
     if (!Array.isArray(n.actions) || n.actions.length > NOTICE_ACTIONS_MAX) return `\`actions\` must be a list of at most ${NOTICE_ACTIONS_MAX}`;
     for (const raw of n.actions as unknown[]) {
@@ -156,6 +203,7 @@ export function pushNotice(pluginId: string, origin: string, input: NoticeInput)
     dismissible: input.dismissible ?? true,
     origin,
     seq: previous?.seq ?? ++sequence,
+    afterDays: input.afterDays ?? null,
   });
   publish();
 }
@@ -199,6 +247,8 @@ export function startNoticesPreview(cards: readonly (NoticeInput & { pluginId: s
     dismissible: card.dismissible ?? true,
     origin: 'preview',
     seq: index,
+    // The preview shows every kind at once: no card waits for its day.
+    afterDays: null,
   }));
   closedInPreview.clear();
   publish();
@@ -213,8 +263,13 @@ export function visibleNotices(): Notice[] {
   if (!dismissed) return [];
   if (preview) return preview.filter((entry) => !closedInPreview.has(noticeKey(entry.pluginId, entry.id))).map(strip);
   const closed = dismissed;
+  const now = Date.now();
   return [...entries.entries()]
-    .filter(([key]) => !closed.has(key))
+    .filter(([key, entry]) => {
+      if (closed.has(key)) return false;
+      const due = dueAt(entry);
+      return due !== null && due <= now;
+    })
     .map(([, entry]) => entry)
     .sort((a, b) => (Number(b.tone === 'warning') - Number(a.tone === 'warning')) || a.seq - b.seq)
     .map(strip);
@@ -246,6 +301,7 @@ export function noticeDismissed(pluginId: string, id: string): boolean | null {
  * Keys closed in this page meanwhile are kept.
  */
 export async function loadDismissedNotices(): Promise<void> {
+  const epoch = accountEpoch;
   let list: unknown;
   try {
     const res = await fetch(DISMISSED_NOTICES_ENDPOINT, { cache: 'no-store' });
@@ -254,12 +310,57 @@ export async function loadDismissedNotices(): Promise<void> {
   } catch {
     return;
   }
-  if (!Array.isArray(list)) return;
+  if (!Array.isArray(list) || epoch !== accountEpoch) return;
   const next = new Set<string>(dismissed ?? []);
   for (const key of list) if (typeof key === 'string') next.add(key);
   dismissed = next;
   publish();
 }
+
+/**
+ * Asks the daemon when the account first opened the app; the first ask
+ * records it. Once per page: the date never changes. A refusal (no session)
+ * or a failure leaves it unknown, and the waiting cards hidden; the next call
+ * asks again.
+ */
+export function loadNoticesFirstOpened(): Promise<void> {
+  if (firstOpenedAt !== null) return Promise.resolve();
+  const epoch = accountEpoch;
+  firstOpenedAsked ??= (async () => {
+    try {
+      const res = await fetch(NOTICES_FIRST_OPENED_ENDPOINT, { method: 'POST' });
+      if (!res.ok) return;
+      const at = Date.parse(String(((await res.json()) as { firstOpenedAt?: unknown }).firstOpenedAt));
+      if (Number.isNaN(at) || epoch !== accountEpoch) return;
+      firstOpenedAt = at;
+      publish();
+    } catch {
+      // Unknown for now: the waiting cards stay hidden.
+    } finally {
+      if (epoch === accountEpoch) firstOpenedAsked = null;
+    }
+  })();
+  return firstOpenedAsked;
+}
+
+/**
+ * Another account on the same page (a machine switch, TODO #329): what was
+ * read for the previous one — its closed cards, its first opening — is
+ * forgotten and read again for this one. Nothing shows in between, as at load.
+ * The first opening is asked again only where it had been asked (never on a
+ * preview page).
+ */
+onAccountSwitch(() => {
+  accountEpoch += 1;
+  const asked = firstOpenedAt !== null || firstOpenedAsked !== null;
+  dismissed = null;
+  firstOpenedAt = null;
+  firstOpenedAsked = null;
+  publish();
+  void loadDismissedNotices().then(() => {
+    if (asked && dismissed !== null && preview === null) void loadNoticesFirstOpened();
+  });
+});
 
 /**
  * Closes a card for good: off the screen at once, then remembered by the
@@ -345,6 +446,8 @@ export function usePluginNotices(pluginId: string): Notice[] {
 export function resetNoticesForTests(): void {
   entries.clear();
   dismissed = null;
+  firstOpenedAt = null;
+  firstOpenedAsked = null;
   preview = null;
   closedInPreview.clear();
   sequence = 0;
