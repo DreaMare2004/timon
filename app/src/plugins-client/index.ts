@@ -28,6 +28,7 @@ import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
 import { coreBackendsClient } from './backends';
 import { providerClaudeClient } from './provider-claude';
+import { providerAcpClient } from './provider-acp';
 import { corePluginsClient } from './plugins';
 import { workflowsClient } from './workflows';
 import { notificationsClient } from './notifications';
@@ -66,6 +67,7 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   coreSecretsClient,
   coreBackendsClient,
   providerClaudeClient,
+  providerAcpClient,
   corePluginsClient,
   workflowsClient,
   notificationsClient,
