@@ -21,7 +21,9 @@ test('the Chrome extension tests pass', { timeout: 100_000 }, () => {
   assert.ok(files.length > 30, `only ${files.length} extension test files found: did the folder move?`);
   // The runner's own marker would make the child refuse to start a second run from inside a test file.
   const { NODE_TEST_CONTEXT: _ctx, ...env } = process.env;
-  const run = spawnSync(process.execPath, ['--test', ...files], { encoding: 'utf8', timeout: 90_000, env });
-  assert.match(run.stdout, /ℹ tests [1-9][0-9]{2,}/, 'the extension tests did not run: ' + run.stderr.slice(0, 300));
+  const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { encoding: 'utf8', timeout: 90_000, env });
+  // TAP is forced: the default reporter depends on whether stdout is a terminal, and CI printed TAP while this
+  // check expected the spec reporter's "ℹ tests N" line.
+  assert.match(run.stdout, /^# tests [1-9][0-9]{2,}$/m, 'the extension tests did not run: ' + (run.error?.message ?? '') + run.stderr.slice(0, 300) + run.stdout.slice(-300));
   assert.equal(run.status, 0, `${run.stdout.split('\n').filter((l) => /^\s*✖|^not ok|# fail/.test(l)).join('\n')}\n${run.stderr}`);
 });
