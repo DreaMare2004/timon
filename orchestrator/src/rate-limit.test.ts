@@ -227,3 +227,15 @@ test('a persisted notice counts its reopening from the date of the event', () =>
   ]);
   assert.equal(hit?.resetsAt, at + (29 * 60 + 12) * 1000);
 });
+
+test('a full window served from the billed overage is not a hit', () => {
+  const info = { status: 'rejected', rateLimitType: 'five_hour', resetsAt: 1_800_000_000, overageStatus: 'allowed' };
+  assert.equal(rateLimitFromEvent('rate_limit_event', { rate_limit_info: { ...info, isUsingOverage: true } }), null);
+  // The same window without overage to fall on stays a wall.
+  const hit = rateLimitFromEvent('rate_limit_event', {
+    rate_limit_info: { ...info, overageStatus: 'rejected', isUsingOverage: false },
+  });
+  assert.equal(hit?.kind, 'rate_limit');
+  assert.equal(hit?.window, 'five_hour');
+  assert.equal(hit?.resetsAt, 1_800_000_000_000);
+});

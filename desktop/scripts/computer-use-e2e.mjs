@@ -5,7 +5,9 @@
  * textarea, then acts as the AGENT over the private HTTP transport: screenshot, click, type, shortcut,
  * and reads what really landed in the textarea. It then reads the window as an accessibility tree, finds
  * a field and a button by name, writes the field and presses the button without touching the mouse,
- * and reads the real values back (TIMON_E2E_REQUIRE_A11Y=1 makes a missing tree a failure; without it
+ * and reads the real values back. The field's bounds are compared with its real place in the window,
+ * and a click at their centre must reach it. A window capture is checked too: its size, and a click and typed text
+ * through its own pixels (TIMON_E2E_REQUIRE_A11Y=1 makes a missing tree a failure; without it
  * the step is skipped with a note). It finishes by pressing the stop shortcut through the
  * service itself and checks that the next agent command is refused.
  *
@@ -13,7 +15,7 @@
  * On macOS without the Screen Recording / Accessibility grants it checks the clean refusal and passes
  * with "skipped: permissions".
  */
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -116,7 +118,9 @@ async function main() {
   if (status.stopped) throw fail('Service starts stopped.');
 
   win = new BrowserWindow({
-    x: 120, y: 120, width: 640, height: 420, show: true, alwaysOnTop: true, frame: true, resizable: false,
+    // Not always on top on macOS: that makes it a floating window, which list_windows leaves out on
+    // purpose (the computer-use banner floats too), so the product never saw the test window there.
+    x: 120, y: 120, width: 640, height: 420, show: true, alwaysOnTop: process.platform !== 'darwin', frame: true, resizable: false,
     webPreferences: { sandbox: true, contextIsolation: true },
   });
   const page = '<!doctype html><meta charset="utf-8"><title>timon e2e</title><body style="margin:0"><textarea id="t" style="position:absolute;left:40px;top:40px;width:480px;height:240px;font-size:24px"></textarea>'
@@ -125,7 +129,29 @@ async function main() {
     + '<p id="out" style="position:absolute;left:40px;top:350px;margin:0;font-size:20px"></p></body>';
   await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
   win.show();
+  // macOS gives no focus to an app launched in the background (`open` from a terminal): take it, or
+  // the terminal stays in front and the allowed-applications guard rightly refuses every action.
+  if (process.platform === 'darwin') app.focus({ steal: true });
   win.focus();
+  // Since macOS 14 an app may not take the front on its own (cooperative activation): whoever launched
+  // the test hands it over. Wait for it, up to 10 s, rather than act while another app is in front.
+  if (process.platform === 'darwin') {
+    // Judged the way the product judges it: the front window of the system, read by list_windows.
+    // macOS 14+ may keep the launcher in front; then a person clicks the test window once.
+    const inFront = async () => {
+      const listed = await send('list_windows', {}, 'human', 'list_windows (front?)');
+      return (listed.body?.result ?? []).some((w) => w.focused && String(w.id).startsWith(`${process.pid}:`));
+    };
+    const until = Date.now() + 60_000;
+    let asked = false;
+    while (!(await inFront()) && Date.now() < until) {
+      if (!asked && !process.env.CI) { log('  >>> Click the "timon e2e" test window to give it the front, then do not touch anything. <<<'); asked = true; }
+      win.focus();
+      await sleep(500);
+    }
+    if (!(await inFront())) throw fail('The test window never came to the front: another application stayed in front.');
+    log('  ✓ the test window is in front');
+  }
   const js = (code) => win.webContents.executeJavaScript(code);
   const value = () => js('document.getElementById("t").value');
   async function expectValue(expected, label) {
@@ -246,12 +272,37 @@ async function main() {
   other.destroy();
   win.focus();
   await sleep(300);
+
+  log('window capture: only the test window, coordinates in its pixels');
+  const winShot = await agent('screenshot', { windowId: mine.id, maxWidth: 1280 }, 'screenshot (window)');
+  if (winShot.window?.id !== mine.id) throw fail(`The window capture names ${JSON.stringify(winShot.window)}, expected ${mine.id}.`);
+  // The system draws the window with its frame, which Electron's bounds may or may not count: a loose ratio.
+  const outer = win.getBounds();
+  const windowRatio = (winShot.width / winShot.height) / (outer.width / outer.height);
+  if (Math.abs(windowRatio - 1) > 0.2 || winShot.width >= shot.width) throw fail(`Window capture ${winShot.width}x${winShot.height} does not look like the window ${outer.width}x${outer.height} (screen capture ${shot.width}x${shot.height}).`);
+  log(`  window capture ${winShot.width}x${winShot.height} for a window of ${outer.width}x${outer.height} points`);
+  await agent('move', { x: Math.round(winShot.width / 2), y: Math.round(winShot.height / 2) }, 'move (window pixels)');
+  const pointer = screen.getCursorScreenPoint();
+  if (Math.abs(pointer.x - (outer.x + outer.width / 2)) > 40 || Math.abs(pointer.y - (outer.y + outer.height / 2)) > 40) {
+    throw fail(`The centre of the window capture led the pointer to ${pointer.x},${pointer.y}, not near the window centre (${JSON.stringify(outer)}).`);
+  }
+  const inWindow = {
+    x: Math.round((content.x + box.x - outer.x) * winShot.width / outer.width),
+    y: Math.round((content.y + box.y - outer.y) * winShot.height / outer.height),
+  };
+  await js('document.getElementById("t").value = ""');
+  await agent('click', inWindow, 'click (window pixels)');
+  await agent('type', { text: 'window' }, 'type');
+  await expectValue('window', 'a click in the window capture reached the textarea');
+  // Back to a capture of the whole screen and the text the rest of the test expects.
+  await agent('screenshot', { maxWidth: 256 }, 'screenshot (screen again)');
+  await js(`document.getElementById("t").value = ${JSON.stringify(TYPED)}`);
   }
 
   log('accessibility: find by name, set_value, press, no mouse');
   // Without the window in the list (hosted macOS) the contract applies: no windowId reads the front window.
   const windowArgs = mine ? { windowId: mine.id } : {};
-  if (!mine) { win.show(); win.focus(); await sleep(500); }
+  if (!mine) { win.show(); if (process.platform === 'darwin') app.focus({ steal: true }); win.focus(); await sleep(500); }
   const a11yCheck = status.checks.a11y;
   if (!mine && process.platform === 'darwin' && process.env.CI) {
     // The hosted Mac exposes neither the test window in CGWindowList nor in AXWindows (only the
@@ -315,6 +366,41 @@ async function main() {
     const started = performance.now();
     await agent('a11y_tree', { ...windowArgs, maxNodes: 400 }, 'a11y_tree (400 nodes)');
     log(`  full tree read in ${Math.round(performance.now() - started)} ms (target: under 1500)`);
+
+    // The bounds an agent reads must lead to the element: it clicks their centre. Under Windows UIA
+    // once reported the field as 62x10 at (42,119), outside the window, and nothing checked it.
+    // They are given in the frame of the last capture, so a full screen capture comes first.
+    const boundsShot = await agent('screenshot', { maxWidth: 1280 }, 'screenshot (bounds frame)');
+    const { found: placed } = await findNode('Nom', (n) => n.id === field.id);
+    const rect = await js('(() => { const r = document.querySelector("input[aria-label=Nom]").getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; })()');
+    const where = win.getContentBounds();
+    const fx = boundsShot.width / status.display.width;
+    const fy = boundsShot.height / status.display.height;
+    const real = {
+      x: Math.round((where.x - (status.display.originX ?? 0) + rect.x) * fx), y: Math.round((where.y - (status.display.originY ?? 0) + rect.y) * fy),
+      width: Math.round(rect.width * fx), height: Math.round(rect.height * fy),
+    };
+    const reported = placed.bounds;
+    if (!reported) { await dumpWhole(); throw fail(`The field has no bounds in the tree: ${JSON.stringify(placed)} (real position ${JSON.stringify(real)} in the ${boundsShot.width}x${boundsShot.height} capture).`); }
+    const overlapX = Math.max(0, Math.min(real.x + real.width, reported.x + reported.width) - Math.max(real.x, reported.x));
+    const overlapY = Math.max(0, Math.min(real.y + real.height, reported.y + reported.height) - Math.max(real.y, reported.y));
+    const shared = overlapX * overlapY;
+    const iou = shared / (real.width * real.height + reported.width * reported.height - shared);
+    const centre = { x: Math.round(reported.x + reported.width / 2), y: Math.round(reported.y + reported.height / 2) };
+    const centreInside = centre.x >= real.x && centre.x <= real.x + real.width && centre.y >= real.y && centre.y <= real.y + real.height;
+    const boundsLine = `reported ${JSON.stringify(reported)}, real ${JSON.stringify(real)} in the ${boundsShot.width}x${boundsShot.height} capture, overlap ${iou.toFixed(2)}`;
+    // Loose on purpose: a toolkit may count the border or round to device pixels, never miss the field.
+    if (!centreInside || iou < 0.5) throw fail(`The field's bounds do not match its place in the window: ${boundsLine}.`);
+    log(`  ✓ field bounds match the window: ${boundsLine}`);
+    // The consequence an agent lives with: a click at the centre of the bounds reaches the field.
+    await agent('click', centre, 'click (field bounds centre)');
+    await agent('type', { text: 'b' }, 'type');
+    const typedUntil = Date.now() + 5000;
+    while ((await nameField()) !== 'b' && Date.now() < typedUntil) await sleep(100);
+    if ((await nameField()) !== 'b') throw fail(`A click at the centre of the field's bounds (${centre.x},${centre.y}) did not reach it: the field holds ${JSON.stringify(await nameField())}.`);
+    await expectValue(TYPED, 'the click on the field left the textarea alone');
+    await js('document.querySelector("input[aria-label=Nom]").value = ""');
+    log('  ✓ a click at the centre of the bounds reached the field');
 
     const pointer = () => agent('cursor_position', {}, 'cursor_position');
     const before = await pointer();

@@ -20,9 +20,12 @@ import type { UserRow } from '../db.js';
 import { hashPasswordSync } from '../users/password.js';
 import { setSession } from '../users/session-open.js';
 import { onAccountChange } from '../users/account-changes.js';
-import { claimAccountProvider, releaseAccountProvider } from '../users/account-provider-state.js';
+import {
+  claimAccountProvider, clearAccountDirectory, releaseAccountProvider, setAccountDirectory, type DirectoryServerFn,
+} from '../users/account-provider-state.js';
 import type {
-  PluginAccountChange, PluginAccountProvider, PluginAuditEntry, PluginLegacyAccountTable, PluginProviderAccount,
+  PluginAccountChange, PluginAccountProvider, PluginAuditEntry, PluginDirectoryEntry, PluginDirectoryViewer,
+  PluginLegacyAccountTable, PluginProviderAccount,
   PluginProviderAccountPatch, PluginProvisionedAccount, PluginProvisionInput, PluginSessionRequest, PluginSessionResponse,
 } from './contract/accounts.js';
 import { LEGACY_ACCOUNT_TABLES } from '../db.js';
@@ -243,6 +246,15 @@ export function createAccountProviderFacade(opts: {
       const off = onAccountChange((change) => fn({ userId: change.userId, status: change.status, previous: change.previous }));
       unsubscribes.add(off);
       return () => { off(); unsubscribes.delete(off); };
+    },
+
+    serveDirectory(fn: (viewer: PluginDirectoryViewer) => readonly PluginDirectoryEntry[]): () => void {
+      enter();
+      if (typeof fn !== 'function') throw new AccountProviderError('invalid', 'serveDirectory takes a function');
+      // A fresh wrapper per call: the handle of an earlier call never drops a later one.
+      const server: DirectoryServerFn = (viewer) => fn({ userId: viewer.userId });
+      setAccountDirectory(pluginId, server);
+      return () => { clearAccountDirectory(pluginId, server); };
     },
   };
 }

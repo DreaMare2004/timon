@@ -85,7 +85,7 @@
       "branch": {
         "advanced": "Advanced",
         "label": "Branch",
-        "locked": "Fixed: the job already started from this branch",
+        "continues": "The job under way on this branch carries on. Name another branch to start a new job",
         "createdAs": "Created as {branch}",
         "empty": "Name the branch after the job's topic",
         "kindLabel": "Kind of branch",

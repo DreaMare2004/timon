@@ -77,6 +77,12 @@
       "empty": "No active mission yet. Type a message to create one.",
       "newConversation": "New conv",
       "memory": "Memory"
+    },
+    "crossProject": {
+      "title": "{count, plural, one {Writes into another project: {projects}} other {Writes into other projects: {projects}}}",
+      "more": "{count, plural, one {and # more} other {and # more}}",
+      "refused": "Refused: this mission tried to write into another project ({projects}). A mission nobody watches never writes outside its project.",
+      "unguarded": "Wrote into another project without asking ({projects}): this mission runs with no guard rail."
     }
   }
 }

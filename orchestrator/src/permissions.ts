@@ -40,14 +40,13 @@ import {
   validateSeriesPlanAnswer,
   seriesPlanCommands,
   planGroupNames,
-  planBranchChoice,
   PIPELINE_BY_MODE,
   type SeriesPlanAnswer,
   type SeriesPlanRoleConfig,
   type SeriesPlanVolet,
 } from './series-plan.js';
 import { seriesPlanDefaults } from './series-plan-defaults.js';
-import { planBranchName, planLanding, planLandingForm } from './plan-landing.js';
+import { planLanding, planLandingForm } from './plan-landing.js';
 import type { ApprovalScope } from './backends/types.js';
 import { approvalMotif, findApproval, motifLabel, rememberApproval, rememberableScopes, shellCommandOfTool } from './approval-rules.js';
 import { loadConfig } from './agent-config.js';
@@ -172,6 +171,8 @@ type Pending = {
   script_state?: string;
   /** Files too large to fingerprint: an Allow is refused. */
   script_too_large?: string[];
+  /** Cf. `RequestInput.crossProject`: the other projects' files this call would write. */
+  cross_project?: readonly { project: string; path: string }[];
   created_at: number;
   /** Auto-deny delay ACTUALLY applied (0 = never). May be extended along the
    *  way if the push reaches a device — cf. `adaptTimeoutToPush`. */
@@ -705,6 +706,12 @@ export type RequestInput = {
    * waits for a reconnecting shim.
    */
   retireAtOnce?: boolean;
+  /**
+   * The call writes into another project's folder (`cross-project-guard.ts`):
+   * the card says which, offers no remembered approval and no paste button,
+   * since only a person's explicit answer to THIS write may let it through.
+   */
+  crossProject?: readonly { project: string; path: string }[];
 };
 
 /**
@@ -756,7 +763,8 @@ export function seriesPlanRefusal(input: RequestInput): string | null {
     return 'This mission runs a Kanban task: its brief is the whole scope. Do the work here, '
       + 'in this mission — do not open the Kanban planner (`kanban_plan`).';
   }
-  if (m.parent_mission_id) {
+  // A wake is nested under the series pilot for display, not delegated by it.
+  if (m.parent_mission_id && m.source_channel !== 'wake') {
     return `This mission was delegated to you${m.parent_agent ? ` by ${m.parent_agent}` : ''}: its brief is your scope, `
       + 'and the way to run it was already decided. Do the work here, in this mission — do not open the Kanban planner (`kanban_plan`), '
       + 'and do not split it into Kanban tasks or sub-missions.';
@@ -955,7 +963,8 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   //    be asking.
   //    Nothing here reaches past the human click — the classifier's refusals
   //    never come this far (cf. `approval-rules.ts`).
-  const nativeScopes = !!input.scopes?.length;
+  const crossProject = input.crossProject?.length ? input.crossProject : null;
+  const nativeScopes = !crossProject && !!input.scopes?.length;
   // A command that runs a local file is answered by a remembered approval only
   // while every file it names is in the state the approval was given for (the
   // same fingerprint, or still absent): the command alone says nothing of a
@@ -967,7 +976,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   const scripts = read === 'failed' ? null : read;
   const runsLocalFile = read !== null;
   const scriptState = scripts?.state ?? null;
-  const timonKeeps = input.timonScopes === true && !nativeScopes && (!runsLocalFile || scriptState !== null);
+  const timonKeeps = !crossProject && input.timonScopes === true && !nativeScopes && (!runsLocalFile || scriptState !== null);
   if (timonKeeps) {
     const rule = findApproval(input.mission_id, input.tool_name, input.input, scriptState);
     if (rule) {
@@ -991,7 +1000,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   // gets a third button. Checked now, not at click time only: a card must not
   // show a button its owner cannot use.
   const shellCommand = shellCommandOf(input.tool_name, effectiveInput);
-  const pasteable = shellCommand !== null && ownerCanPaste(dbApi.getMission(input.mission_id));
+  const pasteable = !crossProject && shellCommand !== null && ownerCanPaste(dbApi.getMission(input.mission_id));
   const timonScopes = timonKeeps ? rememberableScopes(input.mission_id, input.tool_name, input.input) : [];
   const scopes = nativeScopes ? (runsLocalFile ? undefined : input.scopes) : timonScopes.length ? timonScopes : undefined;
   const motif = timonScopes.length ? approvalMotif(input.tool_name, input.input) : null;
@@ -1019,6 +1028,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
       ...(scripts ? { script_previews: scripts.previews, script_checks: scripts.checks } : {}),
       ...(scriptState !== null ? { script_state: scriptState } : {}),
       ...(scripts?.tooLarge.length ? { script_too_large: scripts.tooLarge } : {}),
+      ...(crossProject ? { cross_project: crossProject.map((w) => ({ project: w.project, path: w.path })) } : {}),
       created_at: Date.now(),
       timeout_ms: timeoutMs,
       resolve,
@@ -1037,6 +1047,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
       ...(remembers ? { approval_motif: remembers } : {}),
       ...(pasteable ? { shell_command: shellCommand, choices: SHELL_CARD_CHOICES } : {}),
       ...(scripts ? { script_previews: scripts.previews } : {}),
+      ...(crossProject ? { cross_project: crossProject.map((w) => ({ project: w.project, path: w.path })) } : {}),
       ...(timeoutMs > 0 ? { expires_at: pending.created_at + timeoutMs } : {}),
     };
     // Here and nowhere earlier: only a card that really opens gets its message,
@@ -1083,6 +1094,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
       title: `Permission required: \`${input.tool_name}\``,
       body:
         `Agent ${input.agent} requests permission to use \`${input.tool_name}\`.` +
+        (crossProject ? ` It would write into another project: ${[...new Set(crossProject.map((w) => w.project))].join(', ')}.` : '') +
         (timeoutMs > 0
           // Announced window = the SHORT one, the one already armed. The long
           // one only opens after delivery confirmation, hence after this
@@ -1347,14 +1359,9 @@ function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision):
   const landing = planLanding(p.agent, chantier, {
     branch: proposed, finish: plan.finish, seriesId: p.mission_id, sequential: !PIPELINE_BY_MODE[plan.mode],
   });
-  const chosen = planBranchChoice(plan.branch);
-  const chosenName = chosen && landing
-    ? (chosen.kind === 'existing' ? chosen.name.trim() : planBranchName(chosen.name, landing.prefix))
-    : null;
-  const branchDefect = landing?.refusal
-    ?? (landing?.locked && chosenName && chosen!.name.trim() !== '' && chosenName !== landing.branch
-      ? `the job already starts from ${landing.branch}; its name no longer changes`
-      : null);
+  // Another branch than the job under way is a new job of the series: judged
+  // like any other name, never refused for its difference.
+  const branchDefect = landing?.refusal ?? null;
   if (branchDefect) {
     console.log(`[permissions] series plan branch refused (mission ${p.mission_id.slice(0, 8)}) — ${branchDefect}`);
     return {

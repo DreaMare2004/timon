@@ -16,7 +16,7 @@ import { mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import * as z from 'zod/mini';
 import type { PluginStorage } from '@timon-ai/sdk';
-import type { StagedArchive, StageResponse } from './contract.js';
+import type { PackPreview, StagedArchive, StageResponse } from './contract.js';
 import { ZIP_UPLOAD_MAX_BYTES } from './readers/limits.js';
 import { ReaderError } from './readers/policy.js';
 import { stageUpload } from './readers/upload.js';
@@ -37,6 +37,18 @@ const ARCHIVE_FILE = 'source.zip';
 const FOLDER_RE = /^agent-import-[A-Za-z0-9]{6}$/;
 const TOKEN_BYTES = 32;
 
+/** The team pack a staging holds, as the daemon listed it when it was staged. */
+const PackSchema = z.strictObject({
+  id: z.string().check(z.minLength(1), z.maxLength(40)),
+  version: z.string().check(z.maxLength(100)),
+  author: z.nullable(z.string()),
+  label: z.nullable(z.string()),
+  sha256: z.string().check(z.regex(/^[a-f0-9]{64}$/)),
+  installation: z.int().check(z.minimum(1)),
+  fresh: z.boolean(),
+  prefix: z.string().check(z.minLength(1), z.maxLength(30)),
+});
+
 const RecordSchema = z.strictObject({
   owner: z.string().check(z.minLength(1)),
   folder: z.string().check(z.regex(FOLDER_RE)),
@@ -44,6 +56,7 @@ const RecordSchema = z.strictObject({
   size: z.int().check(z.nonnegative()),
   createdAt: z.number(),
   expiresAt: z.number(),
+  pack: z.optional(PackSchema),
 });
 type StagedRecord = z.infer<typeof RecordSchema>;
 
@@ -59,6 +72,7 @@ export class StageError extends Error {
 /** A claimed archive: the token is spent, the file stays until `release`. */
 export type ClaimedArchive = StagedArchive & {
   path: string;
+  pack?: PackPreview;
   release(): Promise<void>;
 };
 
@@ -140,7 +154,8 @@ export function createStaging(storage: PluginStorage, now: () => number = Date.n
     }
   }
 
-  async function stage(owner: string, body: AsyncIterable<Uint8Array>): Promise<StageResponse> {
+  /** `pack`: the team pack the archive holds, kept with the token (`pack/stage`). */
+  async function stage(owner: string, body: AsyncIterable<Uint8Array>, pack?: PackPreview): Promise<StageResponse> {
     await sweepExpired();
     const held = (await records()).filter(({ record }) => record.owner === owner).length;
     const inFlight = uploading.get(owner) ?? 0;
@@ -168,7 +183,9 @@ export function createStaging(storage: PluginStorage, now: () => number = Date.n
         }
         const token = randomBytes(TOKEN_BYTES).toString('base64url');
         const createdAt = now();
-        const record: StagedRecord = { owner, folder, sha256: read.sha256, size: upload.size, createdAt, expiresAt: createdAt + STAGE_TTL_MS };
+        const record: StagedRecord = {
+          owner, folder, sha256: read.sha256, size: upload.size, createdAt, expiresAt: createdAt + STAGE_TTL_MS, ...(pack ? { pack } : {}),
+        };
         await storage.kv.set(KEY_PREFIX + tokenDigest(token), record);
         return { token, sha256: record.sha256, size: record.size, expiresAt: record.expiresAt };
       } catch (err) {
@@ -200,14 +217,14 @@ export function createStaging(storage: PluginStorage, now: () => number = Date.n
   const changed = (): StageError => new StageError('archive_changed', 'The staged archive changed on disk since it was received: stage it again.');
 
   /** Reads a staging without spending its token; an altered archive is dropped. */
-  async function inspect(owner: string, token: string): Promise<StagedArchive & { path: string }> {
+  async function inspect(owner: string, token: string): Promise<StagedArchive & { path: string; pack?: PackPreview }> {
     const { digest, record } = await lookup(owner, token);
     const path = archivePath(record.folder);
     if (await fileSha256(path) !== record.sha256) {
       if (!busy.has(digest)) await drop(digest, record);
       throw changed();
     }
-    return { ...describe(record), path };
+    return { ...describe(record), path, ...(record.pack ? { pack: record.pack } : {}) };
   }
 
   /** Spends the token, then checks the archive is still the one received. */
@@ -225,7 +242,7 @@ export function createStaging(storage: PluginStorage, now: () => number = Date.n
       await storage.kv.del(KEY_PREFIX + digest);
       const path = archivePath(record.folder);
       if (await fileSha256(path) !== record.sha256) throw changed();
-      return { ...describe(record), path, release };
+      return { ...describe(record), path, release, ...(record.pack ? { pack: record.pack } : {}) };
     } catch (err) {
       await release();
       throw err;

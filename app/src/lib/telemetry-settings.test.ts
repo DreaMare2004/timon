@@ -9,7 +9,9 @@ import './i18n-test-locales';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getLocale, setLocale, t } from './i18n';
-import { putTelemetryPreference, telemetryStatusKeys, type TelemetryPreferenceView } from './telemetry-preference';
+import {
+  canReenableTelemetry, putTelemetryPreference, telemetryOffStatusKeys, telemetryStatusKeys, type TelemetryPreferenceView,
+} from './telemetry-preference';
 import { waitUntil } from './test-wait';
 
 const ON: TelemetryPreferenceView = { enabled: true, source: 'default', malformed: false, editable: true, active: true };
@@ -91,5 +93,80 @@ test('the row: one "Turn off" at the right, and the forced refusal rendered as w
   const alert = document.querySelector('[role="alert"]')!.textContent ?? '';
   assert.equal(alert, t('apiErrors.telemetry_preference_forced'));
   assert.doesNotMatch(alert, /[{}]|telemetry_preference_forced/);
+  await React.act(async () => { root.unmount(); });
+});
+
+test('plugin off: the stand-in says nothing is sent and why; only the superadmin may turn a disabled plugin back on', () => {
+  assert.deepEqual(telemetryOffStatusKeys('disabled'), ['telemetrySettings.statusOff', 'telemetrySettings.pluginDisabled']);
+  assert.deepEqual(telemetryOffStatusKeys('skipped'), ['telemetrySettings.statusOff', 'telemetrySettings.pluginNotRunning']);
+  assert.deepEqual(telemetryOffStatusKeys('failed'), ['telemetrySettings.statusOff', 'telemetrySettings.pluginNotRunning']);
+  assert.equal(canReenableTelemetry('disabled', true), true);
+  assert.equal(canReenableTelemetry('disabled', false), false);
+  assert.equal(canReenableTelemetry('skipped', true), false, 'a refusal is not lifted by a switch');
+  assert.equal(t('telemetrySettings.pluginDisabled'), 'The telemetry plugin is disabled');
+});
+
+test('plugin off: Privacy paints the row itself, with "Turn the plugin back on" for the superadmin', async () => {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
+  const install = (key: string, value: unknown) => {
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  };
+  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent'] as const) {
+    install(key, (dom.window as unknown as Record<string, unknown>)[key]);
+  }
+  install('IS_REACT_ACT_ENVIRONMENT', true);
+  const posts: unknown[] = [];
+  let refuse = false;
+  install('fetch', (async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST' && String(url).endsWith('/api/ui/plugins/enabled')) {
+      posts.push(JSON.parse(String(init.body)));
+      return refuse
+        ? new Response(JSON.stringify({ error: 'forbidden' }), { status: 403 })
+        : new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ plugins: [] }), { status: 200 });
+  }) as typeof fetch);
+
+  const React = await import('react');
+  install('React', React);
+  const { createRoot } = await import('react-dom/client');
+  const { TelemetryOffSettings } = await import('../components/settings/privacy-settings');
+  const root = createRoot(document.getElementById('root')!);
+  let changed = 0;
+  const render = async (state: string, superadmin: boolean) => {
+    await React.act(async () => {
+      root.render(React.createElement(TelemetryOffSettings, { state, superadmin, onChanged: () => { changed += 1; } }));
+    });
+  };
+  const button = () => document.querySelector<HTMLButtonElement>('[data-telemetry-reenable]');
+
+  await render('disabled', true);
+  const row = document.querySelector('[data-telemetry-row]')!;
+  assert.match(row.textContent ?? '', new RegExp(t('telemetrySettings.share')));
+  assert.match(row.textContent ?? '', /The telemetry plugin is disabled/);
+  assert.ok((row.textContent ?? '').includes(t('telemetrySettings.statusOff')));
+  assert.equal(button()?.textContent, t('telemetrySettings.reenablePlugin'));
+  assert.equal(row.querySelectorAll('button').length, 2, 'one action and the "…" menu, nothing else');
+
+  await React.act(async () => { button()!.click(); });
+  await waitUntil(React.act, () => changed === 1, 'the catalogue re-read');
+  assert.deepEqual(posts, [{ id: '@timon/telemetry', enabled: true }]);
+
+  refuse = true;
+  await React.act(async () => { button()!.click(); });
+  await waitUntil(React.act, () => document.querySelector('[role="alert"]') !== null, 'the refusal');
+  assert.doesNotMatch(document.querySelector('[role="alert"]')!.textContent ?? '', /^\s*$/);
+  assert.equal(changed, 1, 'a refusal re-reads nothing');
+
+  // Anyone but the superadmin reads the state, with no button.
+  await render('disabled', false);
+  assert.equal(button(), null);
+  assert.match(document.querySelector('[data-telemetry-row]')!.textContent ?? '', /The telemetry plugin is disabled/);
+
+  // Refused by the daemon: no switch lifts it.
+  await render('skipped', true);
+  assert.equal(button(), null);
+  assert.match(document.querySelector('[data-telemetry-row]')!.textContent ?? '', /The telemetry plugin is not running/);
   await React.act(async () => { root.unmount(); });
 });

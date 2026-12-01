@@ -36,6 +36,7 @@
     "author": "Timon",
     "permissions": [
       "storage",
+      "settings",
       "agents:read",
       "agents:manage",
       "agents:docs:read",
@@ -43,6 +44,8 @@
       "agents:export",
       "backends:read",
       "projects:read",
+      "projects:manage",
+      "plugins:read",
       "skills:read",
       "skills:write",
       "mcp-servers:read",
@@ -52,9 +55,14 @@
       "triggers:write",
       "kanban:write",
       "missions:spawn",
+      "pipelines:write",
       "events:subscribe",
       "events:register",
       "events:publish"
+    ],
+    "settings": [
+      { "key": "importMemoriesByDefault", "type": "boolean", "label": "Import memories by default", "default": true },
+      { "key": "exportMemoriesByDefault", "type": "boolean", "label": "Include memories in a team pack export by default", "default": false }
     ],
     "client": {
       "slots": ["settings.section", "agents.toolbar", "onboarding.agent", "agentimport.source", "bots.rail.action", "agent.menu.item"],

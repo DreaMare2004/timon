@@ -16,8 +16,11 @@ timon — Timon control plane CLI
 
 Getting started:
   timon                                   where this installation stands, and the next command
-  timon init [--email A] [--name N]       finish the setup from the terminal: background service,
-             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden)
+  timon init [--email A] [--name N]       start the setup from the terminal: background service,
+             [--password-stdin] [--yes]   first account, AI tools (the password is typed hidden;
+             [--verbose]                  --verbose prints the full installer commands, and lists
+                                          the AI tools again once the account exists); the
+                                          web interface finishes it (your AI, your main agent)
 
 Updates (run on the daemon host):
   timon update check [--json]            ask timon-ai.com whether a newer Timon is published
@@ -101,6 +104,20 @@ Agents & missions:
   timon agent export-skill [--out FILE] [--force]
                                          prints the timon-export skill: give it to Hermes, Grok Bot
                                          or another agent, which then writes a zip to import
+  timon agent export --pack --id ID --label TEXT (--agents A,B | --team ID | --all)
+             [--description TEXT] [--author TEXT] [--version X.Y.Z]
+             [--memories] [--identity-docs] [--secret-names] [--out FILE] [--force] [--dry-run]
+                                         a team pack others install: no working folder, no path,
+                                         no secret value; --dry-run shows what leaves this machine
+  timon team install <plugin-id> --project SLUG | --new-project SLUG [--name TEXT] [--cwd PATH]
+             | --workspace NAME [--installation N | --new] [--memories | --no-memories] [--yes]
+                                         shows the agents, roles, what arrives off and the secrets
+                                         to enter, asks, then installs; a person's credential only
+                                         (a paired device's --daemon profile), never an agent mission
+  timon team list [<plugin-id>]           installations and the agents each one made
+  timon team remove <plugin-id> --installation N [--remove-agents]
+                                         forgets an installation; its agents stay unless
+                                         --remove-agents moves them to the agent trash
 
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
@@ -385,17 +402,12 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
 
-Project's embedded browser:
-  timon browser status [<slug>] [--json]     does the project have a browser up?
-  timon browser start  [<slug>]              starts it (persistent profile, sessions kept)
-  timon browser stop   [<slug>]              stops it (the profile itself survives)
-  timon browser list   [--json]              all known sessions
+Built-in browser recordings and annotations:
   timon browser recording get <id>           the recording your conversion mission learns (that mission only)
   timon browser annotations get [<id>] [--batch <bab-…>] [--status pending|resolved|dismissed] [--json]
                                              annotations the user sent this mission (or its agent)
   timon browser annotations resolve <id> --summary "<what you changed>"
   timon browser annotations dismiss <id> --reason "<why not>"
-    default slug: $TIMON_PROJECT, otherwise derived from cwd.
 
 Widget arrangement of the user's screen (an agent's mission owner):
   timon widgets get [--view PATH] [--project SLUG]
@@ -1118,10 +1130,10 @@ usage: timon browser recording get <id>
 usage: timon browser annotations get [<id>] [--batch <id>] [--status <s>] | resolve <id> --summary <text> | dismiss <id> --reason <text>
 ```
 
-### timon browser status|start|stop|list [slug] [--json] | recording get id | …
+### timon browser recording get id | annotations get|resolve|dismiss
 
 ```text
-usage: timon browser status|start|stop|list [<slug>] [--json] | recording get <id> | annotations get|resolve|dismiss
+usage: timon browser recording get <id> | annotations get|resolve|dismiss
 ```
 
 ### timon import archive.tar.gz [--to DIR] [--force] [--no-projects]

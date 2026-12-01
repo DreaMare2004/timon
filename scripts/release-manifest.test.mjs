@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import {
   RELEASES_SIGNATURE_DOMAIN, NOTES_MAX, addInstallSignature, boundNotes, channelsFor, compareVersions, composeReleasesPayload, keyIdFor,
-  p256KeyPair, releaseKeyPair, serializeEnvelope, signReleasesPayload, validateReleasesPayload, verifyInstallManifest, verifyReleaseManifest,
+  p256KeyPair, reissueReleasesPayload, releaseKeyPair, serializeEnvelope, signReleasesPayload, validateReleasesPayload, verifyInstallManifest, verifyReleaseManifest,
 } from './release-manifest.mjs';
 
 // A throwaway pair per run: no test ever touches ~/.timon-release.
@@ -206,3 +206,23 @@ test('the installers\' envelope refuses another P-256 key, an altered signature 
   assert.throws(() => p256KeyPair(generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }), key.publicKey), /matching ECDSA P-256 pair/);
 });
 
+
+test('a final version can be published on beta alone, then promoted to stable by a reissue', () => {
+  const stable = composeReleasesPayload({ entry: entry('0.1.7'), now }).payload;
+  const { payload, changed } = composeReleasesPayload({ previous: stable, entry: entry('0.1.8'), now, targets: ['beta'] });
+  assert.deepEqual(changed, ['beta']);
+  assert.equal(payload.channels.beta.version, '0.1.8');
+  assert.equal(payload.channels.stable.version, '0.1.7', 'stable keeps the version in force');
+  // Narrows, never widens: an rc never reaches stable, a target must be named.
+  assert.throws(() => composeReleasesPayload({ entry: entry('0.1.8-rc.1'), now, targets: ['stable'] }), /cannot go to the stable channel \(only beta\)/);
+  assert.throws(() => composeReleasesPayload({ entry: entry('0.1.8'), now, targets: [] }), /at least one channel/);
+  assert.throws(() => composeReleasesPayload({ entry: entry('0.1.8'), now, targets: ['nightly'] }), /cannot go to the nightly channel/);
+  const later = new Date(now.getTime() + 86_400_000);
+  const promoted = reissueReleasesPayload({ channels: { ...payload.channels, stable: payload.channels.beta }, now: later });
+  assert.equal(promoted.channels.stable.version, '0.1.8');
+  assert.equal(promoted.channels.stable.publishedAt, payload.channels.beta.publishedAt, 'the entry is the one beta carried');
+  assert.equal(promoted.issuedAt, later.toISOString(), 'issued afresh: the clients accept it over the list in force');
+  assert.equal(promoted.expiresAt, new Date(later.getTime() + 60 * 86_400_000).toISOString());
+  // The invariant still holds: beta never below stable.
+  assert.throws(() => reissueReleasesPayload({ channels: { beta: entry('0.1.7'), stable: entry('0.1.8') }, now }), /never less than stable/);
+});

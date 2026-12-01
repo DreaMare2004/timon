@@ -157,6 +157,7 @@
       "wait": "Esperar",
       "approveAnyway": "Actualizar de todos modos",
       "adminPrompt": "Timon necesita su contraseña para instalar la versión {version}.",
+      "installingDetail": "Timon está instalando la versión {version}. Tarda unos minutos: Timon permanece cerrado mientras tanto y se vuelve a abrir solo.",
       "notes": "Notas de la versión",
       "changelog": "Ver el changelog",
       "downgrade": "Volver a la versión anterior",

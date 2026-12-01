@@ -96,6 +96,15 @@ export type AcpAgentSpec = {
    * (`session/*`, `fs/*`, `terminal/*`, `initialize`, `authenticate`) are refused here.
    */
   readonly extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+  /**
+   * API 20 — when the agent is declared the session's HTTP MCP servers (ACP's `McpServerHttp`). `'announced'`, the
+   * default: only once it announced `agentCapabilities.mcpCapabilities.http` at `initialize`, since an entry an agent
+   * refuses fails the whole `session/new`; the daemon then never runs a stdio server behind its relay for this
+   * provider, as it cannot know beforehand what the agent will announce. `'always'`: the provider affirms its agent
+   * takes them whatever it announces (Hermes and agy announce nothing, yet connect), so they are always declared and
+   * the daemon may hand it a stdio server with variables through its relay, the variables kept in the daemon.
+   */
+  readonly mcpHttp?: 'announced' | 'always';
 };
 
 /** What the session needs: the MCP servers of the mission, and for a `'session-new'` model probe the declared program's pipes. */
@@ -171,8 +180,16 @@ function sessionModeFor(table: Readonly<Partial<Record<PermissionMode, string>>>
   return entry?.trim() || null;
 }
 
+function checkedMcpHttp(spec: AcpAgentSpec): 'announced' | 'always' {
+  const value: unknown = spec.mcpHttp;
+  if (value === undefined || value === 'announced') return 'announced';
+  if (value === 'always') return 'always';
+  throw new Error(`provider \`${spec.id}\`: \`mcpHttp\` must be 'announced' or 'always', not ${JSON.stringify(value)}`);
+}
+
 export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec): NativeProviderDefinition {
   const permissionsByAgent = spec.permissionsByAgent ?? false;
+  const mcpHttpAlways = checkedMcpHttp(spec) === 'always';
   const extensionRequests = spec.extensionRequests ? { ...spec.extensionRequests } : undefined;
   for (const [method, handler] of Object.entries(extensionRequests ?? {})) {
     const problem = acpExtensionMethodProblem(method);
@@ -187,7 +204,8 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     id: spec.id,
     // The agent is one process for the whole conversation; its exit ends the chat.
     transport: { kind: 'stdio-persistent' },
-    // Marked: the registry then knows the daemon cannot count on this provider taking an HTTP MCP server (`stdio-only-mcp.ts`).
+    // Marked unless the provider affirms its agent takes HTTP servers: the registry then knows the daemon cannot
+    // count on this provider taking one (`stdio-only-mcp.ts`).
     codec: markStdioOnlyMcpCodec({
       kind: 'driver',
       extractSessionId: extractAcpSessionId,
@@ -202,9 +220,11 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           reasoningEffort: spawn.cfg.reasoningEffort ?? null,
           sessionMode: sessionModeFor(sessionModes, spawn.cfg.permission_mode),
           resumeSession: spawn.resumeSession,
-          // The HTTP servers only to an agent that announced it takes them: a wrong entry fails the whole `session/new`.
+          // The HTTP servers only to an agent that announced it takes them, or whose provider affirms it does:
+          // a wrong entry fails the whole `session/new`.
           mcpServers: async (agent) => {
-            const { servers, skipped } = serializeAcpMcpServers((await services.mcp(spawn)).servers, { http: agent.http });
+            const http = mcpHttpAlways || agent.http;
+            const { servers, skipped } = serializeAcpMcpServers((await services.mcp(spawn)).servers, { http });
             if (skipped.length) {
               console.warn(`[timon] mcp: ${profileId ?? spec.id} announces no HTTP MCP support, left out of the session: ${skipped.join(', ')}`);
             }
@@ -223,7 +243,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
         sessions.set(spawn.missionId, driver);
         return driver;
       },
-    }),
+    }, !mcpHttpAlways),
     launch: async (spawn, profile) => ({
       cmd: profile.cmd,
       args: [...spec.args],

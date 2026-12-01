@@ -671,7 +671,7 @@ for (const platform of ['win32', 'darwin', 'linux']) {
         windowsTaskRepair: () => false, windowsRewriteDeclined: () => false, declineWindowsRewrite: () => {},
         serviceStoppedByUser: () => false, forgetServiceStopped: () => {},
         shellDaemonRuntime: () => ({ execPath: 'node', env: {} }), upgradePackagedService: async () => { calls.push('service'); return { sessionFallback: false }; },
-        originOf: () => 'http://127.0.0.1', probeHealth: async () => ({ ok: true }),
+        originOf: () => 'http://127.0.0.1', probeHealth: async () => ({ ok: true }), settledHealth: async () => ({ ok: true }),
         isTimon: () => true, daemonUp: false, tray: {},
         buildTray: () => { calls.push('tray'); },
         completeApprovedUpdate: async () => { if (pending) calls.push('ready'); context.updateWindow = null; },

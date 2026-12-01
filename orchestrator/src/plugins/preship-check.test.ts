@@ -375,3 +375,45 @@ test('npm that could not start is told apart from npm refusing the package, in a
   assert.equal(npmCouldNotStart({ code: 1, stdout: '', stderr: 'npm error code EJSONPARSE' }), false);
   assert.equal(npmCouldNotStart({ code: 127, stdout: '[]', stderr: '' }), false);
 });
+
+/** A valid `timon-agent-import` v1 document of one agent. */
+const TEAM_DOCUMENT = {
+  format: 'timon-agent-import',
+  version: 1,
+  source: { app: 'timon' },
+  agents: [{ key: 'editor', displayName: 'Editor', sourceRef: 'editor' }],
+};
+
+test('a team pack: the admission rules and its shipped document, before the author shares it', async () => {
+  const team = { apiVersion: 21, kind: 'team', team: { manifest: 'team.json' } };
+  const json = { main: undefined, files: ['team.json', 'README.md'] };
+  const files = { 'team.json': JSON.stringify(TEAM_DOCUMENT) };
+
+  const shipped = await checkPluginFolder(pkg({ manifest: team, json, files }), { keys: KEYS, pack: packed(['README.md', 'package.json', 'team.json']) });
+  assert.deepEqual(rules(shipped).filter((r) => r !== 'unsigned'), []);
+
+  const missing = await checkPluginFolder(pkg({ manifest: team, json, files }), { keys: KEYS, pack: packed(['README.md', 'package.json']) });
+  assert.ok(rules(missing).includes('team'));
+  assert.equal(missing.ok, false);
+
+  const withCode = await checkPluginFolder(pkg({ manifest: team, files }), { keys: KEYS, pack: DEFAULT_PACK });
+  const finding = withCode.findings.find((f) => f.rule === 'manifest');
+  assert.match(finding?.message ?? '', /pure `kind: team` pack has no `main`/);
+});
+
+test('a team pack: its document is held to the pack rules, the problem named by its path', async () => {
+  const team = { apiVersion: 21, kind: 'team', team: { manifest: 'team.json' } };
+  const json = { main: undefined, files: ['team.json'] };
+  const agent = { ...TEAM_DOCUMENT.agents[0], hints: { cwd: '/home/author/project' } };
+  const files = { 'team.json': JSON.stringify({ ...TEAM_DOCUMENT, agents: [agent] }) };
+  const pack = packed(['package.json', 'team.json']);
+
+  const res = await checkPluginFolder(pkg({ manifest: team, json, files }), { keys: KEYS, pack });
+  const finding = res.findings.find((f) => f.rule === 'team');
+  assert.equal(res.ok, false);
+  assert.match(finding?.message ?? '', /agents\.0\.hints\.cwd: a team pack carries no working folder/);
+  assert.ok(!finding?.message.includes('/home/author'), 'never the value');
+
+  const invalid = await checkPluginFolder(pkg({ manifest: team, json, files: { 'team.json': '{}' } }), { keys: KEYS, pack });
+  assert.match(invalid.findings.find((f) => f.rule === 'team')?.message ?? '', /`team\.manifest` \(`team\.json`\): Not a valid/);
+});

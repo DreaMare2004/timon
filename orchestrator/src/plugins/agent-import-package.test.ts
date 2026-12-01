@@ -53,7 +53,11 @@ test('the permissions are exactly what the engine will use', () => {
     'memory:read', // an exported agent's own rules
     'memory:write', // imported memories as the agent's rules
     'missions:spawn', // a routine enabled at the source runs here too
+    'pipelines:write', // the pipelines a team pack ships, created at install and removed with it (and read for its export)
+    'plugins:read', // a team pack is an active plugin of kind team; its version and author come from the daemon
+    'projects:manage', // a team pack installed in a new project, or in a workspace, registers that project
     'projects:read', // the preview offers the projects by name instead of a typed slug
+    'settings', // whether memories travel by default, at an import and in a team pack export
     'skills:read', // an id already taken is not overwritten
     'skills:write', // imported skills
     'storage', // staged imports, re-import map

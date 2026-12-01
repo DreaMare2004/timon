@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
-import { copyBuiltinPlugins, sealTree, releaseKeys, stageBuildInfo, stageFence } from './prepare-daemon-release.mjs';
+import { copyBuiltinPlugins, sealTree, releaseKeys, stageBuildInfo, stageFence, stageJobRun } from './prepare-daemon-release.mjs';
 import { createBuildInfo, writeBuildInfo } from './build-info.mjs';
 import { RELEASE_MANIFEST_VERSION, verifyRelease } from './release-integrity.mjs';
-import { STAGED_TREES, THIRD_PARTY_NOTICES, assertPackagedFence, assertPackagedStagedTrees, assertPackagedPublicKey, assertPackagedReleaseCheck, assertPackagedSpeechEngine, assertPackagedThirdPartyNotices, beforePack, missingFromCopy, runtimeFuses } from './release-hooks.mjs';
+import { STAGED_TREES, THIRD_PARTY_NOTICES, assertPackagedFence, assertPackagedJobRun, assertPackagedStagedTrees, assertPackagedPublicKey, assertPackagedReleaseCheck, assertPackagedSpeechEngine, assertPackagedThirdPartyNotices, beforePack, missingFromCopy, runtimeFuses } from './release-hooks.mjs';
 import { sherpaPackageName } from '../src/speech-paths.ts';
 import { checkMacSignature, describeSignature, parseSignatureDetails } from './mac-signature.mjs';
 import { FuseV1Options } from '@electron/fuses';
@@ -155,6 +155,8 @@ test('Electron Builder configuration parses and selects only the sealed daemon r
   // The mission launcher rides the signed staging too, in Linux packages only.
   assert.equal(config.extraResources.find(r => r.to === 'orchestrator/native'), undefined);
   assert.equal(config.linux.extraResources.find(r => r.to === 'orchestrator/native')?.from, 'build-resources/daemon-release/native');
+  // And the job launcher in Windows packages.
+  assert.equal(config.win.extraResources.find(r => r.to === 'orchestrator/native')?.from, 'build-resources/daemon-release/native');
   // The shell reads the key from inside `app.asar`. electron-builder resolves
   // a fileset `from` as a base DIRECTORY: the earlier
   // `from: build-resources/release-public-key.pem` named a FILE, so the entry
@@ -417,6 +419,25 @@ test('a Linux package without its executable launcher is refused; other OSes car
   assert.throws(() => assertPackagedFence(resources, 'linux'), /not executable/);
   chmodSync(fence, 0o755);
   if (process.platform === 'linux') assert.throws(() => assertPackagedFence(resources, 'linux'), /not the mission launcher/);
+});
+
+test('the job launcher is staged on Windows only, and a Windows build without a compiler stops', () => {
+  const calls = [];
+  const build = (arch, out) => { calls.push([arch, out]); return 'cl'; };
+  assert.equal(stageJobRun('/stage', 'linux', 'x64', build), null);
+  assert.equal(stageJobRun('/stage', 'darwin', 'arm64', build), null);
+  assert.deepEqual(calls, []);
+  assert.equal(stageJobRun('/stage', 'win32', 'x64', build), join('/stage', 'native', 'timon-job-run.exe'));
+  assert.deepEqual(calls, [['x64', join('/stage', 'native', 'timon-job-run.exe')]]);
+  assert.throws(() => stageJobRun('/stage', 'win32', 'x64', () => null), /No C compiler for timon-job-run/);
+});
+
+test('a Windows package without its job launcher is refused; other OSes carry none', (t) => {
+  const resources = mkdtempSync(join(tmpdir(), 'timon-job-run-pack-'));
+  t.after(() => rmSync(resources, { recursive: true, force: true }));
+  assert.doesNotThrow(() => assertPackagedJobRun(resources, 'linux'));
+  assert.doesNotThrow(() => assertPackagedJobRun(resources, 'darwin'));
+  assert.throws(() => assertPackagedJobRun(resources, 'win32'), /timon-job-run\.exe is missing/);
 });
 
 // ── Built-in plugins: signed with the release, handed to the daemon ─────────

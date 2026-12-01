@@ -13,6 +13,8 @@ var APPLIED_EVENT_NAME = "applied";
 var APPLIED_EVENT_VERSION = 1;
 var IMPORT_ELEMENTS = ["soul", "memory", "skills", "mcp", "routines", "team"];
 var DEFAULT_IMPORT_ROLE = "research";
+var ADD_TEAM_EVENT = "timon:agent-import:add-team";
+var PICK_TEAM_EVENT = "timon:agent-import:pick-team";
 
 // ../../orchestrator/node_modules/zod/v4/core/util.js
 function getEnumValues(entries) {
@@ -25,18 +27,22 @@ function jsonStringifyReplacer(_, value) {
     return value.toString();
   return value;
 }
-function cached(getter) {
-  const set = false;
-  return {
-    get value() {
-      if (!set) {
-        const value = getter();
-        Object.defineProperty(this, "value", { value });
-        return value;
-      }
-      throw new Error("cached value already set");
+var Cached = class {
+  constructor(getter) {
+    this._getter = getter;
+    this._value = void 0;
+  }
+  get value() {
+    const getter = this._getter;
+    if (getter !== void 0) {
+      this._value = getter();
+      this._getter = void 0;
     }
-  };
+    return this._value;
+  }
+};
+function cached(getter) {
+  return new Cached(getter);
 }
 function nullish(input) {
   return input === null || input === void 0;
@@ -53,6 +59,10 @@ function assignProp(target, prop, value) {
     enumerable: true,
     configurable: true
   });
+}
+function rawShape(def) {
+  const desc = Object.getOwnPropertyDescriptor(def, "shape");
+  return desc?.get ? desc.get.raw : desc?.value;
 }
 var captureStackTrace = "captureStackTrace" in Error ? Error.captureStackTrace : (..._args) => {
 };
@@ -144,6 +154,18 @@ function prefixIssues(path, issues) {
 function unwrapMessage(message) {
   return typeof message === "string" ? message : message?.message;
 }
+function sizeCaps(defChecks) {
+  const caps = [];
+  for (const ch of defChecks ?? []) {
+    const d = ch._zod.def;
+    if (!/_(length|size)$|_equals$/.test(d.check))
+      break;
+    const max2 = d.maximum ?? d.length ?? d.size;
+    if (max2 >= 0)
+      caps.push([max2, ch]);
+  }
+  return caps;
+}
 function attachSchema(issues, start, inst) {
   var _a3;
   for (let i = start; i < issues.length; i++) {
@@ -161,13 +183,18 @@ function finalizeIssue(iss, ctx, config2) {
   }
   const schemaError = iss.schema !== iss.inst ? iss.schema?._zod.def?.error : void 0;
   const message = iss.message ? iss.message : unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(schemaError?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config2.customError?.(iss)) ?? unwrapMessage(config2.localeError?.(iss)) ?? "Invalid input";
-  const { inst: _inst, schema: _schema, continue: _continue, input: _input, ...rest } = iss;
-  rest.path ?? (rest.path = []);
-  rest.message = message;
-  if (ctx?.reportInput) {
-    rest.input = _input;
+  const full = {};
+  for (const k of Object.keys(iss)) {
+    if (k === "inst" || k === "schema" || k === "continue" || k === "input" || k === "__proto__")
+      continue;
+    full[k] = iss[k];
   }
-  return rest;
+  full.path ?? (full.path = []);
+  full.message = message;
+  if (ctx?.reportInput) {
+    full.input = iss.input;
+  }
+  return full;
 }
 var highSurrogate = /[\uD800-\uDBFF]/;
 function codePointLength(str2) {
@@ -222,7 +249,7 @@ function defineBound(proto, key, fn) {
   Object.defineProperty(proto, key, {
     configurable: true,
     get() {
-      return own(this, key, fn.bind(this));
+      return this == null ? fn : own(this, key, fn.bind(this));
     },
     set(value) {
       own(this, key, value);
@@ -336,8 +363,7 @@ function $constructor(name2, initializer2, proto, params) {
       } finally {
         _zodDesc.value = void 0;
       }
-    }
-    if (inst._zod.traits.has(name2)) {
+    } else if (inst._zod.traits.has(name2)) {
       return;
     }
     inst._zod.traits.add(name2);
@@ -421,16 +447,12 @@ var _messageDesc = {
   enumerable: true,
   configurable: true
 };
-var _zodDesc2 = { value: void 0, enumerable: false };
 var _issuesDesc = { value: void 0, enumerable: false };
 var _installedToString = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 var initializer = (inst, def) => {
   inst.name = "$ZodError";
-  _zodDesc2.value = inst._zod;
-  Object.defineProperty(inst, "_zod", _zodDesc2);
   _issuesDesc.value = def;
   Object.defineProperty(inst, "issues", _issuesDesc);
-  _zodDesc2.value = void 0;
   _issuesDesc.value = void 0;
   Object.defineProperty(inst, "message", _messageDesc);
   const proto = Object.getPrototypeOf(inst);
@@ -495,21 +517,34 @@ var _safeParse = (_Err) => (schema, value, _ctx) => {
   if (result instanceof Promise) {
     throw new $ZodAsyncError();
   }
-  return result.issues.length ? {
-    success: false,
-    error: new (_Err ?? $ZodError)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
-  } : { success: true, data: result.value };
+  return result.issues.length ? failure(_Err, result.issues, ctx) : { success: true, data: result.value };
 };
 var safeParse = /* @__PURE__ */ _safeParse($ZodRealError);
+function failure(Err, issues, ctx) {
+  let error;
+  return {
+    success: false,
+    get error() {
+      if (!error) {
+        error = new Err(issues.map((iss) => finalizeIssue(iss, ctx, config())));
+        issues = void 0;
+        ctx = void 0;
+      }
+      return error;
+    },
+    set error(e) {
+      error = e;
+      issues = void 0;
+      ctx = void 0;
+    }
+  };
+}
 var _safeParseAsync = (_Err) => async (schema, value, _ctx) => {
   const ctx = _ctx ? { ..._ctx, async: true } : { async: true };
   let result = schema._zod.run({ value, issues: [] }, ctx);
   if (result instanceof Promise)
     result = await result;
-  return result.issues.length ? {
-    success: false,
-    error: new _Err(result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
-  } : { success: true, data: result.value };
+  return result.issues.length ? failure(_Err, result.issues, ctx) : { success: true, data: result.value };
 };
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
 
@@ -536,11 +571,7 @@ function datetime(args) {
   const timeRegex = args.local ? `${qualified}|${timeSource({ precision: args.precision })}` : qualified;
   return new RegExp(`^${dateSource}T(?:${timeRegex})$`);
 }
-var string = (params) => {
-  const regex = params ? `[\\s\\S]{${params?.minimum ?? 0},${params?.maximum ?? ""}}` : `[\\s\\S]*`;
-  return new RegExp(`^${regex}$`);
-};
-var integer = /^-?\d+$/;
+var anyString = /^[\s\S]{0,}$/;
 var number = /^-?\d+(?:\.\d+)?$/;
 var boolean = /^(?:true|false)$/i;
 
@@ -563,16 +594,6 @@ var numericOriginMap = {
 var $ZodCheckLessThan = /* @__PURE__ */ $constructor("$ZodCheckLessThan", (inst, def) => {
   $ZodCheck.init(inst, def);
   const origin = numericOriginMap[typeof def.value];
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    const curr = (def.inclusive ? bag.maximum : bag.exclusiveMaximum) ?? Number.POSITIVE_INFINITY;
-    if (def.value < curr) {
-      if (def.inclusive)
-        bag.maximum = def.value;
-      else
-        bag.exclusiveMaximum = def.value;
-    }
-  });
   inst._zod.check = (payload) => {
     if (def.inclusive ? payload.value <= def.value : payload.value < def.value) {
       return;
@@ -591,16 +612,6 @@ var $ZodCheckLessThan = /* @__PURE__ */ $constructor("$ZodCheckLessThan", (inst,
 var $ZodCheckGreaterThan = /* @__PURE__ */ $constructor("$ZodCheckGreaterThan", (inst, def) => {
   $ZodCheck.init(inst, def);
   const origin = numericOriginMap[typeof def.value];
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    const curr = (def.inclusive ? bag.minimum : bag.exclusiveMinimum) ?? Number.NEGATIVE_INFINITY;
-    if (def.value > curr) {
-      if (def.inclusive)
-        bag.minimum = def.value;
-      else
-        bag.exclusiveMinimum = def.value;
-    }
-  });
   inst._zod.check = (payload) => {
     if (def.inclusive ? payload.value >= def.value : payload.value > def.value) {
       return;
@@ -622,14 +633,6 @@ var $ZodCheckNumberFormat = /* @__PURE__ */ $constructor("$ZodCheckNumberFormat"
   const isInt2 = def.format?.includes("int");
   const origin = isInt2 ? "int" : "number";
   const [minimum, maximum] = NUMBER_FORMAT_RANGES[def.format];
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.format = def.format;
-    bag.minimum = minimum;
-    bag.maximum = maximum;
-    if (isInt2)
-      bag.pattern = integer;
-  });
   inst._zod.check = (payload) => {
     const input = payload.value;
     if (isInt2) {
@@ -699,11 +702,6 @@ var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (ins
   var _a3;
   $ZodCheck.init(inst, def);
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasLength);
-  inst._zod.onattach.push((inst2) => {
-    const curr = inst2._zod.bag.maximum ?? Number.POSITIVE_INFINITY;
-    if (def.maximum < curr)
-      inst2._zod.bag.maximum = def.maximum;
-  });
   inst._zod.check = (payload) => {
     const input = payload.value;
     const units = input.length;
@@ -726,11 +724,6 @@ var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (ins
   var _a3;
   $ZodCheck.init(inst, def);
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasLength);
-  inst._zod.onattach.push((inst2) => {
-    const curr = inst2._zod.bag.minimum ?? Number.NEGATIVE_INFINITY;
-    if (def.minimum > curr)
-      inst2._zod.bag.minimum = def.minimum;
-  });
   inst._zod.check = (payload) => {
     const input = payload.value;
     const units = input.length;
@@ -752,14 +745,6 @@ var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (ins
 var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat", (inst, def) => {
   var _a3, _b2;
   $ZodCheck.init(inst, def);
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.format = def.format;
-    if (def.pattern) {
-      bag.patterns ?? (bag.patterns = /* @__PURE__ */ new Set());
-      bag.patterns.add(def.pattern);
-    }
-  });
   if (def.pattern)
     (_a3 = inst._zod).check ?? (_a3.check = (payload) => {
       def.pattern.lastIndex = 0;
@@ -800,8 +785,8 @@ var $ZodCheckRegex = /* @__PURE__ */ $constructor("$ZodCheckRegex", (inst, def) 
 // ../../orchestrator/node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
-  minor: 5,
-  patch: 1
+  minor: 6,
+  patch: 7
 };
 
 // ../../orchestrator/node_modules/zod/v4/core/schemas.js
@@ -914,15 +899,22 @@ var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
     own(this, "~standard", value);
   }
 });
-var toStandardResult = (r) => r.success ? { value: r.data } : { issues: r.error?.issues };
+var toStandardResult = (r, ctx) => r.issues.length ? { issues: r.issues.map((iss) => finalizeIssue(iss, ctx, config())) } : { value: r.value };
+async function validateAsync(inst, value) {
+  const ctx = { async: true };
+  return toStandardResult(await inst._zod.run({ value, issues: [] }, ctx), ctx);
+}
 function standardProps(inst) {
   return {
     validate: (value) => {
+      const ctx = { async: false };
       try {
-        return toStandardResult(safeParse(inst, value));
+        const r = inst._zod.run({ value, issues: [] }, ctx);
+        if (!(r instanceof Promise))
+          return toStandardResult(r, ctx);
       } catch (_) {
-        return safeParseAsync(inst, value).then(toStandardResult);
       }
+      return validateAsync(inst, value);
     },
     vendor: "zod",
     version: 1
@@ -930,7 +922,7 @@ function standardProps(inst) {
 }
 var $ZodString = /* @__PURE__ */ $constructor("$ZodString", (inst, def) => {
   $ZodType.init(inst, def);
-  inst._zod.pattern = [...inst?._zod.bag?.patterns ?? []].pop() ?? string(inst._zod.bag);
+  inst._zod.pattern = def.pattern ?? anyString;
   inst._zod.parse = (payload, _) => {
     if (def.coerce)
       try {
@@ -955,12 +947,6 @@ var $ZodStringFormat = /* @__PURE__ */ $constructor("$ZodStringFormat", (inst, d
 var $ZodISODateTime = /* @__PURE__ */ $constructor("$ZodISODateTime", (inst, def) => {
   def.pattern ?? (def.pattern = datetime(def));
   $ZodStringFormat.init(inst, def);
-  if (def.local || def.precision === -1) {
-    inst._zod.bag.laxFormat = true;
-    inst._zod.onattach.push((s) => {
-      s._zod.bag.laxFormat = true;
-    });
-  }
 });
 var $ZodISODate = /* @__PURE__ */ $constructor("$ZodISODate", (inst, def) => {
   def.pattern ?? (def.pattern = date);
@@ -976,7 +962,7 @@ var $ZodISODuration = /* @__PURE__ */ $constructor("$ZodISODuration", (inst, def
 });
 var $ZodNumber = /* @__PURE__ */ $constructor("$ZodNumber", (inst, def) => {
   $ZodType.init(inst, def);
-  inst._zod.pattern = inst._zod.bag.pattern ?? number;
+  inst._zod.pattern = number;
   inst._zod.parse = (payload, _ctx) => {
     if (def.coerce)
       try {
@@ -1035,6 +1021,29 @@ var $ZodNever = /* @__PURE__ */ $constructor("$ZodNever", (inst, def) => {
     return payload;
   };
 });
+function capSize(inst, size) {
+  const caps = sizeCaps(inst._zod.def.checks);
+  if (!caps.length)
+    return;
+  const cap = Math.min(...caps.map((c) => c[0]));
+  const parse2 = inst._zod.parse;
+  inst._zod.parse = (payload, ctx) => {
+    const n = size(payload.value);
+    if (n > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
+      for (const [max2, ch] of sizeCaps(inst._zod.def.checks)) {
+        if (n > max2 && ch._zod.def.when(payload)) {
+          const start = payload.issues.length;
+          ch._zod.check(payload);
+          payload.issues[start].continue = false;
+          attachSchema(payload.issues, start, inst);
+          return payload;
+        }
+      }
+    }
+    return parse2(payload, ctx);
+  };
+}
+var arraySize = (input) => Array.isArray(input) ? input.length : -1;
 function handleArrayResult(result, final, index) {
   if (result.issues.length) {
     final.issues.push(...prefixIssues(index, result.issues));
@@ -1058,6 +1067,7 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     }
     payload.value = memo ? memo.alloc(inst, payload, Array(input.length), ctx) : Array(input.length);
     const proms = [];
+    const abortEarly = ctx?.abortEarly;
     for (let i = 0; i < input.length; i++) {
       const item = input[i];
       const result = def.element._zod.run({
@@ -1068,6 +1078,8 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
         proms.push(result.then((result2) => handleArrayResult(result2, payload, i)));
       } else {
         handleArrayResult(result, payload, i);
+        if (abortEarly && result.issues.length !== 0 && aborted(result))
+          break;
       }
     }
     if (proms.length) {
@@ -1075,6 +1087,7 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     }
     return payload;
   };
+  capSize(inst, arraySize);
 });
 function handlePropertyResult(result, final, key, input, optin, optout) {
   const isPresent = key in input;
@@ -1100,7 +1113,7 @@ function handlePropertyResult(result, final, key, input, optin, optout) {
     return;
   }
   if (result.value === void 0) {
-    if (isPresent) {
+    if (isPresent || optin === "defaulted" && !isOptionalOut) {
       final.value[key] = void 0;
     }
   } else {
@@ -1129,14 +1142,20 @@ function normalizeDef(def) {
     optionalKeys: new Set(okeys)
   };
 }
-function handleCatchall(proms, input, payload, ctx, def, inst) {
+function handleCatchall(proms, input, payload, ctx, def, inst, abortEarly) {
   const unrecognized = [];
   const keySet = def.keySet;
   const _catchall = def.catchall._zod;
   const t = _catchall.def.type;
   const optin = _catchall.optin;
   const optout = _catchall.optout;
+  let seen = 0;
   for (const key in input) {
+    if (abortEarly && payload.issues.length !== seen) {
+      if (aborted(payload, seen))
+        break;
+      seen = payload.issues.length;
+    }
     if (keySet.has(key))
       continue;
     if (key === "__proto__") {
@@ -1171,23 +1190,19 @@ function handleCatchall(proms, input, payload, ctx, def, inst) {
     return payload;
   });
 }
-var propShapes = /* @__PURE__ */ new WeakMap();
 var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   $ZodType.init(inst, def);
   const desc = Object.getOwnPropertyDescriptor(def, "shape");
-  if (!desc?.get) {
-    const sh = def.shape;
-    propShapes.set(def, sh);
-    Object.defineProperty(def, "shape", {
-      get: () => {
-        const newSh = { ...sh };
-        Object.defineProperty(def, "shape", {
-          value: newSh
-        });
-        propShapes.set(def, newSh);
-        return newSh;
-      }
-    });
+  const sh = desc?.get ? desc.get.raw : def.shape ?? {};
+  if (sh) {
+    const get = () => {
+      const newSh = { ...sh };
+      Object.defineProperty(def, "shape", { value: newSh });
+      get.raw = newSh;
+      return newSh;
+    };
+    get.raw = sh;
+    Object.defineProperty(def, "shape", { get });
   }
   const _normalized = cached(() => normalizeDef(def));
   defineLazyInternal(inst, "propValues", (zod) => {
@@ -1227,7 +1242,14 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     payload.value = memo ? memo.alloc(inst, payload, {}, ctx) : {};
     const proms = [];
     const shape = value.shape;
+    const abortEarly = ctx?.abortEarly;
+    let seen = payload.issues.length;
     for (const key of value.allKeys) {
+      if (abortEarly && payload.issues.length !== seen) {
+        if (aborted(payload, seen))
+          break;
+        seen = payload.issues.length;
+      }
       if (key === "__proto__")
         continue;
       const el = shape[key];
@@ -1243,7 +1265,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     if (!catchall) {
       return proms.length ? Promise.all(proms).then(() => payload) : payload;
     }
-    return handleCatchall(proms, input, payload, ctx, _normalized.value, inst);
+    return handleCatchall(proms, input, payload, ctx, _normalized.value, inst, abortEarly === true);
   };
 });
 function handleUnionResults(results, final, inst, ctx) {
@@ -1311,16 +1333,37 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
     });
   };
 });
+function discriminatorMap(def) {
+  const map = /* @__PURE__ */ new Map();
+  for (const option of def.options) {
+    const values = option._zod.propValues?.[def.discriminator];
+    if (!values || values.size === 0)
+      throw new Error(`Invalid discriminated union option at index "${def.options.indexOf(option)}"`);
+    for (const value of values) {
+      if (map.has(value)) {
+        if (value !== void 0)
+          throw new Error(`Duplicate discriminator value "${String(value)}"`);
+        map.set(value, null);
+      } else {
+        map.set(value, option);
+      }
+    }
+  }
+  return map;
+}
 var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnion", (inst, def) => {
   def.inclusive = false;
   $ZodUnion.init(inst, def);
   const _super = inst._zod.parse;
   defineLazyInternal(inst, "propValues", (zod) => {
     const propValues = {};
+    let undefinedCount = 0;
     for (const option of zod.def.options) {
       const pv = option._zod.propValues;
       if (!pv || Object.keys(pv).length === 0)
         throw new Error(`Invalid discriminated union option at index "${zod.def.options.indexOf(option)}"`);
+      if (pv[zod.def.discriminator]?.has(void 0))
+        undefinedCount++;
       for (const [k, v] of Object.entries(pv)) {
         if (!Object.prototype.hasOwnProperty.call(propValues, k)) {
           assignProp(propValues, k, /* @__PURE__ */ new Set());
@@ -1330,30 +1373,17 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
         }
       }
     }
+    if (!zod.def.unionFallback && undefinedCount > 1)
+      propValues[zod.def.discriminator]?.delete(void 0);
     return propValues;
   });
   def.options.forEach((option, i) => {
-    const propShape = propShapes.get(option._zod.def);
+    const propShape = rawShape(option._zod.def);
     if (propShape && !Object.prototype.hasOwnProperty.call(propShape, def.discriminator)) {
       throw new Error(`Invalid discriminated union option at index "${i}"`);
     }
   });
-  const disc = cached(() => {
-    const opts = def.options;
-    const map = /* @__PURE__ */ new Map();
-    for (const o of opts) {
-      const values = o._zod.propValues?.[def.discriminator];
-      if (!values || values.size === 0)
-        throw new Error(`Invalid discriminated union option at index "${def.options.indexOf(o)}"`);
-      for (const v of values) {
-        if (map.has(v)) {
-          throw new Error(`Duplicate discriminator value "${String(v)}"`);
-        }
-        map.set(v, o);
-      }
-    }
-    return map;
-  });
+  const disc = cached(() => discriminatorMap(def));
   inst._zod.parse = (payload, ctx) => {
     const input = payload.value;
     if (!isObject(input)) {
@@ -1365,8 +1395,9 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
       });
       return payload;
     }
-    const opt = disc.value.get(input?.[def.discriminator]);
-    if (opt) {
+    const value = input?.[def.discriminator];
+    const opt = disc.value.get(value);
+    if (opt && (value !== void 0 || ctx.direction !== "backward")) {
       return opt._zod.run(payload, ctx);
     }
     if (def.unionFallback || ctx.direction === "backward") {
@@ -1377,7 +1408,7 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
       errors: [],
       note: "No matching discriminator",
       discriminator: def.discriminator,
-      options: Array.from(disc.value.keys()),
+      options: Array.from(disc.value.keys()).filter((value2) => disc.value.get(value2) !== null),
       input,
       path: [def.discriminator],
       inst
@@ -1545,8 +1576,10 @@ var $ZodEnum = /* @__PURE__ */ $constructor("$ZodEnum", (inst, def) => {
   const values = getEnumValues(def.entries);
   const valuesSet = new Set(values);
   inst._zod.values = valuesSet;
-  const patternValues = values.filter((k) => propertyKeyTypes.has(typeof k));
-  inst._zod.pattern = new RegExp(patternValues.length ? `^(${patternValues.map((o) => escapeRegex(o.toString())).join("|")})$` : "^[^\\s\\S]$");
+  defineLazyInternal(inst, "pattern", (zod) => {
+    const patternValues = getEnumValues(zod.def.entries).filter((k) => propertyKeyTypes.has(typeof k));
+    return new RegExp(patternValues.length ? `^(${patternValues.map((o) => escapeRegex(o.toString())).join("|")})$` : "^[^\\s\\S]$");
+  });
   inst._zod.parse = (payload, _ctx) => {
     const input = payload.value;
     if (valuesSet.has(input)) {
@@ -1565,7 +1598,10 @@ var $ZodLiteral = /* @__PURE__ */ $constructor("$ZodLiteral", (inst, def) => {
   $ZodType.init(inst, def);
   const values = new Set(def.values);
   inst._zod.values = values;
-  inst._zod.pattern = new RegExp(def.values.length ? `^(${def.values.map((o) => typeof o === "string" ? escapeRegex(o) : o ? escapeRegex(o.toString()) : String(o)).join("|")})$` : "^[^\\s\\S]$");
+  defineLazyInternal(inst, "pattern", (zod) => {
+    const vals = zod.def.values;
+    return new RegExp(vals.length ? `^(${vals.map((o) => typeof o === "string" ? escapeRegex(o) : o ? escapeRegex(o.toString()) : String(o)).join("|")})$` : "^[^\\s\\S]$");
+  });
   inst._zod.parse = (payload, _ctx) => {
     const input = payload.value;
     if (values.has(input)) {
@@ -1660,12 +1696,14 @@ function handleRefineResult(result, payload, input, inst) {
 }
 
 // ../../orchestrator/node_modules/zod/v4/core/api.js
+function snapshotChecks(def) {
+  if (def.checks)
+    def.checks = [...def.checks];
+  return def;
+}
 // @__NO_SIDE_EFFECTS__
 function _string(Class, params) {
-  return new Class({
-    type: "string",
-    ...normalizeParams(params)
-  });
+  return new Class(snapshotChecks({ type: "string", ...normalizeParams(params) }));
 }
 // @__NO_SIDE_EFFECTS__
 function _isoDateTime(Class, params) {
@@ -1709,11 +1747,7 @@ function _isoDuration(Class, params) {
 }
 // @__NO_SIDE_EFFECTS__
 function _number(Class, params) {
-  return new Class({
-    type: "number",
-    checks: [],
-    ...normalizeParams(params)
-  });
+  return new Class(snapshotChecks({ type: "number", checks: [], ...normalizeParams(params) }));
 }
 // @__NO_SIDE_EFFECTS__
 function _int(Class, params) {
@@ -1976,7 +2010,7 @@ function record(keyType, valueType, params) {
 var ZodMiniEnum = /* @__PURE__ */ $constructor("ZodMiniEnum", (inst, def) => {
   $ZodEnum.init(inst, def);
   ZodMiniType.init(inst, def);
-  inst.options = Object.values(def.entries);
+  inst.options = [...inst._zod.values];
 });
 // @__NO_SIDE_EFFECTS__
 function _enum(values, params) {
@@ -2122,6 +2156,16 @@ var ImportRecordSchema = strictObject({
   rules: array(int()),
   /** The team the import put the agent in; absent on a record written before. */
   team: optional(nullable(string2())),
+  /** The team pack and the installation of it that made the agent; absent for an import. */
+  pack: optional(strictObject({
+    id: string2(),
+    version: string2(),
+    author: nullable(string2()),
+    label: nullable(string2()),
+    installation: int().check(_gte(1))
+  })),
+  /** The agent's name in the pack (`Editor`), which its Timon name (`writing-team.editor`) does not keep: a pack export carries it back. */
+  displayName: optional(string2()),
   /** Somebody else changed the agent since the import. */
   touched: boolean2(),
   importedAt: number2()
@@ -2169,6 +2213,14 @@ function createRecords(kv) {
       const key = refKey(record2.sourceApp, record2.sourceRef, record2.ownerUserId);
       await kv.set(key, record2);
       if (previousKey && previousKey !== key) await kv.del(previousKey);
+    },
+    /** The records of the agents an installation of a team pack made, for its account. */
+    async byPack(owner, pack, installation) {
+      return (await all()).map(({ record: record2 }) => record2).filter((record2) => record2.ownerUserId === owner && record2.pack?.id === pack && record2.pack.installation === installation).sort((a, b) => a.agent.localeCompare(b.agent));
+    },
+    /** The installation numbers of a team pack its account's records still carry: agents kept after a removal hold theirs. */
+    async packInstallations(owner, pack) {
+      return (await all()).flatMap(({ record: record2 }) => record2.ownerUserId === owner && record2.pack?.id === pack ? [record2.pack.installation] : []);
     },
     /** Every record naming `agent` (one normally). */
     async byAgent(agent) {
@@ -2237,7 +2289,7 @@ async function applyPlan(ctx, records, plan) {
     const warnings = [...agent.warnings];
     const undo = [];
     try {
-      await applyAgent(ctx, records, plan.sourceApp, agent, teams, undo, warnings);
+      await applyAgent(ctx, records, plan, agent, teams, undo, warnings);
     } catch (err2) {
       const failures = await rollback(ctx, undo);
       if (failures.length > 0) warnings.push(`Could not undo everything: ${failures.join(", ")}.`);
@@ -2256,7 +2308,13 @@ async function applyPlan(ctx, records, plan) {
     } catch (err2) {
       ctx.log.warn("agent-import:applied could not be published:", errorText(err2));
     }
-    results.push({ ...base, agent: agent.finalName, status: agent.action === "update" ? "updated" : "created", warnings });
+    results.push({
+      ...base,
+      agent: agent.finalName,
+      status: agent.action === "update" ? "updated" : "created",
+      warnings,
+      ...agent.secretsToProvide ? { secretsToProvide: agent.secretsToProvide } : {}
+    });
   }
   return { agents: results, warnings: plan.warnings };
 }
@@ -2272,7 +2330,7 @@ async function rollback(ctx, undo) {
   }
   return failures;
 }
-async function applyAgent(ctx, records, sourceApp, plan, teams, undo, warnings) {
+async function applyAgent(ctx, records, { sourceApp, provenance }, plan, teams, undo, warnings) {
   const name2 = plan.finalName;
   const creating = plan.action === "create";
   const ownerOf = (owned) => owned && owned.ownerUserId !== void 0 ? owned.ownerUserId : plan.ownerUserId;
@@ -2344,7 +2402,7 @@ async function applyAgent(ctx, records, sourceApp, plan, teams, undo, warnings) 
         ...plan.directives !== null ? { directives: plan.directives } : {},
         ...settings(fallback),
         ...plan.selected.skills ? { skills: skillIds } : {},
-        ...plan.selected.mcp ? { mcpServers: serverIds } : {}
+        ...plan.selected.mcp && plan.attachMcp ? { mcpServers: serverIds } : {}
       });
     } else {
       await ctx.agents.update(name2, {
@@ -2352,7 +2410,7 @@ async function applyAgent(ctx, records, sourceApp, plan, teams, undo, warnings) 
         ...plan.directives !== null ? { directives: plan.directives } : {},
         ...settings(fallback),
         ...plan.selected.skills ? { skills: skillIds } : {},
-        ...plan.selected.mcp ? { mcpServers: serverIds } : {}
+        ...plan.selected.mcp && plan.attachMcp ? { mcpServers: serverIds } : {}
       });
     }
   };
@@ -2444,6 +2502,7 @@ async function applyAgent(ctx, records, sourceApp, plan, teams, undo, warnings) 
     triggers: plan.selected.routines ? triggerIds : previous?.triggers ?? [],
     rules: [.../* @__PURE__ */ new Set([...previous?.rules ?? [], ...ruleIds])],
     team: plan.team ? teamId : previous?.team ?? null,
+    ...provenance ? { pack: provenance, displayName: plan.source.displayName } : {},
     touched: false,
     importedAt: Date.now()
   };
@@ -2467,6 +2526,16 @@ var MANIFEST_FILE = "timon-agent-import.json";
 var SOURCE_KEY_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 var SKILL_ID_RE = /^[a-z0-9._-]{1,100}$/;
 var Key = string2().check(_regex(SOURCE_KEY_RE));
+var TEXT_MAX = {
+  soul: 2e5,
+  instructions: 2e5,
+  directives: 2e4,
+  doc: 2e5,
+  skill: 1048576,
+  routine: 1e5,
+  memory: 4e3,
+  prompt: 2e4
+};
 var SECRET_PATH_RE = /(^|\/)(\.env[^/]*|[^/]*\.env|[^/]*\.(pem|key|p12|pfx)|id_[a-z0-9_-]+(\.pub)?|auth\.json|credentials\.json)$/i;
 function isSafeRelativePath(value) {
   if (value === "" || value.includes("\0") || value.includes("\\")) return false;
@@ -2493,7 +2562,7 @@ var ScheduleSchema = discriminatedUnion("kind", [
 ]);
 var RoutineSchema = strictObject({
   name: string2().check(_minLength(1), _maxLength(80)),
-  instruction: string2().check(_minLength(1), _maxLength(1e5)),
+  instruction: string2().check(_minLength(1), _maxLength(TEXT_MAX.routine)),
   schedule: ScheduleSchema,
   timezone: optional(nullable(string2().check(_maxLength(64)))),
   /** Imported routines start in the state they had at the source (the maintainer, 02/11/2026). */
@@ -2502,7 +2571,7 @@ var RoutineSchema = strictObject({
 var SkillSchema = strictObject({
   id: string2().check(_regex(SKILL_ID_RE)),
   /** The `SKILL.md` text. */
-  content: string2().check(_minLength(1), _maxLength(1048576)),
+  content: string2().check(_minLength(1), _maxLength(TEXT_MAX.skill)),
   /** Files beside `SKILL.md` (references, scripts): not imported in v1, so the skill is not either. */
   companionFiles: optional(array(Rel).check(_maxLength(200))),
   hasCode: optional(boolean2())
@@ -2518,13 +2587,13 @@ var McpServerSchema = strictObject({
   secretNames: optional(SecretNames)
 });
 var MemorySchema = strictObject({
-  text: string2().check(_minLength(1), _maxLength(4e3)),
+  text: string2().check(_minLength(1), _maxLength(TEXT_MAX.memory)),
   kind: _enum(["preference", "decision", "pitfall"])
 });
 var DOC_NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,95}\.md$/;
 var DocSchema = strictObject({
   name: string2().check(_regex(DOC_NAME_RE), refine((n) => n.toLowerCase() !== "system-prompt.md", "the system prompt is `instructions`")),
-  content: string2().check(_minLength(1), _maxLength(2e5))
+  content: string2().check(_minLength(1), _maxLength(TEXT_MAX.doc))
 });
 var AvatarSchema = strictObject({
   mime: _enum(["image/png", "image/jpeg", "image/webp", "image/gif"]),
@@ -2561,11 +2630,11 @@ var AgentSchema = strictObject({
   displayName: string2().check(_minLength(1), _maxLength(100)),
   title: optional(string2().check(_maxLength(120))),
   /** Identity: becomes `SOUL.md`. */
-  soul: optional(nullable(string2().check(_maxLength(2e5)))),
+  soul: optional(nullable(string2().check(_maxLength(TEXT_MAX.soul)))),
   /** Working instructions: become the system prompt. */
-  instructions: optional(nullable(string2().check(_maxLength(2e5)))),
+  instructions: optional(nullable(string2().check(_maxLength(TEXT_MAX.instructions)))),
   /** Extra directives added after the role's (a Timon agent's `directives`). */
-  directives: optional(nullable(string2().check(_maxLength(2e4)))),
+  directives: optional(nullable(string2().check(_maxLength(TEXT_MAX.directives)))),
   /**
    * Identity documents written as they are (`SOUL.md`, `USER.md`…): a
    * `SOUL.md` here is the agent's SOUL.md verbatim, instead of the one
@@ -2591,6 +2660,50 @@ var GroupSchema = strictObject({
   members: array(Key).check(_maxLength(100)),
   color: optional(nullable(string2().check(_maxLength(64))))
 });
+var TASK_ROLES = ["code", "review", "merge", "research", "doc", "chore"];
+var PIPELINES_MAX = 20;
+var PIPELINE_STEPS_MAX = 25;
+var RolesSchema = strictObject({
+  code: optional(Key),
+  review: optional(Key),
+  merge: optional(Key),
+  research: optional(Key),
+  doc: optional(Key),
+  chore: optional(Key)
+});
+var StepId = string2().check(_regex(/^[a-z0-9._-]{1,64}$/));
+var PipelineStepSchema = strictObject({
+  id: StepId,
+  agent: Key,
+  prompt: string2().check(_maxLength(TEXT_MAX.prompt)),
+  type: optional(_enum(TASK_ROLES)),
+  deps_on: optional(array(StepId).check(_maxLength(PIPELINE_STEPS_MAX))),
+  priority: optional(int().check(_gte(1), _lte(5)))
+});
+function runsInOrder(steps) {
+  const done = /* @__PURE__ */ new Set();
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const s of steps) {
+      if (!done.has(s.id) && (s.deps_on ?? []).every((d) => done.has(d))) {
+        done.add(s.id);
+        moved = true;
+      }
+    }
+  }
+  return done.size === new Set(steps.map((s) => s.id)).size;
+}
+var PipelineSchema = strictObject({
+  name: string2().check(_minLength(1), _maxLength(200), _regex(/\S/)),
+  description: optional(nullable(string2().check(_maxLength(2e3)))),
+  steps: array(PipelineStepSchema).check(
+    _minLength(1),
+    _maxLength(PIPELINE_STEPS_MAX),
+    refine((steps) => new Set(steps.map((s) => s.id)).size === steps.length, "two steps share an id"),
+    refine((steps) => steps.every((s) => (s.deps_on ?? []).every((d) => d !== s.id && steps.some((o) => o.id === d))), "a step depends on a step the pipeline does not have"),
+    refine(runsInOrder, "its steps wait for each other in a cycle")
+  )
+});
 var AgentImportManifestSchema = strictObject({
   format: literal(MANIFEST_FORMAT),
   version: literal(MANIFEST_VERSION),
@@ -2606,8 +2719,15 @@ var AgentImportManifestSchema = strictObject({
   ),
   groups: optional(array(GroupSchema).check(_maxLength(100))),
   /** What the adapter could not carry, in words for the user. */
-  warnings: optional(array(string2().check(_maxLength(500))).check(_maxLength(200)))
-});
+  warnings: optional(array(string2().check(_maxLength(500))).check(_maxLength(200))),
+  /** A team pack only: the project roles it fills. Optional (v1 evolution rule). */
+  roles: optional(RolesSchema),
+  /** A team pack only: pipelines of its agents. Optional (v1 evolution rule). */
+  pipelines: optional(array(PipelineSchema).check(_maxLength(PIPELINES_MAX)))
+}).check(
+  refine((m) => Object.values(m.roles ?? {}).every((key) => m.agents.some((a) => a.key === key)), "roles: a role names an agent key the document does not have"),
+  refine((m) => (m.pipelines ?? []).every((p) => p.steps.every((s) => m.agents.some((a) => a.key === s.agent))), "pipelines: a step names an agent key the document does not have")
+);
 var ManifestError = class extends Error {
   constructor(message) {
     super(message);
@@ -2632,1053 +2752,8 @@ function parseManifestText(text) {
   return parseManifest(value);
 }
 
-// src/plan.ts
-import { createHash as createHash2 } from "node:crypto";
-import { statSync } from "node:fs";
-import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
-
-// src/redact.ts
-var SECRETISH = /(token|secret|passw|pwd|api[-_]?key|apikey|auth|credential|bearer|private[-_]?key|access[-_]?key|session|cookie|signature|^sig$)/i;
-var BARE_TOKEN = /^(sk-|sk_|ghp_|gho_|ghs_|github_pat_|glpat-|xox[abprs]-|AKIA[0-9A-Z]{12}|ya29\.|Bearer\s)/;
-var REDACTED = "<redacted>";
-var PATH_TOKEN_NAME = "URL path token";
-var decoded = (segment) => {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-};
-function sanitizeUrl(raw, secrets) {
-  let url;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (url.username || url.password) {
-    secrets.add("URL credentials");
-    url.username = "";
-    url.password = "";
-  }
-  for (const key of [...url.searchParams.keys()]) {
-    if (SECRETISH.test(key)) {
-      secrets.add(key);
-      url.searchParams.delete(key);
-    }
-  }
-  if (url.hash && SECRETISH.test(url.hash)) url.hash = "";
-  const segments = url.pathname.split("/");
-  if (segments.some((segment) => BARE_TOKEN.test(decoded(segment)))) {
-    secrets.add(PATH_TOKEN_NAME);
-    url.pathname = segments.map((segment) => BARE_TOKEN.test(decoded(segment)) ? REDACTED : segment).join("/");
-  }
-  return url.href;
-}
-function redactArgs(args, secrets) {
-  const out = [];
-  let hideNext = false;
-  for (const arg of args) {
-    if (hideNext) {
-      out.push(REDACTED);
-      hideNext = false;
-      continue;
-    }
-    const flag = /^(--?[A-Za-z0-9][\w.-]*)(=)?/.exec(arg);
-    if (flag) {
-      if (SECRETISH.test(flag[1])) {
-        secrets.add(flag[1].replace(/^-+/, ""));
-        if (flag[2]) out.push(`${flag[1]}=${REDACTED}`);
-        else {
-          out.push(arg);
-          hideNext = true;
-        }
-        continue;
-      }
-      out.push(arg);
-      continue;
-    }
-    const assignment = /^([A-Za-z_][A-Za-z0-9_]*)=/.exec(arg);
-    if (assignment && SECRETISH.test(assignment[1])) {
-      secrets.add(assignment[1]);
-      out.push(`${assignment[1]}=${REDACTED}`);
-      continue;
-    }
-    if (BARE_TOKEN.test(arg)) {
-      out.push(REDACTED);
-      continue;
-    }
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(arg)) {
-      out.push(sanitizeUrl(arg, secrets) ?? REDACTED);
-      continue;
-    }
-    out.push(arg);
-  }
-  return out;
-}
-
-// src/schedule-map.ts
-var MIN_CADENCE_MINUTES = { trigger: 1, routine: 5 };
-var MINUTES_PER_DAY = 1440;
-var MACROS = {
-  "@yearly": "0 0 1 1 *",
-  "@annually": "0 0 1 1 *",
-  "@monthly": "0 0 1 * *",
-  "@weekly": "0 0 * * 0",
-  "@daily": "0 0 * * *",
-  "@midnight": "0 0 * * *",
-  "@hourly": "0 * * * *"
-};
-var MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-var DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-var FULL_DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-var FIELDS = [
-  { label: "minute", min: 0, max: 59 },
-  { label: "hour", min: 0, max: 23 },
-  { label: "day of month", min: 1, max: 31, question: true, special: /^L$/i },
-  { label: "month", min: 1, max: 12, names: Object.fromEntries(MONTH_NAMES.map((n, i) => [n, i + 1])) },
-  {
-    label: "day of week",
-    min: 0,
-    max: 7,
-    question: true,
-    names: Object.fromEntries(DAY_NAMES.map((n, i) => [n, i])),
-    special: /^[0-7]L$|^[0-7]#[1-5]$/i
-  }
-];
-var CronProblem = class extends Error {
-};
-function parseValue(raw, spec) {
-  const named = spec.names?.[raw.toLowerCase()];
-  if (named !== void 0) return named;
-  if (!/^\d{1,2}$/.test(raw)) throw new CronProblem(`${spec.label}: "${raw}" is not a number`);
-  const value = Number(raw);
-  if (value < spec.min || value > spec.max) {
-    throw new CronProblem(`${spec.label}: ${value} is outside ${spec.min}\u2013${spec.max}`);
-  }
-  return value;
-}
-function parseField(field, spec) {
-  const values = /* @__PURE__ */ new Set();
-  for (const part of field.split(",")) {
-    if (part === "") throw new CronProblem(`${spec.label}: empty list item`);
-    if (spec.special?.test(part)) continue;
-    const [base = "", stepRaw, extra] = part.split("/");
-    if (extra !== void 0) throw new CronProblem(`${spec.label}: "${part}" has two steps`);
-    let step = 1;
-    if (stepRaw !== void 0) {
-      if (!/^\d{1,2}$/.test(stepRaw) || Number(stepRaw) < 1) {
-        throw new CronProblem(`${spec.label}: step "${stepRaw}" must be a positive number`);
-      }
-      step = Number(stepRaw);
-    }
-    let from;
-    let to;
-    if (base === "*" || base === "?" && spec.question === true) {
-      from = spec.min;
-      to = spec.max;
-    } else if (base.includes("-")) {
-      const [a = "", b = "", more] = base.split("-");
-      if (more !== void 0) throw new CronProblem(`${spec.label}: "${base}" is not a range`);
-      from = parseValue(a, spec);
-      to = parseValue(b, spec);
-      if (from > to) throw new CronProblem(`${spec.label}: range "${base}" runs backwards`);
-    } else {
-      from = parseValue(base, spec);
-      to = stepRaw === void 0 ? from : spec.max;
-    }
-    for (let v = from; v <= to; v += step) values.add(v);
-  }
-  return values;
-}
-function parseCron(expression) {
-  const trimmed = expression.trim().replace(/\s+/g, " ");
-  if (trimmed === "") throw new CronProblem("the expression is empty");
-  const lower2 = trimmed.toLowerCase();
-  if (lower2.startsWith("@")) {
-    const expanded = MACROS[lower2];
-    if (expanded === void 0) throw new CronProblem(`"${trimmed}" is not a schedule Timon can run`);
-    return parseCron(expanded);
-  }
-  const fields = trimmed.split(" ");
-  if (fields.length === 6) {
-    throw new CronProblem("six-field expressions (with seconds) are not supported");
-  }
-  if (fields.length !== 5) throw new CronProblem(`expected 5 fields, found ${fields.length}`);
-  const sets = fields.map((f, i) => parseField(f, FIELDS[i]));
-  const isAny = (i) => fields[i] === "*" || fields[i] === "?";
-  return {
-    cron: trimmed,
-    minutes: [...sets[0]].sort((a, b) => a - b),
-    hours: [...sets[1]].sort((a, b) => a - b),
-    everyDay: isAny(2) && isAny(3) && isAny(4),
-    everyHour: isAny(1)
-  };
-}
-function shortestGap(minutes, hours) {
-  const times = [];
-  for (const h of hours) for (const m of minutes) times.push(h * 60 + m);
-  times.sort((a, b) => a - b);
-  const first = times[0];
-  const last = times[times.length - 1];
-  if (first === void 0 || last === void 0) return MINUTES_PER_DAY;
-  let gap = first + MINUTES_PER_DAY - last;
-  for (let i = 1; i < times.length; i += 1) gap = Math.min(gap, times[i] - times[i - 1]);
-  return gap;
-}
-function parseTime(time3) {
-  const match = typeof time3 === "string" ? /^(\d{1,2}):(\d{2})$/.exec(time3.trim()) : null;
-  const hour = Number(match?.[1]);
-  const minute = Number(match?.[2]);
-  if (!match || hour > 23 || minute > 59) throw new CronProblem(`time "${String(time3)}" is not a 24-hour HH:MM`);
-  return { hour, minute };
-}
-function weekdayNumber(day) {
-  if (typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 7) return day % 7;
-  if (typeof day === "string") {
-    const name2 = day.trim().toLowerCase();
-    const index = DAY_NAMES.findIndex((short, i) => name2 === short || name2 === FULL_DAY_NAMES[i]);
-    if (index >= 0) return index;
-  }
-  throw new CronProblem(`"${String(day)}" is not a day of the week`);
-}
-function intervalToCron(minutes) {
-  if (typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1) {
-    throw new CronProblem(`interval "${String(minutes)}" is not a whole number of minutes`);
-  }
-  if (minutes < 60 && 60 % minutes === 0) return minutes === 1 ? "* * * * *" : `*/${minutes} * * * *`;
-  if (minutes % 60 === 0 && 24 % (minutes / 60) === 0) {
-    const hours = minutes / 60;
-    if (hours === 1) return "0 * * * *";
-    if (hours === 24) return "0 0 * * *";
-    return `0 */${hours} * * *`;
-  }
-  throw new CronProblem(
-    `every ${minutes} minutes has no cron equivalent: only intervals that divide an hour or a day evenly can be imported`
-  );
-}
-function sourceToCron(schedule, warnings) {
-  switch (schedule.kind) {
-    case "cron":
-      if (typeof schedule.expression !== "string") throw new CronProblem("the expression is missing");
-      return schedule.expression;
-    case "interval":
-      return intervalToCron(schedule.minutes);
-    case "hourly": {
-      const minute = schedule.minute ?? 0;
-      if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
-        throw new CronProblem(`minute "${String(minute)}" is outside 0\u201359`);
-      }
-      return `${minute} * * * *`;
-    }
-    case "daily": {
-      const { hour, minute } = parseTime(schedule.time);
-      return `${minute} ${hour} * * *`;
-    }
-    case "weekdays": {
-      const { hour, minute } = parseTime(schedule.time);
-      return `${minute} ${hour} * * 1-5`;
-    }
-    case "weekly": {
-      const { hour, minute } = parseTime(schedule.time);
-      if (!Array.isArray(schedule.days) || schedule.days.length === 0) throw new CronProblem("no day of the week given");
-      const days = [...new Set(schedule.days.map(weekdayNumber))].sort((a, b) => a - b);
-      return `${minute} ${hour} * * ${days.join(",")}`;
-    }
-    case "monthly": {
-      const { hour, minute } = parseTime(schedule.time);
-      const { day } = schedule;
-      if (!Number.isInteger(day) || day < 1 || day > 31) throw new CronProblem(`day of month "${String(day)}" is outside 1\u201331`);
-      if (day > 28) warnings.push(`Runs on day ${day} only in the months that have one.`);
-      return `${minute} ${hour} ${day} * *`;
-    }
-    default:
-      throw new CronProblem(`unknown schedule kind "${String(schedule.kind)}"`);
-  }
-}
-function canonicalTimeZone(raw) {
-  const name2 = raw.trim();
-  if (!/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/.test(name2) || name2.length > 64) return null;
-  try {
-    return new Intl.DateTimeFormat("en-US", { timeZone: name2 }).resolvedOptions().timeZone;
-  } catch {
-    return null;
-  }
-}
-function resolveTimeZone(raw, sensitive, warnings) {
-  if (raw === null || raw === void 0 || typeof raw === "string" && raw.trim() === "") {
-    if (sensitive) warnings.push("No time zone in the source: it runs in the time zone of the machine Timon runs on.");
-    return null;
-  }
-  const tz = typeof raw === "string" ? canonicalTimeZone(raw) : null;
-  if (tz === null) {
-    warnings.push(`Unknown time zone "${String(raw)}": it runs in the time zone of the machine Timon runs on.`);
-  }
-  return tz;
-}
-function mapSchedule(input, target = "trigger") {
-  const enabled = input.enabledInSource === true;
-  const warnings = [];
-  const { schedule } = input;
-  const kind = schedule?.kind;
-  if (typeof schedule !== "object" || schedule === null) {
-    return { skipped: true, reason: 'Invalid schedule: unknown schedule kind "none".', enabled, warnings };
-  }
-  if (kind === "once") {
-    const at = schedule.at;
-    const time3 = typeof at === "string" ? Date.parse(at) : Number.NaN;
-    if (Number.isNaN(time3)) return { skipped: true, reason: `one-off run at "${String(at)}" is not a valid date`, enabled, warnings };
-    return {
-      skipped: true,
-      reason: "One-off runs are not imported yet: shown here so it can be recreated by hand.",
-      enabled,
-      onceAt: new Date(time3).toISOString(),
-      warnings
-    };
-  }
-  let parsed;
-  try {
-    parsed = parseCron(sourceToCron(schedule, warnings));
-  } catch (err2) {
-    if (!(err2 instanceof CronProblem)) throw err2;
-    return { skipped: true, reason: `Invalid schedule: ${err2.message}.`, enabled, warnings };
-  }
-  const floor = MIN_CADENCE_MINUTES[target];
-  const gap = shortestGap(parsed.minutes, parsed.hours);
-  if (gap < floor) {
-    return {
-      skipped: true,
-      reason: `Runs every ${gap} minute${gap === 1 ? "" : "s"}; Timon runs a routine at most every ${floor} minute${floor === 1 ? "" : "s"}.`,
-      enabled,
-      warnings
-    };
-  }
-  const sensitive = !(parsed.everyHour && parsed.everyDay);
-  const tz = target === "routine" ? null : resolveTimeZone(input.timezone, sensitive, warnings);
-  if (target === "routine" && sensitive && input.timezone) {
-    warnings.push(`Time zone "${String(input.timezone)}" dropped: it runs in the time zone of the machine Timon runs on.`);
-  }
-  return { skipped: false, cron: parsed.cron, tz, enabled, warnings };
-}
-
-// src/skill-text.ts
-var KEY_RE = /^\s*allowed[-_]tools\s*:/i;
-var CONTINUATION_RE = /^(\s+\S|\s*-\s)/;
-function dropKey(lines) {
-  const out = [];
-  let removed = false;
-  let skipping = false;
-  for (const line of lines) {
-    if (KEY_RE.test(line)) {
-      removed = true;
-      skipping = true;
-      continue;
-    }
-    if (skipping && CONTINUATION_RE.test(line)) continue;
-    skipping = false;
-    out.push(line);
-  }
-  return { lines: out, removed };
-}
-function stripAllowedTools(content) {
-  if (!/^\s*---/.test(content)) return { content, removed: false };
-  const lines = content.split(/\r?\n/);
-  const open5 = lines.findIndex((line) => line.trim() === "---");
-  const close = open5 < 0 ? -1 : lines.findIndex((line, i) => i > open5 && line.trim() === "---");
-  if (open5 < 0 || close < 0) {
-    const all = dropKey(lines);
-    return { content: all.lines.join("\n"), removed: all.removed };
-  }
-  const head = dropKey(lines.slice(open5 + 1, close));
-  const rest = lines.slice(close);
-  const tail = dropKey(rest.slice(1));
-  const removed = head.removed || tail.removed;
-  if (!removed) return { content, removed: false };
-  return { content: [...lines.slice(0, open5 + 1), ...head.lines, rest[0], ...tail.lines].join("\n"), removed };
-}
-
-// src/source-ref.ts
-var EXPORT_SOURCE_APP = "timon";
-var SOURCE_REF_MAX = 300;
-var STABLE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-var STABLE_REF_RE = /^timon:([a-f0-9]{16}):id:([0-9a-f-]{36})$/;
-function legacySourceRef(instance, name2) {
-  return `timon:${instance}:${name2.toLowerCase()}`.slice(0, SOURCE_REF_MAX);
-}
-function exportSourceRef(instance, agent) {
-  if (typeof agent.id === "string" && STABLE_ID_RE.test(agent.id)) return `timon:${instance}:id:${agent.id}`;
-  return legacySourceRef(instance, agent.name);
-}
-function sourceRefAliases(sourceApp, agent) {
-  if (sourceApp !== EXPORT_SOURCE_APP) return [];
-  const match = STABLE_REF_RE.exec(agent.sourceRef);
-  if (!match || !STABLE_ID_RE.test(match[2])) return [];
-  return [legacySourceRef(match[1], agent.displayName)];
-}
-
-// src/plan.ts
-var MEMORY_RULES_PER_AGENT = 64;
-var ROUTINE_PROMPT_MAX = 2e4;
-var AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-var AGENT_NAME_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*$/u;
-var AGENT_NAME_MAX_BYTES = 80;
-var WINDOWS_RESERVED_RE = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/iu;
-var utf8Bytes = (value) => new TextEncoder().encode(value).length;
-var validAgentName = (name2) => AGENT_NAME_RE.test(name2) && utf8Bytes(name2) <= AGENT_NAME_MAX_BYTES && !name2.endsWith(".") && !WINDOWS_RESERVED_RE.test(name2.split(".")[0] ?? "");
-var clipAgentName = (value, max2) => {
-  let out = "";
-  for (const char of value) {
-    if (utf8Bytes(out + char) > max2) break;
-    out += char;
-  }
-  return out.replace(/[.-]+$/, "");
-};
-var agentWithSuffix = (base, n) => {
-  if (n === 1) return base;
-  const tail = `-${n}`;
-  return clipAgentName(base, AGENT_NAME_MAX_BYTES - tail.length) + tail;
-};
-var PREFIX_MAX = 30;
-var SUFFIX_TRIES = 50;
-var sha = (text) => createHash2("sha256").update(text).digest("hex");
-var lower = (s) => s.toLowerCase();
-function slugPrefix(app) {
-  const slug = app.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, PREFIX_MAX).replace(/-$/, "");
-  return slug || "import";
-}
-function serverSlug(name2) {
-  const slug = name2.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 90).replace(/[-.]+$/, "");
-  return slug || "mcp";
-}
-var withSuffix = (base, n, max2) => {
-  if (n === 1) return base;
-  const tail = `-${n}`;
-  return base.slice(0, max2 - tail.length) + tail;
-};
-function isLocalUrl(url) {
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "localhost" || /\.(localhost|local|internal|lan|home)$/.test(host)) return true;
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
-  if (v4) {
-    const a = Number(v4[1]);
-    const b = Number(v4[2]);
-    return a === 0 || a === 10 || a === 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127;
-  }
-  return host === "::1" || host === "::" || /^f[cd]/.test(host) || /^fe[89ab]/.test(host);
-}
-function avatarOk(mime, data) {
-  if (Math.floor(data.length * 3 / 4) > AVATAR_MAX_BYTES + 3) return false;
-  const head = Buffer.from(data.slice(0, 24), "base64");
-  switch (mime) {
-    case "image/png":
-      return head.subarray(0, 4).equals(Buffer.from([137, 80, 78, 71]));
-    case "image/jpeg":
-      return head[0] === 255 && head[1] === 216 && head[2] === 255;
-    case "image/gif":
-      return head.subarray(0, 4).toString("latin1") === "GIF8";
-    case "image/webp":
-      return head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP";
-    default:
-      return false;
-  }
-}
-function isDirectory(path) {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
-function segmentsOf(path) {
-  return path.split(/[\\/]+/).filter((s) => s !== "" && s !== "." && s !== ".." && !/^[A-Za-z]:$/.test(s));
-}
-var CWD_TAIL_MAX = 4;
-function suggestCwd(sourceCwd, home = homedir(), exists2 = isDirectory) {
-  const segments = segmentsOf(sourceCwd);
-  for (let n = Math.min(segments.length - 1, CWD_TAIL_MAX); n >= 1; n -= 1) {
-    const candidate = join(home, ...segments.slice(-n));
-    if (exists2(candidate)) return candidate;
-  }
-  return null;
-}
-function soulOf(agent) {
-  const parts = [`# ${agent.displayName}`];
-  if (agent.title) parts.push(`*${agent.title}*`);
-  if (agent.soul && agent.soul.trim()) parts.push(agent.soul.trim());
-  return `${parts.join("\n\n")}
-`;
-}
-var COMMAND_LINE_MAX = 200;
-function commandLine(command, args, secrets) {
-  const program = command ? redactArgs([command.split(/[\\/]/).pop() ?? command], secrets)[0] ?? "" : "";
-  return [program, ...redactArgs(args ?? [], secrets)].join(" ").trim().slice(0, COMMAND_LINE_MAX);
-}
-var listOf = (names) => names.slice(0, 20).join(", ") + (names.length > 20 ? ", \u2026" : "");
-async function planImport(ctx, records, manifest, options = {}) {
-  const sourceApp = manifest.source.app;
-  const origin = `plugin:${ctx.id}`;
-  const superadmin = ctx.user()?.is_superadmin === true;
-  const caller = { userId: ctx.user()?.id ?? null, superadmin };
-  const holds = (permission) => {
-    try {
-      ctx.assertPermission(permission);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const may = {
-    skills: holds("skills:manage"),
-    mcp: holds("mcp:manage"),
-    routines: holds("triggers:manage") && holds("kanban:write")
-  };
-  const warnings = [...manifest.warnings ?? []];
-  if (!may.skills) warnings.push("Your account may not write skills: the skills are left out.");
-  if (!may.mcp) warnings.push("Your account may not declare MCP servers: they are left out.");
-  if (!may.routines) warnings.push("Your account may not create triggers and tasks: the routines are left out.");
-  const agents = await ctx.agents.list();
-  const byName = new Map(agents.map((a) => [lower(a.name), a]));
-  const skills = new Map((await ctx.skills.list()).map((s) => [s.id, s]));
-  const servers = new Map((await ctx.mcpServers.list()).map((s) => [s.id, s]));
-  const teams = await ctx.agents.teams.list();
-  let catalog = null;
-  if (manifest.agents.some((a) => a.hints?.backend)) {
-    try {
-      catalog = await ctx.backends.list();
-    } catch {
-      warnings.push("The backends of this Timon could not be read: imported agents use the default backend and model.");
-    }
-  }
-  let prefix = options.prefix ?? slugPrefix(sourceApp);
-  if (options.prefix === void 0) {
-    const foreign = agents.some((a) => lower(a.name).startsWith(`${prefix}.`) && a.createdBy !== origin);
-    if (foreign) {
-      warnings.push(`Names starting with "${prefix}." are already used by other agents: imported agents are named "import.<name>".`);
-      prefix = "import";
-    }
-  }
-  const choices = new Map((options.agents ?? []).map((c) => [c.sourceRef, c]));
-  const taken = new Set(byName.keys());
-  const claimedSkills = /* @__PURE__ */ new Map();
-  const runSkills = /* @__PURE__ */ new Map();
-  const claimedServers = /* @__PURE__ */ new Set();
-  const runServers = /* @__PURE__ */ new Map();
-  const groupsOf = /* @__PURE__ */ new Map();
-  for (const group of manifest.groups ?? []) {
-    for (const key of new Set(group.members)) groupsOf.set(key, [...groupsOf.get(key) ?? [], group]);
-  }
-  const skillId = async (sourceId, content) => {
-    const sameRun = runSkills.get(`${sourceId}\0${sha(content)}`);
-    if (sameRun) return sameRun;
-    for (let n = 1; n <= SUFFIX_TRIES; n += 1) {
-      const id = withSuffix(sourceId, n, 100);
-      if (claimedSkills.has(id)) continue;
-      const existing = skills.get(id);
-      if (existing) {
-        const owner = existing.mine ? await records.skill(id) : null;
-        if (!owner || !ownedBy(owner.ownerUserId, caller) || owner.sourceApp !== sourceApp || owner.sourceId !== sourceId) continue;
-      }
-      claimedSkills.set(id, sourceId);
-      runSkills.set(`${sourceId}\0${sha(content)}`, id);
-      return id;
-    }
-    return null;
-  };
-  const serverId = async (name2) => {
-    const sameRun = runServers.get(name2);
-    if (sameRun) return sameRun;
-    const base = serverSlug(name2);
-    for (let n = 1; n <= SUFFIX_TRIES; n += 1) {
-      const id = withSuffix(base, n, 100);
-      if (claimedServers.has(id)) continue;
-      const existing = servers.get(id);
-      if (existing) {
-        const owner = existing.mine ? await records.mcp(id) : null;
-        if (!owner || !ownedBy(owner.ownerUserId, caller) || owner.sourceApp !== sourceApp || owner.sourceId !== name2) continue;
-      }
-      claimedServers.add(id);
-      runServers.set(name2, id);
-      return id;
-    }
-    return null;
-  };
-  const changedByHand = async (record2) => {
-    if (record2.touched) return true;
-    for (const file of FINGERPRINTED_DOCS) {
-      if (!(file in record2.docs)) continue;
-      const now = fingerprint(await ctx.agents.docs.get(record2.agent, file));
-      if (now !== record2.docs[file]) return true;
-    }
-    return false;
-  };
-  const plans = [];
-  const extra = /* @__PURE__ */ new Map();
-  for (const source of manifest.agents) {
-    const choice = choices.get(source.sourceRef);
-    const notes = [];
-    const aliases = sourceRefAliases(sourceApp, source);
-    const found = await records.find(sourceApp, source.sourceRef, caller, aliases);
-    const record2 = found?.record ?? null;
-    const current = record2 ? byName.get(lower(record2.agent)) : void 0;
-    const previous = record2 && current && current.mine ? record2 : null;
-    let action = previous ? "update" : "create";
-    let finalName = previous ? current.name : "";
-    if (!previous) {
-      let base = clipAgentName(`${prefix}.${source.key}`, AGENT_NAME_MAX_BYTES);
-      if (choice?.name !== void 0) {
-        const chosen = choice.name.normalize("NFC");
-        if (validAgentName(chosen)) base = chosen;
-        else notes.push(`"${choice.name.slice(0, 100)}" is not a valid agent name: ${base} is used instead.`);
-      }
-      for (let n = 1; n <= SUFFIX_TRIES && !finalName; n += 1) {
-        const candidate = agentWithSuffix(base, n);
-        if (!taken.has(lower(candidate))) finalName = candidate;
-      }
-      if (!finalName) {
-        action = "skip";
-        finalName = base;
-        notes.push("No free name was found for this agent.");
-      } else if (lower(finalName) !== lower(base)) {
-        notes.push(`${base} is taken: the agent is named ${finalName}.`);
-      }
-    } else if (choice?.name !== void 0 && choice.name !== finalName) {
-      notes.push(`Already imported as ${finalName}: the name stays.`);
-    }
-    if (action !== "skip") taken.add(lower(finalName));
-    if (choice?.include === false) {
-      action = "skip";
-      notes.push("Left out.");
-    } else if (previous && await changedByHand(previous)) {
-      action = "skip";
-      notes.push(`${finalName} was changed by hand since it was imported: it is not overwritten. Rename or delete it to import it again.`);
-    }
-    const hints = source.hints ?? {};
-    const setRole = !previous || choice?.role !== void 0;
-    const roleFromSource = choice?.role === void 0 && !previous && hints.role !== void 0;
-    let role = choice?.role ?? (previous ? current.role ?? DEFAULT_IMPORT_ROLE : hints.role ?? DEFAULT_IMPORT_ROLE);
-    if (setRole && role === "orchestrator" && !superadmin) {
-      notes.push(`Only a superadmin may import an orchestrator: the role is ${DEFAULT_IMPORT_ROLE}.`);
-      role = DEFAULT_IMPORT_ROLE;
-    }
-    if (hints.main) notes.push("This was the main agent at the source: it is imported as an ordinary agent, the main agent here stays the same.");
-    const projectFromSource = choice?.project === void 0 && !previous && hints.project !== void 0;
-    const project = projectFromSource ? hints.project : choice?.project;
-    const sourceCwd = hints.cwd ?? null;
-    let cwd = choice?.cwd ?? null;
-    let cwdFromSource = false;
-    let cwdSuggestion = null;
-    if (choice?.cwd === void 0 && sourceCwd !== null) {
-      if (isAbsolute(sourceCwd) && isDirectory(sourceCwd)) {
-        cwd = sourceCwd;
-        cwdFromSource = true;
-      } else {
-        cwdSuggestion = suggestCwd(sourceCwd);
-        notes.push(cwdSuggestion ? `The working directory at the source (${sourceCwd.slice(0, 300)}) does not exist on this machine: ${cwdSuggestion} looks like it, choose it to use it. Until then the agent has no working directory.` : `The working directory at the source (${sourceCwd.slice(0, 300)}) does not exist on this machine: the agent has no working directory until you choose one.`);
-      }
-    }
-    const cwdMissing = cwd !== null && !isDirectory(cwd);
-    if (cwdMissing) notes.push("The chosen working directory does not exist: the agent is created without it.");
-    let backend = null;
-    let model = null;
-    let backendMissing = false;
-    let modelMissing = false;
-    if (hints.backend !== void 0 && catalog) {
-      const wanted = hints.backend;
-      const entry = catalog.backends.find((b) => b.id === wanted) ?? catalog.backends.find((b) => b.id === wanted.split("@")[0]);
-      if (!entry) {
-        backendMissing = true;
-        notes.push(`Backend ${wanted} is not available here: the agent uses the default backend and model.`);
-      } else {
-        backend = entry.id;
-        if (entry.id !== wanted) notes.push(`Backend ${wanted} is an account of the source machine: the agent uses ${entry.id}.`);
-        if (hints.model !== void 0) {
-          const offered = entry.models.some((m) => m.slug === hints.model) || (entry.slugPrefixes ?? []).some((p) => hints.model.startsWith(p));
-          if (offered) model = hints.model;
-          else {
-            modelMissing = true;
-            notes.push(`Model ${hints.model} is not offered by ${entry.id} here: the agent uses its default model.`);
-          }
-        }
-      }
-    } else if (hints.backend === void 0 && hints.model) {
-      notes.push(`The model at the source (${hints.model}) is not carried over: the agent uses Timon's default.`);
-    }
-    const wants = (element) => choice?.elements?.[element] ?? true;
-    const skillPlans = [];
-    for (const skill of source.skills ?? []) {
-      if ((skill.companionFiles?.length ?? 0) > 0 || skill.hasCode === true) {
-        notes.push(`Skill ${skill.id} comes with files or scripts: not imported.`);
-        continue;
-      }
-      const stripped = stripAllowedTools(skill.content);
-      if (stripped.removed) notes.push(`Skill ${skill.id}: its pre-authorised tools (allowed-tools) are removed.`);
-      if (!stripped.content.trim()) continue;
-      if (!may.skills || !wants("skills") || action === "skip") {
-        skillPlans.push({ sourceId: skill.id, finalId: skill.id, content: stripped.content });
-        continue;
-      }
-      const id = await skillId(skill.id, stripped.content);
-      if (!id) {
-        notes.push(`Skill ${skill.id}: no free id was found, not imported.`);
-        continue;
-      }
-      if (id !== skill.id) notes.push(`Skill ${skill.id} is imported as ${id}: the id is taken.`);
-      skillPlans.push({ sourceId: skill.id, finalId: id, content: stripped.content });
-    }
-    const mcpPlans = [];
-    const secretNames = new Set(source.hints?.secretNames ?? []);
-    for (const server of source.mcpServers ?? []) {
-      for (const name2 of server.secretNames ?? []) secretNames.add(name2);
-      if (server.transport === "stdio") {
-        const line = commandLine(server.command, server.args, secretNames);
-        notes.push(`MCP server ${server.name} runs a command on this machine${line ? ` (${line})` : ""}: not created. Add it by hand from the MCP servers page if you trust it.`);
-        continue;
-      }
-      let url = null;
-      try {
-        url = server.url ? new URL(server.url) : null;
-      } catch {
-        url = null;
-      }
-      if (!url || url.protocol !== "https:" && url.protocol !== "http:" || url.username || url.password) {
-        notes.push(`MCP server ${server.name} has no usable http(s) address: not created.`);
-        continue;
-      }
-      const found2 = /* @__PURE__ */ new Set();
-      url = new URL(sanitizeUrl(url.href, found2) ?? url.href);
-      if (found2.size > 0) {
-        for (const name2 of found2) secretNames.add(name2);
-        notes.push(`MCP server ${server.name}: its address carried a secret (${listOf([...found2])}), removed. Enter it again once the server is created.`);
-      }
-      if (isLocalUrl(url)) {
-        notes.push(`MCP server ${server.name} points at a local or private address: not created.`);
-        continue;
-      }
-      if (!may.mcp || !wants("mcp") || action === "skip") {
-        mcpPlans.push({ name: server.name, finalId: serverSlug(server.name), url: url.href });
-        continue;
-      }
-      const id = await serverId(server.name);
-      if (!id) {
-        notes.push(`MCP server ${server.name}: no free id was found, not created.`);
-        continue;
-      }
-      mcpPlans.push({ name: server.name, finalId: id, url: url.href });
-    }
-    if (secretNames.size > 0) notes.push(`Secrets to enter again in the vault: ${listOf([...secretNames])}.`);
-    const memories = (source.memories ?? []).slice(0, MEMORY_RULES_PER_AGENT);
-    const dropped = (source.memories?.length ?? 0) - memories.length;
-    if (dropped > 0) notes.push(`${dropped} memories over the limit of ${MEMORY_RULES_PER_AGENT} per agent are not imported.`);
-    const routinePlans = [];
-    let activeRoutines = 0;
-    const keepActive = choice?.keepRoutinesActive === true;
-    for (const routine of source.routines ?? []) {
-      const mapped = mapSchedule({
-        schedule: routine.schedule,
-        timezone: routine.timezone ?? null,
-        enabledInSource: routine.enabledInSource
-      }, "trigger");
-      if (mapped.skipped) {
-        notes.push(`Routine "${routine.name}": ${mapped.reason}`);
-        continue;
-      }
-      for (const warning of mapped.warnings) notes.push(`Routine "${routine.name}": ${warning}`);
-      if (routine.instruction.length > ROUTINE_PROMPT_MAX) {
-        notes.push(`Routine "${routine.name}": its instruction is longer than ${ROUTINE_PROMPT_MAX} characters, not imported.`);
-        continue;
-      }
-      if (mapped.enabled) activeRoutines += 1;
-      routinePlans.push({ name: routine.name, instruction: routine.instruction, cron: mapped.cron, tz: mapped.tz, enabled: mapped.enabled && keepActive });
-    }
-    if (activeRoutines > 0 && !keepActive) {
-      notes.push(`${activeRoutines} routine(s) switched on at the source are imported switched off: choose to keep them active to have them run.`);
-    }
-    let team = null;
-    const groups = groupsOf.get(source.key) ?? [];
-    if (groups[0]) {
-      const group = groups[0];
-      const existing = teams.find((t) => lower(t.name) === lower(group.name));
-      team = { groupKey: group.key, name: group.name, color: group.color ?? null, existingId: existing?.id ?? null };
-      if (groups.length > 1) notes.push(`An agent belongs to one team: ${group.name} is kept, not ${listOf(groups.slice(1).map((g) => g.name))}.`);
-    }
-    let avatar = null;
-    if (source.avatar) {
-      if (avatarOk(source.avatar.mime, source.avatar.dataBase64)) avatar = { mime: source.avatar.mime, data: source.avatar.dataBase64 };
-      else notes.push("The picture is not a valid image of its type, or is too large: not imported.");
-    }
-    const deliveries = source.hints?.deliveries ?? [];
-    if (deliveries.length > 0) notes.push(`Deliveries are not carried over: ${listOf(deliveries)}.`);
-    if (source.hints?.hasHistory) notes.push("The conversation history is not imported.");
-    const soulDoc = (source.docs ?? []).find((d) => d.name.toLowerCase() === "soul.md");
-    const otherDocs = (source.docs ?? []).filter((d) => d !== soulDoc).map((d) => ({ name: d.name, content: d.content }));
-    const counts = {
-      soul: 1,
-      memory: memories.length,
-      skills: skillPlans.length,
-      mcp: mcpPlans.length,
-      routines: routinePlans.length,
-      team: team ? 1 : 0
-    };
-    const allowed = {
-      soul: true,
-      memory: true,
-      skills: may.skills,
-      mcp: may.mcp,
-      routines: may.routines,
-      team: true
-    };
-    const selected = Object.fromEntries(IMPORT_ELEMENTS.map((e) => [e, action !== "skip" && allowed[e] && wants(e) && counts[e] > 0]));
-    const agentPlan = {
-      source,
-      action,
-      finalName,
-      role,
-      setRole,
-      project,
-      cwd: cwdMissing ? null : cwd,
-      record: previous,
-      recordKey: previous ? found?.key ?? null : null,
-      aliases,
-      ownerUserId: caller.userId,
-      backend,
-      model,
-      fromSource: { role: roleFromSource, project: projectFromSource, cwd: cwdFromSource },
-      systemPrompt: source.instructions ?? "",
-      directives: source.directives ?? null,
-      soul: selected.soul ? soulDoc?.content ?? soulOf(source) : null,
-      docs: selected.soul ? otherDocs : [],
-      avatar,
-      selected,
-      skills: selected.skills ? skillPlans : [],
-      mcp: selected.mcp ? mcpPlans : [],
-      memories: selected.memory ? memories : [],
-      routines: selected.routines ? routinePlans : [],
-      team: selected.team ? team : null,
-      counts,
-      warnings: notes
-    };
-    plans.push(agentPlan);
-    extra.set(agentPlan, { cwdSuggestion, backendMissing, modelMissing, activeRoutines });
-  }
-  const preview = {
-    source: { app: sourceApp, exportedAt: manifest.source.exportedAt ?? null },
-    warnings,
-    agents: plans.map((p) => {
-      const elements = Object.fromEntries(IMPORT_ELEMENTS.map((e) => [e, { count: p.counts[e], selected: p.selected[e] }]));
-      const choice = choices.get(p.source.sourceRef);
-      return {
-        sourceRef: p.source.sourceRef,
-        displayName: p.source.displayName,
-        action: p.action,
-        warnings: p.warnings,
-        finalName: p.finalName,
-        role: p.role,
-        project: p.project ?? null,
-        cwd: choice?.cwd ?? p.cwd,
-        cwdMissing: (choice?.cwd ?? null) !== null && p.cwd === null,
-        sourceCwd: p.source.hints?.cwd ?? null,
-        cwdSuggestion: extra.get(p)?.cwdSuggestion ?? null,
-        backend: p.backend,
-        model: p.model,
-        backendMissing: extra.get(p)?.backendMissing ?? false,
-        modelMissing: extra.get(p)?.modelMissing ?? false,
-        activeRoutines: extra.get(p)?.activeRoutines ?? 0,
-        elements
-      };
-    })
-  };
-  return { sourceApp, agents: plans, warnings, preview };
-}
-
-// src/readers/policy.ts
-var ReaderError = class extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-    this.name = "ReaderError";
-  }
-  code;
-};
-var DENIED_SEGMENTS = [
-  // `.env`, `.env.local`, `.envrc`, `.env_prod`, `prod.env`: any name starting
-  // with `.env` is treated as a secret store, at the cost of a rare false positive.
-  /^\.env/i,
-  /\.env$/i,
-  /^auth\.json$/i,
-  /^credentials\.json$/i,
-  // Hermes / CLI credentials
-  /^state\.db(-wal|-shm|-journal)?$/i,
-  // Hermes state database and its journals
-  /\.(pem|key|p12|pfx)$/i,
-  // certificates and private keys
-  // SSH keys (`id_rsa`, `id_ed25519.pub`). An extension other than `.pub`
-  // means an ordinary file (`id_mapping.md`), which stays readable.
-  /^id_[a-z0-9_-]+(\.pub)?$/i,
-  /^\.git$/i,
-  /^node_modules$/i,
-  /^\.ssh$/i,
-  /^\.gnupg$/i,
-  // Not secrets but OS bookkeeping a Finder or Explorer zip carries: AppleDouble
-  // copies (`__MACOSX/…/._SKILL.md`) would otherwise reach an adapter asking for `**`.
-  /^__MACOSX$/,
-  /^\._/,
-  /^\.DS_Store$/i,
-  /^Thumbs\.db$/i,
-  /^desktop\.ini$/i
-];
-var NESTED_ARCHIVE = /\.(zip|tar|tgz|tbz2?|txz|gz|bz2|xz|zst|7z|rar|jar)$/i;
-function isDeniedSegment(segment) {
-  return DENIED_SEGMENTS.some((re) => re.test(segment));
-}
-function isNestedArchive(fileName) {
-  return NESTED_ARCHIVE.test(fileName);
-}
-function deniedPrefix(segments) {
-  for (let i = 0; i < segments.length; i++) {
-    if (isDeniedSegment(segments[i] ?? "")) return segments.slice(0, i + 1).join("/");
-  }
-  return null;
-}
-var WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
-function isUnportableSegment(segment) {
-  if (segment === "" || segment === "." || segment === "..") return true;
-  if (/[<>:"|?*\\\u0000-\u001f]/.test(segment)) return true;
-  if (segment.endsWith(".") || segment.endsWith(" ")) return true;
-  return WINDOWS_RESERVED.test(segment);
-}
-function archiveEntrySegments(raw) {
-  if (raw.includes("\0")) throw new ReaderError("unsafe-path", "archive entry name contains a NUL byte");
-  const name2 = raw.replaceAll("\\", "/");
-  if (name2.startsWith("/") || /^[a-zA-Z]:/.test(name2)) {
-    throw new ReaderError("unsafe-path", `archive entry ${JSON.stringify(raw)} has an absolute path`);
-  }
-  const parts = name2.split("/").filter((part) => part !== "" && part !== ".");
-  if (parts.includes("..")) {
-    throw new ReaderError("unsafe-path", `archive entry ${JSON.stringify(raw)} escapes the archive (\`..\`)`);
-  }
-  return parts.map((part) => part.normalize("NFC"));
-}
-function segmentRegExp(segment) {
-  let out = "";
-  for (const ch of segment) {
-    if (ch === "*") out += "[^/]*";
-    else if (ch === "?") out += "[^/]";
-    else out += ch.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  }
-  return new RegExp(`^${out}$`, "u");
-}
-function compileGlob(pattern) {
-  const parts = pattern.split("/").filter((part) => part !== "" && part !== ".");
-  if (pattern.startsWith("/") || pattern.includes("\\") || parts.includes("..") || parts.length === 0) {
-    throw new ReaderError("unsafe-path", `invalid wants pattern ${JSON.stringify(pattern)}`);
-  }
-  return {
-    source: pattern,
-    segments: parts.map((part) => part === "**" ? "**" : segmentRegExp(part.normalize("NFC")))
-  };
-}
-function matchFrom(glob, gi, path, pi) {
-  if (gi === glob.length) return pi === path.length;
-  const g = glob[gi];
-  if (g === "**") {
-    for (let skip = pi; skip <= path.length; skip++) {
-      if (matchFrom(glob, gi + 1, path, skip)) return true;
-    }
-    return false;
-  }
-  const seg = path[pi];
-  if (seg === void 0 || g === void 0 || !g.test(seg)) return false;
-  return matchFrom(glob, gi + 1, path, pi + 1);
-}
-function globMatches(glob, segments) {
-  return matchFrom(glob.segments, 0, segments, 0);
-}
-function globMayMatchBelow(glob, dirSegments) {
-  let gi = 0;
-  for (const seg of dirSegments) {
-    const g = glob.segments[gi];
-    if (g === "**") return true;
-    if (g === void 0 || !g.test(seg)) return false;
-    gi++;
-  }
-  return gi < glob.segments.length;
-}
-function compileWants(wants) {
-  if (wants.length === 0) throw new ReaderError("unsafe-path", "an adapter must declare at least one wants pattern");
-  return wants.map(compileGlob);
-}
-var SKILL_FILE = "skill.md";
-function parentOf(path) {
-  const at = path.lastIndexOf("/");
-  return at === -1 ? "" : path.slice(0, at);
-}
-function planSelection(candidates, limits) {
-  const skipped = [];
-  const sorted = [...candidates].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-  let kept = [];
-  for (const c of sorted) {
-    if (c.size > limits.maxFileBytes) skipped.push({ path: c.path, reason: "too-large" });
-    else kept.push(c);
-  }
-  const byKey = /* @__PURE__ */ new Map();
-  for (const c of kept) {
-    const key = c.path.toLowerCase();
-    const group = byKey.get(key);
-    if (group) group.push(c);
-    else byKey.set(key, [c]);
-  }
-  const colliding = /* @__PURE__ */ new Set();
-  for (const group of byKey.values()) {
-    if (group.length < 2) continue;
-    for (const c of group) {
-      colliding.add(c);
-      skipped.push({ path: c.path, reason: "case-collision" });
-    }
-  }
-  kept = kept.filter((c) => !colliding.has(c));
-  const skillDirs = new Set(
-    kept.filter((c) => (c.path.split("/").pop() ?? "").toLowerCase() === SKILL_FILE).map((c) => parentOf(c.path))
-  );
-  if (skillDirs.size > 0) {
-    const owner = (path) => {
-      for (let dir = parentOf(path); ; dir = parentOf(dir)) {
-        if (skillDirs.has(dir)) return dir;
-        if (dir === "") return null;
-      }
-    };
-    const usage = /* @__PURE__ */ new Map();
-    const owners = /* @__PURE__ */ new Map();
-    for (const c of kept) {
-      const dir = owner(c.path);
-      if (dir === null) continue;
-      owners.set(c, dir);
-      const u = usage.get(dir) ?? { bytes: 0, files: 0 };
-      u.bytes += c.size;
-      u.files += 1;
-      usage.set(dir, u);
-    }
-    const oversized = /* @__PURE__ */ new Set();
-    for (const [dir, u] of usage) {
-      if (u.bytes > limits.maxSkillBytes || u.files > limits.maxSkillFiles) {
-        oversized.add(dir);
-        skipped.push({ path: dir === "" ? "." : dir, reason: "skill-too-large" });
-      }
-    }
-    if (oversized.size > 0) kept = kept.filter((c) => !oversized.has(owners.get(c) ?? "\0"));
-  }
-  if (kept.length > limits.maxFiles) {
-    throw new ReaderError("too-many-files", `the source holds more than ${limits.maxFiles} importable files`);
-  }
-  const total = kept.reduce((sum, c) => sum + c.size, 0);
-  if (total > limits.maxBytes) {
-    throw new ReaderError("too-large", `the source holds more than ${limits.maxBytes} bytes of importable files`);
-  }
-  return { keep: kept, skipped };
-}
-
-// src/readers/zip.ts
-import { open } from "node:fs/promises";
+// src/pack.ts
+import { createHash as createHash4 } from "node:crypto";
 
 // node_modules/fflate/esm/index.mjs
 import { createRequire } from "node:module";
@@ -4592,6 +3667,1529 @@ function zipSync(data, opts) {
   return out;
 }
 
+// src/plan.ts
+import { createHash as createHash3 } from "node:crypto";
+import { statSync } from "node:fs";
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
+
+// src/redact.ts
+var SECRETISH = /(token|secret|passw|pwd|api[-_]?key|apikey|auth|credential|bearer|private[-_]?key|access[-_]?key|session|cookie|signature|^sig$)/i;
+var BARE_TOKEN = /^(sk-|sk_|ghp_|gho_|ghs_|github_pat_|glpat-|xox[abprs]-|AKIA[0-9A-Z]{12}|ya29\.|Bearer\s)/;
+var REDACTED = "<redacted>";
+var PATH_TOKEN_NAME = "URL path token";
+var FRAGMENT_TOKEN_NAME = "URL fragment token";
+var decoded = (segment) => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+function sanitizeUrl(raw, secrets) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.username || url.password) {
+    secrets.add("URL credentials");
+    url.username = "";
+    url.password = "";
+  }
+  for (const [key, value] of [...url.searchParams]) {
+    if (SECRETISH.test(key) || BARE_TOKEN.test(value)) {
+      secrets.add(key);
+      url.searchParams.delete(key);
+    }
+  }
+  const fragment = decoded(url.hash.slice(1));
+  const secretPair = (pair) => {
+    const [name2 = "", ...rest] = pair.split("=");
+    return rest.length > 0 && SECRETISH.test(name2) || [name2, ...rest].some((part) => BARE_TOKEN.test(part));
+  };
+  if (fragment && fragment.split(/[&;,]/).some(secretPair)) {
+    secrets.add(FRAGMENT_TOKEN_NAME);
+    url.hash = "";
+  }
+  const segments = url.pathname.split("/");
+  if (segments.some((segment) => BARE_TOKEN.test(decoded(segment)))) {
+    secrets.add(PATH_TOKEN_NAME);
+    url.pathname = segments.map((segment) => BARE_TOKEN.test(decoded(segment)) ? REDACTED : segment).join("/");
+  }
+  return url.href;
+}
+function redactArgs(args, secrets) {
+  const out = [];
+  let hideNext = false;
+  for (const arg of args) {
+    if (hideNext) {
+      out.push(REDACTED);
+      hideNext = false;
+      continue;
+    }
+    const flag = /^(--?[A-Za-z0-9][\w.-]*)(=)?/.exec(arg);
+    if (flag) {
+      if (SECRETISH.test(flag[1])) {
+        secrets.add(flag[1].replace(/^-+/, ""));
+        if (flag[2]) out.push(`${flag[1]}=${REDACTED}`);
+        else {
+          out.push(arg);
+          hideNext = true;
+        }
+        continue;
+      }
+      out.push(arg);
+      continue;
+    }
+    const assignment = /^([A-Za-z_][A-Za-z0-9_]*)=/.exec(arg);
+    if (assignment && SECRETISH.test(assignment[1])) {
+      secrets.add(assignment[1]);
+      out.push(`${assignment[1]}=${REDACTED}`);
+      continue;
+    }
+    if (BARE_TOKEN.test(arg)) {
+      out.push(REDACTED);
+      continue;
+    }
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(arg)) {
+      out.push(sanitizeUrl(arg, secrets) ?? REDACTED);
+      continue;
+    }
+    out.push(arg);
+  }
+  return out;
+}
+var PATH_PLACEHOLDER = "<path>";
+var EMAIL_PLACEHOLDER = "<email>";
+var PATH_TAIL = /[^\s"'`<>|]*(?: [^\s"'`<>|\\/]*[\\/][^\s"'`<>|]*)*/.source;
+var ABSOLUTE_PATH = new RegExp([
+  /\bfile:\/\/[^\s"'`<>|]*/.source,
+  String.raw`(?:\b[A-Za-z]:[\\/](?:Users|Documents and Settings)|(?<![\w:/.~-])\/(?:home|Users))[\\/][^\s"'\x60<>|\\/]+(?: [\p{L}\p{N}'-]+){0,2}(?:[\\/]${PATH_TAIL})?`,
+  String.raw`\b[A-Za-z]:[\\/]${PATH_TAIL}`,
+  // The separator is required: `~half the time` is English, `~ada/notes` is a home.
+  /(?<![\w:/.~-])~[A-Za-z][\w.-]*[\\/][^\s"'`<>|]*/.source,
+  /\\\\[\w.$-]+\\[^\s"'`<>|]*/.source,
+  /(?:%[A-Za-z_]+%|\$HOME|\$\{HOME\})[\\/][^\s"'`<>|]*/.source,
+  /(?<![\w:/.~-])~[\\/][^\s"'`<>|]*/.source,
+  /(?<![\w:/.~-])\/(?:home|Users|root|tmp|var|etc|opt|usr|mnt|srv|media|Volumes|private|Library|Applications|run|snap|workspace)(?![\w.-])[^\s"'`<>|]*/.source
+].join("|"), "gu");
+var EMAIL = /[\p{L}\p{N}_.%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu;
+var INLINE_TOKEN = /\b(?:sk-|sk_|ghp_|gho_|ghs_|github_pat_|glpat-|xox[abprs]-|ya29\.)[\w.-]{12,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}|\bAIza[\w-]{30,}/g;
+function looksLikePath(value) {
+  return /[\\]/.test(value) || /^[.~/]/.test(value) || /^[A-Za-z]:/.test(value) || /^file:/i.test(value) || scrubText(value, { paths: 0, emails: 0, tokens: 0 }) !== value;
+}
+function scrubText(text, counts) {
+  const keepTail = (match, placeholder) => placeholder + (/[.,;:!?)\]]+$/.exec(match)?.[0] ?? "");
+  return text.replace(INLINE_TOKEN, (m) => {
+    counts.tokens += 1;
+    return keepTail(m, REDACTED);
+  }).replace(ABSOLUTE_PATH, (m) => {
+    counts.paths += 1;
+    return keepTail(m, PATH_PLACEHOLDER);
+  }).replace(EMAIL, () => {
+    counts.emails += 1;
+    return EMAIL_PLACEHOLDER;
+  });
+}
+
+// src/schedule-map.ts
+var MIN_CADENCE_MINUTES = { trigger: 1, routine: 5 };
+var MINUTES_PER_DAY = 1440;
+var MACROS = {
+  "@yearly": "0 0 1 1 *",
+  "@annually": "0 0 1 1 *",
+  "@monthly": "0 0 1 * *",
+  "@weekly": "0 0 * * 0",
+  "@daily": "0 0 * * *",
+  "@midnight": "0 0 * * *",
+  "@hourly": "0 * * * *"
+};
+var MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+var DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+var FULL_DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+var FIELDS = [
+  { label: "minute", min: 0, max: 59 },
+  { label: "hour", min: 0, max: 23 },
+  { label: "day of month", min: 1, max: 31, question: true, special: /^L$/i },
+  { label: "month", min: 1, max: 12, names: Object.fromEntries(MONTH_NAMES.map((n, i) => [n, i + 1])) },
+  {
+    label: "day of week",
+    min: 0,
+    max: 7,
+    question: true,
+    names: Object.fromEntries(DAY_NAMES.map((n, i) => [n, i])),
+    special: /^[0-7]L$|^[0-7]#[1-5]$/i
+  }
+];
+var CronProblem = class extends Error {
+};
+function parseValue(raw, spec) {
+  const named = spec.names?.[raw.toLowerCase()];
+  if (named !== void 0) return named;
+  if (!/^\d{1,2}$/.test(raw)) throw new CronProblem(`${spec.label}: "${raw}" is not a number`);
+  const value = Number(raw);
+  if (value < spec.min || value > spec.max) {
+    throw new CronProblem(`${spec.label}: ${value} is outside ${spec.min}\u2013${spec.max}`);
+  }
+  return value;
+}
+function parseField(field, spec) {
+  const values = /* @__PURE__ */ new Set();
+  for (const part of field.split(",")) {
+    if (part === "") throw new CronProblem(`${spec.label}: empty list item`);
+    if (spec.special?.test(part)) continue;
+    const [base = "", stepRaw, extra] = part.split("/");
+    if (extra !== void 0) throw new CronProblem(`${spec.label}: "${part}" has two steps`);
+    let step = 1;
+    if (stepRaw !== void 0) {
+      if (!/^\d{1,2}$/.test(stepRaw) || Number(stepRaw) < 1) {
+        throw new CronProblem(`${spec.label}: step "${stepRaw}" must be a positive number`);
+      }
+      step = Number(stepRaw);
+    }
+    let from;
+    let to;
+    if (base === "*" || base === "?" && spec.question === true) {
+      from = spec.min;
+      to = spec.max;
+    } else if (base.includes("-")) {
+      const [a = "", b = "", more] = base.split("-");
+      if (more !== void 0) throw new CronProblem(`${spec.label}: "${base}" is not a range`);
+      from = parseValue(a, spec);
+      to = parseValue(b, spec);
+      if (from > to) throw new CronProblem(`${spec.label}: range "${base}" runs backwards`);
+    } else {
+      from = parseValue(base, spec);
+      to = stepRaw === void 0 ? from : spec.max;
+    }
+    for (let v = from; v <= to; v += step) values.add(v);
+  }
+  return values;
+}
+function parseCron(expression) {
+  const trimmed = expression.trim().replace(/\s+/g, " ");
+  if (trimmed === "") throw new CronProblem("the expression is empty");
+  const lower2 = trimmed.toLowerCase();
+  if (lower2.startsWith("@")) {
+    const expanded = MACROS[lower2];
+    if (expanded === void 0) throw new CronProblem(`"${trimmed}" is not a schedule Timon can run`);
+    return parseCron(expanded);
+  }
+  const fields = trimmed.split(" ");
+  if (fields.length === 6) {
+    throw new CronProblem("six-field expressions (with seconds) are not supported");
+  }
+  if (fields.length !== 5) throw new CronProblem(`expected 5 fields, found ${fields.length}`);
+  const sets = fields.map((f, i) => parseField(f, FIELDS[i]));
+  const isAny = (i) => fields[i] === "*" || fields[i] === "?";
+  return {
+    cron: trimmed,
+    minutes: [...sets[0]].sort((a, b) => a - b),
+    hours: [...sets[1]].sort((a, b) => a - b),
+    everyDay: isAny(2) && isAny(3) && isAny(4),
+    everyHour: isAny(1)
+  };
+}
+function shortestGap(minutes, hours) {
+  const times = [];
+  for (const h of hours) for (const m of minutes) times.push(h * 60 + m);
+  times.sort((a, b) => a - b);
+  const first = times[0];
+  const last = times[times.length - 1];
+  if (first === void 0 || last === void 0) return MINUTES_PER_DAY;
+  let gap = first + MINUTES_PER_DAY - last;
+  for (let i = 1; i < times.length; i += 1) gap = Math.min(gap, times[i] - times[i - 1]);
+  return gap;
+}
+function parseTime(time3) {
+  const match = typeof time3 === "string" ? /^(\d{1,2}):(\d{2})$/.exec(time3.trim()) : null;
+  const hour = Number(match?.[1]);
+  const minute = Number(match?.[2]);
+  if (!match || hour > 23 || minute > 59) throw new CronProblem(`time "${String(time3)}" is not a 24-hour HH:MM`);
+  return { hour, minute };
+}
+function weekdayNumber(day) {
+  if (typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 7) return day % 7;
+  if (typeof day === "string") {
+    const name2 = day.trim().toLowerCase();
+    const index = DAY_NAMES.findIndex((short, i) => name2 === short || name2 === FULL_DAY_NAMES[i]);
+    if (index >= 0) return index;
+  }
+  throw new CronProblem(`"${String(day)}" is not a day of the week`);
+}
+function intervalToCron(minutes) {
+  if (typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1) {
+    throw new CronProblem(`interval "${String(minutes)}" is not a whole number of minutes`);
+  }
+  if (minutes < 60 && 60 % minutes === 0) return minutes === 1 ? "* * * * *" : `*/${minutes} * * * *`;
+  if (minutes % 60 === 0 && 24 % (minutes / 60) === 0) {
+    const hours = minutes / 60;
+    if (hours === 1) return "0 * * * *";
+    if (hours === 24) return "0 0 * * *";
+    return `0 */${hours} * * *`;
+  }
+  throw new CronProblem(
+    `every ${minutes} minutes has no cron equivalent: only intervals that divide an hour or a day evenly can be imported`
+  );
+}
+function sourceToCron(schedule, warnings) {
+  switch (schedule.kind) {
+    case "cron":
+      if (typeof schedule.expression !== "string") throw new CronProblem("the expression is missing");
+      return schedule.expression;
+    case "interval":
+      return intervalToCron(schedule.minutes);
+    case "hourly": {
+      const minute = schedule.minute ?? 0;
+      if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
+        throw new CronProblem(`minute "${String(minute)}" is outside 0\u201359`);
+      }
+      return `${minute} * * * *`;
+    }
+    case "daily": {
+      const { hour, minute } = parseTime(schedule.time);
+      return `${minute} ${hour} * * *`;
+    }
+    case "weekdays": {
+      const { hour, minute } = parseTime(schedule.time);
+      return `${minute} ${hour} * * 1-5`;
+    }
+    case "weekly": {
+      const { hour, minute } = parseTime(schedule.time);
+      if (!Array.isArray(schedule.days) || schedule.days.length === 0) throw new CronProblem("no day of the week given");
+      const days = [...new Set(schedule.days.map(weekdayNumber))].sort((a, b) => a - b);
+      return `${minute} ${hour} * * ${days.join(",")}`;
+    }
+    case "monthly": {
+      const { hour, minute } = parseTime(schedule.time);
+      const { day } = schedule;
+      if (!Number.isInteger(day) || day < 1 || day > 31) throw new CronProblem(`day of month "${String(day)}" is outside 1\u201331`);
+      if (day > 28) warnings.push(`Runs on day ${day} only in the months that have one.`);
+      return `${minute} ${hour} ${day} * *`;
+    }
+    default:
+      throw new CronProblem(`unknown schedule kind "${String(schedule.kind)}"`);
+  }
+}
+function canonicalTimeZone(raw) {
+  const name2 = raw.trim();
+  if (!/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/.test(name2) || name2.length > 64) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: name2 }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+function resolveTimeZone(raw, sensitive, warnings) {
+  if (raw === null || raw === void 0 || typeof raw === "string" && raw.trim() === "") {
+    if (sensitive) warnings.push("No time zone in the source: it runs in the time zone of the machine Timon runs on.");
+    return null;
+  }
+  const tz = typeof raw === "string" ? canonicalTimeZone(raw) : null;
+  if (tz === null) {
+    warnings.push(`Unknown time zone "${String(raw)}": it runs in the time zone of the machine Timon runs on.`);
+  }
+  return tz;
+}
+function mapSchedule(input, target = "trigger") {
+  const enabled = input.enabledInSource === true;
+  const warnings = [];
+  const { schedule } = input;
+  const kind = schedule?.kind;
+  if (typeof schedule !== "object" || schedule === null) {
+    return { skipped: true, reason: 'Invalid schedule: unknown schedule kind "none".', enabled, warnings };
+  }
+  if (kind === "once") {
+    const at = schedule.at;
+    const time3 = typeof at === "string" ? Date.parse(at) : Number.NaN;
+    if (Number.isNaN(time3)) return { skipped: true, reason: `one-off run at "${String(at)}" is not a valid date`, enabled, warnings };
+    return {
+      skipped: true,
+      reason: "One-off runs are not imported yet: shown here so it can be recreated by hand.",
+      enabled,
+      onceAt: new Date(time3).toISOString(),
+      warnings
+    };
+  }
+  let parsed;
+  try {
+    parsed = parseCron(sourceToCron(schedule, warnings));
+  } catch (err2) {
+    if (!(err2 instanceof CronProblem)) throw err2;
+    return { skipped: true, reason: `Invalid schedule: ${err2.message}.`, enabled, warnings };
+  }
+  const floor = MIN_CADENCE_MINUTES[target];
+  const gap = shortestGap(parsed.minutes, parsed.hours);
+  if (gap < floor) {
+    return {
+      skipped: true,
+      reason: `Runs every ${gap} minute${gap === 1 ? "" : "s"}; Timon runs a routine at most every ${floor} minute${floor === 1 ? "" : "s"}.`,
+      enabled,
+      warnings
+    };
+  }
+  const sensitive = !(parsed.everyHour && parsed.everyDay);
+  const tz = target === "routine" ? null : resolveTimeZone(input.timezone, sensitive, warnings);
+  if (target === "routine" && sensitive && input.timezone) {
+    warnings.push(`Time zone "${String(input.timezone)}" dropped: it runs in the time zone of the machine Timon runs on.`);
+  }
+  return { skipped: false, cron: parsed.cron, tz, enabled, warnings };
+}
+
+// src/skill-text.ts
+var KEY_RE = /^\s*allowed[-_]tools\s*:/i;
+var CONTINUATION_RE = /^(\s+\S|\s*-\s)/;
+function dropKey(lines) {
+  const out = [];
+  let removed = false;
+  let skipping = false;
+  for (const line of lines) {
+    if (KEY_RE.test(line)) {
+      removed = true;
+      skipping = true;
+      continue;
+    }
+    if (skipping && CONTINUATION_RE.test(line)) continue;
+    skipping = false;
+    out.push(line);
+  }
+  return { lines: out, removed };
+}
+function stripAllowedTools(content) {
+  if (!/^\s*---/.test(content)) return { content, removed: false };
+  const lines = content.split(/\r?\n/);
+  const open5 = lines.findIndex((line) => line.trim() === "---");
+  const close = open5 < 0 ? -1 : lines.findIndex((line, i) => i > open5 && line.trim() === "---");
+  if (open5 < 0 || close < 0) {
+    const all = dropKey(lines);
+    return { content: all.lines.join("\n"), removed: all.removed };
+  }
+  const head = dropKey(lines.slice(open5 + 1, close));
+  const rest = lines.slice(close);
+  const tail = dropKey(rest.slice(1));
+  const removed = head.removed || tail.removed;
+  if (!removed) return { content, removed: false };
+  return { content: [...lines.slice(0, open5 + 1), ...head.lines, rest[0], ...tail.lines].join("\n"), removed };
+}
+
+// src/source-ref.ts
+import { createHash as createHash2 } from "node:crypto";
+var EXPORT_SOURCE_APP = "timon";
+var SOURCE_REF_MAX = 300;
+var STABLE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var STABLE_REF_RE = /^timon:([a-f0-9]{16}):id:([0-9a-f-]{36})$/;
+function legacySourceRef(instance, name2) {
+  return `timon:${instance}:${name2.toLowerCase()}`.slice(0, SOURCE_REF_MAX);
+}
+function exportSourceRef(instance, agent) {
+  if (typeof agent.id === "string" && STABLE_ID_RE.test(agent.id)) return `timon:${instance}:id:${agent.id}`;
+  return legacySourceRef(instance, agent.name);
+}
+function packSourceRef(packId, instance, agent) {
+  const hash = createHash2("sha256").update(JSON.stringify([packId, exportSourceRef(instance, agent)])).digest("hex").slice(0, 32);
+  return `pack:${packId}:${hash}`;
+}
+function sourceRefAliases(sourceApp, agent) {
+  if (sourceApp !== EXPORT_SOURCE_APP) return [];
+  const match = STABLE_REF_RE.exec(agent.sourceRef);
+  if (!match || !STABLE_ID_RE.test(match[2])) return [];
+  return [legacySourceRef(match[1], agent.displayName)];
+}
+
+// src/variables.ts
+var PACK_VARIABLES = ["project.name", "project.slug", "team.name", "agent.name"];
+var PLACEHOLDER_RE = /\{\{\s*([^{}\s]{1,64})\s*\}\}/g;
+var isVariable = (name2) => PACK_VARIABLES.includes(name2);
+function expandText(text, values, unknown) {
+  return text.replace(PLACEHOLDER_RE, (whole, name2) => {
+    if (!isVariable(name2)) {
+      unknown.add(whole);
+      return whole;
+    }
+    return values[name2] ?? whole;
+  });
+}
+var RUN_INPUT_RE = /^\{\{\s*input\./;
+function expandPipelines(pipelines, values, names, unknown, cut) {
+  return pipelines.map((p) => ({
+    ...p,
+    steps: p.steps.map((s) => {
+      const agent = names.get(s.agent);
+      const found = /* @__PURE__ */ new Set();
+      const prompt = expandText(s.prompt, agent === void 0 ? values : { ...values, "agent.name": agent }, found);
+      for (const name2 of found) if (!RUN_INPUT_RE.test(name2)) unknown.add(name2);
+      return { ...s, prompt: fitText(prompt, TEXT_MAX.prompt, `pipeline "${p.name}", step ${s.id}`, cut) };
+    })
+  }));
+}
+function fitText(text, max2, field, cut) {
+  if (text.length <= max2) return text;
+  cut.push(field);
+  const last = text.charCodeAt(max2 - 1);
+  const end = last >= 55296 && last <= 56319 ? max2 - 1 : max2;
+  return text.slice(0, end);
+}
+function expandAgent(agent, values, unknown, cut = []) {
+  const x = (text, max2, field) => fitText(expandText(text, values, unknown), max2, field, cut);
+  const maybe = (text, max2, field) => typeof text === "string" ? x(text, max2, field) : text;
+  return {
+    ...agent,
+    soul: maybe(agent.soul, TEXT_MAX.soul, "soul"),
+    instructions: maybe(agent.instructions, TEXT_MAX.instructions, "instructions"),
+    directives: maybe(agent.directives, TEXT_MAX.directives, "directives"),
+    ...agent.docs ? { docs: agent.docs.map((d) => ({ ...d, content: x(d.content, TEXT_MAX.doc, `document ${d.name}`) })) } : {},
+    ...agent.skills ? { skills: agent.skills.map((s) => ({ ...s, content: x(s.content, TEXT_MAX.skill, `skill ${s.id}`) })) } : {},
+    ...agent.routines ? { routines: agent.routines.map((r, i) => ({ ...r, instruction: x(r.instruction, TEXT_MAX.routine, `routine ${i + 1}`) })) } : {},
+    ...agent.memories ? { memories: agent.memories.map((m, i) => ({ ...m, text: x(m.text, TEXT_MAX.memory, `memory ${i + 1}`) })) } : {}
+  };
+}
+
+// src/plan.ts
+var MEMORY_RULES_PER_AGENT = 64;
+var ROUTINE_PROMPT_MAX = 2e4;
+var AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+var AGENT_NAME_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*$/u;
+var AGENT_NAME_MAX_BYTES = 80;
+var WINDOWS_RESERVED_RE = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/iu;
+var utf8Bytes = (value) => new TextEncoder().encode(value).length;
+var validAgentName = (name2) => AGENT_NAME_RE.test(name2) && utf8Bytes(name2) <= AGENT_NAME_MAX_BYTES && !name2.endsWith(".") && !WINDOWS_RESERVED_RE.test(name2.split(".")[0] ?? "");
+var clipAgentName = (value, max2) => {
+  let out = "";
+  for (const char of value) {
+    if (utf8Bytes(out + char) > max2) break;
+    out += char;
+  }
+  return out.replace(/[.-]+$/, "");
+};
+var agentWithSuffix = (base, n) => {
+  if (n === 1) return base;
+  const tail = `-${n}`;
+  return clipAgentName(base, AGENT_NAME_MAX_BYTES - tail.length) + tail;
+};
+var PREFIX_MAX = 30;
+var SUFFIX_TRIES = 50;
+var sha = (text) => createHash3("sha256").update(text).digest("hex");
+var lower = (s) => s.toLowerCase();
+function slugPrefix(app) {
+  const slug = app.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, PREFIX_MAX).replace(/-$/, "");
+  return slug || "import";
+}
+function serverSlug(name2) {
+  const slug = name2.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 90).replace(/[-.]+$/, "");
+  return slug || "mcp";
+}
+var withSuffix = (base, n, max2) => {
+  if (n === 1) return base;
+  const tail = `-${n}`;
+  return base.slice(0, max2 - tail.length) + tail;
+};
+function isLocalUrl(url) {
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || /\.(localhost|local|internal|lan|home)$/.test(host)) return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    return a === 0 || a === 10 || a === 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127;
+  }
+  return host === "::1" || host === "::" || /^f[cd]/.test(host) || /^fe[89ab]/.test(host);
+}
+function avatarOk(mime, data) {
+  if (Math.floor(data.length * 3 / 4) > AVATAR_MAX_BYTES + 3) return false;
+  const head = Buffer.from(data.slice(0, 24), "base64");
+  switch (mime) {
+    case "image/png":
+      return head.subarray(0, 4).equals(Buffer.from([137, 80, 78, 71]));
+    case "image/jpeg":
+      return head[0] === 255 && head[1] === 216 && head[2] === 255;
+    case "image/gif":
+      return head.subarray(0, 4).toString("latin1") === "GIF8";
+    case "image/webp":
+      return head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP";
+    default:
+      return false;
+  }
+}
+function isDirectory(path) {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+function segmentsOf(path) {
+  return path.split(/[\\/]+/).filter((s) => s !== "" && s !== "." && s !== ".." && !/^[A-Za-z]:$/.test(s));
+}
+var CWD_TAIL_MAX = 4;
+function suggestCwd(sourceCwd, home = homedir(), exists2 = isDirectory) {
+  const segments = segmentsOf(sourceCwd);
+  for (let n = Math.min(segments.length - 1, CWD_TAIL_MAX); n >= 1; n -= 1) {
+    const candidate = join(home, ...segments.slice(-n));
+    if (exists2(candidate)) return candidate;
+  }
+  return null;
+}
+function soulOf(agent) {
+  const parts = [`# ${agent.displayName}`];
+  if (agent.title) parts.push(`*${agent.title}*`);
+  if (agent.soul && agent.soul.trim()) parts.push(agent.soul.trim());
+  return `${parts.join("\n\n")}
+`;
+}
+var COMMAND_LINE_MAX = 200;
+function commandLine(command, args, secrets) {
+  const program = command ? redactArgs([command.split(/[\\/]/).pop() ?? command], secrets)[0] ?? "" : "";
+  return [program, ...redactArgs(args ?? [], secrets)].join(" ").trim().slice(0, COMMAND_LINE_MAX);
+}
+var listOf = (names) => names.slice(0, 20).join(", ") + (names.length > 20 ? ", \u2026" : "");
+async function planImport(ctx, records, manifest, options = {}, pack, memoryByDefault = true) {
+  const sourceApp = manifest.source.app;
+  const origin = `plugin:${ctx.id}`;
+  const superadmin = ctx.user()?.is_superadmin === true;
+  const caller = { userId: ctx.user()?.id ?? null, superadmin: superadmin && !pack };
+  const holds = (permission) => {
+    try {
+      ctx.assertPermission(permission);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const may = {
+    skills: holds("skills:manage"),
+    mcp: holds("mcp:manage"),
+    routines: holds("triggers:manage") && holds("kanban:write")
+  };
+  const warnings = [...manifest.warnings ?? []];
+  if (!may.skills) warnings.push("Your account may not write skills: the skills are left out.");
+  if (!may.mcp) warnings.push("Your account may not declare MCP servers: they are left out.");
+  if (!may.routines) warnings.push("Your account may not create triggers and tasks: the routines are left out.");
+  const agents = await ctx.agents.list();
+  const byName = new Map(agents.map((a) => [lower(a.name), a]));
+  const skills = new Map((await ctx.skills.list()).map((s) => [s.id, s]));
+  const servers = new Map((await ctx.mcpServers.list()).map((s) => [s.id, s]));
+  const teams = await ctx.agents.teams.list();
+  let catalog = null;
+  if (!pack && manifest.agents.some((a) => a.hints?.backend)) {
+    try {
+      catalog = await ctx.backends.list();
+    } catch {
+      warnings.push("The backends of this Timon could not be read: imported agents use the default backend and model.");
+    }
+  }
+  let prefix = options.prefix ?? slugPrefix(sourceApp);
+  if (options.prefix === void 0) {
+    const foreign = agents.some((a) => lower(a.name).startsWith(`${prefix}.`) && a.createdBy !== origin);
+    if (foreign) {
+      warnings.push(`Names starting with "${prefix}." are already used by other agents: imported agents are named "import.<name>".`);
+      prefix = "import";
+    }
+  }
+  const choices = new Map((options.agents ?? []).map((c) => [c.sourceRef, c]));
+  const taken = new Set(byName.keys());
+  const claimedSkills = /* @__PURE__ */ new Map();
+  const runSkills = /* @__PURE__ */ new Map();
+  const claimedServers = /* @__PURE__ */ new Set();
+  const runServers = /* @__PURE__ */ new Map();
+  const groupsOf = /* @__PURE__ */ new Map();
+  for (const group of manifest.groups ?? []) {
+    for (const key of new Set(group.members)) groupsOf.set(key, [...groupsOf.get(key) ?? [], group]);
+  }
+  const skillId = async (sourceId, content) => {
+    const sameRun = runSkills.get(`${sourceId}\0${sha(content)}`);
+    if (sameRun) return sameRun;
+    for (let n = 1; n <= SUFFIX_TRIES; n += 1) {
+      const id = withSuffix(sourceId, n, 100);
+      if (claimedSkills.has(id)) continue;
+      const existing = skills.get(id);
+      if (existing) {
+        const owner = existing.mine ? await records.skill(id) : null;
+        if (!owner || !ownedBy(owner.ownerUserId, caller) || owner.sourceApp !== sourceApp || owner.sourceId !== sourceId) continue;
+      }
+      claimedSkills.set(id, sourceId);
+      runSkills.set(`${sourceId}\0${sha(content)}`, id);
+      return id;
+    }
+    return null;
+  };
+  const serverId = async (name2) => {
+    const sameRun = runServers.get(name2);
+    if (sameRun) return sameRun;
+    const base = serverSlug(name2);
+    for (let n = 1; n <= SUFFIX_TRIES; n += 1) {
+      const id = withSuffix(base, n, 100);
+      if (claimedServers.has(id)) continue;
+      const existing = servers.get(id);
+      if (existing) {
+        const owner = existing.mine ? await records.mcp(id) : null;
+        if (!owner || !ownedBy(owner.ownerUserId, caller) || owner.sourceApp !== sourceApp || owner.sourceId !== name2) continue;
+      }
+      claimedServers.add(id);
+      runServers.set(name2, id);
+      return id;
+    }
+    return null;
+  };
+  const changedByHand = async (record2) => {
+    if (record2.touched) return true;
+    for (const file of FINGERPRINTED_DOCS) {
+      if (!(file in record2.docs)) continue;
+      const now = fingerprint(await ctx.agents.docs.get(record2.agent, file));
+      if (now !== record2.docs[file]) return true;
+    }
+    return false;
+  };
+  const plans = [];
+  const extra = /* @__PURE__ */ new Map();
+  const unknownVariables = /* @__PURE__ */ new Set();
+  for (const raw of manifest.agents) {
+    const choice = choices.get(raw.sourceRef);
+    const notes = [];
+    const aliases = sourceRefAliases(sourceApp, raw);
+    const found = await records.find(sourceApp, raw.sourceRef, caller, aliases);
+    const record2 = found?.record ?? null;
+    const current = record2 ? byName.get(lower(record2.agent)) : void 0;
+    const previous = record2 && current && current.mine ? record2 : null;
+    let action = previous ? "update" : "create";
+    let finalName = previous ? current.name : "";
+    if (!previous) {
+      let base = clipAgentName(`${prefix}.${raw.key}`, AGENT_NAME_MAX_BYTES);
+      if (choice?.name !== void 0) {
+        const chosen = choice.name.normalize("NFC");
+        if (validAgentName(chosen)) base = chosen;
+        else notes.push(`"${choice.name.slice(0, 100)}" is not a valid agent name: ${base} is used instead.`);
+      }
+      for (let n = 1; n <= SUFFIX_TRIES && !finalName; n += 1) {
+        const candidate = agentWithSuffix(base, n);
+        if (!taken.has(lower(candidate))) finalName = candidate;
+      }
+      if (!finalName) {
+        action = "skip";
+        finalName = base;
+        notes.push("No free name was found for this agent.");
+      } else if (lower(finalName) !== lower(base)) {
+        notes.push(`${base} is taken: the agent is named ${finalName}.`);
+      }
+    } else if (choice?.name !== void 0 && choice.name !== finalName) {
+      notes.push(`Already imported as ${finalName}: the name stays.`);
+    }
+    if (action !== "skip") taken.add(lower(finalName));
+    const cut = [];
+    const source = pack?.variables ? expandAgent(raw, { ...pack.variables, "agent.name": finalName }, unknownVariables, cut) : raw;
+    if (cut.length > 0) notes.push(`${finalName}: ${listOf(cut)} grew past the length a pack may carry once its variables were replaced, and is cut to it.`);
+    if (choice?.include === false) {
+      action = "skip";
+      notes.push("Left out.");
+    } else if (previous && await changedByHand(previous)) {
+      action = "skip";
+      notes.push(`${finalName} was changed by hand since it was imported: it is not overwritten. Rename or delete it to import it again.`);
+    }
+    const hints = source.hints ?? {};
+    const setRole = !previous || choice?.role !== void 0;
+    const roleFromSource = choice?.role === void 0 && !previous && hints.role !== void 0;
+    let role = choice?.role ?? (previous ? current.role ?? DEFAULT_IMPORT_ROLE : hints.role ?? DEFAULT_IMPORT_ROLE);
+    if (setRole && role === "orchestrator" && !superadmin) {
+      notes.push(`Only a superadmin may import an orchestrator: the role is ${DEFAULT_IMPORT_ROLE}.`);
+      role = DEFAULT_IMPORT_ROLE;
+    }
+    if (hints.main) notes.push("This was the main agent at the source: it is imported as an ordinary agent, the main agent here stays the same.");
+    const projectFromSource = !pack && choice?.project === void 0 && !previous && hints.project !== void 0;
+    const project = pack ? pack.project ?? void 0 : projectFromSource ? hints.project : choice?.project;
+    const sourceCwd = pack ? null : hints.cwd ?? null;
+    let cwd = pack ? null : choice?.cwd ?? null;
+    let cwdFromSource = false;
+    let cwdSuggestion = null;
+    if (choice?.cwd === void 0 && sourceCwd !== null) {
+      if (isAbsolute(sourceCwd) && isDirectory(sourceCwd)) {
+        cwd = sourceCwd;
+        cwdFromSource = true;
+      } else {
+        cwdSuggestion = suggestCwd(sourceCwd);
+        notes.push(cwdSuggestion ? `The working directory at the source (${sourceCwd.slice(0, 300)}) does not exist on this machine: ${cwdSuggestion} looks like it, choose it to use it. Until then the agent has no working directory.` : `The working directory at the source (${sourceCwd.slice(0, 300)}) does not exist on this machine: the agent has no working directory until you choose one.`);
+      }
+    }
+    const cwdMissing = cwd !== null && !isDirectory(cwd);
+    if (cwdMissing) notes.push("The chosen working directory does not exist: the agent is created without it.");
+    let backend = null;
+    let model = null;
+    let backendMissing = false;
+    let modelMissing = false;
+    if (hints.backend !== void 0 && catalog) {
+      const wanted = hints.backend;
+      const entry = catalog.backends.find((b) => b.id === wanted) ?? catalog.backends.find((b) => b.id === wanted.split("@")[0]);
+      if (!entry) {
+        backendMissing = true;
+        notes.push(`Backend ${wanted} is not available here: the agent uses the default backend and model.`);
+      } else {
+        backend = entry.id;
+        if (entry.id !== wanted) notes.push(`Backend ${wanted} is an account of the source machine: the agent uses ${entry.id}.`);
+        if (hints.model !== void 0) {
+          const offered = entry.models.some((m) => m.slug === hints.model) || (entry.slugPrefixes ?? []).some((p) => hints.model.startsWith(p));
+          if (offered) model = hints.model;
+          else {
+            modelMissing = true;
+            notes.push(`Model ${hints.model} is not offered by ${entry.id} here: the agent uses its default model.`);
+          }
+        }
+      }
+    } else if (pack && (hints.backend !== void 0 || hints.model !== void 0)) {
+      notes.push(`The pack suggests ${[hints.backend, hints.model].filter(Boolean).join(" / ")}: not applied, the agent uses Timon's default until you choose.`);
+    } else if (hints.backend === void 0 && hints.model) {
+      notes.push(`The model at the source (${hints.model}) is not carried over: the agent uses Timon's default.`);
+    }
+    const wants = (element) => choice?.elements?.[element] ?? (element === "memory" ? memoryByDefault : true);
+    const skillPlans = [];
+    for (const skill of source.skills ?? []) {
+      if ((skill.companionFiles?.length ?? 0) > 0 || skill.hasCode === true) {
+        notes.push(`Skill ${skill.id} comes with files or scripts: not imported.`);
+        continue;
+      }
+      const stripped = stripAllowedTools(skill.content);
+      if (stripped.removed) notes.push(`Skill ${skill.id}: its pre-authorised tools (allowed-tools) are removed.`);
+      if (!stripped.content.trim()) continue;
+      if (!may.skills || !wants("skills") || action === "skip") {
+        skillPlans.push({ sourceId: skill.id, finalId: skill.id, content: stripped.content });
+        continue;
+      }
+      const id = await skillId(skill.id, stripped.content);
+      if (!id) {
+        notes.push(`Skill ${skill.id}: no free id was found, not imported.`);
+        continue;
+      }
+      if (id !== skill.id) notes.push(`Skill ${skill.id} is imported as ${id}: the id is taken.`);
+      skillPlans.push({ sourceId: skill.id, finalId: id, content: stripped.content });
+    }
+    const mcpPlans = [];
+    const secretNames = new Set(source.hints?.secretNames ?? []);
+    for (const server of source.mcpServers ?? []) {
+      for (const name2 of server.secretNames ?? []) secretNames.add(name2);
+      if (server.transport === "stdio") {
+        const line = commandLine(server.command, server.args, secretNames);
+        notes.push(`MCP server ${server.name} runs a command on this machine${line ? ` (${line})` : ""}: not created. Add it by hand from the MCP servers page if you trust it.`);
+        continue;
+      }
+      let url = null;
+      try {
+        url = server.url ? new URL(server.url) : null;
+      } catch {
+        url = null;
+      }
+      if (!url || url.protocol !== "https:" && url.protocol !== "http:" || url.username || url.password) {
+        notes.push(`MCP server ${server.name} has no usable http(s) address: not created.`);
+        continue;
+      }
+      const found2 = /* @__PURE__ */ new Set();
+      url = new URL(sanitizeUrl(url.href, found2) ?? url.href);
+      if (found2.size > 0) {
+        for (const name2 of found2) secretNames.add(name2);
+        notes.push(`MCP server ${server.name}: its address carried a secret (${listOf([...found2])}), removed. Enter it again once the server is created.`);
+      }
+      if (isLocalUrl(url)) {
+        notes.push(`MCP server ${server.name} points at a local or private address: not created.`);
+        continue;
+      }
+      if (!may.mcp || !wants("mcp") || action === "skip") {
+        mcpPlans.push({ name: server.name, finalId: serverSlug(server.name), url: url.href });
+        continue;
+      }
+      const id = await serverId(server.name);
+      if (!id) {
+        notes.push(`MCP server ${server.name}: no free id was found, not created.`);
+        continue;
+      }
+      mcpPlans.push({ name: server.name, finalId: id, url: url.href });
+    }
+    if (pack && mcpPlans.length > 0) {
+      notes.push(`MCP servers of a team pack are created switched off: turn ${listOf(mcpPlans.map((m) => m.name))} on for the agent once you trust it.`);
+    }
+    if (secretNames.size > 0) {
+      notes.push(pack ? `Secrets to provide in the vault: ${listOf([...secretNames])}.` : `Secrets to enter again in the vault: ${listOf([...secretNames])}.`);
+    }
+    const memories = (source.memories ?? []).slice(0, MEMORY_RULES_PER_AGENT);
+    const dropped = (source.memories?.length ?? 0) - memories.length;
+    if (dropped > 0) notes.push(`${dropped} memories over the limit of ${MEMORY_RULES_PER_AGENT} per agent are not imported.`);
+    const routinePlans = [];
+    let activeRoutines = 0;
+    const keepActive = !pack && choice?.keepRoutinesActive === true;
+    for (const routine of source.routines ?? []) {
+      const mapped = mapSchedule({
+        schedule: routine.schedule,
+        timezone: routine.timezone ?? null,
+        enabledInSource: routine.enabledInSource
+      }, "trigger");
+      if (mapped.skipped) {
+        notes.push(`Routine "${routine.name}": ${mapped.reason}`);
+        continue;
+      }
+      for (const warning of mapped.warnings) notes.push(`Routine "${routine.name}": ${warning}`);
+      if (routine.instruction.length > ROUTINE_PROMPT_MAX) {
+        notes.push(`Routine "${routine.name}": its instruction is longer than ${ROUTINE_PROMPT_MAX} characters, not imported.`);
+        continue;
+      }
+      if (mapped.enabled) activeRoutines += 1;
+      routinePlans.push({ name: routine.name, instruction: routine.instruction, cron: mapped.cron, tz: mapped.tz, enabled: mapped.enabled && keepActive });
+    }
+    if (pack && routinePlans.length > 0) {
+      notes.push(`Routines of a team pack are created switched off: turn them on from the triggers once you have read them.`);
+    } else if (activeRoutines > 0 && !keepActive) {
+      notes.push(`${activeRoutines} routine(s) switched on at the source are imported switched off: choose to keep them active to have them run.`);
+    }
+    let team = null;
+    const groups = groupsOf.get(source.key) ?? [];
+    if (groups[0]) {
+      const group = groups[0];
+      const existing = teams.find((t) => lower(t.name) === lower(group.name));
+      team = { groupKey: group.key, name: group.name, color: group.color ?? null, existingId: existing?.id ?? null };
+      if (groups.length > 1) notes.push(`An agent belongs to one team: ${group.name} is kept, not ${listOf(groups.slice(1).map((g) => g.name))}.`);
+    }
+    let avatar = null;
+    if (source.avatar) {
+      if (avatarOk(source.avatar.mime, source.avatar.dataBase64)) avatar = { mime: source.avatar.mime, data: source.avatar.dataBase64 };
+      else notes.push("The picture is not a valid image of its type, or is too large: not imported.");
+    }
+    const deliveries = source.hints?.deliveries ?? [];
+    if (deliveries.length > 0) notes.push(`Deliveries are not carried over: ${listOf(deliveries)}.`);
+    if (source.hints?.hasHistory) notes.push("The conversation history is not imported.");
+    const soulDoc = (source.docs ?? []).find((d) => d.name.toLowerCase() === "soul.md");
+    const otherDocs = (source.docs ?? []).filter((d) => d !== soulDoc).map((d) => ({ name: d.name, content: d.content }));
+    const counts = {
+      soul: 1,
+      memory: memories.length,
+      skills: skillPlans.length,
+      mcp: mcpPlans.length,
+      routines: routinePlans.length,
+      team: team ? 1 : 0
+    };
+    const allowed = {
+      soul: true,
+      memory: true,
+      skills: may.skills,
+      mcp: may.mcp,
+      routines: may.routines,
+      team: true
+    };
+    const selected = Object.fromEntries(IMPORT_ELEMENTS.map((e) => [e, action !== "skip" && allowed[e] && wants(e) && counts[e] > 0]));
+    const agentPlan = {
+      source,
+      action,
+      finalName,
+      role,
+      setRole,
+      project,
+      cwd: cwdMissing ? null : cwd,
+      record: previous,
+      recordKey: previous ? found?.key ?? null : null,
+      aliases,
+      ownerUserId: caller.userId,
+      backend,
+      model,
+      fromSource: { role: roleFromSource, project: projectFromSource, cwd: cwdFromSource },
+      systemPrompt: source.instructions ?? "",
+      directives: source.directives ?? null,
+      soul: selected.soul ? soulDoc?.content ?? soulOf(source) : null,
+      docs: selected.soul ? otherDocs : [],
+      avatar,
+      selected,
+      skills: selected.skills ? skillPlans : [],
+      mcp: selected.mcp ? mcpPlans : [],
+      attachMcp: !pack,
+      secretsToProvide: pack ? [...secretNames] : null,
+      memories: selected.memory ? memories : [],
+      routines: selected.routines ? routinePlans : [],
+      team: selected.team ? team : null,
+      counts,
+      warnings: notes
+    };
+    plans.push(agentPlan);
+    extra.set(agentPlan, { cwdSuggestion, backendMissing, modelMissing, activeRoutines });
+  }
+  if (pack?.variables && manifest.pipelines?.length) {
+    const cut = [];
+    expandPipelines(manifest.pipelines, pack.variables, new Map(plans.map((p) => [p.source.key, p.finalName])), unknownVariables, cut);
+    if (cut.length > 0) warnings.push(`${listOf(cut)}: the prompt grew past the length a pack may carry once its variables were replaced, and is cut to it.`);
+  }
+  let unknown;
+  if (unknownVariables.size > 0) {
+    const names = [...unknownVariables].slice(0, 10);
+    const more = unknownVariables.size > names.length;
+    unknown = { names, more, warning: `The pack writes ${listOf(names)}${more ? "\u2026" : ""}: not a variable Timon knows, left as written.` };
+    warnings.push(unknown.warning);
+  }
+  const preview = {
+    source: { app: sourceApp, exportedAt: manifest.source.exportedAt ?? null },
+    warnings,
+    ...unknown ? { unknownVariables: unknown } : {},
+    agents: plans.map((p) => {
+      const elements = Object.fromEntries(IMPORT_ELEMENTS.map((e) => [e, { count: p.counts[e], selected: p.selected[e] }]));
+      const choice = choices.get(p.source.sourceRef);
+      return {
+        sourceRef: p.source.sourceRef,
+        displayName: p.source.displayName,
+        action: p.action,
+        warnings: p.warnings,
+        finalName: p.finalName,
+        role: p.role,
+        project: p.project ?? null,
+        cwd: pack ? null : choice?.cwd ?? p.cwd,
+        cwdMissing: !pack && (choice?.cwd ?? null) !== null && p.cwd === null,
+        sourceCwd: p.source.hints?.cwd ?? null,
+        cwdSuggestion: extra.get(p)?.cwdSuggestion ?? null,
+        backend: p.backend,
+        model: p.model,
+        backendMissing: extra.get(p)?.backendMissing ?? false,
+        modelMissing: extra.get(p)?.modelMissing ?? false,
+        activeRoutines: extra.get(p)?.activeRoutines ?? 0,
+        elements,
+        ...pack ? {
+          suggestedBackend: p.source.hints?.backend ?? null,
+          suggestedModel: p.source.hints?.model ?? null,
+          secretsToProvide: p.secretsToProvide ?? []
+        } : {}
+      };
+    })
+  };
+  return { sourceApp, agents: plans, warnings, preview };
+}
+
+// src/pack.ts
+var INSTALL_PREFIX = "pack-install:";
+var PREFIX_MAX2 = 30;
+var PackError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+    this.name = "PackError";
+  }
+  code;
+};
+var TARGET_KINDS = ["project", "new-project", "workspace"];
+var InstallationSchema = strictObject({
+  pack: string2(),
+  version: string2(),
+  author: nullable(string2()),
+  label: nullable(string2()),
+  installation: int().check(_gte(1)),
+  ownerUserId: nullable(string2()),
+  project: string2(),
+  target: _enum(TARGET_KINDS),
+  sha256: string2(),
+  installedAt: number2(),
+  /** The pipelines it created: removed with its agents, replaced by an update. Absent on older records. */
+  pipelines: optional(array(string2()))
+});
+var digest2 = (...parts) => createHash4("sha256").update(parts.join("\0")).digest("hex");
+var sha256Of = (text) => createHash4("sha256").update(text, "utf8").digest("hex");
+function packPrefix(id, n) {
+  const base = slugPrefix(id);
+  if (n === 1) return base;
+  const tail = `-${n}`;
+  return base.slice(0, PREFIX_MAX2 - tail.length).replace(/-+$/, "") + tail;
+}
+var packSourceApp = (id, n, owner) => `pack:${id}:${n}:${digest2(owner).slice(0, 8)}`;
+function createInstallations(kv) {
+  const key = (owner, pack, n) => INSTALL_PREFIX + digest2(owner ?? "", pack, String(n));
+  return {
+    async list(owner, pack) {
+      const out = [];
+      for (const { value } of await kv.list(INSTALL_PREFIX)) {
+        const parsed = InstallationSchema.safeParse(value);
+        if (parsed.success && parsed.data.ownerUserId === owner && (pack === void 0 || parsed.data.pack === pack)) out.push(parsed.data);
+      }
+      return out.sort((a, b) => a.pack.localeCompare(b.pack) || a.installation - b.installation);
+    },
+    async get(owner, pack, n) {
+      const parsed = InstallationSchema.safeParse(await kv.get(key(owner, pack, n)));
+      return parsed.success ? parsed.data : null;
+    },
+    async put(record2) {
+      await kv.set(key(record2.ownerUserId, record2.pack, record2.installation), record2);
+    },
+    async del(owner, pack, n) {
+      await kv.del(key(owner, pack, n));
+    }
+  };
+}
+async function installedPack(ctx, id) {
+  const info = (await ctx.plugins.list()).find((p) => p.id === id);
+  if (!info || !info.kind.includes("team") || info.state !== "active") {
+    throw new PackError("not_found", "No active team pack of that id is installed.");
+  }
+  return { version: info.version, author: info.author, label: info.label };
+}
+async function preparePack(ctx, installations, records, owner, request) {
+  const info = await installedPack(ctx, request.plugin);
+  const manifest = parseManifestText(request.document);
+  const index = manifest.agents.findIndex((a) => a.hints?.cwd !== void 0);
+  if (index >= 0) throw new ManifestError(`agents.${index}.hints.cwd: a team pack carries no working folder; the folder comes from the project it is installed in.`);
+  const made = (await installations.list(owner, request.plugin)).map((i) => i.installation);
+  const next = Math.max(0, ...made, ...await records.packInstallations(owner, request.plugin)) + 1;
+  let installation;
+  let fresh = true;
+  if (request.installation === void 0) {
+    if (made.length > 0) throw new PackError("already_installed", "This team is already installed: install it in another project, or update that installation.");
+    installation = next;
+  } else if (request.installation === "new") {
+    installation = next;
+  } else {
+    if (!made.includes(request.installation)) throw new PackError("not_found", "No installation of this team has that number.");
+    installation = request.installation;
+    fresh = false;
+  }
+  const zip = zipSync({ [MANIFEST_FILE]: new TextEncoder().encode(request.document) });
+  return {
+    zip,
+    pack: {
+      id: request.plugin,
+      ...info,
+      sha256: sha256Of(request.document),
+      installation,
+      fresh,
+      prefix: packPrefix(request.plugin, installation)
+    }
+  };
+}
+function packManifest(manifest, pack, owner) {
+  return { ...manifest, source: { ...manifest.source, app: packSourceApp(pack.id, pack.installation, owner) } };
+}
+function packOptions(options, pack) {
+  return { ...options, prefix: pack.prefix };
+}
+async function packVariables(ctx, slug, target, pack) {
+  const team = pack.label ?? pack.id;
+  if (slug === null) return { "team.name": team };
+  const project = await ctx.projects.get(slug);
+  const name2 = project ? project.name ?? slug : target?.kind === "new-project" ? target.name ?? slug : team;
+  return { "team.name": team, "project.slug": slug, "project.name": name2 };
+}
+var clip = (text) => text.slice(0, 200);
+var messageOf = (err2) => clip(err2 instanceof Error ? err2.message : "unknown error");
+async function planRoles(ctx, manifest, names, project, kind, asked, warnings) {
+  const named = TASK_ROLES.flatMap((role) => {
+    const key = manifest.roles?.[role];
+    return key ? [{ role, key }] : [];
+  });
+  if (named.length === 0) return [];
+  let current = {};
+  let settable = kind !== "workspace";
+  if (!settable) warnings.push("This pack names project roles: a workspace installation sets none. Set them in the project's settings.");
+  const row = project !== null ? await ctx.projects.get(project) : void 0;
+  if (row) {
+    current = await ctx.projects.roles(row.slug);
+    if (settable && !row.mine && ctx.user()?.is_superadmin !== true) {
+      settable = false;
+      warnings.push("This pack names project roles, but the import sets roles only on a project it registered: set them in the project's settings.");
+    }
+  }
+  const empty = Object.keys(current).length === 0;
+  return named.map(({ role, key }) => ({
+    role,
+    agentKey: key,
+    agent: names.get(key) ?? key,
+    current: current[role]?.agent ?? null,
+    selected: settable && (asked ? asked.includes(role) : empty)
+  }));
+}
+function planPipelines(manifest, names) {
+  return (manifest.pipelines ?? []).map((p) => ({
+    name: p.name,
+    steps: p.steps.length,
+    agents: [...new Set(p.steps.map((s) => names.get(s.agent) ?? s.agent))]
+  }));
+}
+async function installExtras(ctx, manifest, options, installed, project, kind, previous, variables) {
+  const warnings = [];
+  const names = new Map(manifest.agents.flatMap((a) => {
+    const name2 = installed.get(a.sourceRef);
+    return name2 ? [[a.key, name2]] : [];
+  }));
+  const roles = [];
+  for (const plan of await planRoles(ctx, manifest, names, project, kind, options.roles, warnings)) {
+    if (!plan.selected) continue;
+    const agent = names.get(plan.agentKey);
+    if (!agent) {
+      warnings.push(`Role ${plan.role}: its agent was not installed, the role is not set.`);
+      continue;
+    }
+    try {
+      await ctx.projects.setRole(project, plan.role, { agent });
+      roles.push(plan.role);
+    } catch (err2) {
+      warnings.push(`Role ${plan.role} could not be set: ${messageOf(err2)}`);
+    }
+  }
+  for (const id of previous) {
+    try {
+      await ctx.pipelines.delete(id);
+    } catch (err2) {
+      ctx.log.warn("a pipeline of a team pack could not be removed:", messageOf(err2));
+    }
+  }
+  const pipelines = [];
+  for (const pipeline of expandPipelines(manifest.pipelines ?? [], variables, names, /* @__PURE__ */ new Set(), [])) {
+    const missing = pipeline.steps.find((s) => !names.has(s.agent));
+    if (missing) {
+      warnings.push(`Pipeline "${clip(pipeline.name)}": step ${missing.id} has no installed agent, not created.`);
+      continue;
+    }
+    try {
+      const made = await ctx.pipelines.create({
+        name: pipeline.name,
+        description: pipeline.description ?? null,
+        steps: pipeline.steps.map((s) => ({ ...s, agent: names.get(s.agent) }))
+      });
+      pipelines.push({ id: made.id, name: made.name });
+    } catch (err2) {
+      warnings.push(`Pipeline "${clip(pipeline.name)}" could not be created: ${messageOf(err2)}`);
+    }
+  }
+  return { roles, pipelines, warnings };
+}
+async function resolveTarget(ctx, target, pack, create) {
+  if (target.kind === "project") {
+    if (!await ctx.projects.get(target.project)) throw new PackError("not_found", "No project of that name is visible to your account.");
+    return target.project;
+  }
+  const slug = target.kind === "new-project" ? target.project : pack.prefix;
+  if (await ctx.projects.get(slug)) throw new PackError("invalid", `A project named ${slug} already exists: choose it, or another name.`);
+  if (target.workspace !== void 0 && target.createWorkspace !== true) {
+    const wanted = target.workspace.toLowerCase();
+    if (!(await ctx.projects.workspaces()).some((w) => w.slug.toLowerCase() === wanted || w.name.toLowerCase() === wanted)) {
+      throw new PackError("not_found", "No workspace of that name exists.");
+    }
+  }
+  if (!create) return slug;
+  const made = await ctx.projects.create({
+    slug,
+    name: target.kind === "new-project" ? target.name ?? slug : pack.label ?? pack.id,
+    ...target.kind === "new-project" && target.cwd !== void 0 ? { cwd: target.cwd } : {},
+    ...target.workspace !== void 0 ? { workspace: target.workspace } : {},
+    ...target.createWorkspace === true ? { createWorkspace: true } : {}
+  });
+  return made.project.slug;
+}
+async function checkBeforeApply(ctx, pack, options) {
+  if (pack.fresh && !options.target) throw new PackError("invalid", "Choose where to install the team: a project, a new project or a workspace.");
+  if (options.packSha256 !== pack.sha256) {
+    throw new PackError("archive_changed", "The team is not the one the preview showed: open the preview again.");
+  }
+  if ((await installedPack(ctx, pack.id)).version !== pack.version) {
+    throw new PackError("archive_changed", "The team pack was updated since the preview: open it again.");
+  }
+}
+async function applyPack(ctx, installations, records, owner, pack, manifest, options, run) {
+  const target = options.target;
+  const before = await installations.get(owner, pack.id, pack.installation);
+  if (pack.fresh && before) throw new PackError("already_installed", "This installation was made meanwhile: open the team again.");
+  if (!pack.fresh && !before) throw new PackError("not_found", "This installation of the team no longer exists.");
+  let project;
+  let kind;
+  if (before) {
+    project = before.project;
+    kind = before.target;
+  } else {
+    if (!target) throw new PackError("invalid", "Choose where to install the team: a project, a new project or a workspace.");
+    project = await resolveTarget(ctx, target, pack, true);
+    kind = target.kind;
+  }
+  const variables = await packVariables(ctx, project, target, pack);
+  const result = await run(project, variables);
+  let extras = { roles: [], pipelines: [], warnings: [] };
+  if (result.agents.some((a) => a.status === "created" || a.status === "updated")) {
+    const installed = new Map((await records.byPack(owner, pack.id, pack.installation)).map((r) => [r.sourceRef, r.agent]));
+    extras = await installExtras(ctx, manifest, options, installed, project, kind, before?.pipelines ?? [], variables);
+    await installations.put({
+      pack: pack.id,
+      version: pack.version,
+      author: pack.author,
+      label: pack.label,
+      installation: pack.installation,
+      ownerUserId: owner,
+      project,
+      target: kind,
+      sha256: pack.sha256,
+      installedAt: Date.now(),
+      pipelines: extras.pipelines.map((p) => p.id)
+    });
+  }
+  return {
+    ...result,
+    warnings: [...result.warnings, ...extras.warnings],
+    pack: {
+      id: pack.id,
+      version: pack.version,
+      author: pack.author,
+      label: pack.label,
+      installation: pack.installation,
+      project,
+      roles: extras.roles,
+      pipelines: extras.pipelines
+    }
+  };
+}
+async function listInstallations(ctx, installations, records, owner) {
+  const list2 = await installations.list(owner);
+  let names = /* @__PURE__ */ new Map();
+  if (list2.some((i) => i.pipelines?.length)) {
+    try {
+      names = new Map((await ctx.pipelines.list()).filter((p) => p.mine).map((p) => [p.id, p.name]));
+    } catch (err2) {
+      ctx.log.warn("the pipelines of team packs could not be read:", messageOf(err2));
+    }
+  }
+  const out = [];
+  for (const i of list2) {
+    const agents = (await records.byPack(owner, i.pack, i.installation)).map((r) => ({ name: r.agent, sourceRef: r.sourceRef }));
+    const pipelines = (i.pipelines ?? []).flatMap((id) => {
+      const name2 = names.get(id);
+      return name2 !== void 0 ? [{ id, name: name2 }] : [];
+    });
+    out.push({
+      id: i.pack,
+      version: i.version,
+      author: i.author,
+      label: i.label,
+      installation: i.installation,
+      project: i.project,
+      target: i.target,
+      sha256: i.sha256,
+      installedAt: i.installedAt,
+      agents,
+      pipelines
+    });
+  }
+  return out;
+}
+async function clearRoles(ctx, slug, agents) {
+  const gone = new Set(agents.map((a) => a.toLowerCase()));
+  try {
+    const row = await ctx.projects.get(slug);
+    if (!row?.mine) return;
+    for (const [role, spec] of Object.entries(await ctx.projects.roles(row.slug))) {
+      if (spec && gone.has(spec.agent.toLowerCase())) await ctx.projects.setRole(row.slug, role, null);
+    }
+  } catch (err2) {
+    ctx.log.warn("a role of a removed team pack could not be cleared:", messageOf(err2));
+  }
+}
+async function removeInstallation(ctx, installations, records, owner, request) {
+  const installation = await installations.get(owner, request.pack, request.installation);
+  if (!installation) throw new PackError("not_found", "No installation of this team has that number.");
+  const trashed = [];
+  const failed = [];
+  if (request.removeAgents === true) {
+    for (const record2 of await records.byPack(owner, request.pack, request.installation)) {
+      try {
+        await ctx.agents.delete(record2.agent);
+        trashed.push(record2.agent);
+      } catch (err2) {
+        ctx.log.warn(`agent ${record2.agent} of a team pack could not be moved to the trash:`, err2 instanceof Error ? err2.message : "unknown error");
+        failed.push(record2.agent);
+      }
+    }
+    if (trashed.length > 0) await clearRoles(ctx, installation.project, trashed);
+  }
+  for (const id of installation.pipelines ?? []) {
+    try {
+      await ctx.pipelines.delete(id);
+    } catch (err2) {
+      ctx.log.warn("a pipeline of a team pack could not be removed:", messageOf(err2));
+    }
+  }
+  if (failed.length === 0) await installations.del(owner, request.pack, request.installation);
+  return { removed: true, trashed, failed };
+}
+
+// src/readers/policy.ts
+var ReaderError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+    this.name = "ReaderError";
+  }
+  code;
+};
+var DENIED_SEGMENTS = [
+  // `.env`, `.env.local`, `.envrc`, `.env_prod`, `prod.env`: any name starting
+  // with `.env` is treated as a secret store, at the cost of a rare false positive.
+  /^\.env/i,
+  /\.env$/i,
+  /^auth\.json$/i,
+  /^credentials\.json$/i,
+  // Hermes / CLI credentials
+  /^state\.db(-wal|-shm|-journal)?$/i,
+  // Hermes state database and its journals
+  /\.(pem|key|p12|pfx)$/i,
+  // certificates and private keys
+  // SSH keys (`id_rsa`, `id_ed25519.pub`). An extension other than `.pub`
+  // means an ordinary file (`id_mapping.md`), which stays readable.
+  /^id_[a-z0-9_-]+(\.pub)?$/i,
+  /^\.git$/i,
+  /^node_modules$/i,
+  /^\.ssh$/i,
+  /^\.gnupg$/i,
+  // Not secrets but OS bookkeeping a Finder or Explorer zip carries: AppleDouble
+  // copies (`__MACOSX/…/._SKILL.md`) would otherwise reach an adapter asking for `**`.
+  /^__MACOSX$/,
+  /^\._/,
+  /^\.DS_Store$/i,
+  /^Thumbs\.db$/i,
+  /^desktop\.ini$/i
+];
+var NESTED_ARCHIVE = /\.(zip|tar|tgz|tbz2?|txz|gz|bz2|xz|zst|7z|rar|jar)$/i;
+function isDeniedSegment(segment) {
+  return DENIED_SEGMENTS.some((re) => re.test(segment));
+}
+function isNestedArchive(fileName) {
+  return NESTED_ARCHIVE.test(fileName);
+}
+function deniedPrefix(segments) {
+  for (let i = 0; i < segments.length; i++) {
+    if (isDeniedSegment(segments[i] ?? "")) return segments.slice(0, i + 1).join("/");
+  }
+  return null;
+}
+var WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
+function isUnportableSegment(segment) {
+  if (segment === "" || segment === "." || segment === "..") return true;
+  if (/[<>:"|?*\\\u0000-\u001f]/.test(segment)) return true;
+  if (segment.endsWith(".") || segment.endsWith(" ")) return true;
+  return WINDOWS_RESERVED.test(segment);
+}
+function archiveEntrySegments(raw) {
+  if (raw.includes("\0")) throw new ReaderError("unsafe-path", "archive entry name contains a NUL byte");
+  const name2 = raw.replaceAll("\\", "/");
+  if (name2.startsWith("/") || /^[a-zA-Z]:/.test(name2)) {
+    throw new ReaderError("unsafe-path", `archive entry ${JSON.stringify(raw)} has an absolute path`);
+  }
+  const parts = name2.split("/").filter((part) => part !== "" && part !== ".");
+  if (parts.includes("..")) {
+    throw new ReaderError("unsafe-path", `archive entry ${JSON.stringify(raw)} escapes the archive (\`..\`)`);
+  }
+  return parts.map((part) => part.normalize("NFC"));
+}
+function segmentRegExp(segment) {
+  let out = "";
+  for (const ch of segment) {
+    if (ch === "*") out += "[^/]*";
+    else if (ch === "?") out += "[^/]";
+    else out += ch.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${out}$`, "u");
+}
+function compileGlob(pattern) {
+  const parts = pattern.split("/").filter((part) => part !== "" && part !== ".");
+  if (pattern.startsWith("/") || pattern.includes("\\") || parts.includes("..") || parts.length === 0) {
+    throw new ReaderError("unsafe-path", `invalid wants pattern ${JSON.stringify(pattern)}`);
+  }
+  return {
+    source: pattern,
+    segments: parts.map((part) => part === "**" ? "**" : segmentRegExp(part.normalize("NFC")))
+  };
+}
+function matchFrom(glob, gi, path, pi) {
+  if (gi === glob.length) return pi === path.length;
+  const g = glob[gi];
+  if (g === "**") {
+    for (let skip = pi; skip <= path.length; skip++) {
+      if (matchFrom(glob, gi + 1, path, skip)) return true;
+    }
+    return false;
+  }
+  const seg = path[pi];
+  if (seg === void 0 || g === void 0 || !g.test(seg)) return false;
+  return matchFrom(glob, gi + 1, path, pi + 1);
+}
+function globMatches(glob, segments) {
+  return matchFrom(glob.segments, 0, segments, 0);
+}
+function globMayMatchBelow(glob, dirSegments) {
+  let gi = 0;
+  for (const seg of dirSegments) {
+    const g = glob.segments[gi];
+    if (g === "**") return true;
+    if (g === void 0 || !g.test(seg)) return false;
+    gi++;
+  }
+  return gi < glob.segments.length;
+}
+function compileWants(wants) {
+  if (wants.length === 0) throw new ReaderError("unsafe-path", "an adapter must declare at least one wants pattern");
+  return wants.map(compileGlob);
+}
+var SKILL_FILE = "skill.md";
+function parentOf(path) {
+  const at = path.lastIndexOf("/");
+  return at === -1 ? "" : path.slice(0, at);
+}
+function planSelection(candidates, limits) {
+  const skipped = [];
+  const sorted = [...candidates].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  let kept = [];
+  for (const c of sorted) {
+    if (c.size > limits.maxFileBytes) skipped.push({ path: c.path, reason: "too-large" });
+    else kept.push(c);
+  }
+  const byKey = /* @__PURE__ */ new Map();
+  for (const c of kept) {
+    const key = c.path.toLowerCase();
+    const group = byKey.get(key);
+    if (group) group.push(c);
+    else byKey.set(key, [c]);
+  }
+  const colliding = /* @__PURE__ */ new Set();
+  for (const group of byKey.values()) {
+    if (group.length < 2) continue;
+    for (const c of group) {
+      colliding.add(c);
+      skipped.push({ path: c.path, reason: "case-collision" });
+    }
+  }
+  kept = kept.filter((c) => !colliding.has(c));
+  const skillDirs = new Set(
+    kept.filter((c) => (c.path.split("/").pop() ?? "").toLowerCase() === SKILL_FILE).map((c) => parentOf(c.path))
+  );
+  if (skillDirs.size > 0) {
+    const owner = (path) => {
+      for (let dir = parentOf(path); ; dir = parentOf(dir)) {
+        if (skillDirs.has(dir)) return dir;
+        if (dir === "") return null;
+      }
+    };
+    const usage = /* @__PURE__ */ new Map();
+    const owners = /* @__PURE__ */ new Map();
+    for (const c of kept) {
+      const dir = owner(c.path);
+      if (dir === null) continue;
+      owners.set(c, dir);
+      const u = usage.get(dir) ?? { bytes: 0, files: 0 };
+      u.bytes += c.size;
+      u.files += 1;
+      usage.set(dir, u);
+    }
+    const oversized = /* @__PURE__ */ new Set();
+    for (const [dir, u] of usage) {
+      if (u.bytes > limits.maxSkillBytes || u.files > limits.maxSkillFiles) {
+        oversized.add(dir);
+        skipped.push({ path: dir === "" ? "." : dir, reason: "skill-too-large" });
+      }
+    }
+    if (oversized.size > 0) kept = kept.filter((c) => !oversized.has(owners.get(c) ?? "\0"));
+  }
+  if (kept.length > limits.maxFiles) {
+    throw new ReaderError("too-many-files", `the source holds more than ${limits.maxFiles} importable files`);
+  }
+  const total = kept.reduce((sum, c) => sum + c.size, 0);
+  if (total > limits.maxBytes) {
+    throw new ReaderError("too-large", `the source holds more than ${limits.maxBytes} bytes of importable files`);
+  }
+  return { keep: kept, skipped };
+}
+
+// src/readers/zip.ts
+import { open } from "node:fs/promises";
+
 // src/readers/limits.ts
 var MiB = 1024 * 1024;
 var SOURCE_MAX_BYTES = 500 * MiB;
@@ -5068,7 +5666,7 @@ var CODE_DIR = /^(scripts|bin)$/i;
 var HHMM2 = /^([01]\d|2[0-3]):[0-5]\d$/;
 var isObject2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isInt = (value, min, max2) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max2;
-var clip = (text, max2) => text.length > max2 ? text.slice(0, max2) : text;
+var clip2 = (text, max2) => text.length > max2 ? text.slice(0, max2) : text;
 function refuse(where, what) {
   throw new ManifestError(`Not a valid agent export: ${where}: ${what}.`);
 }
@@ -5146,7 +5744,7 @@ function decodeSchedule(schedule) {
     }
     case "custom":
       if (typeof schedule.expression !== "string" || !schedule.expression.trim()) return no("its cron expression is empty");
-      return ok({ kind: "cron", expression: clip(schedule.expression.trim(), 200) });
+      return ok({ kind: "cron", expression: clip2(schedule.expression.trim(), 200) });
     case "advanced":
       return advancedCron(schedule);
     case "once":
@@ -5163,7 +5761,7 @@ function decodeRoutines(raw, owner, warnings) {
   }
   const out = [];
   raw.forEach((item, index) => {
-    const label = isObject2(item) && typeof item.name === "string" && item.name.trim() ? `"${clip(item.name.trim(), MAX.routineName)}"` : `#${index + 1}`;
+    const label = isObject2(item) && typeof item.name === "string" && item.name.trim() ? `"${clip2(item.name.trim(), MAX.routineName)}"` : `#${index + 1}`;
     if (!isObject2(item) || typeof item.name !== "string" || !item.name.trim()) {
       warnings.push(`${owner}: routine ${label} has no name, not imported.`);
       return;
@@ -5193,7 +5791,7 @@ function decodeRoutines(raw, owner, warnings) {
       return;
     }
     out.push({
-      name: clip(item.name.trim(), MAX.routineName),
+      name: clip2(item.name.trim(), MAX.routineName),
       instruction,
       schedule: schedule.value,
       timezone,
@@ -5239,7 +5837,7 @@ function decodeSkill(tree, path, owner, warnings) {
   const folder = path.split("/").pop() ?? "";
   const id = skillIdOf(folder);
   if (!SKILL_ID_RE.test(id)) {
-    warnings.push(`${owner}: skill "${clip(folder, 100)}" has no usable name, not imported.`);
+    warnings.push(`${owner}: skill "${clip2(folder, 100)}" has no usable name, not imported.`);
     return null;
   }
   const prefix = `${path}/`;
@@ -5338,7 +5936,7 @@ function openbotToManifest(tree) {
     if (typeof item.name !== "string" || !item.name.trim()) refuse(`${where}.name`, "missing");
     if (typeof item.description !== "string") refuse(`${where}.description`, "missing");
     const name2 = item.name.trim();
-    const owner = `Agent "${clip(name2, MAX.displayName)}"`;
+    const owner = `Agent "${clip2(name2, MAX.displayName)}"`;
     const key = uniqueKey(slugKey(sourceKey) || "agent", takenKeys);
     keys.set(sourceKey, key);
     const avatarPath = agentPath(item.avatar, sourceKey, `${where}.avatar`);
@@ -5363,11 +5961,11 @@ function openbotToManifest(tree) {
     if (filesPath !== null) warnings.push(`${owner}: the working files (${filesPath}) are not imported.`);
     const agent = {
       key,
-      displayName: clip(name2, MAX.displayName),
+      displayName: clip2(name2, MAX.displayName),
       soul: description || null,
       sourceRef: `${OPENBOT_SOURCE_ID}:${sourceKey}`
     };
-    if (title) agent.title = clip(title, MAX.title);
+    if (title) agent.title = clip2(title, MAX.title);
     const memories = decodeMemories(item.memories, owner, warnings);
     if (memories.length > 0) agent.memories = memories.map((text) => ({ text, kind: "decision" }));
     if (skills.length > 0) agent.skills = skills;
@@ -5402,7 +6000,7 @@ function decodeChannels(raw, keys, agents, warnings) {
     seen.add(item.key);
     if (typeof item.name !== "string" || !item.name.trim()) refuse(`${where}.name`, "missing");
     if (!Array.isArray(item.members)) refuse(`${where}.members`, "expected a list");
-    const name2 = clip(item.name.trim(), MAX.groupName);
+    const name2 = clip2(item.name.trim(), MAX.groupName);
     const owner = `Group "${name2}"`;
     const members2 = [];
     let unknown = 0;
@@ -5432,7 +6030,7 @@ function decodeChannels(raw, keys, agents, warnings) {
     const instructions = typeof item.instructions === "string" ? item.instructions.trim() : "";
     if (instructions) warnings.push(`${owner}: its instructions are not carried over, a Timon team holds none.`);
     const routines = Array.isArray(item.routines) ? item.routines.map((r, i) => isObject2(r) && typeof r.name === "string" && r.name.trim() ? r.name.trim() : `#${i + 1}`) : [];
-    if (routines.length > 0) warnings.push(`${owner}: its routines are not imported (${listNames(routines.map((r) => clip(r, MAX.routineName)))}).`);
+    if (routines.length > 0) warnings.push(`${owner}: its routines are not imported (${listNames(routines.map((r) => clip2(r, MAX.routineName)))}).`);
     const memories = Array.isArray(item.memories) ? item.memories.filter((m) => typeof m === "string" && m.trim()).length : 0;
     if (memories > 0) warnings.push(`${owner}: its ${memories} memories are not imported.`);
     groups.push({ key: uniqueKey(slugKey(item.key) || "group", takenKeys), name: name2, members: members2 });
@@ -5533,11 +6131,21 @@ async function projectsOf(ctx) {
     return [];
   }
 }
+function booleanSetting(ctx, key, fallback) {
+  try {
+    const value = ctx.settings.get(key);
+    return typeof value === "boolean" ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
 function createEngine(ctx) {
   const records = createRecords(ctx.storage.kv);
+  const installations = createInstallations(ctx.storage.kv);
   trackAgents(ctx, records);
   const engineCtx = ctx;
   let queue = Promise.resolve();
+  const memories = () => booleanSetting(ctx, "importMemoriesByDefault", true);
   const serial = (fn) => {
     const run = queue.then(fn, fn);
     queue = run.catch(() => void 0);
@@ -5545,10 +6153,25 @@ function createEngine(ctx) {
   };
   return {
     preview: (manifest, options) => serial(async () => {
-      const { preview } = await planImport(engineCtx, records, manifest, options);
+      const { preview } = await planImport(engineCtx, records, manifest, options, void 0, memories());
       return { ...preview, projects: await projectsOf(ctx) };
     }),
-    apply: (manifest, options) => serial(async () => applyPlan(engineCtx, records, await planImport(engineCtx, records, manifest, options)))
+    apply: (manifest, options) => serial(async () => applyPlan(engineCtx, records, await planImport(engineCtx, records, manifest, options, void 0, memories()))),
+    previewPack: (manifest, options, pack, owner) => serial(async () => {
+      const before = pack.fresh ? null : await installations.get(owner, pack.id, pack.installation);
+      const project = before ? before.project : options.target ? await resolveTarget(ctx, options.target, pack, false) : null;
+      const variables = await packVariables(ctx, project, options.target, pack);
+      const plan = await planImport(engineCtx, records, packManifest(manifest, pack, owner), packOptions(options, pack), { project, variables }, memories());
+      const names = new Map(plan.agents.map((a) => [a.source.key, a.finalName]));
+      const warnings = [...plan.preview.warnings];
+      const roles = await planRoles(ctx, manifest, names, project, before?.target ?? options.target?.kind ?? null, options.roles, warnings);
+      return { ...plan.preview, warnings, roles, pipelines: planPipelines(manifest, names), projects: await projectsOf(ctx) };
+    }),
+    applyPack: (manifest, options, pack, owner) => serial(() => applyPack(ctx, installations, records, owner, pack, manifest, options, async (project, variables) => {
+      const plan = await planImport(engineCtx, records, packManifest(manifest, pack, owner), packOptions(options, pack), { project, variables }, memories());
+      const provenance = { id: pack.id, version: pack.version, author: pack.author, label: pack.label, installation: pack.installation };
+      return applyPlan(engineCtx, records, { ...plan, provenance });
+    }))
   };
 }
 
@@ -8344,7 +8967,7 @@ function textOf(bytes) {
 }
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var str = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
-var clip2 = (text, max2) => text.length > max2 ? `${text.slice(0, max2 - 1)}\u2026` : text;
+var clip3 = (text, max2) => text.length > max2 ? `${text.slice(0, max2 - 1)}\u2026` : text;
 function soulText(raw) {
   const text = raw.replace(/<!--[\s\S]*?(-->|$)/g, "").trim();
   if (!text) return null;
@@ -8462,7 +9085,7 @@ function configOf(tree, warn) {
   }
   return {
     timezone,
-    model: model ? clip2(model, LIMITS.model) : null,
+    model: model ? clip3(model, LIMITS.model) : null,
     mcpServers: isRecord(doc.mcp_servers) ? doc.mcp_servers : {}
   };
 }
@@ -8472,7 +9095,7 @@ function namesOf(value) {
 function mcpServersOf(config2, warn) {
   const servers = [];
   for (const [rawName, entry] of Object.entries(config2.mcpServers)) {
-    const name2 = clip2(rawName.trim() || "mcp", 100);
+    const name2 = clip3(rawName.trim() || "mcp", 100);
     if (servers.length >= LIMITS.mcpServers) {
       warn(`more than ${LIMITS.mcpServers} MCP servers: ${name2} and the next ones are not imported.`);
       break;
@@ -8495,18 +9118,18 @@ function mcpServersOf(config2, warn) {
         warn(`MCP server ${name2} has no usable address: not imported.`);
         continue;
       }
-      const names = [...secrets].map((s) => clip2(s, LIMITS.secretName)).slice(0, LIMITS.secretNames);
+      const names = [...secrets].map((s) => clip3(s, LIMITS.secretName)).slice(0, LIMITS.secretNames);
       servers.push({ name: name2, transport: "http", url: clean, ...names.length > 0 ? { secretNames: names } : {} });
       continue;
     }
     if (command) {
       const rawArgs = Array.isArray(entry.args) ? entry.args.filter((a) => typeof a === "string") : [];
-      const args = redactArgs(rawArgs.slice(0, LIMITS.mcpArgs), secrets).map((a) => clip2(a, LIMITS.mcpArg));
-      const names = [...secrets].map((s) => clip2(s, LIMITS.secretName)).slice(0, LIMITS.secretNames);
+      const args = redactArgs(rawArgs.slice(0, LIMITS.mcpArgs), secrets).map((a) => clip3(a, LIMITS.mcpArg));
+      const names = [...secrets].map((s) => clip3(s, LIMITS.secretName)).slice(0, LIMITS.secretNames);
       servers.push({
         name: name2,
         transport: "stdio",
-        command: clip2(redactArgs([command], secrets)[0] ?? REDACTED, LIMITS.mcpCommand),
+        command: clip3(redactArgs([command], secrets)[0] ?? REDACTED, LIMITS.mcpCommand),
         ...args.length > 0 ? { args } : {},
         ...names.length > 0 ? { secretNames: names } : {}
       });
@@ -8566,7 +9189,7 @@ function deliveriesOf(job) {
       const origin = isRecord(job.origin) ? str(job.origin.platform) : null;
       platform = origin ? origin.toLowerCase() : "origin";
     }
-    out.push(clip2(platform, LIMITS.delivery));
+    out.push(clip3(platform, LIMITS.delivery));
   }
   return out;
 }
@@ -8593,7 +9216,7 @@ function routinesOf(tree, timezone, warn) {
   for (const job of jobs) {
     index += 1;
     if (!isRecord(job)) continue;
-    const name2 = clip2(str(job.name) ?? str(job.id) ?? `Job ${index}`, LIMITS.routineName);
+    const name2 = clip3(str(job.name) ?? str(job.id) ?? `Job ${index}`, LIMITS.routineName);
     for (const platform of deliveriesOf(job)) deliveries.add(platform);
     if (job.no_agent === true || str(job.script)) {
       warn(`job "${name2}" runs a script: not imported (Timon does not run imported scripts).`);
@@ -8618,7 +9241,7 @@ function routinesOf(tree, timezone, warn) {
       break;
     }
     const skills = Array.isArray(job.skills) ? job.skills.filter((s) => typeof s === "string") : [];
-    if (skills.length > 0) warn(`job "${name2}" preloads skills (${clip2(skills.join(", "), 200)}): the routine does not.`);
+    if (skills.length > 0) warn(`job "${name2}" preloads skills (${clip3(skills.join(", "), 200)}): the routine does not.`);
     if (isRecord(job.repeat) && typeof job.repeat.times === "number") {
       warn(`job "${name2}" runs a limited number of times in Hermes: in Timon it repeats until turned off.`);
     }
@@ -8643,7 +9266,7 @@ function keyOf(name2, taken) {
 var REPORTED = /* @__PURE__ */ new Set(["link", "hard-link", "special", "too-large", "unportable-name", "case-collision"]);
 function agentOf(profile, key, warnings) {
   const isDefault = profile.name === "default";
-  const displayName = isDefault ? "Hermes" : clip2(profile.name, 100);
+  const displayName = isDefault ? "Hermes" : clip3(profile.name, 100);
   const warn = scoped(warnings, displayName);
   const tree = profile.tree;
   const left = tree.skipped.filter((s) => REPORTED.has(s.reason) && !s.path.startsWith("skills/"));
@@ -8688,7 +9311,7 @@ function agentOf(profile, key, warnings) {
   const { routines, deliveries } = routinesOf(tree, config2.timezone, warn);
   if (profile.envSkipped) warn(`.env was not read (${profile.envSkipped}): its variable names are not listed.`);
   if (profile.envTruncated) warn(`.env names more than ${LIMITS.secretNames} variables: only the first ones are listed.`);
-  const secretNames = [...new Set(profile.envNames)].slice(0, LIMITS.secretNames).map((n) => clip2(n, LIMITS.secretName));
+  const secretNames = [...new Set(profile.envNames)].slice(0, LIMITS.secretNames).map((n) => clip3(n, LIMITS.secretName));
   const hints = {
     ...config2.model ? { model: config2.model } : {},
     ...deliveries.length > 0 ? { deliveries } : {},
@@ -8712,7 +9335,7 @@ function hermesToManifest(profiles, options = {}) {
   const warnings = [];
   const recorder = {
     warn(text) {
-      if (warnings.length < LIMITS.warnings) warnings.push(clip2(text, LIMITS.warning));
+      if (warnings.length < LIMITS.warnings) warnings.push(clip3(text, LIMITS.warning));
     }
   };
   const taken = /* @__PURE__ */ new Set();
@@ -8760,6 +9383,10 @@ async function readHermesManifest(installation, names, now = () => /* @__PURE__ 
 // src/export.ts
 import { randomBytes } from "node:crypto";
 var EXPORT_MAX_AGENTS = 100;
+var PACK_API_VERSION = 21;
+var PACK_TEAM_FILE = "team.json";
+var PACK_ID_RE = /^[a-z0-9-]{3,40}$/;
+var PACK_VERSION_RE = /^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z.-]{1,40})?$/;
 var ExportError = class extends Error {
   constructor(code, message) {
     super(message);
@@ -8771,7 +9398,7 @@ var ExportError = class extends Error {
 var INSTANCE_KEY = "export:instance";
 var WARNINGS_MAX2 = 200;
 var WARNING_CHARS2 = 500;
-var TEXT_MAX = 2e5;
+var TEXT_MAX2 = 2e5;
 var ROUTINE_NAME_MAX = 80;
 var ROUTINE_PROMPT_MAX2 = 1e5;
 var SKILL_MAX = 1048576;
@@ -8809,123 +9436,164 @@ function publicUrl(raw) {
   url.hash = "";
   return { url: url.href, stripped };
 }
-var clip3 = (text, max2) => text.length > max2 ? `${text.slice(0, max2 - 1)}\u2026` : text;
+var clip4 = (text, max2) => text.length > max2 ? `${text.slice(0, max2 - 1)}\u2026` : text;
 function stamp(date3) {
   const p = (n) => String(n).padStart(2, "0");
   return `${date3.getFullYear()}${p(date3.getMonth() + 1)}${p(date3.getDate())}-${p(date3.getHours())}${p(date3.getMinutes())}${p(date3.getSeconds())}`;
 }
-async function buildExport(ctx, request, now = /* @__PURE__ */ new Date()) {
+async function collect(ctx, request, policy, now) {
   const visible = await ctx.agents.list();
   const byLower = new Map(visible.map((a) => [a.name.toLowerCase(), a.name]));
   let names;
-  if ("all" in request) {
+  if ("all" in request || "team" in request) {
     names = visible.map((a) => a.name);
   } else {
     names = [];
     for (const asked of request.agents) {
       const name2 = byLower.get(asked.toLowerCase());
-      if (!name2) throw new ExportError("not_found", `No agent named ${clip3(asked, 100)}.`);
+      if (!name2) throw new ExportError("not_found", `No agent named ${clip4(asked, 100)}.`);
       if (!names.includes(name2)) names.push(name2);
     }
   }
-  if (names.length === 0) throw new ExportError("invalid", "There is no agent to export.");
-  if (names.length > EXPORT_MAX_AGENTS) {
-    throw new ExportError("too_many", `An archive holds ${EXPORT_MAX_AGENTS} agents at most: export them in several parts.`);
+  if ("team" in request) {
+    if (!(await ctx.agents.teams.list()).some((t) => t.id === request.team)) throw new ExportError("not_found", "No team of that id.");
+  } else {
+    if (names.length === 0) throw new ExportError("invalid", "There is no agent to export.");
+    if (names.length > EXPORT_MAX_AGENTS) {
+      throw new ExportError("too_many", `An archive holds ${EXPORT_MAX_AGENTS} agents at most: export them in several parts.`);
+    }
   }
   const instance = await instanceId(ctx);
+  const records = createRecords(ctx.storage.kv);
   const warnings = [];
   const warn = (text2) => {
-    if (warnings.length < WARNINGS_MAX2) warnings.push(clip3(text2, WARNING_CHARS2));
+    if (warnings.length < WARNINGS_MAX2) warnings.push(clip4(text2, WARNING_CHARS2));
   };
+  const text = (value) => policy.pack ? scrubText(value, policy.scrubbed) : value;
   const keys = /* @__PURE__ */ new Set();
   const agents = [];
+  const summaries = [];
   const teams = /* @__PURE__ */ new Map();
   const groupKeys = /* @__PURE__ */ new Set();
   for (const name2 of names) {
     const def = await ctx.agents.export(name2);
-    const key = keyOf2(def.name, keys);
+    if ("team" in request && def.team?.id !== request.team) continue;
+    if (agents.length >= EXPORT_MAX_AGENTS) {
+      throw new ExportError("too_many", `An archive holds ${EXPORT_MAX_AGENTS} agents at most: export them in several parts.`);
+    }
+    const packName = policy.pack ? (await records.byAgent(def.name)).find((r) => r.record.pack && r.record.displayName)?.record.displayName : void 0;
+    const displayName = text(packName ?? def.name);
+    const key = keyOf2(displayName, keys);
+    const leftOut = { workingFolder: false, docs: [], memories: 0, secretNames: 0, localServers: [] };
     let systemPrompt = def.systemPrompt;
-    if (systemPrompt.length > TEXT_MAX) {
-      warn(`${def.name}: its instructions are longer than ${TEXT_MAX} characters and are cut.`);
-      systemPrompt = systemPrompt.slice(0, TEXT_MAX);
+    if (systemPrompt.length > TEXT_MAX2) {
+      warn(`${displayName}: its instructions are longer than ${TEXT_MAX2} characters and are cut.`);
+      systemPrompt = systemPrompt.slice(0, TEXT_MAX2);
     }
     const docs = [];
     for (const doc of def.docs) {
       if (!DOC_NAME_RE.test(doc.name) || !doc.content.trim()) continue;
-      if (doc.content.length > TEXT_MAX) {
-        warn(`${def.name}: ${doc.name} is longer than ${TEXT_MAX} characters, left out.`);
+      if (policy.pack && !policy.include.identityDocs && doc.name.toLowerCase() !== "soul.md") {
+        leftOut.docs.push(doc.name);
+        continue;
+      }
+      if (doc.content.length > TEXT_MAX2) {
+        warn(`${displayName}: ${doc.name} is longer than ${TEXT_MAX2} characters, left out.`);
         continue;
       }
       if (docs.length >= 32) {
-        warn(`${def.name}: more than 32 identity documents, ${doc.name} is left out.`);
+        warn(`${displayName}: more than 32 identity documents, ${doc.name} is left out.`);
         continue;
       }
-      docs.push({ name: doc.name, content: doc.content });
+      docs.push({ name: doc.name, content: text(doc.content) });
     }
     const memories = [];
     try {
       for (const rule of await ctx.memory.rules.list({ scope: "agent", agent: def.name })) {
         if (rule.status !== "active" || !RULE_KINDS.has(rule.kind) || rule.text.length > 4e3) continue;
+        if (policy.pack && !policy.include.memories) {
+          leftOut.memories += 1;
+          continue;
+        }
         if (memories.length >= 256) break;
-        memories.push({ text: rule.text, kind: rule.kind });
+        memories.push({ text: text(rule.text), kind: rule.kind });
       }
     } catch {
-      warn(`${def.name}: its memory rules could not be read, left out.`);
+      warn(`${displayName}: its memory rules could not be read, left out.`);
     }
     const skills = [];
     for (const id of def.skills) {
       const skill = SKILL_ID_RE.test(id) ? await ctx.skills.get(id).catch(() => void 0) : void 0;
+      const sharedId = text(id);
       if (!skill) {
-        warn(`${def.name}: skill ${clip3(id, 100)} could not be read, left out.`);
+        warn(`${displayName}: skill ${clip4(sharedId, 100)} could not be read, left out.`);
+        continue;
+      }
+      if (sharedId !== id) {
+        warn(`${displayName}: a skill whose id looks like a credential is left out.`);
         continue;
       }
       if (skill.product) {
-        warn(`${def.name}: skill ${id} ships with Timon, attach it again on the other side.`);
+        warn(`${displayName}: skill ${id} ships with Timon, attach it again on the other side.`);
         continue;
       }
       if (!skill.content.trim() || skill.content.length > SKILL_MAX) {
-        warn(`${def.name}: skill ${id} is empty or too large, left out.`);
+        warn(`${displayName}: skill ${id} is empty or too large, left out.`);
         continue;
       }
-      skills.push({ id, content: skill.content });
+      skills.push({ id, content: text(skill.content) });
     }
     const mcpServers = [];
+    const secretsOf = (names2) => {
+      if (names2.length === 0) return void 0;
+      if (policy.pack && !policy.include.secretNames) {
+        leftOut.secretNames += names2.length;
+        return void 0;
+      }
+      return names2.slice(0, 64);
+    };
     for (const id of def.mcpServers) {
       const server = await ctx.mcpServers.get(id).catch(() => void 0);
       if (!server) {
-        warn(`${def.name}: MCP server ${clip3(id, 100)} could not be read, left out.`);
+        warn(`${displayName}: MCP server ${clip4(text(id), 100)} could not be read, left out.`);
         continue;
       }
-      const label = clip3(server.name ?? server.id, 100);
+      const label = clip4(text(server.name ?? server.id), 100);
       const transport = server.transport;
       if (transport.type === "http") {
-        const address = publicUrl(transport.url);
+        const pathSecrets = /* @__PURE__ */ new Set();
+        const raw = policy.pack ? sanitizeUrl(transport.url, pathSecrets) : transport.url;
+        const address = raw === null ? null : publicUrl(raw);
         if (!address) {
-          warn(`${def.name}: MCP server ${label} has no usable address, left out.`);
+          warn(`${displayName}: MCP server ${label} has no usable address, left out.`);
           continue;
         }
-        const secretNames = Object.keys(transport.headers ?? {}).slice(0, 64);
-        if (address.stripped) warn(`${def.name}: MCP server ${label}: the query string of its address may hold a key, it is left out.`);
-        if (transport.oauth) warn(`${def.name}: MCP server ${label} signs in with OAuth: sign in again on the other side.`);
-        mcpServers.push({ name: label, transport: "http", url: address.url, ...secretNames.length ? { secretNames } : {} });
+        const secretNames = secretsOf([...Object.keys(transport.headers ?? {}), ...pathSecrets]);
+        if (address.stripped) warn(`${displayName}: MCP server ${label}: the query string of its address may hold a key, it is left out.`);
+        if (transport.oauth) warn(`${displayName}: MCP server ${label} signs in with OAuth: sign in again on the other side.`);
+        mcpServers.push({ name: label, transport: "http", url: text(address.url), ...secretNames ? { secretNames } : {} });
       } else if (transport.type === "stdio") {
-        const secretNames = Object.keys(transport.env ?? {}).slice(0, 64);
-        mcpServers.push({ name: label, transport: "stdio", ...secretNames.length ? { secretNames } : {} });
+        if (policy.pack) {
+          leftOut.localServers.push(label);
+          continue;
+        }
+        const secretNames = secretsOf(Object.keys(transport.env ?? {}));
+        mcpServers.push({ name: label, transport: "stdio", ...secretNames ? { secretNames } : {} });
       } else {
-        warn(`${def.name}: MCP server ${label} is an account connector, not carried over.`);
+        warn(`${displayName}: MCP server ${label} is an account connector, not carried over.`);
       }
     }
     const routines = [];
     for (const routine of def.routines) {
       if (!routine.prompt.trim() || routine.prompt.length > ROUTINE_PROMPT_MAX2) {
-        warn(`${def.name}: routine "${clip3(routine.name, ROUTINE_NAME_MAX)}" has an empty or too long instruction, left out.`);
+        warn(`${displayName}: routine "${clip4(text(routine.name), ROUTINE_NAME_MAX)}" has an empty or too long instruction, left out.`);
         continue;
       }
       if (routines.length >= 64) break;
       routines.push({
-        name: clip3(routine.name, ROUTINE_NAME_MAX) || "Routine",
-        instruction: routine.prompt,
-        schedule: { kind: "cron", expression: clip3(routine.cron, 200) },
+        name: clip4(text(routine.name), ROUTINE_NAME_MAX) || "Routine",
+        instruction: text(routine.prompt),
+        schedule: { kind: "cron", expression: clip4(routine.cron, 200) },
         timezone: routine.tz,
         enabledInSource: routine.enabled
       });
@@ -8933,38 +9601,45 @@ async function buildExport(ctx, request, now = /* @__PURE__ */ new Date()) {
     let avatar = null;
     if (def.avatar) {
       if (def.avatar.data.length <= AVATAR_CHARS_MAX) avatar = { mime: def.avatar.mime, dataBase64: def.avatar.data };
-      else warn(`${def.name}: its picture is too large, left out.`);
+      else warn(`${displayName}: its picture is too large, left out.`);
     }
     if (def.team) {
+      const teamName = text(def.team.name);
       const entry = teams.get(def.team.id) ?? {
-        group: { key: keyOf2(def.team.name, groupKeys), name: clip3(def.team.name, 160), color: def.team.color, members: [] },
+        group: { key: keyOf2(teamName, groupKeys), name: clip4(teamName, 160), color: def.team.color, members: [] },
         members: []
       };
       entry.members.push(key);
       teams.set(def.team.id, entry);
     }
+    leftOut.workingFolder = policy.pack && Boolean(def.cwd);
+    const hints = {
+      ...def.backend ? { backend: def.backend.slice(0, 64) } : {},
+      // A model that is a file of this machine (`C:\Users\…\llama.gguf`) means nothing elsewhere and names its owner.
+      ...def.model && !(policy.pack && looksLikePath(def.model)) ? { model: def.model.slice(0, 200) } : {},
+      ...def.role ? { role: def.role.slice(0, 32) } : {},
+      ...!policy.pack && def.project ? { project: def.project.slice(0, 200) } : {},
+      ...!policy.pack && def.cwd ? { cwd: def.cwd.slice(0, 4096) } : {},
+      ...!policy.pack && def.main ? { main: true } : {}
+    };
     agents.push({
       key,
-      displayName: clip3(def.name, 100),
-      instructions: systemPrompt,
-      ...def.directives ? { directives: def.directives.slice(0, 2e4) } : {},
+      displayName: clip4(displayName, 100),
+      instructions: text(systemPrompt),
+      ...def.directives ? { directives: text(def.directives.slice(0, 2e4)) } : {},
       ...docs.length ? { docs } : {},
       ...memories.length ? { memories } : {},
       ...skills.length ? { skills } : {},
       ...routines.length ? { routines } : {},
       ...mcpServers.length ? { mcpServers } : {},
       avatar,
-      hints: {
-        ...def.backend ? { backend: def.backend.slice(0, 64) } : {},
-        ...def.model ? { model: def.model.slice(0, 200) } : {},
-        ...def.role ? { role: def.role.slice(0, 32) } : {},
-        ...def.project ? { project: def.project.slice(0, 200) } : {},
-        ...def.cwd ? { cwd: def.cwd.slice(0, 4096) } : {},
-        ...def.main ? { main: true } : {}
-      },
-      sourceRef: exportSourceRef(instance, def)
+      hints,
+      // A shared pack names no machine: its refs are the pack's own, still stable across a rename.
+      sourceRef: policy.pack ? packSourceRef(policy.id, instance, def) : exportSourceRef(instance, def)
     });
+    summaries.push({ name: def.name, project: def.project ?? null, leftOut });
   }
+  if (agents.length === 0) throw new ExportError("invalid", "There is no agent to export.");
   const groups = [...teams.values()].map(({ group, members: members2 }) => ({ ...group, members: members2 }));
   const draft = {
     format: MANIFEST_FORMAT,
@@ -8974,12 +9649,15 @@ async function buildExport(ctx, request, now = /* @__PURE__ */ new Date()) {
     ...groups.length ? { groups } : {},
     ...warnings.length ? { warnings } : {}
   };
+  return { draft, warnings, agents: summaries };
+}
+function finish({ draft, warnings }) {
   let manifest = parseManifest(draft);
   let text = JSON.stringify(manifest, null, 2);
-  if (Buffer.byteLength(text, "utf8") > MANIFEST_MAX_BYTES && agents.some((a) => a.avatar)) {
+  if (Buffer.byteLength(text, "utf8") > MANIFEST_MAX_BYTES && draft.agents.some((a) => a.avatar)) {
     manifest = parseManifest({
       ...draft,
-      agents: agents.map((a) => ({ ...a, avatar: null })),
+      agents: draft.agents.map((a) => ({ ...a, avatar: null })),
       warnings: [...warnings, "The archive was too large with the pictures: they are left out."].slice(0, WARNINGS_MAX2)
     });
     text = JSON.stringify(manifest, null, 2);
@@ -8987,8 +9665,175 @@ async function buildExport(ctx, request, now = /* @__PURE__ */ new Date()) {
   if (Buffer.byteLength(text, "utf8") > MANIFEST_MAX_BYTES) {
     throw new ExportError("too_large", "These agents do not fit in one archive: export them in several parts.");
   }
+  return { manifest, text };
+}
+async function buildExport(ctx, request, now = /* @__PURE__ */ new Date()) {
+  const { manifest, text } = finish(await collect(ctx, request, { pack: false }, now));
   const archive = zipSync({ [MANIFEST_FILE]: strToU8(text) }, { level: 6, mtime: now });
   return { manifest, archive, fileName: `timon-agents-${stamp(now)}.zip` };
+}
+var PACK_INCLUDE_DEFAULTS = { memories: false, identityDocs: false, secretNames: false, roles: true, pipelines: true };
+async function rolesOf(ctx, collected, warn) {
+  const keyOf3 = new Map(collected.agents.map((a, i) => [a.name.toLowerCase(), collected.draft.agents[i].key]));
+  const roles = {};
+  for (const slug of new Set(collected.agents.flatMap((a) => a.project ? [a.project] : []))) {
+    try {
+      const held = await ctx.projects.roles(slug);
+      for (const role of TASK_ROLES) {
+        const key = held[role] ? keyOf3.get(held[role].agent.toLowerCase()) : void 0;
+        if (key && !roles[role]) roles[role] = key;
+      }
+    } catch {
+      warn("The roles of a project could not be read: they are left out.");
+    }
+  }
+  return roles;
+}
+async function pipelinesOf(ctx, collected, text, warn) {
+  const ids = new Set((await createInstallations(ctx.storage.kv).list(ctx.user()?.id ?? null)).flatMap((i) => i.pipelines ?? []));
+  if (ids.size === 0) return [];
+  const keyOf3 = new Map(collected.agents.map((a, i) => [a.name.toLowerCase(), collected.draft.agents[i].key]));
+  const out = [];
+  try {
+    for (const p of await ctx.pipelines.list()) {
+      if (!p.mine || !ids.has(p.id) || !p.steps.every((s) => keyOf3.has(s.agent.toLowerCase()))) continue;
+      if (out.length >= PIPELINES_MAX) {
+        warn(`A pack carries ${PIPELINES_MAX} pipelines at most: the others are left out.`);
+        break;
+      }
+      out.push({
+        name: clip4(text(p.name), 200),
+        description: p.description ? clip4(text(p.description), 2e3) : null,
+        steps: p.steps.map((s) => ({
+          id: s.id,
+          agent: keyOf3.get(s.agent.toLowerCase()),
+          prompt: clip4(text(s.prompt), 2e4),
+          ...s.type ? { type: s.type } : {},
+          ...s.deps_on?.length ? { deps_on: s.deps_on } : {},
+          ...s.priority !== void 0 ? { priority: s.priority } : {}
+        }))
+      });
+    }
+  } catch {
+    warn("The pipelines could not be read: they are left out.");
+  }
+  return out;
+}
+var plain = (value) => value.replace(/[\r\n]+/g, " ").replace(/[<>`*_[\]#|]/g, "").trim();
+function readme(card, agents) {
+  const lines = [`# ${plain(card.label)}`, ""];
+  if (card.description) lines.push(plain(card.description), "");
+  lines.push(`A Timon team pack${card.author ? ` by ${plain(card.author)}` : ""}, version ${card.version}.`, "");
+  lines.push("## Agents", "");
+  for (const agent of agents) {
+    const parts = [
+      agent.carries.skills.length ? `${agent.carries.skills.length} skill(s)` : "",
+      agent.carries.mcpServers.length ? `${agent.carries.mcpServers.length} MCP server(s), created switched off` : "",
+      agent.carries.routines.length ? `${agent.carries.routines.length} routine(s), created switched off` : "",
+      agent.carries.memories ? `${agent.carries.memories} memory rule(s)` : ""
+    ].filter(Boolean);
+    lines.push(`- ${plain(agent.name)}${parts.length ? `: ${parts.join(", ")}` : ""}`);
+  }
+  lines.push(
+    "",
+    "## Install",
+    "",
+    "In Timon, open Plugins and install this zip. When the pack is enabled, Timon asks where to put the team, shows what it will create, and creates nothing before you confirm.",
+    "",
+    "## Signature",
+    "",
+    "This pack is unsigned: Timon shows the unsigned warning before installing it. Read the agents' texts in the preview before you confirm. To sign it, use `timon plugin sign`.",
+    ""
+  );
+  return lines.join("\n");
+}
+async function packFiles(ctx, request, defaults, now) {
+  const { pack: card, include: asked } = request;
+  if (!PACK_ID_RE.test(card.id)) throw new ExportError("invalid", "A pack id is 3 to 40 lowercase letters, digits or hyphens.");
+  const version2 = card.version ?? "1.0.0";
+  if (!PACK_VERSION_RE.test(version2)) throw new ExportError("invalid", "A pack version reads like 1.0.0.");
+  const include = { ...defaults, ...asked };
+  const scrubbed = { paths: 0, emails: 0, tokens: 0 };
+  const selection = "team" in request ? { team: request.team } : "all" in request ? { all: true } : { agents: request.agents };
+  const collected = await collect(ctx, selection, { pack: true, id: card.id, include, scrubbed }, now);
+  const warn = (line) => {
+    if (collected.warnings.length < WARNINGS_MAX2) collected.warnings.push(clip4(line, WARNING_CHARS2));
+  };
+  const roles = include.roles ? await rolesOf(ctx, collected, warn) : {};
+  const pipelines = include.pipelines ? await pipelinesOf(ctx, collected, (value) => scrubText(value, scrubbed), warn) : [];
+  collected.draft = {
+    ...collected.draft,
+    ...Object.keys(roles).length ? { roles } : {},
+    ...pipelines.length ? { pipelines } : {},
+    ...collected.warnings.length ? { warnings: collected.warnings } : {}
+  };
+  const { manifest, text } = finish(collected);
+  const groupOf = new Map((manifest.groups ?? []).flatMap((g) => g.members.map((m) => [m, g.name])));
+  const agents = manifest.agents.map((a, i) => ({
+    name: collected.agents[i].name,
+    key: a.key,
+    carries: {
+      instructions: Boolean(a.instructions?.trim()),
+      docs: (a.docs ?? []).map((d) => d.name),
+      memories: a.memories?.length ?? 0,
+      skills: (a.skills ?? []).map((s) => s.id),
+      mcpServers: (a.mcpServers ?? []).map((s) => s.name),
+      routines: (a.routines ?? []).map((r) => r.name),
+      secretNames: [...new Set((a.mcpServers ?? []).flatMap((s) => s.secretNames ?? []))],
+      avatar: Boolean(a.avatar),
+      team: groupOf.get(a.key) ?? null
+    },
+    leftOut: collected.agents[i].leftOut
+  }));
+  const description = card.description?.trim() || null;
+  const author = card.author?.trim() || null;
+  const packCard = { id: card.id, label: card.label, description, author, version: version2, signed: false };
+  const packageJson = {
+    name: card.id,
+    version: version2,
+    ...description ? { description } : {},
+    ...author ? { author } : {},
+    files: [PACK_TEAM_FILE, "README.md"],
+    timon: {
+      id: card.id,
+      apiVersion: PACK_API_VERSION,
+      kind: "team",
+      label: card.label,
+      ...description ? { description } : {},
+      ...author ? { author } : {},
+      permissions: [],
+      team: { manifest: PACK_TEAM_FILE },
+      license: { required: false }
+    }
+  };
+  const files = {
+    "package.json": strToU8(`${JSON.stringify(packageJson, null, 2)}
+`),
+    // The README is shared: it names the agents as the document does, not as they are named here.
+    "README.md": strToU8(readme(packCard, agents.map((a, i) => ({ ...a, name: manifest.agents[i].displayName })))),
+    [PACK_TEAM_FILE]: strToU8(text)
+  };
+  return {
+    files,
+    preview: {
+      pack: packCard,
+      fileName: `${card.id}-${version2}.zip`,
+      files: Object.keys(files),
+      include,
+      agents,
+      scrubbed: { ...scrubbed },
+      roles: { ...manifest.roles },
+      pipelines: (manifest.pipelines ?? []).map((p) => p.name),
+      warnings: manifest.warnings ?? []
+    }
+  };
+}
+async function previewPackExport(ctx, request, defaults = PACK_INCLUDE_DEFAULTS, now = /* @__PURE__ */ new Date()) {
+  return (await packFiles(ctx, request, defaults, now)).preview;
+}
+async function buildPackExport(ctx, request, defaults = PACK_INCLUDE_DEFAULTS, now = /* @__PURE__ */ new Date()) {
+  const { files, preview } = await packFiles(ctx, request, defaults, now);
+  return { archive: zipSync(files, { level: 6, mtime: now }), preview };
 }
 
 // skills/timon-export/SKILL.md
@@ -8999,7 +9844,7 @@ var EXPORT_SKILL_FILE = "SKILL.md";
 var EXPORT_SKILL = SKILL_default;
 
 // src/staging.ts
-import { createHash as createHash3, randomBytes as randomBytes2 } from "node:crypto";
+import { createHash as createHash5, randomBytes as randomBytes2 } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readdir as readdir3, rm as rm2 } from "node:fs/promises";
 import { basename, dirname, join as join6 } from "node:path";
@@ -9044,13 +9889,24 @@ var STAGING_DIR = "staging";
 var ARCHIVE_FILE = "source.zip";
 var FOLDER_RE = /^agent-import-[A-Za-z0-9]{6}$/;
 var TOKEN_BYTES = 32;
+var PackSchema = strictObject({
+  id: string2().check(_minLength(1), _maxLength(40)),
+  version: string2().check(_maxLength(100)),
+  author: nullable(string2()),
+  label: nullable(string2()),
+  sha256: string2().check(_regex(/^[a-f0-9]{64}$/)),
+  installation: int().check(_gte(1)),
+  fresh: boolean2(),
+  prefix: string2().check(_minLength(1), _maxLength(30))
+});
 var RecordSchema = strictObject({
   owner: string2().check(_minLength(1)),
   folder: string2().check(_regex(FOLDER_RE)),
   sha256: string2().check(_regex(/^[a-f0-9]{64}$/)),
   size: int().check(_nonnegative()),
   createdAt: number2(),
-  expiresAt: number2()
+  expiresAt: number2(),
+  pack: optional(PackSchema)
 });
 var StageError = class extends Error {
   constructor(code, message) {
@@ -9061,13 +9917,13 @@ var StageError = class extends Error {
   code;
 };
 function tokenDigest(token) {
-  return createHash3("sha256").update(token).digest("hex");
+  return createHash5("sha256").update(token).digest("hex");
 }
 function startsLikeZip(head) {
   return head[0] === 80 && head[1] === 75 && (head[2] === 3 && head[3] === 4 || head[2] === 5 && head[3] === 6);
 }
 async function readDigest(path) {
-  const hash = createHash3("sha256");
+  const hash = createHash5("sha256");
   let head = Buffer.alloc(0);
   try {
     for await (const chunk of createReadStream(path)) {
@@ -9092,20 +9948,20 @@ function createStaging(storage, now = Date.now) {
     const out = [];
     for (const { key, value } of await storage.kv.list(KEY_PREFIX)) {
       const parsed = RecordSchema.safeParse(value);
-      const digest2 = key.slice(KEY_PREFIX.length);
-      if (parsed.success) out.push({ digest: digest2, record: parsed.data });
+      const digest3 = key.slice(KEY_PREFIX.length);
+      if (parsed.success) out.push({ digest: digest3, record: parsed.data });
       else await storage.kv.del(key);
     }
     return out;
   }
-  async function drop(digest2, record2) {
-    await storage.kv.del(KEY_PREFIX + digest2);
+  async function drop(digest3, record2) {
+    await storage.kv.del(KEY_PREFIX + digest3);
     await removeFolder(record2.folder);
   }
   async function sweepExpired() {
     const at = now();
-    for (const { digest: digest2, record: record2 } of await records()) {
-      if (record2.expiresAt <= at && !busy.has(digest2)) await drop(digest2, record2);
+    for (const { digest: digest3, record: record2 } of await records()) {
+      if (record2.expiresAt <= at && !busy.has(digest3)) await drop(digest3, record2);
     }
   }
   async function sweep() {
@@ -9122,7 +9978,7 @@ function createStaging(storage, now = Date.now) {
       if (!kept.has(name2)) await rm2(join6(root(), name2), { recursive: true, force: true });
     }
   }
-  async function stage(owner, body) {
+  async function stage(owner, body, pack) {
     await sweepExpired();
     const held = (await records()).filter(({ record: record2 }) => record2.owner === owner).length;
     const inFlight = uploading.get(owner) ?? 0;
@@ -9150,7 +10006,15 @@ function createStaging(storage, now = Date.now) {
         }
         const token = randomBytes2(TOKEN_BYTES).toString("base64url");
         const createdAt = now();
-        const record2 = { owner, folder, sha256: read.sha256, size: upload.size, createdAt, expiresAt: createdAt + STAGE_TTL_MS };
+        const record2 = {
+          owner,
+          folder,
+          sha256: read.sha256,
+          size: upload.size,
+          createdAt,
+          expiresAt: createdAt + STAGE_TTL_MS,
+          ...pack ? { pack } : {}
+        };
         await storage.kv.set(KEY_PREFIX + tokenDigest(token), record2);
         return { token, sha256: record2.sha256, size: record2.size, expiresAt: record2.expiresAt };
       } catch (err2) {
@@ -9165,30 +10029,30 @@ function createStaging(storage, now = Date.now) {
   }
   const notFound = () => new StageError("not_found", "No pending import matches this token: it was used, discarded or has expired.");
   async function lookup(owner, token) {
-    const digest2 = tokenDigest(token);
-    const parsed = RecordSchema.safeParse(await storage.kv.get(KEY_PREFIX + digest2));
-    if (!parsed.success || parsed.data.owner !== owner || busy.has(digest2)) throw notFound();
+    const digest3 = tokenDigest(token);
+    const parsed = RecordSchema.safeParse(await storage.kv.get(KEY_PREFIX + digest3));
+    if (!parsed.success || parsed.data.owner !== owner || busy.has(digest3)) throw notFound();
     if (parsed.data.expiresAt <= now()) {
-      await drop(digest2, parsed.data);
+      await drop(digest3, parsed.data);
       throw notFound();
     }
-    return { digest: digest2, record: parsed.data };
+    return { digest: digest3, record: parsed.data };
   }
   const describe2 = (record2) => ({ sha256: record2.sha256, size: record2.size, expiresAt: record2.expiresAt });
   const changed = () => new StageError("archive_changed", "The staged archive changed on disk since it was received: stage it again.");
   async function inspect(owner, token) {
-    const { digest: digest2, record: record2 } = await lookup(owner, token);
+    const { digest: digest3, record: record2 } = await lookup(owner, token);
     const path = archivePath(record2.folder);
     if (await fileSha256(path) !== record2.sha256) {
-      if (!busy.has(digest2)) await drop(digest2, record2);
+      if (!busy.has(digest3)) await drop(digest3, record2);
       throw changed();
     }
-    return { ...describe2(record2), path };
+    return { ...describe2(record2), path, ...record2.pack ? { pack: record2.pack } : {} };
   }
   async function claim2(owner, token) {
-    const { digest: digest2, record: record2 } = await lookup(owner, token);
-    if (busy.has(digest2)) throw notFound();
-    busy.add(digest2);
+    const { digest: digest3, record: record2 } = await lookup(owner, token);
+    if (busy.has(digest3)) throw notFound();
+    busy.add(digest3);
     let released = false;
     const release = async () => {
       if (released) return;
@@ -9196,27 +10060,27 @@ function createStaging(storage, now = Date.now) {
       try {
         await removeFolder(record2.folder);
       } finally {
-        busy.delete(digest2);
+        busy.delete(digest3);
       }
     };
     try {
-      await storage.kv.del(KEY_PREFIX + digest2);
+      await storage.kv.del(KEY_PREFIX + digest3);
       const path = archivePath(record2.folder);
       if (await fileSha256(path) !== record2.sha256) throw changed();
-      return { ...describe2(record2), path, release };
+      return { ...describe2(record2), path, release, ...record2.pack ? { pack: record2.pack } : {} };
     } catch (err2) {
       await release();
       throw err2;
     }
   }
   async function discard(owner, token) {
-    const { digest: digest2, record: record2 } = await lookup(owner, token);
-    if (busy.has(digest2)) throw notFound();
-    busy.add(digest2);
+    const { digest: digest3, record: record2 } = await lookup(owner, token);
+    if (busy.has(digest3)) throw notFound();
+    busy.add(digest3);
     try {
-      await drop(digest2, record2);
+      await drop(digest3, record2);
     } finally {
-      busy.delete(digest2);
+      busy.delete(digest3);
     }
   }
   return { stage, inspect, claim: claim2, discard, sweep };
@@ -9236,10 +10100,38 @@ var AgentChoiceSchema = strictObject({
   elements: optional(ElementsSchema),
   keepRoutinesActive: optional(boolean2())
 });
+var ProjectSlugSchema = string2().check(_regex(/^[A-Za-z0-9._-]{1,64}$/));
+var WorkspaceSchema = string2().check(_minLength(1), _maxLength(64));
+var TargetSchema = discriminatedUnion("kind", [
+  strictObject({ kind: literal("project"), project: ProjectSlugSchema }),
+  strictObject({
+    kind: literal("new-project"),
+    project: ProjectSlugSchema,
+    name: optional(string2().check(_minLength(1), _maxLength(100))),
+    cwd: optional(string2().check(_minLength(1), _maxLength(4096))),
+    workspace: optional(WorkspaceSchema),
+    createWorkspace: optional(boolean2())
+  }),
+  strictObject({ kind: literal("workspace"), workspace: WorkspaceSchema, createWorkspace: optional(boolean2()) })
+]);
 var OptionsSchema = strictObject({
   source: optional(string2().check(_minLength(1), _maxLength(64))),
   prefix: optional(string2().check(_regex(/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/))),
-  agents: optional(array(AgentChoiceSchema).check(_maxLength(100)))
+  agents: optional(array(AgentChoiceSchema).check(_maxLength(100))),
+  target: optional(TargetSchema),
+  packSha256: optional(string2().check(_regex(/^[a-f0-9]{64}$/))),
+  roles: optional(array(_enum(TASK_ROLES)).check(_maxLength(TASK_ROLES.length)))
+});
+var PluginIdSchema = string2().check(_regex(/^[a-z0-9-]{3,40}$/));
+var PackRemoveSchema = strictObject({
+  pack: PluginIdSchema,
+  installation: int().check(_gte(1), _lte(1e4)),
+  removeAgents: optional(boolean2())
+});
+var PackStageSchema = strictObject({
+  plugin: PluginIdSchema,
+  document: string2().check(_minLength(1), _maxLength(MANIFEST_MAX_BYTES)),
+  installation: optional(union([literal("new"), int().check(_gte(1), _lte(1e4))]))
 });
 var ImportRequestSchema = strictObject({ token: TokenSchema, options: optional(OptionsSchema) });
 var HermesStageSchema = strictObject({
@@ -9249,6 +10141,25 @@ var ExportBodySchema = union([
   strictObject({ agents: array(string2().check(_minLength(1), _maxLength(100))).check(_minLength(1), _maxLength(EXPORT_MAX_AGENTS)) }),
   strictObject({ all: literal(true) })
 ]);
+var PackExportSchema = strictObject({
+  agents: optional(array(string2().check(_minLength(1), _maxLength(100))).check(_minLength(1), _maxLength(EXPORT_MAX_AGENTS))),
+  all: optional(literal(true)),
+  team: optional(string2().check(_minLength(1), _maxLength(100))),
+  pack: strictObject({
+    id: string2().check(_regex(PACK_ID_RE)),
+    label: string2().check(_minLength(1), _maxLength(100)),
+    description: optional(string2().check(_maxLength(500))),
+    author: optional(string2().check(_maxLength(100))),
+    version: optional(string2().check(_regex(PACK_VERSION_RE)))
+  }),
+  include: optional(strictObject({
+    memories: optional(boolean2()),
+    identityDocs: optional(boolean2()),
+    secretNames: optional(boolean2()),
+    roles: optional(boolean2()),
+    pipelines: optional(boolean2())
+  }))
+});
 var ZIP_TYPES = /* @__PURE__ */ new Set(["application/zip", "application/x-zip-compressed", "application/octet-stream"]);
 var StageHeadersSchema = object({
   contentType: string2().check(refine((v) => ZIP_TYPES.has(v.split(";")[0].trim().toLowerCase()))),
@@ -9265,6 +10176,7 @@ var STATUS = {
   too_many: 429,
   not_found: 404,
   archive_changed: 409,
+  already_installed: 409,
   invalid_manifest: 422,
   not_implemented: 501,
   internal: 500
@@ -9309,6 +10221,15 @@ function mountRoutes(ctx, staging, engine) {
     }
     return user.id;
   };
+  const person = () => {
+    const owner = caller();
+    if (ctx.caller()?.kind !== "person") {
+      throw new RouteError("forbidden", "A team is installed by a signed-in person: an agent may only propose it.");
+    }
+    return owner;
+  };
+  const installations = createInstallations(ctx.storage.kv);
+  const records = createRecords(ctx.storage.kv);
   const tokenOf = (body) => {
     const parsed = TokenBodySchema.safeParse(body);
     if (!parsed.success) throw new RouteError("invalid", 'Expected a JSON body { "token": "\u2026" } with a staging token.');
@@ -9322,7 +10243,7 @@ function mountRoutes(ctx, staging, engine) {
     return { token: parsed.data.token, options: parsed.data.options ?? {} };
   };
   const answerError = (res, route, err2) => {
-    if (err2 instanceof RouteError || err2 instanceof StageError) {
+    if (err2 instanceof RouteError || err2 instanceof StageError || err2 instanceof PackError) {
       fail(res, err2.code, err2.message);
       return;
     }
@@ -9377,10 +10298,10 @@ function mountRoutes(ctx, staging, engine) {
     (async () => {
       const owner = caller();
       const { token, options } = requestOf(req.body);
-      const { sha256, size, expiresAt, path } = await staging.inspect(owner, token);
+      const { sha256, size, expiresAt, path, pack } = await staging.inspect(owner, token);
       const manifest = await readManifestFromZip(path);
-      const preview = await engine.preview(manifest, options);
-      const body = { archive: { sha256, size, expiresAt }, preview, ready: true };
+      const preview = pack ? await engine.previewPack(manifest, options, pack, owner) : await engine.preview(manifest, options);
+      const body = { archive: { sha256, size, expiresAt }, preview, ready: true, ...pack ? { pack } : {} };
       res.json(body);
     })().catch((err2) => answerError(res, "preview", err2));
   });
@@ -9388,6 +10309,11 @@ function mountRoutes(ctx, staging, engine) {
     (async () => {
       const owner = caller();
       const { token, options } = requestOf(req.body);
+      const staged = await staging.inspect(owner, token);
+      if (staged.pack) {
+        person();
+        await checkBeforeApply(ctx, staged.pack, options);
+      }
       const archive = await staging.claim(owner, token);
       let manifest;
       try {
@@ -9395,8 +10321,39 @@ function mountRoutes(ctx, staging, engine) {
       } finally {
         await archive.release();
       }
-      res.json(await engine.apply(manifest, options));
+      res.json(archive.pack ? await engine.applyPack(manifest, options, archive.pack, owner) : await engine.apply(manifest, options));
     })().catch((err2) => answerError(res, "apply", err2));
+  });
+  router.get("/packs", (_req, res) => {
+    (async () => {
+      const owner = reader();
+      const body = { installations: await listInstallations(ctx, installations, records, owner) };
+      res.json(body);
+    })().catch((err2) => answerError(res, "packs", err2));
+  });
+  router.post("/packs/remove", (req, res) => {
+    (async () => {
+      const owner = person();
+      const parsed = PackRemoveSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new RouteError("invalid", 'Expected a JSON body { "pack": "<id>", "installation": <n>, "removeAgents"?: true }.');
+      }
+      res.json(await removeInstallation(ctx, installations, records, owner, parsed.data));
+    })().catch((err2) => answerError(res, "packs/remove", err2));
+  });
+  router.post("/pack/stage", (req, res) => {
+    (async () => {
+      const owner = person();
+      const parsed = PackStageSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new RouteError("invalid", 'Expected a JSON body { "plugin": "<id>", "document": "\u2026", "installation"?: "new" | <n> }.');
+      }
+      const { zip, pack } = await preparePack(ctx, installations, records, owner, parsed.data);
+      const staged = await staging.stage(owner, (async function* () {
+        yield zip;
+      })(), pack);
+      res.status(201).json(staged);
+    })().catch((err2) => answerError(res, "pack/stage", err2));
   });
   router.get("/agents", (_req, res) => {
     (async () => {
@@ -9421,6 +10378,35 @@ function mountRoutes(ctx, staging, engine) {
       res.setHeader("Cache-Control", "no-store");
       res.end(Buffer.from(archive.buffer, archive.byteOffset, archive.byteLength));
     })().catch((err2) => answerError(res, "export", err2));
+  });
+  const packRequestOf = (body) => {
+    const parsed = PackExportSchema.safeParse(body);
+    const chosen = parsed.success ? [parsed.data.agents, parsed.data.all, parsed.data.team].filter((v) => v !== void 0).length : 0;
+    if (!parsed.success || chosen !== 1) {
+      throw new RouteError("invalid", 'Expected a JSON body with one of "agents", "all" or "team", a "pack" { "id", "label", \u2026 } and an optional "include".');
+    }
+    const { agents, all, team, pack, include } = parsed.data;
+    const selection = agents ? { agents } : all ? { all: true } : { team };
+    return { ...selection, pack, ...include ? { include } : {} };
+  };
+  const packDefaults = () => ({ ...PACK_INCLUDE_DEFAULTS, memories: booleanSetting(ctx, "exportMemoriesByDefault", false) });
+  router.post("/export/pack/preview", (req, res) => {
+    (async () => {
+      reader();
+      res.json(await previewPackExport(ctx, packRequestOf(req.body), packDefaults()));
+    })().catch((err2) => answerError(res, "export/pack/preview", err2));
+  });
+  router.post("/export/pack", (req, res) => {
+    (async () => {
+      reader();
+      const { archive, preview } = await buildPackExport(ctx, packRequestOf(req.body), packDefaults());
+      res.status(200);
+      res.setHeader("Content-Type", "application/zip");
+      res.setHeader("Content-Disposition", `attachment; filename="${preview.fileName}"`);
+      res.setHeader("X-Timon-Agents", String(preview.agents.length));
+      res.setHeader("Cache-Control", "no-store");
+      res.end(Buffer.from(archive.buffer, archive.byteOffset, archive.byteLength));
+    })().catch((err2) => answerError(res, "export/pack", err2));
   });
   router.get("/export-skill", (_req, res) => {
     (async () => {
@@ -9486,6 +10472,7 @@ function apply(ctx) {
   });
 }
 export {
+  ADD_TEAM_EVENT,
   APPLIED_EVENT_NAME,
   APPLIED_EVENT_VERSION,
   AgentImportManifestSchema,
@@ -9519,7 +10506,14 @@ export {
   OPENBOT_SOURCE_ID,
   OPENBOT_VERSION,
   OPENBOT_WANTS,
+  PACK_INCLUDE_DEFAULTS,
+  PICK_TEAM_EVENT,
+  PIPELINES_MAX,
+  PIPELINE_STEPS_MAX,
+  PipelineSchema,
+  PipelineStepSchema,
   ROUTINE_PROMPT_MAX,
+  RolesSchema,
   RoutineSchema,
   SKILL_ID_RE,
   SOURCE_KEY_RE,
@@ -9529,10 +10523,13 @@ export {
   STAGE_TTL_MS,
   ScheduleSchema,
   SkillSchema,
+  TASK_ROLES,
+  TEXT_MAX,
   appliedEventId,
   apply,
   applyPlan,
   buildExport,
+  buildPackExport,
   createEngine,
   createRecords,
   decodeSchedule,
@@ -9547,10 +10544,12 @@ export {
   name,
   openbotSource,
   openbotToManifest,
+  packSourceApp,
   parseEnvNames,
   parseManifest,
   parseManifestText,
   planImport,
+  previewPackExport,
   publishApplied,
   readDirSource,
   readEnvNames,
@@ -9559,6 +10558,7 @@ export {
   readManifestFromZip,
   redactArgs,
   sanitizeUrl,
+  scrubText,
   skippedWarnings,
   soulText,
   stripAllowedTools,

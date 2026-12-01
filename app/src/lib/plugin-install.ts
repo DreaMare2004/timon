@@ -17,6 +17,31 @@ export type InstallSignature =
   | { state: 'unsigned'; loads: boolean }
   | { state: 'tampered' };
 
+/** A team pack's document as the sheet shows it: counts and names only, never the agents' texts. */
+export type TeamPreview = {
+  agents: Array<{
+    displayName: string;
+    title: string | null;
+    /** The role the author suggests (`hints.role`), free text. */
+    role: string | null;
+    hasAvatar: boolean;
+    skills: number;
+    mcpServers: number;
+    routines: number;
+    /** The first names of each list (twelve at most); absent from older daemons, which give counts only. */
+    skillNames?: string[];
+    mcpServerNames?: string[];
+    routineNames?: string[];
+  }>;
+  /** Every secret the agents and their MCP servers ask for, by name. */
+  secretNames: string[];
+  /** The project roles it names (task role → agent display name); absent from older daemons. */
+  roles?: Array<{ role: string; agent: string }>;
+  /** The pipelines it ships, created off; absent from older daemons. */
+  pipelines?: Array<{ name: string; steps: number }>;
+  warnings: string[];
+};
+
 export type PluginPreview = {
   token: string;
   origin: 'upload' | 'path' | 'detected';
@@ -45,6 +70,8 @@ export type PluginPreview = {
   vault?: PluginVault | null;
   /** `kind: bundle` only: each entry of `contains`, as the daemon could read it (TODO #660). Absent from older daemons. */
   children?: BundleChildPreview[];
+  /** `kind: team` only: the agents its document will create, read before anything lands. Absent from older daemons. */
+  team?: TeamPreview | null;
   /** `data:` URLs built by the daemon from files the manifest names. */
   icon: string | null;
   cover: string | null;
@@ -171,6 +198,8 @@ export type BundleChildPreview = {
   version: string | null;
   label: string | null;
   state: 'install' | 'kept' | 'unreadable' | 'unresolved';
+  /** The child's kinds, to tell a pure team pack from code. Absent from older daemons. */
+  kind?: string[];
   permissions: string[];
   signature: InstallSignature | null;
   vault: PluginVault | null;
@@ -257,8 +286,17 @@ export function stageDetected(name: string): Promise<PluginPreview> {
   return request('POST', '/stage', { source: 'detected', name });
 }
 
-export function stagePath(path: string): Promise<PluginPreview> {
-  return request('POST', '/stage', { source: 'path', path });
+export async function stagePath(path: string): Promise<PluginPreview> {
+  try {
+    return await request<PluginPreview>('POST', '/stage', { source: 'path', path });
+  } catch (err) {
+    // The daemon's answer is path-free on purpose; the path is the one this
+    // client just sent, so naming it here adds nothing the browser did not know.
+    if (err instanceof PluginInstallError && err.code === 'forbidden-path') {
+      throw new PluginInstallError(err.status, err.code, `${err.message}\n${t('pluginsPage.install.errors.forbidden-path-folder', { path })}`);
+    }
+    throw err;
+  }
 }
 
 export function stageUpload(file: Blob): Promise<PluginPreview> {

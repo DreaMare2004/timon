@@ -39,6 +39,10 @@ export type PullRequestPageView = PullRequestPage & {
   threadsMore: number;
   /** Why the review threads could not be read; the rest of the page still shows. */
   threadsError: string | null;
+  /** Login → address of their GitHub picture, served to the app by
+   *  `/api/forge/avatar` (`forge-avatar.ts`); empty when the events could not
+   *  be read, and the window shows initials. */
+  avatars: Record<string, string>;
 };
 
 export type PageDeps = {
@@ -154,6 +158,7 @@ export async function readPullRequestPage(
     threads: threads.ok ? threads.value.threads : [],
     threadsMore: threads.ok ? threads.value.threadsMore : 0,
     threadsError: threads.ok ? null : threads.reason,
+    avatars: events.ok ? events.value.avatars : {},
   };
   remember(key, { at: now, project: slug, view });
   return { ok: true, view, cached: false };

@@ -379,6 +379,68 @@ test('API 18, macOS: the entry is deleted for a fenced launch only, and never wh
   }
 });
 
+test('API 20: an account\'s keychain entry reads outside any launch, read-only, under the same name rule (TODO #1237)', async () => {
+  const manifestAt = (id: string, apiVersion: number) => {
+    const res = readManifest({ timon: {
+      id, apiVersion, kind: 'provider', permissions: ['backends:register'],
+      provider: { binaries: [{ name: 'acme-acct' }], osCredentials: [{ service: 'Acme-credentials' }] },
+    } });
+    if (!res.ok) throw new Error(res.message);
+    return createPluginContext(new Context(), { manifest: res.manifest, version: '1.0.0' }, daemonHost());
+  };
+  const current = manifestAt('acme-accounts', 20);
+  const row = accounts.listBackendAccounts('acme-acct-profile')[0]!;
+  const entry = registry.activeProfiles().find((candidate) => candidate.profile.id === `acme-acct-profile@${row.id}`)!;
+  const { runtime } = await entry.runtimeFor();
+  const { accountEntrySuffix } = await import('./provider-facade.js');
+  const service = `Acme-credentials${accountEntrySuffix(accounts.accountConfigDir(row.id))}`;
+  const SECRET = 'acme-oauth-pair-read-by-the-gauge';
+  const host = getHost();
+  const original = { exec: host.exec, platform: host.platform };
+  const keychain = new Map<string, string>();
+  const commands: string[][] = [];
+  host.exec = ((name: string, args: string[]) => {
+    commands.push([name, ...args]);
+    const value = keychain.get(args[2] ?? '');
+    if (args[0] === 'find-generic-password') return value === undefined ? { code: 44, stdout: '', stderr: '' } : { code: 0, stdout: `${value}\n`, stderr: '' };
+    return { code: 1, stdout: '', stderr: '' };
+  }) as typeof host.exec;
+  try {
+    (host as { platform: string }).platform = 'linux';
+    assert.equal(await current.provider.account.readOsCredential(runtime, service), null, 'off macOS there is no keychain');
+    assert.deepEqual(commands, [], '`security` is never run off macOS');
+
+    (host as { platform: string }).platform = 'darwin';
+    // No launch prepared, no mission: the gauge before the first mission on the account.
+    assert.equal(await current.provider.account.readOsCredential(runtime, service), null, 'no entry yet');
+    keychain.set(service, SECRET);
+    assert.equal(await current.provider.account.readOsCredential(runtime, service), null, 'a miss is remembered for a minute');
+    assert.equal(await current.provider.account.readOsCredential(runtime, service, { fresh: true }), SECRET, 'a person\'s refresh asks again');
+    assert.equal(await current.provider.account.readOsCredential(runtime, service), SECRET);
+    assert.ok(commands.every((command) => command[1] === 'find-generic-password'), 'read-only: nothing but `find-generic-password`');
+    assert.ok(!JSON.stringify(commands).includes(SECRET), 'the secret never reaches the command line');
+    assert.equal(keychain.get(service), SECRET, 'the entry stays where it is');
+
+    const hostProfile = registry.activeProfiles().find((candidate) => candidate.profile.id === 'acme-acct-profile')!;
+    assert.equal(await current.provider.account.readOsCredential((await hostProfile.runtimeFor()).runtime, service), null,
+      'the host\'s own sign-in runs on no account');
+    const refused = (error: unknown) => error instanceof PluginPolicyError && /suffix of this account's folder/.test(error.message);
+    await assert.rejects(current.provider.account.readOsCredential(runtime, 'Acme-credentials'), refused, 'the declared name alone is the host\'s sign-in');
+    await assert.rejects(current.provider.account.readOsCredential(runtime, 'Acme-credentials-0123abcd'), refused, 'another account\'s entry');
+    await assert.rejects(current.provider.account.readOsCredential(runtime, service.replace('Acme', 'Other')), refused, 'only a declared service');
+    const stranger = manifestAt('other-accounts', 20);
+    await assert.rejects(stranger.provider.account.readOsCredential(runtime, service), (error: unknown) =>
+      error instanceof PluginPolicyError && /not a backend this plugin registered/.test(error.message));
+    // A plugin that declared API 18 has `osCredential` but was not promised this member.
+    await assert.rejects(manifestAt('acme-accounts', 18).provider.account.readOsCredential(runtime, service), /apiVersion 20/);
+  } finally {
+    host.exec = original.exec;
+    (host as { platform: string }).platform = original.platform;
+    const { resetOsCredentialMisses } = await import('../host/os-credentials.js');
+    resetOsCredentialMisses();
+  }
+});
+
 test('a login driver that is not five functions and a kind of prompt is refused at registration', () => {
   const bad = definition('acme-bad', true) as unknown as { declares: { accounts: { login: Record<string, unknown> } } };
   bad.declares.accounts = { login: { promptKind: 'qr-code', args: () => [] } };

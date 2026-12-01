@@ -799,6 +799,42 @@ test('the line under the title says what the pull request is; where it stands is
   }
 });
 
+test('the window shows the GitHub pictures the page carries, through the daemon, and an initial for anyone else or a picture that fails', async () => {
+  const picture = 'https://avatars.githubusercontent.com/u/1?v=4&s=40';
+  const m = await mount([conflicted()], undefined, false, undefined, {
+    ...PAGE, avatars: { stranger: picture, maintainer: 'https://evil.example/u/2' },
+  });
+  try {
+    await m.choose(document.querySelector('[data-stack-project]'), 'acme');
+    await m.click(document.querySelector('[data-pull-row="12"] [data-pull-open]'));
+    const d = document.querySelector('[data-pull-dialog]');
+    assert.ok(d);
+    const pictures = Array.from(d.querySelectorAll('img'));
+    assert.ok(pictures.length > 0);
+    // Never an address off the app: the content policy stays 'self'.
+    for (const img of pictures) assert.equal(img.getAttribute('src'), `/api/ui/forge-avatar?url=${encodeURIComponent(picture)}`);
+    const header = d.querySelector('[data-pull-header]');
+    const face = header?.querySelector('img[data-pull-avatar]');
+    assert.ok(face);
+    assert.equal(face.getAttribute('alt'), '');
+    // An address of another host and a person without one keep their initial.
+    const assignees = d.querySelector('[data-pull-side="assignees"]');
+    assert.ok(assignees && !assignees.querySelector('img'));
+    assert.equal(assignees.querySelector('[aria-hidden]')?.textContent, 'm');
+    const reviewers = d.querySelector('[data-pull-side="reviewers"]');
+    assert.ok(reviewers && !reviewers.querySelector('img'));
+    // GitHub not serving it: back to the initial.
+    const React = await import('react');
+    await React.act(async () => { face.dispatchEvent(new window.Event('error')); });
+    assert.ok(!header?.querySelector('img'));
+    assert.match(header?.textContent ?? '', /^.*s.*stranger/);
+    await m.key(document.activeElement ?? document.body, 'Escape');
+    await new Promise((r) => setTimeout(r, 30));
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('a row\'s proposal chip sits beside its open button, not inside it, and does not open the window', async () => {
   const proposal = {
     id: 'p1', project: 'acme', repo: 'acme/widgets', kind: 'comment', target: { type: 'pull', number: 12, url: 'https://github.com/acme/widgets/pull/12' },

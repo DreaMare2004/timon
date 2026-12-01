@@ -43,7 +43,7 @@ export function contextMenuTemplate(params: ContextMenuInput, target: ContextMen
     if (params.selectionText.trim() === '') return [];
     return [{ label: t('contextMenu.copy'), accelerator: 'CmdOrCtrl+C', registerAccelerator: false, click: () => target.copy() }];
   }
-  // Electron 33 reports the password field as `formControlType`; `inputFieldType` is gone.
+  // Since Electron 33 the password field is reported as `formControlType`; `inputFieldType` is gone.
   const secret = params.formControlType === 'input-password';
   const items: MenuItemConstructorOptions[] = [];
   const suggestions = params.misspelledWord ? params.dictionarySuggestions.slice(0, MAX_SUGGESTIONS) : [];

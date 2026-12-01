@@ -1,7 +1,9 @@
 # Checks every pull request on Linux, the system that gates the merge, and every
 # push to main on the three systems Timon ships to; a manual run (Actions tab,
-# "Run workflow") tests a branch on the three. No secret is used: the jobs build
-# and test only.
+# "Run workflow") tests a branch on the three. A push whose tree its pull
+# request already tested skips Linux and the docs build, which that pull request
+# just ran, and still runs macOS and Windows; the nightly build stays the net
+# for the packages. No secret is used: the jobs build and test only.
 name: CI
 
 on:
@@ -18,14 +20,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Which suites a pull request needs (scripts/ci-changes.mjs): one that only
+  # Which suites a run needs (scripts/ci-changes.mjs): a pull request that only
   # changes documentation pages, changelog fragments or root Markdown runs the
-  # tests that read those paths, not the half hour of daemon and app suites.
-  # Pushes and manual runs always run everything.
+  # tests that read those paths, not the half hour of daemon and app suites; a
+  # push to main that merged a tree its pull request run already tested skips
+  # what that run did. Manual runs always run everything.
   changes:
     name: changed paths
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: read lets a push find the pull request run that tested its tree.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       suites: ${{ steps.decide.outputs.suites }}
       guards: ${{ steps.decide.outputs.guards }}
@@ -47,6 +54,8 @@ jobs:
         id: decide
         env:
           EVENT: ${{ github.event_name }}
+          # Read on a push only, to look up the pull request run.
+          GITHUB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: |
           if ! git cat-file -e HEAD^1:scripts/ci-changes.mjs 2>/dev/null; then
             echo "::notice title=Every suite runs::The base has no scripts/ci-changes.mjs yet: nothing decides, so no suite is skipped."
@@ -55,6 +64,24 @@ jobs:
           fi
           git show HEAD^1:scripts/ci-changes.mjs > "$RUNNER_TEMP/ci-changes.mjs"
           node "$RUNNER_TEMP/ci-changes.mjs" --event "$EVENT" --base HEAD^1 --head HEAD
+      # The proof a push to main reads: this run tested the tree of the merge
+      # commit it checked out. The push takes it only from a run that
+      # succeeded as a whole, on the head it merged, for its very tree.
+      - name: Name the tested tree
+        id: tree
+        if: github.event_name == 'pull_request'
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "$tree" > "$RUNNER_TEMP/tested-tree"
+      - name: Leave the tested tree for the push
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-tested-tree-${{ steps.tree.outputs.tree }}
+          path: ${{ runner.temp }}/tested-tree
+          if-no-files-found: error
+          retention-days: 30
 
   test:
     name: ${{ matrix.os }} · ${{ matrix.part.suite }}${{ matrix.part.shard && format(' {0}', matrix.part.shard) || '' }}
@@ -72,8 +99,10 @@ jobs:
       fail-fast: false
       matrix:
         # A pull request waits on Linux only: macOS and Windows do not block a
-        # merge, and they held the slowest runners on every pull request.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        # merge, and they held the slowest runners on every pull request. A
+        # push whose tree its pull request run tested drops Linux, never the
+        # two systems no pull request runs.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested' && '["macos-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
         # The daemon suite alone takes about 25 minutes on a hosted runner, close
         # to the 30 minutes run-tests.mjs allows a whole suite: it runs in two
         # halves (`node --test --test-shard`), beside the web app suite, each
@@ -195,6 +224,10 @@ jobs:
 
   docs:
     name: public docs policy
+    needs: changes
+    # Required to merge, so never skipped on a pull request, even when
+    # `changes` fails; skipped on a push whose tree its pull request built.
+    if: ${{ !cancelled() && !(github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

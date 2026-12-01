@@ -11,6 +11,7 @@ sidebar_position: 10
 | UI cannot reach the daemon | Address, port and authentication | Compare the app's daemon URL with the actual listener |
 | Web interface does not open from another computer or phone | It listens on the loopback by default | See [Remote access to the web interface](remote-access.md) |
 | Address already in use | Host app and Compose app both enabled | Keep one web-app serving mode |
+| Desktop app says "Another service is using `http://127.0.0.1:…`" | What answers on that port: the diagnostic report names it | Timon checks the port again for a few seconds first, so a daemon that is only restarting is not reported. If the box still shows, another program holds the port: stop it, or change `daemon.listen.port` in `timon.config.json` |
 | Configuration rejected | Error names a key | Correct that key or restore the last working file |
 | Plugin visible but refused | Reason on its gallery card | Check API version, licence and signature; repeatedly toggling cannot fix admission |
 | Feature or model missing | Host capabilities, enabled plugins and backend catalogue | Inspect `timon doctor`, `timon module list` and `timon backends` |
@@ -81,7 +82,19 @@ It names who runs the browser (the Timon app, or the browser host of a server), 
 
 Without any font, pages still load and agents still read them, but screenshots and the live view show them with no text at all. A server image often has none; `install.sh` adds them when it installs Timon on such a server.
 
+When a page of the built-in browser crashes (the page's own process ends, killed or out of memory), Timon reloads the tab by itself, and an agent's command that was waiting on that page fails at once with *The page crashed and is reloading* instead of a time-out: it can try again a moment later. The same goes for an element you point at to annotate the page from the app. A page that crashes more than three times within a minute is not reloaded again (*The page keeps crashing*): open it again (navigate to it) once its cause is fixed. Each crash is logged by the Timon app, or by the browser host on a server (`journalctl --user -u <unit>`).
+
 **Sign in with Chrome** is refused on a server: it opens a Chrome window, which a machine with no screen cannot show. Sign in to the site directly in the built-in browser.
+
+### Containers left by the old project browser
+
+Versions up to 0.1.12 could start a Docker container per project for the browser (`timon-browser-<project>`, with `timon-cdp-<project>` and `timon-web-<project>` next to it), routed through Traefik. That browser is gone: Timon removes those containers itself when it starts, if Docker answers. `timon doctor` lists any that remain, with the command that removes them.
+
+It never removes the `traefik_network` Docker network that browser created when it was missing, since your own Traefik or Compose stack may use a network of that name. When `timon doctor` reports it unused and nothing of yours needs it, remove it yourself:
+
+```bash
+docker network rm traefik_network
+```
 
 ## Reading a 403 refusal
 
@@ -262,6 +275,31 @@ sessionStorage.removeItem('timon:diagnostic:agent-editor')
 
 The flag belongs to the current window session. No diagnostic is collected
 unless explicitly enabled.
+
+## macOS: the Claude sign-in of the terminal is revoked
+
+On macOS, with [mission isolation](../usage/mission-isolation.md) on, Claude
+Code in your terminal says *OAuth token revoked*, or a Claude mission stops
+with *can't save to the Keychain*, some hours after missions ran on the sign-in
+you made in a terminal. Claude Code keeps that sign-in in your login keychain.
+A fenced mission can read the keychain but not update it: when it renews the
+expired sign-in, it cannot save the new one, and the one left in the keychain
+no longer works. Timon does not move that sign-in out of your keychain, since
+it belongs to your terminal.
+
+Sign in again in a terminal if you keep using Claude Code there (`claude`, then
+`/login`), then give missions a sign-in they never have to save in the keychain:
+
+- **A long-lived token**: **Settings › AI models › Providers › Claude**, row
+  **Long-lived token** under **Settings**, then **Create**. Valid for a year,
+  missions use it and never renew a sign-in.
+- **A sign-in made in the app**: on the same page, the **…** menu of the
+  **This computer** row, **Sign in with the browser instead**. Timon keeps that
+  sign-in in its own folder, where missions renew it.
+
+A Claude subscription account added in Timon is not concerned: Timon moves its
+sign-in into the account's folder before each fenced mission
+([Subscription accounts](../usage/subscription-accounts.md#sign-in)).
 
 ## Codex is not connected
 

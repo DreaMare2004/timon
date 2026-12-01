@@ -15,6 +15,8 @@ Open **Agents**, choose the create-agent action and set:
 
 Save, open the agent's chat and start with a small request. An agent configuration is reusable; creating it does not itself complete a mission.
 
+The agents Timon creates for you (the main agent at installation, the teammates it recruits during setup, the coder, reviewer or merger a project's tasks need) get a backend but no model: each mission starts on that backend's default model, so they move to a newer model when the provider's default changes. Pick a model in the **LLM** tab to pin one.
+
 For the CLI equivalent, prepare a plain-text prompt file and replace the example path with your project:
 
 ```bash
@@ -85,7 +87,7 @@ The agent's role is picked in the same tab. There is no separate Role tab.
 
 ### Thinking level
 
-The **LLM** tab has a **Thinking level** slider over the levels the chosen model supports; the choice is saved with the agent. A higher level makes the model think longer before it answers: slower, and it uses more of your subscription. The same slider sits next to the model name in the chat bar, for an agent pinned to a full model version such as `claude-opus-5-5`. A model with no levels shows no slider. With opencode the levels come from opencode itself, model by model, so the slider appears for the models that have some and the chosen level is applied when the mission starts. With Codex the levels follow those your Codex account lists, read from the cache the Codex CLI keeps (`~/.codex/models_cache.json`); that cache is refreshed when you run `codex` yourself, and without it Timon offers its built-in list. A model of a provider you added shows the control that fits it: a level slider, **low / medium / high** budget steps for a model set by a token budget, or **off / on** for a model with a thinking switch (see [Add a provider](./add-a-provider.md#thinking-setting-of-each-model)).
+The **LLM** tab has a **Thinking level** slider over the levels the chosen model supports; the choice is saved with the agent. A higher level makes the model think longer before it answers: slower, and it uses more of your subscription. The same slider sits next to the model name in the chat bar, for an agent pinned to a full model version such as `claude-opus-5-5`. A model with no levels shows no slider. With opencode the levels come from opencode itself, model by model, so the slider appears for the models that have some and the chosen level is applied when the mission starts. With Codex the models and their levels follow your Codex account, read from the cache the Codex CLI keeps (`~/.codex/models_cache.json`): the models your account offers, newest first, with its recommended model as the default, and none it has retired (a model you added by hand stays). That cache is refreshed when you run `codex` yourself, and without it Timon offers its built-in list. A model of a provider you added shows the control that fits it: a level slider, **low / medium / high** budget steps for a model set by a token budget, or **off / on** for a model with a thinking switch (see [Add a provider](./add-a-provider.md#thinking-setting-of-each-model)).
 
 ### Extra folders
 
@@ -113,7 +115,7 @@ Right-click an agent's avatar in a chat card, or its node in the Agents graph, a
 
 ### Copy agents to another Timon
 
-To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md).
+To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md). To share agents with other people, as a plugin they install, export them as a [team pack](import-agents.md#export-agents-as-a-team-pack).
 
 - **From the app**: on the **Agents** page, **Export** opens the list of the agents your account can read. Pick some, or **All agents**, then **Export**: a `.zip` lands in your downloads. On the other Timon, **Import agents** on the same page, choose **Timon agent archive (.zip)**, check the preview, then import.
 - **From a terminal**:
@@ -178,6 +180,18 @@ An agent can start a mission for another agent, or assign it a Kanban task, only
 - Any other agent can hand work to the agents that report to it, directly or through other agents. An agent nobody reports to can hand work to nobody but itself.
 - Asking an agent it does not orchestrate is refused with a **403** naming both agents, the rule that decided (a list set by hand, or the reporting lines) and what would allow it.
 - An agent cannot change these rights, nor move an agent it does not orchestrate, nor change its own reporting line.
+
+### Kanban tasks stay inside their project
+
+An agent attached to a project can change, close or delete only the Kanban tasks of that project, whether it uses its tools (`kanban_update`, `kanban_delete`, `kanban_mark_as_done`, `kanban_mark_as_failed`) or the `timon task` commands. A task of another project, or of no project, is refused with a **403** naming the agent and its project, and nothing on the task changes. Reading is not affected: `kanban_list` with `project: "*"` still lists every project.
+
+These keep every right:
+
+- you, from the app, and the `timon` command run from your own terminal;
+- the main agent, which works across projects;
+- an agent attached to no project;
+- the agent piloting a series, on the tasks of that series, even in another project;
+- any agent, on the task its own mission runs.
 
 ## Working agents
 

@@ -51,6 +51,8 @@ export type GitDashboard = {
   unstaged: string[];
   untracked: string[];
   error?: string;
+  /** `not_a_repository`: the folder is no repository, a state to explain. */
+  code?: string;
 };
 
 export type GitRemoteState =
@@ -184,6 +186,9 @@ function splitRepoId(id: string): { slug: string; repo: string | null } {
 export const GIT_LOG_LIMIT = 150;
 
 export type AgentGitInfo = {
+  /** False when the agent has no folder or no repository: no branch to show.
+   *  Absent from a daemon that predates it. */
+  repo?: boolean;
   branch: string | null;
   dirty: boolean;
   worktree: string | null;

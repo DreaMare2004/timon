@@ -18,6 +18,9 @@ const {
   stopProcessGroup, sweepWindowsOrphans, windowsOrphanSweepScript,
 } = await import('./kill-tree.js');
 const { getHost } = await import('./index.js');
+const { setJobRunForTest } = await import('./job-run.js');
+// Taken for Windows below, this machine has no job launcher unless a test gives it one.
+setJobRunForTest(() => null);
 type ExecResult = import('./types.js').ExecResult;
 
 function child(onKill: (signal: string) => void, pid?: number): ChildProcess {
@@ -406,6 +409,21 @@ test('no taskkill elsewhere, nor without a pid: the signal goes out at once', (t
   assert.equal(exec.mock.callCount(), 0);
 });
 
+test('Windows without the job launcher: said once, then the taskkill and sweep path', { skip: !posix }, async (t) => {
+  const host = getHost();
+  const file = stub('says-done', 'echo done');
+  t.mock.property(host, 'platform', 'win32');
+  const spawned: Array<Parameters<typeof host.spawn>[2]> = [];
+  const spawnOriginal = host.spawn.bind(host);
+  t.mock.method(host, 'spawn', (...call: Parameters<typeof host.spawn>) => { spawned.push(call[2]); return spawnOriginal(...call); });
+  const warn = t.mock.method(console, 'warn', () => {});
+  assert.equal((await execTree(file, [], LIMITS)).stdout, 'done\n');
+  assert.equal((await execTree(file, [], LIMITS)).stdout, 'done\n');
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(String(warn.mock.calls[0]!.arguments[0]), /timon-job-run\.exe not found/);
+  assert.equal(spawned.some((opts) => opts?.jobRun !== undefined), false);
+});
+
 /**
  * Windows has no group, and `taskkill /T` walks down from a living root only: a program that exits at once
  * and leaves a child would keep it. With `sweepOrphans`, the call ends what the exited root left, before it
@@ -497,4 +515,68 @@ test('Windows: a sweep that fails is said, not taken for done', { skip: !posix }
   assert.match(String(warn.mock.calls[0]!.arguments[0]), /could not sweep what process \d+ left running/);
   assert.equal(await sweepWindowsOrphans({ execAsync: () => Promise.resolve({ code: 0, stdout: '', stderr: '', timedOut: true }) }, 4242, new Date()), false);
   assert.equal(await sweepWindowsOrphans({ execAsync: () => Promise.resolve(ANSWERED) }, 4242, new Date()), true);
+});
+
+/*
+ * Windows with the job launcher. Run on Linux with the host taken for a Windows one: `host.spawn` is
+ * watched for the launcher it is handed, and runs the program itself (the launcher is a Windows binary).
+ */
+const LAUNCHER = 'C:\\Timon\\orchestrator\\native\\timon-job-run.exe';
+
+function launcherHost(t: import('node:test').TestContext, asLauncher?: () => string) {
+  const host = getHost();
+  t.mock.property(host, 'platform', 'win32');
+  const launchers: Array<string | undefined> = [];
+  const spawnOriginal = host.spawn.bind(host);
+  t.mock.method(host, 'spawn', (name: string, args: string[], opts: Parameters<typeof host.spawn>[2] = {}) => {
+    launchers.push(opts.jobRun);
+    const { jobRun, ...rest } = opts;
+    return jobRun && asLauncher ? spawnOriginal(asLauncher(), [], rest) : spawnOriginal(name, args, rest);
+  });
+  const sweeps = t.mock.method(host, 'execAsync', () => Promise.resolve(ANSWERED));
+  return { launchers, sweeps };
+}
+
+test('Windows with the job launcher: the program runs through it, and nothing is swept after it', { skip: !posix }, async (t) => {
+  setJobRunForTest(() => LAUNCHER, async () => null);
+  t.after(() => setJobRunForTest(() => null));
+  const pidFile = join(dir, 'job-orphan-pid');
+  const file = stub('job-leaves-orphan', `sleep 8 &\necho $! > "${pidFile}"\necho done`);
+  const { launchers, sweeps } = launcherHost(t);
+  const result = await execTree(file, [], { ...LIMITS, sweepOrphans: true });
+  // What the job does on Windows when the program exits.
+  cleanUp(readPid(pidFile));
+  assert.equal(result.code, 0);
+  assert.equal(result.stdout, 'done\n');
+  assert.deepEqual(launchers, [LAUNCHER]);
+  assert.equal(sweeps.mock.callCount(), 0, 'the job ended what was left: no PowerShell');
+});
+
+test('Windows: a launcher that cannot set up the job is left for the process, and the call runs without it', { skip: !posix }, async (t) => {
+  setJobRunForTest(() => LAUNCHER, async () => null);
+  t.after(() => setJobRunForTest(() => null));
+  const refuses = stub('job-refused', 'echo "timon-job-run: AssignProcessToJobObject failed (error 5)" >&2\nexit 125');
+  const file = stub('job-answers', 'echo answer');
+  const { launchers, sweeps } = launcherHost(t, () => refuses);
+  const warn = t.mock.method(console, 'warn', () => {});
+  const first = await execTree(file, [], { ...LIMITS, sweepOrphans: true });
+  assert.deepEqual({ code: first.code, stdout: first.stdout, stderr: first.stderr }, { code: 0, stdout: 'answer\n', stderr: '' });
+  assert.deepEqual(launchers, [LAUNCHER, undefined]);
+  assert.equal(sweeps.mock.callCount(), 1, 'without the job, the sweep the caller asked for');
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(String(warn.mock.calls[0]!.arguments[0]), /could not hold a launch in a job \(AssignProcessToJobObject failed \(error 5\)\)/);
+  await execTree(file, [], LIMITS);
+  assert.deepEqual(launchers, [LAUNCHER, undefined, undefined], 'not tried again');
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test('Windows: a program the launcher could not start is the answer, not a reason to try again', { skip: !posix }, async (t) => {
+  setJobRunForTest(() => LAUNCHER, async () => null);
+  t.after(() => setJobRunForTest(() => null));
+  const cannot = stub('job-cannot-start', 'echo "timon-job-run: CreateProcess failed (error 2)" >&2\nexit 127');
+  const { launchers } = launcherHost(t, () => cannot);
+  const result = await execTree(stub('job-never-runs', 'echo never'), [], LIMITS);
+  assert.equal(result.code, 127);
+  assert.match(result.stderr, /CreateProcess failed/);
+  assert.deepEqual(launchers, [LAUNCHER]);
 });

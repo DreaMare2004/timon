@@ -149,6 +149,7 @@
       "wait": "等待",
       "approveAnyway": "仍要更新",
       "adminPrompt": "Timon 需要您的密码来安装版本 {version}。",
+      "installingDetail": "Timon 正在安装版本 {version}。这需要几分钟：在此期间 Timon 会关闭，完成后会自动重新打开。",
       "notes": "发行说明",
       "changelog": "查看更新日志",
       "downgrade": "返回上一版本",

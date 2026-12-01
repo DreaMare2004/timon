@@ -32,7 +32,7 @@ import {
 import { draftExcludedSkills, SKILL_MODES, type AgentSkillsDraft, type SkillMode, type SkillVia as PromptSkillVia } from './skill-attachments.js';
 import { listSkills, readSkillsContent } from './skills.js';
 import { listSkillFiles, remoteSkillFiles } from './skill-files.js';
-import { canonicalAgentName } from './agent-config.js';
+import { canonicalAgentName, missionModel } from './agent-config.js';
 import { backendCapabilities, getBackend } from './backends/index.js';
 import { DEFAULT_BACKEND_CAPABILITIES } from './backends/types.js';
 import { agentConfig, agentDir, GLOBAL_INSTRUCTIONS_FILE, skillFile } from './paths.js';
@@ -282,6 +282,8 @@ export type MissionOverrides = {
   model_override: string | null;
   /** Skills the code added to this mission's spawn (pasted whole). */
   extra_skills?: string | null;
+  /** The mission's own permission mode: the preamble depends on it. */
+  permission_mode_override?: string | null;
 };
 
 /**
@@ -298,8 +300,9 @@ export function buildInjections(
   const cfg = loadConfig(agent);
   // The same overrides the spawn applies before it builds the prompt: a mission
   // can run another backend or model than the agent's own.
+  if (mission) cfg.model = missionModel(cfg, mission) ?? undefined;
   if (mission?.backend_override) cfg.backend = mission.backend_override as typeof cfg.backend;
-  if (mission?.model_override) cfg.model = mission.model_override;
+  if (mission?.permission_mode_override) cfg.permission_mode = mission.permission_mode_override;
   // A display, not a launch: an agent whose provider is gone still shows its prompt.
   let backend: ReturnType<typeof getBackend>;
   try { backend = getBackend(cfg.backend); } catch { backend = getBackend(undefined); }

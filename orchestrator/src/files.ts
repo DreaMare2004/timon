@@ -59,6 +59,16 @@ export type FileBody = {
 
 export type ReadResult = DirListing | FileBody;
 
+/** The agent has no folder at all: a fresh install's main agent, or an agent
+ *  created without one. A state the Files widget explains, not a failure, so
+ *  it is told apart from a folder that is configured but unusable. */
+export class AgentNoCwdError extends Error {
+  constructor(agentName: string) {
+    super(`agent "${agentName}" has no cwd configured`);
+    this.name = 'AgentNoCwdError';
+  }
+}
+
 function loadAgentCwd(agentName: string): string {
   const cfgPath = join(agentDir(agentName), 'config.json');
   if (!existsSync(cfgPath)) {
@@ -66,7 +76,7 @@ function loadAgentCwd(agentName: string): string {
   }
   const cfg = JSON.parse(readFile(cfgPath, 'utf8')) as { cwd?: string };
   if (!cfg.cwd) {
-    throw new Error(`agent "${agentName}" has no cwd configured`);
+    throw new AgentNoCwdError(agentName);
   }
   const problem = cwdProblem(cfg.cwd);
   if (problem === 'cwd not found') throw new Error(`agent cwd does not exist on disk: ${cfg.cwd}`);
