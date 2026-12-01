@@ -52,8 +52,8 @@ test('the onboarding row: the status of the providers list, and nothing a first 
 });
 
 test('a newer copy the daemon does not run is named on the card, with the copy missions run (#263)', () => {
-  const npm = 'C:\Users\ann\AppData\Roaming\npm\codex.cmd';
-  const standalone = 'C:\Users\ann\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe';
+  const npm = String.raw`C:\Users\ann\AppData\Roaming\npm\codex.cmd`;
+  const standalone = String.raw`C:\Users\ann\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe`;
   const notice = otherCopyNotice('Codex', cli({ path: npm, version: '0.166.0', otherCopy: { path: standalone, version: '0.172.0' } }));
   assert.ok(notice);
   for (const part of ['Codex', '0.166.0', npm, '0.172.0', standalone]) assert.ok(notice.includes(part), part);
