@@ -10,6 +10,7 @@ import { formatDateTime, formatRelativeTime } from '@/lib/intl';
 import { missionDisplayTitle } from '@/lib/mission-title';
 import { MISSION_SEARCH_DEBOUNCE_MS, fetchMissionSearch, type MissionSearchAnswer, type MissionSearchResult } from '@/lib/mission-rail-search';
 import type { AgentIdentity } from '@/components/agent-avatar';
+import { MissionArchivedBadge } from './mission-marks';
 
 export type MissionSearchState =
   | { phase: 'idle' }
@@ -122,11 +123,7 @@ function ResultRow({ result: r, q, on, agentLabel, onPick }: {
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-[12.5px] font-medium leading-snug">{title.slice(0, 120)}</span>
           {/* The archived badge's place: painted once the daemon says a mission is archived. */}
-          {r.archived && (
-            <span className="shrink-0 rounded bg-muted px-1 py-px text-[9.5px] font-medium uppercase tracking-wide text-muted-foreground">
-              {i18n('missionSearch.archived')}
-            </span>
-          )}
+          {r.archived && <MissionArchivedBadge />}
         </span>
         {r.match === 'id' ? (
           <span className="truncate text-[11px] text-muted-foreground" title={r.mission_id}>

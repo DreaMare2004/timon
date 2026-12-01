@@ -236,13 +236,34 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: public-docs/package-lock.json
+          cache-dependency-path: |
+            public-docs/package-lock.json
+            orchestrator/package-lock.json
       - name: Install
         working-directory: public-docs
         run: npm ci --include=dev
       - name: Publication policy
         working-directory: public-docs
         run: npm run check:policy
+      # The generated pages (SDK, configuration and CLI references) are checked
+      # by generated-docs.test.mjs, which the daemon suites run without
+      # public-docs installed: it skipped there, and an SDK reference one API
+      # version behind merged green. It runs here, where the
+      # generators' dependencies are, through the daemon's guarded test script
+      # (the generators also read the daemon's own dependencies), and
+      # TIMON_DOCS_GENERATORS=required turns a skip into a failure.
+      - name: Install the daemon
+        working-directory: orchestrator
+        run: npm ci --include=dev
+      - name: Generated pages
+        working-directory: orchestrator
+        shell: bash
+        env:
+          NODE_ENV: test
+          TIMON_DOCS_GENERATORS: required
+        run: |
+          export TIMON_HOME="$RUNNER_TEMP/timon-home"
+          npm test -- ../public-docs/scripts/generated-docs.test.mjs
       # The policy check reads the pages, not the site: a broken link, a bad
       # front matter or a type error in the theme only shows when Docusaurus
       # builds, and it used to surface at deploy time instead of in review.

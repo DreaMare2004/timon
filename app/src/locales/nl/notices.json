@@ -6,6 +6,11 @@
       "title": "Een ster op GitHub?",
       "action": "Geef een ster op GitHub"
     },
+    "discord": {
+      "title": "Doe mee met de community",
+      "body": "Vragen, ideeën en nieuws, met de mensen die Timon bouwen.",
+      "action": "Meedoen"
+    },
     "confirmEmail": {
       "title": "Bevestig je e-mailadres",
       "body": "Zo kun je je wachtwoord per e-mail opnieuw instellen.",
@@ -15,14 +20,10 @@
       "open": "Meer weten"
     },
     "preview": {
-      "discord": {
-        "title": "Doe mee met de community",
-        "body": "Vragen, ideeën en nieuws, met de mensen die Timon bouwen.",
-        "action": "Meedoen"
-      },
       "feed": {
         "title": "Live demo op donderdag",
-        "body": "Agents en plug-ins, één uur."
+        "body": "Agents en plug-ins, één uur.",
+        "action": "Bekijken"
       },
       "update": {
         "highlight1": "Updates worden in de app gedownload, gecontroleerd en geïnstalleerd.",

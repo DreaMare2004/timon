@@ -388,17 +388,17 @@ test('an agy without the method says to update it', { skip: !posix }, async () =
   assertCleanedUp(run);
 });
 
-test('a reading is reused for 5 minutes; ↻ asks again; two callers share one process', { skip: !posix }, async () => {
+test('a reading is reused for 15 minutes; ↻ asks again; two callers share one process', { skip: !posix }, async () => {
   const run = scenario('ok');
   const usage = probe();
   const [a, b] = await Promise.all([usage.getUsage(), usage.getUsage()]);
   assert.deepEqual(a, b);
   assert.equal(run.pids().length, 1, 'one process for two simultaneous callers');
-  await usage.getUsage(undefined, { now: Date.now() + 4 * 60_000 });
-  assert.equal(run.pids().length, 1, 'the cache answers within 5 minutes');
+  await usage.getUsage(undefined, { now: Date.now() + 14 * 60_000 });
+  assert.equal(run.pids().length, 1, 'the cache answers within 15 minutes');
   await usage.getUsage(undefined, { force: true });
   assert.equal(run.pids().length, 2, 'the ↻ skips the cache');
-  await usage.getUsage(undefined, { now: Date.now() + 6 * 60_000 });
+  await usage.getUsage(undefined, { now: Date.now() + 16 * 60_000 });
   assert.equal(run.pids().length, 3, 'a stale reading is asked again');
   assertCleanedUp(run);
 });
@@ -409,7 +409,7 @@ test('a failure is cached too, so polling does not start agy every 30 s', { skip
   const now = Date.now();
   await assert.rejects(usage.getUsage(undefined, { now }), (err: Error) => isUsageNotSignedInError(err));
   await assert.rejects(usage.getUsage(undefined, { now }), (err: Error) => isUsageNotSignedInError(err));
-  // Not signed in is kept like a reading (5 min), not like a passing failure (1 min).
+  // Not signed in is kept like a reading (15 min), not like a passing failure (1 min).
   await assert.rejects(usage.getUsage(undefined, { now: now + 2 * 60_000 }), (err: Error) => isUsageNotSignedInError(err));
   assert.equal(run.pids().length, 1);
   await assert.rejects(usage.getUsage(undefined, { force: true }));
@@ -426,14 +426,32 @@ test('the gauge reaches the probe through the registry, for Antigravity only', {
   assert.equal(typeof getDialect('antigravity')?.accountUsage, 'function');
   assert.equal(getDialect('opencode')?.accountUsage, undefined);
   assert.equal(getDialect('hermes')?.accountUsage, undefined);
-  // Off by default (Google's terms): no backend, so no probe and no `agy` started.
-  assert.throws(() => getBackend('antigravity'), /disabled in settings/);
-  (await import('../backends/overlays.js')).saveBackendOverlay('antigravity', { disabled: false });
   const run = scenario('ok');
   const usage = await getBackend('antigravity').accountUsage!();
   assert.deepEqual(usage, { windows: EXPECTED, extra: null });
   const seen = run.seen();
   assert.equal(seen.AGY_ADC_AUTH, '');
   assert.equal(seen.GEMINI_API_KEY, '');
+  assertCleanedUp(run);
+});
+
+test('the provider page switch turns the gauge off: no agy started, no figures, no error', { skip: !posix }, async () => {
+  const { mountOfficialProviders } = await import('../../tests/helpers/official-providers.js');
+  await mountOfficialProviders();
+  const { getBackend } = await import('../backends/index.js');
+  const { dbApi } = await import('../db.js');
+  const { getBackendUsage } = await import('../usage.js');
+  const run = scenario('ok');
+  dbApi.pluginKvSet('provider-acp', '@settings/quotaGauge', 'false');
+  try {
+    assert.equal(await getBackend('antigravity').accountUsage!({ force: true }), null);
+    const report = await getBackendUsage('antigravity', { force: true });
+    assert.equal(report.supported, false, 'read as a provider that reports no quota');
+    assert.equal(run.pids().length, 0, 'switched off, the gauge starts no agy');
+  } finally {
+    dbApi.pluginKvSet('provider-acp', '@settings/quotaGauge', 'true');
+  }
+  assert.deepEqual(await getBackend('antigravity').accountUsage!({ force: true }), { windows: EXPECTED, extra: null });
+  assert.equal(run.pids().length, 1, 'switched back on, the next reading starts agy again');
   assertCleanedUp(run);
 });

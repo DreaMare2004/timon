@@ -4023,13 +4023,14 @@
     "keptRun": "Si elle tourne, elle continue de tourner.",
     "archiveAction": "Archiver",
     "deleteTitle": "Supprimer définitivement cette mission ?",
-    "deleteBody": "Elle sera perdue à jamais, sans retour possible. Pour seulement la retirer de votre liste, archivez-la plutôt.",
+    "deleteBody": "Timon ne pourra plus la récupérer. Pour seulement la retirer de votre liste, archivez-la plutôt.",
     "lostConversation": "Toute sa conversation et sa trace.",
     "lostSearch": "Les agents ne la retrouvent plus dans les missions passées.",
     "lostFiles": "Ses pièces jointes et les fichiers qu’elle a produits dans Timon.",
     "keptTasks": "Ses tâches restent sur le tableau.",
     "keptChildren": "Les missions qu’elle a lancées restent.",
     "keptLearnings": "Ce que les agents en ont appris reste dans leur mémoire.",
+    "keptCliHistory": "L'historique que le CLI de l'agent garde de ses propres sessions n'est pas effacé.",
     "deleteAction": "Supprimer"
   },
   "setupChat": {

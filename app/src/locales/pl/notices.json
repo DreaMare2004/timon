@@ -6,6 +6,11 @@
       "title": "Gwiazdka na GitHubie?",
       "action": "Daj gwiazdkę na GitHubie"
     },
+    "discord": {
+      "title": "Dołącz do społeczności",
+      "body": "Pytania, pomysły i nowości, razem z twórcami Timona.",
+      "action": "Dołącz"
+    },
     "confirmEmail": {
       "title": "Potwierdź swój adres e-mail",
       "body": "Pozwala zresetować hasło przez e-mail.",
@@ -15,14 +20,10 @@
       "open": "Dowiedz się więcej"
     },
     "preview": {
-      "discord": {
-        "title": "Dołącz do społeczności",
-        "body": "Pytania, pomysły i nowości, razem z twórcami Timona.",
-        "action": "Dołącz"
-      },
       "feed": {
         "title": "Pokaz na żywo w czwartek",
-        "body": "Agenci i wtyczki, jedna godzina."
+        "body": "Agenci i wtyczki, jedna godzina.",
+        "action": "Obejrzyj"
       },
       "update": {
         "highlight1": "Aktualizacje pobierają się, weryfikują i instalują w aplikacji.",

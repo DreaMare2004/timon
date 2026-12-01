@@ -11,7 +11,8 @@
  *     `timon-notices.json` by default), verified with the signing key before it
  *     is trusted: the new feed must be issued after it, or the apps that read it
  *     would refuse the new one as a replay. An unverifiable file stops the run;
- *  3. signs the next feed with the release key (the one `releases.json` is
+ *  3. refuses what the published apps cannot read (`assertReadableByPublishedApps`);
+ *  4. signs the next feed with the release key (the one `releases.json` is
  *     signed with, under a domain of its own), verifies it as the apps will,
  *     and writes it to `--output`. Publishing it means having the site serve
  *     that file byte for byte at NOTICES_URL.
@@ -90,6 +91,28 @@ export function signingKey({ env = process.env, keyFile = null, root = ROOT }) {
   try { return releaseKeyPair(pem, publicPem); } catch { throw new Error('the release key must be an Ed25519 private key'); }
 }
 
+/**
+ * Timon 0.1.9 to 0.1.12 read schema 1 as it was before texts by language and
+ * button labels: a title or a body that is not a plain string, or an
+ * `actionLabel` (a field they do not know), makes them refuse the WHOLE feed,
+ * every other announcement with it. Until no such build is left, the feed
+ * carries one English text per field and no `actionLabel`; the apps then show
+ * their own "Learn more".
+ */
+export function assertReadableByPublishedApps(payload) {
+  for (const notice of payload.notices) {
+    for (const field of ['title', 'body']) {
+      if (typeof notice[field] !== 'string') {
+        throw new Error(`notice ${notice.id}: ${field} by language would make Timon 0.1.9 to 0.1.12 refuse the whole feed; give one English text`);
+      }
+    }
+    if (notice.actionLabel !== undefined) {
+      throw new Error(`notice ${notice.id}: actionLabel would make Timon 0.1.9 to 0.1.12 refuse the whole feed; leave it out, the apps show "Learn more"`);
+    }
+  }
+  return payload;
+}
+
 /** The last feed written, verified with the signing key; `null` when there is none. */
 export function readPrevious(file, keyring) {
   if (!existsSync(file)) return null;
@@ -101,7 +124,7 @@ export function signFeed({ notices, keys, pins = null, previousFile, now = new D
   if (pins?.ed25519 && keys.keyId !== pins.ed25519) throw new Error(`the release key is ${keys.keyId}, but the clients pin ${pins.ed25519}: no installed Timon would accept this feed`);
   const keyring = [{ keyId: keys.keyId, publicKey: keys.publicKey }];
   const previous = readPrevious(previousFile, keyring);
-  const payload = composeNoticesPayload({ notices, previous, now, validDays });
+  const payload = assertReadableByPublishedApps(composeNoticesPayload({ notices, previous, now, validDays }));
   const envelope = signNoticesPayload(payload, keys);
   const text = JSON.stringify(envelope, null, 2) + '\n';
   // Read back exactly as an app would, against the feed it replaces.
@@ -116,7 +139,7 @@ export function main(args = process.argv.slice(2), { env = process.env, root = R
     if (inMission(env) && !opts.dryRun) throw new Error('Refused inside a Timon mission: a signed feed reaches every user once served (--dry-run is allowed)');
     const notices = readSource(opts.source);
     if (opts.dryRun) {
-      const payload = composeNoticesPayload({ notices, now, validDays: opts.validDays });
+      const payload = assertReadableByPublishedApps(composeNoticesPayload({ notices, now, validDays: opts.validDays }));
       print(`dry run: ${payload.notices.length} notice(s), valid until ${payload.expiresAt}; nothing signed nor written`);
       for (const notice of payload.notices) print(`  ${notice.id} (${notice.tone}): ${notice.title}`);
       return { written: false, payload };

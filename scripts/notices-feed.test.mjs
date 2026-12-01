@@ -2,16 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import {
-  NOTICES_ENVELOPE_MAX, NOTICES_MAX, NOTICE_ICONS, NOTICES_SIGNATURE_DOMAIN, NOTICE_BODY_MAX, activeNotices, composeNoticesPayload,
-  signNoticesPayload, validateNoticesPayload, verifyNoticesFeed,
+  NOTICES_ENVELOPE_MAX, NOTICES_MAX, NOTICE_ICONS, NOTICE_LOCALES, NOTICES_SIGNATURE_DOMAIN, NOTICE_BODY_MAX, activeNotices,
+  composeNoticesPayload, signNoticesPayload, validateNoticesPayload, verifyNoticesFeed,
 } from './notices-feed.mjs';
-import { RELEASES_SIGNATURE_DOMAIN, composeReleasesPayload, releaseKeyPair, signReleasesPayload, verifyReleaseManifest } from './release-manifest.mjs';
+import { RELEASES_SIGNATURE_DOMAIN, composeReleasesPayload, keyIdFor, releaseKeyPair, signReleasesPayload, verifyReleaseManifest } from './release-manifest.mjs';
 
-// A throwaway pair per run: no test ever touches ~/.timon-release.
-function pair() {
+// Throwaway pairs per run: no test ever touches a real key.
+function pems() {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-  return releaseKeyPair(privateKey.export({ type: 'pkcs8', format: 'pem' }), publicKey.export({ type: 'spki', format: 'pem' }));
+  return [privateKey.export({ type: 'pkcs8', format: 'pem' }), publicKey.export({ type: 'spki', format: 'pem' })];
 }
+const pair = () => releaseKeyPair(...pems());
 const now = new Date('2026-11-16T09:00:00.000Z');
 const later = (ms) => new Date(now.getTime() + ms);
 const DAY = 86_400_000;
@@ -62,6 +63,22 @@ test('a tampered payload is refused before it is read', () => {
   assert.throws(() => verifyNoticesFeed({ ...envelope, payload: Buffer.from('{not json').toString('base64') }, keyringOf(key), { now }), /invalid signature/);
 });
 
+test('the feed is signed with the release key, under the keyId the apps pin', () => {
+  const key = pair();
+  assert.equal(keyIdFor(key.publicKey), key.keyId);
+  assert.match(key.keyId, /^release-[0-9a-f]{16}$/);
+  const payload = composeNoticesPayload({ notices: [notice()], now });
+  assert.deepEqual(verifyNoticesFeed(signNoticesPayload(payload, key), keyringOf(key), { now }), payload);
+  assert.throws(() => signNoticesPayload(payload, { ...key, keyId: '../x' }), /invalid keyId/);
+});
+
+test('allowExpired reads back an expired feed, for the release machine only', () => {
+  const key = pair();
+  const feed = signNoticesPayload(composeNoticesPayload({ notices: [notice()], now, validDays: 1 }), key);
+  assert.throws(() => verifyNoticesFeed(feed, keyringOf(key), { now: later(2 * DAY) }), /expired on/);
+  assert.ok(verifyNoticesFeed(feed, keyringOf(key), { now: later(2 * DAY), allowExpired: true }));
+});
+
 test('domain separation: a release manifest signature is no notice feed, and the reverse', () => {
   const key = pair();
   const releases = composeReleasesPayload({
@@ -71,6 +88,7 @@ test('domain separation: a release manifest signature is no notice feed, and the
     },
     now,
   }).payload;
+  // One key signs both, so only the domain tells them apart.
   const manifest = signReleasesPayload(releases, key);
   assert.throws(() => verifyNoticesFeed(manifest, keyringOf(key), { now }), /invalid signature/);
   const feed = signNoticesPayload(composeNoticesPayload({ notices: [notice()], now }), key);
@@ -86,7 +104,6 @@ test('expired, from the future, or older than the last accepted: refused; the sa
   const payload = composeNoticesPayload({ notices: [notice()], now, validDays: 2 });
   const feed = text(signNoticesPayload(payload, key));
   assert.throws(() => verifyNoticesFeed(feed, keyringOf(key), { now: later(2 * DAY) }), /expired on/);
-  assert.ok(verifyNoticesFeed(feed, keyringOf(key), { now: later(2 * DAY), allowExpired: true }));
   assert.throws(() => verifyNoticesFeed(feed, keyringOf(key), { now: later(-10 * 60_000) }), /issued in the future/);
   assert.throws(() => verifyNoticesFeed(feed, keyringOf(key), { now, minIssuedAt: later(1).toISOString() }), /older than the last accepted feed/);
   assert.ok(verifyNoticesFeed(feed, keyringOf(key), { now, minIssuedAt: payload.issuedAt }));
@@ -107,7 +124,16 @@ test('the payload schema refuses what a card could not show safely', () => {
   refused(notice({ link: 'http://timon-ai.com/' }), /link must be an https/);
   refused(notice({ link: 'javascript:alert(1)' }), /link must be an https/);
   refused(notice({ link: 'https://user:pass@timon-ai.com/' }), /link must be an https/);
+  refused(notice({ link: 'https://evil.example/' }), /allowed host/);
   refused(notice({ id: '../x' }), /id must be/);
+  refused(notice({ id: 'Webinar' }), /id must be 1-64 lowercase/);
+  refused(notice({ title: { fr: 'Démo' } }), /must have an en text/); // french-ok: a text by language without English
+  refused(notice({ title: { en: 'Demo', 'en-GB': 'Demo' } }), /unknown language en-GB/);
+  refused(notice({ title: { en: 'two\nlines' } }), /title.en must be one line/);
+  refused(notice({ title: ['Demo'] }), /title must be one line/);
+  refused(notice({ actionLabel: 'Watch' }), /actionLabel needs a link/);
+  refused(notice({ link: 'https://timon-ai.com/', actionLabel: { en: 'x'.repeat(33) } }), /actionLabel.en must be one line of 1-32/);
+  refused(notice({ link: 'https://timon-ai.com/', actionLabel: { en: '' } }), /actionLabel.en must be/);
   refused(notice({ tone: 'danger' }), /tone must be/);
   refused(notice({ title: 'two\nlines' }), /title must be one line/);
   refused(notice({ title: '' }), /title must be/);
@@ -128,6 +154,10 @@ test('the payload schema refuses what a card could not show safely', () => {
   assert.throws(() => validateNoticesPayload({ ...base, notices: Array.from({ length: NOTICES_MAX + 1 }, (_, i) => notice({ id: `n${i}` })) }), /at most/);
   assert.throws(() => validateNoticesPayload({ ...base, schema: 2, notices: [] }), /unsupported schema/);
   assert.ok(validateNoticesPayload({ ...base, notices: [notice({ body: 'two\nlines' })] }));
+  assert.throws(() => validateNoticesPayload({ ...base, expiresAt: later(366 * DAY).toISOString(), notices: [] }), /at most 365 days/);
+  assert.ok(validateNoticesPayload({ ...base, expiresAt: later(365 * DAY).toISOString(), notices: [] }));
+  const localized = Object.fromEntries(NOTICE_LOCALES.map((tag) => [tag, `Demo ${tag}`]));
+  assert.ok(validateNoticesPayload({ ...base, notices: [notice({ title: localized, body: { en: 'One hour.' }, link: 'https://github.com/ai-timon/timon', actionLabel: { en: 'See', de: 'Ansehen' } })] }));
   for (const icon of NOTICE_ICONS) assert.ok(validateNoticesPayload({ ...base, notices: [notice({ icon })] }), icon);
 });
 

@@ -38,6 +38,8 @@
     "serviceShowDetails": "Pokaż szczegóły instalacji",
     "serviceHideDetails": "Ukryj szczegóły instalacji",
     "serviceRecheck": "Sprawdź ponownie",
+    "serviceTaskFileBlocked": "Timon nie mógł zapisać ani ponownie odczytać pliku opisującego jego zaplanowane zadanie ({detail}). Zwykle powoduje to oprogramowanie zabezpieczające, które poddaje pliki kwarantannie lub je blokuje: poszukaj w jego kwarantannie i na liście zablokowanych elementów pliku w folderze „timon-task-” w folderze tymczasowym, zezwól na Timon, a następnie ponownie zainstaluj usługę.",
+    "serviceTaskSchedulerRefused": "Harmonogram zadań systemu Windows odmówił zarejestrowania zaplanowanego zadania Timon ({detail}). Plik zadania był nienaruszony, więc jest to odmowa wynikająca z uprawnień lub zasad: zatwierdź monit administratora kontem, które może tworzyć zaplanowane zadania, albo zapytaj osobę zarządzającą tym komputerem, czy zasady nie blokują Harmonogramu zadań, a następnie ponownie zainstaluj usługę. Jeśli zainstalowano oprogramowanie zabezpieczające, sprawdź też, czy nie zablokowało schtasks.exe.",
     "resumeTitle": "Ta maszyna ma już instancję Timon",
     "resumeFound": "Znaleziono tutaj — twoi agenci: {agents}, projekty: {projects}, misje: {missions}. Brakuje jej pliku konfiguracji i tylko dlatego widzisz ten ekran.",
     "resume": "Wznów tam, gdzie skończyłem",
@@ -214,6 +216,7 @@
     "manual": "Oficjalny instalator do wklejenia w terminalu:",
     "docs": "Jak zainstalować {name}",
     "unsupportedVersion": "Znaleziono {name} {version}. Instalator Timon nie obsługuje tej wersji, więc ją pozostawia: nie oferuje ani instalacji, ani aktualizacji.",
+    "otherCopy": "Misje uruchamiają {name} {version} z {path}. Nowsza kopia ({otherVersion}) znajduje się w {otherPath}, ale Timon jej nie uruchamia: odinstaluj starszą kopię albo ustaw nowszą jako ścieżkę programu.",
     "signIn": "Zaloguj",
     "signInOutcome": {
       "terminal": "Wpisano w terminalu Timon: naciśnij tam Enter i wykonaj kroki w przeglądarce, a potem kliknij Spróbuj ponownie.",

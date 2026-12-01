@@ -38,6 +38,8 @@
     "serviceShowDetails": "Mostra i dettagli dell’installazione",
     "serviceHideDetails": "Nascondi i dettagli dell’installazione",
     "serviceRecheck": "Controlla di nuovo",
+    "serviceTaskFileBlocked": "Timon non è riuscito a scrivere o a rileggere il file che descrive la sua attività pianificata ({detail}). Di solito la causa è un software di sicurezza che mette i file in quarantena o li blocca: cerca nella sua quarantena e nell'elenco degli elementi bloccati un file in una cartella «timon-task-» della tua cartella temporanea, consenti Timon e installa di nuovo il servizio.",
+    "serviceTaskSchedulerRefused": "L'Utilità di pianificazione di Windows ha rifiutato di registrare l'attività pianificata di Timon ({detail}). Il file dell'attività era intatto, quindi è un rifiuto dovuto ai diritti o a un criterio: approva la richiesta di amministratore con un account autorizzato a creare attività pianificate, oppure chiedi a chi gestisce questo computer se un criterio blocca l'Utilità di pianificazione, poi installa di nuovo il servizio. Se è installato un software di sicurezza, controlla anche che non abbia bloccato schtasks.exe.",
     "resumeTitle": "Questa macchina ospita già un’istanza di Timon",
     "resumeFound": "Trovati qui: {agents, plural, one {# agente tuo} other {# agenti tuoi}}, {projects, plural, one {# progetto} other {# progetti}} e {missions, plural, one {# missione} other {# missioni}}. Il suo file di configurazione manca, ed è l’unico motivo per cui sei su questa schermata.",
     "resume": "Riprendi da dove avevo lasciato",
@@ -214,6 +216,7 @@
     "manual": "L’installer ufficiale, da incollare in un terminale:",
     "docs": "Come installare {name}",
     "unsupportedVersion": "Trovato {name} {version}. L’installer di Timon non supporta questa versione, quindi la lascia stare: non vengono proposti né installazione né aggiornamento.",
+    "otherCopy": "Le missioni avviano {name} {version}, in {path}. Una copia più recente ({otherVersion}) si trova in {otherPath}, ma Timon non la avvia: disinstalla la copia più vecchia o imposta quella nuova come percorso del programma.",
     "signIn": "Accedi",
     "signInOutcome": {
       "terminal": "Digitato nel terminale di Timon: premi Enter lì e segui i passaggi nel browser, poi clicca Riprova.",

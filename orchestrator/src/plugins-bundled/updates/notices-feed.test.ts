@@ -8,21 +8,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as reference from '../../../../scripts/notices-feed.mjs';
 import * as releases from '../../../../scripts/release-manifest.mjs';
 import type { BuildChannel } from '../../build-info.js';
 import { USER_AGENT, type FetchLike } from './checker.js';
+import { activeReleaseKeyring, overrideReleaseKeyringForTests } from './keyring.js';
 import { RELEASES_SIGNATURE_DOMAIN, type ReleasePublicKey } from './manifest.js';
 import { NoticesFeed } from './notices-checker.js';
-import { NOTICE_ICONS, NOTICES_SIGNATURE_DOMAIN, NOTICES_URL, activeNotices, validateNoticesPayload, verifyNoticesFeed } from './notices-feed.js';
+import {
+  NOTICE_ICONS, NOTICE_LOCALES, NOTICES_SIGNATURE_DOMAIN, NOTICES_URL, activeNotices, isNoticeLink, validateNoticesPayload,
+  verifyNoticesFeed,
+} from './notices-feed.js';
 
 type Notice = reference.FeedNotice;
 
-const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-const key = releases.releaseKeyPair(privateKey.export({ type: 'pkcs8', format: 'pem' }), publicKey.export({ type: 'spki', format: 'pem' }));
+function pems(): [string, string] {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  return [privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), publicKey.export({ type: 'spki', format: 'pem' }).toString()];
+}
+/** A release pair: the feed is signed with the key that signs `releases.json`. */
+const key = releases.releaseKeyPair(...pems());
 const keyring: ReleasePublicKey[] = [{ keyId: key.keyId, publicKey: key.publicKey }];
 const at = new Date('2026-11-16T08:00:00.000Z');
 const DAY = 86_400_000;
@@ -32,9 +41,9 @@ function feed(notices: Notice[], when = at, validDays = 30): string {
   return JSON.stringify(reference.signNoticesPayload(reference.composeNoticesPayload({ notices, now: when, validDays }), key));
 }
 /** Signs any payload under any domain, valid or not, so both verifiers see the same bytes. */
-function signRaw(payload: unknown, domain = NOTICES_SIGNATURE_DOMAIN): string {
+function signRaw(payload: unknown, domain = NOTICES_SIGNATURE_DOMAIN, signer: { keyId: string; privateKey: Parameters<typeof sign>[2] } = key): string {
   const bytes = Buffer.from(JSON.stringify(payload), 'utf8');
-  return JSON.stringify({ keyId: key.keyId, payload: bytes.toString('base64'), sig: sign(null, Buffer.concat([Buffer.from(domain), bytes]), key.privateKey).toString('base64') });
+  return JSON.stringify({ keyId: signer.keyId, payload: bytes.toString('base64'), sig: sign(null, Buffer.concat([Buffer.from(domain), bytes]), signer.privateKey).toString('base64') });
 }
 
 /** Both verifiers accept, or both refuse; the same payload when they accept. */
@@ -47,8 +56,9 @@ function agree(text: string, options: { now: Date; minIssuedAt?: string | null }
   return ours ? 'accepted' : 'refused';
 }
 
-test('the constants match the release machine', () => {
+test('the constants match the reference', () => {
   assert.deepEqual([...NOTICE_ICONS], [...reference.NOTICE_ICONS]);
+  assert.deepEqual([...NOTICE_LOCALES], [...reference.NOTICE_LOCALES]);
   assert.equal(NOTICES_SIGNATURE_DOMAIN, reference.NOTICES_SIGNATURE_DOMAIN);
   assert.equal(NOTICES_URL, reference.NOTICES_URL);
   assert.notEqual(NOTICES_SIGNATURE_DOMAIN, RELEASES_SIGNATURE_DOMAIN);
@@ -76,7 +86,73 @@ test('both verifiers agree on valid, expired, replayed, tampered and cross-domai
     { ...payload, notices: [{ ...notice(), icon: 'mastodon' }] },
     { ...payload, notices: [notice(), notice()] },
     { ...payload, schema: 2 },
+    { ...payload, notices: [notice({ id: 'Live-1' })] },
+    { ...payload, notices: [notice({ title: { fr: 'Démo' } })] }, // french-ok: a text by language without English
+    { ...payload, notices: [notice({ title: { en: 'Demo', xx: 'Demo' } })] },
+    { ...payload, notices: [notice({ body: { en: 'x'.repeat(401) } })] },
+    { ...payload, notices: [notice({ link: 'https://evil.example/' })] },
+    { ...payload, notices: [notice({ actionLabel: 'Watch' })] },
+    { ...payload, notices: [notice({ link: 'https://timon-ai.com/', actionLabel: 'x'.repeat(33) })] },
+    { ...payload, expiresAt: new Date(Date.parse(String(payload.issuedAt)) + 366 * DAY).toISOString() },
   ]) assert.equal(agree(signRaw(bad), { now }), 'refused');
+  const localized = feed([notice({
+    title: { en: 'Live demo', fr: 'Démo en direct', 'pt-BR': 'Demo ao vivo' }, // french-ok: the feed's own French text
+    body: 'Thursday, 6 pm.',
+    link: 'https://www.youtube.com/@timon',
+    actionLabel: { en: 'Watch', fr: 'Regarder' }, // french-ok: the feed's own French text
+  })]);
+  assert.equal(agree(localized, { now }), 'accepted');
+});
+
+test('the link allow-list, on the parsed address', () => {
+  for (const link of [
+    'https://timon-ai.com/live', 'https://docs.timon-ai.com/usage/', 'https://TIMON-AI.com/x', 'https://github.com/ai-timon/timon',
+    'https://discord.gg/abc', 'https://discord.com/invite/abc', 'https://youtube.com/watch?v=1', 'https://www.youtube.com/@timon',
+    'https://youtu.be/1', 'https://x.com/timon', 'https://timon-ai.com:443/live',
+  ]) {
+    assert.ok(isNoticeLink(link), link);
+    assert.ok(reference.isNoticeLink(link), link);
+  }
+  for (const link of [
+    'http://timon-ai.com/', 'https://evil-timon-ai.com/', 'https://timon-ai.com.evil.com/', 'https://github.com/ai-timonx/repo',
+    'https://github.com/ai-timon', 'https://github.com/ai-timon/../evil/repo', 'https://github.com/evil/repo', 'https://gist.github.com/ai-timon/',
+    'https://user:pw@timon-ai.com/', 'https://timon-ai.com:8443/', 'https://m.youtube.com/', 'https://twitter.com/timon', 'javascript:alert(1)',
+  ]) {
+    assert.ok(!isNoticeLink(link), link);
+    assert.ok(!reference.isNoticeLink(link), link);
+  }
+});
+
+test('the languages are the locales of the app', () => {
+  const root = fileURLToPath(new URL('../../../../app/src/locales/', import.meta.url));
+  const tags = readdirSync(root).filter((name) => existsSync(join(root, name, 'meta.json'))).sort();
+  assert.deepEqual([...NOTICE_LOCALES].sort(), tags);
+});
+
+test('the feed is checked against the release keyring; any other key signs nothing', async () => {
+  const now = new Date(at.getTime() + 60_000);
+  const payload = reference.composeNoticesPayload({ notices: [notice()], now: at });
+  const run = async (body: string) => {
+    const instance = new NoticesFeed({
+      enabled: () => true, channel: () => 'beta', installed: () => '0.1.8', keyring: activeReleaseKeyring,
+      stateFile: join(mkdtempSync(join(tmpdir(), 'timon-notices-')), 'notices-state.json'),
+      fetch: async () => new Response(body), now: () => now, log: () => {},
+    });
+    await instance.refresh();
+    return instance.notices().length;
+  };
+  // A key of its own, as the website once held: not in the release keyring, refused.
+  const other = releases.releaseKeyPair(...pems());
+  const foreign = signRaw(payload, NOTICES_SIGNATURE_DOMAIN, { keyId: 'notices-ab810f280f7e027b', privateKey: other.privateKey });
+  overrideReleaseKeyringForTests(keyring);
+  try {
+    assert.equal(await run(feed([notice()])), 1);
+    assert.equal(await run(foreign), 0);
+    assert.equal(await run(signRaw(payload, NOTICES_SIGNATURE_DOMAIN, { keyId: key.keyId, privateKey: other.privateKey })), 0);
+  } finally {
+    overrideReleaseKeyringForTests(null);
+  }
+  assert.equal(await run(feed([notice()])), 0, 'the pinned keyring does not hold the test key');
 });
 
 test('a release manifest is never read as a notice feed', () => {
@@ -87,6 +163,7 @@ test('a release manifest is never read as a notice feed', () => {
     },
     now: at,
   }).payload, key));
+  // Same key, same keyId: only the signature domain tells them apart.
   assert.throws(() => verifyNoticesFeed(manifest, keyring, { now: at }), /invalid signature/);
 });
 
@@ -124,15 +201,15 @@ function harness(opts: { response: (url: string) => Response | Promise<Response>
 
 test('a verified feed gives this build its notices; the request carries nothing but a generic User-Agent', async () => {
   const body = feed([
-    notice({ link: 'https://timon-ai.com/live', icon: 'youtube' }),
+    notice({ link: 'https://timon-ai.com/live', icon: 'youtube', actionLabel: { en: 'Watch', de: 'Ansehen' } }),
     notice({ id: 'stable-only', channels: ['stable'] }),
     notice({ id: 'plain' }),
   ]);
   const h = harness({ response: () => new Response(body) });
   await h.instance.refresh();
   assert.deepEqual(h.instance.notices(), [
-    { id: 'live-1', tone: 'info', title: 'Live demo', body: 'Thursday, 6 pm.', icon: 'youtube', link: 'https://timon-ai.com/live', endsAt: null },
-    { id: 'plain', tone: 'info', title: 'Live demo', body: 'Thursday, 6 pm.', icon: null, link: null, endsAt: null },
+    { id: 'live-1', tone: 'info', title: 'Live demo', body: 'Thursday, 6 pm.', icon: 'youtube', link: 'https://timon-ai.com/live', actionLabel: { en: 'Watch', de: 'Ansehen' }, endsAt: null },
+    { id: 'plain', tone: 'info', title: 'Live demo', body: 'Thursday, 6 pm.', icon: null, link: null, actionLabel: null, endsAt: null },
   ]);
   assert.equal(h.calls.length, 1);
   const [call] = h.calls;
@@ -223,4 +300,27 @@ test('redirects are followed to https only, never with credentials', async () =>
     assert.equal(h.calls.length, 1, 'the off-https target is never requested');
     assert.deepEqual(h.instance.notices(), []);
   }
+});
+
+test('a 404 is no announcement: the cards go, quietly, and the anti-rollback date stays', async () => {
+  let status = 200;
+  const h = harness({ response: () => (status === 200 ? new Response(feed([notice()])) : new Response('{"error":"not_found"}', { status })) });
+  await h.instance.refresh();
+  assert.equal(h.instance.notices().length, 1);
+  status = 404;
+  await h.instance.refresh();
+  assert.deepEqual(h.instance.notices(), []);
+  assert.deepEqual(h.logs, [], 'nothing published is not an error');
+  assert.equal(JSON.parse(readFileSync(h.stateFile, 'utf8')).lastIssuedAt, at.toISOString());
+  const fresh = harness({ response: () => new Response('{"error":"not_found"}', { status: 404 }) });
+  await fresh.instance.refresh();
+  assert.deepEqual(fresh.instance.notices(), []);
+  assert.deepEqual(fresh.logs, []);
+  // Any other failure keeps the last verified feed: a glitch takes no card down.
+  status = 200;
+  await h.instance.refresh();
+  status = 503;
+  await h.instance.refresh();
+  assert.equal(h.instance.notices().length, 1);
+  assert.match(h.logs.at(-1) ?? '', /HTTP 503/);
 });

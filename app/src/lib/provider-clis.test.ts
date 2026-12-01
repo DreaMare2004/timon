@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { onboardingProvider, providerCliState, providerCliStatus, readyForSetupChat, type ProviderCli } from './provider-clis';
+import { onboardingProvider, otherCopyNotice, providerCliState, providerCliStatus, readyForSetupChat, type ProviderCli } from './provider-clis';
 
 function cli(over: Partial<ProviderCli>): ProviderCli {
   return {
@@ -49,4 +49,15 @@ test('the onboarding row: the status of the providers list, and nothing a first 
   assert.equal(row.status, 'connected');
   assert.equal(row.updateAvailable, false, 'no update offered on a first run');
   assert.deepEqual(row.programs, [], 'no path');
+});
+
+test('a newer copy the daemon does not run is named on the card, with the copy missions run (#263)', () => {
+  const npm = String.raw`C:\Users\ann\AppData\Roaming\npm\codex.cmd`;
+  const standalone = String.raw`C:\Users\ann\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe`;
+  const notice = otherCopyNotice('Codex', cli({ path: npm, version: '0.166.0', otherCopy: { path: standalone, version: '0.172.0' } }));
+  assert.ok(notice);
+  for (const part of ['Codex', '0.166.0', npm, '0.172.0', standalone]) assert.ok(notice.includes(part), part);
+  // Nothing to say without another copy, or from an older daemon that does not send the field.
+  assert.equal(otherCopyNotice('Codex', cli({ path: npm, version: '0.166.0', otherCopy: null })), null);
+  assert.equal(otherCopyNotice('Codex', cli({ path: npm, version: '0.166.0' })), null);
 });

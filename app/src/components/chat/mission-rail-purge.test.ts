@@ -1,6 +1,6 @@
 /**
  * TODO #252 — deleting a mission for good from the Missions widget: "Delete"
- * in a row's menu opens a red warning that says the mission is lost forever,
+ * in a row's menu opens a red warning that says Timon cannot get the mission back,
  * with "Archive" offered beside "Delete". Nothing is sent before the answer;
  * "Delete" calls the purge route (never `DELETE /api/ui/missions/:id`, which
  * stops a mission). A running mission, or one owned by someone else, gets no
@@ -114,7 +114,8 @@ test('Delete warns in red, offers Archive beside it, and only purges on the answ
     const box = ui.dialog()!;
     assert.ok(box.hasAttribute('data-danger'), 'the warning is the red one');
     assert.match(box.textContent ?? '', /Delete this mission for good\?/);
-    assert.match(box.textContent ?? '', /lost forever/);
+    assert.match(box.textContent ?? '', /cannot bring it back/);
+    assert.match(box.textContent ?? '', /CLI keeps of its own sessions is not erased/, 'the warning does not promise to erase what lives outside Timon');
     assert.match(box.textContent ?? '', /Doomed one/);
     assert.ok(ui.choice('archive'), 'Archive is offered beside Delete');
     assert.equal(ui.choice('delete')?.className.includes('destructive'), true);

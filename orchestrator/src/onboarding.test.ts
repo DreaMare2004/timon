@@ -160,6 +160,19 @@ test('a refused service returns the reason without assuming the CLI installed', 
   assert.match(res.reason ?? '', /Interactive authentication required/);
 });
 
+test('#108: a Windows install says which side refused, with what it said, for the setup screen to translate', () => {
+  const res = runInstallService({} as never, () => ({
+    ok: false,
+    lines: ['schtasks refused: ERROR: Access is denied.', 'Windows Task Scheduler refused to register the task (ERROR: Access is denied.).'],
+    failure: 'task-scheduler',
+    failureDetail: 'ERROR: Access is denied.',
+  }));
+  assert.equal(res.ok, false);
+  assert.deepEqual(res.failure, { kind: 'task-scheduler', detail: 'ERROR: Access is denied.' });
+  assert.match(res.reason ?? '', /Task Scheduler refused/);
+  assert.equal(runInstallService({} as never, () => ({ ok: false, lines: ['systemctl refused'] })).failure, undefined);
+});
+
 test('an installer that throws exposes the reason without a made-up command', () => {
   const res = runInstallService({} as never, () => { throw new Error('systemd template not found'); });
   assert.equal(res.ok, false);

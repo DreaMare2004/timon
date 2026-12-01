@@ -47,7 +47,7 @@ Many missions are not conversations you started: Kanban tasks, routines and trig
 
 **Automated** keeps everything except your own conversations. In the chat, untick **Automated missions** in the filter menu of the mission list to show only your own conversations; the mission you have open stays listed.
 
-The Missions table nests its rows the way the chat list groups them by orchestrator: a task, a wake-up or a sub-mission sits one level under the highest mission that launched it. When that mission is older than the table, or hidden by a filter, it is shown dimmed above its missions to place them, and not counted. A wake-up that answers another agent's request sits under the mission that asked. Wake-ups saved before this grouping existed are placed the same way when Timon updates, if the mission they continue can be found for sure; the others stay on their own.
+The Missions table nests its rows the way the chat list groups them by orchestrator: a task, a wake-up or a sub-mission sits one level under the highest mission that launched it. When that mission is older than the table, or hidden by a filter, it is shown dimmed above its missions to place them, and not counted. A head you archived keeps its place, with the **Archived** badge; open it and choose **Restore** to put it back in your list. A small pin marks the missions you pinned. A wake-up that answers another agent's request sits under the mission that asked. Wake-ups saved before this grouping existed are placed the same way when Timon updates, if the mission they continue can be found for sure; the others stay on their own.
 
 ## The missions list of the chat
 
@@ -107,7 +107,7 @@ Through the API, `POST /api/missions/<id>/archive` and `POST /api/missions/<id>/
 
 ### Deleting a mission for good
 
-To remove a mission for good, stop it first, then right-click it and choose **Delete**. A red warning says the mission will be lost forever, with no way to bring it back, and lists what goes: its whole conversation and trace, its place in the agents' search of past missions, and its attachments and the files it produced in Timon. It also lists what stays: its tasks remain on the board, the missions it launched remain (they simply no longer have a parent), and what the agents learned from it remains in their memory. **Archive**, next to **Delete**, takes it out of your list and keeps everything instead.
+To remove a mission for good, stop it first, then right-click it and choose **Delete**. A red warning says Timon cannot bring the mission back afterwards, and lists what goes: its whole conversation and trace, its place in the agents' search of past missions, and its attachments and the files it produced in Timon. It also lists what stays: its tasks remain on the board, the missions it launched remain (they simply no longer have a parent), what the agents learned from it remains in their memory, and the history the agent's CLI keeps of its own sessions, outside the Timon home, is not erased. **Archive**, next to **Delete**, takes it out of your list and keeps everything instead.
 
 **Delete** appears only for a mission that is not running, and only for its owner or a superadmin.
 

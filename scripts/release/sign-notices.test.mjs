@@ -87,3 +87,21 @@ test('the source carries notices only, and they are validated', () => {
   assert.throws(() => main(['--source', source, '--dry-run'], { env: {}, root, now, print: quiet }), /link must be an https/);
   assert.throws(() => main([], { env: {}, root, now, print: quiet }), /--source is required/);
 });
+
+test('a feed the published apps would refuse as a whole is never signed', () => {
+  const key = throwawayKey();
+  const { dir, root } = workspace();
+  const source = join(dir, 'localized.json');
+  const opts = { env: { TIMON_RELEASE_ED25519_KEY: key.pem }, root, now, print: quiet, pins: { ed25519: key.keyId } };
+  const write = (notice) => writeFileSync(source, JSON.stringify({ notices: [{ id: 'live-1', tone: 'info', title: 'Live demo', body: 'Thursday, 6 pm.', ...notice }] }));
+  write({ title: { en: 'Live demo', de: 'Live-Demo' } });
+  assert.throws(() => main(['--source', source, '--dry-run'], { ...opts, env: {} }), /title by language would make Timon 0\.1\.9 to 0\.1\.12 refuse/);
+  assert.throws(() => main(['--source', source], opts), /title by language/);
+  write({ body: { en: 'Thursday, 6 pm.' } });
+  assert.throws(() => main(['--source', source], opts), /body by language/);
+  write({ link: 'https://timon-ai.com/live', actionLabel: 'Watch' });
+  assert.throws(() => main(['--source', source], opts), /actionLabel would make/);
+  assert.throws(() => readFileSync(join(root, 'timon-notices.json')), 'nothing was written');
+  write({ link: 'https://timon-ai.com/live' });
+  assert.ok(main(['--source', source], opts).written);
+});

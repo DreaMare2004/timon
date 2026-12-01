@@ -51,6 +51,17 @@ function installed(name) {
   }
 }
 
+// The daemon suites do not install public-docs, so these tests skip there, and
+// a skip passes: the SDK reference stayed on API 20 after API 21 merged with a
+// green CI. The docs job installs public-docs and sets this variable, so a
+// missing dependency fails it instead of skipping the check again.
+const generatorsRequired = process.env.TIMON_DOCS_GENERATORS === 'required';
+
+/** The skip reason of a generator test, or false when it must run. */
+function skipUnless(name) {
+  return !generatorsRequired && !installed(name) && 'public-docs dependencies are not installed';
+}
+
 // TypeDoc takes seconds and ends: on a loaded machine it took 100 s and lost to
 // a fixed 90 s budget with nothing wrong (TODO #712). So a generator may use what
 // the test wrapper grants this whole file, less a margin to report it.
@@ -86,7 +97,7 @@ test('the example cookbook lists every package of examples/ with its current exc
   );
 });
 
-test('the SDK reference is the one TypeDoc builds from the current SDK', {skip: !installed('docusaurus-plugin-typedoc') && 'public-docs dependencies are not installed'}, () => {
+test('the SDK reference is the one TypeDoc builds from the current SDK', {skip: skipUnless('docusaurus-plugin-typedoc')}, () => {
   const out = generate('gen-sdk.mjs', []);
   try {
     const differences = treeDifferences(join(out, 'plugins/api-reference'), join(docs, 'plugins/api-reference'));
@@ -96,7 +107,7 @@ test('the SDK reference is the one TypeDoc builds from the current SDK', {skip: 
   }
 });
 
-test('the configuration reference matches the config schema', {skip: !installed('typescript') && 'public-docs dependencies are not installed'}, () => {
+test('the configuration reference matches the config schema', {skip: skipUnless('typescript')}, () => {
   const out = generate('gen-config.mjs', ['installation']);
   try {
     assert.ok(
@@ -109,7 +120,7 @@ test('the configuration reference matches the config schema', {skip: !installed(
 });
 
 // gen-cli bounds the CLI with the Unix `timeout` program.
-test('the CLI reference matches the CLI usage lines', {skip: (process.platform === 'win32' && 'gen-cli.mjs needs the Unix timeout program') || (!installed('typescript') && 'public-docs dependencies are not installed')}, () => {
+test('the CLI reference matches the CLI usage lines', {skip: (process.platform === 'win32' && 'gen-cli.mjs needs the Unix timeout program') || skipUnless('typescript')}, () => {
   const out = generate('gen-cli.mjs', ['usage']);
   try {
     assert.ok(

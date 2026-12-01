@@ -179,6 +179,23 @@ test('a failure shows the reason AND the command to paste', () => {
   });
 });
 
+test('#108: a Windows install refusal says which side refused, in the reader\'s language, with what the tool said', () => {
+  const blocked = answerMessage({
+    ok: false,
+    reason: 'Timon could not write or read back the definition (EPERM)',
+    failure: { kind: 'task-file', detail: "EPERM: operation not permitted, open 'C:\\Temp\\timon-task-ab12\\task.xml'" },
+  });
+  assert.match(blocked.text, /could not write or read back the file that describes its scheduled task/);
+  assert.match(blocked.text, /quarantine/);
+  assert.ok(blocked.text.includes("EPERM: operation not permitted, open 'C:\\Temp\\timon-task-ab12\\task.xml'"), blocked.text);
+  assert.equal(blocked.command, null);
+
+  const refused = answerMessage({ ok: false, reason: 'refused', failure: { kind: 'task-scheduler', detail: 'ERROR: Access is denied.' } });
+  assert.match(refused.text, /Task Scheduler refused to register/);
+  assert.match(refused.text, /rights or policy/);
+  assert.match(refused.text, /\(ERROR: Access is denied\.\)/);
+});
+
 test('no work folder is asked for, the vault stays empty by default', () => {
   assert.deepEqual(Object.keys(PATH_DEFAULTS), ['vaultPath']);
   // Empty = automatic detection by the daemon.

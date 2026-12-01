@@ -21,11 +21,13 @@ import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { NOTICE_CARD_SLOT, NOTICES_SLOT, type SlotEntry } from '@/lib/plugin-host/slots';
 import {
-  NOTICES_VISIBLE_MAX, clearNoticesFrom, loadDismissedNotices, noticesPreviewActive, startNoticesPreview, useVisibleNotices,
+  NOTICES_VISIBLE_MAX, clearNoticesFrom, dismissedNoticesLoaded, loadDismissedNotices, loadNoticesFirstOpened, noticesPreviewActive,
+  startNoticesPreview, useVisibleNotices,
 } from '@/lib/notices';
 import { t } from '@/lib/i18n';
 import { NoticeProvider, NoticeSourceProvider, noticeValue, useNotice } from './notice-context';
 import { noticeVisual } from './notice-visual';
+import { updatePreviewRequested } from '@/components/updates/update-preview';
 import { noticesPreviewRequested, previewNotices } from './notice-preview';
 
 /**
@@ -129,9 +131,17 @@ export function NoticesHost(): ReactElement {
 
   useEffect(() => {
     if (noticesPreviewRequested(window.location.search)) startNoticesPreview(previewNotices());
-    void loadDismissedNotices();
+    // The start of the cards that wait `afterDays`: asked once a session is
+    // known (the closed list was read), so the sign-in page asks nothing more.
+    const load = async () => {
+      await loadDismissedNotices();
+      // A preview page writes nothing, and none of the preview's cards waits.
+      const preview = noticesPreviewActive() || updatePreviewRequested(window.location.search);
+      if (dismissedNoticesLoaded() && !preview) await loadNoticesFirstOpened();
+    };
+    void load();
     // A card closed on another client goes away when this window comes back.
-    const onVisible = () => { if (document.visibilityState === 'visible') void loadDismissedNotices(); };
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
