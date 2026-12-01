@@ -729,6 +729,7 @@
     "administrator_only": "Only an administrator can change the browser policy of this computer.",
     "extension_unknown": "This extension is not Timon's.",
     "method_not_allowed": "This request method is not allowed here.",
+    "no_browser": "No Chromium browser that can install the extension was found on this computer.",
     "no_extension_source": "There is nothing to install the extension from yet: it is not on the Chrome Web Store and no update address is configured.",
     "pair_request_not_found": "This request was already decided or has expired.",
     "pair_requests_limit": "Too many pairing requests are waiting. Decide them first.",
