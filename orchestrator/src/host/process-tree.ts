@@ -54,6 +54,36 @@ export function parseCimCsv(stdout: string): ProcessEntry[] {
   return out;
 }
 
+/**
+ * Windows, from `tasklist /FO CSV /NH`: `"Image Name","PID",...` per line.
+ * Anything else (the localized "no task" notice) is skipped.
+ */
+export function parseTasklistCsv(stdout: string): Array<{ pid: number; name: string }> {
+  const out: Array<{ pid: number; name: string }> = [];
+  for (const line of stdout.split(/\r?\n/)) {
+    const m = /^"([^"]*)","(\d+)"/.exec(line.trim());
+    if (m) out.push({ pid: Number(m[2]), name: m[1]! });
+  }
+  return out;
+}
+
+/**
+ * Windows: the pids of the live processes whose executable is `image`
+ * (`grepai.exe`), or null when the list could not be read. Synchronous on
+ * purpose, for callers that answer a status without awaiting; one
+ * `tasklist` filtered by image, a fraction of a second.
+ */
+export function windowsImagePids(host: Pick<Host, 'exec'>, image: string): Set<number> | null {
+  try {
+    const r = host.exec('tasklist', ['/FI', `IMAGENAME eq ${image}`, '/FO', 'CSV', '/NH'], { timeout: 5_000, windowsHide: true });
+    if (r.code !== 0) return null;
+    const wanted = image.toLowerCase();
+    return new Set(parseTasklistCsv(r.stdout).filter((p) => p.name.toLowerCase() === wanted).map((p) => p.pid));
+  } catch {
+    return null;
+  }
+}
+
 function baseName(path: string): string {
   // portability: splits a path printed by `ps`, which uses `/` only
   const slash = path.lastIndexOf('/');
