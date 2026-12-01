@@ -96,4 +96,4 @@ from either: **Disconnect** or **Revoke**.
 
 ## Contact
 
-For any question about this policy, open an issue at <https://github.com/ai-timon/timon/issues>.
+For any question about this policy, open an issue on [GitHub](https://github.com/ai-timon/timon/issues).
