@@ -168,17 +168,22 @@ test('a permission ask reaches the host as a neutral request; Allow selects allo
   assert.equal(said(events), 'selected:allow');
 });
 
-test('an ask that names only the call id takes its tool, kind and input from the call the turn announced', async () => {
+test('permission asks use announced call details for omitted or null fields and keep explicit input', async () => {
   const { driver, events, asks } = launch({ decide: async () => ({ allow: true }) });
   await driver.start();
   events.length = 0;
   await driver.prompt('permbare');
-  assert.deepEqual(asks, [
-    { toolCallId: 't9', tool: 'mcp_timon.agent_list', title: 'mcp_timon.agent_list', input: { limit: 5 } },
-    // What the request says wins (title, kind); the empty input it sends falls back to the announced one.
-    { toolCallId: 't10', tool: 'run ls', title: 'run ls', input: { command: 'ls' } },
-  ]);
-  assert.equal(said(events), 'allow|allow');
+  assert.equal(asks.length, 3);
+  assert.deepEqual(asks[0], {
+    toolCallId: 't9', tool: 'mcp_timon.agent_list', title: 'mcp_timon.agent_list', input: { limit: 5 },
+  }, 'a request with only the call id uses the announced details');
+  assert.deepEqual(asks[1], {
+    toolCallId: 't10', tool: 'run ls', title: 'run ls', input: {},
+  }, 'an explicit empty input and the request title take precedence');
+  assert.deepEqual(asks[2], {
+    toolCallId: 't11', tool: 'Bash', title: 'list files', input: { command: 'ls' },
+  }, 'a null input uses the announced input and the request kind takes precedence');
+  assert.equal(said(events), 'allow|allow|allow');
 });
 
 test('the same ask refused: Deny selects the reject_once option', async () => {

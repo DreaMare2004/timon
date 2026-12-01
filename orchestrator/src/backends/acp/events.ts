@@ -52,7 +52,7 @@ function blockText(content: unknown): string {
   return c && c.type === 'text' ? (str(c.text) ?? '') : '';
 }
 
-export function isEmptyInput(v: unknown): boolean {
+function isEmptyInput(v: unknown): boolean {
   if (v === undefined || v === null) return true;
   const r = asRecord(v);
   return r !== null && Object.keys(r).length === 0;
