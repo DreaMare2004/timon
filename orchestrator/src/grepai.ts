@@ -8,13 +8,15 @@
  * trust it. Hence this module: making the watcher's state visible and
  * actionable from the UI.
  *
- * Source of truth = /proc, not a home-made pid table. A watcher launched by
+ * Source of truth on Linux = /proc, not a home-made pid table. A watcher launched by
  * hand outside TIMON is therefore detected, and an orchestrator restart does not lose
- * the state. The whole thing is Linux-only, which is a given in host mode.
+ * the state. Windows has no /proc: there the pid file the generic host writes for
+ * the watcher's unit is read, and checked against the process list (#230).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import { getHost } from './host/index.js';
+import { windowsImagePids } from './host/process-tree.js';
 import { projectDir } from './paths.js';
 import { listProjects, readMeta, writeMeta } from './projects.js';
 import { reportOf, resolveProjectCwd, type CwdReport } from './project-cwd.js';
@@ -66,7 +68,7 @@ const START_POLL_MS = 100;
 /** Table pid → cwd of the `grepai watch` currently alive.
  *  A single sweep of /proc for all the projects: listStatuses() is called
  *  in a loop by the UI, one scan per project would cost N times more. */
-function scanWatchers(): Map<string, number> {
+function scanProcWatchers(): Map<string, number> {
   const byCwd = new Map<string, number>();
   let entries: string[];
   try { entries = readdirSync('/proc'); } catch { return byCwd; }
@@ -94,6 +96,55 @@ function scanWatchers(): Map<string, number> {
   return byCwd;
 }
 
+/** pid of the live watcher of a project, null when none. */
+export type WatcherLookup = (slug: string, cwd: string) => number | null;
+
+/**
+ * Windows: the watcher of a project is the live pid of its unit, as long as
+ * that pid is still a watcher. Windows recycles pids fast: a pid file left by
+ * a dead watcher can name an unrelated process, which must neither keep the
+ * project "running" nor be signalled by a stop.
+ *
+ * `watcherPids` is read once per scan, and only when some unit has a live
+ * pid: a machine without watchers never lists its processes. When it cannot
+ * answer (null), the unit's live pid is trusted, as a duplicate start every
+ * pass is the very failure this replaces.
+ */
+export function unitWatcherLookup(
+  pidOf: (unit: string) => number | null,
+  watcherPids: () => Set<number> | null,
+): WatcherLookup {
+  let verified: Set<number> | null | undefined;
+  return (slug) => {
+    const pid = pidOf(watcherUnit(slug));
+    if (pid === null) return null;
+    if (verified === undefined) verified = watcherPids();
+    return verified === null || verified.has(pid) ? pid : null;
+  };
+}
+
+/** The pids of the running `grepai` executables, null when that cannot be told. */
+function windowsGrepaiPids(): Set<number> | null {
+  const host = getHost();
+  let file: string;
+  try { file = host.bin('grepai'); } catch { return null; }
+  // A pinned or renamed build keeps its own image name; a script launcher
+  // (`.cmd`) runs under another one, which says nothing about grepai.
+  const image = win32.basename(file);
+  return /\.exe$/i.test(image) ? windowsImagePids(host, image) : null;
+}
+
+/** One lookup per status pass: a single sweep for all the projects, since
+ *  listStatuses() is called in a loop by the UI. */
+function scanWatchers(): WatcherLookup {
+  if (process.platform === 'win32') {
+    const services = getHost().services;
+    return unitWatcherLookup((unit) => services.pid?.(unit) ?? null, windowsGrepaiPids);
+  }
+  const byCwd = scanProcWatchers();
+  return (_slug, cwd) => byCwd.get(cwd) ?? null;
+}
+
 /** Intent read from the DB. Any value other than 'off' means 'auto': the default
  *  of a project never touched must be "supervise it", otherwise the resume after
  *  a reboot would only cover the projects already started once through the UI. */
@@ -106,7 +157,7 @@ function writeDesired(slug: string, desired: WatcherDesired): void {
   writeMeta(slug, { grepai_watch: desired });
 }
 
-function buildStatus(slug: string, watchers: Map<string, number>, now: number): WatcherStatus {
+function buildStatus(slug: string, watchers: WatcherLookup, now: number): WatcherStatus {
   const desired = readDesired(slug);
   const resolved = resolveProjectCwd(slug);
   const cwd = resolved.cwd;
@@ -117,7 +168,7 @@ function buildStatus(slug: string, watchers: Map<string, number>, now: number): 
     };
   }
 
-  const pid = watchers.get(cwd) ?? null;
+  const pid = watchers(slug, cwd);
   const has_grepai = existsSync(join(cwd, '.grepai'));
   const indexPath = join(cwd, '.grepai', INDEX_FILE);
   let indexed_at: number | null = null;
