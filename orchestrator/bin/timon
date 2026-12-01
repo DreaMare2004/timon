@@ -29,6 +29,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { homedir, hostname, userInfo } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
+import { addAbortSignal } from 'node:stream';
 import { isLocalDaemonUrl, resolveApiUrl } from './cli-api.mjs';
 import { isBundledNode, packagedLauncher } from './cli-runtime.mjs';
 import { aiToolLines, finishSetupLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
@@ -462,8 +463,9 @@ function refusalText(text) {
   return text;
 }
 
-async function http(method, path, body) {
+async function http(method, path, body, timeoutMs) {
   const init = { method, headers: { ...timonHeaders() } };
+  if (timeoutMs) init.signal = AbortSignal.timeout(timeoutMs);
   if (body !== undefined) {
     init.headers['content-type'] = 'application/json';
     init.body = JSON.stringify(body);
@@ -831,6 +833,7 @@ Agents & missions:
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
+    update only: --timeout SECONDS  limit per daemon request or stdin read (default ${AGENT_UPDATE_TIMEOUT_S})
     (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
      with git; in auto mode the claude CLI ignores Bash and Bash(*): use acceptEdits)
     (--skills is the whole checked set, stored as the agent's skill attachments:
@@ -1652,16 +1655,36 @@ function printAgentWarnings(j) {
   for (const w of Array.isArray(j?.warnings) ? j.warnings : []) process.stderr.write(`timon: warning: ${w}\n`);
 }
 
+const AGENT_UPDATE_TIMEOUT_S = 60;
+const AGENT_UPDATE_MAX_TIMEOUT_S = 2_147_483; // Node timers are limited to 2³¹−1 ms.
+
 async function cmdAgentUpdate(argv) {
   const name = argv.shift();
   if (!name) {
     process.stderr.write(
-      'usage: timon agent update <name> [--prompt-file PATH] [--backend …] [--model …] …\n' +
+      'usage: timon agent update <name> [--timeout SECONDS] [--prompt-file PATH] [--backend …] [--model …] …\n' +
       '       (everything optional; supply only the fields to change)\n',
     );
     process.exit(64);
   }
-  const current = await httpRaw('GET', `/api/agents/${encodeURIComponent(name)}`);
+  const timeoutSpecified = argv.some((arg) => arg === '--timeout' || arg.startsWith('--timeout='));
+  const timeoutS = timeoutSpecified ? Number(takeFlag(argv, 'timeout')) : AGENT_UPDATE_TIMEOUT_S;
+  if (!Number.isInteger(timeoutS) || timeoutS < 1 || timeoutS > AGENT_UPDATE_MAX_TIMEOUT_S) {
+    process.stderr.write(`timon: --timeout expects a whole number of seconds from 1 to ${AGENT_UPDATE_MAX_TIMEOUT_S}\n`);
+    process.exit(64);
+  }
+  const timeoutMs = timeoutS * 1000;
+  const request = async (send, method, path, body) => {
+    try {
+      return await send(method, path, body, timeoutMs);
+    } catch (error) {
+      if (error?.name !== 'TimeoutError') throw error;
+      const hint = method === 'GET' ? '' : ' Check the agent configuration before retrying.';
+      throw new Error(`the daemon did not answer ${method} ${path} within ${timeoutS} s.${hint}`);
+    }
+  };
+  const agentPath = `/api/agents/${encodeURIComponent(name)}`;
+  const current = await request(httpRaw, 'GET', agentPath);
   if (!current.ok) {
     process.stderr.write(`timon: agent "${name}" not found — use \`timon agent create\`\n`);
     process.exit(1);
@@ -1674,8 +1697,16 @@ async function cmdAgentUpdate(argv) {
   if (promptFile) {
     newPrompt = fs.readFileSync(promptFile, 'utf8');
   } else if (!process.stdin.isTTY) {
-    const piped = await readAll(process.stdin);
-    if (piped.trim()) newPrompt = piped;
+    // Piped prompts are still supported alongside config flags. An unfinished
+    // pipe must fail before any write so a partial prompt is never saved.
+    const signal = AbortSignal.timeout(timeoutMs);
+    try {
+      const piped = await readAll(addAbortSignal(signal, process.stdin));
+      if (piped.trim()) newPrompt = piped;
+    } catch (error) {
+      if (!signal.aborted) throw error;
+      throw new Error(`stdin did not close within ${timeoutS} s. Close the pipe or pass the prompt with --prompt-file.`);
+    }
   }
 
   if (newPrompt != null) {
@@ -1694,7 +1725,7 @@ async function cmdAgentUpdate(argv) {
       }
     }
     Object.assign(mergedCfg, cfgPatch);
-    const j = await http('POST', '/api/agents', {
+    const j = await request(http, 'POST', '/api/agents', {
       name, system_prompt: newPrompt,
       config: Object.keys(mergedCfg).length ? mergedCfg : undefined,
     });
@@ -1707,7 +1738,7 @@ async function cmdAgentUpdate(argv) {
     process.stderr.write('timon: nothing to update — pass --prompt-file/stdin or any --config flag\n');
     process.exit(64);
   }
-  const j = await http('PATCH', `/api/agents/${encodeURIComponent(name)}/config`, cfgPatch);
+  const j = await request(http, 'PATCH', `${agentPath}/config`, cfgPatch);
   process.stdout.write(JSON.stringify(j, null, 2) + '\n');
   printAgentWarnings(j);
 }
