@@ -29,7 +29,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync,
 import { isAbsolute, join, resolve, sep } from 'node:path';
 import { readAuthMethods, type AcpAuthMethodInfo } from '../../backends/acp/auth.js';
 import { acpTransportOver } from '../../backends/acp/conversation-transport.js';
-import { defineProvider } from '../../backends/acp/provider.js';
+import { defineProvider, type AcpAgentSpec } from '../../backends/acp/provider.js';
 import { registerLaunchProvenance } from '../../backends/launch-provenance.js';
 import { sealFor } from '../../backends/launch-seal.js';
 import { createProviderBinary } from '../../backends/provider-binary.js';
@@ -123,6 +123,26 @@ export function dialectIdOf(agentId: string): string {
   return `${profileId.slice(0, MAX_DIALECT_ID - 9)}-${createHash('sha256').update(agentId).digest('hex').slice(0, 8)}`;
 }
 
+/** What the ACP runtime is told about an agent installed from the registry: the row `defineProvider` reads. */
+export function registryAgentSpec(agent: InstalledAgent, command: string, icon: string | null): AcpAgentSpec {
+  const dialectId = dialectIdOf(agent.id);
+  return {
+    id: dialectId,
+    args: agent.args,
+    // A bare label (a declaration names programs, never paths): the downloaded program is on no PATH, its profile
+    // carries the absolute command, and nothing resolves this name — the host's resolution never sees a path.
+    binary: { names: [dialectId] },
+    // `permissionsByAgent: false` is the ACP default: the agent asks, Timon's card and classifier answer.
+    permissionsByAgent: false,
+    // No `authenticateWith`: a method of an agent nobody reviewed may open a browser or pick a billed account,
+    // so Timon never starts one by itself. The sentence says which step to take, never a billed one.
+    signIn: registrySignIn(agent.name, command, agent.authMethods ?? null),
+    modelProbe: 'session-new',
+    // The registry logo, already checked (`icon.ts`): the catalogue serves it as a data URL, the browser fetches nothing.
+    ...(icon ? { declares: { brand: { svg: icon } } } : {}),
+  };
+}
+
 /**
  * An agent downloaded from the registry is THIRD-PARTY code: it must not run on a
  * dialect `isProductDialect` trusts with the mission token and the vault slice
@@ -166,21 +186,7 @@ function defaultRegister(agent: InstalledAgent, command: string, icon: string | 
     },
     // The one program this agent runs is the installed command, whatever label the definition declares it under.
     binary: { converse: (_label, args, options) => binary.api.converse(command, args, options) },
-  }, {
-    id: dialectId,
-    args: agent.args,
-    // A bare label (a declaration names programs, never paths): the downloaded program is on no PATH, its profile
-    // carries the absolute command, and nothing resolves this name — the host's resolution never sees a path.
-    binary: { names: [dialectId] },
-    // `permissionsByAgent: false` is the ACP default: the agent asks, Timon's card and classifier answer.
-    permissionsByAgent: false,
-    // No `authenticateWith`: a method of an agent nobody reviewed may open a browser or pick a billed account,
-    // so Timon never starts one by itself. The sentence says which step to take, never a billed one.
-    signIn: registrySignIn(agent.name, command, agent.authMethods ?? null),
-    modelProbe: 'session-new',
-    // The registry logo, already checked (`icon.ts`): the catalogue serves it as a data URL, the browser fetches nothing.
-    ...(icon ? { declares: { brand: { svg: icon } } } : {}),
-  });
+  }, registryAgentSpec(agent, command, icon));
   let offProvider: () => void;
   try {
     offProvider = registerProvider(ACP_REGISTRY_OWNER, definition);
