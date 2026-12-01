@@ -60,6 +60,16 @@ export function unresolvedBinaryPath(name: string, platform: NodeJS.Platform, ru
     : posix.join('/', '.timon-unresolved-binary', file);
 }
 
+/**
+ * How the generic host starts a service: detached so it outlives the daemon,
+ * no stdio to hold the daemon's pipes, and no console window. `detached` gives
+ * a Windows child a console of its own, shown unless hidden: every service
+ * start flashed a window (#230). Ignored elsewhere.
+ */
+export function serviceSpawnOptions(cwd: string): SpawnOptions {
+  return { cwd, detached: true, stdio: 'ignore', windowsHide: true };
+}
+
 function resultOf(r: ReturnType<typeof spawnSync>): ExecResult {
   return {
     code: r.status ?? 1,
@@ -318,8 +328,15 @@ export function createGenericHost(
     confine: (cmd, args) => ({ cmd, args }),
     services: {
       start(unit, cmd, args, cwd) {
+        // Refused before any process: a missing binary is a plain answer
+        // to the caller, which logs it and counts the attempt (#230).
+        bin(cmd);
         mkdirSync(unitsDir, { recursive: true });
-        const child = spawn(cmd, args, { cwd, detached: true, stdio: 'ignore' });
+        const child = spawn(cmd, args, serviceSpawnOptions(cwd));
+        // Without a listener, a spawn failure (ENOENT, EACCES) node reports
+        // through `error` is an uncaught exception that ends the daemon. The
+        // caller already hears of it through the throw below.
+        child.on('error', (err) => console.warn(`[services] unit "${unit}" failed to start: ${err.message}`));
         if (!child.pid) throw new Error(`cannot start unit "${unit}"`);
         writeFileSync(pidFile(unit), String(child.pid));
         child.unref();
@@ -332,6 +349,10 @@ export function createGenericHost(
       status(unit) {
         const pid = readPid(unit);
         return pid !== null && alive(pid) ? 'running' : 'stopped';
+      },
+      pid(unit) {
+        const pid = readPid(unit);
+        return pid !== null && alive(pid) ? pid : null;
       },
       self: () => ({ status: 'running' }),
       selfRestart: () => {},
