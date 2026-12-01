@@ -214,6 +214,7 @@
     "manual": "L’installer ufficiale, da incollare in un terminale:",
     "docs": "Come installare {name}",
     "unsupportedVersion": "Trovato {name} {version}. L’installer di Timon non supporta questa versione, quindi la lascia stare: non vengono proposti né installazione né aggiornamento.",
+    "otherCopy": "Le missioni avviano {name} {version}, in {path}. Una copia più recente ({otherVersion}) si trova in {otherPath}, ma Timon non la avvia: disinstalla la copia più vecchia o imposta quella nuova come percorso del programma.",
     "signIn": "Accedi",
     "signInOutcome": {
       "terminal": "Digitato nel terminale di Timon: premi Enter lì e segui i passaggi nel browser, poi clicca Riprova.",

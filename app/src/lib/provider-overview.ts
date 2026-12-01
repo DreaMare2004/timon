@@ -31,6 +31,12 @@ export type ProviderBackendView = {
   remote: boolean;
 };
 
+/**
+ * A copy of a CLI elsewhere on the machine, newer than the one launches run: an installer put it in
+ * a folder the daemon reaches later (the daemon's `CliVersionInfo.otherCopy`).
+ */
+export type OtherCliCopy = { path: string; version: string };
+
 export type ProviderProgramView = {
   name: string;
   path: string | null;
@@ -43,6 +49,8 @@ export type ProviderProgramView = {
   latest: string | null;
   updateAvailable: boolean;
   unsupportedVersion: boolean;
+  /** A newer copy launches do not run; absent from an older daemon. */
+  otherCopy?: OtherCliCopy | null;
   bundled: boolean;
   installable: boolean;
   installCommand: string | null;

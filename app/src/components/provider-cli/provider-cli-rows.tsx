@@ -19,7 +19,7 @@ import { ExternalLink, KeyRound, Loader2, LogIn, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button';
 import { CommandToRun } from '@/components/command-to-run';
 import { ProviderRow } from '@/components/provider-list/provider-row';
-import { onboardingProvider, providerCliState, type InstallJob, type ProviderCli } from '@/lib/provider-clis';
+import { onboardingProvider, otherCopyNotice, providerCliState, type InstallJob, type ProviderCli } from '@/lib/provider-clis';
 import type { HostFlowKind } from '@/lib/host-sign-in';
 import { HostSignInDialog } from './host-sign-in-dialog';
 import { t } from '@/lib/i18n';
@@ -166,6 +166,7 @@ function OnboardingProviderRow({ cli, job, chained, unfound, outcome, onInstall,
   const host = useProviderCliCards();
   const [dialog, setDialog] = useState<HostFlowKind | null>(null);
   const state = providerCliState(cli);
+  const otherCopy = otherCopyNotice(cli.label, cli);
   const running = job?.state === 'running';
   const failed = job?.state === 'failed' ? job : null;
   const canInstall = cli.installable && !cli.unsupportedVersion && state === 'missing';
@@ -217,6 +218,7 @@ function OnboardingProviderRow({ cli, job, chained, unfound, outcome, onInstall,
       {cli.unsupportedVersion && (
         <p className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 dark:text-amber-300">{t('providerClis.unsupportedVersion', { name: cli.label, version: cli.version ?? '' })}</p>
       )}
+      {otherCopy && <p className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300" data-other-copy>{otherCopy}</p>}
       {signingIn && cli.host?.tokenOnly === true && (
         <p role="status" className="pb-2 pl-[52px] pr-2 text-xs text-muted-foreground">{t('hostSignIn.tokenOnlyHint')}</p>
       )}
