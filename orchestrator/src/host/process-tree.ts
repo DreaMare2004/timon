@@ -68,17 +68,26 @@ export function parseTasklistCsv(stdout: string): Array<{ pid: number; name: str
 }
 
 /**
- * Windows: the pids of the live processes whose executable is `image`
- * (`grepai.exe`), or null when the list could not be read. Synchronous on
- * purpose, for callers that answer a status without awaiting; one
- * `tasklist` filtered by image, a fraction of a second.
+ * The executable name of one live process (`grepai.exe` on Windows, `grepai`
+ * elsewhere), `''` when no process has that pid, null when that cannot be
+ * told. Synchronous on purpose, for callers that answer a status without
+ * awaiting: they must cache a positive answer, as even one `tasklist`
+ * filtered by pid holds the event loop for about half a second. The pid
+ * filter is the cheap one; a filter by image name walks every process and
+ * costs several times more.
  */
-export function windowsImagePids(host: Pick<Host, 'exec'>, image: string): Set<number> | null {
+export function processImage(host: Pick<Host, 'platform' | 'exec'>, pid: number): string | null {
   try {
-    const r = host.exec('tasklist', ['/FI', `IMAGENAME eq ${image}`, '/FO', 'CSV', '/NH'], { timeout: 5_000, windowsHide: true });
-    if (r.code !== 0) return null;
-    const wanted = image.toLowerCase();
-    return new Set(parseTasklistCsv(r.stdout).filter((p) => p.name.toLowerCase() === wanted).map((p) => p.pid));
+    if (host.platform === 'win32') {
+      const r = host.exec('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { timeout: 5_000, windowsHide: true });
+      if (r.code !== 0) return null;
+      return parseTasklistCsv(r.stdout).find((p) => p.pid === pid)?.name ?? '';
+    }
+    // `ps` exits 1 with nothing printed when the pid is gone.
+    const r = host.exec('ps', ['-p', String(pid), '-o', 'comm='], { timeout: 5_000 });
+    const comm = r.stdout.trim();
+    if (comm) return baseName(comm);
+    return r.code === 1 ? '' : null;
   } catch {
     return null;
   }

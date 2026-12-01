@@ -10,13 +10,14 @@
  *
  * Source of truth on Linux = /proc, not a home-made pid table. A watcher launched by
  * hand outside TIMON is therefore detected, and an orchestrator restart does not lose
- * the state. Windows has no /proc: there the pid file the generic host writes for
- * the watcher's unit is read, and checked against the process list (#230).
+ * the state. Windows and macOS have no /proc: there the pid file the generic host
+ * writes for the watcher's unit is read, and checked against the OS once per
+ * new pid (#230).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync } from 'node:fs';
-import { join, win32 } from 'node:path';
+import { basename, join, win32 } from 'node:path';
 import { getHost } from './host/index.js';
-import { windowsImagePids } from './host/process-tree.js';
+import { processImage } from './host/process-tree.js';
 import { projectDir } from './paths.js';
 import { listProjects, readMeta, writeMeta } from './projects.js';
 import { reportOf, resolveProjectCwd, type CwdReport } from './project-cwd.js';
@@ -99,47 +100,76 @@ function scanProcWatchers(): Map<string, number> {
 /** pid of the live watcher of a project, null when none. */
 export type WatcherLookup = (slug: string, cwd: string) => number | null;
 
+/** How long a pid confirmed as a watcher is trusted without asking the OS
+ *  again. Long enough that a UI poll (every few seconds) or startWatcher's
+ *  wait loop never lists processes; short enough that a recycled pid is not
+ *  shown as a watcher for long. */
+export const WATCHER_CONFIRM_TTL_MS = 60_000;
+
+/** unit → the pid last confirmed as its watcher, and when. */
+export type WatcherConfirmations = Map<string, { pid: number; at: number }>;
+
+/** Shared by every status pass of this daemon. */
+const confirmations: WatcherConfirmations = new Map();
+
 /**
- * Windows: the watcher of a project is the live pid of its unit, as long as
- * that pid is still a watcher. Windows recycles pids fast: a pid file left by
- * a dead watcher can name an unrelated process, which must neither keep the
- * project "running" nor be signalled by a stop.
+ * Where there is no /proc, the watcher of a project is the live pid of its
+ * unit (the pid file the generic host writes), as long as that pid is still a
+ * watcher. Pids are recycled, fast on Windows: a pid file left by a dead
+ * watcher can name an unrelated process, which must neither keep the project
+ * "running" nor be signalled by a stop.
  *
- * `watcherPids` is read once per scan, and only when some unit has a live
- * pid: a machine without watchers never lists its processes. When it cannot
- * answer (null), the unit's live pid is trusted, as a duplicate start every
- * pass is the very failure this replaces.
+ * Asking the OS whether a pid is a watcher costs a process listing that
+ * blocks the event loop, so a positive answer is remembered for `ttlMs` per
+ * unit, and asked again only for a new pid. `isWatcher` answers null when it
+ * cannot tell: the live pid is then trusted (and remembered), as a duplicate
+ * start every pass is the very failure this replaces. `fresh` ignores what is
+ * remembered, for a stop that is about to signal the pid.
  */
 export function unitWatcherLookup(
   pidOf: (unit: string) => number | null,
-  watcherPids: () => Set<number> | null,
+  isWatcher: (pid: number) => boolean | null,
+  opts: { cache?: WatcherConfirmations; now?: () => number; ttlMs?: number; fresh?: boolean } = {},
 ): WatcherLookup {
-  let verified: Set<number> | null | undefined;
+  const cache = opts.cache ?? confirmations;
+  const now = opts.now ?? Date.now;
+  const ttlMs = opts.ttlMs ?? WATCHER_CONFIRM_TTL_MS;
   return (slug) => {
-    const pid = pidOf(watcherUnit(slug));
-    if (pid === null) return null;
-    if (verified === undefined) verified = watcherPids();
-    return verified === null || verified.has(pid) ? pid : null;
+    const unit = watcherUnit(slug);
+    const pid = pidOf(unit);
+    if (pid === null) { cache.delete(unit); return null; }
+    const t = now();
+    const known = cache.get(unit);
+    if (!opts.fresh && known?.pid === pid && t - known.at < ttlMs) return pid;
+    if (isWatcher(pid) === false) { cache.delete(unit); return null; }
+    cache.set(unit, { pid, at: t });
+    return pid;
   };
 }
 
-/** The pids of the running `grepai` executables, null when that cannot be told. */
-function windowsGrepaiPids(): Set<number> | null {
+/** Whether `pid` runs the grepai executable, null when that cannot be told. */
+function isGrepaiProcess(pid: number): boolean | null {
   const host = getHost();
   let file: string;
   try { file = host.bin('grepai'); } catch { return null; }
-  // A pinned or renamed build keeps its own image name; a script launcher
-  // (`.cmd`) runs under another one, which says nothing about grepai.
-  const image = win32.basename(file);
-  return /\.exe$/i.test(image) ? windowsImagePids(host, image) : null;
+  const windows = process.platform === 'win32';
+  // A pinned or renamed build keeps its own image name; a Windows script
+  // launcher (`.cmd`) runs under another one, which says nothing about grepai.
+  const expected = windows ? win32.basename(file) : basename(file);
+  if (windows && !/\.exe$/i.test(expected)) return null;
+  const image = processImage(host, pid);
+  if (image === null) return null;
+  return windows ? image.toLowerCase() === expected.toLowerCase() : image === expected;
 }
 
 /** One lookup per status pass: a single sweep for all the projects, since
  *  listStatuses() is called in a loop by the UI. */
-function scanWatchers(): WatcherLookup {
-  if (process.platform === 'win32') {
-    const services = getHost().services;
-    return unitWatcherLookup((unit) => services.pid?.(unit) ?? null, windowsGrepaiPids);
+function scanWatchers(fresh = false): WatcherLookup {
+  const services = getHost().services;
+  // Linux reads /proc, which also sees a watcher started by hand. Elsewhere
+  // (Windows, macOS) the generic host's pid files are the source.
+  if (process.platform !== 'linux' && services.pid) {
+    return unitWatcherLookup((unit) => services.pid?.(unit) ?? null, isGrepaiProcess, { fresh });
   }
   const byCwd = scanProcWatchers();
   return (_slug, cwd) => byCwd.get(cwd) ?? null;
@@ -210,6 +240,12 @@ export function getStatus(slug: string): WatcherStatus {
   return buildStatus(slug, scanWatchers(), Date.now());
 }
 
+/** getStatus without the remembered confirmations: for a caller about to
+ *  signal the pid, which must not be a recycled one. */
+function freshStatus(slug: string): WatcherStatus {
+  return buildStatus(slug, scanWatchers(true), Date.now());
+}
+
 /** Name of the transient systemd unit carrying a project's watcher. */
 export function watcherUnit(slug: string): string {
   return `grepai-watch-${slug}`;
@@ -243,7 +279,12 @@ export async function startWatcher(slug: string): Promise<WatcherStatus> {
   // The project folder may not exist (project known by the DB alone).
   mkdirSync(projectDir(slug), { recursive: true });
 
-  getHost().services.start(watcherUnit(slug), 'grepai', ['watch'], current.cwd!);
+  const services = getHost().services;
+  services.start(watcherUnit(slug), 'grepai', ['watch'], current.cwd!);
+  // The pid the unit has just been given is the process spawned above: it is
+  // remembered as the watcher, so the wait below never lists processes.
+  const spawned = services.pid?.(watcherUnit(slug)) ?? null;
+  if (spawned !== null) confirmations.set(watcherUnit(slug), { pid: spawned, at: Date.now() });
 
   // systemd-run returns before the child process is visible in
   // /proc; without this short wait, the returned status would say "stopped"
@@ -279,7 +320,7 @@ export async function stopWatcher(slug: string): Promise<WatcherStatus> {
   // memorised even before signalling the process, so that a concurrent
   // reconciliation pass does not relaunch it right away.
   writeDesired(slug, 'off');
-  const current = getStatus(slug);
+  const current = freshStatus(slug);
   if (current.pid === null) return current;
 
   // Nominal path: the transient unit we created. `services.stop` also removes
