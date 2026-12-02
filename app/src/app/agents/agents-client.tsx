@@ -1791,7 +1791,7 @@ export function AgentsClient() {
 
     // The workspace switch keeps node positions stable and reframes the
     // camera. It only moves the camera: every other workspace stays as
-    // visible and as clickable as the selected one (Rom's call, 21/11).
+    // visible and as clickable as the selected one (a product decision).
     // Membership is the styles' own (an agent without a project belongs to
     // its manager's workspace).
     function focusWorkspace(animate = true) {
