@@ -715,6 +715,20 @@ export async function runVerificationChain(task: TaskRow): Promise<void> {
 
 export const VERIFICATION_MAX_ITERATIONS = MAX_ITERATIONS;
 
+/**
+ * The cap a closed review stops its chain on, or null when the chain goes on.
+ * Read at the review's close, a tick before `handleReviewDone` blocks the
+ * root: the pilot's return said `changes_requested` and nothing about the
+ * cap, so the pilot requeued the last code round for a rework.
+ */
+export function reviewReachesCap(
+  task: Pick<TaskRow, 'type' | 'verification_root_id' | 'iteration' | 'done_comment'>,
+): number | null {
+  if (task.type !== 'review' || !task.verification_root_id) return null;
+  if (parseReviewVerdict(task.done_comment).verdict !== 'changes_requested') return null;
+  return task.iteration + 1 > MAX_ITERATIONS ? MAX_ITERATIONS : null;
+}
+
 /** Where a chain stopped on the iteration cap: its root and the root's block. */
 export interface ChainCapHold {
   rootId: string;
