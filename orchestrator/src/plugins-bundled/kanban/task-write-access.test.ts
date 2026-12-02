@@ -184,6 +184,67 @@ test('PUT: the CLI\'s block gesture is accepted', async () => {
   assert.equal(dbApi.getTask(id)?.status, 'BLOCKED');
 });
 
+test('PUT: blocking a task by hand cancels the retry after a backend outage', async () => {
+  const id = seed();
+  assert.equal(dbApi.setTaskInterrupted(id, 'backend_unavailable', 'Circuit breaker opened'), 'blocked');
+
+  const reason = 'Wait for the operator';
+  const res = await put(id, 'writer', { status: 'BLOCKED', blocked_reason: reason });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(dbApi.requeueBackendBlockedTask(id), false);
+  const task = dbApi.getTask(id);
+  assert.equal(task?.status, 'BLOCKED');
+  assert.equal(task?.blocked_reason, reason);
+  assert.equal(task?.interrupted_reason, null);
+});
+
+for (const [label, fields] of [
+  ['omitted', {}],
+  ['null', { blocked_reason: null }],
+  ['empty', { blocked_reason: '' }],
+  ['whitespace-only', { blocked_reason: ' \t ' }],
+] as const) {
+  test(`PUT: BLOCKED with blocked_reason ${label} keeps the backend retry`, async () => {
+    const id = seed();
+    assert.equal(dbApi.setTaskInterrupted(id, 'backend_unavailable', 'Circuit breaker opened'), 'blocked');
+
+    const res = await put(id, 'writer', { status: 'BLOCKED', ...fields });
+    assert.equal(res.status, 200, await res.clone().text());
+    const task = dbApi.getTask(id);
+    assert.equal(task?.status, 'BLOCKED');
+    assert.equal(task?.blocked_reason, 'Circuit breaker opened');
+    assert.equal(task?.interrupted_reason, 'backend_unavailable');
+    assert.equal(dbApi.requeueBackendBlockedTask(id), true);
+  });
+}
+
+test('PUT: a null reason on an already blocked task keeps the quota reopening time', async () => {
+  const id = seed();
+  const resetsAt = Date.now() + 60_000;
+  assert.equal(dbApi.setTaskInterrupted(id, 'rate_limit', 'Quota reached', resetsAt), 'blocked');
+
+  const res = await put(id, 'writer', { status: 'BLOCKED', blocked_reason: null });
+  assert.equal(res.status, 200, await res.clone().text());
+  const task = dbApi.getTask(id);
+  assert.equal(task?.blocked_reason, 'Quota reached');
+  assert.equal(task?.interrupted_reason, 'rate_limit');
+  assert.equal(task?.quota_resets_at, resetsAt);
+});
+
+test('POST /api/tasks/close: an explicit block clears the pending quota reopening', async () => {
+  const id = seed();
+  const resetsAt = Date.now() + 60_000;
+  assert.equal(dbApi.setTaskInterrupted(id, 'rate_limit', 'Quota reached', resetsAt), 'blocked');
+  assert.equal(dbApi.getTask(id)?.quota_resets_at, resetsAt);
+
+  const res = await call('POST', '/api/tasks/close', 'writer', { id, outcome: 'failed', reason: 'Wait for the operator' });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(dbApi.requeueBackendBlockedTask(id), false);
+  const task = dbApi.getTask(id);
+  assert.equal(task?.status, 'BLOCKED');
+  assert.equal(task?.quota_resets_at, null);
+});
+
 // ── POST /api/tasks, promotion and DELETE /api/tasks/:id ───────────────────
 
 test('POST: anonymous is 401, kanban:read alone 403, and no task is created', async () => {

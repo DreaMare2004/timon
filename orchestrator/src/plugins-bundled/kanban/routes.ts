@@ -1713,7 +1713,10 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       // already carry its idea when `task_done` fires.
       if (todo.value !== undefined) dbApi.setTaskTodoId(req.params.id, todo.value);
       const nextStatus = normalizeTaskStatusInput(body.status);
-      if (nextStatus && nextStatus !== task.status) {
+      // Only a nonblank reason can replace an existing block and cancel its retry.
+      // A client may send null to leave the reason unchanged.
+      const replacesBlock = nextStatus === 'BLOCKED' && task.status === 'BLOCKED' && !!body.blocked_reason?.trim();
+      if (nextStatus && (nextStatus !== task.status || replacesBlock)) {
         // Terminal status: exactly the same path as `POST /api/tasks/close`
         // (code gate, transition, process stop). The non-terminal statuses
         // have neither a gate nor a process to stop.
