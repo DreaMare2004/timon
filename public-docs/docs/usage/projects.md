@@ -46,6 +46,14 @@ The directory must already exist on the machine. A workspace you name must exist
 
 The project role is the normal default for a task; task-specific overrides are useful for exceptions. A project path is not a container path unless the daemon actually executes inside that container.
 
+## Projects grouped by workspace
+
+The view groups your projects in one section per workspace, in the workspaces' order; a last **To sort** section holds the projects that belong to none. In a section, the project you are working on comes first. Its header shows the workspace's colour and name, its number of projects and agents, how many agents are at work (with a pulsing dot), its lead agent, and a small curve of the missions started in it over the last seven days. The canvas button next to it opens the **Canvas** on that workspace, and the **…** menu edits or deletes it. A new workspace shows as an empty section, ready to receive projects.
+
+A project with no activity for more than 30 days, or none ever, is asleep: it is folded into a small chip, with its logo and name, at the foot of its section. Select **Show** to unfold the sleeping projects as cards, and **Fold** to fold them again. A workspace whose projects are all asleep moves to **Resting workspaces** at the end of the page, one line each; select a line to unfold its projects. While you type in the search field, nothing is folded: every matching project shows as a card, under its workspace.
+
+To move a project into another workspace, drag its card (or its chip) onto that workspace's section, or onto **To sort** to take it out of any workspace. Timon asks you to confirm the move, then offers to undo it. You need permission to manage projects.
+
 ## Docker containers
 
 When a project's directory runs a Docker Compose stack, the project card and the chat's **Docker** widget show its containers, their local address, and **Start**, **Stop**, **Restart** and **Rebuild** buttons, for the whole stack or one container.
