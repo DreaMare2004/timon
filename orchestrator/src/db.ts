@@ -5779,12 +5779,19 @@ export const dbApi = {
       prev, status, opts.blockedReason ?? null, opts.doneComment ?? prev?.done_comment ?? null,
       opts.blockedReason ? opts.blockedReasonCode ?? null : null,
     );
+    // The statement writes the column whole. A close or a block that brings no
+    // comment keeps the report already there: the review cap blocks the chain
+    // root with its reason only, and used to erase the first round's handoff.
+    // A requeue (PENDING, IN_PROGRESS) still starts from an empty comment, so a
+    // new attempt closed without one never inherits the previous verdict.
+    // An explicit null always clears.
+    const keepsComment = opts.doneComment === undefined && (g.status === 'DONE' || g.status === 'BLOCKED');
     updateTaskStatusStmt.run(
       g.status,
       Date.now(),
       g.blockedReason,
       g.blockedReason ? encodeDaemonMessage(g.blockedReasonCode, redactText) : null,
-      opts.doneComment ?? null,
+      keepsComment ? prev?.done_comment ?? null : opts.doneComment ?? null,
       id,
     );
     // Sha extracted from the comment (merger fallback) → we persist it for audit. New
