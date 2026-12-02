@@ -3,9 +3,9 @@
 /**
  * What the occupant of a project's window reads (`project-edit-dialog.tsx`):
  * the project, and the gestures the host keeps. The occupant draws the window
- * and holds the draft; the host reads the record, writes it, deletes the
- * project and settles the fate of its agents, so a replacement never needs a
- * route of the daemon.
+ * (the product's is the project's side panel) and holds the draft; the host
+ * reads the record, writes it, deletes the project and settles the fate of
+ * its agents, so a replacement never needs a route of the daemon.
  *
  * Internal for now: the slot `project.edit.dialog` is reserved, not declared,
  * and this hook is not exported by `@timon/ui`. Both reach the SDK with the
@@ -33,7 +33,11 @@ export type ProjectAgentsFate = { agents: string[]; others: string[] };
 export type ProjectAgentsChoice = { mode: 'delete' | 'detach' } | { mode: 'move'; to: string };
 
 export type ProjectEditDialogValue = {
-  /** `null` = creation; otherwise the slug of the project being edited. */
+  /**
+   * `null` = creation; otherwise the slug of the project being edited. A
+   * creation that succeeds turns into the edition of the new project: the
+   * window stays open on it.
+   */
   slug: string | null;
   /** The stored record once read (edit only); `null` while it is read, on creation, or when it cannot be read. */
   project: ProjectEditFields | null;
@@ -42,8 +46,8 @@ export type ProjectEditDialogValue = {
   /**
    * Creates or updates the project from `fields`; empty fields are left out.
    * The host says how it went (a refused slug, the daemon's refusal, a
-   * working directory it cannot use), closes the window and resolves `true`
-   * once written.
+   * working directory it cannot use) and resolves `true` once written. The
+   * window stays open: on creation, `slug` becomes the new project's.
    */
   save: (fields: ProjectEditFields) => Promise<boolean>;
   /**

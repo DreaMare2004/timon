@@ -1,10 +1,10 @@
 /**
  * A project's window, split as a replaceable dialog: the host
- * (`ProjectEditDialog`, opened by the agents grid, a project's card and the
- * chat's project menu) reads the record and keeps the calls to the daemon;
- * the product's window paints from `useProjectEditDialog()`. The slot name
- * `project.edit.dialog` is reserved, not declared: no plugin can claim it
- * before the client API that publishes it.
+ * (`ProjectEditDialog`, opened by the agents grid, a project's card, the
+ * canvas and the chat's project menu) reads the record and keeps the calls to
+ * the daemon; the product's window, the project's side panel, paints from
+ * `useProjectEditDialog()`. The slot name `project.edit.dialog` is reserved,
+ * not declared: no plugin can claim it before the client API that publishes it.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,6 +78,25 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[] } = {}) 
     await React.act(async () => { (el as HTMLElement).dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); });
     await settle();
   };
+  const named = (label: string) => dom.window.document.querySelector(`[aria-label="${label}"]`);
+  /** A tab answers the press, a menu's trigger the pointer: both, as a mouse gives them. */
+  const press = async (el: Element | null) => {
+    assert.ok(el);
+    await React.act(async () => {
+      el.dispatchEvent(new dom.window.PointerEvent('pointerdown', { bubbles: true, button: 0, ctrlKey: false, pointerType: 'mouse' }));
+      el.dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    });
+    await settle();
+  };
+  const type = async (el: Element | null, value: string) => {
+    assert.ok(el instanceof dom.window.HTMLInputElement);
+    const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')?.set;
+    await React.act(async () => {
+      setter?.call(el, value);
+      el.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    await settle();
+  };
   const unmount = async () => {
     await React.act(async () => { root.unmount(); });
     // The dialog's focus scope hands the focus back on a timer after unmounting:
@@ -91,7 +110,7 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[] } = {}) 
       else delete (globalThis as Record<string, unknown>)[k];
     }
   };
-  return { document: dom.window.document, calls, events, byText, click, unmount };
+  return { document: dom.window.document, calls, events, byText, click, named, press, type, unmount };
 }
 
 test('project.edit.dialog is reserved, not declared: no plugin claims it before its client API', async () => {
@@ -104,36 +123,50 @@ test('project.edit.dialog is reserved, not declared: no plugin claims it before 
   assert.throws(() => plugin.slots.register({ slot: PROJECT_EDIT_DIALOG_SLOT }, () => null), /not declared/);
 });
 
-test('the host reads the record and the product window paints it from the context', async () => {
+test('the host reads the record and the panel paints it, its path folded behind its row', async () => {
   const view = await mount('acme');
   try {
-    const name = view.document.querySelector('input[value="Acme"]');
-    assert.ok(name, 'the name, from the record the host read');
-    assert.ok(view.document.querySelector('input[value="/srv/acme"]'), 'the working directory');
-    assert.match(view.document.body.textContent ?? '', /acme/);
+    assert.ok(view.document.querySelector('[data-project-panel]'), 'the side panel, not a centred popup');
+    assert.equal(view.document.querySelector('[data-project-panel] h2')?.textContent, 'Acme', 'the name, from the record the host read');
+    assert.equal(view.document.querySelector('[data-project-panel-workspace]')?.textContent, 'work');
+    const tabs = Array.from(view.document.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent);
+    assert.deepEqual(tabs, ['Overview', 'Agents', 'Git', 'Services', 'Settings']);
+    await view.press(view.document.querySelector('[data-project-tab="settings"]'));
+    const cwd = view.document.querySelector('[data-project-field="cwd"]');
+    assert.match(cwd?.textContent ?? '', /Folder acme/);
+    assert.ok(!(view.document.body.textContent ?? '').includes('/srv/acme'), 'no path stays on screen');
+    assert.equal(view.document.querySelector('input'), null, 'no field stays open');
   } finally {
     await view.unmount();
   }
 });
 
-test('save goes through the host: one write, then the caller is told and the window closes', async () => {
+test('a field opens in place of its row and saves through the host, the panel staying open', async () => {
   const view = await mount('acme');
   try {
+    await view.press(view.document.querySelector('[data-project-tab="settings"]'));
+    await view.click(view.named('Change: Name'));
+    await view.type(view.document.querySelector('[data-project-field-editor="name"] input'), 'Acme Corp');
     await view.click(view.byText('Save'));
     const put = view.calls.filter((c) => c.method === 'PUT');
     assert.equal(put.length, 1);
     assert.equal(put[0]?.url, '/api/ui/projects/acme/meta');
-    assert.deepEqual(put[0]?.body, { slug: 'acme', name: 'Acme', color: '#112233', workspace: 'work', cwd: '/srv/acme' });
-    assert.deepEqual(view.events, ['saved', 'closed']);
+    assert.deepEqual(put[0]?.body, { slug: 'acme', name: 'Acme Corp', color: '#112233', workspace: 'work', cwd: '/srv/acme' });
+    assert.deepEqual(view.events, ['saved'], 'the caller reloads, the panel stays');
+    assert.equal(view.document.querySelector('[data-project-field-editor]'), null, 'the field folds back');
+    assert.equal(view.document.querySelector('[data-project-panel] h2')?.textContent, 'Acme Corp');
   } finally {
     await view.unmount();
   }
 });
 
-test('a deletion refused for the agents left asks their fate, then deletes with it', async () => {
+test('the head menu deletes; refused for the agents left, it asks their fate, then deletes with it', async () => {
   const view = await mount('acme', { agentsLeft: ['acme.coder', 'acme.reviewer'] });
   try {
-    await view.click(view.byText('Delete'));
+    await view.press(view.document.querySelector('[data-project-panel-menu]'));
+    const item = Array.from(view.document.querySelectorAll('[role="menuitem"]')).find((el) => el.textContent?.trim() === 'Delete');
+    assert.ok(item, 'Delete is in the head menu');
+    await view.click(item);
     assert.deepEqual(view.events, [], 'nothing closes on the refusal');
     assert.match(view.document.body.textContent ?? '', /acme\.coder, acme\.reviewer/);
     const select = view.document.querySelector('select');
@@ -148,14 +181,23 @@ test('a deletion refused for the agents left asks their fate, then deletes with 
   }
 });
 
-test('creation: no record is read and no deletion is offered', async () => {
+test('creation: one step of rows, no deletion; once created the panel stays on the new project', async () => {
   const view = await mount(null);
   try {
-    assert.equal(view.byText('Delete'), null);
+    assert.equal(view.document.querySelector('[data-project-panel-menu]'), null, 'nothing to delete yet');
     assert.ok(!view.calls.some((c) => c.url === '/api/ui/projects' && c.method === 'GET'));
-    // The slug field takes the focus a beat after opening: let it, before the window goes.
+    // The name field takes the focus a beat after opening: let it, before typing.
     await new Promise((r) => setTimeout(r, 100));
-    assert.equal(view.document.activeElement?.tagName, 'INPUT');
+    const name = view.document.querySelector('[data-project-field-editor="name"] input');
+    assert.equal(view.document.activeElement, name);
+    await view.type(name, 'Acme Labs');
+    await view.click(view.byText('Done'));
+    assert.match(view.document.querySelector('[data-project-field="slug"]')?.textContent ?? '', /acme-labs/, 'the slug follows the name');
+    await view.click(view.document.querySelector('[data-project-create]'));
+    const post = view.calls.filter((c) => c.method === 'POST' && c.url === '/api/ui/projects');
+    assert.deepEqual(post.map((c) => c.body), [{ slug: 'acme-labs', name: 'Acme Labs' }]);
+    assert.deepEqual(view.events, ['saved'], 'the panel stays open');
+    assert.equal(view.document.querySelector('[data-project-tab="overview"]')?.getAttribute('data-state'), 'active', 'on the new project\'s overview');
   } finally {
     await view.unmount();
   }
