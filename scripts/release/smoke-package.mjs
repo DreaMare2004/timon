@@ -318,6 +318,11 @@ export async function smokeFormat({ os, format, installers, timeoutS, logs, env 
     throw new Error(`${os}/${format}: ${error.message}\n${logTails(home)}\n--- console of the app (last lines)\n${output.join('').split(/\r?\n/).slice(-60).join('\n')}`);
   } finally {
     await stopApp(child, os, say);
+    // The daemon is spawned in its own process group with the app's stdout
+    // and stderr: it can outlive the app and keep these pipes open, which
+    // holds this script alive after the last format passed.
+    child.stdout.destroy();
+    child.stderr.destroy();
     if (logs) {
       const target = join(logs, format);
       mkdirSync(target, { recursive: true });
@@ -336,5 +341,10 @@ export async function main(args = process.argv.slice(2), { env = process.env, pr
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main().catch((error) => { console.error(`::error title=Package smoke test::${String(error.message).split('\n')[0]}`); console.error(error.message); process.exitCode = 1; });
+  // Exits explicitly: a process the app left behind must not hold the job
+  // until its timeout once the verdict is printed.
+  main().then(
+    () => process.exit(0),
+    (error) => { console.error(`::error title=Package smoke test::${String(error.message).split('\n')[0]}`); console.error(error.message); process.exit(1); },
+  );
 }
