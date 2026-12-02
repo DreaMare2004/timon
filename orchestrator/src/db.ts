@@ -4167,6 +4167,19 @@ const ACTIVE_MISSIONS_SQL =
     WHERE (status = 'running' OR ended_at >= ?)`;
 const listActiveMissionsStmt = db.prepare(ACTIVE_MISSIONS_SQL);
 const listActiveMissionsOwnedStmt = db.prepare(`${ACTIVE_MISSIONS_SQL} AND owner_user_id = ?`);
+// Missions started per agent and per day. The bucket is how many of the later
+// day starts (@d1…@d6) the mission's start has passed: 0 for the oldest day, 6
+// for today. Days are local and a DST change makes one 23 or 25 h long, so the
+// boundaries come from the caller rather than a fixed 86 400 000 ms division.
+const MISSION_STARTS_BY_DAY_SQL =
+  `SELECT agent_name,
+          (started_at >= @d1) + (started_at >= @d2) + (started_at >= @d3)
+        + (started_at >= @d4) + (started_at >= @d5) + (started_at >= @d6) AS day,
+          COUNT(*) AS n
+     FROM missions
+    WHERE started_at >= @d0`;
+const missionStartsByDayStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} GROUP BY agent_name, day`);
+const missionStartsByDayOwnedStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} AND owner_user_id = @owner GROUP BY agent_name, day`);
 // ───────────────────────────────────── INSERT OR REPLACE,
 // not INSERT: re-indexing an
 // already-seen event (catch-up relaunched, batch replayed after a crash) must be a
@@ -7485,6 +7498,19 @@ export const dbApi = {
     return (owner.sql === '1=1'
       ? listActiveMissionsStmt.all(endedSince)
       : listActiveMissionsOwnedStmt.all(endedSince, ...owner.params)) as ActiveMissionRow[];
+  },
+  /**
+   * Missions started per agent and per day, for the seven days whose local
+   * starts `dayStarts` gives, oldest first. `day` indexes `dayStarts`. Only the
+   * viewer's missions, like the activity strip.
+   */
+  missionStartsByDay(dayStarts: readonly number[], viewer?: DbViewer | null): Array<{ agent_name: string; day: number; n: number }> {
+    if (dayStarts.length !== 7) throw new Error('missionStartsByDay expects seven day starts');
+    const owner = ownerSql(viewer, 'missions', 'owner_user_id');
+    const days = Object.fromEntries(dayStarts.map((start, i) => [`d${i}`, start]));
+    return (owner.sql === '1=1'
+      ? missionStartsByDayStmt.all(days)
+      : missionStartsByDayOwnedStmt.all({ ...days, owner: owner.params[0] })) as Array<{ agent_name: string; day: number; n: number }>;
   },
   /** Last known activity of each agent (epoch ms), missions combined.
    *  Used for the "project I am working on" sort of the agents grid: the
