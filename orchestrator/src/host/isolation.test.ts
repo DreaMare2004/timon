@@ -552,6 +552,7 @@ test('fence: a handed-over path never opens a whole zone of the Timon home', { s
     [{ cwd: `${TH}/backend-accounts` }, `${TH}/backend-accounts/acc-other/.credentials.json`],
     [{ cwd: `${TH}/tmp` }, `${TH}/tmp/missions/other/x`],
     [{ cwd: `${TH}/worktrees` }, `${TH}/worktrees/task-2/src/a.ts`],
+    [{ cwd: `${TH}/series-worktrees` }, `${TH}/series-worktrees/other/checkout/src/a.ts`],
     [{ timonRead: [`${TH}/agents`] }, `${TH}/agents/timon.main/memory/learnings.jsonl`],
   ];
   for (const [over, victim] of cases) {
@@ -589,6 +590,7 @@ test('fence: a handed-over path never lands in another account\'s or mission\'s 
     `${TH}/provider-cache/provider-codex`,
     `${TH}/codex-runs/${other}`,
     `${TH}/grok-runs/${other}/x`,
+    `${TH}/series-worktrees/${other}/checkout`,
   ]) {
     const policy = resolveFence(cfg(), fullTarget({ cwd: path, gitDirs: [path] }));
     assert.equal(policy.ignored.filter((i) => i.path === path).length, 2, `${path} must be dropped twice`);
@@ -654,6 +656,18 @@ test('fence: the mission\'s own folder is refused when a link leads it elsewhere
   const policy = resolveFence(cfg(), linkTarget({ account: 'acc-linked' }));
   assert.ok(policy.ignored.some((i) => i.path === own && i.reason.includes('a link leads it elsewhere')));
   assert.equal(access(policy, join(LTH, 'backend-accounts', 'acc-other', '.credentials.json')), 'none');
+});
+
+test('fence: a series worktree folder cannot redirect a pilot grant outside the Timon home', { skip: linkSkip }, () => {
+  const seriesRoot = join(LTH, 'series-worktrees');
+  const slot = join(seriesRoot, 'pilot');
+  const outside = join(LINKS, 'unrelated');
+  mkdirSync(seriesRoot);
+  mkdirSync(outside);
+  symlinkSync(outside, slot, 'dir');
+  const policy = resolveFence(cfg(), linkTarget({ pilotSeriesId: 'pilot' }));
+  assert.ok(policy.ignored.some((i) => i.path === slot && i.reason.includes('must not be a link')));
+  assert.ok(!policy.rw.includes(outside));
 });
 
 test('fence: an agent\'s package cache is refused when a link leads it to another agent\'s', { skip: linkSkip }, () => {

@@ -2025,6 +2025,32 @@ function chatAttachmentsFolder(missionId: string): string | null {
 }
 
 /**
+ * The series whose worktree folder `pr_branch` gives this mission, resolved as
+ * the route resolves it, when the mission pilots it now. A mission that runs a
+ * Kanban task and pilots no series yet gets none: it codes in its task's
+ * worktree, and its fence would otherwise leave an empty folder behind.
+ */
+function pilotSeriesOf(missionId: string): string | undefined {
+  const known = dbApi.seriesIdForMission(missionId);
+  const seriesId = known ?? missionId;
+  if ((dbApi.seriesPilotMission(seriesId) ?? seriesId) !== missionId) return undefined;
+  if (!known && missionRunsTask(missionId)) return undefined;
+  return seriesId;
+}
+
+function missionRunsTask(missionId: string): boolean {
+  if (dbApi.getTaskByMission(missionId)) return true;
+  // At launch the task is only in the source meta: the task row names its mission later.
+  const meta = dbApi.getMissionRunner(missionId)?.source_meta;
+  if (!meta) return false;
+  try {
+    return taskIdOfSource({ channel: '', meta: JSON.parse(meta) as unknown }) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * What the fence of a mission needs beyond its working directory
  * (`host/isolation.ts`, `FenceTarget`): who it is, the subscription account
  * and provider plugin it runs on, the profile whose folder of the plugin's
@@ -2060,6 +2086,7 @@ export function missionFenceTarget(input: {
     // `workspace` exception of the fence.
     agentCwd: configuredAgentCwd(input.agentName),
     project: input.project || undefined,
+    pilotSeriesId: pilotSeriesOf(input.missionId),
     // An account's folder, or the host's sign-in kept by Timon (`host-sign-in.ts`).
     account: credentialAccountOf(input.backend) ?? undefined,
     providerPlugin: backendOwnerPlugin(input.backend) ?? undefined,
