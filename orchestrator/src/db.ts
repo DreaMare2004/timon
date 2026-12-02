@@ -4537,6 +4537,9 @@ const settleCommandRequestStmt = db.prepare(
 const completeCommandRequestStmt = db.prepare(
   `UPDATE command_requests SET status = 'done', resolved_at = COALESCE(resolved_at, ?) WHERE id = ? AND status IN ('pending', 'paste')`,
 );
+const listStaleCommandRequestsStmt = db.prepare(
+  `SELECT * FROM command_requests WHERE status = 'pending' AND created_at < ? ORDER BY created_at`,
+);
 const countPendingCommandRequestsStmt = db.prepare(
   `SELECT project, COUNT(*) AS n FROM command_requests
    WHERE owner_user_id = ? AND status = 'pending' GROUP BY project`,
@@ -8537,6 +8540,10 @@ export const dbApi = {
     ).all(...params) as CommandRequestRow[];
   },
   /** Pending requests of one owner, per project (`null` = no project). */
+  /** Every owner's requests still pending that were raised before `createdBefore`, oldest first. */
+  listStaleCommandRequests(createdBefore: number): CommandRequestRow[] {
+    return listStaleCommandRequestsStmt.all(createdBefore) as CommandRequestRow[];
+  },
   countPendingCommandRequests(ownerUserId: string): Array<{ project: string | null; n: number }> {
     return countPendingCommandRequestsStmt.all(ownerUserId) as Array<{ project: string | null; n: number }>;
   },

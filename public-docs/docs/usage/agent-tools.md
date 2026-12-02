@@ -111,8 +111,9 @@ the app. Choose:
 - **Refuse**: the agent is told not to run or propose it again.
 
 The card keeps its answer, also after a reload, and a project with a command
-waiting for you shows a badge on the Projects page. Pasting needs an account
-allowed to open a terminal.
+waiting for you shows a badge on the Projects page. A card you leave unanswered
+for seven days closes as dismissed, and leaves the badge. Pasting needs an
+account allowed to open a terminal.
 
 ### Rearranging your screen
 
