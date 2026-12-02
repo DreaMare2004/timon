@@ -69,6 +69,8 @@ async function otherProjects(slug: string): Promise<string[]> {
 export type ProjectEditDialogProps = {
   /** `null` = creation; otherwise the slug of the project to edit. */
   slug: string | null;
+  /** The tab to open on (`settings`…); the overview when absent. */
+  tab?: string;
   /** Called after a successful write: the caller reloads its list. */
   onSaved: () => void;
   onClose: () => void;
@@ -77,7 +79,7 @@ export type ProjectEditDialogProps = {
 /** What a save answers when the daemon cannot use the cwd it just accepted. */
 type CwdWarning = { field: string; error: 'missing' | 'denied' | 'not-a-directory'; code: string; path: string };
 
-export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectEditDialogProps): ReactElement {
+export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, onClose }: ProjectEditDialogProps): ReactElement {
   // A creation that succeeds moves the window onto the new project.
   const [editingSlug, setEditingSlug] = useState<string | null>(openedOn);
   useEffect(() => { setEditingSlug(openedOn); }, [openedOn]);
@@ -134,8 +136,12 @@ export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectE
     if (draft.workspace.trim()) body.workspace = draft.workspace.trim();
     if (draft.cwd.trim()) body.cwd = draft.cwd.trim();
     if (draft.speech.trim()) body.speech = draft.speech.trim();
+    const isEdit = !!editingSlug;
+    // An emptied colour is the one field sent empty: it puts the project back on
+    // its auto colour. Only when the record had one, so an unread record clears nothing.
+    const stored = project?.slug === slug ? project.fields.color : '';
+    if (isEdit && !draft.color.trim() && stored) body.color = '';
     try {
-      const isEdit = !!editingSlug;
       const url = isEdit
         ? `/api/ui/projects/${encodeURIComponent(slug)}/meta`
         : '/api/ui/projects';
@@ -151,7 +157,7 @@ export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectE
       toast.success(t(isEdit ? 'projectsPage.updated' : 'projectsPage.created', { slug }));
       // A privileged save is accepted even when the daemon cannot use the path:
       // say so now, not when a card later shows an empty signal row.
-      const saved = await r.json().catch(() => ({})) as { warnings?: CwdWarning[] };
+      const saved = await r.json().catch(() => ({})) as { meta?: { color?: string | null }; warnings?: CwdWarning[] };
       for (const w of saved.warnings ?? []) {
         if (w.field !== 'cwd') continue;
         const key = w.error === 'denied' ? 'cwdWarnDenied'
@@ -169,6 +175,8 @@ export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectE
           for (const key of Object.keys(fields) as (keyof ProjectEditFields)[]) {
             fields[key] = fields[key].trim() || kept?.[key] || '';
           }
+          // A colour put back on auto is the one the daemon drew: show that one.
+          if (body.color === '') fields.color = saved.meta?.color ?? '';
           return { slug, fields: { ...fields, slug } };
         });
       } else {
@@ -181,7 +189,7 @@ export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectE
     } finally {
       setBusy(null);
     }
-  }, [editingSlug, onSaved]);
+  }, [editingSlug, project, onSaved]);
 
   /** `query` is empty on the first attempt; the daemon answers 409 with the agent list when some are left. */
   const removeWith = useCallback(async (query: string): Promise<boolean> => {
@@ -229,6 +237,8 @@ export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectE
 
   const value = useMemo<ProjectEditDialogValue>(() => ({
     slug: editingSlug,
+    // A creation that turns into an edition lands on the overview, whatever the opener asked.
+    initialTab: editingSlug !== null && editingSlug === openedOn ? initialTab : undefined,
     // A record read for the project open before is not this one's.
     project: project && project.slug === editingSlug ? project.fields : null,
     busy,
@@ -237,7 +247,7 @@ export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectE
     fate: editingSlug ? fate : null,
     settleFate,
     close: onClose,
-  }), [editingSlug, project, busy, save, remove, fate, settleFate, onClose]);
+  }), [editingSlug, openedOn, initialTab, project, busy, save, remove, fate, settleFate, onClose]);
 
   return (
     <ProjectEditDialogContext.Provider value={value}>

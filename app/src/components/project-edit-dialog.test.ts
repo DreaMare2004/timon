@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 type Call = { url: string; method: string; body: unknown };
 
 const ACME = { slug: 'acme', name: 'Acme', color: '#112233', icon: '', workspace: 'work', cwd: '/srv/acme', speech: '' };
+/** The colour the daemon draws from the name "Acme": the same formula as `autoColor`. */
+const AUTO_ACME = '#d742b4';
 
 async function mount(slug: string | null, opts: { agentsLeft?: string[] } = {}) {
   const { JSDOM } = await import('jsdom');
@@ -43,7 +45,11 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[] } = {}) 
       return Response.json({ projects: [ACME, { slug: 'beta', name: 'Beta' }] });
     }
     if (url === '/api/ui/projects' && method === 'POST') return Response.json({ ok: true });
-    if (url === '/api/ui/projects/acme/meta' && method === 'PUT') return Response.json({ ok: true });
+    if (url === '/api/ui/projects/acme/meta' && method === 'PUT') {
+      // The daemon answers with what it stored: an emptied colour comes back drawn from the name.
+      const sent = JSON.parse(String(init.body)) as { color?: string };
+      return Response.json({ meta: { color: sent.color === '' ? AUTO_ACME : sent.color ?? ACME.color } });
+    }
     if (url.startsWith('/api/ui/projects/acme') && method === 'DELETE') {
       if (agentsLeft.length && !url.includes('?agents=')) return Response.json({ agents: agentsLeft }, { status: 409 });
       agentsLeft = [];
@@ -198,6 +204,33 @@ test('creation: one step of rows, no deletion; once created the panel stays on t
     assert.deepEqual(post.map((c) => c.body), [{ slug: 'acme-labs', name: 'Acme Labs' }]);
     assert.deepEqual(view.events, ['saved'], 'the panel stays open');
     assert.equal(view.document.querySelector('[data-project-tab="overview"]')?.getAttribute('data-state'), 'active', 'on the new project\'s overview');
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('"Auto" really clears the colour: the save sends it empty and the row reads Automatic', async () => {
+  const { autoColor } = await import('@/lib/project-visual');
+  assert.equal(autoColor('Acme'), AUTO_ACME, 'the stand-in daemon draws the same colour as the app');
+  const view = await mount('acme');
+  try {
+    await view.press(view.document.querySelector('[data-project-tab="settings"]'));
+    assert.match(view.document.querySelector('[data-project-field="color"]')?.textContent ?? '', /#112233/);
+    await view.click(view.named('Change: Color'));
+    await view.click(view.byText('auto'));
+    await view.click(view.byText('Save'));
+    const put = view.calls.filter((c) => c.method === 'PUT');
+    assert.equal(put.length, 1);
+    assert.equal((put[0]?.body as { color?: string }).color, '', 'the emptied colour is sent, not left out');
+    assert.match(view.document.querySelector('[data-project-field="color"]')?.textContent ?? '', /Automatic/);
+
+    // Saving another field afterwards does not send the colour again.
+    await view.click(view.named('Change: Name'));
+    await view.type(view.document.querySelector('[data-project-field-editor="name"] input'), 'Acme');
+    await view.click(view.byText('Save'));
+    const second = view.calls.filter((c) => c.method === 'PUT')[1]?.body as { color?: string };
+    assert.equal(second.color, AUTO_ACME, 'the stored auto colour goes back as it is');
+    assert.match(view.document.querySelector('[data-project-field="color"]')?.textContent ?? '', /Automatic/);
   } finally {
     await view.unmount();
   }

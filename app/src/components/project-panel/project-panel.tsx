@@ -67,18 +67,19 @@ export function ProductProjectPanel(): ReactElement | null {
   const host = useProjectEditDialog();
   const phone = usePhone();
   const slug = host?.slug ?? null;
+  const initialTab = host?.initialTab ?? 'overview';
   const data = useProjectPanelData(slug);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(initialTab);
   const [publishing, setPublishing] = useState(false);
   const [draft, setDraft] = useState<ProjectEditFields>(EMPTY_FIELDS);
   // A creation opens on its name: the slug follows it.
   const [field, setField] = useState<ProjectField | null>('name');
 
-  // A creation that succeeds lands on the new project's overview.
+  // A creation that succeeds lands on the new project's overview (the host drops the opener's tab then).
   useEffect(() => {
-    setTab('overview');
+    setTab(initialTab);
     setPublishing(false);
-  }, [slug]);
+  }, [slug, initialTab]);
 
   if (!host) return null;
   const creating = slug === null;

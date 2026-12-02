@@ -14,7 +14,7 @@ Your projects are the **Projects** view of the **Agents** page: open **Agents** 
 
 ## The project panel
 
-Creating a project, opening one from its card, or choosing **Project settings…** in the project menu above the chat's message box opens the project's panel at the right of the window, over the page you were on. On a phone it rises from the bottom of the screen instead. Close it with its close button, **Escape** or a click outside it.
+Creating a project, opening one from its card, or choosing **Project settings…** in the project menu above the chat's message box opens the project's panel at the right of the window, over the page you were on; **Project settings…** opens it straight on its **Settings** tab. On a phone it rises from the bottom of the screen instead. Close it with its close button, **Escape** or a click outside it.
 
 Its head shows the project's logo, its name, its workspace and when it was last active. Its **…** menu holds **Delete** (see [Deleting a project](#deleting-a-project)). Below come five tabs:
 
@@ -22,7 +22,7 @@ Its head shows the project's logo, its name, its workspace and when it was last 
 - **Agents**: the project's agents and what each one is doing, with a button that opens its conversation.
 - **Git**: the branch, what is left to push, and **Push**, **Publish** (create the remote repository) and **git fetch**; the remote's page opens from its line.
 - **Services**: the code index (start, stop or build it) and the project's Docker containers (start, restart, stop, open their address).
-- **Settings**: the project's name, slug, colour, logo, workspace, working directory and description, one per line. Click a line's pencil to change it: the field opens in its place, and **Save** writes it. The slug is set at creation. Integrations that plugins add come after them.
+- **Settings**: the project's name, slug, colour, logo, workspace, working directory and description, one per line. Click a line's pencil to change it: the field opens in its place, and **Save** writes it. **Auto**, next to the colour, puts the project back on the colour drawn from its name. The slug is set at creation. Integrations that plugins add come after them.
 
 To create a project, use **New project**: the same panel opens with every field as a line, the name open first (the slug follows it until you edit it). Fill in what you need, then click **Create the project**. The panel stays open on the new project's overview.
 

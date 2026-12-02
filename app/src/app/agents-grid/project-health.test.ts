@@ -66,6 +66,12 @@ test('a project asleep for more than 30 days does not ask for its index', () => 
   assert.equal(projectHealth(awake), 'warn');
 });
 
+test('a branch never pushed asks for its push too, a branch with nothing ahead does not', () => {
+  const problems = projectProblems({ ...quiet, git: git({ state: 'no-upstream', branch_published: false, upstream: null, ahead: 2 }) });
+  assert.deepEqual(problems.map((p) => [p.kind, p.count]), [['git-push', 2]]);
+  assert.deepEqual(projectProblems({ ...quiet, git: git({ state: 'no-upstream', branch_published: false, upstream: null, ahead: 0 }) }), []);
+});
+
 test('running containers and an absent stack are not problems', () => {
   assert.deepEqual(projectProblems({ ...quiet, docker: docker(['running']) }), []);
   assert.deepEqual(projectProblems({ ...quiet, docker: { ...docker([]), state: 'none' } }), []);

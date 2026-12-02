@@ -8539,11 +8539,11 @@ export const dbApi = {
       `SELECT * FROM command_requests WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ?`,
     ).all(...params) as CommandRequestRow[];
   },
-  /** Pending requests of one owner, per project (`null` = no project). */
   /** Every owner's requests still pending that were raised before `createdBefore`, oldest first. */
   listStaleCommandRequests(createdBefore: number): CommandRequestRow[] {
     return listStaleCommandRequestsStmt.all(createdBefore) as CommandRequestRow[];
   },
+  /** Pending requests of one owner, per project (`null` = no project). */
   countPendingCommandRequests(ownerUserId: string): Array<{ project: string | null; n: number }> {
     return countPendingCommandRequestsStmt.all(ownerUserId) as Array<{ project: string | null; n: number }>;
   },

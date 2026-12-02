@@ -1,6 +1,6 @@
 /**
  * The project pill above the composer and its menu: "Project settings…" opens
- * the project's window on the conversation's project; greyed with the reason
+ * the project's window on the conversation's project, on its Settings tab; greyed with the reason
  * for an account without `projects:manage`; and no pill at all for a
  * conversation outside any project.
  */
@@ -100,6 +100,9 @@ test('the project pill opens a menu whose "Project settings…" opens the projec
     // The project's side panel, over the chat: the page stays where it was.
     const title = view.document.querySelector('[role="dialog"][data-project-panel] h2')?.textContent ?? '';
     assert.match(title, /acme/i, `the project's window on acme (${title})`);
+    // Straight on its settings, not on the overview the grid opens.
+    assert.equal(view.document.querySelector('[data-project-tab="settings"]')?.getAttribute('data-state'), 'active');
+    assert.ok(view.document.querySelector('[data-project-field="name"]'), 'the settings rows are painted');
   } finally {
     await view.unmount();
   }
