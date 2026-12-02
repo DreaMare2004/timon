@@ -93,7 +93,7 @@ import {
   switchMissionBackend,
   loadConfig,
 } from './agent.js';
-import { enqueueMissionReturn } from './mission-return.js';
+import { discardLegacyWorkflowReturns, enqueueMissionReturn } from './mission-return.js';
 import { cooldownReason, redirectIfStillDry } from './backend-fallback.js';
 import { agentDir } from './paths.js';
 import { canonicalAgentName } from './agent-config.js';
@@ -1940,6 +1940,7 @@ export function startWake(): () => void {
   // Every agent with deliverable messages is woken (no longer only *.main),
   // each in its own mission → wakes in parallel (the global cap throttles them).
   try {
+    discardLegacyWorkflowReturns();
     const expired = dbApi.expireStalePending(MESSAGE_STALE_MS);
     if (expired) console.log(`[wake] boot: ${expired} message(s) expired stale message(s)`);
   } catch (err) {

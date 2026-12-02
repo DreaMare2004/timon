@@ -23,7 +23,7 @@ import {
 } from './paths.js';
 import { appendDatedLog } from './log-file.js';
 import { createNotification } from './notifications.js';
-import { db, dbApi, type RenamedAgentTrigger, type Source, type MemoryRuleRow } from './db.js';
+import { db, dbApi, type MissionRow, type RenamedAgentTrigger, type Source, type MemoryRuleRow, type WorkflowRunRow } from './db.js';
 import { originFromSpawnSource, type UserEventOrigin } from './user-origin.js';
 import type { PromptPresentation } from './prompt-presentation.js';
 import { recordRequestDelivery } from './agent-request-replies.js';
@@ -2838,7 +2838,11 @@ async function spawnTurn(args: {
     // exits 0 on SIGTERM, and a one-shot exit 0 reads as a clean turn end — the
     // killed mission stayed `running`, the wake loop asked it whether its task
     // was finished, and that resume found no rollout (TIM-0111).
-    if (backend.finishMissionOnExit || failed || agent.terminationIntent) {
+    // Workflow nodes need no further turns once their attempt has settled.
+    // Keep a pilot available until the run and its queued reports are done.
+    const workflowDone = !backend.persistentProcess && !failed && !agent.terminationIntent && missionRow?.workflow_run_id
+      && workflowMissionDone(missionRow, dbApi.getWorkflowRun(missionRow.workflow_run_id));
+    if (backend.finishMissionOnExit || failed || agent.terminationIntent || workflowDone) {
       // Mission ALREADY terminal: someone else finalized it before us
       // (kill API, a leaked registry entry's reap, boot's zombie sweep).
       // `finishMission` isn't idempotent — it rewrites `status`/`ended_at`
@@ -4820,6 +4824,24 @@ export function isAutonomousMission(m: { source_channel: string | null; task_id:
   return !!m.source_channel && AUTONOMOUS_CHANNELS.has(m.source_channel);
 }
 
+/**
+ * The run's own lifecycle decides when to close its missions. Workflow pilots
+ * can also be used from the canvas chat, so they keep the regular chat rules
+ * while the run is open or its final report is still awaiting delivery.
+ */
+function workflowMissionDone(m: MissionRow, run: WorkflowRunRow | undefined): boolean {
+  const runEnded = !run || ['completed', 'failed', 'cancelled'].includes(run.status);
+  if (m.workflow_node_id === null) {
+    return runEnded && !db.prepare(
+      `SELECT 1 FROM agent_messages WHERE status = 'pending' AND to_mission = ? AND id LIKE 'workflow-report:%' LIMIT 1`,
+    ).get(m.id);
+  }
+  if (runEnded) return true;
+  const attempts = db.prepare('SELECT status FROM workflow_run_nodes WHERE mission_id = ? AND run_id = ?')
+    .all(m.id, m.workflow_run_id) as { status: string }[];
+  return attempts.length > 0 && attempts.every(({ status }) => !['pending', 'running', 'waiting'].includes(status));
+}
+
 /** Missions with ≥1 pending HUMAN permission card. The reaper does NOT
  *  kill a "hung" turn whose only block is this wait: the user may be
  *  slow to click. Autonomous missions, on the other hand, are
@@ -5001,6 +5023,21 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
       );
       running.delete(m.id);
       live = undefined;
+    }
+    if (m.workflow_run_id && !turnRetryAwaited(m.id)) {
+      const run = dbApi.getWorkflowRun(m.workflow_run_id);
+      const abandonedNode = m.workflow_node_id !== null && (!run || ['failed', 'cancelled'].includes(run.status));
+      // Let a successful one-shot turn exit on its own and let a pilot
+      // finish its current turn. A failed run can still have active branches.
+      const liveDone = live && (live.turnActive ? abandonedNode : live.backend.persistentProcess);
+      const canClose = live
+        ? liveDone && !live.switching && !live.terminationIntent
+        : now - (dbApi.lastEventAt(m.id) ?? m.started_at) >= REAP_ORPHAN_GRACE_MS();
+      if (canClose && workflowMissionDone(m, run)) {
+        killAgent(m.id, { source: 'workflow: work ended' });
+        idled++;
+        continue;
+      }
     }
     if (!live) {
         // No in-memory process. Legitimate for a one-shot backend between turns;
