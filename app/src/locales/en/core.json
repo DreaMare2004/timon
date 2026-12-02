@@ -1539,6 +1539,7 @@
     "interruptionExhausted": "mission killed: backend account has no credit left (402)",
     "interruptionBackendUnavailable": "mission killed: backend structurally unavailable (circuit breaker)",
     "interruptionOverloaded": "mission stopped: the model was at capacity on the provider side (moved to its fallback, or replayed later)",
+    "interruptionRequestRefused": "mission stopped: the provider rejected the request (check the selected model and the provider error before restarting)",
     "interruptionPermissionDenied": "mission killed: permission denied on a tool use",
     "interruptionKilled": "mission killed: process stopped",
     "interruptionStopped": "turn stopped by hand from the chat (the conversation stays resumable)",
