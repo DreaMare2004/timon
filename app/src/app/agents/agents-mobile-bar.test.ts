@@ -17,7 +17,7 @@ const entry = (key: string, label: string, extra: Partial<AgentsViewEntry> = {})
   key, pluginId: 'product', label, icon: null, Icon: null, isDefault: false, Component: (() => null) as ComponentType, ...extra,
 });
 
-const VIEWS = [entry('canvas', 'Canvas', { isDefault: true }), entry('projects', 'Projects'), entry('workspaces', 'Workspaces'), entry('orbit', 'Orbit', { pluginId: 'orbit' })];
+const VIEWS = [entry('canvas', 'Canvas', { isDefault: true }), entry('projects', 'Projects'), entry('company', 'Company'), entry('orbit', 'Orbit', { pluginId: 'orbit' })];
 const STYLES = [entry('constellation', 'Constellation', { isDefault: true }), entry('circle', 'Circle'), entry('line', 'Line'), entry('orgchart', 'Org chart')];
 
 const choice = (key: string, name: string, extra: Partial<AgentsWorkspaceChoice> = {}): AgentsWorkspaceChoice => ({
@@ -110,7 +110,7 @@ async function mount(ctx: TestContext) {
     const [menu, holdMenu] = React.useState<HTMLElement | null>(null);
     const [plus, holdActions] = React.useState<HTMLElement | null>(null);
     const [search, holdSearch] = React.useState<HTMLElement | null>(null);
-    const bar = React.useMemo(() => ({ center, menu, workspaces: false, leaveWorkspaces: () => {} }), [center, menu]);
+    const bar = React.useMemo(() => ({ center, menu }), [center, menu]);
     return h(AgentsMobileBarContext.Provider, { value: bar },
       h(AgentsActionMenuHost, {
         run: (action: string) => { seen.push(action); }, canOpenOrganization: false, triggerHost: plus,
@@ -201,7 +201,7 @@ test('the view button opens upward on every view first, the one on screen focuse
   assert.equal(menu.hidden, false);
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
   const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
-  assert.deepEqual(items().slice(0, 4).map((item) => item.dataset.agentsView), ['canvas', 'projects', 'workspaces', 'orbit'], 'the views first, a plugin\'s too');
+  assert.deepEqual(items().slice(0, 4).map((item) => item.dataset.agentsView), ['canvas', 'projects', 'company', 'orbit'], 'the views first, a plugin\'s too');
   assert.equal(items()[0]!.getAttribute('aria-current'), 'page');
   assert.equal(doc.activeElement, items()[0], 'the view on screen takes the focus');
   await key(doc.activeElement, 'ArrowDown');
@@ -230,7 +230,7 @@ test('under the views, the menu holds the help, the arrangements and the fit; a 
   assert.equal(more.getAttribute('aria-expanded'), 'true');
 
   const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
-  assert.deepEqual(items().map((item) => item.textContent), ['Canvas', 'Projects', 'Workspaces', 'Orbit', 'Help', 'Free constellation', 'Circle', 'Line', 'Org chart', 'Auto-fit view']);
+  assert.deepEqual(items().map((item) => item.textContent), ['Canvas', 'Projects', 'Company', 'Orbit', 'Help', 'Free constellation', 'Circle', 'Line', 'Org chart', 'Auto-fit view']);
   assert.equal(doc.activeElement, items()[0], 'the view on screen takes the focus');
   // The arrows run across the menu's own entries and the canvas's, portalled into it.
   for (let i = 0; i < 5; i += 1) await key(doc.activeElement, 'ArrowDown');

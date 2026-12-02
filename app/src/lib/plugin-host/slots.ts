@@ -838,8 +838,7 @@ export const AGENT_FOLDERS_SLOT = 'agent.folders';
 
 /**
  * Slot of the views of the Agents page (`/agents?view=<key>`), keyed by the
- * view's key: the canvas, the project grid, Workspaces, and any view a plugin
- * registers. The page paints the one its address names and lists them all in
+ * view's key: the canvas, the Projects view, and any view a plugin registers. The page paints the one its address names and lists them all in
  * its view selector, from what each says about itself (`RegisterOptions.view`).
  * A layout slot, declared with the chrome (`UI_LAYOUT_CHILD_SLOTS`); exact
  * admission, a widget cannot land here.

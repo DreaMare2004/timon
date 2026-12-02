@@ -70,18 +70,18 @@ test('one link per view, a picto and a name each, the view on screen marked', as
 
 test('a click picks the view; a modified click and the view on screen are left alone', async (t) => {
   const { host, render, click, picked } = await mount(t);
-  await render([view('canvas', { isDefault: true }), view('projects'), view('workspaces')], 'canvas');
+  await render([view('canvas', { isDefault: true }), view('projects'), view('company')], 'canvas');
   const link = (key: string) => host.querySelector(`a[data-agents-view="${key}"]`)!;
   await click(link('projects'));
   assert.deepEqual(picked, ['projects']);
   await click(link('canvas'));
   assert.deepEqual(picked, ['projects'], 'already on screen');
   // The browser's own gesture (new tab) is not taken over.
-  await click(link('workspaces'), { ctrlKey: true });
-  await click(link('workspaces'), { metaKey: true });
+  await click(link('company'), { ctrlKey: true });
+  await click(link('company'), { metaKey: true });
   assert.deepEqual(picked, ['projects']);
-  await click(link('workspaces'));
-  assert.deepEqual(picked, ['projects', 'workspaces']);
+  await click(link('company'));
+  assert.deepEqual(picked, ['projects', 'company']);
 });
 
 test('the notice cards stack above the selector while it sits in their corner', async (t) => {

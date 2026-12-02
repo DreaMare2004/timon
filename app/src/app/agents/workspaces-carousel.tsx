@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Workspaces view on a phone, in the canvas's drawer fully open: one
+ * The canvas's workspaces on a phone, in its drawer fully open: one
  * workspace card a page, its neighbours turned back in perspective on each
  * side. A sideways swipe turns to the next card and glides to rest on one,
  * as far as the finger's speed carries it; the arrows, Home and End do the
@@ -9,7 +9,7 @@
  * middle. A press that runs up or down is left to the drawer, or to the
  * card's own scroll when its content overflows.
  *
- * The cards are the view's (`workspace-card.tsx`), with their link (which
+ * The cards are `workspace-card.tsx`, with their link (which
  * chooses the workspace and closes the drawer), their menu and the creation
  * of a workspace last. The motion lives outside React: a frame writes
  * transforms and opacities only.

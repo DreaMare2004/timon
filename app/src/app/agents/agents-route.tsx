@@ -6,18 +6,17 @@
  * The page keeps its chassis whatever it shows: the TopBar (which carries the
  * vertical nav), the Notifications and Tasks rails, the view selector at the
  * bottom left, and the "+" and "?" buttons at the bottom right. Only the middle changes, and the middle is an occupant of
- * the `agents.view` slot: the canvas (the view the page opens on), the project
- * grid, Workspaces, and any view a plugin registers. The address names the
+ * the `agents.view` slot: the canvas (the view the page opens on), the
+ * Projects view, and any view a plugin registers. The address names the
  * view (`?view=<key>`), the bare route being the default one.
  *
  * `/projects` and `/agents-grid` used to be routes of their own; they redirect
- * here. `?view=grid`, the first name of the Projects view, is rewritten to
- * the name it has today.
+ * here. `?view=grid`, the first name of the Projects view, and
+ * `?view=workspaces`, the view its sections replaced, are rewritten to it.
  *
  * On a phone the selector, the "?", the search and the "+" gather in one bar
  * at the foot of the screen (`agents-mobile-bar.tsx`), where the view puts its
- * own controls through `useAgentsMobileBar()`. There the Workspaces view is
- * the canvas with its workspace drawer open to the whole page.
+ * own controls through `useAgentsMobileBar()`.
  *
  * The search (`agents-search.tsx`) shows its agent on the canvas: from another
  * view, it opens the canvas first (`agents-reveal.ts`).
@@ -50,9 +49,6 @@ import { AgentsHelp } from './agents-help';
 import { AgentsSearch } from './agents-search';
 import { AgentsRevealContext, createAgentsReveal } from './agents-reveal';
 import type { AgentsActionDialog } from './agents-action-dialogs';
-
-const CANVAS_VIEW = 'canvas';
-const WORKSPACES_VIEW = 'workspaces';
 
 const AgentsActionDialogs = dynamic(() => import('./agents-action-dialogs').then((m) => m.AgentsActionDialogs), { ssr: false });
 const MobileAgentList = dynamic(() => import('@/components/mobile-agent-list').then((m) => m.MobileAgentList), { ssr: false });
@@ -99,17 +95,9 @@ export function AgentsRoute() {
   }, [views]);
 
   const activeKey = active?.key ?? '';
-  // On a phone the Workspaces view is the canvas's workspace drawer, open to the whole page: the canvas stays under it.
-  const canvas = views.find((view) => view.key === CANVAS_VIEW) ?? null;
-  const workspacesInDrawer = narrow && activeKey === WORKSPACES_VIEW && canvas !== null;
-  const shown = workspacesInDrawer ? canvas : active;
-  const leaveWorkspaces = useCallback(() => {
-    // `replace`: the drawer going down is not a step of the history, the choice of the view was.
-    window.history.replaceState(null, '', agentsViewHref(views, CANVAS_VIEW));
-  }, [views]);
   const bar = useMemo<AgentsMobileBar | null>(
-    () => (narrow ? { center: barCenter, menu: barMenu, workspaces: workspacesInDrawer, leaveWorkspaces } : null),
-    [narrow, barCenter, barMenu, workspacesInDrawer, leaveWorkspaces],
+    () => (narrow ? { center: barCenter, menu: barMenu } : null),
+    [narrow, barCenter, barMenu],
   );
   const canOpenOrganization = views.some(({ key }) => key === 'canvas');
   const run = (action: AgentsAction) => {
@@ -132,7 +120,7 @@ export function AgentsRoute() {
     select,
   }), [activeKey, views, select]);
 
-  const View = shown?.Component ?? null;
+  const View = active?.Component ?? null;
   // The TopBar stays out of the workspace; the view and the rails are the
   // route's island, their `fixed` surfaces confined to it.
   return <div className="relative z-[1] h-[100dvh] overflow-hidden">
@@ -143,8 +131,8 @@ export function AgentsRoute() {
           <AgentsActionMenuHost run={run} canOpenOrganization={canOpenOrganization} triggerHost={narrow ? barActions : undefined}>
             <AgentsOrganizationContext.Provider value={{ open: orgOpen, setOpen: setOrgOpen }}>
               <AgentsRevealContext.Provider value={reveal}>
-                {View && shown
-                  ? <PluginBoundary key={shown.key} pluginId={shown.pluginId}><View /></PluginBoundary>
+                {View && active
+                  ? <PluginBoundary key={active.key} pluginId={active.pluginId}><View /></PluginBoundary>
                   : !waiting && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center">
                     <Waypoints className="size-8 text-muted-foreground" />
                     <h1 className="text-lg font-semibold">{t('nav.agents')}</h1>

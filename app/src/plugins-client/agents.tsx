@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { AlignHorizontalDistributeCenter, ChartNetwork, CircleDotDashed, Layers, Network, Plug, Waypoints } from 'lucide-react';
+import { AlignHorizontalDistributeCenter, ChartNetwork, CircleDotDashed, Network, Plug, Waypoints } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { AGENTS_LEFT_ZONE, AGENTS_RIGHT_ZONE } from '@/app/agents/agents-widget-rails';
 import { registerWidget } from './widget';
@@ -37,7 +37,6 @@ const forgetDocumentDraft = (params: IslandParams, tabId: TabId) => {
 };
 // The canvas (d3, the node menus, the agent editor) is the heaviest view of the app: `/agents` only.
 const AgentsClient = dynamic(() => import('@/app/agents/agents-client').then((m) => m.AgentsClient), { ssr: false });
-const WorkspacesView = dynamic(() => import('@/app/agents/workspaces-view').then((m) => m.WorkspacesView), { ssr: false });
 
 const ProductAgentNodeCard = dynamic(() => import('./agents-node-card').then((m) => m.ProductAgentNodeCard), { ssr: false });
 const ConstellationCanvasStyle = dynamic(() => import('@/app/agents/canvas-constellation-style').then((m) => m.ConstellationCanvasStyle), { ssr: false });
@@ -107,7 +106,6 @@ export const coreAgentsClient: BundledClientPlugin = {
       ctx.register({ slot: AGENTS_CANVAS_STYLE_SLOT, key: 'circle', view: { label: 'agentsArrangement.circle', Icon: CircleDotDashed, order: 20 } }, CircleCanvasStyle);
       ctx.register({ slot: AGENTS_CANVAS_STYLE_SLOT, key: 'line', view: { label: 'agentsArrangement.line', Icon: AlignHorizontalDistributeCenter, order: 21 } }, LineCanvasStyle);
       ctx.register({ slot: AGENTS_CANVAS_STYLE_SLOT, key: 'orgchart', view: { label: 'agentsArrangement.orgChart', Icon: Network, order: 22 } }, OrgChartCanvasStyle);
-      ctx.register({ slot: AGENTS_VIEW_SLOT, key: 'workspaces', view: { label: 'agentsViews.workspaces', Icon: Layers, order: 30 } }, WorkspacesView);
     }
     // Deleted agents, under the trash settings (TODO #476). Same curtain as the
     // Agents page: a viewer who may not open it has no trash to see either.

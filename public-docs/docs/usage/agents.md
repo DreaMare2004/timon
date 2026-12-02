@@ -10,14 +10,13 @@ sidebar_position: 2
 | View | What it shows |
 |---|---|
 | **Canvas** | The map of your workspaces, projects and agents. The page opens on it. |
-| **Projects** | One card per project, with its agents (see [Projects](projects.md)). |
-| **Workspaces** | One card per workspace, showing its colour, projects, agent count and agent previews. |
+| **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
 
 The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
 
-**Projects** no longer has its own entry in the side menu: open **Agents** and select **Projects**. The former address `/projects` still works and opens that view.
+**Projects** no longer has its own entry in the side menu: open **Agents** and select **Projects**. The former address `/projects` still works and opens that view. The **Workspaces** view is gone too: its cards became the section headers of **Projects**, and an address that names it (`/agents?view=workspaces`) opens **Projects**.
 
-An account whose role may see the former **Projects** page but not the **Agents** page still has a **Projects** entry in the side menu: it opens the **Agents** page on the **Projects** view alone, without the canvas, the **Workspaces** view or the **+** menu.
+An account whose role may see the former **Projects** page but not the **Agents** page still has a **Projects** entry in the side menu: it opens the **Agents** page on the **Projects** view alone, without the canvas or the **+** menu.
 
 What you had arranged on the former **Projects** page follows you once: if you had not placed the cards of the **Agents** page yet, it takes the cards of **Projects** the first time you open it, and the arrangements you had saved under a name on **Projects** join those of the **Agents** page in the appearance menu (one with the same name already there is kept instead).
 
@@ -30,7 +29,7 @@ A notice card at the bottom left stacks above the view selector.
 On a narrow screen (under 768 px), the page keeps its controls in one bar at the bottom of the screen, within reach of your thumb:
 
 - on the left, the picto of the view on screen. Tap it to open one menu: every view first, including those plugins add, to choose another; then **Help**; then, on the **Canvas**, the arrangements (**Free constellation**, **Circle**, **Line**, **Org chart**, the one on screen checked; **Free constellation** goes back to the reporting graph) and the canvas controls described in [Choose a workspace](#choose-a-workspace);
-- in the middle, on the **Canvas**, the workspace in force, with its colour, its name shortened to the room left. Tap it, or swipe up from it, to open the wheel of cards in a drawer from the bottom of the screen: it works as on a computer, and choosing a card filters the canvas and closes the drawer. Swipe the drawer up, or tap its handle, to open it over the whole page: the **Workspaces** view then shows one workspace card at a time, its neighbours turned back on each side; swipe sideways to go from one to the next, and use a card's arrow, its **⋯** menu or the last card to open, manage or create a workspace. Swipe down to come back one step; tap outside the drawer, select its close button or press **Escape** (one step at a time) to close it without choosing. Choosing the **Workspaces** view opens this drawer over the canvas;
+- in the middle, on the **Canvas**, the workspace in force, with its colour, its name shortened to the room left. Tap it, or swipe up from it, to open the wheel of cards in a drawer from the bottom of the screen: it works as on a computer, and choosing a card filters the canvas and closes the drawer. Swipe the drawer up, or tap its handle, to open it over the whole page: it then shows one workspace card at a time, its neighbours turned back on each side; swipe sideways to go from one to the next, and use a card's arrow, its **⋯** menu or the last card to open, manage or create a workspace. Swipe down to come back one step; tap outside the drawer, select its close button or press **Escape** (one step at a time) to close it without choosing;
 - on the right, **+**, the page's actions menu, with the magnifier floating just above it: it opens [Find an agent](#find-an-agent) in a drawer across the screen.
 
 The node counter at the top of the canvas is not shown on a phone.
@@ -45,7 +44,7 @@ From this menu you can create a task, an agent, a project or a workspace, open t
 
 ## Find an agent
 
-Select the magnifier above **+** (on a phone, floating above the bottom bar's **+**), or press **/** or **Ctrl+K** (**Cmd+K** on a Mac) on the page, and type part of an agent's name, its identifier, its project or its workspace; accents and capitals do not count. The field sits at the bottom of the search and the list rises above it, following each key: the best match sits right above the field, the up arrow moves to the next one. Each row shows the agent's avatar, its name, its identifier when it differs, its project and workspace, and whether it is at work or resting. Use the arrow keys and **Enter**, or select a row: the canvas centres on the agent, rings it for a moment and opens its card. If a folded node hides the agent, it unfolds; the workspace you chose stays chosen. From the **Projects** or **Workspaces** view, the canvas opens on the agent. **Escape** closes the search.
+Select the magnifier above **+** (on a phone, floating above the bottom bar's **+**), or press **/** or **Ctrl+K** (**Cmd+K** on a Mac) on the page, and type part of an agent's name, its identifier, its project or its workspace; accents and capitals do not count. The field sits at the bottom of the search and the list rises above it, following each key: the best match sits right above the field, the up arrow moves to the next one. Each row shows the agent's avatar, its name, its identifier when it differs, its project and workspace, and whether it is at work or resting. Use the arrow keys and **Enter**, or select a row: the canvas centres on the agent, rings it for a moment and opens its card. If a folded node hides the agent, it unfolds; the workspace you chose stays chosen. From the **Projects** view, the canvas opens on the agent. **Escape** closes the search.
 
 ## Page help
 
@@ -53,9 +52,9 @@ Select **?**, above the magnifier over **+** (on a phone, **Help** in the menu o
 
 ## Browse workspaces
 
-In **Workspaces**, select a card to open the Canvas focused on that workspace. The **No workspace** card shows projects and agents outside a workspace and opens the Canvas focused on them.
+The **Projects** view shows one section per workspace (see [Projects grouped by workspace](projects.md#projects-grouped-by-workspace)). The canvas button of a section's header opens the Canvas focused on that workspace; the button of the **To sort** section opens it on the projects and agents outside a workspace.
 
-If you can manage projects, use **Create a workspace** to add one. The **…** menu on a workspace card lets you rename it, change its colour, or delete it after confirmation. Deleting a workspace keeps its projects and agents available.
+If you can manage projects, use **Create workspace** in the page's **+** menu to add one. The **…** menu of a section's header lets you edit the workspace (its name, colour and lead) or delete it after confirmation. Deleting a workspace keeps its projects and agents available: its projects move to **To sort**.
 
 ## An agent's right-click menu
 
@@ -89,7 +88,7 @@ The round arrow above the wheel, in the accent colour, lowers the cards until on
 
 Three buttons at the top right of the canvas (on a phone, entries of the bottom bar's view menu) move the camera and the folds without changing the workspace in force: **Fold every project's sub-agents** folds every agent that has sub-agents, or **Unfold** opens them all once they are all folded; **Show all workspaces** fits every workspace on screen; **Recentre on the current workspace** frames the workspace in force again, and is unavailable while **All workspaces** is chosen.
 
-Timon remembers the workspace you chose in this browser. A card of the **Workspaces** view opens the canvas on its workspace with an address that names it (`/agents?view=canvas&workspace=…`); from there the address follows the wheel.
+Timon remembers the workspace you chose in this browser. The canvas button of a workspace's section in **Projects** opens the canvas on its workspace with an address that names it (`/agents?view=canvas&workspace=…`); from there the address follows the wheel.
 
 A plugin can replace the wheel with a selector of its own (see [Slots](../plugins/slots.md#special-surfaces)).
 
