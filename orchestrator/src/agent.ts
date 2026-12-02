@@ -68,7 +68,7 @@ import {
   type PermissionModel,
   type SpanState,
 } from './backends/index.js';
-import { ROLE_REGISTRY, getRole, withCurrentCloseFlags, type AgentRoleId } from './agent-roles.js';
+import { ROLE_REGISTRY, getRoleForAgent, withCurrentCloseFlags, type AgentRoleId } from './agent-roles.js';
 import type { InterruptionReason } from './interruption.js';
 import { assertUsableCwd, CwdUnusableError } from './cwd-check.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, readAgentAvatar, readAgentLook, type AgentAvatarMode, type AgentLook } from './agent-look.js';
@@ -1545,7 +1545,7 @@ export function buildPromptSegments(
   // Placed after the TIMON preamble and before system-prompt.md so the
   // model sees its trade first, then its specific personality. Memory comes
   // after both (see the segment order below).
-  const role = getRole(cfg.role);
+  const role = getRoleForAgent(cfg.role);
   const customDirectives = (cfg.directives ?? '').trim();
   // `SOUL.md` is the identity the USER wrote (onboarding, then the docs tab of
   // the agent form). It comes before the role so a personality the user chose
