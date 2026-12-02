@@ -35,6 +35,7 @@ import { concludeMerged, type Notify } from '../../integration-poller.js';
 import { applyTodoClosure } from '../../todo-closure.js';
 import { checkScheduledAtPlausibility, validateScheduledAt } from '../../task-guards.js';
 import { delegatingAgent, delegationRefusal } from '../../delegation-guard.js';
+import { chainCapHold } from '../../verification-loop.js';
 import { agentRequeueDelayMs, agentRequeueRefusal, isCorrection } from '../../crash-loop.js';
 import { loadConfig } from '../../agent-config.js';
 import { readSkillsAllowedTools } from '../../skills.js';
@@ -1645,6 +1646,20 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       if (refusal) {
         auditRequest(req, 'task.requeue_refused', task.id);
         res.status(409).json(apiError('crash_loop', refusal, { detail: refusal }));
+        return;
+      }
+    }
+    // The review cap is lifted on the chain's root, never by requeuing one of
+    // its rounds: a pilot reading `changes_requested` took a DONE last round
+    // back to PENDING and got a fourth round. The dispatcher would block the
+    // round again; refusing here says why at once, and spares a pilot a wake
+    // per retry.
+    if (normalizeTaskStatusInput(body.status) === 'PENDING' && task.status !== 'PENDING') {
+      const hold = chainCapHold(task);
+      if (hold) {
+        auditRequest(req, 'task.requeue_refused', task.id);
+        res.status(409).json(apiError('verification_cap_held',
+          `task refused: chain root ${hold.rootId} reached the review cap; a person lifts it by moving that root off BLOCKED, then requeues this task`));
         return;
       }
     }

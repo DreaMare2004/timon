@@ -69,6 +69,7 @@ import {
   backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
 import { isRequestErrorEvent } from './backend-breaker.js';
+import { chainCapHold } from './verification-loop.js';
 import { resultFailureText } from './turn-retry.js';
 import { seriesLlmChoice } from './series-service.js';
 
@@ -1593,6 +1594,15 @@ async function dispatch(): Promise<void> {
     // already leaves it out (`listPendingReady`); this is the guard that holds
     // if another source of candidates ever feeds the loop.
     if (isMirrorTask(task)) continue;
+    // Before the deps gate: a review whose code round this blocks would
+    // otherwise wait on that code forever instead of being blocked with it.
+    const capHold = chainCapHold(task);
+    if (capHold) {
+      console.warn(`[dispatcher] task ${task.id} → BLOCKED: chain root ${capHold.rootId} reached the review cap`);
+      dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: capHold.reason, blockedReasonCode: capHold.code });
+      lastWaitLogged.delete(task.id);
+      continue;
+    }
     // MERGE LOCK: only one merger at a time per repo. Merges all
     // converge onto the same `main`; two in parallel means two agents
     // stepping on each other while integrating, and one ends up
