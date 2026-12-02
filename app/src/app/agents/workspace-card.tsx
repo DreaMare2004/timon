@@ -138,7 +138,7 @@ export function WorkspaceCard({ workspace, members, projectsBySlug, onEdit, onDe
             <DropdownMenuItem onSelect={() => onEdit({ mode: 'color-workspace', pole: workspace })}>
               <Palette aria-hidden />{t('agentsViews.changeColor')}
             </DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive" onSelect={() => onDelete(workspace)}>
+            <DropdownMenuItem variant="destructive" onSelect={() => onDelete(workspace)}>
               <Trash2 aria-hidden />{t('confirmDialog.delete')}
             </DropdownMenuItem>
           </DropdownMenuContent>
