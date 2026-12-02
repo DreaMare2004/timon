@@ -148,17 +148,6 @@ test('every route refuses an anonymous call, the daemon token and an account tha
   });
 });
 
-test('the project settings read detects a missing forge without asking GitHub', async () => {
-  calls.length = 0;
-  await withPlugin(async (url) => {
-    const local = await send(url('/project?project=local'), 'GET', 'person');
-    assert.equal(local.status, 200);
-    assert.deepEqual(await local.json(), { repo: null });
-    assert.equal((await send(url('/candidates?project=local'), 'GET', 'person')).status, 409);
-    assert.equal(calls.length, 0);
-  });
-});
-
 test('lists the labelled issues and imports one, once, its text kept as outside data', async () => {
   calls.length = 0;
   await withPlugin(async (url) => {

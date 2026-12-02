@@ -275,14 +275,13 @@ export function apply(ctx) {
     return { created, todo: { id: item.id, status: item.status } }
   }))
 
-  // The project's label and hidden issues count, read without contacting GitHub.
+  // The project's label, and how many issues it hides.
   router.get('/project', answer(async (request) => {
     const project = slugOf(request.query.project)
-    const repository = await ctx.forge.repository(project)
-    if (!repository) return { repo: null }
+    const { repo } = await repositoryOf(project)
     const own = await ctx.storage.kv.get(`label:${project}`)
     return {
-      project, repo: repository.repo, label: await labelOf(project), custom: typeof own === 'string', hidden: (await dismissedOf(project)).length,
+      project, repo, label: await labelOf(project), custom: typeof own === 'string', hidden: (await dismissedOf(project)).length,
       enabled: await enabledOf(project),
     }
   }))
