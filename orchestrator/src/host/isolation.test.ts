@@ -351,7 +351,8 @@ test('fence: the mission writes its worktree, its repository, its TMPDIR and its
   assert.equal(access(policy, `${TH}/tmp/missions/${MISSION}/x`), 'rw');
   assert.equal(access(policy, `${TH}/provider-runs/provider-codex/${MISSION}/config.toml`), 'rw');
   assert.equal(access(policy, `${TH}/provider-runs/provider-codex/other/config.toml`), 'none');
-  assert.equal(access(policy, `${TH}/provider-cache/provider-codex/cache`), 'rw');
+  assert.equal(access(policy, `${TH}/provider-cache/.shared/provider-codex`), 'rw');
+  assert.equal(access(policy, `${TH}/provider-cache/.shared`), 'none');
   assert.equal(access(policy, `${TH}/codex-runs/${MISSION}`), 'rw');
   assert.equal(access(policy, '/tmp/x'), 'rw');
   assert.equal(access(policy, '/dev/null'), 'rw');
@@ -399,9 +400,11 @@ test('fence: the mission\'s own account is writable, every other account is refu
 
 test('fence: a mission reaches its own profile\'s folder of the provider cache, never another profile\'s', { skip: POSIX_FIXTURES }, () => {
   const cache = `${TH}/provider-cache/provider-claude`;
+  const shared = `${TH}/provider-cache/.shared/provider-claude`;
   const kimi = resolveFence(cfg(), fullTarget({ backend: 'kimi', account: undefined, providerPlugin: 'provider-claude', providerProfile: 'kimi' }));
   assert.equal(access(kimi, `${cache}/profiles/kimi/projects/-code-app/s1.jsonl`), 'rw', 'its own profile folder');
-  assert.equal(access(kimi, `${cache}/cache/models.json`), 'rw', 'the plugin\'s shared cache');
+  assert.equal(access(kimi, shared), 'rw', 'the plugin\'s shared cache');
+  assert.equal(access(kimi, cache), 'none', 'the parent of every profile stays private');
   // Another profile of the same plugin: neither its folder nor one not made yet, where a planted hook would wait for it.
   for (const path of [`${cache}/profiles/user-claude/settings.json`, `${cache}/profiles/not-made-yet/settings.json`]) {
     assert.equal(access(kimi, path), 'none', path);
@@ -416,7 +419,7 @@ test('fence: a mission reaches its own profile\'s folder of the provider cache, 
   // No profile, no profile folder; a profile id that is not a plain folder name, none either.
   const none = resolveFence(cfg(), fullTarget({ providerPlugin: 'provider-claude' }));
   assert.equal(access(none, `${cache}/profiles/kimi/x`), 'none');
-  assert.equal(access(none, `${cache}/cache/x`), 'rw');
+  assert.equal(access(none, `${shared}/x`), 'rw');
   const odd = resolveFence(cfg(), fullTarget({ account: undefined, providerPlugin: 'provider-claude', providerProfile: '../kimi' }));
   assert.equal(access(odd, `${cache}/profiles/kimi/x`), 'none');
   assert.ok(odd.ignored.some((i) => i.path === '../kimi'));

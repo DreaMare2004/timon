@@ -88,7 +88,8 @@ import { nodeRuntime } from './host/node-runtime.js';
 import { daemonRuntimePaths } from './mission-fence-target.js';
 import { FENCE_EXIT, fenceLaunchDecision, launcherCpuIncompatible, type FenceStatus } from './host/fence.js';
 import {
-  agentPackageCacheDir, fenceConfigWritesCredentialStore, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir, resolveFence, SERIES_WORKTREES_ENTRY,
+  agentPackageCacheDir, fenceConfigWritesCredentialStore, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir,
+  providerSharedCacheDir, resolveFence, SERIES_WORKTREES_ENTRY,
   type FenceMode, type FencePolicy, type FenceTarget, type IsolationTarget,
 } from './host/isolation.js';
 import type { FenceMechanism, HostFence, HostFenceWitness } from './host/types.js';
@@ -604,6 +605,9 @@ function prepareFencedFolders(target: FenceTarget): { tmpDir: string | null; pac
     if (make(root) && lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) {
       make(join(root, target.pilotSeriesId));
     }
+  }
+  if (target.providerPlugin && isFenceSegment(target.providerPlugin)) {
+    make(providerSharedCacheDir(target.timonHome, target.providerPlugin));
   }
   // Only for an agent folder that exists: a name alone never creates an agent.
   let packageCacheDir: string | null = null;
