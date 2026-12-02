@@ -1172,7 +1172,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-agents-view`. Manifest ID: `example-agents-view`. Minimum API: **22**.
 
-API 22. One registration in the keyed agents.view slot adds a view to the Agents page, listed in the view selector at its bottom left beside Canvas, Projects and Workspaces. The key is the view's name in the address (/agents?view=orbit); view says how the selector lists it: its name, its picto (an SVG painted as a mask) and its place. The component receives no props and is mounted only while its view is on screen; it fills the body of the page and keeps clear of the bars that float over it. useAgentsView() reads the page: the view on screen, the list of views, and select(key) to show another one. The same package adds an entry to a workspace's menu on the canvas through the list slot agents.workspace.menu: it is registered once and painted, after Timon's entries, for whichever workspace the menu opened on, which useAgentsWorkspaceMenu() names; MenuActionItem makes it one of the menu's items. Remove the plugin and its button leaves the selector and its entry the menu.
+API 22. One registration in the keyed agents.view slot adds a view to the Agents page, listed in the view selector at its bottom left beside Canvas and Projects. The key is the view's name in the address (/agents?view=orbit); view says how the selector lists it: its name, its picto (an SVG painted as a mask) and its place. The component receives no props and is mounted only while its view is on screen; it fills the body of the page and keeps clear of the bars that float over it. useAgentsView() reads the page: the view on screen, the list of views, and select(key) to show another one. The same package adds an entry to a workspace's menu on the canvas through the list slot agents.workspace.menu: it is registered once and painted, after Timon's entries, for whichever workspace the menu opened on, which useAgentsWorkspaceMenu() names; MenuActionItem makes it one of the menu's items. Remove the plugin and its button leaves the selector and its entry the menu.
 
 Permissions: none. Read the [related guide](slots.md).
 
@@ -1251,7 +1251,7 @@ function OpenInOrbit() {
 export function apply(ctx) {
   const disposeView = ctx.slots.register(
     // `order` places the view in the selector: the product's own take 10
-    // (Canvas), 20 (Projects) and 30 (Workspaces). Without it, after them.
+    // (Canvas) and 20 (Projects). Without it, after them.
     { slot: 'agents.view', key: 'orbit', view: { label: t('label'), icon: ICON, order: 40 } },
     OrbitView,
   )

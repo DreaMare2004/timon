@@ -112,7 +112,7 @@ function OpenInOrbit() {
 export function apply(ctx) {
   const disposeView = ctx.slots.register(
     // `order` places the view in the selector: the product's own take 10
-    // (Canvas), 20 (Projects) and 30 (Workspaces). Without it, after them.
+    // (Canvas) and 20 (Projects). Without it, after them.
     { slot: 'agents.view', key: 'orbit', view: { label: t('label'), icon: ICON, order: 40 } },
     OrbitView,
   )

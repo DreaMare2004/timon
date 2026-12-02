@@ -638,7 +638,7 @@ export type AgentsViewOptions = {
   label?: string;
   /** SVG markup or the URL of an SVG, same rules as `WidgetOptions.icon`: painted as a mask, only its shape counts. */
   icon?: string;
-  /** Place in the selector, lower first. The product's views take 10 (Canvas), 20 (Projects), 30 (Workspaces). */
+  /** Place in the selector, lower first. The product's views take 10 (Canvas) and 20 (Projects). */
   order?: number;
 };
 
