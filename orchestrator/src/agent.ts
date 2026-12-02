@@ -74,6 +74,7 @@ import { ROLE_REGISTRY, getRoleForAgent, withCurrentCloseFlags, type AgentRoleId
 import type { InterruptionReason } from './interruption.js';
 import { assertUsableCwd, CwdUnusableError } from './cwd-check.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, readAgentAvatar, readAgentLook, type AgentAvatarMode, type AgentLook } from './agent-look.js';
+import { parseAgentDisplayName, readAgentDisplayName } from './agent-display-name.js';
 import { bestRateLimit, isOverloadedEvent } from './rate-limit.js';
 import {
   classifyTurnFailure, isFailedResult, resultFailureText, tallyProviderRetry, turnRetryDelayMs, turnRetryPrompt,
@@ -787,6 +788,8 @@ type PreambleContext = {
    *  `danger-full-access`): nothing arbitrates its tool uses, so the preamble
    *  must not send it to ask for a permission it already holds. */
   unguarded: boolean;
+  /** The agent the preamble is built for, when it has a display name: the user calls it by that name, tools by its identifier. */
+  named?: { name: string; displayName: string };
 };
 
 /**
@@ -827,6 +830,19 @@ const UNGUARDED_MODES: ReadonlySet<string> = new Set(['bypassPermissions', 'dang
 /** Whether `mode`, the level the backend really runs, leaves every tool use unguarded. */
 export function runsUnguarded(mode: string | null | undefined): boolean {
   return typeof mode === 'string' && UNGUARDED_MODES.has(mode);
+}
+
+/**
+ * Said only to an agent the user gave a display name: without one the two
+ * names are the same and the line would cost tokens for nothing. The name is
+ * the user's free text, so it is quoted as data (`JSON.stringify`).
+ */
+function agentNamingBlock(named: PreambleContext['named']): string {
+  if (!named) return '';
+  return `
+The user named you ${JSON.stringify(named.displayName)}: that is the name people read on screen and call you
+by. Your identifier is \`${named.name}\`: tools, messages and other agents address you by it.
+`;
 }
 
 /** How an agent talks to the others and starts work: MCP tools of `timon`. */
@@ -992,7 +1008,7 @@ function timonPreambleHead(ctx: PreambleContext): string {
 You are spawned by **Timon**, a local-first multi-agent platform running on the user's
 machine. This describes Timon only: the user's own conventions come from the global
 instructions, your identity docs, your memory rules and the project's AGENTS.md / CLAUDE.md.
-
+${agentNamingBlock(ctx.named)}
 ## Where things live
 
 ${hostOsBullet()}
@@ -1568,6 +1584,7 @@ export function buildPromptSegments(
   const unguarded = runsUnguarded(resolvedPermissionModeFor(backend.name, cfg.permission_mode));
   const inj = collectMemoryInjection(agentName, cfg, missionText);
   const memory = formatMemoryInjection(inj);
+  const shownAs = readAgentDisplayName(cfg.display_name);
 
   const segments: PromptSegment[] = [];
   // Glue between segments belongs to the segment it precedes.
@@ -1587,6 +1604,7 @@ export function buildPromptSegments(
       timonMcp: backendCapabilities(backend.name).timonMcp,
       chrome: backendCapabilities(backend.name).timonMcp && anyProfilePaired(),
       unguarded,
+      ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
     }));
     push('backend', backendContextBlock(backend, model, unguarded));
   }
@@ -5298,6 +5316,8 @@ export function startReaper(intervalMs = REAP_INTERVAL_MS()): () => void {
 export type AgentSummary = {
   browser_profile_id?: string | null;
   name: string;
+  /** The name a person reads (`config.display_name`), null when the agent only has its identifier. */
+  display_name: string | null;
   reports_to?: string | null;
   /** Team id, or null/undefined when the agent belongs to no team. */
   team?: string | null;
@@ -5367,6 +5387,7 @@ export function getAgent(name: string): AgentDetails | null {
   const cfg = loadConfig(name);
   return {
     name,
+    display_name: readAgentDisplayName(cfg.display_name),
     backend: cfg.backend ?? defaultBackendName(),
     cwd: cfg.cwd ?? null,
     browser_profile_id: cfg.browser_profile_id,
@@ -5494,8 +5515,9 @@ export function upsertAgent(input: {
     // keys) but must survive the rewrite: a save from the editor that erased
     // them would take the delegation rights away without anyone asking.
     // The mascot look and the avatar mode are picked elsewhere too
-    // (onboarding, the Avatar tab, `agent_update look`, `agent_set_look`).
-    for (const key of ['reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid', 'look', 'avatar', 'extra_dirs', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_all_apps', 'computer_use_excluded_apps', 'computer_use_machine'] as const) {
+    // (onboarding, the Avatar tab, `agent_update look`, `agent_set_look`),
+    // and so is the display name (the rename popup of the Agents page).
+    for (const key of ['reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid', 'look', 'avatar', 'extra_dirs', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_all_apps', 'computer_use_excluded_apps', 'computer_use_machine', 'display_name'] as const) {
       if (!(key in config) && current[key] !== undefined) (config as Record<string, unknown>)[key] = current[key];
     }
   }
@@ -5503,6 +5525,7 @@ export function upsertAgent(input: {
   if ('computer_use_machine' in config && storedComputerUseMachine(config) === null) delete config.computer_use_machine;
   settleLook(config, before?.config.look);
   settleAvatar(config);
+  settleDisplayName(config);
   // No roleless agents. A FRESH agent created without an explicit role —
   // typically one spawned by `_main`, which tends to omit it — defaults to
   // `orchestrator`. Gated on fresh creation so an update never clobbers an
@@ -5624,6 +5647,14 @@ function settleAvatar(config: AgentConfig): void {
   else delete config.avatar;
 }
 
+/** Same rule for the display name: a text off the rule throws, `null` or a blank one clears it. */
+function settleDisplayName(config: AgentConfig): void {
+  if (!('display_name' in config)) return;
+  const shown = parseAgentDisplayName((config as Record<string, unknown>).display_name);
+  if (shown) config.display_name = shown;
+  else delete config.display_name;
+}
+
 /**
  * Partial update of an agent's config.json. Used by the chat side panel to
  * toggle skills / MCP servers without rewriting system-prompt.md. Throws if
@@ -5639,10 +5670,12 @@ export function patchAgentConfig(
   const fields = stripProtectedKeys(patch as AgentConfig);
   settleLook(fields, current.look);
   settleAvatar(fields);
+  settleDisplayName(fields);
   const sentSkills = takeSentSkills(fields);
   const next: AgentConfig = { ...current, ...fields };
   if ('look' in patch && fields.look === undefined) delete next.look;
   if ('avatar' in patch && fields.avatar === undefined) delete next.avatar;
+  if ('display_name' in patch && fields.display_name === undefined) delete next.display_name;
   delete next.skills;
   if ('computer_use_machine' in patch && storedComputerUseMachine(next) === null) delete next.computer_use_machine;
   writeSkillsOf(name, sentSkills, current.skills);
@@ -6414,6 +6447,7 @@ export function listAgents(): AgentSummary[] {
     const cfg = loadConfig(name);
     out.push({
       name,
+      display_name: readAgentDisplayName(cfg.display_name),
       backend: cfg.backend ?? implicitBackendName(),
       cwd: cfg.cwd ?? null,
       browser_profile_id: cfg.browser_profile_id,

@@ -257,6 +257,234 @@ declare module '@timon/ui' {
    */
   export function useAgentMenuItem(): AgentMenuItem | null;
 
+  /** One view of the Agents page, as its view selector lists it (client API 22). */
+  export type AgentsViewInfo = {
+    /** The registration key, also what the address carries (`/agents?view=<key>`). */
+    key: string;
+    /** The name the selector shows. */
+    label: string;
+    /** SVG markup or URL of the view's picto; `null` when it gave none. */
+    icon: string | null;
+  };
+  /**
+   * The Agents page an `agents.view` occupant is painted in (client API 22):
+   * `active`, the key of the view on screen; `views`, every view of the page
+   * in the selector's order; `select(key)`, which shows another view and
+   * writes it in the address (an unknown key does nothing). `null` outside
+   * the page. A view is mounted only while it is the one on screen, and
+   * receives no props: the page keeps the top bar, the widget rails and the
+   * selector around it, so fill the page's body (`absolute inset-0`) and
+   * leave the bottom band (about 80 px) to the page's own bars.
+   */
+  export function useAgentsView(): {
+    active: string;
+    views: readonly AgentsViewInfo[];
+    select(key: string): void;
+  } | null;
+
+  export type CanvasPoint = { x: number; y: number };
+  export type CanvasBounds = CanvasPoint & { width: number; height: number };
+
+  export type CanvasNode = {
+    id: string;
+    name: string;
+    kind: 'main' | 'workspace' | 'agent';
+    workspace: string | null;
+    project: string | null;
+    /** Own state, even when the node is hidden under a fold. */
+    state: 'thinking' | 'needs_action' | 'done' | 'idle';
+    hidden: boolean;
+    folded: boolean;
+    hiddenCount: number;
+    pinned: boolean;
+  };
+
+  export type CanvasWorkspace = {
+    key: string;
+    label: string;
+    color: string | null;
+    target: string;
+  };
+
+  export type CanvasProject = {
+    key: string;
+    label: string;
+    icon: string | null;
+    color: string | null;
+    workspace: string | null;
+    target: string | null;
+  };
+
+  export type AgentsCanvasScene = {
+    nodes: readonly CanvasNode[];
+    /** Resolved reporting links, including those hidden under folds. */
+    links: readonly { source: string; target: string }[];
+    workspaces: readonly CanvasWorkspace[];
+    projects: readonly CanvasProject[];
+    /** The focused workspace, or null when all are shown. */
+    workspace: string | null;
+  };
+
+  export type AgentsCanvasLayout = {
+    positions: ReadonlyMap<string, CanvasPoint>;
+    regions?: readonly {
+      id: string;
+      workspace: string | null;
+      bounds: CanvasBounds;
+      /** Existing node to delegate drops onto this region to. */
+      target?: string | null;
+      /** A pinned node whose offset also moves this region. */
+      anchor?: string | null;
+      /** Project this region stands for: an agent dropped onto it is offered to join it when no `target` takes the drop. */
+      project?: string | null;
+    }[];
+  };
+
+  /** A node's footprint, centred on the node, in canvas units: what a dragged group pushes aside. */
+  export type CanvasCollisionShape = { kind: 'circle'; r: number } | { kind: 'rect'; width: number; height: number };
+
+  export type AgentsCanvasStyle = {
+    /** Pure placement in canvas coordinates, with hidden nodes supplied for context. */
+    layout(scene: AgentsCanvasScene, frame: CanvasBounds): AgentsCanvasLayout;
+    /** Optional SVG decoration behind the shared avatars, in the same coordinate space. */
+    paint?(layer: SVGGElement, scene: AgentsCanvasScene, layout: AgentsCanvasLayout): void;
+    /** Hide reporting lines when grouping already explains the scene. Defaults to visible. */
+    showLinks?: boolean;
+    /** Settle at the exact layout coordinates, for styles with bounded regions. */
+    precise?: boolean;
+    /** Footprint of a node when a drag pushes the others aside. Null or absent: a disc around the avatar and its caption. */
+    collision?(node: CanvasNode, scene: AgentsCanvasScene): CanvasCollisionShape | null;
+  };
+
+  /** Use a stable style object from the component registered in agents.canvas.style. Client API 22. */
+  export function useAgentsCanvasStyle(style: AgentsCanvasStyle): void;
+
+  /** Actions of the Agents page, available in every view (client API 22). */
+  export type AgentsAction = 'task' | 'agent' | 'project' | 'workspace' | 'organization' | 'mainChat' | 'mobileAgents';
+  /**
+   * For `agents.action.menu` (single) and its `agents.action` items (list).
+   * The host owns the button, context gesture, placement and keyboard focus.
+   * Paint `MenuActionItem`s. The host closes
+   * after an item click unless the event was cancelled. Render `Slot` with
+   * `name="agents.action"` to include the registered items in a replacement.
+   * `close()` returns focus to the opener. `null` outside the menu.
+   */
+  export function useAgentsActionMenu(): {
+    open: boolean;
+    run(action: AgentsAction): void;
+    close(): void;
+    canOpenOrganization: boolean;
+  } | null;
+
+  /**
+   * For `agents.node.card` (single): the card a node of the Agents canvas
+   * shows when the pointer rests on it, when it is tapped, or from the
+   * keyboard. The host owns the surface, its place beside the node, the open
+   * and close delays, focus and Escape; paint the content. `setModel` saves
+   * through the agent's config route and reloads the canvas. Call
+   * `keepOpen(true)` while something the card opened (a picker, a dialog) is
+   * on screen, `keepOpen(false)` once it closes. `null` outside the card.
+   * Client API 22.
+   */
+  export function useAgentNodeCard(): {
+    agent: {
+      name: string;
+      label: string;
+      role: string | null;
+      backend: string | null;
+      model: string | null;
+      main: boolean;
+      project: { key: string; label: string; color: string | null } | null;
+      workspace: { slug: string; label: string; color: string | null } | null;
+      state: 'thinking' | 'needs_action' | 'done' | 'idle';
+      mission: { id: string; title: string | null } | null;
+      face: { emoji: string | null; color: string | null; iconUrl: string | null };
+    };
+    canEdit: boolean;
+    openedBy: 'hover' | 'tap' | 'keyboard';
+    openChat(): void;
+    openSettings(): void;
+    setModel(pick: { backend: string; model: string }): Promise<boolean>;
+    keepOpen(on: boolean): void;
+    close(): void;
+  } | null;
+
+  /**
+   * One entry of the Agents page menu, drawn like the product's own: a
+   * `role="menuitem"` button out of the tab order. `icon` is an icon element
+   * placed before the label; it needs no colour, it is dimmed at rest and takes
+   * the entry's colour when the entry is hovered or focused. Other props are
+   * those of a `<button>`. Client API 22. The same component paints an entry
+   * of a workspace's menu on the canvas (`agents.workspace.menu`), where it
+   * takes that menu's look and keyboard navigation and closes it once chosen.
+   * `h(MenuActionItem, { icon: h(OrbitIcon), onClick: open }, 'Open Orbit')`.
+   */
+  export const MenuActionItem: PlatformComponent;
+
+  /**
+   * For `agents.workspace.menu` (list): the workspace's own menu on the Agents
+   * canvas, opened by a right click on the workspace's node or from its lead's
+   * menu (client API 22). An entry is registered once and painted for every
+   * workspace, after the product's entries: paint a `MenuActionItem`. The menu
+   * closes after the click and unmounts the entry with it, so an entry does
+   * not host a dialog of its own (use `confirmAction`, or a slot that stays
+   * mounted). `workspace.color` is `#rrggbb` or `null`; `lead` is the agent
+   * that leads it; `projects` are slugs. `focused`: the canvas shows this
+   * workspace alone. `canManage`: the account may manage workspaces. `null`
+   * outside that slot.
+   */
+  export function useAgentsWorkspaceMenu(): {
+    workspace: {
+      slug: string;
+      name: string;
+      color: string | null;
+      lead: string | null;
+      projects: readonly string[];
+    };
+    focused: boolean;
+    canManage: boolean;
+  } | null;
+
+  /** One choice of the Agents canvas workspace selector (client API 22). */
+  export type AgentsWorkspaceChoice = {
+    /** The workspace's slug, `*` for every workspace, `-` for what belongs to none. */
+    key: string;
+    kind: 'all' | 'workspace' | 'unassigned';
+    /** Shown name; the two special choices are named in the user's language. */
+    name: string;
+    /** `#rrggbb`, or `null`: use the theme's accent. */
+    color: string | null;
+    projects: number;
+    agents: number;
+    /** Names of the choice's agents, its lead first. */
+    members: readonly string[];
+  };
+  /**
+   * For `agents.workspace.selector` (single): the workspace selector at the
+   * bottom of the Agents canvas (client API 22). The canvas owns the filter
+   * and the place: the occupant is painted in a box at the bottom centre,
+   * between the view selector and the page's buttons, and fills its width.
+   * `workspaces` lists the choices in order (all, each workspace, then what
+   * belongs to none when there is any); `active` is the key in force;
+   * `select(key)` applies another to the canvas and its address. `create()`
+   * and `edit(key)` open the product's dialogs and do nothing without
+   * `canManage`. On a phone the occupant is painted in a drawer instead:
+   * `placement` is then `'sheet'`, the drawer owns the vertical swipe, and
+   * `close()` closes it (call it after a deliberate choice). `placement`
+   * absent or `'dock'`: the box at the bottom of the canvas, no `close`.
+   * `null` outside the canvas.
+   */
+  export function useAgentsWorkspaceSelector(): {
+    workspaces: readonly AgentsWorkspaceChoice[];
+    active: string;
+    select(key: string): void;
+    canManage: boolean;
+    create(): void;
+    edit(key: string): void;
+    placement?: 'dock' | 'sheet';
+    close?(): void;
+  } | null;
+
   /** A connection type, as the `settings.connection.form` slot receives it. */
   export type ConnectionTypeInfo = {
     /** Qualified id `<plugin>:<name>@<version>`, the slot key. */

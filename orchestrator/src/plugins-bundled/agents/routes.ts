@@ -34,6 +34,7 @@ import { agentDir, skillFile } from '../../paths.js';
 import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseMachineRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps, storedComputerUseApps, storedComputerUseMachine, type AgentConfig as StoredAgentConfig } from '../../agent-config.js';
 import { computerMachineOwnerRefusal } from '../computer-use/hosts.js';
 import { normalizeAgentName } from '../../agent-name.js';
+import { agentDisplayNameRefusal, checkAgentDisplayName, type AgentDisplayNameRefusal } from '../../agent-display-name.js';
 import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
 import { chooseMainAgent, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
@@ -145,6 +146,25 @@ const agentLookRequestSchema = z.object({
   look: z.record(z.string(), z.unknown()).optional(),
   use_mascot: z.boolean().optional(),
 }).strict();
+
+/**
+ * An agent's display name: free text, checked by the rule shared with the
+ * screens (`agent-display-name.ts`). `null` or a blank text clears it. The
+ * issue carries the reason, which the screen translates.
+ */
+const agentDisplayNameSchema = z.unknown().transform((value, ctx) => {
+  const check = checkAgentDisplayName(value);
+  if (check.ok) return check.value;
+  ctx.addIssue({ code: 'custom', message: check.reason });
+  return z.NEVER;
+});
+
+function displayNameRefusal(value: unknown): ReturnType<typeof apiError> | null {
+  const parsed = agentDisplayNameSchema.safeParse(value);
+  if (parsed.success) return null;
+  const reason = parsed.error.issues[0]?.message as AgentDisplayNameRefusal;
+  return apiError('agent_display_name_refused', agentDisplayNameRefusal(reason), { reason });
+}
 
 const ICON_URL_REFUSAL = 'icon_url must be a picture served by Timon (/api/uploads/…); upload it with PUT /api/agents/:name/avatar';
 
@@ -585,7 +605,7 @@ export function registerRoutes(app: express.IRouter): void {
     res.json({
       main_seat,
       agents: agents.map((a) => ({
-        name: a.name, backend: a.backend, model: a.model, project: a.project, reports_to: a.reports_to, team: a.team,
+        name: a.name, display_name: a.display_name, backend: a.backend, model: a.model, project: a.project, reports_to: a.reports_to, team: a.team,
         ephemeral: a.ephemeral, orchestrator: a.orchestrator, has_system_prompt: a.has_system_prompt,
         emoji: a.emoji, color: a.color, icon_url: a.icon_url, role: a.role, role_emoji: a.role_emoji,
         main: a.name === main,
@@ -868,6 +888,7 @@ export function registerRoutes(app: express.IRouter): void {
         const a = getAgent(e.name);
         return {
           ...e,
+          display_name: a?.display_name ?? null,
           project: a?.project ?? null,
           emoji: a?.emoji ?? null,
           color: a?.color ?? null,
@@ -1088,6 +1109,10 @@ export function registerRoutes(app: express.IRouter): void {
     if (body.config && 'icon_url' in body.config && !agentIconUrlSchema.safeParse(body.config.icon_url).success) {
       res.status(400).json(apiError('agent_icon_url_refused', ICON_URL_REFUSAL));
       return;
+    }
+    if (body.config && 'display_name' in body.config) {
+      const refused = displayNameRefusal(body.config.display_name);
+      if (refused) { res.status(400).json(refused); return; }
     }
     try {
       validateCwd(body.config?.cwd);
@@ -1360,7 +1385,7 @@ export function registerRoutes(app: express.IRouter): void {
         'backend', 'cwd', 'model', 'permission_mode',
         'allowed_tools', 'disallowed_tools',
         'skills', 'mcp_servers', 'excluded_mcp_servers', 'project',
-        'emoji', 'color', 'icon_url', 'look', 'avatar',
+        'emoji', 'color', 'icon_url', 'look', 'avatar', 'display_name',
         'role', 'directives', 'global_context', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
         'computer_use_all_apps', 'computer_use_excluded_apps',
         'team', 'reports_to', 'memory_scope', 'reasoningEffort',
@@ -1401,6 +1426,10 @@ export function registerRoutes(app: express.IRouter): void {
         const icon = agentIconUrlSchema.safeParse(patch.icon_url);
         if (!icon.success) { res.status(400).json(apiError('agent_icon_url_refused', ICON_URL_REFUSAL)); return; }
       }
+      if ('display_name' in patch) {
+        const refused = displayNameRefusal(patch.display_name);
+        if (refused) { res.status(400).json(refused); return; }
+      }
       if ('cwd' in patch) validateCwd(patch.cwd);
       if ('browser_profile_id' in patch || 'project' in patch || 'cwd' in patch) validateBrowserAssignment(req, req.params.name, { ...loadConfig(req.params.name), ...patch });
       const configured = (() => {
@@ -1430,7 +1459,9 @@ export function registerRoutes(app: express.IRouter): void {
         // obey the same rewrite guard as `system_prompt` (secu-4, point 2 bis).
         // `skills` writes the agent's own skill attachments: the same guard as
         // `skill_attach` on the agent scope (skill-attachment-routes.ts).
-        if ('directives' in patch || 'global_context' in patch || 'skills' in patch) {
+        // `display_name` is quoted to the agent in its preamble: free text
+        // that reaches the prompt, so the same guard again.
+        if ('directives' in patch || 'global_context' in patch || 'skills' in patch || 'display_name' in patch) {
           const promptRefusal = promptRewriteRefusal(req, req.params.name);
           if (promptRefusal) {
             rejectOverride(req, res, 'agent.prompt_rewrite_denied', `agent:${req.params.name}`, promptRefusal);

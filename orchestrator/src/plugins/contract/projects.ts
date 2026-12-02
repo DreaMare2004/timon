@@ -24,7 +24,7 @@ export type PluginProject = Readonly<{
   mine: boolean;
 }>;
 
-/** A pole that groups projects. */
+/** A workspace: a named group of projects. */
 export type PluginWorkspace = Readonly<{
   slug: string;
   name: string;
@@ -43,7 +43,7 @@ export type PluginProjectInput = {
   /** An emoji or short code (32 characters at most), or a picture uploaded to the
    *  daemon (`/api/uploads/projects/…`); a web address is refused (`invalid`). */
   icon?: string;
-  /** An EXISTING pole (matched ignoring case), unless `createWorkspace`. */
+  /** An EXISTING workspace (matched ignoring case), unless `createWorkspace`. */
   workspace?: string;
   /** Absolute path of an existing directory on the host. */
   cwd?: string;

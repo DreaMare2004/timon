@@ -836,6 +836,8 @@ Agents & missions:
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
     update only: --timeout SECONDS  limit per daemon request or stdin read (default ${AGENT_UPDATE_TIMEOUT_S})
+           --display-name "Any Name"     (the name shown on screen, free text; "" or null clears it;
+                                          the identifier <name> does not change)
     (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
      with git; in auto mode the claude CLI ignores Bash and Bash(*): use acceptEdits)
     (--skills is the whole checked set, stored as the agent's skill attachments:
@@ -1020,7 +1022,7 @@ Projects (agent roles per project):
   timon project update <slug> [--name TEXT] [--cwd PATH] [--workspace NAME] [--create-workspace]
                        [--color #RRGGBB] [--icon TEXT] [--speech TEXT] [--kind TEXT] [--status TEXT]
                                              edits what you pass; an empty value clears workspace, speech, icon, kind
-  timon workspace list [--json]                workspaces (poles) with their lead agent and projects
+  timon workspace list [--json]                workspaces with their lead agent and projects
   timon project demo                           creates the demo project (a small sample repository)
 
 Routines (cron → creates a Kanban task on each due tick):
@@ -1566,7 +1568,7 @@ const AGENT_CONFIG_KEYS = [
   'backend', 'model', 'permission_mode', 'cwd', 'project', 'role',
   'allowed_tools', 'disallowed_tools',
   'skills', 'mcp_servers', 'excluded_mcp_servers',
-  'memory_scope', 'look', 'avatar',
+  'memory_scope', 'look', 'avatar', 'display_name',
 ];
 
 /** Pull config flags off argv and return them as a partial AgentConfig.
@@ -1575,7 +1577,8 @@ const AGENT_CONFIG_KEYS = [
  *                --excluded-mcp-servers (each accepts a comma-separated list,
  *                or repeat the flag to append).
  *  JSON field: --look (mascot look object, or null).
- *  --avatar emoji|image|mascot (null clears it). */
+ *  --avatar emoji|image|mascot (null clears it).
+ *  --display-name TEXT (the name shown on screen; empty or null clears it). */
 function takeConfigFlags(argv) {
   const cfg = {};
   const strFlags = [
@@ -1622,6 +1625,9 @@ function takeConfigFlags(argv) {
   // Checked by the daemon too; `null` is the only word read here.
   const avatar = takeFlag(argv, 'avatar');
   if (avatar !== undefined) cfg.avatar = avatar === 'null' ? null : avatar;
+  // Free text, checked by the daemon; an agent cannot be shown as the word `null`.
+  const shown = takeFlag(argv, 'display-name');
+  if (shown !== undefined) cfg.display_name = shown.trim() === '' || shown === 'null' ? null : shown;
   return cfg;
 }
 

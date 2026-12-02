@@ -781,6 +781,10 @@ test('a slot opened by API 17 needs a manifest that declares it', () => {
     assert.ok(res.ok, res.ok ? '' : res.message);
   }
   assert.equal(SLOT_API_VERSIONS['updates.dialog'], 17);
+  assert.equal(SLOT_API_VERSIONS['agents.canvas.style'], 22);
+  assert.equal(SLOT_API_VERSIONS['agents.help.item'], 22);
+  assert.equal(SLOT_API_VERSIONS['agents.workspace.selector'], 22);
+  assert.equal(SLOT_API_VERSIONS['agents.workspace.menu'], 22);
 });
 
 test('a slot opened by API 19 needs a manifest that declares it', () => {

@@ -153,8 +153,23 @@ import { reservedRouteSegment } from './reserved-routes.js';
  * shipped in 0.1.12, so a new kind opens a new wave: a manifest declaring
  * `team` must declare 21, so a host 20 refuses it instead of installing a
  * plugin that does nothing.
+ *
+ * 22 — the Agents page redesign, in the browser only. A view of the Agents
+ * page says how the page's view selector lists it (`view` of
+ * `slots.register`, for `agents.view`) and reads the page with
+ * `useAgentsView`. `agents.view` itself predates the wave and stays out of
+ * `SLOT_API_VERSIONS`: a view written before it keeps loading. The canvas
+ * styles use the same selector metadata and the new `agents.canvas.style`
+ * slot and `useAgentsCanvasStyle` hook. The canvas's workspace selector is
+ * the `agents.workspace.selector` slot, read with
+ * `useAgentsWorkspaceSelector`, and a workspace's own menu on the canvas takes
+ * entries through `agents.workspace.menu`, read with `useAgentsWorkspaceMenu`.
+ * The page's help popup takes a line from a plugin through the
+ * `agents.help.item` slot. These were numbered 18 on their branch, written
+ * before `main` shipped 18 to 21, so they all moved to 22
+ * (docs/SDK-COMPAT.md §122-§126, §147).
  */
-export const PLUGIN_API_VERSION = 21;
+export const PLUGIN_API_VERSION = 22;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
@@ -208,6 +223,13 @@ export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze
   'chat.fence': 19,
   'agent.folders': 20,
   'kanban.pull.dialog': 20,
+  'agents.canvas.style': 22,
+  'agents.action.menu': 22,
+  'agents.action': 22,
+  'agents.node.card': 22,
+  'agents.workspace.selector': 22,
+  'agents.workspace.menu': 22,
+  'agents.help.item': 22,
 });
 
 /** A public path relative to the plugin prefix: lowercase segments or `:name` parameters, never a wildcard. */

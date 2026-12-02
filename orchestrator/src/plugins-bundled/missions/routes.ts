@@ -14,6 +14,7 @@ import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientT
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
 import { cooldownReason, fallbackFor } from '../../backend-fallback.js';
+import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
@@ -874,6 +875,7 @@ export function registerRoutes(
         pinned_at: own.pinned_at,
         task_type: m.task_type,
         last_event_at: m.last_event_at,
+        agent_display_name: readAgentDisplayName(cfg.display_name),
         agent_emoji: cfg.emoji ?? null,
         agent_color: cfg.color ?? null,
         agent_icon_url: servedIconUrl(cfg.icon_url),
