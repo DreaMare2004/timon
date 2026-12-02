@@ -60,6 +60,7 @@ Agents & missions:
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
+    update only: --timeout SECONDS  limit per daemon request or stdin read (default 60)
     (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
      with git; in auto mode the claude CLI ignores Bash and Bash(*): use acceptEdits)
     (--skills is the whole checked set, stored as the agent's skill attachments:
@@ -664,10 +665,10 @@ usage: timon agent create <name> [--prompt-file PATH] [--backend …] [--model �
        (system prompt: pipe on stdin or pass --prompt-file)
 ```
 
-### timon agent update name [--prompt-file PATH] [--backend …] [--model …] …
+### timon agent update name [--timeout SECONDS] [--prompt-file PATH] [--backend …] …
 
 ```text
-usage: timon agent update <name> [--prompt-file PATH] [--backend …] [--model …] …
+usage: timon agent update <name> [--timeout SECONDS] [--prompt-file PATH] [--backend …] [--model …] …
        (everything optional; supply only the fields to change)
 ```
 
