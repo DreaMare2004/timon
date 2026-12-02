@@ -69,7 +69,8 @@ export function TodoBand({ boxes, active, onToggle }: {
   return (
     <section aria-labelledby="todo-band" className="flex flex-col gap-2" data-todo-band>
       <h2 id="todo-band" className="px-1 text-[12px] font-medium text-muted-foreground">{t('agentsGrid.band.title')}</h2>
-      <div className="flex flex-wrap gap-2">
+      {/* Tracks of one width whatever the count: the boxes line up, and two boxes do not stretch across the page. */}
+      <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr))]">
         {boxes.map((box) => {
           const on = active === box.kind;
           const alert = ALERT_KINDS.has(box.kind);
@@ -84,24 +85,24 @@ export function TodoBand({ boxes, active, onToggle }: {
               title={on ? t('agentsGrid.band.showAll') : t('agentsGrid.band.filter', { label })}
               onClick={() => onToggle(box)}
               className={cn(
-                'flex min-w-[8.5rem] items-center gap-2.5 rounded-xl px-3 py-2 text-left outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-2 text-left outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring',
                 on ? 'bg-primary/10 ring-2 ring-primary/50' : 'bg-card hover:bg-foreground/[0.035]',
               )}
             >
               <span
                 className={cn(
-                  'grid size-8 shrink-0 place-items-center rounded-lg',
+                  'grid size-7 shrink-0 place-items-center rounded-lg',
                   alert ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
                 )}
               >
                 {BOX_ICON[box.kind]}
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="flex items-baseline gap-1.5">
+                <span className="flex min-w-0 items-baseline gap-1.5">
                   <span className="text-[18px] font-semibold leading-tight tabular-nums">{boxNumber(box)}</span>
-                  <span className="truncate text-[12px] text-muted-foreground">{label}</span>
+                  {detail && <span className="truncate text-[11px] tabular-nums text-muted-foreground">{detail}</span>}
                 </span>
-                {detail && <span className="truncate text-[11px] tabular-nums text-muted-foreground">{detail}</span>}
+                <span className="line-clamp-2 text-[12px] leading-tight text-muted-foreground">{label}</span>
               </span>
             </button>
           );

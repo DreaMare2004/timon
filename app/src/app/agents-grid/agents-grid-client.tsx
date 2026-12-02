@@ -614,12 +614,12 @@ export function AgentsGridClient() {
           {/* Search centred at the top, the sort on its left, the layout
               on its right. A 1fr/auto/1fr grid rather than a plain flex: the
               sides do not push the input off the axis. */}
-          <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-            <div className="order-2 flex items-center justify-center sm:order-none sm:justify-start">
+          <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
+            <div className="order-2 flex items-center justify-start sm:order-none">
               <SortSegments value={sortMode} onChange={chooseSort} />
             </div>
 
-            <div className="flex items-center justify-center gap-2">
+            <div className="col-span-2 flex items-center justify-center gap-2 sm:col-span-1">
               <div className="relative w-full sm:w-[240px]">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
                 <Input
@@ -631,7 +631,7 @@ export function AgentsGridClient() {
               </div>
             </div>
 
-            <div className="order-3 flex items-center justify-center gap-2 sm:order-none sm:justify-end">
+            <div className="order-3 flex items-center justify-end gap-2 sm:order-none">
             {hiddenCount > 0 && (
               <button
                 type="button"
