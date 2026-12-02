@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GitRemote } from '@/lib/git-store';
-import { isAsleep, projectHealth, projectProblems, SLEEP_AFTER_MS, type ProjectSignals } from './project-health';
+import { isAsleep, projectHealth, projectProblems, readProject, signalTones, SLEEP_AFTER_MS, type ProjectSignals } from './project-health';
+import { GREPAI_STALE_AFTER_MS } from './types';
 import type { Docker, Watcher } from './types';
 
 const NOW = Date.UTC(2026, 11, 2);
@@ -68,4 +69,42 @@ test('a project asleep for more than 30 days does not ask for its index', () => 
 test('running containers and an absent stack are not problems', () => {
   assert.deepEqual(projectProblems({ ...quiet, docker: docker(['running']) }), []);
   assert.deepEqual(projectProblems({ ...quiet, docker: { ...docker([]), state: 'none' } }), []);
+});
+
+test('the main action is the first problem, by priority', () => {
+  const reading = readProject({ ...quiet, git: git({ state: 'ahead', ahead: 2 }), pendingCommands: 1, watcher: watcher('stopped') });
+  assert.equal(reading.primary?.kind, 'git-push');
+  assert.equal(reading.health, 'alert');
+  assert.equal(readProject(quiet).primary, null);
+  assert.equal(readProject(quiet).health, 'ok');
+});
+
+test('a project asleep with nothing to do has a neutral dot and neutral index pastille', () => {
+  const old = NOW - SLEEP_AFTER_MS - 1;
+  const reading = readProject({ ...quiet, lastActivity: old, watcher: watcher('stopped') });
+  assert.equal(reading.asleep, true);
+  assert.equal(reading.health, 'idle');
+  assert.equal(reading.signals.index, 'neutral');
+  // A gap that is not about the index still counts while asleep.
+  const ahead = readProject({ ...quiet, lastActivity: old, git: git({ state: 'ahead', ahead: 1 }) });
+  assert.equal(ahead.health, 'warn');
+  assert.equal(ahead.signals.git, 'warn');
+});
+
+test('the pastilles follow their own signal', () => {
+  assert.deepEqual(signalTones(quiet), { index: 'ok', git: 'ok', docker: null });
+  const stale = { ...watcher('running'), index_age_ms: GREPAI_STALE_AFTER_MS + 1 };
+  assert.equal(signalTones({ ...quiet, watcher: stale }).index, 'warn');
+  assert.equal(signalTones({ ...quiet, watcher: watcher('stopped') }).index, 'alert');
+  assert.equal(signalTones({ ...quiet, watcher: watcher('not-indexed') }).index, 'warn');
+  assert.equal(signalTones({ ...quiet, watcher: null }).index, 'neutral');
+  assert.equal(signalTones({ ...quiet, watcher: { ...watcher('no-cwd'), cwd_error: 'missing' } }).index, 'warn');
+  assert.equal(signalTones({ ...quiet, git: git({ state: 'no-remote', has_commits: true }) }).git, 'alert');
+  assert.equal(signalTones({ ...quiet, git: git({ state: 'no-remote', has_commits: false }) }).git, 'neutral');
+  assert.equal(signalTones({ ...quiet, git: git({ state: 'not-a-repo' }) }).git, 'neutral');
+  assert.equal(signalTones({ ...quiet, git: null }).git, 'neutral');
+  assert.equal(signalTones({ ...quiet, docker: docker(['running']) }).docker, 'ok');
+  assert.equal(signalTones({ ...quiet, docker: docker(['exited']) }).docker, 'warn');
+  assert.equal(signalTones({ ...quiet, docker: { ...docker([]), state: 'no-docker' } }).docker, 'neutral');
+  assert.equal(signalTones({ ...quiet, docker: { ...docker([]), state: 'none' } }).docker, null);
 });
