@@ -42,7 +42,7 @@ function keepFocusIn(event: KeyboardEvent<HTMLElement>): void {
   else if (!event.shiftKey && at === last) { event.preventDefault(); first.focus(); }
 }
 
-export function BottomSheet({ id, name, title, onClose, frame, initialFocus, dragFrom = 'sheet', fill = false, children }: {
+export function BottomSheet({ id, name, title, onClose, frame, initialFocus, dragFrom = 'sheet', fill = false, under = false, children }: {
   id: string;
   /** Names the drawer's data attributes: `data-<name>`, `data-<name>-scrim`, `data-<name>-close`. */
   name: string;
@@ -59,11 +59,19 @@ export function BottomSheet({ id, name, title, onClose, frame, initialFocus, dra
   dragFrom?: 'sheet' | 'head';
   /**
    * The drawer holds a fixed height, 60% of the page's box at most (less when
-   * the keyboard leaves less room), the content scrolling within it.
+   * the keyboard leaves less room), the content scrolling within it. A number
+   * is that share instead of 60%.
    */
-  fill?: boolean;
+  fill?: boolean | number;
+  /**
+   * The drawer stands under the page's dialogs and menus (z-50), like the
+   * stepped one: what its content opens (a "…" menu, a confirmation) shows
+   * over it.
+   */
+  under?: boolean;
   children: ReactNode;
 }) {
+  const share = typeof fill === 'number' ? fill : SHEET_FILL_SHARE;
   const panel = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
@@ -87,7 +95,7 @@ export function BottomSheet({ id, name, title, onClose, frame, initialFocus, dra
       width: `${content.width}px`,
       bottom: `${window.innerHeight - foot}px`,
       // Its full height from the start: a list that shrinks as one types would make the drawer jump.
-      height: fill ? `${Math.max(0, Math.min(box.height * SHEET_FILL_SHARE, foot - content.top - SHEET_TOP_ROOM))}px` : '',
+      height: fill ? `${Math.max(0, Math.min(box.height * share, foot - content.top - SHEET_TOP_ROOM))}px` : '',
     });
   };
   usePageFrame(frame, true, place);
@@ -156,7 +164,8 @@ export function BottomSheet({ id, name, title, onClose, frame, initialFocus, dra
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented) return;
+    // A menu or a dialog the content opened is portalled out of the drawer: its keys are its own.
+    if (event.defaultPrevented || !(event.target instanceof Node && event.currentTarget.contains(event.target))) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -173,7 +182,7 @@ export function BottomSheet({ id, name, title, onClose, frame, initialFocus, dra
       {...{ [`data-${name}-scrim`]: '' }}
       aria-hidden
       onClick={() => onClose(true)}
-      className="fixed inset-0 z-[60] bg-black/40 motion-safe:animate-in motion-safe:fade-in-0"
+      className={cn('fixed inset-0 bg-black/40 motion-safe:animate-in motion-safe:fade-in-0', under ? 'z-[48]' : 'z-[60]')}
     />
     <div
       ref={panel}
@@ -191,7 +200,8 @@ export function BottomSheet({ id, name, title, onClose, frame, initialFocus, dra
       onPointerCancel={onPointerEnd}
       onContextMenu={(event) => event.stopPropagation()}
       className={cn(
-        'agents-bottom-sheet fixed inset-x-0 bottom-0 z-[61] rounded-t-2xl bg-popover pb-[calc(env(safe-area-inset-bottom,0px)+24px)] text-popover-foreground data-[keyboard]:pb-2 shadow-elev-3 outline-none motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-200',
+        'agents-bottom-sheet fixed inset-x-0 bottom-0 rounded-t-2xl bg-popover pb-[calc(env(safe-area-inset-bottom,0px)+24px)] text-popover-foreground data-[keyboard]:pb-2 shadow-elev-3 outline-none motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-200',
+        under ? 'z-[49]' : 'z-[61]',
         dragFrom === 'sheet' && 'touch-none select-none',
         fill && 'flex flex-col',
       )}
