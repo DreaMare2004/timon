@@ -38,7 +38,7 @@ export type PluginProjectInput = {
   /** Letters, digits, dots, dashes, underscores; ≤ 64 characters. */
   slug: string;
   name?: string;
-  /** `#RRGGBB`; derived from the name when omitted. */
+  /** `#RRGGBB`; derived from the name when omitted. In `update`, an empty string puts it back on that colour. */
   color?: string;
   /** An emoji or short code (32 characters at most), or a picture uploaded to the
    *  daemon (`/api/uploads/projects/…`); a web address is refused (`invalid`). */
@@ -55,7 +55,10 @@ export type PluginProjectInput = {
   createWorkspace?: boolean;
 };
 
-/** Fields of `PluginProjectInput` to change; an empty string clears `workspace`, `speech`, `icon`, `kind`. */
+/**
+ * Fields of `PluginProjectInput` to change; an empty string clears `workspace`, `speech`, `icon`, `kind`,
+ * and puts `color` back on the colour drawn from the name. A field left out keeps its value.
+ */
 export type PluginProjectPatch = Partial<Omit<PluginProjectInput, 'slug' | 'cwd'>> & {
   /** Accepted only while the project has no working directory yet. */
   cwd?: string;
