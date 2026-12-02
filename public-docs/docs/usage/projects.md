@@ -81,6 +81,22 @@ A project with no activity for more than 30 days, or none ever, is asleep: it is
 
 To move a project into another workspace, drag its card (or its chip) onto that workspace's section, or onto **To sort** to take it out of any workspace. Timon asks you to confirm the move, then offers to undo it. You need permission to manage projects.
 
+## The To do band
+
+Above the sections, the **To do** band adds up what all your projects ask of you, one box per kind of problem: watchers stopped, branches to push (with their total of commits), commands waiting for your decision, projects never indexed, projects never published, and containers stopped. A box only shows when at least one project has that problem; asleep projects do not count for the watcher and the index, and hidden projects are left out.
+
+Select a box to show only its projects. A bar appears under the band with the grouped action, when there is one:
+
+- **Restart all** restarts every stopped watcher, **Index all** builds every missing index, and **Start all** starts every stopped stack. Timon acts on one project after the other and shows its progress; when a project fails, the bar names it with the error, and the button offers to retry the ones left.
+- **Open the queue** opens your notifications, where the waiting commands are.
+- Branches to push and projects never published only filter the page: Timon never pushes or publishes in bulk. Push or publish each project from its card, where you confirm it.
+
+Select **Show all**, or the box again, to see every project.
+
+## Sort and layout
+
+The buttons on the left of the search field sort the projects inside each workspace section: **Activity** (what an agent waits on, then the most recent work), **Urgency** (what needs you now, then the projects with the most problems) or **Name**. The buttons on its right switch between **Cards** and **List**. In the list, each project is one line with its avatar, name, last activity, pastilles, problems, main action and **…** menu, still grouped by workspace; asleep projects and resting workspaces are shown in full. Timon remembers both choices in this browser.
+
 ## Docker containers
 
 When a project's directory runs a Docker Compose stack, the project card and the chat's **Docker** widget show its containers, their local address, and **Start**, **Stop**, **Restart** and **Rebuild** buttons, for the whole stack or one container.

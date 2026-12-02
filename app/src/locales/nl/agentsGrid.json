@@ -46,8 +46,6 @@
     "hideHiddenProjects": "Opzijgezette projecten weer verbergen",
     "showHiddenProjects": "Verborgen projecten tonen",
     "hiddenProjects": "verborgen · {count}",
-    "refreshProjectsAgents": "Projecten en agents vernieuwen",
-    "projectCount": "{count, plural, one {# project} other {# projecten}}",
     "loading": "Laden…",
     "noMatchingProject": "Geen project komt overeen met het filter.",
     "newTask": "Nieuwe taak",

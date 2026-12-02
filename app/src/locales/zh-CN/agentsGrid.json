@@ -46,8 +46,6 @@
     "hideHiddenProjects": "再次隐藏已隐藏的项目",
     "showHiddenProjects": "显示隐藏的项目",
     "hiddenProjects": "已隐藏 · {count} 个项目",
-    "refreshProjectsAgents": "刷新项目和智能体",
-    "projectCount": "{count} 个项目",
     "loading": "正在加载…",
     "noMatchingProject": "没有符合筛选条件的项目。",
     "newTask": "新建任务",

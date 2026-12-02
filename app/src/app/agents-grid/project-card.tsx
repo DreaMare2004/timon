@@ -15,6 +15,10 @@
  *
  * A click on the card opens the project's window, through the same component
  * every other surface opens it with.
+ *
+ * The list layout (`layout="row"`) shows the same reading on one compact line:
+ * avatar, name and activity, the pastilles, the problems, the main action and
+ * the "…" menu. Same state, same gestures: only the arrangement changes.
  */
 
 import { useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
@@ -88,6 +92,8 @@ export type ProjectCardProps = {
   inMission?: readonly string[];
   /** Last known activity, epoch ms; null or absent when none is known. */
   lastActivity?: number | null;
+  /** `row`: one compact line of the list layout. */
+  layout?: 'card' | 'row';
 };
 
 const DOT: Record<'ok' | 'warn' | 'alert' | 'idle', string> = {
@@ -126,16 +132,16 @@ export function problemText(problem: ProjectProblem): string {
   }
 }
 
-function ProjectAvatar({ project }: { project: Project }) {
+function ProjectAvatar({ project, small = false }: { project: Project; small?: boolean }) {
   if (isIconUrl(project.icon)) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img src={project.icon as string} alt="" className="size-full rounded-full object-cover" />
     );
   }
-  if (project.icon) return <span className="text-[20px] leading-none">{project.icon}</span>;
+  if (project.icon) return <span className={cn('leading-none', small ? 'text-[16px]' : 'text-[20px]')}>{project.icon}</span>;
   return (
-    <span className="text-[13px] font-semibold uppercase text-[var(--accent)] dark:text-[var(--accent-dark)]">
+    <span className={cn('font-semibold uppercase text-[var(--accent)] dark:text-[var(--accent-dark)]', small ? 'text-[11px]' : 'text-[13px]')}>
       {(project.name || project.slug).slice(0, 2)}
     </span>
   );
@@ -231,6 +237,7 @@ export function ProjectCard({
   pendingCommands = 0,
   inMission = [],
   lastActivity = null,
+  layout = 'card',
 }: ProjectCardProps) {
   const { data: git } = useGit('remote', project.cwd ? project.slug : null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -389,203 +396,196 @@ export function ProjectCard({
     primaryTone,
   );
 
-  return (
-    <article
-      data-agents-context-local
-      data-project-card={project.slug}
-      onClick={onCardClick}
-      className={cn(
-        'group relative flex min-h-[9.5rem] min-w-0 cursor-pointer flex-col gap-2 rounded-xl bg-card p-3.5 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
-        // A hidden project shown again reads as set aside, not as faded out.
-        hidden && 'bg-card/60',
-      )}
-    >
-      <div className="flex items-start gap-3">
-        <span
-          className="relative grid size-10 shrink-0 place-items-center overflow-visible rounded-full bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent-border)] dark:bg-[var(--accent-soft-dark)] dark:shadow-[0_0_0_1.5px_var(--accent-border-dark)]"
-          style={accentVars(color)}
-          aria-hidden
-        >
-          <span className="grid size-full place-items-center overflow-hidden rounded-full">
-            <ProjectAvatar project={project} />
-          </span>
-          {ringState && (
-            <span
-              data-project-ring={ringState}
-              className="pointer-events-none absolute inset-[-4px] animate-[ping_1.7s_ease-out_infinite] rounded-full opacity-70 motion-reduce:animate-none"
-              style={{ border: `1.5px solid ${STATE_VISUALS[ringState].colorVar}` }}
-            />
-          )}
-        </span>
+  const row = layout === 'row';
 
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+  const avatar = (
+    <span
+      className={cn(
+        'relative grid shrink-0 place-items-center overflow-visible rounded-full bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent-border)] dark:bg-[var(--accent-soft-dark)] dark:shadow-[0_0_0_1.5px_var(--accent-border-dark)]',
+        row ? 'size-8' : 'size-10',
+      )}
+      style={accentVars(color)}
+      aria-hidden
+    >
+      <span className="grid size-full place-items-center overflow-hidden rounded-full">
+        <ProjectAvatar project={project} small={row} />
+      </span>
+      {ringState && (
+        <span
+          data-project-ring={ringState}
+          className="pointer-events-none absolute inset-[-4px] animate-[ping_1.7s_ease-out_infinite] rounded-full opacity-70 motion-reduce:animate-none"
+          style={{ border: `1.5px solid ${STATE_VISUALS[ringState].colorVar}` }}
+        />
+      )}
+    </span>
+  );
+
+  const identity = (
+    <div className={cn('flex min-w-0 flex-col gap-0.5', row ? 'flex-1 md:w-56 md:flex-none' : 'flex-1')}>
+      <button
+        type="button"
+        onClick={() => setEditOpen(true)}
+        title={t('agentsGrid.card.open', { name })}
+        className="flex min-w-0 items-center gap-1.5 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className={cn('truncate font-semibold leading-tight tracking-tight', row ? 'text-[13px]' : 'text-[14px]')}>{name}</span>
+        {hidden && <EyeOff aria-label={t('agentsGrid.card.hidden')} className="size-3.5 shrink-0 text-muted-foreground" />}
+      </button>
+      <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <span role="img" aria-label={healthLabel} title={healthLabel} className={cn('size-2 shrink-0 rounded-full', DOT[reading.health])} />
+        <span className="truncate tabular-nums">{lastSeen}</span>
+        {row && inMission.length > 0 && (
+          <span className="truncate" title={inMission.join(', ')}>· {t('agentsGrid.card.atWork', { count: inMission.length })}</span>
+        )}
+      </span>
+    </div>
+  );
+
+  const actions = (
+    <div className={cn('flex shrink-0 items-center', row ? '-mr-1' : '-mr-1 -mt-1')}>
+      {p && primary && ('href' in p ? (
+        <ChatLink href={p.href} title={p.label} aria-label={p.label} data-project-primary={primary.kind} className={primaryClass}>
+          {PRIMARY_ICON[primary.kind]}
+        </ChatLink>
+      ) : (
+        <button
+          type="button"
+          onClick={p.run}
+          disabled={anyBusy || p.refusal !== null}
+          title={p.refusal ?? p.label}
+          aria-label={p.refusal ? `${p.label} — ${p.refusal}` : p.label}
+          data-project-primary={primary.kind}
+          className={primaryClass}
+        >
+          {p.busyKey && busy === p.busyKey ? <Loader2 aria-hidden className="size-4 animate-spin" /> : PRIMARY_ICON[primary.kind]}
+        </button>
+      ))}
+
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
           <button
             type="button"
-            onClick={() => setEditOpen(true)}
-            title={t('agentsGrid.card.open', { name })}
-            className="flex min-w-0 items-center gap-1.5 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title={t('agentsGrid.card.actions', { name })}
+            aria-label={t('agentsGrid.card.actions', { name })}
+            className={cn(
+              'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-[opacity,color,background-color] hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring',
+              ON_HOVER,
+            )}
           >
-            <span className="truncate text-[14px] font-semibold leading-tight tracking-tight">{name}</span>
-            {hidden && <EyeOff aria-label={t('agentsGrid.card.hidden')} className="size-3.5 shrink-0 text-muted-foreground" />}
+            <MoreHorizontal aria-hidden className="size-4" />
           </button>
-          <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-            <span role="img" aria-label={healthLabel} title={healthLabel} className={cn('size-2 shrink-0 rounded-full', DOT[reading.health])} />
-            <span className="truncate tabular-nums">{lastSeen}</span>
-          </span>
-        </div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">
+          {main && (
+            <DropdownMenuItem asChild>
+              <ChatLink href={chatHref(main.name)}>
+                <MessageSquare aria-hidden />{t('agentsGrid.openAgent', { name: agentLabel(main) })}
+              </ChatLink>
+            </DropdownMenuItem>
+          )}
+          {git?.remote_web && (
+            <DropdownMenuItem asChild>
+              <a href={git.remote_web} target="_blank" rel="noreferrer">
+                {isGithub ? <GithubIcon /> : <GitBranch aria-hidden />}{t('agentsGrid.card.openCode')}
+              </a>
+            </DropdownMenuItem>
+          )}
+          {project.cwd && (
+            <DropdownMenuItem onSelect={openTerminal}>
+              <SquareTerminal aria-hidden />{t('agentsGrid.card.openTerminal')}
+            </DropdownMenuItem>
+          )}
+          {docked?.url && (
+            <DropdownMenuItem asChild>
+              <a href={docked.url} target="_blank" rel="noreferrer">
+                <ExternalLink aria-hidden />{t('agentsGrid.openUrl', { url: docked.url.replace(/^https?:\/\//, '') })}
+              </a>
+            </DropdownMenuItem>
+          )}
 
-        <div className="-mr-1 -mt-1 flex shrink-0 items-center">
-          {p && primary && ('href' in p ? (
-            <ChatLink href={p.href} title={p.label} aria-label={p.label} data-project-primary={primary.kind} className={primaryClass}>
-              {PRIMARY_ICON[primary.kind]}
-            </ChatLink>
-          ) : (
-            <button
-              type="button"
-              onClick={p.run}
-              disabled={anyBusy || p.refusal !== null}
-              title={p.refusal ?? p.label}
-              aria-label={p.refusal ? `${p.label} — ${p.refusal}` : p.label}
-              data-project-primary={primary.kind}
-              className={primaryClass}
-            >
-              {p.busyKey && busy === p.busyKey ? <Loader2 aria-hidden className="size-4 animate-spin" /> : PRIMARY_ICON[primary.kind]}
-            </button>
-          ))}
+          {watcher?.state === 'running' && (
+            <DropdownMenuItem disabled={anyBusy} onSelect={() => void grepaiAct('stop')}>
+              <Square aria-hidden />{t('agentsGrid.stopGrepaiWatcher')}
+            </DropdownMenuItem>
+          )}
+          {watcher?.state === 'stopped' && primary?.kind !== 'watcher-stopped' && (
+            <DropdownMenuItem disabled={anyBusy} onSelect={() => void grepaiAct('start')}>
+              <Play aria-hidden />{t('agentsGrid.restartGrepaiWatcher')}
+            </DropdownMenuItem>
+          )}
+          {watcher?.state === 'not-indexed' && primary?.kind !== 'never-indexed' && (
+            <DropdownMenuItem disabled={anyBusy} onSelect={() => void grepaiAct('init')}>
+              <Zap aria-hidden />{t('agentsGrid.indexProject')}
+            </DropdownMenuItem>
+          )}
 
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                title={t('agentsGrid.card.actions', { name })}
-                aria-label={t('agentsGrid.card.actions', { name })}
-                className={cn(
-                  'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-[opacity,color,background-color] hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring',
-                  ON_HOVER,
-                )}
-              >
-                <MoreHorizontal aria-hidden className="size-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-52">
-              {main && (
-                <DropdownMenuItem asChild>
-                  <ChatLink href={chatHref(main.name)}>
-                    <MessageSquare aria-hidden />{t('agentsGrid.openAgent', { name: agentLabel(main) })}
-                  </ChatLink>
-                </DropdownMenuItem>
-              )}
-              {git?.remote_web && (
-                <DropdownMenuItem asChild>
-                  <a href={git.remote_web} target="_blank" rel="noreferrer">
-                    {isGithub ? <GithubIcon /> : <GitBranch aria-hidden />}{t('agentsGrid.card.openCode')}
-                  </a>
-                </DropdownMenuItem>
-              )}
-              {project.cwd && (
-                <DropdownMenuItem onSelect={openTerminal}>
-                  <SquareTerminal aria-hidden />{t('agentsGrid.card.openTerminal')}
-                </DropdownMenuItem>
-              )}
-              {docked?.url && (
-                <DropdownMenuItem asChild>
-                  <a href={docked.url} target="_blank" rel="noreferrer">
-                    <ExternalLink aria-hidden />{t('agentsGrid.openUrl', { url: docked.url.replace(/^https?:\/\//, '') })}
-                  </a>
-                </DropdownMenuItem>
-              )}
+          {hasRemote && (git?.ahead ?? 0) > 0 && primary?.kind !== 'git-push' && (
+            <DropdownMenuItem disabled={anyBusy || pushRefusal !== null} onSelect={() => void gitAct('push')}>
+              <Upload aria-hidden />{t('agentsGrid.gitPush', { count: git?.ahead ?? 0 })}
+            </DropdownMenuItem>
+          )}
+          {git?.state === 'no-remote' && primary?.kind !== 'git-unpublished' && (
+            <DropdownMenuItem disabled={anyBusy || publishRefusal !== null} onSelect={openCreate}>
+              <CloudUpload aria-hidden />{t('agentsGrid.createRemoteAndPush')}
+            </DropdownMenuItem>
+          )}
+          {hasRemote && (
+            <DropdownMenuItem disabled={anyBusy || pushRefusal !== null} onSelect={() => void gitAct('fetch')}>
+              <RefreshCw aria-hidden />{t('agentsGrid.gitFetch')}
+            </DropdownMenuItem>
+          )}
 
-              {watcher?.state === 'running' && (
-                <DropdownMenuItem disabled={anyBusy} onSelect={() => void grepaiAct('stop')}>
-                  <Square aria-hidden />{t('agentsGrid.stopGrepaiWatcher')}
+          {docked && docked.state !== 'no-docker' && (
+            <>
+              {docked.state !== 'running' && primary?.kind !== 'docker-stopped' && (
+                <DropdownMenuItem disabled={anyBusy} onSelect={() => void dockerAct('start')}>
+                  <Play aria-hidden />{t('agentsGrid.startProjectContainers')}
                 </DropdownMenuItem>
               )}
-              {watcher?.state === 'stopped' && primary?.kind !== 'watcher-stopped' && (
-                <DropdownMenuItem disabled={anyBusy} onSelect={() => void grepaiAct('start')}>
-                  <Play aria-hidden />{t('agentsGrid.restartGrepaiWatcher')}
+              {docked.state !== 'stopped' && (
+                <DropdownMenuItem disabled={anyBusy} onSelect={() => void dockerAct('restart')}>
+                  <RotateCw aria-hidden />{t('agentsGrid.restartContainers')}
                 </DropdownMenuItem>
               )}
-              {watcher?.state === 'not-indexed' && primary?.kind !== 'never-indexed' && (
-                <DropdownMenuItem disabled={anyBusy} onSelect={() => void grepaiAct('init')}>
-                  <Zap aria-hidden />{t('agentsGrid.indexProject')}
+              {upContainers > 0 && (
+                <DropdownMenuItem disabled={anyBusy} onSelect={() => void dockerAct('stop')}>
+                  <Square aria-hidden />{t('agentsGrid.stopContainers')}
                 </DropdownMenuItem>
               )}
+            </>
+          )}
 
-              {hasRemote && (git?.ahead ?? 0) > 0 && primary?.kind !== 'git-push' && (
-                <DropdownMenuItem disabled={anyBusy || pushRefusal !== null} onSelect={() => void gitAct('push')}>
-                  <Upload aria-hidden />{t('agentsGrid.gitPush', { count: git?.ahead ?? 0 })}
-                </DropdownMenuItem>
-              )}
-              {git?.state === 'no-remote' && primary?.kind !== 'git-unpublished' && (
-                <DropdownMenuItem disabled={anyBusy || publishRefusal !== null} onSelect={openCreate}>
-                  <CloudUpload aria-hidden />{t('agentsGrid.createRemoteAndPush')}
-                </DropdownMenuItem>
-              )}
-              {hasRemote && (
-                <DropdownMenuItem disabled={anyBusy || pushRefusal !== null} onSelect={() => void gitAct('fetch')}>
-                  <RefreshCw aria-hidden />{t('agentsGrid.gitFetch')}
-                </DropdownMenuItem>
-              )}
+          <DropdownMenuItem onSelect={onToggleHidden}>
+            {hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+            {hidden ? t('agentsGrid.showProject') : t('agentsGrid.hideProject')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+            <Pencil aria-hidden />{t('agentsGrid.card.edit')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
 
-              {docked && docked.state !== 'no-docker' && (
-                <>
-                  {docked.state !== 'running' && primary?.kind !== 'docker-stopped' && (
-                    <DropdownMenuItem disabled={anyBusy} onSelect={() => void dockerAct('start')}>
-                      <Play aria-hidden />{t('agentsGrid.startProjectContainers')}
-                    </DropdownMenuItem>
-                  )}
-                  {docked.state !== 'stopped' && (
-                    <DropdownMenuItem disabled={anyBusy} onSelect={() => void dockerAct('restart')}>
-                      <RotateCw aria-hidden />{t('agentsGrid.restartContainers')}
-                    </DropdownMenuItem>
-                  )}
-                  {upContainers > 0 && (
-                    <DropdownMenuItem disabled={anyBusy} onSelect={() => void dockerAct('stop')}>
-                      <Square aria-hidden />{t('agentsGrid.stopContainers')}
-                    </DropdownMenuItem>
-                  )}
-                </>
-              )}
-
-              <DropdownMenuItem onSelect={onToggleHidden}>
-                {hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-                {hidden ? t('agentsGrid.showProject') : t('agentsGrid.hideProject')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                <Pencil aria-hidden />{t('agentsGrid.card.edit')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
-      <div className="flex min-w-0 items-center gap-1.5" data-project-signals>
-        <Pastille tone={reading.signals.index} detail={`${t('agentsGrid.grepaiIndex')} — ${indexDetail(watcher)}`}>
-          <ScanSearch aria-hidden className="size-3.5 shrink-0" />
+  const pastilles = (
+    <div className={cn('flex min-w-0 items-center gap-1.5', row && 'hidden shrink-0 sm:flex')} data-project-signals>
+      <Pastille tone={reading.signals.index} detail={`${t('agentsGrid.grepaiIndex')} — ${indexDetail(watcher)}`}>
+        <ScanSearch aria-hidden className="size-3.5 shrink-0" />
+      </Pastille>
+      <Pastille tone={reading.signals.git} detail={`${t('agentsGrid.gitPublication')} — ${gitDetail(git)}`}>
+        {isGithub ? <GithubIcon className="size-3.5 shrink-0" /> : <GitBranch aria-hidden className="size-3.5 shrink-0" />}
+        {gitText && <span className="truncate">{gitText}</span>}
+      </Pastille>
+      {docked && reading.signals.docker && (
+        <Pastille tone={reading.signals.docker} detail={`${t('agentsGrid.dockerContainers')} — ${dockerDetail(docked)}`}>
+          <DockerIcon className="size-3.5 shrink-0" />
         </Pastille>
-        <Pastille tone={reading.signals.git} detail={`${t('agentsGrid.gitPublication')} — ${gitDetail(git)}`}>
-          {isGithub ? <GithubIcon className="size-3.5 shrink-0" /> : <GitBranch aria-hidden className="size-3.5 shrink-0" />}
-          {gitText && <span className="truncate">{gitText}</span>}
-        </Pastille>
-        {docked && reading.signals.docker && (
-          <Pastille tone={reading.signals.docker} detail={`${t('agentsGrid.dockerContainers')} — ${dockerDetail(docked)}`}>
-            <DockerIcon className="size-3.5 shrink-0" />
-          </Pastille>
-        )}
-      </div>
-
-      {inMission.length > 0 && (
-        <p className="truncate text-[11.5px] text-muted-foreground" title={inMission.join(', ')}>
-          {t('agentsGrid.card.atWork', { count: inMission.length })}
-        </p>
       )}
+    </div>
+  );
 
-      {problemsLine && (
-        <p role="status" className="mt-auto truncate text-[11.5px] font-medium text-amber-700 dark:text-amber-400" title={problemsLine}>
-          {problemsLine}
-        </p>
-      )}
-
+  const dialogs = (
+    <>
       {git && (
         <GitRemoteCreateDialog
           open={createOpen}
@@ -603,6 +603,69 @@ export function ProjectCard({
       {editOpen && (
         <ProjectEditDialog slug={project.slug} onSaved={onEdited} onClose={() => setEditOpen(false)} />
       )}
+    </>
+  );
+
+  if (row) {
+    return (
+      <article
+        data-agents-context-local
+        data-project-card={project.slug}
+        data-project-layout="row"
+        onClick={onCardClick}
+        className={cn(
+          'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-card px-3 py-2 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
+          hidden && 'bg-card/60',
+        )}
+      >
+        {avatar}
+        {identity}
+        {pastilles}
+        <p
+          role={problemsLine ? 'status' : undefined}
+          className="hidden min-w-0 flex-1 truncate text-[11.5px] font-medium text-amber-700 dark:text-amber-400 md:block"
+          title={problemsLine || undefined}
+        >
+          {problemsLine}
+        </p>
+        {actions}
+        {dialogs}
+      </article>
+    );
+  }
+
+  return (
+    <article
+      data-agents-context-local
+      data-project-card={project.slug}
+      onClick={onCardClick}
+      className={cn(
+        'group relative flex min-h-[9.5rem] min-w-0 cursor-pointer flex-col gap-2 rounded-xl bg-card p-3.5 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
+        // A hidden project shown again reads as set aside, not as faded out.
+        hidden && 'bg-card/60',
+      )}
+    >
+      <div className="flex items-start gap-3">
+        {avatar}
+        {identity}
+        {actions}
+      </div>
+
+      {pastilles}
+
+      {inMission.length > 0 && (
+        <p className="truncate text-[11.5px] text-muted-foreground" title={inMission.join(', ')}>
+          {t('agentsGrid.card.atWork', { count: inMission.length })}
+        </p>
+      )}
+
+      {problemsLine && (
+        <p role="status" className="mt-auto truncate text-[11.5px] font-medium text-amber-700 dark:text-amber-400" title={problemsLine}>
+          {problemsLine}
+        </p>
+      )}
+
+      {dialogs}
     </article>
   );
 }
