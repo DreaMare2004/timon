@@ -6,6 +6,9 @@
  * projects folded into chips, and a drop zone that moves a dragged project
  * into it. The "Resting workspaces" block lists the workspaces whose projects
  * all sleep, one compact row each, a click unfolding the section.
+ *
+ * In the list layout a section shows every project as a row, the sleeping ones
+ * included: a list is read top to bottom, there is nothing to fold.
  */
 import { useState, type DragEvent, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -214,8 +217,10 @@ function HeaderActions({ workspace, name, href, canManage, onEdit, onDelete }: {
   </>;
 }
 
-export function WorkspaceSection({ section, stats, projectsBySlug, canManage, onEdit, onDelete, onDropProject, renderCard, initiallyUnfolded = false }: {
+export function WorkspaceSection({ section, stats, projectsBySlug, canManage, onEdit, onDelete, onDropProject, renderCard, initiallyUnfolded = false, layout = 'cards' }: {
   section: ProjectSection<SectionGroup>;
+  /** `list`: one row per project, sleeping ones included. */
+  layout?: 'cards' | 'list';
   /** Its sleeping projects start as cards: a resting workspace opened from its row. */
   initiallyUnfolded?: boolean;
   stats: SectionStats;
@@ -232,7 +237,8 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
   const [over, setOver] = useState(false);
   const projectCount = section.awake.length + section.sleeping.length;
   const name = section.workspace?.name ?? t('projectSections.unsorted');
-  const cards = unfolded ? [...section.awake, ...section.sleeping] : section.awake;
+  const list = layout === 'list';
+  const cards = unfolded || list ? [...section.awake, ...section.sleeping] : section.awake;
 
   const accept = (event: DragEvent) => {
     if (!canManage || !draggedProject(event)) return;
@@ -275,7 +281,7 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
       />
 
       {cards.length > 0 && (
-        <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))]">
+        <div className={list ? 'flex flex-col gap-1.5' : 'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))]'}>
           {cards.map((g) => renderCard(g))}
         </div>
       )}
@@ -286,7 +292,7 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
         </p>
       )}
 
-      {section.sleeping.length > 0 && (
+      {section.sleeping.length > 0 && !list && (
         <div className="flex flex-wrap items-center gap-1.5 px-1">
           {!unfolded && section.sleeping.map((g) => (
             <button
@@ -320,12 +326,24 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
 }
 
 /** The workspaces whose projects all sleep: one line each, a click unfolds the section under it. */
-export function RestingWorkspaces({ sections, renderSection }: {
+export function RestingWorkspaces({ sections, renderSection, allOpen = false }: {
   sections: ProjectSection<SectionGroup>[];
   renderSection: (section: ProjectSection<SectionGroup>) => ReactNode;
+  /** The list layout: every resting section shown in full, no row to click. */
+  allOpen?: boolean;
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   if (sections.length === 0) return null;
+  if (allOpen) {
+    return (
+      <section aria-labelledby="resting-workspaces" className="flex flex-col gap-2 pt-4">
+        <h2 id="resting-workspaces" className="px-3 text-[12px] font-medium text-muted-foreground">
+          {t('projectSections.resting')}
+        </h2>
+        {sections.map((section) => <div key={section.key}>{renderSection(section)}</div>)}
+      </section>
+    );
+  }
   const toggle = (key: string) => setOpen((prev) => {
     const next = new Set(prev);
     if (next.has(key)) next.delete(key);
