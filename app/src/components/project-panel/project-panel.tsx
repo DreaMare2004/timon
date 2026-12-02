@@ -252,6 +252,13 @@ function SideFrame({ onClose, children }: { onClose: () => void; children: React
         <DialogPrimitive.Content
           aria-describedby={undefined}
           data-project-panel=""
+          onOpenAutoFocus={(event) => {
+            // Radix would focus the first button, the head's "…", and ring it as if
+            // the person had tabbed there: the open field takes the focus, else the panel.
+            event.preventDefault();
+            const panel = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+            (panel?.querySelector<HTMLElement>('[data-project-field-editor] input') ?? panel)?.focus();
+          }}
           onEscapeKeyDown={(event) => {
             if (document.activeElement?.closest('[data-project-field-editor]')) event.preventDefault();
           }}
@@ -282,7 +289,7 @@ function PhoneFrame({ title, onClose, children }: { title: string; onClose: () =
         dragFrom="head"
         fill={0.9}
         under
-        initialFocus={(panel) => panel.querySelector<HTMLElement>('[data-project-field-editor] input, [role="tab"][data-state="active"]')}
+        initialFocus={(panel) => panel.querySelector<HTMLElement>('[data-project-field-editor] input') ?? panel}
       >
         <div className="flex min-h-0 flex-1 flex-col" data-project-panel="">{children}</div>
       </BottomSheet>
