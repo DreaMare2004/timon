@@ -7,7 +7,7 @@
  */
 import './test-home.js';
 import '../tests/helpers/paid-license.js';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
@@ -70,6 +70,29 @@ const LAUNCHER = '/opt/timon/timon-fence';
 
 type FakeChild = EventEmitter & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough };
 
+// Every launch here is a live mission until its stand-in process exits, and the spawn
+// circuit breaker refuses a launch beyond its ceiling: each test ends what it started.
+const started = new Set<FakeChild>();
+
+function fakeChild(pid: number): FakeChild {
+  const child = Object.assign(new EventEmitter(), {
+    pid, stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), killed: false,
+    kill() { this.killed = true; return true; },
+  });
+  started.add(child);
+  return child;
+}
+
+function end(child: FakeChild, code = 0): void {
+  if (!started.delete(child)) return;
+  child.emit('exit', code, null);
+  child.emit('close', code, null);
+}
+
+afterEach(() => {
+  for (const child of [...started]) end(child);
+});
+
 async function launch(agent = 'fence.witness', source?: { channel: string; meta?: unknown }): Promise<{ cmd: string; args: string[]; env: NodeJS.ProcessEnv; policy: FencePolicy; missionId: string; child: FakeChild }> {
   const host = getHost();
   const original = { spawn: host.spawn, fence: host.fence };
@@ -83,10 +106,7 @@ async function launch(agent = 'fence.witness', source?: { channel: string; meta?
     },
     witness: async () => ({ ran: true, status: 0, stderr: '' }),
   };
-  const child = Object.assign(new EventEmitter(), {
-    pid: 4247, stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), killed: false,
-    kill() { this.killed = true; return true; },
-  });
+  const child = fakeChild(4247);
   const seen = { cmd: '', args: [] as string[], env: {} as NodeJS.ProcessEnv };
   host.fence = fence;
   host.spawn = ((cmd: string, args: string[], opts?: { env?: NodeJS.ProcessEnv }) => {
@@ -198,10 +218,7 @@ test('without a fence on the machine, auto launches the bare CLI with the plain 
   const host = getHost();
   const original = { spawn: host.spawn, fence: host.fence };
   const seen = { cmd: '', args: [] as string[], env: {} as NodeJS.ProcessEnv };
-  const child = Object.assign(new EventEmitter(), {
-    pid: 4248, stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), killed: false,
-    kill() { this.killed = true; return true; },
-  });
+  const child = fakeChild(4248);
   host.fence = { mechanism: 'landlock', probe: () => ({ available: false, reason: 'kernel without Landlock', abi: 0 }), wrap: () => { throw new Error('never'); }, witness: async () => ({ ran: true, status: 0, stderr: '' }) };
   host.spawn = ((cmd: string, args: string[], opts?: { env?: NodeJS.ProcessEnv }) => {
     seen.cmd = cmd; seen.args = args; seen.env = (opts?.env ?? {}) as NodeJS.ProcessEnv;
@@ -353,8 +370,7 @@ test('a path the fence refuses, met by a tool in a turn that goes on, is named i
   assert.equal(refusal?.access, 'read');
   assert.equal(refusal?.timonHome, true);
   assert.equal(refusal?.grantable, false);
-  child.emit('exit', 0, null);
-  child.emit('close', 0, null);
+  end(child);
 });
 
 test('a refusal naming no path, in a turn that fails, names the fence and its setting once', async () => {
@@ -371,8 +387,7 @@ test('a refusal naming no path, in a turn that fails, names the fence and its se
   assert.deepEqual(suspicion?.setting, { category: 'system', tab: 'security' });
   const { dbApi } = await import('./db.js');
   assert.equal(dbApi.listEvents(missionId).filter((e) => e.type === 'fence_refused').length, 0, 'no path, so no refusal to offer');
-  child.emit('exit', 1, null);
-  child.emit('close', 1, null);
+  end(child, 1);
 });
 
 test('a mission that meets refused folder after refused folder gets a few notices, not one per folder', POSIX_ONLY, async () => {
@@ -385,6 +400,5 @@ test('a mission that meets refused folder after refused folder gets a few notice
   child.stdout.write(codexLine({ type: 'turn.completed', usage: { input_tokens: 900, output_tokens: 40 } }));
   const refusals = await eventsOf(missionId, 'fence_refused', 150);
   assert.equal(refusals.length, 5, refusals.map((r) => String(r.path)).join(', '));
-  child.emit('exit', 0, null);
-  child.emit('close', 0, null);
+  end(child);
 });
