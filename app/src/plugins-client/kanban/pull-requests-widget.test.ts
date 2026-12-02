@@ -756,6 +756,21 @@ test('the column lists only the fields a pull request has, and no block when it 
   }
 });
 
+test('checks the account cannot read are said in the card, not shown as none', async () => {
+  const m = await mount([pull()], undefined, false, undefined, { ...PAGE, checks: [], checksMore: 0, unreadable: ['statusCheckRollup'] });
+  try {
+    await m.choose(document.querySelector('[data-stack-project]'), 'acme');
+    await m.click(document.querySelector('[data-pull-row="12"] [data-pull-open]'));
+    const checks = document.querySelector('[data-pull-dialog] [data-pull-box-checks]');
+    assert.equal(checks?.getAttribute('data-pull-box-checks'), 'unreadable');
+    assert.match(checks?.textContent ?? '', /Checks not readable with this account/);
+    await m.key(document.activeElement ?? document.body, 'Escape');
+    await new Promise((r) => setTimeout(r, 30));
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('while GitHub\'s page is read, the card is there with its gestures and says so', async () => {
   let answer: (res: Response) => void = () => {};
   const pending = new Promise<Response>((resolve) => { answer = resolve; });
