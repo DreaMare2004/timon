@@ -46,6 +46,7 @@ import {
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitTaskRefusal, isPlausibleGitRef } from '../../task-git.js';
+import { taskWorkspaceRefusal } from '../../task-workspace.js';
 import { taskOriginFromRequest, withTaskOrigin } from '../../task-origin.js';
 import { backendRefusal, landingRefusal, pipelineRefusal, planGroupRefusal, projectRefusal } from './task-field-guards.js';
 import { isClosingOnly, parseTaskUpdateBody } from './task-update-body.js';
@@ -819,7 +820,12 @@ export function createTaskFromBody(
   if (landing) return { status: 400, json: { ...apiError('task_field_invalid', landing, { detail: landing }) } };
   // Refused here rather than BLOCKED at dispatch: the caller learns at once
   // that this host cannot run it (TODO #275).
-  const gitRefusal = gitTaskRefusal(type, { cwd: agentCwd(body.agent_name) });
+  const cwd = agentCwd(body.agent_name);
+  if (type === 'code' || type === 'merge') {
+    const detail = taskWorkspaceRefusal({ project: body.project ?? null, agent_name: body.agent_name }, cwd);
+    if (detail) return { status: 400, json: { ...apiError('task_field_invalid', detail, { detail }) } };
+  }
+  const gitRefusal = gitTaskRefusal(type, { cwd });
   if (gitRefusal) return { status: 400, json: { ...apiError('git_missing', gitRefusal) } };
   // The base becomes an argument of `git worktree add`: a leading `-` would be
   // read as a flag there. The dubious shape is refused here rather than
@@ -1683,6 +1689,12 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
         return;
       }
       type = body.type;
+    }
+    const nextType = type ?? task.type;
+    if ((reassigned || nextType !== task.type) && (nextType === 'code' || nextType === 'merge')) {
+      const agent = body.agent_name ?? task.agent_name;
+      const detail = taskWorkspaceRefusal({ project: task.project, agent_name: agent }, agentCwd(agent));
+      if (detail) { res.status(400).json(apiError('task_field_invalid', detail, { detail })); return; }
     }
     const schedWarning = checkScheduledAtPlausibility(sched.value, Date.now());
     if (schedWarning) console.warn(`[tasks] ${schedWarning}`);

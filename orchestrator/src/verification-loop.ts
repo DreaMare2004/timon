@@ -126,9 +126,10 @@ function projectOfTask(task: TaskRow): string | null {
   }
 }
 
-/** Host cwd of a task's agent (project root) — required to seed a child agent.
- *  Null if the config cannot be read. */
+/** Use the registered project root when seeding roles for an explicit project. */
 function cwdOfTask(task: TaskRow): string | null {
+  const projectCwd = task.project ? dbApi.getProjectRow(task.project)?.cwd : null;
+  if (projectCwd) return projectCwd;
   try {
     return loadConfig(task.agent_name).cwd ?? null;
   } catch {

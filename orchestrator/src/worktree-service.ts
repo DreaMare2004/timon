@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { loadConfig } from './agent.js';
 import { dbApi, type TaskRow } from './db.js';
 import { liveTaskHolder } from './task-launch-guard.js';
+import { taskWorkspaceRefusal } from './task-workspace.js';
 import {
   createWorktree, isGitRepo, releaseWorktreeFolder, removeWorktreeGuarded,
   type GuardedRemovalResult, type WorktreeInfo,
@@ -42,6 +43,8 @@ export function worktreeOfTask(task: TaskRow): {
 
 export async function createTaskWorktree(task: TaskRow, base?: string): Promise<WorktreeInfo> {
   const cfg = loadConfig(task.agent_name);
+  const detail = taskWorkspaceRefusal(task, cfg.cwd ?? null);
+  if (detail) throw new WorktreeServiceError('invalid', detail);
   if (!cfg.cwd) throw new WorktreeServiceError('invalid', 'agent has no cwd');
   if (!(await isGitRepo(cfg.cwd))) throw new WorktreeServiceError('invalid', `agent cwd is not a git repo: ${cfg.cwd}`);
   if (base !== undefined && !BASE_REF.test(base)) throw new WorktreeServiceError('invalid', `invalid base ref: "${base}"`);

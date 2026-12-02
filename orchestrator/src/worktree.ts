@@ -252,6 +252,10 @@ export async function createWorktree(
   // complete: `.git` exists from the first second of `git worktree add`, and a
   // task started on a checkout cut short would see half of its files missing (TIM-0164).
   if (existsSync(path) && (await isGitRepo(path))) {
+    const [existingRepo, requestedRepo] = await Promise.all([commonDirOf(path), commonDirOf(repoCwd)]);
+    if (!existingRepo || existingRepo !== requestedRepo) {
+      throw worktreeError(`The existing task worktree at ${path} is not in the requested repository. Move it with Git, then retry the task.`);
+    }
     const state = await checkoutState(path, stallMs);
     if (state === 'complete') {
       const existingBase = base ?? (await currentBranch(repoCwd)) ?? 'HEAD';

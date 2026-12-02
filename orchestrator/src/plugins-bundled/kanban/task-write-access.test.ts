@@ -6,12 +6,17 @@
  */
 import '../../test-home.js';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { after, test } from 'node:test';
 import express from 'express';
 import { dbApi } from '../../db.js';
+import { agentDir } from '../../paths.js';
+import { writeRoles } from '../../projects.js';
 import { registerRoutes } from './routes.js';
 import { registerRoutes as registerTodoRoutes } from './project-todo-routes.js';
 await import('../../../tests/helpers/claude-provider.js');
@@ -193,6 +198,31 @@ test('POST: anonymous is 401, kanban:read alone 403, and no task is created', as
 test('POST: a writer still creates a task', async () => {
   const res = await call('POST', '/api/tasks', 'writer', { title: 'Created by a writer', agent_name: 'witness', type: 'research' });
   assert.equal(res.status, 201, await res.clone().text());
+});
+
+test('POST: a code task cannot combine one project’s workspace with another project’s coder role', async () => {
+  for (const project of ['project-a', 'project-b']) {
+    const cwd = join(process.env.TIMON_HOME!, project);
+    const agent = `${project}.coder`;
+    mkdirSync(cwd);
+    execFileSync('git', ['init', '-q', cwd]);
+    dbApi.upsertProject(project, { cwd });
+    mkdirSync(agentDir(agent), { recursive: true });
+    writeFileSync(join(agentDir(agent), 'config.json'), JSON.stringify({ cwd, project, role: 'coder' }));
+    writeFileSync(join(agentDir(agent), 'system-prompt.md'), 'Test');
+  }
+  writeRoles('project-b', { code: { agent: 'project-b.coder' } });
+  const task = { title: 'Cross-project code task', type: 'code', agent_name: 'project-a.coder', project: 'project-b' };
+  const refused = await call('POST', '/api/tasks', 'writer', task);
+  assert.equal(refused.status, 400, await refused.clone().text());
+  assert.match((await refused.json() as { error: string }).error, /project-a\.coder.*project-b/);
+  assert.equal(dbApi.listTasks().some((row) => row.title === task.title), false);
+
+  const accepted = await call('POST', '/api/tasks', 'writer', { ...task, agent_name: 'project-b.coder' });
+  assert.equal(accepted.status, 201, await accepted.clone().text());
+  const { task: { id } } = await accepted.json() as { task: { id: string } };
+  assert.equal((await put(id, 'writer', { agent_name: 'project-a.coder' })).status, 400);
+  assert.equal(dbApi.getTask(id)?.agent_name, 'project-b.coder');
 });
 
 test('POST: an unknown field is a 400 that names it, and no task is created', async () => {
