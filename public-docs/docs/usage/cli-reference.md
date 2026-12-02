@@ -315,6 +315,8 @@ Notifications (human center — sidebar canvas):
   timon notify action_required <title…> [--body TEXT] [--urgent] [--dismiss-on reply,task_done] [--ttl MIN]
                        closes by itself on the human's reply in the mission (default), the task's DONE, or after --ttl (default 24 h with no trigger, 7 days with one)
     --mission-id is auto-injected from TIMON_MISSION_ID if not provided.
+  timon notify list [--type T] [--archived] [--limit N] [--json]   active cards (archived ones with --archived)
+  timon notify dismiss <id…> | --all [--type T]                    closes cards, as the app's buttons do
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
   timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
@@ -1119,6 +1121,12 @@ usage: timon memory show <project|agent> <id> [file]
 
 ```text
 usage: timon memory <rule <add|list|rm> | search <query…> | overview | show <project|agent> <id> [file]>
+```
+
+### timon notify dismiss id… | --all [--type report|alert|action_required]
+
+```text
+usage: timon notify dismiss <id…> | --all [--type report|alert|action_required]
 ```
 
 ### timon browser recording get id

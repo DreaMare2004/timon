@@ -164,11 +164,13 @@ test('the policy opens the mission\'s worktree, repository and provider folders,
   assert.ok(policy.rw.includes(join(MAIN, '.git')), 'the repository the worktree names back');
   assert.ok(policy.rw.includes(MAIN), 'the main checkout, which a merge fast-forwards');
   assert.ok(policy.rw.includes(join(REAL_HOME, 'provider-runs', 'provider-codex', run.missionId)), 'the CLI\'s per-mission home');
+  const shared = join(REAL_HOME, 'provider-cache', '.shared', 'provider-codex');
+  assert.ok(policy.rw.includes(shared), 'the provider\'s shared downloads');
   assert.ok(policy.deny.includes(REAL_HOME) && policy.deny.includes(TIMON_HOME), 'under both spellings');
   for (const path of policy.rw) {
     if (!path.startsWith(`${REAL_HOME}${sep}`)) continue;
     assert.ok(
-      [REAL_WT, join(REAL_HOME, 'tmp', 'missions'), join(REAL_HOME, 'provider-runs', 'provider-codex'), join(REAL_HOME, 'provider-cache', 'provider-codex'), join(REAL_HOME, 'provider-cache', '.agents', 'fence.witness'), join(REAL_HOME, 'agents', 'fence.witness'), join(REAL_HOME, 'series-worktrees', run.missionId)]
+      [REAL_WT, join(REAL_HOME, 'tmp', 'missions'), join(REAL_HOME, 'provider-runs', 'provider-codex'), shared, join(REAL_HOME, 'provider-cache', '.agents', 'fence.witness'), join(REAL_HOME, 'agents', 'fence.witness'), join(REAL_HOME, 'series-worktrees', run.missionId)]
         .some((own) => path === own || path.startsWith(`${own}${sep}`)),
       `${path} is one of the mission's own folders`,
     );
@@ -337,9 +339,10 @@ test('a path the fence refuses, met by a tool in a turn that goes on, is named i
   child.stdout.write(codexLine({ type: 'thread.started', thread_id: 'thread-productive' }));
   child.stdout.write(codexLine({ type: 'turn.started' }));
   child.stdout.write(commandRun('item_1', `cat ${refused}`, `cat: ${refused}: Permission denied\n`));
-  // The same path again, and a refusal the OS gives anyway: neither adds a notice.
+  // The same path again, and a path the daemon cannot open either: neither adds a notice.
   child.stdout.write(commandRun('item_2', `cat ${refused}`, `cat: ${refused}: Permission denied\n`));
-  child.stdout.write(commandRun('item_3', 'cat /proc/1/mem', 'cat: /proc/1/mem: Permission denied\n'));
+  const missing = join(TIMON_HOME, 'run', 'missing-refusal.txt');
+  child.stdout.write(commandRun('item_3', `cat ${missing}`, `cat: ${missing}: Permission denied\n`));
   child.stdout.write(codexLine({ type: 'item.completed', item: { id: 'item_4', type: 'agent_message', text: 'Read what I could.' } }));
   child.stdout.write(codexLine({ type: 'turn.completed', usage: { input_tokens: 900, output_tokens: 40 } }));
   const refusals = await eventsOf(missionId, 'fence_refused', 100);

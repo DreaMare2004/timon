@@ -4535,6 +4535,15 @@ const listActiveDismissOnByMissionStmt = db.prepare(
 const listActiveDismissOnByTaskStmt = db.prepare(
   `SELECT * FROM notifications WHERE task_id = ? AND dismiss_on IS NOT NULL AND dismissed_at IS NULL`,
 );
+const listActiveByTaskTypeStmt = db.prepare(
+  `SELECT * FROM notifications WHERE task_id = ? AND type = ? AND dismissed_at IS NULL`,
+);
+// No foreign key ties a card to its task: a task deleted while the daemon was
+// down (or by an older one) leaves its alert open with nothing left to close it.
+const listActiveOrphanTaskAlertsStmt = db.prepare(
+  `SELECT n.* FROM notifications n WHERE n.type = 'alert' AND n.dismissed_at IS NULL
+     AND n.task_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = n.task_id)`,
+);
 const listExpiredNotificationsStmt = db.prepare(
   `SELECT * FROM notifications WHERE dismissed_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?`,
 );
@@ -8232,6 +8241,13 @@ export const dbApi = {
       ? listActiveDismissOnByMissionStmt.all(link.missionId)
       : listActiveDismissOnByTaskStmt.all(link.taskId)) as NotificationRow[];
     return rows.filter((n) => parseDismissOn(n.dismiss_on).includes(trigger));
+  },
+  listActiveNotificationsByTask(taskId: string, type: NotificationType): NotificationRow[] {
+    return listActiveByTaskTypeStmt.all(taskId, type) as NotificationRow[];
+  },
+  /** Open alerts whose task no longer exists. */
+  listActiveOrphanTaskAlerts(): NotificationRow[] {
+    return listActiveOrphanTaskAlertsStmt.all() as NotificationRow[];
   },
   listExpiredNotifications(now = Date.now()): NotificationRow[] {
     return listExpiredNotificationsStmt.all(now) as NotificationRow[];
