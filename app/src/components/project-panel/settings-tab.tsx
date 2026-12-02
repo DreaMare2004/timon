@@ -63,6 +63,15 @@ export function shownColor(fields: Pick<ProjectEditFields, 'color' | 'name' | 's
   return fields.color.trim() || autoColor(fields.name || fields.slug || 'project');
 }
 
+/**
+ * Whether the project shows the colour drawn from its name: none stored, or the
+ * very one the daemon stores for "auto" (it always writes a colour).
+ */
+export function isAutoColor(fields: Pick<ProjectEditFields, 'color' | 'name' | 'slug'>): boolean {
+  const own = fields.color.trim().toLowerCase();
+  return !own || own === autoColor(fields.name || fields.slug || 'project').toLowerCase();
+}
+
 /** A project's round mark: its logo, its emoji, or its initials on its colour. */
 export function ProjectMark({ fields, size = 40 }: { fields: Pick<ProjectEditFields, 'color' | 'name' | 'slug' | 'icon'>; size?: number }): ReactElement {
   const color = shownColor(fields);
@@ -91,7 +100,7 @@ function statusOf(field: ProjectField, fields: ProjectEditFields, locked: boolea
       return (
         <span className="flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: shownColor(fields) }} />
-          {fields.color.trim() || t('projectPanel.colorAuto')}
+          {isAutoColor(fields) ? t('projectPanel.colorAuto') : fields.color.trim()}
         </span>
       );
     case 'icon': return isIconUrl(fields.icon) ? t('projectPanel.logoSet') : fields.icon.trim() || notSet;

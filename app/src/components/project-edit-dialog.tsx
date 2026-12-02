@@ -136,8 +136,12 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
     if (draft.workspace.trim()) body.workspace = draft.workspace.trim();
     if (draft.cwd.trim()) body.cwd = draft.cwd.trim();
     if (draft.speech.trim()) body.speech = draft.speech.trim();
+    const isEdit = !!editingSlug;
+    // An emptied colour is the one field sent empty: it puts the project back on
+    // its auto colour. Only when the record had one, so an unread record clears nothing.
+    const stored = project?.slug === slug ? project.fields.color : '';
+    if (isEdit && !draft.color.trim() && stored) body.color = '';
     try {
-      const isEdit = !!editingSlug;
       const url = isEdit
         ? `/api/ui/projects/${encodeURIComponent(slug)}/meta`
         : '/api/ui/projects';
@@ -153,7 +157,7 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
       toast.success(t(isEdit ? 'projectsPage.updated' : 'projectsPage.created', { slug }));
       // A privileged save is accepted even when the daemon cannot use the path:
       // say so now, not when a card later shows an empty signal row.
-      const saved = await r.json().catch(() => ({})) as { warnings?: CwdWarning[] };
+      const saved = await r.json().catch(() => ({})) as { meta?: { color?: string | null }; warnings?: CwdWarning[] };
       for (const w of saved.warnings ?? []) {
         if (w.field !== 'cwd') continue;
         const key = w.error === 'denied' ? 'cwdWarnDenied'
@@ -171,6 +175,8 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
           for (const key of Object.keys(fields) as (keyof ProjectEditFields)[]) {
             fields[key] = fields[key].trim() || kept?.[key] || '';
           }
+          // A colour put back on auto is the one the daemon drew: show that one.
+          if (body.color === '') fields.color = saved.meta?.color ?? '';
           return { slug, fields: { ...fields, slug } };
         });
       } else {
@@ -183,7 +189,7 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
     } finally {
       setBusy(null);
     }
-  }, [editingSlug, onSaved]);
+  }, [editingSlug, project, onSaved]);
 
   /** `query` is empty on the first attempt; the daemon answers 409 with the agent list when some are left. */
   const removeWith = useCallback(async (query: string): Promise<boolean> => {
