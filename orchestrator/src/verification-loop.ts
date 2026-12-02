@@ -54,7 +54,7 @@ import { taskProjectSlug } from './task-project.js';
 import { readRoles } from './projects.js';
 import { inheritedLlm, resolveRoleAgent } from './agent-seed.js';
 import { notifyUser } from './notify.js';
-import { daemonMessage } from './daemon-message.js';
+import { daemonMessage, decodeDaemonMessage, type DaemonMessage } from './daemon-message.js';
 import { warnSandboxCascadeAhead } from './sandbox-cascade.js';
 import { parseReviewVerdict } from './review-verdict.js';
 import { execFileHost } from './host/index.js';
@@ -714,3 +714,37 @@ export async function runVerificationChain(task: TaskRow): Promise<void> {
 }
 
 export const VERIFICATION_MAX_ITERATIONS = MAX_ITERATIONS;
+
+/** Where a chain stopped on the iteration cap: its root and the root's block. */
+export interface ChainCapHold {
+  rootId: string;
+  reason: string;
+  code: DaemonMessage;
+}
+
+/**
+ * The cap hold of the chain `task` belongs to: its root sits BLOCKED on
+ * `verification_cap_reached`. The cap is a stop only a person lifts, by moving
+ * the root off BLOCKED. Checking it only when the next round is created let a
+ * pilot that read `changes_requested` put the last code round back in the
+ * queue, and the dispatcher ran a fourth round.
+ */
+export function chainCapHold(
+  task: Pick<TaskRow, 'id' | 'type' | 'verification_root_id'>,
+  getTask: (id: string) => TaskRow | undefined = (id) => dbApi.getTask(id),
+): ChainCapHold | null {
+  if (task.type !== 'code' && task.type !== 'review') return null;
+  const rootId = task.verification_root_id;
+  if (!rootId || rootId === task.id) return null;
+  const root = getTask(rootId);
+  if (!root || root.status !== 'BLOCKED') return null;
+  const code = decodeDaemonMessage(root.blocked_reason_code);
+  if (code?.code !== 'verification_cap_reached') return null;
+  const reason = [
+    `Chain root ${rootId} is blocked on the cap of ${MAX_ITERATIONS} review rounds: no further round runs.`,
+    `A person lifts the cap by moving the root off BLOCKED, then puts this task back in the queue.`,
+    ``,
+    root.blocked_reason ?? '',
+  ].join('\n').trimEnd();
+  return { rootId, reason, code };
+}
