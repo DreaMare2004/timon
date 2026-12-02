@@ -39,6 +39,11 @@ export type ProjectEditDialogValue = {
    * window stays open on it.
    */
   slug: string | null;
+  /**
+   * The tab the window opens on, for the project it was opened on (a tab id of
+   * `project-panel/`, e.g. `settings`); absent, the overview.
+   */
+  initialTab?: string;
   /** The stored record once read (edit only); `null` while it is read, on creation, or when it cannot be read. */
   project: ProjectEditFields | null;
   /** The gesture under way: the occupant greys its buttons. */

@@ -14,7 +14,7 @@ Your projects are the **Projects** view of the **Agents** page: open **Agents** 
 
 ## The project panel
 
-Creating a project, opening one from its card, or choosing **Project settings…** in the project menu above the chat's message box opens the project's panel at the right of the window, over the page you were on. On a phone it rises from the bottom of the screen instead. Close it with its close button, **Escape** or a click outside it.
+Creating a project, opening one from its card, or choosing **Project settings…** in the project menu above the chat's message box opens the project's panel at the right of the window, over the page you were on; **Project settings…** opens it straight on its **Settings** tab. On a phone it rises from the bottom of the screen instead. Close it with its close button, **Escape** or a click outside it.
 
 Its head shows the project's logo, its name, its workspace and when it was last active. Its **…** menu holds **Delete** (see [Deleting a project](#deleting-a-project)). Below come five tabs:
 

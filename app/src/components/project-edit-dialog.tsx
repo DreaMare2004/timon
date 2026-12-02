@@ -69,6 +69,8 @@ async function otherProjects(slug: string): Promise<string[]> {
 export type ProjectEditDialogProps = {
   /** `null` = creation; otherwise the slug of the project to edit. */
   slug: string | null;
+  /** The tab to open on (`settings`…); the overview when absent. */
+  tab?: string;
   /** Called after a successful write: the caller reloads its list. */
   onSaved: () => void;
   onClose: () => void;
@@ -77,7 +79,7 @@ export type ProjectEditDialogProps = {
 /** What a save answers when the daemon cannot use the cwd it just accepted. */
 type CwdWarning = { field: string; error: 'missing' | 'denied' | 'not-a-directory'; code: string; path: string };
 
-export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectEditDialogProps): ReactElement {
+export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, onClose }: ProjectEditDialogProps): ReactElement {
   // A creation that succeeds moves the window onto the new project.
   const [editingSlug, setEditingSlug] = useState<string | null>(openedOn);
   useEffect(() => { setEditingSlug(openedOn); }, [openedOn]);
@@ -229,6 +231,8 @@ export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectE
 
   const value = useMemo<ProjectEditDialogValue>(() => ({
     slug: editingSlug,
+    // A creation that turns into an edition lands on the overview, whatever the opener asked.
+    initialTab: editingSlug !== null && editingSlug === openedOn ? initialTab : undefined,
     // A record read for the project open before is not this one's.
     project: project && project.slug === editingSlug ? project.fields : null,
     busy,
@@ -237,7 +241,7 @@ export function ProjectEditDialog({ slug: openedOn, onSaved, onClose }: ProjectE
     fate: editingSlug ? fate : null,
     settleFate,
     close: onClose,
-  }), [editingSlug, project, busy, save, remove, fate, settleFate, onClose]);
+  }), [editingSlug, openedOn, initialTab, project, busy, save, remove, fate, settleFate, onClose]);
 
   return (
     <ProjectEditDialogContext.Provider value={value}>
