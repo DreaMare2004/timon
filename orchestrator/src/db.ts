@@ -3223,8 +3223,11 @@ const countInProgressStmt = db.prepare(
   // fill the parallelism cap and stop every real task from starting.
   `SELECT COUNT(*) as n FROM tasks WHERE status = 'IN_PROGRESS' AND mirror = 0`,
 );
+// An explicit status write supersedes a system interruption. Clear its retry
+// metadata with the status so the dispatcher cannot replay a manual block.
 const updateTaskStatusStmt = db.prepare(
-  `UPDATE tasks SET status = ?, updated_at = ?, blocked_reason = ?, blocked_reason_code = ?, done_comment = ? WHERE id = ?`,
+  `UPDATE tasks SET status = ?, updated_at = ?, blocked_reason = ?, blocked_reason_code = ?, done_comment = ?,
+                    interrupted_reason = NULL, quota_resets_at = NULL WHERE id = ?`,
 );
 // interrupted_reason reset to NULL on
 // (re-)dispatch: the previous attempt's death cause
