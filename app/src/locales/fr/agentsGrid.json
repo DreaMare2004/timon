@@ -46,8 +46,6 @@
     "hideHiddenProjects": "Masquer à nouveau les projets mis de côté",
     "showHiddenProjects": "Afficher les projets masqués",
     "hiddenProjects": "masqués · {count}",
-    "refreshProjectsAgents": "Rafraîchir projets et agents",
-    "projectCount": "{count, plural, one {# projet} other {# projets}}",
     "loading": "Chargement…",
     "noMatchingProject": "Aucun projet ne correspond au filtre.",
     "newTask": "Nouvelle tâche",
@@ -82,6 +80,44 @@
         "gitUnpublished": "jamais publié",
         "watcherStopped": "watcher de l'index arrêté",
         "neverIndexed": "jamais indexé"
+      }
+    },
+    "band": {
+      "title": "À traiter",
+      "filter": "N'afficher que : {label}",
+      "filterBar": "Filtre actif",
+      "showing": "{count, plural, one {# projet affiché} other {# projets affichés}}",
+      "showAll": "Tout afficher",
+      "box": {
+        "watcherStopped": "{count, plural, one {watcher arrêté} other {watchers arrêtés}}",
+        "gitPush": "{count, plural, one {branche à pousser} other {branches à pousser}}",
+        "commits": "{count, plural, one {# commit} other {# commits}}",
+        "commands": "{count, plural, one {commande en attente} other {commandes en attente}}",
+        "neverIndexed": "{count, plural, one {jamais indexé} other {jamais indexés}}",
+        "gitUnpublished": "{count, plural, one {jamais publié} other {jamais publiés}}",
+        "dockerStopped": "{count, plural, one {conteneur arrêté} other {conteneurs arrêtés}}",
+        "inProjects": "dans {count} projets"
+      },
+      "bulk": {
+        "restartAll": "Tout relancer ({count})",
+        "indexAll": "Tout indexer ({count})",
+        "startAll": "Tout démarrer ({count})",
+        "openQueue": "Ouvrir la file",
+        "running": "{done}/{total}…",
+        "done": "{count, plural, one {# projet traité} other {# projets traités}}",
+        "doneWithFailures": "{done} traités · {failed} en échec",
+        "oneByOne": "À confirmer projet par projet"
+      },
+      "sort": {
+        "label": "Tri",
+        "activity": "Activité",
+        "urgency": "Urgence",
+        "name": "Nom"
+      },
+      "layout": {
+        "label": "Affichage",
+        "cards": "Cartes",
+        "list": "Liste"
       }
     }
   }

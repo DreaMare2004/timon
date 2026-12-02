@@ -46,8 +46,6 @@
     "hideHiddenProjects": "Hide the set-aside projects again",
     "showHiddenProjects": "Show hidden projects",
     "hiddenProjects": "hidden · {count}",
-    "refreshProjectsAgents": "Refresh projects and agents",
-    "projectCount": "{count, plural, one {# project} other {# projects}}",
     "loading": "Loading…",
     "noMatchingProject": "No project matches the filter.",
     "newTask": "New task",
@@ -82,6 +80,44 @@
         "gitUnpublished": "never published",
         "watcherStopped": "index watcher stopped",
         "neverIndexed": "never indexed"
+      }
+    },
+    "band": {
+      "title": "To do",
+      "filter": "Show only: {label}",
+      "filterBar": "Active filter",
+      "showing": "{count, plural, one {# project shown} other {# projects shown}}",
+      "showAll": "Show all",
+      "box": {
+        "watcherStopped": "{count, plural, one {watcher stopped} other {watchers stopped}}",
+        "gitPush": "{count, plural, one {branch to push} other {branches to push}}",
+        "commits": "{count, plural, one {# commit} other {# commits}}",
+        "commands": "{count, plural, one {command waiting} other {commands waiting}}",
+        "neverIndexed": "{count, plural, one {never indexed} other {never indexed}}",
+        "gitUnpublished": "{count, plural, one {never published} other {never published}}",
+        "dockerStopped": "{count, plural, one {container stopped} other {containers stopped}}",
+        "inProjects": "in {count} projects"
+      },
+      "bulk": {
+        "restartAll": "Restart all ({count})",
+        "indexAll": "Index all ({count})",
+        "startAll": "Start all ({count})",
+        "openQueue": "Open the queue",
+        "running": "{done}/{total}…",
+        "done": "{count, plural, one {# project done} other {# projects done}}",
+        "doneWithFailures": "{done} done · {failed} failed",
+        "oneByOne": "Confirmed on each project"
+      },
+      "sort": {
+        "label": "Sort",
+        "activity": "Activity",
+        "urgency": "Urgency",
+        "name": "Name"
+      },
+      "layout": {
+        "label": "Layout",
+        "cards": "Cards",
+        "list": "List"
       }
     }
   }

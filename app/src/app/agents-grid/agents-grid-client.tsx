@@ -21,21 +21,34 @@
  * This is the Projects view of /agents (`?view=projects`), an occupant of the
  * `agents.view` slot picked in the page's view selector; /projects and
  * /agents-grid are only redirects to it.
+ *
+ * Above the sections, the "To do" band adds up what every project asks of a
+ * person (`todo-band.ts`); a box filters the page on its projects and offers
+ * the grouped gesture, when there is one. The sort (activity, urgency, name)
+ * orders the projects inside each section; cards or list is the layout. Both
+ * are remembered in the browser, like the page's other view choices.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { EyeOff, RefreshCw, Search } from 'lucide-react';
+import { EyeOff, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAgentsContentClass } from '@/app/agents/agents-widget-rails';
 import { AGENTS_CHANGED_EVENT } from '@/lib/agents-changed';
 import { t } from '@/lib/i18n';
 import { compareText } from '@/lib/intl';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { useActiveAgents } from '@/lib/active-agents';
 import { type ActiveState } from '@/lib/agent-state';
 import { ProjectCard } from './project-card';
+import { useGitRemotes } from '@/lib/git-store';
+import { apiErrorMessage } from '@/lib/api-error';
+import { readProject, type ProblemKind, type ProjectReading } from './project-health';
+import {
+  buildTodoBand, bulkActionOf, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSortMode, runBulk,
+  SORT_STORAGE_KEY, type BandBox, type BulkProgress, type BulkStep, type Layout, type SortMode,
+} from './todo-band';
+import { FilterBar, LayoutToggle, SortSegments, TodoBand } from './todo-band-view';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import type { Agent, Docker, Project, Watcher } from './types';
@@ -122,6 +135,27 @@ type Group = SectionGroup & {
 /** Re-reads the clock once a minute: a project falls asleep without anything else changing. */
 const CLOCK_MS = 60_000;
 
+/** A box of the band clicked: its kind, and its projects at that moment. The
+ *  set is kept while the person acts, so a project fixed by the grouped action
+ *  stays on screen with its new state instead of vanishing. */
+type Focus = { kind: ProblemKind; slugs: ReadonlySet<string> };
+
+function readStored(key: string): string | null {
+  try {
+    return machineScopedStorage(localStorage).getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    machineScopedStorage(localStorage).setItem(key, value);
+  } catch {
+    /* quota / private mode: the choice then lasts for the session */
+  }
+}
+
 export function AgentsGridClient() {
   const contentClass = useAgentsContentClass();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -138,8 +172,27 @@ export function AgentsGridClient() {
   // reading it in the initialiser would break hydration.
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const [showHidden, setShowHidden] = useState(false);
+  const [sortMode, setSortMode] = useState<SortMode>('activity');
+  const [layout, setLayout] = useState<Layout>('cards');
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [bulk, setBulk] = useState<{ kind: ProblemKind; progress: BulkProgress } | null>(null);
+  const focusRef = useRef<Focus | null>(null);
+  focusRef.current = focus;
 
   useEffect(() => setHidden(loadHidden()), []);
+  // After mount, for the same reason as `hidden`.
+  useEffect(() => {
+    setSortMode(parseSortMode(readStored(SORT_STORAGE_KEY)));
+    setLayout(parseLayout(readStored(LAYOUT_STORAGE_KEY)));
+  }, []);
+  const chooseSort = useCallback((mode: SortMode) => {
+    setSortMode(mode);
+    writeStored(SORT_STORAGE_KEY, mode);
+  }, []);
+  const chooseLayout = useCallback((next: Layout) => {
+    setLayout(next);
+    writeStored(LAYOUT_STORAGE_KEY, next);
+  }, []);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), CLOCK_MS);
     return () => clearInterval(timer);
@@ -300,20 +353,54 @@ export function AgentsGridClient() {
       });
     }
 
-    built.sort(
-      (a, b) =>
-        b.rank - a.rank ||
-        b.at - a.at ||
-        compareText(a.project.name || a.project.slug, b.project.name || b.project.slug),
-    );
-
     return built;
   }, [projects, agents, activity, stateByAgent]);
 
-  const searching = query.trim() !== '';
+  /* ── Every project's reading: the band, the urgency sort ──────────────── */
+  const gitSlugs = useMemo(
+    () => groups.filter((g) => g.project.cwd).map((g) => g.project.slug),
+    [groups],
+  );
+  const gitRemotes = useGitRemotes(gitSlugs);
+  const readings = useMemo(() => {
+    const m = new Map<string, ProjectReading>();
+    for (const g of groups) {
+      const slug = g.project.slug;
+      m.set(slug, readProject({
+        watcher: watchers[slug] ?? null,
+        git: gitRemotes.get(slug) ?? null,
+        docker: dockers[slug] ?? null,
+        pendingCommands: pendingFor(pendingCommands, slug),
+        lastActivity: g.at || null,
+        now,
+      }));
+    }
+    return m;
+  }, [groups, watchers, gitRemotes, dockers, pendingCommands, now]);
+
+  const sorted = useMemo(() => {
+    const sortable = (g: Group) => ({
+      name: g.project.name || g.project.slug,
+      rank: g.rank,
+      at: g.at,
+      reading: readings.get(g.project.slug) ?? { health: 'ok' as const, problems: [] },
+    });
+    return [...groups].sort((a, b) => compareProjects(sortMode, sortable(a), sortable(b)));
+  }, [groups, readings, sortMode]);
+
+  /** What the band counts: every project on the page, whatever the search. */
+  const boxes = useMemo(
+    () => buildTodoBand(groups
+      .filter((g) => showHidden || !hidden.has(g.project.slug))
+      .map((g) => ({ slug: g.project.slug, problems: readings.get(g.project.slug)?.problems ?? [] }))),
+    [groups, readings, hidden, showHidden],
+  );
+
+  const searching = query.trim() !== '' || focus !== null;
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return groups.filter((g) => {
+    return sorted.filter((g) => {
+      if (focus && !focus.slugs.has(g.project.slug)) return false;
       if (!showHidden && hidden.has(g.project.slug)) return false;
       if (!q) return true;
       return (
@@ -322,7 +409,7 @@ export function AgentsGridClient() {
         (g.project.workspace ?? '').toLowerCase().includes(q)
       );
     });
-  }, [groups, query, hidden, showHidden]);
+  }, [sorted, query, hidden, showHidden, focus]);
 
   const { sections, resting } = useMemo(
     () => buildProjectSections(visible, poles, { now, searching }),
@@ -421,6 +508,53 @@ export function AgentsGridClient() {
     setDockers((prev) => ({ ...prev, [d.slug]: d }));
   }, []);
 
+  const toggleFocus = useCallback((box: BandBox) => {
+    setFocus((prev) => (prev?.kind === box.kind ? null : { kind: box.kind, slugs: new Set(box.slugs) }));
+    setBulk((prev) => (prev?.progress.running ? prev : null));
+  }, []);
+  const clearFocus = useCallback(() => {
+    setFocus(null);
+    setBulk((prev) => (prev?.progress.running ? prev : null));
+  }, []);
+
+  const nameOf = useCallback(
+    (slug: string) => projectsBySlug.get(slug.toLowerCase())?.name || slug,
+    [projectsBySlug],
+  );
+
+  /** The filtered projects that still have the problem: what a grouped action acts on. */
+  const focusPending = useMemo(() => {
+    if (!focus) return [];
+    const box = boxes.find((b) => b.kind === focus.kind);
+    return box ? box.slugs.filter((slug) => focus.slugs.has(slug)) : [];
+  }, [focus, boxes]);
+
+  const runStep = useCallback(async (step: BulkStep, slug: string) => {
+    const r = await fetch(`/api/ui/${step.service}/${encodeURIComponent(slug)}/${step.action}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    const j = (await r.json().catch(() => ({}))) as { watcher?: Watcher; docker?: Docker; error?: string };
+    if (!r.ok) throw new Error(apiErrorMessage(j, { status: r.status }));
+    if (j.watcher) setWatcher(j.watcher);
+    if (j.docker) setDocker(j.docker);
+  }, [setWatcher, setDocker]);
+
+  const runFocusAction = useCallback(() => {
+    if (!focus || bulk?.progress.running) return;
+    const action = bulkActionOf(focus.kind);
+    if (action?.kind !== 'run' || focusPending.length === 0) return;
+    const kind = focus.kind;
+    void runBulk(focusPending, (slug) => runStep(action.step, slug), (progress) => setBulk({ kind, progress }))
+      .then((result) => {
+        // The bar lists the failures; once it is closed, only a toast can say it.
+        if (result.failures.length > 0 && focusRef.current?.kind !== kind) {
+          toast.error(t('agentsGrid.band.bulk.doneWithFailures', { done: result.done - result.failures.length, failed: result.failures.length }));
+        }
+      });
+  }, [focus, focusPending, bulk, runStep]);
+
 
   const renderCard = (g: SectionGroup) => (
     <div
@@ -444,6 +578,7 @@ export function AgentsGridClient() {
         pendingCommands={pendingFor(pendingCommands, g.project.slug)}
         inMission={agentsInMission(projectsActivity, g.project.slug)}
         lastActivity={g.at || null}
+        layout={layout === 'list' ? 'row' : 'card'}
       />
     </div>
   );
@@ -460,6 +595,7 @@ export function AgentsGridClient() {
       onDropProject={(slug, target) => void moveProject(slug, target)}
       renderCard={renderCard}
       initiallyUnfolded={initiallyUnfolded}
+      layout={layout}
     />
   );
 
@@ -475,11 +611,13 @@ export function AgentsGridClient() {
           Tasks on the right from lg) and the bottom for the action bar. */}
       <div className={cn(contentClass, "absolute inset-0 overflow-y-auto overflow-x-hidden pb-24")}>
         <div className="mx-auto flex w-full max-w-[1020px] flex-col gap-4">
-          {/* Search centred at the top. A 1fr/auto/1fr grid rather
-              than a plain flex: the counters do not push the input off the
-              axis, it stays centred whatever the sides show. */}
+          {/* Search centred at the top, the sort on its left, the layout
+              on its right. A 1fr/auto/1fr grid rather than a plain flex: the
+              sides do not push the input off the axis. */}
           <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-            <div className="hidden sm:block" aria-hidden />
+            <div className="order-2 flex items-center justify-center sm:order-none sm:justify-start">
+              <SortSegments value={sortMode} onChange={chooseSort} />
+            </div>
 
             <div className="flex items-center justify-center gap-2">
               <div className="relative w-full sm:w-[240px]">
@@ -493,7 +631,7 @@ export function AgentsGridClient() {
               </div>
             </div>
 
-            <div className="flex items-center justify-center gap-2 sm:justify-end">
+            <div className="order-3 flex items-center justify-center gap-2 sm:order-none sm:justify-end">
             {hiddenCount > 0 && (
               <button
                 type="button"
@@ -514,18 +652,23 @@ export function AgentsGridClient() {
                 {t('agentsGrid.hiddenProjects', { count: hiddenCount })}
               </button>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 gap-1.5 text-[10.5px] text-muted-foreground"
-              onClick={() => void loadCore()}
-              title={t('agentsGrid.refreshProjectsAgents')}
-            >
-              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-              {t('agentsGrid.projectCount', { count: visible.length })}
-            </Button>
+            <LayoutToggle value={layout} onChange={chooseLayout} />
             </div>
           </div>
+
+          <TodoBand boxes={boxes} active={focus?.kind ?? null} onToggle={toggleFocus} />
+
+          {focus && (
+            <FilterBar
+              kind={focus.kind}
+              shown={visible.length}
+              pending={focusPending.length}
+              progress={bulk?.kind === focus.kind ? bulk.progress : null}
+              nameOf={nameOf}
+              onRun={runFocusAction}
+              onClear={clearFocus}
+            />
+          )}
 
           {/* One section per workspace; inside, auto-fill bounded by the
               container width → 3 columns on a large screen, 2 then 1 when the
@@ -537,7 +680,7 @@ export function AgentsGridClient() {
           ) : (
             <div className="flex flex-col gap-4">
               {sections.map((section) => renderSection(section))}
-              <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} />
+              <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} allOpen={layout === 'list'} />
             </div>
           )}
         </div>
