@@ -828,6 +828,8 @@ Agents & missions:
   timon agent update <name> [flags]       partial update (omit prompt to leave unchanged)
     flags: --backend NAME          --model SLUG   --permission-mode MODE
            --cwd PATH               --project SLUG
+           --role ROLE              (coder, reviewer, merger, research, ops, librarian,
+                                    orchestrator…; a new agent without one is an orchestrator)
            --skills a,b,c           --mcp-servers a,b   (repeatable or comma-sep)
            --allowed-tools …        --disallowed-tools …   --excluded-mcp-servers …
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
@@ -1557,14 +1559,14 @@ async function cmdMcp(argv) {
    nuke a config by reflex, no CLI shortcut for it. */
 
 const AGENT_CONFIG_KEYS = [
-  'backend', 'model', 'permission_mode', 'cwd', 'project',
+  'backend', 'model', 'permission_mode', 'cwd', 'project', 'role',
   'allowed_tools', 'disallowed_tools',
   'skills', 'mcp_servers', 'excluded_mcp_servers',
   'memory_scope', 'look', 'avatar',
 ];
 
 /** Pull config flags off argv and return them as a partial AgentConfig.
- *  String fields: --backend, --model, --permission-mode, --cwd, --project.
+ *  String fields: --backend, --model, --permission-mode, --cwd, --project, --role.
  *  Array fields: --skills, --mcp-servers, --allowed-tools, --disallowed-tools,
  *                --excluded-mcp-servers (each accepts a comma-separated list,
  *                or repeat the flag to append).
@@ -1578,6 +1580,9 @@ function takeConfigFlags(argv) {
     ['permission-mode', 'permission_mode'],
     ['cwd', 'cwd'],
     ['project', 'project'],
+    // Without it, an agent created here is stamped `orchestrator` by the
+    // daemon: a coder or a reviewer has to say what it is.
+    ['role', 'role'],
   ];
   for (const [flag, key] of strFlags) {
     const v = takeFlag(argv, flag);

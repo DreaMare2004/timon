@@ -55,6 +55,8 @@ Agents & missions:
   timon agent update <name> [flags]       partial update (omit prompt to leave unchanged)
     flags: --backend NAME          --model SLUG   --permission-mode MODE
            --cwd PATH               --project SLUG
+           --role ROLE              (coder, reviewer, merger, research, ops, librarian,
+                                    orchestrator…; a new agent without one is an orchestrator)
            --skills a,b,c           --mcp-servers a,b   (repeatable or comma-sep)
            --allowed-tools …        --disallowed-tools …   --excluded-mcp-servers …
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
