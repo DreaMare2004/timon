@@ -2331,10 +2331,30 @@ async function cmdTaskDone(argv) {
   }
   const update = { status: 'DONE', done_comment: comment };
   if (summary) update.done_summary = summary;
-  await http('PUT', `/api/tasks/${id}`, update);
-  process.stdout.write(`task ${id} → DONE\n`);
+  const j = await http('PUT', `/api/tasks/${id}`, update);
+  if (!reportTaskDone(j?.task, id)) return;
   if (comment) process.stdout.write(`comment: ${comment}\n`);
   if (mergedSha) process.stdout.write(`merged sha: ${mergedSha}\n`);
+}
+
+/**
+ * Reports the status the daemon actually set. A close is answered 200 even
+ * when a guard (merge, code-self) degrades DONE into BLOCKED, so printing
+ * "→ DONE" on the HTTP success alone told the agent its task was closed while
+ * the board kept it blocked. On a mismatch: the real status and its reason on
+ * stderr, and a non-zero exit. Returns true when the task is DONE.
+ */
+function reportTaskDone(task, fallbackId) {
+  const id = task?.id ?? fallbackId;
+  // An answer without a status (an older daemon) is taken at its word.
+  if (!task?.status || task.status === 'DONE') {
+    process.stdout.write(`task ${id} → DONE\n`);
+    return true;
+  }
+  process.stderr.write(`timon: task ${id} was not closed: it is ${task.status}, not DONE\n`);
+  if (task.blocked_reason) process.stderr.write(`reason: ${task.blocked_reason}\n`);
+  process.exitCode = 1;
+  return false;
 }
 
 /**
@@ -2412,7 +2432,7 @@ async function cmdTaskMarkAsDone(argv) {
   if (mergedSha) body.merged_sha = mergedSha;
   if (summary) body.summary = summary;
   const j = await http('POST', '/api/tasks/close', body);
-  process.stdout.write(`task ${j.task.id} → DONE\n`);
+  if (!reportTaskDone(j?.task, id)) return;
   if (j.task.merged_commit_sha) process.stdout.write(`merged sha: ${j.task.merged_commit_sha}\n`);
 }
 

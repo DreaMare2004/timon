@@ -341,7 +341,7 @@ Inspect a task with `timon task get TASK_ID` and its Git context with `timon wor
 timon task done TASK_ID --comment-file result.md --merged-sha FULL_MERGE_SHA
 ```
 
-Only close work after it is actually complete. A `code-self` task requires the full 40-character merge SHA. Use `timon task block TASK_ID --reason "…"` when a real blocker remains.
+Only close work after it is actually complete. A `code-self` task requires the full 40-character merge SHA: without it the task stays blocked, and `timon task done` / `timon task mark-as-done` print its real status and the reason, then exit with an error. Use `timon task block TASK_ID --reason "…"` when a real blocker remains.
 
 Timon checks a `merge` task before closing it as done: the branch it integrates must be in its base branch, and the merge SHA must be in the base, contain that branch and not be recorded already on another task. Otherwise the closing is refused with what to do. When the branch was already in the base before the merge task started, close it with the full SHA of the branch head.
 
