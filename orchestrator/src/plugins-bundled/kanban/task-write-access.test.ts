@@ -193,6 +193,19 @@ test('PUT: blocking a task by hand cancels the retry after a backend outage', as
   assert.equal(task?.interrupted_reason, null);
 });
 
+test('PUT: a bare BLOCKED status on a task waiting for its backend keeps the retry', async () => {
+  const id = seed();
+  assert.equal(dbApi.setTaskInterrupted(id, 'backend_unavailable', 'Circuit breaker opened'), 'blocked');
+  const before = dbApi.getTask(id);
+
+  const res = await put(id, 'writer', { status: 'BLOCKED' });
+  assert.equal(res.status, 200, await res.clone().text());
+  const task = dbApi.getTask(id);
+  assert.equal(task?.interrupted_reason, 'backend_unavailable');
+  assert.equal(task?.blocked_reason, before?.blocked_reason);
+  assert.equal(dbApi.requeueBackendBlockedTask(id), true);
+});
+
 test('POST /api/tasks/close: an explicit block clears the pending quota reopening', async () => {
   const id = seed();
   const resetsAt = Date.now() + 60_000;
