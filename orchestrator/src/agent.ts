@@ -81,7 +81,7 @@ import { loadSpanState, recordSpans } from './trace-recorder.js';
 import { DEFAULT_MAX_LINE_CHARS, fromLegacy, openProcessSession, openRemoteSession } from './backends/engine/index.js';
 import {
   sterileResultSignature, sterileExitSignature, noteSterileTurn, noteProductiveTurn,
-  isAuthFailureEvent,
+  isAuthFailureEvent, isRequestErrorEvent,
 } from './backend-breaker.js';
 import {
   noteBackendRateLimit,
@@ -372,6 +372,8 @@ export type RunningAgent = {
    *  this turn (cf. `isAuthFailureEvent`). Consumed by the turn's `result`,
    *  where it makes the breaker trip on the first bounce. */
   authFailed: boolean;
+  /** A request refusal can arrive on the assistant frame before the result. */
+  requestRefused?: boolean;
   /** Set when stderr signals that the session we tried to `--resume` no
    *  longer exists (cf. Backend.isSessionNotFoundError). On a resuming spawn
    *  that exits non-zero, this triggers a one-shot retry of the same turn
@@ -2740,7 +2742,14 @@ async function spawnTurn(args: {
     // second failed `result` is read, which must still read as an echo.
     if (agent.terminationIntent) cancelTurnRetry(missionId);
     else if (turnRetryPending(missionId)) return;
-    const failed = exitCode !== 0;
+    if (agent.turnActive && agent.requestRefused && !agent.authFailed && !agent.interruptedBy
+        && !agent.terminationIntent && !agent.sessionNotFound && !agent.steerCancelled) {
+      // Some CLIs exit after the error frame, before reporting a result.
+      agent.interruptedBy = 'request_refused';
+    }
+    const requestRefused = agent.interruptedBy === 'request_refused';
+    const failed = exitCode !== 0
+      || (requestRefused && !agent.terminationIntent && !!dbApi.getTaskByMission(missionId));
     // The turn ended without the backend ever answering, and nobody asked it to stop: the user
     // would otherwise see "thinking", then nothing (TIM-0049). Say that, and show what it wrote.
     if (agent.turnActive && !agent.interruptedBy && !agent.terminationIntent
@@ -2889,7 +2898,7 @@ async function spawnTurn(args: {
             // stay legible on the Kanban, and it's not replayable.
             : intent === 'interrupted' ? 'stopped'
               : intent === 'idle' || intent === 'stopped' ? 'killed'
-                : 'crash';
+                : requestRefused ? 'request_refused' : 'crash';
       const effectiveReason = dbApi.finishMission(missionId, status, exitCode ?? 1, reason);
       bus.publish({ kind: 'mission_complete', missionId, status, exitCode: exitCode ?? 1, reason: effectiveReason });
       appendAgentLog(agentName, {
@@ -6730,6 +6739,7 @@ function beginTurn(live: RunningAgent): void {
   live.rateLimited = false;
   live.rateLimitPending = undefined;
   live.interruptedBy = null;
+  live.requestRefused = false;
 }
 
 /**
@@ -6794,17 +6804,23 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // sentence nobody had a pattern for. `rl` first: a limit the provider named
   // is already handled above, and better (it knows when its window reopens).
   if (isAuthFailureEvent(type, payload)) agent.authFailed = true;
+  if (isRequestErrorEvent(type, payload)) agent.requestRefused = true;
   const sterile = rl ? null : sterileResultSignature(type, payload);
+  const requestRefused = type === 'result' && agent.requestRefused && isFailedResult(payload)
+    && !agent.rateLimited && !agent.authFailed && !agent.sessionNotFound;
   // The turn a steer stopped: our gesture, like a cut below — never replayed,
   // never counted by the breaker.
   const steered = type === 'result' && agent.steerCancelled === true;
-  const transient = type === 'result' && !steered && transientTurnFailure(agent, payload, !!rl);
+  const transient = type === 'result' && !steered && !requestRefused && transientTurnFailure(agent, payload, !!rl);
   const unattended = transient && unattendedMission(agent.missionId);
   let tripped = false;
   // A turn we are cutting (chat STOP, reap, reload) may well end on an empty
   // error `result`: that is our gesture, neither a bounce nor proof of health.
   if (type === 'result' && !rl && !agent.terminationIntent && !steered) {
-    if (sterile && agent.sessionNotFound) {
+    if (requestRefused) {
+      // A refused request gives no verdict on the health of the shared backend.
+      agent.interruptedBy = 'request_refused';
+    } else if (sterile && agent.sessionNotFound) {
       // The resume found no thread: we replay the turn on a fresh one, the provider did not bounce.
     } else if (sterile) {
       // The CLI said so itself: the next choice of a default or fallback backend skips it.
@@ -6912,7 +6928,7 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     // turn proves nothing of the sort, though: before the breaker existed, the
     // very bounce of a dry backend lifted its own exclusion here, on a `result`
     // carrying no rate-limit signal.
-    if (!agent.rateLimited && !sterile) {
+    if (!agent.rateLimited && !sterile && !requestRefused) {
       clearBackendCooldown(agent.backend.name);
       dbApi.setMissionInterrupted(agent.missionId, null);
     }
@@ -6922,7 +6938,7 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     } else if (!replaying && !echo) {
       bus.publish({ kind: 'turn_complete', missionId: agent.missionId });
     }
-    if (((sterile && !replaying) || tripped) && !echo && !steered) finalizeBouncedTask(agent);
+    if ((requestRefused || (sterile && !replaying) || tripped) && !echo && !steered) finalizeBouncedTask(agent);
     // A model switch requested during the turn: the process is idle now, so
     // this is the right time. Intentional `void` — stdout must not wait for the
     // control response.
