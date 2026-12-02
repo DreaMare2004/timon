@@ -387,11 +387,13 @@ When the agent of a running task asks for a permission or asks you a question, i
 
 ## Detach a task's worktree
 
-A pending or blocked task that has a worktree shows **Detach the worktree** in its editor. It removes the task's working folder and keeps its branch with its commits; when the task runs again, it gets a new folder on that same branch. Timon refuses it while the task is running, and Git refuses a folder that still has uncommitted changes: commit or discard them first. Once the task is done and its work merged, Timon deletes that branch, as it does for any finished task.
+A pending or blocked task that has a worktree shows **Detach the worktree** in its editor. From the CLI, run `timon worktree detach TASK_ID`. Detaching removes the folder and keeps the local branch and commits. A code or merge task that runs again can reuse that branch. Timon refuses to detach while a task or mission is using the folder.
+
+Detaching protects tracked edits and untracked files. Git-ignored files and untracked generated directories (`.grepai`, `node_modules`, `__pycache__`, `.pytest_cache`) can be removed with the folder. To discard other uncommitted changes and untracked files on a blocked task, run `timon worktree detach TASK_ID --discard` and confirm the prompt. For scripts, pass `--discard --yes` to confirm explicitly. A pending task sharing the folder also prevents discard. If `HEAD` points to a commit outside every local branch, save it on a branch before detaching.
 
 ## When Timon removes a finished task's worktree
 
-Timon removes a task's worktree and its local branch once the task is done and its work merged, either automatically (a few minutes after the task closes) or when you run `timon worktree dispose TASK_ID`. Before removing anything it checks the folder itself: the worktree must have no uncommitted change and no untracked file, and its current commit, not the one recorded at the merge, must already be in the merged work, the task's base or the repository's current branch. Every task sharing the folder must be done, and Timon checks again right before Git removes it. Git is never asked to force the removal, and `--force` no longer forces anything. A worktree that fails a check is kept as it is: commit or discard what it holds, and the next pass removes it. `timon worktree dispose` refuses a task that is not done: detach its worktree instead to free the folder and keep its branch.
+Timon removes a task's worktree and its local branch once the task is done and its work merged, either automatically (a few minutes after the task closes) or when you run `timon worktree dispose TASK_ID`. Tracked changes and untracked files protect the folder, with the same exceptions for Git-ignored files and generated directories as for detach. The current commit must already be in the merged work, the task's base or the repository's current branch. Every task sharing the folder must be done, and Timon checks again right before Git removes it. Use `timon worktree detach TASK_ID` to free a blocked task's folder and keep its branch.
 
 In a project that lands its jobs through pull requests, the worktrees wait for the job's pull request to be merged. When it is merged on the forge without Timon seeing it, a finished task's folder still goes once its current commit is in the remote's target branch as your last fetch left it (for example `origin/main`), with the same checks and a merge recorded in its chain; its branch is kept. `TIMON_WORKTREE_GC_REMOTE_TARGET` turns this off. A worktree kept after its task is done also loses its build cache: a `.next` folder at its root or one level down, only when Git ignores it, once every task of the worktree is done (`TIMON_WORKTREE_GC_BUILD_CACHE`).
 
@@ -408,8 +410,8 @@ When less than 3 GB is free where Timon keeps its worktrees, no task starts and 
 Use the task’s delete action and confirm the removal. A Pending or Blocked task
 can be deleted when no other work still needs it. If deletion is refused, the
 board explains what to resolve first and names the tasks in the way: stop its
-running mission, delete or edit the tasks that depend on it, or ask the project
-maintainer to review and dispose of its worktree. Tasks recorded as pipeline run
+running mission, delete or edit the tasks that depend on it, or review and detach
+its worktree. Tasks recorded as pipeline run
 steps are retained for that run’s history.
 
 Each card shows its links: **depends on N** for the tasks it waits for, and
@@ -423,7 +425,9 @@ chain**: its reviews and repair iterations point at it, and its card shows
 Deleting it alone is refused; the board then offers to delete the whole chain at
 once, with the same checks for every task in it. Agents do the same with
 `kanban_delete` and `chain: true`, and the CLI with
-`timon task delete <id> --chain`.
+`timon task delete <id> --chain`. If deletion reports a blocked merge task with
+its own worktree, use the merge task ID shown in the error to detach it, then
+retry the chain deletion from the root task ID.
 
 A refused deletion leaves the task intact. If your session has expired, sign in
 again; if Timon is unreachable, check your connection and retry.

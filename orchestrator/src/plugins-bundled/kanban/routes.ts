@@ -242,7 +242,7 @@ const DELETE_REFUSALS: Record<Exclude<TaskDeleteResult, 'deleted'>, string> = {
   dependents: 'Other tasks depend on this task. Remove those dependencies, or delete those tasks first.',
   chain: 'This task is the root of a verification chain. Delete the whole chain (chain=1), or delete its other tasks first.',
   mission: 'This task still has a running mission. Stop the mission before deleting it.',
-  worktree: 'This task still has a worktree. Ask the project maintainer to review and dispose of it before deleting the task.',
+  worktree: 'This task still has a worktree. Review it and detach it before deleting the task.',
   pipeline: 'This task belongs to a pipeline run and must be kept for its history.',
 };
 
@@ -258,6 +258,7 @@ export function deleteRefusal(
   const hidden = outcome.blockers.length - shown.length;
   const kind: TaskLink['kind'] = result === 'chain' ? 'chain' : 'dep';
   let error = DELETE_REFUSALS[result];
+  if (result === 'worktree') error += ` Use timon worktree detach ${outcome.taskId}.`;
   if (outcome.taskId !== requested) error = `Chain task ${outcome.taskId}: ${error}`;
   if (shown.length > 0) {
     const ids = shown.slice(0, 10).map((t) => t.id).join(', ');
