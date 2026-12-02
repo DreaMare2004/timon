@@ -32,7 +32,7 @@ process.on('exit', () => {
 
 const { mountOfficialProviders } = await import('../tests/helpers/official-providers.js');
 const { getHost } = await import('./host/index.js');
-const { deleteAgent, renameAgent, spawnAgent, upsertAgent } = await import('./agent.js');
+const { deleteAgent, missionFenceTarget, renameAgent, spawnAgent, upsertAgent } = await import('./agent.js');
 const { config, setConfig } = await import('./config/load.js');
 const { TIMON_HOME } = await import('./paths.js');
 const { missionFenced } = await import('./mission-fence-state.js');
@@ -70,7 +70,7 @@ const LAUNCHER = '/opt/timon/timon-fence';
 
 type FakeChild = EventEmitter & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough };
 
-async function launch(agent = 'fence.witness'): Promise<{ cmd: string; args: string[]; env: NodeJS.ProcessEnv; policy: FencePolicy; missionId: string; child: FakeChild }> {
+async function launch(agent = 'fence.witness', source?: { channel: string; meta?: unknown }): Promise<{ cmd: string; args: string[]; env: NodeJS.ProcessEnv; policy: FencePolicy; missionId: string; child: FakeChild }> {
   const host = getHost();
   const original = { spawn: host.spawn, fence: host.fence };
   const policies: FencePolicy[] = [];
@@ -95,7 +95,7 @@ async function launch(agent = 'fence.witness'): Promise<{ cmd: string; args: str
   }) as typeof host.spawn;
   let missionId = '';
   try {
-    missionId = await spawnAgent(agent, 'ping');
+    missionId = await spawnAgent(agent, 'ping', source);
   } finally {
     host.spawn = original.spawn;
     host.fence = original.fence;
@@ -116,6 +116,35 @@ test('the CLI is spawned through the fence launcher, its own temporary folder as
   assert.equal(run.env.DISABLE_AUTOUPDATER, '1');
   assert.ok(run.policy.rw.includes(join(REAL_HOME, 'tmp', 'missions', run.missionId)));
   assert.equal(missionFenced(run.missionId), true, 'the session driver learns the process is fenced');
+});
+
+test('a sequential pilot is fenced with its own series folder before asking for a branch', async () => {
+  const run = await launch();
+  const seriesRoot = join(REAL_HOME, 'series-worktrees');
+  const own = join(seriesRoot, run.missionId);
+  assert.ok(run.policy.rw.includes(own), 'the pilot can use a worktree created after launch');
+  assert.ok(existsSync(own), 'Landlock needs the directory before it applies the policy');
+  assert.ok(!run.policy.rw.includes(seriesRoot));
+  assert.ok(!run.policy.ro.includes(seriesRoot));
+});
+
+test('a Kanban task mission gets no series folder, neither granted nor created', async () => {
+  const run = await launch('fence.witness', { channel: 'dispatcher', meta: { task_id: 'fence-task' } });
+  const own = join(REAL_HOME, 'series-worktrees', run.missionId);
+  assert.ok(!run.policy.rw.includes(own) && !run.policy.ro.includes(own));
+  assert.ok(!existsSync(own), 'no empty folder left behind per task mission');
+});
+
+test('a relaunched pilot is granted the series it has taken over', async () => {
+  const { dbApi } = await import('./db.js');
+  const original = 'old-pilot';
+  const current = 'current-pilot';
+  for (const id of [original, current]) dbApi.createMission(id, 'fence.witness', 'pilot');
+  dbApi.createTask('pilot-handover', 'job', 'fence.witness', { creatorMissionId: original });
+  dbApi.remapSeriesOrchestratorMission(original, original, current);
+  const input = { agentName: 'fence.witness', project: '', cwd: WT, backend: 'codex', mcpServers: [] };
+  assert.equal(missionFenceTarget({ ...input, missionId: current }).pilotSeriesId, original);
+  assert.equal(missionFenceTarget({ ...input, missionId: original }).pilotSeriesId, undefined);
 });
 
 test('the CLI\'s package managers download into its agent\'s cache, which the policy opens', async () => {
@@ -139,7 +168,7 @@ test('the policy opens the mission\'s worktree, repository and provider folders,
   for (const path of policy.rw) {
     if (!path.startsWith(`${REAL_HOME}${sep}`)) continue;
     assert.ok(
-      [REAL_WT, join(REAL_HOME, 'tmp', 'missions'), join(REAL_HOME, 'provider-runs', 'provider-codex'), join(REAL_HOME, 'provider-cache', 'provider-codex'), join(REAL_HOME, 'provider-cache', '.agents', 'fence.witness'), join(REAL_HOME, 'agents', 'fence.witness')]
+      [REAL_WT, join(REAL_HOME, 'tmp', 'missions'), join(REAL_HOME, 'provider-runs', 'provider-codex'), join(REAL_HOME, 'provider-cache', 'provider-codex'), join(REAL_HOME, 'provider-cache', '.agents', 'fence.witness'), join(REAL_HOME, 'agents', 'fence.witness'), join(REAL_HOME, 'series-worktrees', run.missionId)]
         .some((own) => path === own || path.startsWith(`${own}${sep}`)),
       `${path} is one of the mission's own folders`,
     );
@@ -157,6 +186,8 @@ test('fenced, codex runs without its own sandbox and the fence applies the agent
   const reading = await launch('fence.reader');
   assert.equal(sandboxLevel(reading.args), 'danger-full-access');
   assert.ok(reading.policy.ro.includes(REAL_WT) && !reading.policy.rw.includes(REAL_WT), 'plan: the worktree is read-only');
+  const series = join(REAL_HOME, 'series-worktrees', reading.missionId);
+  assert.ok(reading.policy.ro.includes(series) && !reading.policy.rw.includes(series), 'the pilot worktree follows the same level');
   assert.ok(reading.policy.ro.includes(join(MAIN, '.git')) && !reading.policy.rw.includes(join(MAIN, '.git')), 'and its repository too');
   assert.ok(reading.policy.rw.includes(join(REAL_HOME, 'provider-runs', 'provider-codex', reading.missionId)), 'the CLI\'s own home stays writable');
 });

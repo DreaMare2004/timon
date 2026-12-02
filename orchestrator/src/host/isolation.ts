@@ -103,6 +103,9 @@ export const DEFAULT_DENY_HOME_DIRS: readonly string[] = Object.freeze([
   ...Object.values(BACKEND_HOME_DIRS).flat(),
 ]);
 
+/** Under the Timon home, one persistent worktree parent per sequential pilot. */
+export const SERIES_WORKTREES_ENTRY = 'series-worktrees';
+
 /**
  * What a mission may reach under `TIMON_HOME` (inventory of the fence
  * framing, §1). The fence treats the Timon home as an allow-list: it is
@@ -379,6 +382,8 @@ export type FenceTarget = {
   /** Overridable for tests; picks the system folders every program writes to. */
   platform?: NodeJS.Platform | undefined;
   missionId?: string | undefined;
+  /** Series the daemon knows this mission pilots, or its own id before it starts a series. */
+  pilotSeriesId?: string | undefined;
   /** Agent running the mission: its identity docs readable, its memory writable. */
   agent?: string | undefined;
   /** Project slug: its shared memory and attachments readable. */
@@ -541,12 +546,13 @@ export function agentPackageCacheDir(timonHome: string, agent: string): string {
  * - `install`: the version folder of the ACP registry agent the mission runs
  *   on, read-only, derived from the launch provenance the daemon recorded
  *   when it installed and verified that agent, never from a mission;
+ * - `pilot-worktree`: the one series folder the daemon assigned the pilot;
  * - `agent-workspace`: the mission's working directory when it is the
  *   `workspace` folder itself AND the agent's configured folder. Checked as a
  *   `mission` grant, but for the depth of that one folder: agents set up by
  *   0.1.8 and earlier were given it, and lost their own folder to the fence.
  */
-type GrantSource = 'own' | 'own-memory' | 'mission' | 'config' | 'runtime' | 'install' | 'agent-workspace';
+type GrantSource = 'own' | 'own-memory' | 'mission' | 'config' | 'runtime' | 'install' | 'agent-workspace' | 'pilot-worktree';
 
 /** The Timon home's folder of shared working folders (`WORKSPACE_DIR` of `paths.ts`). */
 const WORKSPACE_ENTRY = 'workspace';
@@ -640,6 +646,10 @@ function timonGrantProblem(timonHome: string, path: string, access: 'ro' | 'rw',
   if (source === 'install') {
     if (!isAcpAgentInstall(segments)) return 'only the version folder of the ACP registry agent the mission runs on is opened';
     return access === 'ro' ? null : 'the program the daemon installed is never writable';
+  }
+  if (source === 'pilot-worktree') {
+    return first === SERIES_WORKTREES_ENTRY && segments.length === 2
+      ? null : 'only the folder of one series is opened for its pilot';
   }
   const writable = MISSION_TIMON_ZONES.writable.includes(first);
   if (access === 'rw' && !writable && source !== 'own-memory') return `"${first}" is never writable from a mission`;
@@ -747,7 +757,9 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     // reopen what the identity checks closed.
     const redirected = (source === 'own' || source === 'own-memory' || source === 'runtime' || source === 'install')
       && contains(foldedHome, folded) && folded !== fold(path);
-    const problem = redirected
+    const problem = source === 'pilot-worktree' && folded !== fold(path)
+      ? 'the series worktree folder must not be a link'
+      : redirected
       ? 'a link leads it elsewhere in the Timon home'
       : (handed?.(folded) ?? timonGrantProblem(foldedHome, folded, access, source));
     if (problem) {
@@ -787,6 +799,7 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
   for (const dir of target.gitDirs ?? []) workspaceGrant(dir);
 
   const missionId = segment('mission id', target.missionId);
+  const pilotSeriesId = segment('pilot series id', target.pilotSeriesId);
   const agent = target.agent !== undefined && target.agent !== '' && isFenceAgent(target.agent)
     ? target.agent
     : segment('agent name', target.agent);
@@ -803,6 +816,10 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     grant(inTimon('codex-runs', missionId), 'rw', 'own');
     grant(inTimon('grok-runs', missionId), 'rw', 'own');
     if (plugin) grant(inTimon('provider-runs', plugin, missionId), 'rw', 'own');
+  }
+  if (pilotSeriesId) {
+    // The parent survives `git worktree remove`, so the running fence also covers the next checkout.
+    workspaceGrant(inTimon(SERIES_WORKTREES_ENTRY, pilotSeriesId), 'pilot-worktree');
   }
   // The plugin's cache is shared by its missions, but for the folder each profile keeps its
   // CLI's sessions and settings in: a mission of one profile must neither read another's
