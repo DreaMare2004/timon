@@ -139,7 +139,7 @@ test('one row per job, in groups, with its state, conflict and checks', async ()
     assert.ok(open.querySelector('[title="1 check failed"]'));
     assert.ok(!open.querySelector('[title="3 checks passed"]'));
     assert.ok(!open.querySelector('[title$="running"]'));
-    assert.equal(open.querySelector('[data-landing-checks-unreadable]'), null);
+    assert.ok(!open.querySelector('[data-landing-checks-unreadable]'));
   });
 });
 
