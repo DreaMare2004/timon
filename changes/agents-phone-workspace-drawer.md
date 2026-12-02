@@ -1,4 +1,4 @@
 ---
 type: added
 ---
-On a phone, the workspace drawer of the Agents page opens with a swipe up from the bottom bar and has three steps: the workspace's name in the bar, the wheel of cards, then the whole page with the Workspaces view as a carousel of cards you swipe through.
+On a phone, the workspace chip in the Agents page's bottom bar opens the canvas's workspaces in a drawer, with a tap or a swipe up: first the wheel of cards, then, swiped further up, the whole page with one workspace card at a time to swipe through.
