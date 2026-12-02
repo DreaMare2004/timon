@@ -7,6 +7,8 @@ By default a Kanban job lands locally: each task's branch is merged into its bas
 
 GitHub is the only forge Timon opens pull requests on for now, through the GitHub CLI (`gh`), which must be installed and signed in on the machine where Timon's daemon runs.
 
+Use `gh` 2.72.0 or later: an older one, as some Linux distributions package it, cannot tell which issues a pull request closes, and Timon then reads its pull requests without them (`timon doctor` warns about it). Install a current version from [cli.github.com](https://cli.github.com/). A fine-grained personal access token cannot read a pull request's checks: Timon reads the rest of the pull request and says **Checks not readable with this account** instead of counting them; sign `gh` in with `gh auth login` (or a classic token) to see them.
+
 ## Set up the project
 
 ### From the app
