@@ -190,7 +190,7 @@ function HeaderActions({ workspace, name, href, canManage, onEdit, onDelete }: {
       </Link>
     </Button>
     {workspace && canManage && (
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"

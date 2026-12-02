@@ -141,7 +141,7 @@ test('the host reads the record and the panel paints it, its path folded behind 
     const cwd = view.document.querySelector('[data-project-field="cwd"]');
     assert.match(cwd?.textContent ?? '', /Folder acme/);
     assert.ok(!(view.document.body.textContent ?? '').includes('/srv/acme'), 'no path stays on screen');
-    assert.equal(view.document.querySelector('input'), null, 'no field stays open');
+    assert.ok(!view.document.querySelector('input'), 'no field stays open');
   } finally {
     await view.unmount();
   }
@@ -159,7 +159,7 @@ test('a field opens in place of its row and saves through the host, the panel st
     assert.equal(put[0]?.url, '/api/ui/projects/acme/meta');
     assert.deepEqual(put[0]?.body, { slug: 'acme', name: 'Acme Corp', color: '#112233', workspace: 'work', cwd: '/srv/acme' });
     assert.deepEqual(view.events, ['saved'], 'the caller reloads, the panel stays');
-    assert.equal(view.document.querySelector('[data-project-field-editor]'), null, 'the field folds back');
+    assert.ok(!view.document.querySelector('[data-project-field-editor]'), 'the field folds back');
     assert.equal(view.document.querySelector('[data-project-panel] h2')?.textContent, 'Acme Corp');
   } finally {
     await view.unmount();
@@ -190,7 +190,7 @@ test('the head menu deletes; refused for the agents left, it asks their fate, th
 test('creation: one step of rows, no deletion; once created the panel stays on the new project', async () => {
   const view = await mount(null);
   try {
-    assert.equal(view.document.querySelector('[data-project-panel-menu]'), null, 'nothing to delete yet');
+    assert.ok(!view.document.querySelector('[data-project-panel-menu]'), 'nothing to delete yet');
     assert.ok(!view.calls.some((c) => c.url === '/api/ui/projects' && c.method === 'GET'));
     // The name field takes the focus a beat after opening: let it, before typing.
     await new Promise((r) => setTimeout(r, 100));
