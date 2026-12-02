@@ -159,6 +159,7 @@ export function AgentsClient() {
   const stageRef = useRef<SVGSVGElement>(null);
   /** The canvas's unzoomed container, masked under the workspace selector, and the path that takes the pointer there. */
   const layerRef = useRef<HTMLDivElement>(null);
+  const ringCanvasRef = useRef<HTMLCanvasElement>(null);
   const shieldRef = useRef<SVGPathElement>(null);
   /** The card of a node (`agents.node.card`), driven by the D3 node gestures. */
   const cardRef = useRef<NodeCardController | null>(null);
@@ -567,7 +568,8 @@ export function AgentsClient() {
 
   useEffect(() => {
     const svgEl = stageRef.current;
-    if (!svgEl) return;
+    const ringCanvas = ringCanvasRef.current;
+    if (!svgEl || !ringCanvas) return;
     const state = stateRef.current;
     let disposed = false;
     let activeStyle = styleRef.current;
@@ -605,7 +607,8 @@ export function AgentsClient() {
     const viewport = svg.select<SVGGElement>('#viewport');
     const surfaces = viewport.select<SVGGElement>('#surfaces').node();
     const halos = workspaceHaloLayer(viewport.select<SVGGElement>('#halos'));
-    const circleRing = circleRingLayer(viewport.select<SVGGElement>('#circle-ring'));
+    // Painted under the SVG with the transform the SVG shows (cf. paintZoom), held still while a finger moves the canvas.
+    const circleRing = circleRingLayer(ringCanvas, { view: () => committed, paused: () => svgEl.classList.contains('gesturing') });
     // The Circle's glide (cf. holdOnSpots), declared before anything lays the graph out.
     const GLIDE_MS = 480;
     let glide: d3.Timer | null = null;
@@ -652,6 +655,7 @@ export function AgentsClient() {
       stageEl.style.transform = '';
       viewport.attr('transform', target.toString());
       committed = target;
+      circleRing.moved();
       // Zoomed out, the names are unreadable anyway: they only come back
       // on hover (pole names excepted), which declutters the whole graph.
       // Written only when the threshold is crossed: rewriting the class on
@@ -2233,7 +2237,9 @@ export function AgentsClient() {
       <div ref={layerRef} className="fixed inset-0">
       {/* Its own compositor layer: a wheel zoom scales it (cf. paintZoom). */}
       <div className="absolute inset-0 origin-top-left will-change-transform">
-        <svg ref={stageRef} id="graph" className="block h-full w-full" xmlns="http://www.w3.org/2000/svg">
+        {/* The Circle's halo, under the graph: a canvas paints its glow far cheaper than SVG filters (cf. canvas-circle-ring). */}
+        <canvas ref={ringCanvasRef} id="circle-ring" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
+        <svg ref={stageRef} id="graph" className="relative block h-full w-full" xmlns="http://www.w3.org/2000/svg">
           <defs>
             {/* Circular clip for image icons (project/agent logo as a URL).
                Radii aligned with node-core (main=30, sub=20). */}
@@ -2276,7 +2282,6 @@ export function AgentsClient() {
           <g id="viewport">
             <g id="halos" pointerEvents="none" />
             <g id="surfaces" pointerEvents="none" />
-            <g id="circle-ring" pointerEvents="none" />
             <g id="links" />
             <g id="flows" />
             <g id="beams" pointerEvents="none" />
@@ -2427,16 +2432,8 @@ export function AgentsClient() {
           50% { stroke-opacity: 0.5; stroke-width: 5.5; }
         }
         @media (prefers-reduced-motion: reduce) { .attach-ring { animation: none; } }
-        /* The Circle's ring: a lasso of laser light in the primary colour, a near-white
-           core inside two glows, its spark a white dash in a halo; the sway and the
-           flicker are drawn by canvas-circle-ring.ts, still under reduced motion. */
-        .circle-ring-lasso path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-        .circle-ring-glow-wide { stroke: hsl(var(--primary) / 0.1); stroke-width: 16; }
-        .circle-ring-glow-near { stroke: hsl(var(--primary) / 0.3); stroke-width: 6; }
-        .circle-ring-beam { stroke: hsl(var(--primary)); stroke-width: 2.4; }
-        .circle-ring-core { stroke: color-mix(in srgb, hsl(var(--primary)) 18%, #fff); stroke-opacity: 0.9; stroke-width: 0.9; }
-        .circle-ring-spark-glow { stroke: hsl(var(--primary) / 0.45); stroke-width: 12; stroke-linecap: round; }
-        .circle-ring-spark { stroke: #fff; stroke-opacity: 0.95; stroke-width: 2.6; stroke-linecap: round; }
+        /* The Circle's halo reads the theme's primary colour from its own \`color\` (cf. canvas-circle-ring). */
+        #circle-ring { color: hsl(var(--primary)); }
         /* On the Circle a node is clicked, never carried. */
         #graph.nodes-held g.node { cursor: pointer; }
         /* A finger lifts the node, by moving or by resting: the node says it is held,
