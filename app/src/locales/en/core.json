@@ -1616,7 +1616,13 @@
       "pendingPermission": "Waiting for a permission ({tool}) for {age}",
       "pendingQuestion": "Waiting for an answer for {age}",
       "pendingDeadline": "auto-deny in {left}",
-      "pendingOthers": "{count, plural, one {# more card waiting} other {# more cards waiting}}"
+      "pendingOthers": "{count, plural, one {# more card waiting} other {# more cards waiting}}",
+      "holdLoad": "Waiting to start: machine load {load} > {threshold}",
+      "holdGlobalCap": "Waiting to start: {current}/{max} missions running",
+      "holdMaxParallel": "Waiting to start: {current}/{max} tasks running",
+      "holdDisk": "Waiting to start: disk almost full",
+      "holdOther": "Waiting to start",
+      "holdSince": "for {age}"
     }
   },
   "agentsPage": {
