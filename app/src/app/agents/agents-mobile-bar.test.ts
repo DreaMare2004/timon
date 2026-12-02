@@ -42,7 +42,7 @@ async function mount(ctx: TestContext) {
   const SERVED: Record<string, unknown> = {
     '/api/ui/agents': { agents: [
       { name: 'main', main: true },
-      { name: 'elodie-coder', display_name: 'Élodie', project: 'shop' },
+      { name: 'elodie-coder', display_name: 'Élodie', project: 'shop' }, // french-ok: an accented name, what the folding is tested on
       { name: 'sales-lead' },
       { name: 'bob', project: 'site' },
     ] },
@@ -250,7 +250,7 @@ test('under the views, the menu holds the help, the arrangements and the fit; a 
   await click(more);
   const checked = menu.querySelector<HTMLElement>('[data-arrangement="line"]')!;
   assert.equal(checked.getAttribute('aria-checked'), 'true');
-  assert.match(checked.title, /Constellation/);
+  assert.match(checked.title, /Free constellation/);
   await click(checked);
   assert.deepEqual(seen.slice(-1), ['style constellation']);
   // Free constellation is the way out of any arrangement, and is checked on the reporting graph.
@@ -322,14 +322,15 @@ test('the chip raises the wheel in a drawer; Escape, a tap outside, the close bu
 
   // A short swipe springs back; a long one closes.
   sheet = await open();
+  const settled = sheet.style.transform;
   await pointer(sheet, 'pointerdown', 100, 400);
   await pointer(sheet, 'pointermove', 102, 430);
   await pointer(sheet, 'pointerup', 102, 430);
   assert.ok($('[data-agents-workspace-sheet]'), 'a short swipe leaves it open');
-  assert.equal(sheet.style.transform, '');
+  assert.equal(sheet.style.transform, settled, 'and springs back to its step');
   await pointer(sheet, 'pointerdown', 100, 400);
   await pointer(sheet, 'pointermove', 101, 450);
-  assert.match(sheet.style.transform, /50px/, 'the drawer follows the finger');
+  assert.match(sheet.style.transform, /\b50(?:\.0)?px/, 'the drawer follows the finger');
   await pointer(sheet, 'pointermove', 101, 520);
   await pointer(sheet, 'pointerup', 101, 520);
   closed('A swipe down');
@@ -411,9 +412,11 @@ test('split, the help card, the bar\'s menu and the drawer keep to the island, s
   await click($('[data-agents-workspace-chip]'));
   await rest(50);
   const sheet = $('[data-agents-workspace-sheet]')!;
-  assert.equal(px(sheet.style.left), ISLAND.left);
-  assert.equal(px(sheet.style.width), ISLAND.width);
-  assert.equal(px(sheet.style.bottom), SCREEN.height - (ISLAND.top + ISLAND.height), 'the drawer rises from the island\'s foot');
+  // The drawer slides inside a box cut to the island; that box is what is placed.
+  const area = sheet.parentElement!;
+  assert.equal(px(area.style.left), ISLAND.left);
+  assert.equal(px(area.style.width), ISLAND.width);
+  assert.equal(px(area.style.top) + px(area.style.height), ISLAND.top + ISLAND.height, 'the drawer rises from the island\'s foot');
   const scrim = $('[data-agents-workspace-sheet-scrim]')!;
   assert.deepEqual(
     [scrim.style.left, scrim.style.top, scrim.style.width, scrim.style.height].map(px),
@@ -441,7 +444,7 @@ test('the magnifier raises the agent search in the drawer: it filters as one typ
   await type(input, 'elo');
   assert.deepEqual(listed(), ['elodie-coder'], 'accents do not count');
   const row = $('[data-agents-search-option="elodie-coder"]')!;
-  assert.match(row.textContent ?? '', /Élodie/);
+  assert.match(row.textContent ?? '', /Élodie/); // french-ok: an accented name, what the folding is tested on
   assert.match(row.textContent ?? '', /elodie-coder/, 'the identifier, as it differs');
   assert.match(row.textContent ?? '', /Shop/);
   assert.match(row.textContent ?? '', /Sales/, 'its project\'s workspace');

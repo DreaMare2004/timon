@@ -9,7 +9,7 @@ import { AGENT_SEARCH_LIMIT, agentSearchEntries, foldText, searchAgents } from '
 const entries = agentSearchEntries({
   agents: [
     { name: 'main', main: true },
-    { name: 'lead', display_name: 'Chloé' },
+    { name: 'lead', display_name: 'Chloé' }, // french-ok: an accented name, what the folding is tested on
     { name: 'coder', display_name: 'Ana', project: 'Shop' },
     { name: 'helper', reports_to: 'coder' },
     { name: 'stray' },
@@ -32,7 +32,7 @@ test('an agent stands in the workspace it leads, its project\'s, else its manage
 });
 
 test('accents and case do not count; every word must hit', () => {
-  assert.equal(foldText('ChLoÉ'), 'chloe');
+  assert.equal(foldText('ChLoÉ'), 'chloe'); // french-ok: an accented name, what the folding is tested on
   assert.deepEqual(searchAgents(entries, 'CHLOE').map((e) => e.name), ['lead']);
   assert.deepEqual(searchAgents(entries, 'retail ana').map((e) => e.name), ['coder']);
   assert.deepEqual(searchAgents(entries, 'retail nobody'), []);

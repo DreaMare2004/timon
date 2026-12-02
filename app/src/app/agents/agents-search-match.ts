@@ -49,7 +49,7 @@ export type AgentSearchEntry = {
   projectMeta: { color: string | null; icon: string | null } | null;
 };
 
-/** Lower case, accents dropped: "Élodie" and "elodie" are one word. */
+/** Lower case, accents dropped: "Élodie" and "elodie" are one word. (french-ok: an accented name, the case folded) */
 export function foldText(text: string): string {
   return text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 }
