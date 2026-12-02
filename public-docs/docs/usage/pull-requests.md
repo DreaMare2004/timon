@@ -69,6 +69,8 @@ timon pr branch feat/add-csv-export
 
 Agents use the `pr_branch` tool, which does the same. Timon checks the name, creates the branch from the remote's target branch as it does for a Kanban job (refused, never cut from your local `main`, when the remote cannot be reached), fixes its name for the job, and answers with a working folder of the agent's own on that branch. The agent codes and commits only in that folder, never in your checkout, and moves the branch forward after each commit. When the work is done, it creates the same final task, **Pull request — *job title***, which opens the pull request; the rest of the circuit is the same as for a Kanban job. Running the command again for the same job gives back the same branch and folder; for the next job of the same agent, the folder of the earlier job must be removed first (`git worktree remove`), and the command says so.
 
+With [mission isolation](mission-isolation.md), Timon opens the series' worktree to its pilot. Other series' worktrees stay private. A job started on an older Timon version keeps its working folder and local changes. If you need to remove that older worktree, run `git worktree remove` from the project's checkout in your own terminal.
+
 ## Choose the job's branch and where it ends
 
 In the planner, **Advanced** holds both choices, for every project. Folded, it sums them up: `feat/add-csv-export · merged into main`, `· PR to main` in a project that lands through pull requests, or `· kept on the branch`.
