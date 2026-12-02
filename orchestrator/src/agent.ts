@@ -24,6 +24,7 @@ import {
 import { appendDatedLog } from './log-file.js';
 import { createNotification } from './notifications.js';
 import { db, dbApi, type MissionRow, type RenamedAgentTrigger, type Source, type MemoryRuleRow, type WorkflowRunRow } from './db.js';
+import { assistantCostDelta, newCostTally, resultCostDelta, type CostTally } from './mission-cost.js';
 import { originFromSpawnSource, type UserEventOrigin } from './user-origin.js';
 import type { PromptPresentation } from './prompt-presentation.js';
 import { recordRequestDelivery } from './agent-request-replies.js';
@@ -463,6 +464,9 @@ export type RunningAgent = {
    *  reset when the turn closes. What makes a failure that says nothing
    *  readable as the end of a series of transport failures (TODO #459). */
   providerRetries?: ProviderRetryTally;
+  /** What THIS process has spent so far, cf. `mission-cost.ts`. Per process:
+   *  the CLI's cumulative count starts over in each one. */
+  cost: CostTally;
 };
 
 const running = new Map<string, RunningAgent>();
@@ -2612,6 +2616,7 @@ async function spawnTurn(args: {
     authFailed: false,
     sessionNotFound: false,
     spans: loadSpanState(missionId),
+    cost: newCostTally(),
     permissionMode: cfg.permission_mode,
     fence: launched?.fence ?? null,
     writeScope: {
@@ -6952,7 +6957,23 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     if (steered) stored = { ...(payload as Record<string, unknown>), timon_steered: true };
     agent.providerRetries = undefined;
   }
-  const row = dbApi.insertEvent(agent.missionId, type, stored);
+  const row = type === 'assistant' || type === 'result' ? db.transaction(() => {
+    // Keep the journal and the mission total together if the daemon stops mid-write.
+    const event = dbApi.insertEvent(agent.missionId, type, stored);
+    if (type === 'assistant') {
+      const delta = assistantCostDelta(agent.cost, payload);
+      if (delta !== 0) dbApi.updateMissionUsage(agent.missionId, delta, null, null);
+    } else {
+      const usage = (payload as { usage?: { input_tokens?: number; output_tokens?: number } } | null)?.usage;
+      dbApi.updateMissionUsage(
+        agent.missionId,
+        echo ? null : resultCostDelta(agent.cost, payload),
+        usage?.input_tokens ?? null,
+        usage?.output_tokens ?? null,
+      );
+    }
+    return event;
+  })() : dbApi.insertEvent(agent.missionId, type, stored);
   // Trace spans (PRD §4.2): after the event, never before it, and never able
   // to fail it — `recordSpans` swallows everything (§12.1).
   recordSpans(agent.backend, agent.spans, stored === payload ? ev : { type, payload: stored }, row.id);
@@ -6967,17 +6988,6 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     for (const text of toolResultTexts(payload)) if (noteFenceRefusalIn(agent, text)) break;
   }
   if (type === 'result') {
-    const obj = payload as {
-      total_cost_usd?: unknown;
-      usage?: { input_tokens?: number; output_tokens?: number };
-    };
-    const cost = typeof obj.total_cost_usd === 'number' ? obj.total_cost_usd : null;
-    dbApi.updateMissionUsage(
-      agent.missionId,
-      cost,
-      obj.usage?.input_tokens ?? null,
-      obj.usage?.output_tokens ?? null,
-    );
     // Turn just finished. Persistent backends (claude) stay alive
     // waiting for the next user message — the mission row stays in
     // 'running' but the agent is now idle. The strip uses this to

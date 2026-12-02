@@ -18,6 +18,7 @@ import { WORKTREES_ROOT, createWorktree, removeWorktreeGuarded } from './worktre
 import { reconcileStaleWorktrees } from './worktree-gc.js';
 import { WorktreeServiceError, disposeTaskWorktree } from './worktree-service.js';
 import { forceRemoveTestWorktree } from './worktree-fixture.js';
+import { getHost } from './host/index.js';
 
 const repo = join(process.env.TIMON_HOME!, `repo-${randomUUID()}`);
 mkdirSync(repo, { recursive: true });
@@ -93,6 +94,28 @@ test('the GC disposes of a clean, merged DONE task, and the task forgets its fol
   assert.equal(branchExists(t.branch), false);
   const row = db.prepare('SELECT worktree_path, branch_name FROM tasks WHERE id = ?').get(t.id);
   assert.deepEqual(row, { worktree_path: null, branch_name: null });
+});
+
+test('kept worktrees do not trigger pruning or repeat an unchanged ancestry check', async (ctx) => {
+  const t = await mergedTask();
+  git(t.path, 'commit', '-q', '--allow-empty', '-m', 'late work');
+  const host = getHost();
+  const exec = ctx.mock.method(host, 'execAsync');
+  const calls = (command: string) => exec.mock.calls.filter(({ arguments: [, args] }) => args.includes(command)).length;
+  await reconcileStaleWorktrees();
+  assertKept(t);
+  assert.equal(calls('merge-base'), 1, 'main and HEAD reference the same holder');
+  assert.equal(calls('prune'), 0);
+  await reconcileStaleWorktrees();
+  assertKept(t);
+  assert.equal(calls('merge-base'), 1);
+  assert.equal(calls('prune'), 0);
+
+  git(repo, 'merge', '-q', '--no-ff', t.branch, '-m', 'integrate late work');
+  await reconcileStaleWorktrees();
+  assert.equal(existsSync(t.path), false);
+  assert.equal(branchExists(t.branch), false);
+  assert.equal(calls('prune'), 1);
 });
 
 test('a chain sharing one folder: a task that is not DONE keeps it for all of them', async () => {

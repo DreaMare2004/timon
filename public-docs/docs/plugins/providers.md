@@ -784,6 +784,8 @@ runtime for tests run outside Timon.
 | Read a model list | `models.modelIdsFromList`, `modelIdsFromSessionNew`, `normalizeDiscoveredModels` |
 | Check your own declarations | `check.dialectProblems`, `check.definitionProblems` |
 
+Pass the USD cost of a single turn as `totalCostUsd` to a result helper. If your dialect emits its own result, set `cost_scope: 'turn'` for a per-turn `total_cost_usd`. Timon treats an unmarked `total_cost_usd` as the cumulative total for the current process.
+
 Build your dialect from the runtime in a factory that `apply` calls, so that a test
 hands it the same object:
 
