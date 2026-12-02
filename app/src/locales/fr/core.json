@@ -1539,6 +1539,7 @@
     "interruptionExhausted": "mission tuée : compte du backend sans crédit (402)",
     "interruptionBackendUnavailable": "mission tuée : backend structurellement indisponible (coupe-circuit)",
     "interruptionOverloaded": "mission arrêtée : modèle saturé chez le fournisseur (basculée sur son secours, ou rejouée plus tard)",
+    "interruptionRequestRefused": "mission arrêtée : le fournisseur a refusé la requête (vérifier le modèle choisi et l'erreur du fournisseur avant de relancer)",
     "interruptionPermissionDenied": "mission tuée : permission refusée sur un tool use",
     "interruptionKilled": "mission tuée : process arrêté",
     "interruptionStopped": "tour interrompu à la main depuis le chat (la conversation reste reprenable)",

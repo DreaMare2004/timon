@@ -4223,7 +4223,7 @@ const countOpenDeliveriesStmt = db.prepare(
   `SELECT COUNT(*) AS n FROM agent_request_deliveries WHERE mission_id = ? AND settled_at IS NULL`,
 );
 const updateUsageStmt = db.prepare(
-  `UPDATE missions SET total_cost_usd = COALESCE(?, total_cost_usd),
+  `UPDATE missions SET total_cost_usd = COALESCE(COALESCE(total_cost_usd, 0) + ?, total_cost_usd),
                        tokens_in = COALESCE(?, tokens_in),
                        tokens_out = COALESCE(?, tokens_out)
    WHERE id = ?`,
@@ -7560,13 +7560,14 @@ export const dbApi = {
       open_deliveries: (countOpenDeliveriesStmt.get(missionId) as { n: number }).n,
     };
   },
+  /** Adds the new cost and replaces the token counters when supplied. */
   updateMissionUsage(
     id: string,
-    cost: number | null,
+    costDelta: number | null,
     tokensIn: number | null,
     tokensOut: number | null,
   ): void {
-    updateUsageStmt.run(cost, tokensIn, tokensOut, id);
+    updateUsageStmt.run(costDelta, tokensIn, tokensOut, id);
   },
   setMissionSession(id: string, sessionId: string): void {
     updateSessionStmt.run(sessionId, id);

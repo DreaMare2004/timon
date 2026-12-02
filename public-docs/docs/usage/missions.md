@@ -35,6 +35,8 @@ In the cockpit, the chat card shows its agents as one row of avatars, the one yo
 
 ## Your conversations and automated missions
 
+The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices.
+
 Many missions are not conversations you started: Kanban tasks, routines and triggers, an agent delegating to another or waking up on a message, Timon's own maintenance. A small icon before each title in the Missions table tells who started it (hover it for the label), and the **Origin** filter keeps only one kind:
 
 | Origin | Started by |
@@ -484,6 +486,8 @@ Codex and Claude retry a request on their own when the connection drops or the p
 If the provider gives up, the chat says its servers were unreachable and offers **Retry**, which sends your last message again in the same conversation. Nothing is re-sent behind your back in a chat.
 
 A mission nobody watches (a Kanban task, a routine, a wake, a sub-mission) is retried by Timon instead, up to 3 times, 30 s, 1 min and 2 min apart, in the same session: the agent is asked to pick up where it stopped without redoing what it already did. The thread shows "Timon retry 1/3 in 30s…". An agent waiting on that mission's answer keeps waiting; if the last retry fails too, it is told the provider was unreachable and to try again later. A usage limit, a sign-in problem or a refused request is never retried this way. **Settings → AI models → Circuit breaker** holds the number of retries (0 turns them off).
+
+If the provider rejects a request because the selected model is unknown or the request is invalid, the affected Kanban task stays **Blocked** with the provider's error. Check the selected model and the error before restarting the task. Other agents can still use the same backend.
 
 ## When a subscription quota is exhausted
 
