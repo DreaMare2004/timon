@@ -97,8 +97,9 @@ test('the project pill opens a menu whose "Project settings…" opens the projec
     assert.equal(item.getAttribute('aria-disabled'), null);
     assert.ok(!view.document.querySelector('[data-composer-project-reason]'));
     await view.click(item);
-    const title = Array.from(view.document.querySelectorAll('[role="dialog"] h2'), (h) => h.textContent);
-    assert.ok(title.some((text) => text?.includes('acme')), `the project's window on acme (${title.join(' | ')})`);
+    // The project's side panel, over the chat: the page stays where it was.
+    const title = view.document.querySelector('[role="dialog"][data-project-panel] h2')?.textContent ?? '';
+    assert.match(title, /acme/i, `the project's window on acme (${title})`);
   } finally {
     await view.unmount();
   }
