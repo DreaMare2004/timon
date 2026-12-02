@@ -163,7 +163,7 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     // `agent.mascot`: the meerkat, default occupant of the boot slot.
     // `agent.lookstyler`: its configurator, same footing.
     // `agent.folders`: an agent's or a project's extra folders, same footing.
-    // `agents.view`: the canvas, the view `/agents` opens on, and Workspaces.
+    // `agents.view`: the canvas, the view `/agents` opens on.
     // `agents.node.card`: the card of a canvas node, its fallback occupant.
     slots: ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card'],
   }),
