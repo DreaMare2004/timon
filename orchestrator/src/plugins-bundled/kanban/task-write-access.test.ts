@@ -284,6 +284,14 @@ test('POST: a code task cannot combine one project’s workspace with another pr
   const { task: { id } } = await accepted.json() as { task: { id: string } };
   assert.equal((await put(id, 'writer', { agent_name: 'project-a.coder' })).status, 400);
   assert.equal(dbApi.getTask(id)?.agent_name, 'project-b.coder');
+
+  // No working directory of its own: the dispatcher routes it to the project's root.
+  const homeless = 'project-b.homeless';
+  mkdirSync(agentDir(homeless), { recursive: true });
+  writeFileSync(join(agentDir(homeless), 'config.json'), JSON.stringify({ project: 'project-b', role: 'coder' }));
+  writeFileSync(join(agentDir(homeless), 'system-prompt.md'), 'Test');
+  const inherited = await call('POST', '/api/tasks', 'writer', { ...task, title: 'Inherited workspace', agent_name: homeless });
+  assert.equal(inherited.status, 201, await inherited.clone().text());
 });
 
 test('POST: an unknown field is a 400 that names it, and no task is created', async () => {

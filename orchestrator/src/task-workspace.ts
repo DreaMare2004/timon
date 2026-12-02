@@ -20,15 +20,20 @@ function insideProject(cwd: string, projectCwd: string): boolean {
   return workingPath === projectPath || workingPath.startsWith(projectPrefix);
 }
 
-/** A registered project must agree with the checkout before its roles can use it. */
+/**
+ * A registered project must agree with the checkout before its roles can use it.
+ * Only a directory that is somewhere else is refused: an agent with no working
+ * directory of its own (a role the dispatcher seeds, or one that never set
+ * `cwd`) is routed to the project's root, so it does work in that project.
+ */
 export function taskWorkspaceRefusal(
   task: Pick<TaskRow, 'project' | 'agent_name'>,
   cwd: string | null,
   source: 'agent' | 'worktree' = 'agent',
 ): string | null {
-  if (!task.project) return null;
+  if (!task.project || !cwd) return null;
   const projectCwd = dbApi.getProjectRow(task.project)?.cwd;
-  if (!projectCwd || (typeof cwd === 'string' && cwd && insideProject(cwd, projectCwd))) return null;
+  if (!projectCwd || insideProject(cwd, projectCwd)) return null;
   if (source === 'worktree') {
     return `The task's worktree belongs to a different workspace than project "${task.project}". Use work from that project, then retry.`;
   }
