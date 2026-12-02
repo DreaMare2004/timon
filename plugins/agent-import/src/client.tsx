@@ -944,6 +944,7 @@ export function apply(ctx: ClientContext): () => void {
   const Export = () => <ExportEntry api={api} />;
   const MenuImport = () => <ToolbarEntry api={api} menuItem />;
   const MenuExport = () => <ExportEntry api={api} menuItem />;
+  const MenuAddTeam = () => <AddTeamEntry api={api} navigate={navigate} menuItem />;
   const Rail = () => <RailEntry api={api} />;
   const ExportAgent = () => <ExportAgentMenuItem api={api} />;
   // Built once here: a new function per render would ask the daemon again at every paint.
@@ -962,6 +963,7 @@ export function apply(ctx: ClientContext): () => void {
     ctx.slots.register({ slot: ENTRY_SLOTS[0] }, AddTeam),
     ctx.slots.register({ slot: ENTRY_SLOTS[0] }, Export),
     ctx.slots.register({ slot: 'agents.action' }, MenuImport),
+    ctx.slots.register({ slot: 'agents.action' }, MenuAddTeam),
     ctx.slots.register({ slot: 'agents.action' }, MenuExport),
     ctx.slots.register({ slot: ENTRY_SLOTS[1] }, Onboarding),
     ctx.slots.register({ slot: RAIL_SLOT }, Rail),
