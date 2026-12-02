@@ -63,6 +63,8 @@ Agents & missions:
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
     update only: --timeout SECONDS  limit per daemon request or stdin read (default 60)
+           --display-name "Any Name"     (the name shown on screen, free text; "" or null clears it;
+                                          the identifier <name> does not change)
     (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
      with git; in auto mode the claude CLI ignores Bash and Bash(*): use acceptEdits)
     (--skills is the whole checked set, stored as the agent's skill attachments:
@@ -247,7 +249,7 @@ Projects (agent roles per project):
   timon project update <slug> [--name TEXT] [--cwd PATH] [--workspace NAME] [--create-workspace]
                        [--color #RRGGBB] [--icon TEXT] [--speech TEXT] [--kind TEXT] [--status TEXT]
                                              edits what you pass; an empty value clears workspace, speech, icon, kind
-  timon workspace list [--json]                workspaces (poles) with their lead agent and projects
+  timon workspace list [--json]                workspaces with their lead agent and projects
   timon project demo                           creates the demo project (a small sample repository)
 
 Routines (cron → creates a Kanban task on each due tick):

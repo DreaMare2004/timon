@@ -25,6 +25,12 @@
 
 ***
 
+### displayName
+
+> **displayName**: `string` \| `null`
+
+***
+
 ### hasSystemPrompt
 
 > **hasSystemPrompt**: `boolean`

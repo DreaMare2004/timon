@@ -31,6 +31,12 @@
 
 ***
 
+### displayName
+
+> **displayName**: `string` \| `null`
+
+***
+
 ### docs
 
 > **docs**: `object`[]

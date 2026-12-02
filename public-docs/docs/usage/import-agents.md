@@ -18,7 +18,7 @@ The import is a plugin that ships with Timon, on by default. If you do not see i
 | Card | What to pick |
 |---|---|
 | **Hermes on the machine running Timon** | Nothing to export: tick the Hermes profiles to bring over, then **Import from Hermes**. Shown only when Timon finds Hermes on its machine. |
-| **Timon agent archive (.zip)** | A `.zip` exported from another Timon (**Export** on its Agents page, **Export** in the menu of a TIM on the TIMs page, or `timon agent export`). See [Copy agents to another Timon](agents.md#copy-agents-to-another-timon). |
+| **Timon agent archive (.zip)** | A `.zip` downloaded through **Export** in an agent's menu or the **Agents** toolbar, or written with `timon agent export`. See [Copy agents to another Timon](agents.md#copy-agents-to-another-timon). |
 | **Grok Bot, Hermes or another agent** | The `.zip` that Timon's export skill writes in the other tool. Make it first, as below, then pick it here. |
 
 ### Get the export from Grok Bot or Hermes

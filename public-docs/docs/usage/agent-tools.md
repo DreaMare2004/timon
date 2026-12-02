@@ -243,6 +243,13 @@ default). `look: null` removes it. A value outside these lists is refused with
 the accepted ones; `agent_list` returns each agent's `look`. From a terminal:
 `timon agent update <name> --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'`.
 
+`agent_update` and `agent_create` also take `display_name`, the name people
+read on screen instead of the identifier: free text of 64 characters at most,
+on one line (capitals, spaces, punctuation, emoji). `agent_list` returns it
+beside `name`. It is not unique and never addresses an agent: messages,
+missions and tasks keep using the identifier. An empty text or `null` clears
+it. From a terminal: `timon agent update <name> --display-name "Ada Lovelace"`.
+
 `agent_update` and `agent_create` also take `avatar`, the head the agent shows:
 `emoji`, `image` (its profile picture) or `mascot` (its `look`). `avatar: null`
 clears the choice, and the app goes back to its usual order (picture, project

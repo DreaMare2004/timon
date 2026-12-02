@@ -31,6 +31,12 @@
 
 ***
 
+### displayName?
+
+> `optional` **displayName?**: `string` \| `null`
+
+***
+
 ### look?
 
 > `optional` **look?**: [`PluginAgentLookInput`](PluginAgentLookInput.md) \| `null`
