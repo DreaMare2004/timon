@@ -90,7 +90,11 @@ function completionFrame(ev: Completion, loadMission: () => MissionRow | undefin
   // The next UI read must see commands the agent ran outside the daemon.
   invalidateGitReads();
   const agent = mission.agent_name;
-  let project = mission.task_id ? dbApi.getTask(mission.task_id)?.project ?? null : null;
+  // The frame is shared by every stream and only reaches viewers who passed the
+  // mission gate, so the mission's own task is read without a viewer filter:
+  // binding it to whichever stream computed the frame first would hand the
+  // other streams a project that depends on that viewer.
+  let project = mission.task_id ? scopedDb(null).getTask(mission.task_id)?.project ?? null : null;
   try {
     const cfg = loadConfig(agent);
     const projects = () => dbApi.listProjectRows();
