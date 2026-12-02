@@ -12,6 +12,20 @@ Your projects are the **Projects** view of the **Agents** page: open **Agents** 
 3. Set the agent, backend/model and permission defaults for each role you use.
 4. Create a small task and check that its assignee and working directory match the project.
 
+## The project panel
+
+Creating a project, opening one from its card, or choosing **Project settings…** in the project menu above the chat's message box opens the project's panel at the right of the window, over the page you were on. On a phone it rises from the bottom of the screen instead. Close it with its close button, **Escape** or a click outside it.
+
+Its head shows the project's logo, its name, its workspace and when it was last active. Its **…** menu holds **Delete** (see [Deleting a project](#deleting-a-project)). Below come five tabs:
+
+- **Overview**: the project's description, then **To do**, one line per thing that waits for you (containers stopped, commits to push, commands waiting for your decision, a repository never published, the code index watcher stopped or never built), each with its action as a button on the right. Then the state of the code index, Git and the containers, and the missions its agents are running.
+- **Agents**: the project's agents and what each one is doing, with a button that opens its conversation.
+- **Git**: the branch, what is left to push, and **Push**, **Publish** (create the remote repository) and **git fetch**; the remote's page opens from its line.
+- **Services**: the code index (start, stop or build it) and the project's Docker containers (start, restart, stop, open their address).
+- **Settings**: the project's name, slug, colour, logo, workspace, working directory and description, one per line. Click a line's pencil to change it: the field opens in its place, and **Save** writes it. The slug is set at creation. Integrations that plugins add come after them.
+
+To create a project, use **New project**: the same panel opens with every field as a line, the name open first (the slug follows it until you edit it). Fill in what you need, then click **Create the project**. The panel stays open on the new project's overview.
+
 Use **Browse…** beside the working directory when creating or editing a
 project to choose a folder on the machine running Timon. In the desktop app on
 this computer it opens your system's folder picker; connected to another
@@ -54,7 +68,7 @@ When a project's directory runs a Docker Compose stack, the project card and the
 
 ## Deleting a project
 
-Open the project's edit window and use **Delete** in the danger zone. If the project still has agents, Timon asks what to do with them:
+Open the project's panel and choose **Delete** in its **…** menu, then confirm. If the project still has agents, Timon asks what to do with them:
 
 - **Move them to another project**: they keep their names and memory and join the project you pick. An agent that worked in the old project's folder now works in the new project's folder.
 - **Detach them**: they stay, with no project.
