@@ -35,6 +35,7 @@ import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import type { Agent, Docker, Project, Watcher } from './types';
 import { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import { agentsInMission, EMPTY_PROJECTS_ACTIVITY, useProjectsActivity } from '@/lib/projects-activity';
 
 const CORE_POLL_MS = 15_000;
 const GREPAI_POLL_MS = 8_000;
@@ -135,6 +136,7 @@ export function AgentsGridClient() {
   }, []);
 
   const active = useActiveAgents();
+  const projectsActivity = useProjectsActivity() ?? EMPTY_PROJECTS_ACTIVITY;
   const pendingCommands = usePendingCommandRequests();
   const stateByAgent = useMemo(() => {
     const m = new Map<string, ActiveState>();
@@ -427,6 +429,8 @@ export function AgentsGridClient() {
                   onToggleHidden={() => toggleHidden(g.project.slug)}
                   onEdited={() => void loadCore()}
                   pendingCommands={pendingFor(pendingCommands, g.project.slug)}
+                  inMission={agentsInMission(projectsActivity, g.project.slug)}
+                  lastActivity={g.at || null}
                 />
               ))}
             </div>

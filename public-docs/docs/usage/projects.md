@@ -33,7 +33,7 @@ machine, or in a web browser, it lists the folders of that machine instead
 (**Hidden folders** shows the ones starting with a dot). Cancelling keeps the
 current path. You can always type the path directly.
 
-If Timon cannot use the working directory, the project card says why instead of showing "no working directory": **folder not found** (the path does not exist on the computer running Timon), **access denied** with the system error code (on macOS, check System Settings › Privacy & Security for folders such as Documents or Desktop), or **not a folder**. The registered path is shown next to the reason. As the owner you may still save a path that does not exist yet; Timon warns you when you do.
+If Timon cannot use the working directory, the index and git pastilles of the project card turn amber and their tooltip says why instead of "no working directory": **folder not found** (the path does not exist on the computer running Timon), **access denied** with the system error code (on macOS, check System Settings › Privacy & Security for folders such as Documents or Desktop), or **not a folder**. The registered path is shown next to the reason. As the owner you may still save a path that does not exist yet; Timon warns you when you do.
 
 Inspect project configuration from the CLI:
 
@@ -59,6 +59,19 @@ timon project update acme-app --speech "Customer portal"
 The directory must already exist on the machine. A workspace you name must exist too; add `--create-workspace` to create it. An empty value (`--speech ""`) clears a field. Renaming a workspace keeps all its projects, however many times you rename it: no workspace reappears under one of its former names.
 
 The project role is the normal default for a task; task-specific overrides are useful for exceptions. A project path is not a container path unless the daemon actually executes inside that container.
+
+## Project cards
+
+Each card of the **Projects** view sums up a project's health:
+
+- the project's avatar, with a moving ring while one of its agents is in a mission;
+- a dot (green: nothing to do, amber: something waits, red: act now, grey: the project is asleep) and when it was last active;
+- three pastilles: the code index, git (the branch and the commits to push, or **unpublished**) and, when the project has containers, Docker. Hover a pastille for its details;
+- how many agents are at work, and one amber line listing what needs you.
+
+The button at the top right of the card runs the most urgent action: start the stopped containers, push the waiting commits, open the conversation where commands wait for your decision, publish the repository, restart the index watcher, or build the index, in that order. The **…** menu, shown when you hover the card (always on a touch screen), holds every other action: open the orchestrator's conversation, the repository or a terminal in the project's folder, stop or restart the watcher, fetch, the containers' actions, hide the project, and edit it. Click anywhere else on the card to open the project.
+
+A project with no activity for more than 30 days is asleep: a stopped watcher or an index never built is not reported there.
 
 ## Docker containers
 

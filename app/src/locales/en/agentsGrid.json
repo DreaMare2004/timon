@@ -54,6 +54,35 @@
     "newProject": "New project",
     "newAgent": "New agent",
     "askAgent": "Ask {name}",
-    "mainAgentFallback": "the main agent"
+    "mainAgentFallback": "the main agent",
+    "card": {
+      "open": "Open {name}",
+      "actions": "Actions for {name}",
+      "edit": "Edit the project",
+      "hidden": "Hidden from the grid",
+      "activeAgo": "active {age} ago",
+      "noActivity": "no activity yet",
+      "health": {
+        "ok": "Healthy",
+        "warn": "Needs attention",
+        "alert": "Needs action now",
+        "idle": "Asleep"
+      },
+      "unpublished": "unpublished",
+      "atWork": "{count, plural, one {# agent at work} other {# agents at work}}",
+      "openCode": "Open the repository",
+      "openTerminal": "Open a terminal in its folder",
+      "terminalRefused": "No terminal can open on this page.",
+      "decideCommands": "Decide the waiting commands with {name}",
+      "decideCommandsHere": "Open the project to see the waiting commands",
+      "problem": {
+        "dockerStopped": "{count, plural, one {# container stopped} other {# containers stopped}}",
+        "gitPush": "{count, plural, one {# commit to push} other {# commits to push}}",
+        "commands": "{count, plural, one {# command waiting} other {# commands waiting}}",
+        "gitUnpublished": "never published",
+        "watcherStopped": "index watcher stopped",
+        "neverIndexed": "never indexed"
+      }
+    }
   }
 }
