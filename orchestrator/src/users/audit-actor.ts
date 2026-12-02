@@ -122,6 +122,8 @@ export function requestActor(req: Request): string {
     }
     case 'device':
       return `device ${auth.deviceId ?? 'unknown'} of user ${auth.user?.id ?? 'unknown'}${at}`;
+    case 'chrome-extension':
+      return `chrome-extension ${auth.extensionTokenId ?? 'unknown'} of user ${auth.user?.id ?? 'unknown'}${at}`;
     case 'session':
       return `user ${auth.user?.id ?? 'unknown'}${at}`;
   }

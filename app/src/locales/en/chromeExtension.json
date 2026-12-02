@@ -1,0 +1,128 @@
+{
+  "chromeExtension": {
+    "title": "Chrome extension",
+    "description": "Talk to your agents from the Chrome side panel. Authorize the extension once: this page gives it a token of its own, which you can revoke at any time.",
+    "authorize": {
+      "title": "Authorize the Chrome extension",
+      "notChrome": "This browser cannot reach the extension. Open this page in Chrome, or use a one-time code below.",
+      "idLabel": "Extension ID (32 letters, a to p)",
+      "nameLabel": "Name (optional)",
+      "namePlaceholder": "Chrome on my laptop",
+      "submit": "Authorize",
+      "working": "Authorizing…",
+      "success": "The extension is authorized.",
+      "errors": {
+        "invalid_id": "An extension ID is 32 letters from a to p.",
+        "unavailable": "This browser cannot message extensions. Open this page in Chrome, or use a one-time code.",
+        "no_extension": "The extension did not answer. Check its ID, that it is installed and enabled, then try again.",
+        "rejected": "The extension refused the pairing. Check that it comes from this Timon.",
+        "rejected_origin": "The extension refused the pairing: this page is not a local Timon page.",
+        "rejected_verify": "The extension could not confirm the token with the Timon daemon. Try again, or use a one-time code.",
+        "rejected_unreachable": "The extension could not reach the Timon daemon. Check that it is running, then try again.",
+        "rejected_existing": "The extension is already connected to another Timon. Disconnect it in the extension first, then authorize again.",
+        "request": "Timon could not authorize the extension. Try again."
+      }
+    },
+    "code": {
+      "title": "One-time code",
+      "hint": "If the button above does not work, generate a code and type it in the extension. It is valid 5 minutes and works once.",
+      "generate": "Generate a code",
+      "error": "The code could not be generated. At most 5 can wait at a time.",
+      "address": "Address to enter in the extension:",
+      "expires": "Expires {date}",
+      "remoteAddress": "A Chrome on another computer uses this address instead:",
+      "remoteHint": "In that Chrome, open the Timon extension, choose “Timon on another computer”, enter this HTTPS address and the code. A Timon on this machine will then be able to read and act in that Chrome, according to your settings: switch autonomy on only for a Chrome you trust."
+    },
+    "list": {
+      "title": "Paired extensions",
+      "empty": "No extension is paired.",
+      "loadError": "The paired extensions could not be loaded.",
+      "extensionId": "ID {id}",
+      "lastSeen": "Last activity {date}",
+      "neverSeen": "No activity yet",
+      "revoke": "Revoke",
+      "revoked": "Extension revoked.",
+      "revokeError": "The extension could not be revoked.",
+      "remote": "Chrome on another computer · {origin}"
+    },
+    "all": {
+      "requestsTitle": "A Chrome profile asks to connect",
+      "requestText": "The Chrome profile “{label}” asks to connect to Timon on this computer.",
+      "allow": "Allow",
+      "deny": "Refuse",
+      "requestGone": "This request was already decided or has expired."
+    },
+    "connect": {
+      "title": "Connect Chrome",
+      "intro": "Timon works in your Chrome through a small extension. Add it to each profile you use: one click per profile, nothing to type.",
+      "none": "No Chrome profile was found on this computer. Install Chrome, open it once, then come back.",
+      "loadError": "Timon could not read your Chrome profiles.",
+      "refresh": "Refresh",
+      "state": {
+        "connected": "Connected",
+        "paired": "Connected (window closed)",
+        "installed": "Extension installed, not connected",
+        "not_installed": "Extension not added",
+        "removed": "Extension removed from this profile"
+      },
+      "action": {
+        "add": "Add to this profile",
+        "pair": "Connect this profile",
+        "waiting": "Waiting for the extension…",
+        "retry": "Try again"
+      },
+      "waitingHint": "Add the extension in that profile (Chrome asks you to enable it): this row turns to “Connected” by itself.",
+      "failedHint": "The extension did not show up in time.",
+      "browserProfile": "{name} ({browser})",
+      "store": {
+        "title": "From the Chrome Web Store",
+        "body": "“Add to this profile” opens the Timon extension page in that profile."
+      },
+      "provisional": {
+        "title": "Provisional: not on the Chrome Web Store yet",
+        "body": "Until the extension is published, “Add to this profile” opens a help page for contributors (Developer mode, Load unpacked). It is not meant for everyone yet."
+      },
+      "autonomy": {
+        "title": "Let my agents browse on their own",
+        "intro": "One switch for all your connected profiles. Off by default.",
+        "on": "Agents may browse on their own in every connected profile.",
+        "off": "Agents cannot browse on their own.",
+        "applied": "{count} of {total} connected profiles apply it.",
+        "enable": "Switch on…",
+        "disable": "Switch off",
+        "consentTitle": "What agents will be able to do",
+        "consentBody": "Agents Timon starts (routines, tasks, other agents) will open sites in a window of their own in your connected Chrome profiles, with the accounts you are signed in to there, and click and type without you being at the screen. They never type in a password field and never see your other tabs.",
+        "guardrails": "Your limits: block sites, ask before each new site, switch JavaScript off, pause or stop everything from the extension. An agent can never switch this on by itself: only you, here or in the extension.",
+        "agree": "I understand and I agree",
+        "confirm": "Switch on",
+        "cancel": "Cancel",
+        "error": "The setting could not be changed."
+      },
+      "advanced": {
+        "title": "Advanced",
+        "hint": "Pairing by extension ID or one-time code, and the paired extensions to revoke. Most people never need this."
+      },
+      "card": {
+        "title": "Connect Chrome",
+        "body": "Let your agents work in your browser. It takes a minute and nothing to type.",
+        "action": "Connect Chrome",
+        "pending": "A Chrome profile asks to connect. Allow it below."
+      },
+      "everywhere": {
+        "title": "All my profiles at once",
+        "intro": "One click offers the extension to every profile of the Chrome-based browsers on this computer. Chrome will ask you to enable the extension in each profile; each row below turns to “Connected” as you do.",
+        "unavailable": "Available as soon as the extension is published on the Chrome Web Store.",
+        "add": "Add to all my profiles",
+        "placed": "Done: your browsers now offer the extension in every profile.",
+        "waiting": "Waiting for you to enable it in {count} profile(s).",
+        "remove": "Remove from all my profiles",
+        "removeHint": "This stops offering the extension. An extension already installed stays until you remove it from Chrome (chrome://extensions).",
+        "error": "The browsers could not be updated."
+      },
+      "remote": {
+        "label": "{name} · on another computer ({origin})",
+        "note": "This Chrome is on another computer: only its connected profiles can be driven. Timon cannot open or add profiles there."
+      }
+    }
+  }
+}

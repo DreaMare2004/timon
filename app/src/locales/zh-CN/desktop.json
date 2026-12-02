@@ -30,6 +30,7 @@
     },
     "waiting": {
       "title": "正在启动 Timon…",
+      "updateTitle": "正在完成更新…",
       "hint": "首次启动可能需要一点时间。",
       "restartTitle": "正在重启 Timon…",
       "restartHint": "Timon 正在将控制权交给后台服务，稍后会继续设置。",
@@ -155,6 +156,17 @@
       "downgrade": "返回上一版本",
       "working": "已批准更新，正在准备服务…",
       "progressTitle": "正在将 Timon 更新到 {to}",
+      "steps": {
+        "verify": "正在校验下载的文件",
+        "pause": "正在暂停 Timon 服务",
+        "close": "正在关闭 Timon",
+        "aside": "正在移开旧版本",
+        "extract": "正在解压文件",
+        "place": "正在放置文件",
+        "service": "正在重启 Timon 服务",
+        "launch": "正在启动 Timon",
+        "percent": "{percent}%"
+      },
       "preparing": "正在准备更新…",
       "waiting": "正在备份和迁移数据，可能需要几分钟…",
       "ready": "正在启动 Timon…",
@@ -224,6 +236,14 @@
       "saveFailed": "无法保存标注。",
       "pinTitle": "标注 {count}：点击编辑",
       "full": "队列已满，请先发送现有标注再添加。"
+    },
+    "install": {
+      "incomplete": {
+        "message": "Timon 的安装不完整",
+        "detail": "Timon 的部分文件缺失或属于其他版本，通常是因为某次更新没有完成。Timon 打开后页面将无法正常显示。请下载 Timon 并重新运行安装程序：你的数据会被保留。",
+        "download": "下载 Timon",
+        "quit": "退出"
+      }
     }
   }
 }

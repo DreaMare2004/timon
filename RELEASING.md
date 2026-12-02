@@ -301,12 +301,19 @@ Write the notices in a file outside the repository:
 }
 ```
 
-`id`, `tone` (`info`, `warning`, `success`), `title` (one line, 120 characters)
-and `body` (plain text, 400 characters) are required. Optional: `icon` (a logo
-the apps draw themselves: `github`, `discord`, `timon`, `x`, `youtube`; without
-it, the tone's icon), `link` (`https:` only), `startsAt` and `endsAt`, `channels` (`["beta"]`, `["stable"]`),
-`minVersion` and `maxVersion` (inclusive). Twenty notices at most; a list with
-none takes every earlier one down. Then, at the root of an up-to-date `main`:
+`id` (lowercase letters, digits, `.`, `_`, `-`), `tone` (`info`, `warning`,
+`success`), `title` (one line, 120 characters) and `body` (plain text, 400
+characters) are required. Optional: `icon` (a logo the apps draw themselves:
+`github`, `discord`, `timon`, `x`, `youtube`; without it, the tone's icon),
+`link` (`https:`, on `timon-ai.com` and its subdomains, `github.com/ai-timon/…`,
+Discord, YouTube or X only), `startsAt` and `endsAt`, `channels` (`["beta"]`,
+`["stable"]`), `minVersion` and `maxVersion` (inclusive). Twenty notices at
+most; a list with none takes every earlier one down.
+
+Write `title` and `body` as one English text each, and leave `actionLabel` out:
+the format accepts texts by language and a button label, but Timon 0.1.9 to
+0.1.12 refuse the whole list when they meet either, and the script refuses to
+sign it. Then, at the root of an up-to-date `main`:
 
 ```bash
 node scripts/release/sign-notices.mjs --source ~/notices.json --dry-run     # check it

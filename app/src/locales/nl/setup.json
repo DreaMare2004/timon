@@ -38,6 +38,8 @@
     "serviceShowDetails": "Installatiedetails tonen",
     "serviceHideDetails": "Installatiedetails verbergen",
     "serviceRecheck": "Opnieuw controleren",
+    "serviceTaskFileBlocked": "Timon kon het bestand dat zijn geplande taak beschrijft niet schrijven of teruglezen ({detail}). Meestal komt dit door beveiligingssoftware die bestanden in quarantaine plaatst of vergrendelt: zoek in de quarantaine en de lijst met geblokkeerde items naar een bestand in een map “timon-task-” in je tijdelijke map, sta Timon toe en installeer de service opnieuw.",
+    "serviceTaskSchedulerRefused": "Taakplanner van Windows weigerde de geplande taak van Timon te registreren ({detail}). Het taakbestand was intact, dus dit is een weigering vanwege rechten of beleid: keur de beheerdersprompt goed met een account dat geplande taken mag maken, of vraag degene die deze computer beheert of een beleid Taakplanner blokkeert, en installeer de service daarna opnieuw. Als er beveiligingssoftware is geïnstalleerd, controleer dan ook of die schtasks.exe heeft geblokkeerd.",
     "resumeTitle": "Deze machine bevat al een Timon-instantie",
     "resumeFound": "Hier gevonden: {agents, plural, one {# eigen agent} other {# eigen agents}}, {projects, plural, one {# project} other {# projecten}} en {missions, plural, one {# missie} other {# missies}}. Het configuratiebestand ontbreekt, en alleen daarom zie je dit scherm.",
     "resume": "Verdergaan waar ik was gebleven",
@@ -214,6 +216,7 @@
     "manual": "Het officiële installatieprogramma, om in een terminal te plakken:",
     "docs": "Zo installeer je {name}",
     "unsupportedVersion": "{name} {version} gevonden. Het installatieprogramma van Timon ondersteunt deze versie niet en laat haar met rust: installeren noch bijwerken wordt aangeboden.",
+    "otherCopy": "Missies starten {name} {version}, in {path}. Een nieuwere kopie ({otherVersion}) staat in {otherPath}, maar Timon start die niet: verwijder de oudere kopie, of stel de nieuwere in als pad van het programma.",
     "signIn": "Aanmelden",
     "signInOutcome": {
       "terminal": "Getypt in de terminal van Timon: druk daar op Enter en volg de stappen in je browser, klik dan op Opnieuw proberen.",

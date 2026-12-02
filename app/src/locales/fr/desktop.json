@@ -30,6 +30,7 @@
     },
     "waiting": {
       "title": "Démarrage de Timon…",
+      "updateTitle": "Fin de la mise à jour…",
       "hint": "Le premier lancement peut prendre un moment.",
       "restartTitle": "Timon redémarre…",
       "restartHint": "Timon passe la main à son service d’arrière-plan. La configuration reprend dans un instant.",
@@ -164,6 +165,17 @@
       "downgrade": "Revenir à la version précédente",
       "working": "Accord acquis. Préparation du service…",
       "progressTitle": "Mise à jour de Timon vers {to}",
+      "steps": {
+        "verify": "Vérification du fichier téléchargé",
+        "pause": "Mise en pause du service Timon",
+        "close": "Fermeture de Timon",
+        "aside": "Mise de côté de l’ancienne version",
+        "extract": "Décompression des fichiers",
+        "place": "Mise en place des fichiers",
+        "service": "Redémarrage du service Timon",
+        "launch": "Démarrage de Timon",
+        "percent": "{percent} %"
+      },
       "preparing": "Préparation de la mise à jour…",
       "waiting": "Copie de sauvegarde puis migration en cours. Cela peut prendre plusieurs minutes…",
       "ready": "Démarrage de Timon…",
@@ -233,6 +245,14 @@
       "saveFailed": "L’annotation n’a pas pu être enregistrée.",
       "pinTitle": "Annotation {count} : cliquer pour la modifier",
       "full": "La file est pleine : envoyez-la avant d’en ajouter."
+    },
+    "install": {
+      "incomplete": {
+        "message": "L’installation de Timon est incomplète",
+        "detail": "Certains fichiers de Timon manquent ou appartiennent à une autre version, en général après une mise à jour qui ne s’est pas terminée. Timon s’ouvrirait avec des pages cassées. Téléchargez Timon et relancez son installeur : vos données sont conservées.",
+        "download": "Télécharger Timon",
+        "quit": "Quitter"
+      }
     }
   }
 }

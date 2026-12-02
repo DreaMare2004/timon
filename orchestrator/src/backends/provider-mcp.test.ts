@@ -71,6 +71,33 @@ test('a backend that declares no Timon MCP gets none, runtime or not', async () 
   assert.deepEqual(own(plan.servers), []);
 });
 
+test('the agent\'s own Chrome window is injected into every mission once a profile is paired, and not before', async () => {
+  const { db } = await import('../db.js');
+  const { ensureExtensionSchema } = await import('../chrome-extension/store.js');
+  ensureExtensionSchema();
+  const open = { ...spawn, readOnlyTools: false };
+  const names = async (s: BuildSpawnOpts) => (await providerMcpPlan({ spawn: s, seal: undefined, node: packaged })).servers.map((x) => x.name);
+  assert.ok(!(await names(open)).includes('chrome'), 'no profile paired: no extra tools in the context of every mission');
+  const user = db.prepare(`SELECT id FROM users LIMIT 1`).get() as { id: string } | undefined;
+  if (!user) {
+    await import('../../tests/helpers/paid-license.js');
+    const { createTestAccount } = await import('../../tests/helpers/accounts.js');
+    const { dbApi } = await import('../db.js');
+    createTestAccount(dbApi, { email: 'p@example.com', name: 'P', passwordHash: 'x', status: 'active' });
+  }
+  const owner = (db.prepare(`SELECT id FROM users LIMIT 1`).get() as { id: string }).id;
+  db.prepare(`INSERT INTO chrome_extension_tokens (id, token_hash, user_id, extension_id, name, created_at, last_seen_at) VALUES ('tok-1', 'h', ?, ?, 'Chrome', 1, 1)`).run(owner, 'a'.repeat(32));
+  const { announceConnection } = await import('../chrome-extension/autonomous.js');
+  announceConnection('tok-1', owner, { label: 'Work', account: null, enabled: false, paused: false, javascript: false, agents: [] });
+  const plan = await providerMcpPlan({ spawn: open, seal: undefined, node: packaged });
+  const chrome = plan.servers.find((x) => x.name === 'chrome');
+  assert.equal(chrome?.role, 'chrome');
+  assert.equal(chrome?.type === 'stdio' && chrome.args[0]?.endsWith('chrome-mcp.mjs'), true);
+  assert.equal(chrome?.type === 'stdio' && chrome.env.TIMON_MISSION_ID, 'mission-486', 'the mission\'s own identity, so the daemon knows the agent');
+  assert.ok(!(await names({ ...open, timonMcp: false })).includes('chrome'), 'a backend without Timon\'s servers gets none');
+  assert.ok(!(await names(spawn)).includes('chrome'), 'a mission that must read no file gets no browser');
+});
+
 test('computer use: the server is injected only for an agent that turned it on, never in a read-only mission', async () => {
   const on: BuildSpawnOpts = { ...spawn, cfg: { ...spawn.cfg, computer_use: true } as BuildSpawnOpts['cfg'], readOnlyTools: false };
   const names = async (opts: BuildSpawnOpts) => (await providerMcpPlan({ spawn: opts, seal: undefined, node: packaged })).servers.filter((s) => s.role === 'computer');

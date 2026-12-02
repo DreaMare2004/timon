@@ -30,6 +30,7 @@
     },
     "waiting": {
       "title": "Iniciando o Timon…",
+      "updateTitle": "Concluindo a atualização…",
       "hint": "A primeira inicialização pode demorar um pouco.",
       "restartTitle": "Reiniciando o Timon…",
       "restartHint": "O Timon está passando o controle ao seu serviço em segundo plano. A configuração continua em instantes.",
@@ -163,6 +164,17 @@
       "downgrade": "Voltar à versão anterior",
       "working": "Aprovação concedida. Preparando o serviço…",
       "progressTitle": "Atualizando o Timon para a {to}",
+      "steps": {
+        "verify": "Verificando o arquivo baixado",
+        "pause": "Pausando o serviço do Timon",
+        "close": "Fechando o Timon",
+        "aside": "Separando a versão anterior",
+        "extract": "Descompactando os arquivos",
+        "place": "Colocando os arquivos no lugar",
+        "service": "Reiniciando o serviço do Timon",
+        "launch": "Iniciando o Timon",
+        "percent": "{percent}%"
+      },
       "preparing": "Preparando a atualização…",
       "waiting": "Fazendo backup e migrando seus dados. Isso pode levar vários minutos…",
       "ready": "Iniciando o Timon…",
@@ -232,6 +244,14 @@
       "saveFailed": "Não foi possível salvar a anotação.",
       "pinTitle": "Anotação {count}: clique para editar",
       "full": "A fila está cheia: envie-a antes de adicionar mais."
+    },
+    "install": {
+      "incomplete": {
+        "message": "A instalação do Timon está incompleta",
+        "detail": "Alguns arquivos do Timon estão faltando ou pertencem a outra versão, geralmente após uma atualização que não terminou. O Timon abriria com páginas quebradas. Baixe o Timon e execute o instalador novamente: seus dados são mantidos.",
+        "download": "Baixar o Timon",
+        "quit": "Sair"
+      }
     }
   }
 }

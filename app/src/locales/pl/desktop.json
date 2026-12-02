@@ -30,6 +30,7 @@
     },
     "waiting": {
       "title": "Uruchamianie Timon…",
+      "updateTitle": "Kończenie aktualizacji…",
       "hint": "Pierwsze uruchomienie może chwilę potrwać.",
       "restartTitle": "Ponowne uruchamianie Timon…",
       "restartHint": "Timon przekazuje pracę swojej usłudze w tle. Konfiguracja będzie kontynuowana za chwilę.",
@@ -163,6 +164,17 @@
       "downgrade": "Wróć do poprzedniej wersji",
       "working": "Zatwierdzono. Przygotowywanie usługi…",
       "progressTitle": "Aktualizacja Timon do {to}",
+      "steps": {
+        "verify": "Sprawdzanie pobranego pliku",
+        "pause": "Wstrzymywanie usługi Timon",
+        "close": "Zamykanie Timon",
+        "aside": "Odkładanie poprzedniej wersji",
+        "extract": "Rozpakowywanie plików",
+        "place": "Umieszczanie plików",
+        "service": "Ponowne uruchamianie usługi Timon",
+        "launch": "Uruchamianie Timon",
+        "percent": "{percent}%"
+      },
       "preparing": "Przygotowywanie aktualizacji…",
       "waiting": "Kopia zapasowa i migracja danych. Może to potrwać kilka minut…",
       "ready": "Uruchamianie Timon…",
@@ -232,6 +244,14 @@
       "saveFailed": "Nie udało się zapisać adnotacji.",
       "pinTitle": "Adnotacja {count}: kliknij, aby edytować",
       "full": "Kolejka jest pełna: wyślij ją, zanim dodasz kolejne."
+    },
+    "install": {
+      "incomplete": {
+        "message": "Instalacja Timon jest niekompletna",
+        "detail": "Brakuje niektórych plików Timon lub pochodzą one z innej wersji, zwykle po aktualizacji, która się nie zakończyła. Timon otworzyłby się z uszkodzonymi stronami. Pobierz Timon i ponownie uruchom jego instalator: Twoje dane zostaną zachowane.",
+        "download": "Pobierz Timon",
+        "quit": "Zakończ"
+      }
     }
   }
 }

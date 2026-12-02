@@ -75,7 +75,7 @@
  * `IOWeight=` on a user unit is therefore silently inert: the
  * disk priority goes through `ionice` on the process, not through the cgroup.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, homedir, loadavg } from 'node:os';
 import { basename, join } from 'node:path';
 import { config } from './config/load.js';
@@ -88,7 +88,8 @@ import { nodeRuntime } from './host/node-runtime.js';
 import { daemonRuntimePaths } from './mission-fence-target.js';
 import { FENCE_EXIT, fenceLaunchDecision, launcherCpuIncompatible, type FenceStatus } from './host/fence.js';
 import {
-  agentPackageCacheDir, fenceConfigWritesCredentialStore, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir, resolveFence,
+  agentPackageCacheDir, fenceConfigWritesCredentialStore, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir,
+  providerSharedCacheDir, resolveFence, SERIES_WORKTREES_ENTRY,
   type FenceMode, type FencePolicy, type FenceTarget, type IsolationTarget,
 } from './host/isolation.js';
 import type { FenceMechanism, HostFence, HostFenceWitness } from './host/types.js';
@@ -598,6 +599,16 @@ function prepareFencedFolders(target: FenceTarget): { tmpDir: string | null; pac
     const dir = missionTmpDir(target.timonHome, target.missionId);
     if (make(dir)) tmpDir = dir;
   }
+  // The tool can create a checkout during the turn, after Landlock has bound its rules to existing directories.
+  if (target.pilotSeriesId && isFenceSegment(target.pilotSeriesId)) {
+    const root = join(target.timonHome, SERIES_WORKTREES_ENTRY);
+    if (make(root) && lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) {
+      make(join(root, target.pilotSeriesId));
+    }
+  }
+  if (target.providerPlugin && isFenceSegment(target.providerPlugin)) {
+    make(providerSharedCacheDir(target.timonHome, target.providerPlugin));
+  }
   // Only for an agent folder that exists: a name alone never creates an agent.
   let packageCacheDir: string | null = null;
   if (target.agent && isFenceAgent(target.agent)) {
@@ -939,6 +950,12 @@ export function wrapMissionLaunch(
     : { ...throughInterpreter(cmd, args, target?.interpreter), fence: null };
   if (!guardEnabled() || !hasSystemd() || wrapUsable === false) return fenced;
   return { ...getHost().confine(fenced.cmd, fenced.args, unit, target), fence: fenced.fence };
+}
+
+/** Whether a mission CLI runs in a systemd scope, whose cgroup takes every descendant with it:
+ *  the cases where nothing needs sweeping by mark (`host/mission-leftovers.ts`). */
+export function missionScopeActive(): boolean {
+  return guardEnabled() && hasSystemd() && wrapUsable !== false;
 }
 
 /** Probes the wrapper at start by launching `true` through it.

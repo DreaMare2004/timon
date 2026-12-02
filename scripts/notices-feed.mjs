@@ -1,6 +1,7 @@
 /**
  * The signed notice feed, `timon-notices.json` (docs/AUTO-UPDATE.md §10): an
- * announcement reaches the installed apps without a release.
+ * announcement reaches the installed apps without a release. Contract v1,
+ * shared with the website, which only relays the feed at NOTICES_URL.
  *
  * Same envelope and same key as `releases.json` (release-manifest.mjs):
  * `{ "keyId": "...", "payload": "<base64 of the JSON>", "sig": "<base64 Ed25519>" }`.
@@ -15,9 +16,12 @@
  *
  * Payload, schema 1:
  *   { schema: 1, issuedAt, expiresAt, notices: [{ id, tone, title, body, icon?, link?,
- *     startsAt?, endsAt?, channels?, minVersion?, maxVersion? }] }
- * `icon` names a brand logo the apps draw themselves (NOTICE_ICONS): a closed
- * list, never an address, so a feed cannot make an app load an image.
+ *     actionLabel?, startsAt?, endsAt?, channels?, minVersion?, maxVersion? }] }
+ * `title`, `body` and `actionLabel` are a text, or an object of texts by
+ * language that holds `en` (NOTICE_LOCALES, the locales of the app). `link`
+ * leads to an allowed host only (`isNoticeLink`). `icon` names a brand logo
+ * the apps draw themselves (NOTICE_ICONS): a closed list, never an address, so
+ * a feed cannot make an app load an image.
  * Every object is strict: an unknown field is refused, so a field added later
  * needs a new schema, which builds that only know schema 1 refuse as a whole.
  */
@@ -30,24 +34,29 @@ export const NOTICES_URL = 'https://timon-ai.com/.well-known/timon-notices.json'
 /** The apps' card limits (app/src/lib/notices.ts): a longer text would be refused on screen. */
 export const NOTICE_TITLE_MAX = 120;
 export const NOTICE_BODY_MAX = 400;
+export const NOTICE_ACTION_LABEL_MAX = 32;
 export const NOTICE_LINK_MAX = 2048;
 export const NOTICES_MAX = 20;
 /** An envelope larger than this is refused before parsing: twenty notices are a few KB. */
 export const NOTICES_ENVELOPE_MAX = 128 * 1024;
 export const CLOCK_SKEW_MS = 5 * 60_000;
 export const DEFAULT_NOTICES_VALID_DAYS = 30;
+export const NOTICES_VALID_DAYS_MAX = 365;
 export const TONES = Object.freeze(['info', 'warning', 'success']);
 /** The logos a card can show (app/src/lib/notices.ts): adding one is a new schema, since older apps refuse an unknown value. */
 export const NOTICE_ICONS = Object.freeze(['github', 'discord', 'timon', 'x', 'youtube']);
+/** The languages a localized text may name: the locales of the app (`app/src/locales/<tag>/meta.json`). */
+export const NOTICE_LOCALES = Object.freeze(['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'zh-CN']);
 
+const DAY_MS = 86_400_000;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const KEY_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-export const NOTICE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export const NOTICE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 // Plain text: no control character but a line break in the body, nothing a terminal or a renderer could act on.
-const TITLE_TEXT = /^[^\u0000-\u001f\u007f]+$/;
+const LINE_TEXT = /^[^\u0000-\u001f\u007f]+$/;
 const BODY_TEXT = /^[^\u0000-\u0009\u000b-\u001f\u007f]+$/;
-const NOTICE_FIELDS = ['id', 'tone', 'title', 'body', 'icon', 'link', 'startsAt', 'endsAt', 'channels', 'minVersion', 'maxVersion'];
+const NOTICE_FIELDS = ['id', 'tone', 'title', 'body', 'icon', 'link', 'actionLabel', 'startsAt', 'endsAt', 'channels', 'minVersion', 'maxVersion'];
 const NOTICE_REQUIRED = ['id', 'tone', 'title', 'body'];
 
 const fail = (message) => { throw new Error(`timon-notices.json: ${message}`); };
@@ -62,28 +71,53 @@ function isoDate(value, where) {
   return Date.parse(value);
 }
 
-/** An https address without credentials; a query or a fragment is fine, the link is only ever opened. */
+/**
+ * Whether a link may leave a card: `https:`, no credentials, no port, and a
+ * host of the allow-list — `timon-ai.com` and its subdomains, the project's
+ * repositories on GitHub (`/ai-timon/…`), Discord, YouTube and X. The URL is
+ * parsed first, so `..` segments and letter case are resolved before the
+ * check; a query or a fragment is fine, the link is only ever opened.
+ */
 export function isNoticeLink(value) {
   if (typeof value !== 'string' || value.length > NOTICE_LINK_MAX) return false;
   let url;
   try { url = new URL(value); } catch { return false; }
-  return url.protocol === 'https:' && !url.username && !url.password && Boolean(url.hostname);
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !url.hostname) return false;
+  const host = url.hostname;
+  if (host === 'timon-ai.com' || host.endsWith('.timon-ai.com')) return true;
+  if (host === 'github.com') return url.pathname.startsWith('/ai-timon/');
+  return ['discord.gg', 'discord.com', 'youtube.com', 'www.youtube.com', 'youtu.be', 'x.com'].includes(host);
+}
+
+/** A text for every language, or texts by language holding `en`; each one `pattern`, 1 to `max` characters. */
+function validateText(value, where, { max, line }) {
+  const what = line ? 'one line' : 'plain text';
+  const one = (text, at) => {
+    if (typeof text !== 'string' || !text.trim() || text.length > max || !(line ? LINE_TEXT : BODY_TEXT).test(text)) {
+      fail(`${at} must be ${what} of 1-${max} characters`);
+    }
+  };
+  if (typeof value === 'string') return one(value, where);
+  if (!plainObject(value)) fail(`${where} must be ${what} of 1-${max} characters, or texts by language`);
+  for (const tag of Object.keys(value)) if (!NOTICE_LOCALES.includes(tag)) fail(`${where}: unknown language ${tag.slice(0, 20)}`);
+  if (!Object.hasOwn(value, 'en')) fail(`${where} must have an en text`);
+  for (const [tag, text] of Object.entries(value)) one(text, `${where}.${tag}`);
 }
 
 function validateNotice(notice, where) {
   if (!plainObject(notice)) fail(`${where} must be an object`);
   for (const key of Object.keys(notice)) if (!NOTICE_FIELDS.includes(key)) fail(`${where}: unexpected field ${key}`);
   for (const key of NOTICE_REQUIRED) if (!Object.hasOwn(notice, key)) fail(`${where}: missing field ${key}`);
-  if (typeof notice.id !== 'string' || !NOTICE_ID.test(notice.id)) fail(`${where}.id must be 1-64 letters, digits, '.', '_' or '-'`);
+  if (typeof notice.id !== 'string' || !NOTICE_ID.test(notice.id)) fail(`${where}.id must be 1-64 lowercase letters, digits, '.', '_' or '-'`);
   if (!TONES.includes(notice.tone)) fail(`${where}.tone must be info, warning or success`);
-  if (typeof notice.title !== 'string' || !notice.title.trim() || notice.title.length > NOTICE_TITLE_MAX || !TITLE_TEXT.test(notice.title)) {
-    fail(`${where}.title must be one line of 1-${NOTICE_TITLE_MAX} characters`);
-  }
-  if (typeof notice.body !== 'string' || !notice.body.trim() || notice.body.length > NOTICE_BODY_MAX || !BODY_TEXT.test(notice.body)) {
-    fail(`${where}.body must be plain text of 1-${NOTICE_BODY_MAX} characters`);
-  }
+  validateText(notice.title, `${where}.title`, { max: NOTICE_TITLE_MAX, line: true });
+  validateText(notice.body, `${where}.body`, { max: NOTICE_BODY_MAX, line: false });
   if (notice.icon !== undefined && !NOTICE_ICONS.includes(notice.icon)) fail(`${where}.icon must be one of ${NOTICE_ICONS.join(', ')}`);
-  if (notice.link !== undefined && !isNoticeLink(notice.link)) fail(`${where}.link must be an https: address without credentials`);
+  if (notice.link !== undefined && !isNoticeLink(notice.link)) fail(`${where}.link must be an https: address on an allowed host`);
+  if (notice.actionLabel !== undefined) {
+    if (notice.link === undefined) fail(`${where}.actionLabel needs a link`);
+    validateText(notice.actionLabel, `${where}.actionLabel`, { max: NOTICE_ACTION_LABEL_MAX, line: true });
+  }
   const starts = notice.startsAt === undefined ? null : isoDate(notice.startsAt, `${where}.startsAt`);
   const ends = notice.endsAt === undefined ? null : isoDate(notice.endsAt, `${where}.endsAt`);
   if (starts !== null && ends !== null && starts >= ends) fail(`${where}.endsAt must follow startsAt`);
@@ -104,7 +138,10 @@ function validateNotice(notice, where) {
 export function validateNoticesPayload(payload) {
   exactKeys(payload, ['schema', 'issuedAt', 'expiresAt', 'notices'], 'payload');
   if (payload.schema !== NOTICES_SCHEMA) fail(`unsupported schema ${payload.schema}`);
-  if (isoDate(payload.issuedAt, 'issuedAt') >= isoDate(payload.expiresAt, 'expiresAt')) fail('expiresAt must follow issuedAt');
+  const issued = isoDate(payload.issuedAt, 'issuedAt');
+  const expires = isoDate(payload.expiresAt, 'expiresAt');
+  if (issued >= expires) fail('expiresAt must follow issuedAt');
+  if (expires - issued > NOTICES_VALID_DAYS_MAX * DAY_MS) fail(`expiresAt must be at most ${NOTICES_VALID_DAYS_MAX} days after issuedAt`);
   // An empty list is a feed too: it takes every earlier notice down.
   if (!Array.isArray(payload.notices) || payload.notices.length > NOTICES_MAX) fail(`notices must be a list of at most ${NOTICES_MAX}`);
   const ids = new Set();
@@ -122,12 +159,12 @@ export function validateNoticesPayload(payload) {
  * one would refuse it as a replay.
  */
 export function composeNoticesPayload({ notices, previous = null, now = new Date(), validDays = DEFAULT_NOTICES_VALID_DAYS }) {
-  if (!Number.isInteger(validDays) || validDays < 1 || validDays > 365) throw new Error('validity must be 1 to 365 days');
+  if (!Number.isInteger(validDays) || validDays < 1 || validDays > NOTICES_VALID_DAYS_MAX) throw new Error(`validity must be 1 to ${NOTICES_VALID_DAYS_MAX} days`);
   const issuedAt = now.toISOString();
   if (previous && Date.parse(previous.issuedAt) >= now.getTime()) {
     throw new Error(`the last feed was issued on ${previous.issuedAt}, not before now: the apps would refuse this one as older`);
   }
-  const expiresAt = new Date(now.getTime() + validDays * 86_400_000).toISOString();
+  const expiresAt = new Date(now.getTime() + validDays * DAY_MS).toISOString();
   return validateNoticesPayload({ schema: NOTICES_SCHEMA, issuedAt, expiresAt, notices });
 }
 
@@ -147,9 +184,9 @@ function strictBase64(value, where) {
 
 /**
  * Verifies a feed (its text or the parsed envelope) against a keyring of
- * `{ keyId, publicKey (PEM), expiresAt? }` and returns the payload. The
- * signature is checked BEFORE the payload is parsed; any failure throws and
- * the caller shows no notice of it.
+ * `{ keyId, publicKey (PEM), expiresAt? }` (the release keyring) and returns
+ * the payload. The signature is checked BEFORE the payload is parsed; any
+ * failure throws and the caller shows no notice of it.
  *
  * - `now`: an expired feed or key is refused, an `issuedAt` more than
  *   CLOCK_SKEW_MS ahead too;

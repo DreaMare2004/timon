@@ -9,6 +9,7 @@
  * panel or an agent retried, and froze every mission meanwhile.
  */
 import { apiError, type ApiErrorBody } from './api-error.js';
+import { chromeAvailability } from './chrome-extension/autonomous.js';
 import { config } from './config/load.js';
 import { builtInBrowserFacts, builtInBrowserReport, journalCommand } from './host/built-in-browser-status.js';
 import { getHost } from './host/index.js';
@@ -185,7 +186,7 @@ export async function refreshBuiltInBrowser(): Promise<BuiltInBrowserReport | un
  * wrong: it names the host and the command that repairs it. The English `error` is what an agent
  * reads (the browser MCP passes it on): it says not to insist, and to tell the user.
  */
-export function builtInBrowserRefusal(report: BuiltInBrowserReport): ApiErrorBody {
+export function builtInBrowserRefusal(report: BuiltInBrowserReport, chrome: ChromeState = 'none'): ApiErrorBody {
   const problem = report.problems.find((p) => p.blocking);
   if (report.server && problem?.id === 'host-not-ready' && report.unit) {
     // Nothing to repair yet: the host is starting. Its log is for when it does not end.
@@ -201,8 +202,21 @@ export function builtInBrowserRefusal(report: BuiltInBrowserReport): ApiErrorBod
       `The built-in browser of this server is not running: ${why} Do not retry the browser: tell the user, who can repair it on the server: ${command}`,
       { command });
   }
-  return apiError('browser_desktop_unavailable',
-    'Open Timon desktop on the host machine to use this browser. Do not retry the browser: tell the user to open the Timon app.');
+  return apiError('browser_desktop_unavailable', `Open Timon desktop on the host machine to use this browser.${desktopChromeHint(chrome)}`);
+}
+
+/** What the person's Chrome offers an agent whose built-in browser is down (see `chromeAvailability`). */
+type ChromeState = ReturnType<typeof chromeAvailability>;
+
+/**
+ * Without Chrome, the agent is told not to insist and to ask for Timon Desktop. With the `chrome` server
+ * injected it must not stop there: Chrome does the job, or the person can switch autonomous mode on.
+ */
+function desktopChromeHint(chrome: ChromeState): string {
+  if (chrome === 'ready') return ' Chrome is available: use mcp__chrome__navigate (the `chrome` MCP tools) instead of this browser; do not retry this one.';
+  if (chrome === 'closed') return ' Chrome is available: use mcp__chrome__navigate (the `chrome` MCP tools; switch_profile opens a closed Chrome profile) instead of this browser; do not retry this one.';
+  if (chrome === 'off') return ' Chrome is paired but autonomous agents are switched off in Timon → Settings → Chrome extension (one switch for all profiles), or Timon is paused in the extension: do not retry this browser; tell the user to open the Timon app, or to switch them on there (or resume Timon) so you can use their Chrome.';
+  return ' Do not retry the browser: tell the user to open the Timon app.';
 }
 
 const NO_REPORT: BuiltInBrowserReport = { provider: 'none', server: false, unit: null, problems: [] };
@@ -210,7 +224,7 @@ const NO_REPORT: BuiltInBrowserReport = { provider: 'none', server: false, unit:
 /** `builtInBrowserRefusal` of the shared probe: a panel retrying reads it, it does not run systemctl each time. */
 export async function browserUnavailableRefusal(source: SharedProbe<BuiltInBrowserRead | null> = probe): Promise<ApiErrorBody> {
   const read = await source.get();
-  return builtInBrowserRefusal(read?.report ?? NO_REPORT);
+  return builtInBrowserRefusal(read?.report ?? NO_REPORT, chromeAvailability());
 }
 
 /** Test seam: forget what the daemon's probe kept. */

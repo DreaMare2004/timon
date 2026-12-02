@@ -30,6 +30,7 @@
     },
     "waiting": {
       "title": "Timon wird gestartet…",
+      "updateTitle": "Update wird abgeschlossen…",
       "hint": "Der erste Start kann einen Moment dauern.",
       "restartTitle": "Timon wird neu gestartet…",
       "restartHint": "Timon übergibt an seinen Hintergrunddienst. Die Einrichtung geht gleich weiter.",
@@ -163,6 +164,17 @@
       "downgrade": "Zur vorherigen Version zurückkehren",
       "working": "Freigabe erteilt. Dienst wird vorbereitet…",
       "progressTitle": "Timon wird auf {to} aktualisiert",
+      "steps": {
+        "verify": "Heruntergeladene Datei wird geprüft",
+        "pause": "Timon-Dienst wird angehalten",
+        "close": "Timon wird geschlossen",
+        "aside": "Vorherige Version wird beiseitegelegt",
+        "extract": "Dateien werden entpackt",
+        "place": "Dateien werden eingesetzt",
+        "service": "Timon-Dienst wird neu gestartet",
+        "launch": "Timon wird gestartet",
+        "percent": "{percent} %"
+      },
       "preparing": "Aktualisierung wird vorbereitet…",
       "waiting": "Deine Daten werden gesichert und migriert. Das kann einige Minuten dauern…",
       "ready": "Timon wird gestartet…",
@@ -232,6 +244,14 @@
       "saveFailed": "Die Annotation konnte nicht gespeichert werden.",
       "pinTitle": "Annotation {count}: klicken zum Bearbeiten",
       "full": "Die Warteschlange ist voll: Sende sie, bevor du weitere hinzufügst."
+    },
+    "install": {
+      "incomplete": {
+        "message": "Die Installation von Timon ist unvollständig",
+        "detail": "Einige Dateien von Timon fehlen oder gehören zu einer anderen Version, meist nach einem Update, das nicht abgeschlossen wurde. Timon würde mit fehlerhaften Seiten öffnen. Laden Sie Timon herunter und führen Sie das Installationsprogramm erneut aus: Ihre Daten bleiben erhalten.",
+        "download": "Timon herunterladen",
+        "quit": "Beenden"
+      }
     }
   }
 }

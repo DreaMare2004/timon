@@ -113,7 +113,7 @@ import { runBrowserHost } from './browser-host-shell.js';
 import { electronBrowserHostSeams } from './browser-host-electron.js';
 import { BROWSER_ATTACH_CHANNEL, BROWSER_DETACH_CHANNEL, trustedBrowserSender } from './native-browser-protocol.js';
 
-import { DaemonStartTimeoutError, updateOffer, finishUpdate, finishUpdateDeps, updateCopy, updateFailureDialog, unmanagedDaemon, type UpdateOffer, type UpdateStage } from './data-update.js';
+import { DaemonStartTimeoutError, themeFor, updateOffer, finishUpdate, finishUpdateDeps, updateCopy, updateFailureDialog, unmanagedDaemon, type UpdateOffer, type UpdateStage } from './data-update.js';
 import { UpdateWindow } from './update-window.js';
 import { consentApproves, grantUpdateConsent, revokeUpdateConsent, takeUpdateConsent } from './update-consent.js';
 import { UpdateDownloader } from './update-download.js';
@@ -121,12 +121,14 @@ import { UPDATE_CHANNELS, UpdateController, localDaemonGet, registerUpdateIpc } 
 import { checkLocalUpdatesIfStale } from './update-freshness.js';
 import { missionsAtStake, previousAppImage, readMissionCount, removeAppImageBackup, rollBackAppImage } from './update-install.js';
 import { nodeInstallerSystem, silentInstall, takeWindowsInstallFailure, windowHandle } from './update-installer.js';
+import { forgetInstalledUpdate, takeInstalledUpdate, updatePercentText, updateStepLabels } from './update-steps.js';
 import { aboutCopy, readThirdPartyNotices, registerAboutIpc, thirdPartyNoticesPath } from './about.js';
 import { showAboutWindow } from './about-window.js';
 import { appMenuTemplate, newWindowCopy, newWindowShortcut } from './app-menu.js';
 import { contextMenuTemplate } from './context-menu.js';
 import { launchedOtherBuild, shellBuild, staleShellCopy, type LaunchData } from './shell-build.js';
 import { shellLocalesDir, shellText, useShellLocales } from './shell-i18n.js';
+import { REINSTALL_URL, checkRuntime, describeRuntimeProblem, incompleteInstallDialog, runtimeDir, type RuntimeProblem } from './runtime-integrity.js';
 import { LOCALE_COOKIE, ShellLocale } from './shell-locale.js';
 import { devShellName } from './linux-desktop.js';
 import { WINDOWS_APP_USER_MODEL_ID, windowsUserTasks } from './jump-list.js';
@@ -168,6 +170,11 @@ let updateApproved = false;
 /** What the failure dialog of an approved update may claim happened. */
 let updateStage: UpdateStage = 'none';
 let desktopHome = '';
+/**
+ * This launch follows the app's own silent Windows update (`update-steps.ts`):
+ * the waiting pages list its steps as done until the interface first loads.
+ */
+let justUpdated: { root: string; version: string } | null = null;
 /** The size of the interface on this screen, every page of every window alike; read from `ui-zoom.json` at launch. */
 let currentUiZoom: UiZoomFactor = DEFAULT_UI_ZOOM;
 /** The main windows have no system title bar unless `TIMON_SYSTEM_TITLE_BAR=1`; read once, a window cannot change frames. */
@@ -638,6 +645,7 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
   const startup = new StartupView(contents, url, {
     // The machine's mode as recorded now: the account made during onboarding writes it.
     locale: uiLocale, scheme: () => windowScheme(desktopHome, machineId), firstRun, frameless: framelessWindows,
+    updated: () => justUpdated !== null,
     probe: probeUi,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     now: Date.now,
@@ -645,7 +653,12 @@ function createPage(record: AppWindow, machineId: string | null, url: string): P
       void settleGiveUp(startup, url).catch((error: unknown) => console.error('[desktop] startup give-up failed', error));
     },
     // Read by scripts/release/smoke-package.mjs: keep the wording.
-    onLoaded: (loaded) => { console.log(`[desktop] interface loaded: ${new URL(loaded).origin}`); },
+    onLoaded: (loaded) => {
+      console.log(`[desktop] interface loaded: ${new URL(loaded).origin}`);
+      // The watcher let go of the file once this window showed.
+      if (justUpdated) forgetInstalledUpdate(justUpdated.root, justUpdated.version);
+      justUpdated = null;
+    },
   });
   const page: Page = { contentsId: id, machineId, view: { view, startup, closed: null, settle: null, route: routeOfUrl(url, record.origin) } };
   if (process.env.TIMON_RENDERER_DIAGNOSTICS === '1') {
@@ -1663,6 +1676,11 @@ async function main(): Promise<void> {
   if (process.platform === 'darwin') applyDockIcon(readDockIcon(desktopHome));
   const cfg = loadDesktopConfig(desktopHome, { packaged: app.isPackaged });
   firstRun = cfg.packagedDefaults;
+  // Before the first window of the interface: its waiting page goes on with the update's steps.
+  if (process.platform === 'win32' && app.isPackaged) {
+    const root = join(cfg.home, 'updates');
+    if (takeInstalledUpdate(root, app.getVersion(), Date.now())) justUpdated = { root, version: app.getVersion() };
+  }
   let offer = app.isPackaged ? updateOffer(cfg.home, app.getVersion()) : null;
   if (offer) {
     // A daemon this app does not run (sources, a service installed by hand)
@@ -1988,7 +2006,12 @@ const ownBuild = shellBuild({ packaged: app.isPackaged, version: app.getVersion(
 
 // A second launch opens a window in this shell (`second-instance`), never a second shell.
 const ownLaunch = { build: ownBuild } satisfies LaunchData;
-if (app.requestSingleInstanceLock(ownLaunch)) startShell();
+// Chromium's files of another version, or missing, open every page broken (`runtime-integrity.ts`).
+const runtimeProblem = app.isPackaged
+  ? checkRuntime({ resources: process.resourcesPath, dir: runtimeDir(process.platform, process.execPath), electron: process.versions.electron })
+  : null;
+if (runtimeProblem) refuseIncompleteInstall(runtimeProblem);
+else if (app.requestSingleInstanceLock(ownLaunch)) startShell();
 else {
   // A browser host holding this home steps aside for the app with a screen (`browser-host.ts`).
   void takeHomeFromBrowserHost({
@@ -1997,6 +2020,20 @@ else {
     console.error('[desktop] could not take the home from the browser host', error);
     app.quit();
   });
+}
+
+/**
+ * A mixed installation opens no window: the person is told, and offered the
+ * installer, before a page shows its own stylesheet as text. No lock is
+ * taken, so a whole Timon still running keeps this home.
+ */
+function refuseIncompleteInstall(problem: RuntimeProblem): void {
+  console.error(`[desktop] incomplete installation: ${describeRuntimeProblem(problem)}`);
+  void app.whenReady().then(async () => {
+    const { response } = await dialog.showMessageBox({ type: 'error', title: DISPLAY_NAME, noLink: true, ...incompleteInstallDialog(uiLocale(), problem) });
+    if (response === 0) await shell.openExternal(REINSTALL_URL).catch((error: unknown) => console.error('[desktop] could not open the download page', error));
+  }).catch((error: unknown) => console.error('[desktop] incomplete installation dialog failed', error))
+    .finally(() => app.exit(1));
 }
 
 function startShell(): void {
@@ -2238,9 +2275,13 @@ function startShell(): void {
       // The window the person clicked "Update" in owns the Windows permission prompt, which then shows in front.
       silentInstall: (input) => silentInstall(input, nodeInstallerSystem(process.execPath, process.env, process.platform, () => windowHandle(BrowserWindow.getFocusedWindow()?.getNativeWindowHandle()))),
       adminPrompt: (version) => shellText(uiLocale())('update.adminPrompt', { version }),
+      // The colours of the waiting page that follows it: the watcher's window and the window it hands over to look alike.
       installProgress: (version) => {
         const t = shellText(uiLocale());
-        return { title: t('update.progressTitle', { to: version }), detail: t('update.installingDetail', { version }), starting: t('update.ready') };
+        return {
+          title: t('update.progressTitle', { to: version }), detail: t('update.installingDetail', { version }),
+          steps: updateStepLabels(uiLocale()), percent: updatePercentText(uiLocale()), palette: themeFor(windowScheme(desktopHome)),
+        };
       },
       relaunch: () => { app.relaunch({ args: relaunchOptions(process.platform, process.env, process.argv).args }); },
       consent: {

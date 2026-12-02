@@ -3,13 +3,16 @@ import type { ReleaseChannel, ReleasePublicKey } from './release-manifest.mjs';
 
 export type NoticeTone = 'info' | 'warning' | 'success';
 export type NoticeIcon = 'github' | 'discord' | 'timon' | 'x' | 'youtube';
+/** One text for every language, or texts by language tag that hold `en`. */
+export type NoticeText = string | Readonly<Record<string, string>>;
 export interface FeedNotice {
   id: string;
   tone: NoticeTone;
-  title: string;
-  body: string;
+  title: NoticeText;
+  body: NoticeText;
   icon?: NoticeIcon;
   link?: string;
+  actionLabel?: NoticeText;
   startsAt?: string;
   endsAt?: string;
   channels?: ReleaseChannel[];
@@ -24,13 +27,16 @@ export const NOTICES_SIGNATURE_DOMAIN: string;
 export const NOTICES_URL: string;
 export const NOTICE_TITLE_MAX: number;
 export const NOTICE_BODY_MAX: number;
+export const NOTICE_ACTION_LABEL_MAX: number;
 export const NOTICE_LINK_MAX: number;
 export const NOTICES_MAX: number;
 export const NOTICES_ENVELOPE_MAX: number;
 export const CLOCK_SKEW_MS: number;
 export const DEFAULT_NOTICES_VALID_DAYS: number;
+export const NOTICES_VALID_DAYS_MAX: number;
 export const TONES: readonly NoticeTone[];
 export const NOTICE_ICONS: readonly NoticeIcon[];
+export const NOTICE_LOCALES: readonly string[];
 export const NOTICE_ID: RegExp;
 export function isNoticeLink(value: unknown): boolean;
 export function validateNoticesPayload(payload: unknown): NoticesPayload;

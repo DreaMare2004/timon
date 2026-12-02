@@ -94,21 +94,20 @@ registerFileProfile('local-file', {
 registerPackProfile('acme-pack', { id: 'pack-codex', dialect: 'codex', label: 'Pack', models: [], defaultModel: null });
 
 /**
- * Profiles that must be covered: a test that silently covers fewer is worse than none. Antigravity
- * is off until the user switches it on (`disabled` in its profile), so it is not among them.
+ * Profiles that must be covered: a test that silently covers fewer is worse than none.
  */
 const EXPECTED = [
-  'claude', 'codex', 'grok', 'copilot', 'pi', 'kimi', 'zai', 'ollama-cloud', 'opencode', 'hermes', 'qwen',
+  'claude', 'codex', 'grok', 'copilot', 'pi', 'kimi', 'zai', 'ollama-cloud', 'opencode', 'hermes', 'qwen', 'antigravity',
   'pack-codex', 'user-claude-key', ...PROCESS_DIALECTS.map((d) => `user-${d}`),
 ];
 /**
- * Dialects whose launch names no folder of the Timon home: Hermes and Qwen Code get their
+ * Dialects whose launch names no folder of the Timon home: Hermes, Qwen Code and Antigravity get their
  * instructions and MCP servers over the protocol and keep their state in their own folder of the
  * user's home. opencode is
  * not here: its cache and state live in the profile folder, which the fence must open.
  * Their missions are still checked for what they must not reach.
  */
-const NO_TIMON_FOLDER = new Set(['hermes', 'qwen']);
+const NO_TIMON_FOLDER = new Set(['hermes', 'qwen', 'antigravity']);
 
 const PROJECT = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-fence-project-')));
 process.on('exit', () => rmSync(PROJECT, { recursive: true, force: true }));
@@ -194,7 +193,7 @@ function launchNeeds(spec: SpawnResult, missionId: string): Need[] {
     const scratch = join(runs, plugin, missionId);
     if (!existsSync(scratch)) continue;
     add(scratch, true, `scratch folder of ${plugin}`);
-    const cache = join(TIMON_HOME, 'provider-cache', plugin);
+    const cache = join(TIMON_HOME, 'provider-cache', '.shared', plugin);
     if (existsSync(cache)) add(cache, true, `shared cache of ${plugin}`);
   }
   // A link is followed by the kernel: what counts is where it leads, not the folder it sits in.

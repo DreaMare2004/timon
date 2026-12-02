@@ -26,8 +26,6 @@ const FAKE = join(HERE, '..', 'backends', 'acp', '__fixtures__', 'fake-acp-agent
 const { mountOfficialProviders, stubCliBinaries, buildUnderSeal } = await import('../../tests/helpers/official-providers.js');
 await stubCliBinaries('opencode', 'hermes-acp', 'pi', 'agy');
 assert.ok((await mountOfficialProviders()).includes('provider-acp'));
-// Antigravity ships off (Google's terms): these tests switch it on, as a person does from its provider page.
-(await import('../backends/overlays.js')).saveBackendOverlay('antigravity', { disabled: false });
 const { backendTakesHttpMcp, getDialect, installedProfiles, profileDeclarations, registeredBackendOwners } = await import('../backends/registry.js');
 const { getBackend } = await import('../backends/index.js');
 const { BUILTIN_DECLARATIONS } = await import('../backends/builtin-declarations.js');
@@ -214,22 +212,23 @@ test('Antigravity keeps its sign-in where a fenced mission reads it: on Linux ev
   }
 });
 
-test('Antigravity ships off: no backend, no model listing, until a person switches it on', async () => {
+test('Antigravity ships on, like the other agents, and its provider page switch still turns it off', async () => {
   const { activeProfiles, inactiveProfiles } = await import('../backends/registry.js');
   const { saveBackendOverlay } = await import('../backends/overlays.js');
   const { db } = await import('../db.js');
-  assert.equal(installedProfiles().find((candidate) => candidate.id === 'antigravity')?.disabled, true);
-  for (const id of ['opencode', 'hermes']) assert.notEqual(installedProfiles().find((candidate) => candidate.id === id)?.disabled, true, id);
+  for (const id of ['antigravity', 'opencode', 'hermes']) assert.notEqual(installedProfiles().find((candidate) => candidate.id === id)?.disabled, true, id);
   db.prepare(`DELETE FROM backend_overlays WHERE id = 'antigravity'`).run();
+  assert.ok(activeProfiles().some((entry) => entry.profile.id === 'antigravity'), 'no overlay: on');
+  saveBackendOverlay('antigravity', { disabled: true });
   try {
     assert.equal(inactiveProfiles().find((entry) => entry.id === 'antigravity')?.reason, 'disabled in settings');
     // The model discovery and the quota gauge read the active set only: nothing starts `agy`.
     assert.ok(!activeProfiles().some((entry) => entry.profile.id === 'antigravity'));
     assert.throws(() => getBackend('antigravity'), /disabled in settings/);
   } finally {
-    saveBackendOverlay('antigravity', { disabled: false });
+    db.prepare(`DELETE FROM backend_overlays WHERE id = 'antigravity'`).run();
   }
-  assert.ok(activeProfiles().some((entry) => entry.profile.id === 'antigravity'), 'the switch on the provider page wins');
+  assert.ok(activeProfiles().some((entry) => entry.profile.id === 'antigravity'));
 });
 
 test('the Antigravity profile names its binary, invents no model and passes no variable of its own', () => {
@@ -237,6 +236,7 @@ test('the Antigravity profile names its binary, invents no model and passes no v
   assert.ok(profile, 'the plugin registers the profile');
   assert.equal(profile.dialect, 'antigravity');
   assert.equal(profile.requiredBinary, 'agy');
+  assert.equal(profile.vendor, 'Antigravity (Google)', 'named after the product, not only its maker');
   assert.equal(profile.defaultModel, null);
   assert.deepEqual(profile.models, []);
   assert.equal(Object.keys(profile.envFrom ?? {}).length, 0, 'no key of the host environment reaches agy through the profile');

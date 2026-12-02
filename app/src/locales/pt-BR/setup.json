@@ -38,6 +38,8 @@
     "serviceShowDetails": "Mostrar detalhes da instalação",
     "serviceHideDetails": "Ocultar detalhes da instalação",
     "serviceRecheck": "Verificar novamente",
+    "serviceTaskFileBlocked": "O Timon não conseguiu gravar ou reler o arquivo que descreve sua tarefa agendada ({detail}). Isso costuma ser causado por um software de segurança que coloca arquivos em quarentena ou os bloqueia: procure na quarentena e na lista de itens bloqueados dele um arquivo em uma pasta “timon-task-” da sua pasta temporária, permita o Timon e instale o serviço novamente.",
+    "serviceTaskSchedulerRefused": "O Agendador de Tarefas do Windows recusou o registro da tarefa agendada do Timon ({detail}). O arquivo da tarefa estava intacto, então é uma recusa por permissões ou por política: aprove o pedido de administrador com uma conta autorizada a criar tarefas agendadas, ou pergunte a quem administra este computador se uma política bloqueia o Agendador de Tarefas, e instale o serviço novamente. Se houver um software de segurança instalado, verifique também se ele bloqueou o schtasks.exe.",
     "resumeTitle": "Este computador já tem uma instância do Timon",
     "resumeFound": "Encontrado aqui: {agents, plural, one {# agente seu} other {# agentes seus}}, {projects, plural, one {# projeto} other {# projetos}} e {missions, plural, one {# missão} other {# missões}}. O arquivo de configuração dela está ausente, e esse é o único motivo de você estar nesta tela.",
     "resume": "Continuar de onde parei",
@@ -214,6 +216,7 @@
     "manual": "O instalador oficial, para colar em um terminal:",
     "docs": "Como instalar {name}",
     "unsupportedVersion": "{name} {version} encontrado. O instalador do Timon não é compatível com esta versão, então a deixa como está: nem instalação nem atualização são oferecidas.",
+    "otherCopy": "As missões executam {name} {version}, em {path}. Uma cópia mais recente ({otherVersion}) está em {otherPath}, mas o Timon não a executa: desinstale a cópia antiga ou defina a nova como caminho do programa.",
     "signIn": "Entrar",
     "signInOutcome": {
       "terminal": "Digitado no terminal do Timon: pressione Enter lá e siga as etapas no navegador; depois clique em Tentar novamente.",

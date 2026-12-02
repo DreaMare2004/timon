@@ -33,7 +33,8 @@ export const tools = [
     name: 'kanban_get',
     title: 'Read a Kanban task',
     description: 'Reads one task with all its fields, its attached files included (id, name, size, type; CLI `timon task get`). ' +
-      'A running task whose mission waits on an Allow / Deny card or a question carries `pending_permission` (tool, since, time left).',
+      'A running task whose mission waits on an Allow / Deny card or a question carries `pending_permission` (tool, since, time left). ' +
+      'A ready PENDING task the dispatcher holds (machine load, mission or parallel cap, disk) carries `dispatch_wait` (code, reason, since).',
     inputSchema: { type: 'object', properties: { id: id('Task') }, required: ['id'] },
   },
   {
@@ -210,8 +211,10 @@ export const tools = [
     name: 'routine_create',
     title: 'Create a routine',
     description: 'Creates a routine (CLI `timon routine create`): each due tick creates a Kanban task for `agent_name`. ' +
-      'Created by you, it is SAVED SWITCHED OFF: it runs only once the user switches it on in the Triggers page — tell them. ' +
-      'You cannot switch a routine on, and changing what an enabled one does switches it off.',
+      'Created by you, it is SAVED SWITCHED OFF (`needs_activation`): it runs only once the user switches it on in the Triggers page — tell them. ' +
+      'You cannot switch a routine on, and changing what an enabled one does switches it off. Exception: in a mission running in ' +
+      'bypassPermissions, it is saved as asked (on by default, `created_unattended`), you may switch it on with `routine_update`, ' +
+      'and changing it leaves it on — tell the user what you set up.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -221,7 +224,7 @@ export const tools = [
         prompt: { type: 'string', description: 'Brief of the task created at each tick.' },
         task_type: { type: 'string', enum: TASK_TYPES },
         project: { type: 'string', description: 'Project slug.' },
-        enabled: { type: 'boolean', description: 'Default true; ignored from an agent (always switched off).' },
+        enabled: { type: 'boolean', description: 'Default true; ignored from an agent (saved switched off), except in a mission running in bypassPermissions, where it is saved as asked.' },
         ...ROUTINE_EXTRAS,
       },
       required: ['name', 'agent_name', 'cron', 'prompt'],
@@ -230,7 +233,9 @@ export const tools = [
   {
     name: 'routine_update',
     title: 'Edit a routine',
-    description: 'Edits a routine (CLI `timon routine update`); pass only what changes. `project: null` detaches it.',
+    description: 'Edits a routine (CLI `timon routine update`); pass only what changes. `project: null` detaches it. ' +
+      'From you, switching a routine on is refused and changing what an enabled one does switches it off (`needs_activation`), ' +
+      'except in a mission running in bypassPermissions: you may switch it on, and changing it leaves it on.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -342,8 +347,11 @@ export const handlers = {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const created = await call('POST', '/api/routines', body);
-    // The agent must read that its routine waits for the user.
-    return created.needs_activation ? { ...created.routine, needs_activation: true, message: created.message } : created.routine;
+    // The agent must read that its routine waits for the user, or that it runs
+    // without anyone having switched it on (bypassPermissions).
+    if (created.needs_activation) return { ...created.routine, needs_activation: true, message: created.message };
+    if (created.created_unattended) return { ...created.routine, created_unattended: true, message: created.message };
+    return created.routine;
   },
   async routine_update(args, { call }) {
     const fields = {};

@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Timon</title>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="stylesheet" href="../sidepanel.css">
+</head>
+<body>
+  <main class="agents-approve">
+    <h1 id="title"></h1>
+    <p id="lead"></p>
+    <p class="agents-approve-site"><strong id="site"></strong></p>
+    <p class="agents-approve-url" id="url"></p>
+    <p class="agents-approve-agent" hidden><span id="agent"></span></p>
+    <div class="agents-approve-actions">
+      <button type="button" class="btn primary" id="always"></button>
+      <button type="button" class="btn" id="once"></button>
+      <button type="button" class="btn ghost" id="deny"></button>
+    </div>
+  </main>
+  <script type="module" src="approve-page.js"></script>
+</body>
+</html>

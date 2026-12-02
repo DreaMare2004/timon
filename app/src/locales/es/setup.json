@@ -38,6 +38,8 @@
     "serviceShowDetails": "Mostrar los detalles de la instalación",
     "serviceHideDetails": "Ocultar los detalles de la instalación",
     "serviceRecheck": "Comprobar de nuevo",
+    "serviceTaskFileBlocked": "Timon no pudo escribir ni volver a leer el archivo que describe su tarea programada ({detail}). Suele deberse a un software de seguridad que pone archivos en cuarentena o los bloquea: busca en su cuarentena y en su lista de elementos bloqueados un archivo dentro de una carpeta «timon-task-» de tu carpeta temporal, permite Timon y vuelve a instalar el servicio.",
+    "serviceTaskSchedulerRefused": "El Programador de tareas de Windows se negó a registrar la tarea programada de Timon ({detail}). El archivo de la tarea estaba intacto, así que es un rechazo por permisos o por una directiva: acepta la solicitud de administrador con una cuenta que pueda crear tareas programadas, o pregunta a quien administra este equipo si una directiva bloquea el Programador de tareas, y vuelve a instalar el servicio. Si hay un software de seguridad instalado, comprueba también si bloqueó schtasks.exe.",
     "resumeTitle": "Esta máquina ya contiene una instancia de Timon",
     "resumeFound": "Encontrado aquí: {agents, plural, one {# agente propio} other {# agentes propios}}, {projects, plural, one {# proyecto} other {# proyectos}} y {missions, plural, one {# misión} other {# misiones}}. Falta su archivo de configuración, que es el único motivo por el que estás en esta pantalla.",
     "resume": "Continuar donde lo dejé",
@@ -214,6 +216,7 @@
     "manual": "El instalador oficial, para pegar en un terminal:",
     "docs": "Cómo instalar {name}",
     "unsupportedVersion": "Se encontró {name} {version}. El instalador de Timon no admite esta versión, así que la deja como está: no se ofrece ni instalar ni actualizar.",
+    "otherCopy": "Las misiones ejecutan {name} {version}, en {path}. Hay una copia más reciente ({otherVersion}) en {otherPath}, pero Timon no la ejecuta: desinstala la copia antigua o define la nueva como ruta del programa.",
     "signIn": "Iniciar sesión",
     "signInOutcome": {
       "terminal": "Escrito en el terminal de Timon: pulsa Enter allí y sigue los pasos en tu navegador; luego haz clic en «Vuelve a intentarlo».",

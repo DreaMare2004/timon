@@ -30,6 +30,7 @@
     },
     "waiting": {
       "title": "Timon starten…",
+      "updateTitle": "Update afronden…",
       "hint": "De eerste start kan even duren.",
       "restartTitle": "Timon herstarten…",
       "restartHint": "Timon draagt over aan zijn achtergronddienst. De configuratie gaat zo verder.",
@@ -163,6 +164,17 @@
       "downgrade": "Terug naar de vorige versie",
       "working": "Goedkeuring gegeven. De dienst voorbereiden…",
       "progressTitle": "Timon bijwerken naar {to}",
+      "steps": {
+        "verify": "Gedownload bestand controleren",
+        "pause": "Timon-service pauzeren",
+        "close": "Timon sluiten",
+        "aside": "Vorige versie opzijzetten",
+        "extract": "Bestanden uitpakken",
+        "place": "Bestanden op hun plaats zetten",
+        "service": "Timon-service herstarten",
+        "launch": "Timon starten",
+        "percent": "{percent}%"
+      },
       "preparing": "De update voorbereiden…",
       "waiting": "Je gegevens worden geback-upt en gemigreerd. Dit kan enkele minuten duren…",
       "ready": "Timon starten…",
@@ -232,6 +244,14 @@
       "saveFailed": "De annotatie kon niet worden opgeslagen.",
       "pinTitle": "Annotatie {count}: klik om te bewerken",
       "full": "De wachtrij is vol: verstuur haar voordat je er meer toevoegt."
+    },
+    "install": {
+      "incomplete": {
+        "message": "De installatie van Timon is onvolledig",
+        "detail": "Sommige bestanden van Timon ontbreken of horen bij een andere versie, meestal na een update die niet is voltooid. Timon zou openen met kapotte pagina’s. Download Timon en voer het installatieprogramma opnieuw uit: je gegevens blijven bewaard.",
+        "download": "Timon downloaden",
+        "quit": "Afsluiten"
+      }
     }
   }
 }

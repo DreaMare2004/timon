@@ -93,6 +93,27 @@ test('a later launch keeps its diagnostic, in its own palette', () => {
   assert.ok(!waitingPage('en', 'dark', 'interface').includes(FIRST_RUN_THEME.dark.background));
 });
 
+test('after the app\'s own Windows update, the card goes on with the steps its progress window showed', async () => {
+  const { UPDATE_STEPS, updateStepLabels } = await import('./update-steps.js');
+  const html = waitingPage('en', 'dark', 'service', false, false, false, true);
+  const labels = updateStepLabels('en');
+  // Every step of the installer done, in the window's order, then the page's own two.
+  const installed = UPDATE_STEPS.slice(0, UPDATE_STEPS.indexOf('service'));
+  let at = 0;
+  for (const [i] of installed.entries()) {
+    const found = html.indexOf(`<li class="done"><span class="mark" aria-hidden="true"></span>${labels[i]!}</li>`, at);
+    assert.ok(found > at, labels[i]);
+    at = found;
+  }
+  assert.ok(html.indexOf('Starting the service…') > at);
+  assert.match(html, /<p class="card-title">Finishing the update…<\/p>/);
+  assert.doesNotMatch(html, /The first launch can take a moment/);
+  // The same words as the watcher's window, in the person's language.
+  assert.match(waitingPage('fr', 'dark', 'interface', false, false, false, true), /Décompression des fichiers[\s\S]*Démarrage de l’interface…/);
+  // Without an update, nothing changes.
+  assert.doesNotMatch(waitingPage('en', 'dark', 'service'), /Moving the files into place|Finishing the update/);
+});
+
 test('a window without a system title bar keeps a strip to move it by, and only then', () => {
   const frameless = waitingPage('en', 'dark', 'service', false, false, true);
   assert.match(frameless, /<div class="drag" aria-hidden="true"><\/div>/);

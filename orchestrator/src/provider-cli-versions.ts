@@ -11,11 +11,14 @@
  * The installed version is read from the binary the DAEMON resolves, and kept
  * with its path: when two copies are installed (npm and standalone), the one
  * missions run is the one that has to be up to date, and a re-install that
- * lands in the other one must not look like a fix.
+ * lands in the other one must not look like a fix. When another copy is newer
+ * than the one missions run, its path and version are kept beside it, for the
+ * card to say which copy runs and where the newer one is (#263).
  */
 import { BUILTIN_DECLARATIONS, type CliLatestSource } from './backends/builtin-declarations.js';
 import { config } from './config/load.js';
 import { whichBin } from './doctor.js';
+import { otherBinaryCopies } from './host/binary-path.js';
 import { getHost } from './host/index.js';
 import { settingBool, settingInt } from './settings.js';
 
@@ -102,9 +105,18 @@ export type CliVersionInfo = {
    * the supported one in its place, so the card offers neither Install nor Update.
    */
   unsupportedVersion: boolean;
+  /**
+   * A copy of the CLI elsewhere on this machine, newer than the one at `path`, which the daemon does
+   * not run: an installer put it in a folder the resolution reaches later. `null` when there is none.
+   */
+  otherCopy: OtherCopy | null;
 };
 
-const installed = new Map<string, { path: string; version: string | null }>();
+export type OtherCopy = { path: string; version: string };
+
+type Installed = { path: string; version: string | null; otherCopy: OtherCopy | null };
+
+const installed = new Map<string, Installed>();
 const published = new Map<string, string>();
 let lastCheckAt = 0;
 let running: Promise<void> | null = null;
@@ -128,6 +140,8 @@ export type VersionDeps = {
   locate?: (name: string) => string | null;
   /** Reads the version of the binary at this exact path. */
   readVersion?: (path: string) => Promise<string | null>;
+  /** The other copies of a CLI on this machine, besides the resolved one (`otherBinaryCopies`). */
+  copies?: (name: string, resolved: string) => string[];
   latest?: (source: CliLatestSource) => Promise<string | null>;
   /** `TIMON_CLI_UPDATE_CHECK`: off, the vendors are not asked. */
   enabled?: () => boolean;
@@ -141,6 +155,7 @@ export function refreshCliVersions(names?: readonly string[], deps: VersionDeps 
   if (running && !names) return running;
   const locate = deps.locate ?? ((name: string) => whichBin(name, config().host.binaries).path);
   const readVersion = deps.readVersion ?? readInstalledVersion;
+  const copies = deps.copies ?? ((name: string, resolved: string) => otherBinaryCopies(name, resolved));
   const latest = deps.latest ?? ((source: CliLatestSource) => fetchLatestVersion(source));
   const enabled = deps.enabled ?? (() => settingBool('TIMON_CLI_UPDATE_CHECK'));
   const targets = versionCheckedClis().filter((cli) => !names || names.includes(cli.name));
@@ -149,10 +164,15 @@ export function refreshCliVersions(names?: readonly string[], deps: VersionDeps 
     await Promise.all(targets.map(async (cli) => {
       const path = locate(cli.name);
       if (!path) { installed.delete(cli.name); return; }
-      installed.set(cli.name, { path, version: await readVersion(path) });
-      if (!online) return;
-      const version = await latest(cli.latest);
-      if (version) published.set(cli.name, version);
+      const current = await readVersion(path);
+      const fetched = online ? await latest(cli.latest) : null;
+      if (fetched) published.set(cli.name, fetched);
+      const newest = online ? published.get(cli.name) ?? null : null;
+      // The other copies are only asked when one could be newer: the copy missions run is behind the
+      // published version, or an install just ran (an installer that landed elsewhere, #263).
+      const lookElsewhere = current !== null && (newest !== null ? compareVersions(newest, current) > 0 : names !== undefined);
+      const otherCopy = lookElsewhere ? await newerCopy(copies(cli.name, path), current, readVersion) : null;
+      installed.set(cli.name, { path, version: current, otherCopy });
     }));
     if (!online) published.clear();
     if (!names) lastCheckAt = Date.now();
@@ -161,10 +181,32 @@ export function refreshCliVersions(names?: readonly string[], deps: VersionDeps 
   return run;
 }
 
+/**
+ * The newest of `others` that is newer than `version`, the resolved copy's. Without that version there
+ * is nothing to compare, and nothing to say. Most machines have one copy: the others are only asked
+ * when there are.
+ */
+export async function newerCopy(
+  others: readonly string[],
+  version: string | null,
+  readVersion: (path: string) => Promise<string | null>,
+): Promise<OtherCopy | null> {
+  if (version === null || others.length === 0) return null;
+  const read = await Promise.all(others.map(async (path) => ({ path, version: await readVersion(path) })));
+  let best: OtherCopy | null = null;
+  for (const copy of read) {
+    if (copy.version === null) continue;
+    if (compareVersions(copy.version, version) <= 0) continue;
+    if (best === null || compareVersions(copy.version, best.version) > 0) best = { path: copy.path, version: copy.version };
+  }
+  return best;
+}
+
 /** What the card of `name` shows: only a version read from the binary at `path` counts. */
 export function cliVersionInfo(name: string, path: string | null, enabled: () => boolean = () => settingBool('TIMON_CLI_UPDATE_CHECK')): CliVersionInfo {
   const local = installed.get(name);
-  const version = path && local?.path === path ? local.version : null;
+  const current = path && local?.path === path ? local : null;
+  const version = current?.version ?? null;
   const latest = enabled() ? published.get(name) ?? null : null;
   const unsupportedVersion = beyondSupportedMajor(version, versionCheckedClis().find((cli) => cli.name === name)?.supportedMajor);
   return {
@@ -172,6 +214,7 @@ export function cliVersionInfo(name: string, path: string | null, enabled: () =>
     latest,
     updateAvailable: !unsupportedVersion && version !== null && latest !== null && compareVersions(latest, version) > 0,
     unsupportedVersion,
+    otherCopy: current?.otherCopy ?? null,
   };
 }
 
@@ -184,7 +227,8 @@ export async function installedBeyondSupportedMajor(name: string, path: string, 
   const supportedMajor = versionCheckedClis().find((cli) => cli.name === name)?.supportedMajor;
   if (supportedMajor === undefined) return false;
   const version = await readVersion(path);
-  installed.set(name, { path, version });
+  const known = installed.get(name);
+  installed.set(name, { path, version, otherCopy: known?.path === path ? known.otherCopy : null });
   return beyondSupportedMajor(version, supportedMajor);
 }
 

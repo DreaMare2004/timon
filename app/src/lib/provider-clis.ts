@@ -6,7 +6,8 @@
  * types its answers and reads them.
  */
 import type { HostSignInView } from '@/lib/host-sign-in';
-import type { ProviderOverview, ProviderStatus } from '@/lib/provider-overview';
+import { t } from '@/lib/i18n';
+import type { OtherCliCopy, ProviderOverview, ProviderStatus } from '@/lib/provider-overview';
 
 export type ProviderCli = {
   /** The CLI's canonical binary name: what the install route is told. */
@@ -38,6 +39,8 @@ export type ProviderCli = {
    * installer would replace it, so the daemon offers neither Install nor Update and refuses both.
    */
   unsupportedVersion: boolean;
+  /** A newer copy elsewhere on the machine, which missions do not run. Absent from an older daemon. */
+  otherCopy?: OtherCliCopy | null;
 };
 
 export type InstallJob = {
@@ -136,6 +139,20 @@ export function onboardingProvider(cli: ProviderCli): ProviderOverview {
     status: providerCliStatus(cli),
     updateAvailable: false,
   };
+}
+
+/**
+ * Which copy missions run, and where the newer one is: said on the card instead of an Update that
+ * could never reach the copy missions run (#263). `null` when there is nothing to say.
+ */
+export function otherCopyNotice(
+  name: string,
+  cli: { path: string | null; version: string | null; otherCopy?: OtherCliCopy | null },
+): string | null {
+  if (!cli.otherCopy || !cli.path || !cli.version) return null;
+  return t('providerClis.otherCopy', {
+    name, version: cli.version, path: cli.path, otherVersion: cli.otherCopy.version, otherPath: cli.otherCopy.path,
+  });
 }
 
 const BASE = '/api/ui/backends/provider-clis';

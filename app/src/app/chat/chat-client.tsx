@@ -55,7 +55,6 @@ import {
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { invalidateGit } from '@/lib/git-store';
 import { LlmSwitchProgressBar, type LlmSwitchProgress } from '@/components/chat/llm-switch-progress';
 import type { SwitchContextChoice } from '@/components/chat/llm-menu';
 import type { SeriesPlanFormPayload } from '@/components/series-plan-form';
@@ -159,6 +158,8 @@ import { ChatFenceGrantSlot } from '@/components/chat/fence-grant-card';
 import { backendSwitchFailureNotice, type BackendSwitchFailedPayload } from '@/lib/backend-switch-failure-notice';
 import { modelNotAppliedNotice, type ModelNotAppliedPayload } from '@/lib/model-not-applied-notice';
 import { sessionlessTurnNotice, type SessionlessTurnPayload } from '@/lib/sessionless-turn-notice';
+import { triggerUnattendedNotice, type TriggerUnattendedPayload } from '@/lib/trigger-unattended-notice';
+import { COMPUTER_USE_GRANTED_EVENT, computerUseGrantedNotice, type ComputerUseGrantedPayload } from '@/lib/computer-use-granted-notice';
 import { createStreamPresentation } from '@/lib/stream-presentation';
 import { StreamingMarkdown } from '@/components/chat/streaming-markdown';
 import { parseGeneratedMedia, parseMediaBlock, type ChatMediaBlock } from '@/lib/chat-media';
@@ -3948,6 +3949,38 @@ export function ChatClient({
       ]);
       return;
     }
+    // A trigger the agent created switched on without a card (Bypass): what now runs
+    // on the machine is said here, or nowhere in the conversation.
+    if (meta.type === 'trigger_created_unattended') {
+      const notice = triggerUnattendedNotice(payload as TriggerUnattendedPayload);
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice,
+        },
+      ]);
+      return;
+    }
+    // Computer use granted without a card: the mission runs in bypassPermissions,
+    // and this line is all that tells the person what changed.
+    if (meta.type === COMPUTER_USE_GRANTED_EVENT) {
+      const notice = computerUseGrantedNotice(payload as ComputerUseGrantedPayload);
+      setMessages((m) => [
+        ...m,
+        {
+          id: crypto.randomUUID(),
+          role: 'notice',
+          t: fmtTimeAt(meta.timestamp),
+          content: '',
+          notice,
+        },
+      ]);
+      return;
+    }
     // Permission prompt: orchestrator emits these out-of-band when claude's
     // permission-prompt-tool MCP is invoked. We render a card with Allow/Deny.
     if (meta.type === 'permission_request') {
@@ -4129,11 +4162,13 @@ export function ChatClient({
       ]);
       return;
     }
-    // A mission nobody watches tried to write into another project's folder: refused with no
-    // card, so the thread says it, or the person would never learn it happened.
-    if (meta.type === 'cross_project_write_refused') {
+    // A write into another project's folder settled with no card: refused on a mission nobody
+    // watches, let through in bypassPermissions. The thread says it, or the person would never
+    // learn it happened.
+    if (meta.type === 'cross_project_write_refused' || meta.type === 'cross_project_write_unguarded') {
       const projects = projectsOf(crossProjectTargetsOf((payload as { writes?: unknown }).writes));
       if (projects.length === 0) return;
+      const refused = meta.type === 'cross_project_write_refused';
       setMessages((m) => [
         ...m,
         {
@@ -4141,8 +4176,10 @@ export function ChatClient({
           role: 'notice',
           t: fmtTimeAt(meta.timestamp),
           content: '',
-          notice: i18n('chatSurface.crossProject.refused', { count: projects.length, projects: projects.join(', ') }),
-          noticeTone: 'alert',
+          notice: refused
+            ? i18n('chatSurface.crossProject.refused', { count: projects.length, projects: projects.join(', ') })
+            : i18n('chatSurface.crossProject.unguarded', { count: projects.length, projects: projects.join(', ') }),
+          noticeTone: refused ? 'alert' : 'info',
         },
       ]);
       return;
@@ -4758,9 +4795,6 @@ export function ChatClient({
       // The process is done with this turn: whatever it left unanswered is
       // over, even when its `result` never reached the stream.
       setMessages(interruptUnfinishedTools);
-      // The agent may have committed, switched branch or merged: every Git
-      // read on screen catches up now, not at the next stray event.
-      invalidateGit();
       // The one-shot's input channel just reopened: whatever was typed
       // during the turn goes out now.
       void flushQueuedTurn();
@@ -4770,7 +4804,6 @@ export function ChatClient({
       activeStream.current = null;
       setupTroubleRef.current?.('ended');
       resetStream();
-      invalidateGit();
       // We keep activeMissionId: the persistent process may be dead
       // (crash / orchestrator restart), but the mission + its session
       // survive. The next send therefore resumes on THIS missionId — the

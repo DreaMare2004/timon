@@ -38,6 +38,8 @@
     "serviceShowDetails": "Afficher les détails de l’installation",
     "serviceHideDetails": "Masquer les détails de l’installation",
     "serviceRecheck": "Vérifier à nouveau",
+    "serviceTaskFileBlocked": "Timon n'a pas pu écrire ou relire le fichier qui décrit sa tâche planifiée ({detail}). C'est le plus souvent un logiciel de sécurité qui met des fichiers en quarantaine ou les verrouille : cherchez dans sa quarantaine et sa liste d'éléments bloqués un fichier dans un dossier « timon-task- » de votre dossier temporaire, autorisez Timon, puis réinstallez le service.",
+    "serviceTaskSchedulerRefused": "Le Planificateur de tâches de Windows a refusé d'enregistrer la tâche planifiée de Timon ({detail}). Le fichier de la tâche était intact : c'est donc un refus lié aux droits ou à une stratégie. Acceptez la demande d'administrateur avec un compte autorisé à créer des tâches planifiées, ou demandez à la personne qui gère cet ordinateur si une stratégie bloque le Planificateur de tâches, puis réinstallez le service. Si un logiciel de sécurité est installé, vérifiez aussi qu'il n'a pas bloqué schtasks.exe.",
     "resumeTitle": "Cette machine contient déjà une instance Timon",
     "resumeFound": "Présents ici : {agents, plural, one {# agent} other {# agents}} à vous, {projects, plural, one {# projet} other {# projets}} et {missions, plural, one {# mission} other {# missions}}. Seul son fichier de configuration manque, et c'est la seule raison de cet écran.",
     "resume": "Reprendre où j'en étais",
@@ -215,6 +217,7 @@
     "manual": "L’installeur officiel, à coller dans un terminal :",
     "docs": "Comment installer {name}",
     "unsupportedVersion": "{name} {version} détecté. L'installeur de Timon ne prend pas en charge cette version et n'y touche pas : ni installation ni mise à jour proposée.",
+    "otherCopy": "Les missions lancent {name} {version}, situé à {path}. Une copie plus récente ({otherVersion}) se trouve à {otherPath}, mais Timon ne la lance pas : désinstallez l'ancienne copie, ou indiquez la nouvelle comme chemin du programme.",
     "signIn": "Se connecter",
     "signInOutcome": {
       "terminal": "Commande tapée dans le terminal de Timon : appuyez sur Entrée et suivez les étapes dans votre navigateur, puis cliquez sur Réessayer.",

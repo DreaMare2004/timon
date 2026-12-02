@@ -8,10 +8,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 await import('../tests/helpers/paid-license.js');
-const { desktopBundled, PROVIDER_CLI_NAMES, runInstallBackend, setupBackends } = await import('./onboarding.js');
+const { backendInstallPlan, desktopBundled, PROVIDER_CLI_NAMES, runInstallBackend, setupBackends } = await import('./onboarding.js');
 const { installBackendPlanFor, RESOLVED_BIN_ENV } = await import('./host/machine.js');
 
-const NO_VERSION = () => ({ version: null, latest: null, updateAvailable: false, unsupportedVersion: false });
+const NO_VERSION = () => ({ version: null, latest: null, updateAvailable: false, unsupportedVersion: false, otherCopy: null });
 
 test('the official installers: per user, no Node, one line that works in CMD too', () => {
   assert.deepEqual(installBackendPlanFor('claude', 'linux')?.argv, ['/bin/sh', '-c', 'curl -fsSL https://claude.ai/install.sh | bash']);
@@ -60,7 +60,7 @@ test('more vendors, each with its own documented line, and none made up', () => 
 });
 
 test('opencode 2 found: the card offers neither Install nor Update, which would replace it with opencode 1', () => {
-  const v2 = () => ({ version: '2.0.0', latest: '1.14.29', updateAvailable: false, unsupportedVersion: true });
+  const v2 = () => ({ version: '2.0.0', latest: '1.14.29', updateAvailable: false, unsupportedVersion: true, otherCopy: null });
   const card = setupBackends('linux', (name) => (name === 'opencode' ? '/home/ann/.opencode/bin/opencode' : null), () => null, v2)
     .find((b) => b.name === 'opencode')!;
   assert.equal(card.unsupportedVersion, true);
@@ -186,4 +186,61 @@ test('the CLI of the Claude desktop app is signed in where it lies, with what to
   assert.equal(claude!.signInCommand, `"${bundled}"`, 'no install needed: the sign-in runs the copy the app ships');
   assert.equal(claude!.signInThen, '/login');
   assert.equal(codex!.signInThen, null);
+});
+
+/* ── #263: the Update reaches the copy the daemon runs ─────────────────────── */
+
+const { codexCopies } = await import('../tests/helpers/codex-copies.js');
+const { findExecutableBinary } = await import('./host/binary-path.js');
+
+test('Update of a CLI the daemon resolves from a global npm install runs npm in that prefix, not the vendor installer (#263)', async (t) => {
+  const f = codexCopies(t);
+  const locate = (name: string) => findExecutableBinary(name, f.options);
+  assert.equal(locate('codex'), f.npmNative);
+  const calls: string[][] = [];
+  const res = await runInstallBackend('codex', 'win32', async (command, args) => {
+    calls.push([command, ...args]);
+    return { code: 0, stdout: '', stderr: '' };
+  }, locate);
+  assert.deepEqual(calls, [['npm', 'install', '-g', '--prefix', f.npmPrefix, '@openai/codex@latest']]);
+  assert.equal(res.ok, true);
+  assert.match(res.lines[0] ?? '', /^npm install -g --prefix .* @openai\/codex@latest → 0$/);
+  // The job shows the line it runs, and the card offers the same one to paste.
+  const card = setupBackends('win32', locate, () => true, NO_VERSION).find((b) => b.name === 'codex')!;
+  assert.equal(card.installable, true);
+  assert.match(card.installCommand ?? '', /^npm install -g --prefix .* @openai\/codex@latest$/);
+});
+
+test('Update of the standalone copy stays the vendor installer (#263)', async (t) => {
+  const f = codexCopies(t, { npmFirst: false });
+  const locate = (name: string) => findExecutableBinary(name, f.options);
+  assert.equal(locate('codex'), f.standalone);
+  assert.equal(backendInstallPlan('codex', 'win32', f.standalone)?.via, 'vendor');
+  const calls: string[][] = [];
+  await runInstallBackend('codex', 'win32', async (command, args) => {
+    calls.push([command, ...args]);
+    return { code: 0, stdout: '', stderr: '' };
+  }, locate);
+  assert.equal(calls[0]![0], 'powershell');
+  assert.equal(calls[0]!.at(-1), 'irm https://chatgpt.com/codex/install.ps1 | iex');
+  // No standalone installer for this OS, no button: an npm copy does not make one up (opencode on Windows).
+  assert.equal(backendInstallPlan('opencode', 'win32', f.npmNative, () => ({ package: 'opencode-ai', prefix: f.npmPrefix, npm: null })), null);
+});
+
+test('a newer copy the daemon does not run: the card names it and stops offering an installer that lands there (#263)', async (t) => {
+  const f = codexCopies(t, { npmFirst: false });
+  const locate = (name: string) => (name === 'codex' ? f.standalone : null);
+  const otherCopy = { path: f.npmNative, version: '0.172.0' };
+  const versions = () => ({ version: '0.166.0', latest: '0.172.0', updateAvailable: true, unsupportedVersion: false, otherCopy });
+  const card = setupBackends('win32', locate, () => true, versions).find((b) => b.name === 'codex')!;
+  assert.deepEqual(card.otherCopy, otherCopy);
+  assert.equal(card.updateAvailable, true, 'the copy missions run is still behind');
+  assert.equal(card.installable, false, 'running the vendor installer again would change nothing missions run');
+  assert.equal(card.installCommand, null);
+  // When the copy missions run is npm's, its update reaches it: npm stays offered next to the notice.
+  const g = codexCopies(t);
+  const npmCard = setupBackends('win32', (name) => (name === 'codex' ? g.npmNative : null), () => true,
+    () => ({ ...versions(), otherCopy: { path: g.standalone, version: '0.172.0' } })).find((b) => b.name === 'codex')!;
+  assert.equal(npmCard.installable, true);
+  assert.match(npmCard.installCommand ?? '', /^npm install -g /);
 });

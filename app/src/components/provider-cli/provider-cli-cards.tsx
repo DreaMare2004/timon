@@ -25,7 +25,7 @@ import { CommandToRun } from '@/components/command-to-run';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { PROVIDER_CLI_SLOT } from '@/lib/plugin-host/slots';
 import {
-  checkProviderClis, fetchProviderCliInstall, fetchProviderClis, providerCliState, startProviderCliInstall,
+  checkProviderClis, fetchProviderCliInstall, fetchProviderClis, otherCopyNotice, providerCliState, startProviderCliInstall,
   type InstallJob, type ProviderCli, type ProviderCliList,
 } from '@/lib/provider-clis';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -196,6 +196,7 @@ function ProviderCliCard({ cli, job }: { cli: ProviderCli; job: InstallJob | nul
   // generation the provider does not support (the installer would replace it).
   const canInstall = cli.installable && !cli.unsupportedVersion && (state === 'missing' || state === 'bundled');
   const canUpdate = cli.installable && !cli.unsupportedVersion && cli.updateAvailable && !canInstall;
+  const otherCopy = otherCopyNotice(cli.label, cli);
   const blocked = !host || host.disabled || running;
   const signingIn = state === 'bundled' || state === 'signIn';
   // Signed in in the app when Timon can keep the sign-in, as on the setup and the provider page.
@@ -273,6 +274,7 @@ function ProviderCliCard({ cli, job }: { cli: ProviderCli; job: InstallJob | nul
       {cli.updateAvailable && cli.latest && !cli.unsupportedVersion && (
         <p className="text-xs text-amber-700 dark:text-amber-300">{t('providerClis.updateAvailable', { latest: cli.latest })}</p>
       )}
+      {otherCopy && <p className="text-xs text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300" data-other-copy>{otherCopy}</p>}
       {cli.path && pathShown && (
         <div className="flex items-center gap-2" data-cli-path>
           <p className="min-w-0 flex-1 break-all text-xs text-muted-foreground">{t('providerClis.path', { path: cli.path })}</p>

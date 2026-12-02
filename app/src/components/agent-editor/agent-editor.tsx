@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Package, TriangleAlert, X } from 'lucide-react';
 import { ProjectBadge } from '@/components/project-badge';
-import { resolveRole } from '@/lib/roles';
 import { agentToOpen } from '@/lib/main-agent';
 import { RoleManager } from '@/components/role-manager';
 import { Button } from '@/components/ui/button';
@@ -30,7 +29,8 @@ import { agentPermissionMode, PermissionModeField } from './permission-mode-fiel
 import { AgentApprovals } from '@/components/agent-editor/agent-approvals';
 import { BackendLimitsBadge } from '@/components/backend-limits-badge';
 import { t } from '@/lib/i18n';
-import { ComputerJournal, ComputerUseSetup } from './computer-use-setup';
+import { ComputerJournal } from './computer-use-setup';
+import { ComputerUseTarget } from './computer-use-target';
 import { ComputerUseApps } from './computer-use-apps';
 import { ComputerUseAllApps } from './computer-use-all-apps';
 import { ComputerUseMode } from './computer-use-mode';
@@ -111,6 +111,8 @@ type AgentSummary = {
   /** The applications the agent may click and type in (absent or empty = none). */
   computer_use_apps?: (string | { app: string; mode: 'foreground' | 'background' })[];
   computer_use_mode?: 'foreground' | 'background';
+  /** Device id of the computer it controls; absent: the one the daemon runs on. */
+  computer_use_machine?: string | null;
   /** Every application but the excluded ones (absent = off); only a person turns it on. */
   computer_use_all_apps?: boolean;
   /** Never driven while all applications are allowed; the daemon serves the defaults until a person edits them. */
@@ -215,6 +217,8 @@ type Draft = {
   computerUse: boolean;
   computerUseApps: AllowedApp[];
   computerUseMode: 'foreground' | 'background';
+  /** '' = this computer. */
+  computerUseMachine: string;
   computerUseAllApps: boolean;
   computerUseExcludedApps: string[];
 };
@@ -337,6 +341,7 @@ function toDraft(a: AgentSummary): Draft {
     computerUse: a.computer_use ?? false,
     computerUseApps: normalizeAllowedApps(a.computer_use_apps, a.computer_use_mode === 'background' ? 'background' : 'foreground'),
     computerUseMode: a.computer_use_mode === 'background' ? 'background' : 'foreground',
+    computerUseMachine: a.computer_use_machine ?? '',
     computerUseAllApps: a.computer_use_all_apps === true,
     computerUseExcludedApps: normalizeExcludedApps(a.computer_use_excluded_apps),
   };
@@ -913,6 +918,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           // Always sent too: an empty list must say so, or the stored one is kept.
           computer_use_apps: draft.computerUseApps,
           computer_use_mode: draft.computerUseMode,
+          // Always sent: back to this computer must say null, or the stored target is kept.
+          computer_use_machine: draft.computerUseMachine || null,
           computer_use_all_apps: draft.computerUseAllApps,
           // null while the list is the default one: the agent keeps following the product's defaults.
           computer_use_excluded_apps: excludedAppsToSave(draft.computerUseExcludedApps),
@@ -1012,6 +1019,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   }
 
   const draftProject = projects.find((p) => p.slug === draft.project) ?? null;
+  const selectedRole = roles.find((r) => r.id === draft.role)
+    ?? (draft.role === 'researcher' ? roles.find((r) => r.id === 'research') : undefined);
   const draftIdentity = agentIdentity(
     {
       name: draft.name || '?',
@@ -1170,7 +1179,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
-                    value={draft.role || '__none__'}
+                    value={selectedRole?.id || draft.role || '__none__'}
                     onValueChange={(v) => updateDraft('role', v === '__none__' ? '' : v)}
                   >
                     <SelectTrigger className="max-w-[280px]">
@@ -1195,9 +1204,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                       ))}
                     </SelectContent>
                   </Select>
-                  {draft.role && (() => {
-                    const r = roles.find((x) => x.id === draft.role);
-                    if (!r) return null;
+                  {selectedRole && (() => {
+                    const r = selectedRole;
                     const modelMismatch = (modelPick?.model ?? draft.model) !== r.default_model;
                     const modeMismatch = draft.mode !== r.default_permission_mode;
                     if (!modelMismatch && !modeMismatch) return null;
@@ -1501,7 +1509,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                     </ul>
                   </div>
                 </label>
-                {draft.computerUse && <ComputerUseSetup />}
+                {draft.computerUse && <ComputerUseTarget machine={draft.computerUseMachine} onChange={(next) => updateDraft('computerUseMachine', next)} />}
                 {draft.computerUse && draft.name && <ComputerJournal agent={draft.name} />}
                 {draft.computerUse && <ComputerUseMode value={draft.computerUseMode} onChange={(next) => updateDraft('computerUseMode', next)} />}
                 {draft.computerUse && (

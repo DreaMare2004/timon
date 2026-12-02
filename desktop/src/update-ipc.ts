@@ -5,7 +5,7 @@ import { offerFromStatus, sha256Of, type DownloadState, type UpdateDownloader } 
 import {
   DaemonAnswerError, debInstallCommand, missionsAtStake, replaceAppImage, type AppImageReplacement, type DaemonGet, type MissionCount,
 } from './update-install.js';
-import type { SilentInput, SilentOutcome, WindowsProgressText } from './update-installer.js';
+import type { SilentInput, SilentOutcome, WindowsProgressView } from './update-installer.js';
 
 /**
  * "Download" on the new-version banner, in the desktop app (docs/AUTO-UPDATE.md
@@ -127,8 +127,8 @@ export type UpdateControllerDeps = {
   silentInstall?: (input: SilentInput) => Promise<SilentOutcome>;
   /** The administrator prompt's line on macOS, for this version. */
   adminPrompt?: (version: string) => string;
-  /** Windows: the words of the window shown while the silent installer runs, for this version. */
-  installProgress?: (version: string) => WindowsProgressText;
+  /** Windows: the words and colours of the window shown while the silent installer runs, for this version. */
+  installProgress?: (version: string) => WindowsProgressView;
   /** Starts this shell again once it has quit (`app.relaunch`): the installed package's new version. */
   relaunch?: () => void;
   /**
@@ -292,7 +292,7 @@ export class UpdateController {
     }
     switch (outcome.status) {
       case 'handed_over':
-        log(`silent installer ${version} started: quitting, it starts Timon again`);
+        log(`update watcher for ${version} started: quitting, it handles the relaunch`);
         quit();
         return 'restarting';
       case 'installed':

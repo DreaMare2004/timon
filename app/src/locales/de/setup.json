@@ -38,6 +38,8 @@
     "serviceShowDetails": "Installationsdetails anzeigen",
     "serviceHideDetails": "Installationsdetails ausblenden",
     "serviceRecheck": "Erneut prüfen",
+    "serviceTaskFileBlocked": "Timon konnte die Datei, die seine geplante Aufgabe beschreibt, nicht schreiben oder zurücklesen ({detail}). Meist steckt Sicherheitssoftware dahinter, die Dateien in Quarantäne verschiebt oder sperrt: Suche in ihrer Quarantäne und ihrer Liste blockierter Elemente nach einer Datei in einem Ordner „timon-task-“ deines temporären Ordners, lass Timon zu und installiere den Dienst dann erneut.",
+    "serviceTaskSchedulerRefused": "Die Windows-Aufgabenplanung hat die Registrierung der geplanten Aufgabe von Timon abgelehnt ({detail}). Die Aufgabendatei war intakt, es ist also eine Ablehnung wegen Rechten oder Richtlinien: Bestätige die Administratorabfrage mit einem Konto, das geplante Aufgaben erstellen darf, oder frag die Person, die diesen Computer verwaltet, ob eine Richtlinie die Aufgabenplanung blockiert, und installiere den Dienst dann erneut. Falls Sicherheitssoftware installiert ist, prüfe auch, ob sie schtasks.exe blockiert hat.",
     "resumeTitle": "Auf diesem Rechner gibt es bereits eine Timon-Instanz",
     "resumeFound": "Hier gefunden: {agents, plural, one {# eigener Agent} other {# eigene Agenten}}, {projects, plural, one {# Projekt} other {# Projekte}} und {missions, plural, one {# Mission} other {# Missionen}}. Ihre Konfigurationsdatei fehlt, und nur deshalb bist du auf diesem Bildschirm.",
     "resume": "Dort weitermachen, wo ich aufgehört habe",
@@ -214,6 +216,7 @@
     "manual": "Das offizielle Installationsprogramm, zum Einfügen in ein Terminal:",
     "docs": "So installierst du {name}",
     "unsupportedVersion": "{name} {version} gefunden. Das Installationsprogramm von Timon unterstützt diese Version nicht und lässt sie in Ruhe: Weder Installation noch Update wird angeboten.",
+    "otherCopy": "Missionen starten {name} {version} unter {path}. Eine neuere Kopie ({otherVersion}) liegt unter {otherPath}, aber Timon startet sie nicht: Deinstalliere die ältere Kopie oder lege die neuere als Pfad des Programms fest.",
     "signIn": "Anmelden",
     "signInOutcome": {
       "terminal": "Im Terminal von Timon eingegeben: Drücke dort Enter und folge den Schritten im Browser, dann klicke auf Erneut versuchen.",

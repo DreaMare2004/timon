@@ -1471,6 +1471,9 @@ CREATE TABLE IF NOT EXISTS user_prefs (
   // The notices the account closed for good (`users/dismissed-notices.ts`): a
   // JSON array of `<pluginId>:<noticeId>`, so a card closed on one client stays closed on the others.
   if (!prefCols.includes('dismissed_notices')) db.exec(`ALTER TABLE user_prefs ADD COLUMN dismissed_notices TEXT`);
+  // When the account first opened the app, in ms, written once by the server's
+  // clock: the notices scheduled "after N days" count from it, the same on every client.
+  if (!prefCols.includes('notices_first_opened_at')) db.exec(`ALTER TABLE user_prefs ADD COLUMN notices_first_opened_at INTEGER`);
   // The Timon theme became the default in 0.1.7 (the maintainer, 05/11/2026) without
   // changing anyone's screen: every account that exists when this column
   // appears gets a row holding the theme it had (the product theme, which no
@@ -1645,6 +1648,10 @@ CREATE TABLE IF NOT EXISTS computer_journal (
 );
 CREATE INDEX IF NOT EXISTS idx_computer_journal_agent ON computer_journal(agent, id DESC);
 `);
+// The machine a command came from, when it was driven from another daemon of the fleet (NULL = this machine's own agents).
+if (!(db.prepare(`PRAGMA table_info(computer_journal)`).all() as { name: string }[]).some((c) => c.name === 'origin')) {
+  db.exec(`ALTER TABLE computer_journal ADD COLUMN origin TEXT`);
+}
 
 // secu-9 — who acted when it was not a person: 'daemon' (daemon-token, i.e.
 // the CLI or the dispatcher), 'api-token' (a spawned agent), NULL (a browser
@@ -1809,6 +1816,9 @@ function pruneApprovalRules(): number {
 pruneApprovalRules();
 const pipelineLaterCols = (db.prepare(`PRAGMA table_info(pipelines)`).all() as { name: string }[]).map((c) => c.name);
 if (!pipelineLaterCols.includes('owner_user_id')) db.exec(`ALTER TABLE pipelines ADD COLUMN owner_user_id TEXT`);
+// The plugin that created a pipeline for a person (`ctx.pipelines.create` in their
+// request): the person owns it, the plugin still manages it. NULL otherwise.
+if (!pipelineLaterCols.includes('plugin_id')) db.exec(`ALTER TABLE pipelines ADD COLUMN plugin_id TEXT`);
 const pipelineRunLaterCols = (db.prepare(`PRAGMA table_info(pipeline_runs)`).all() as { name: string }[]).map((c) => c.name);
 if (!pipelineRunLaterCols.includes('owner_user_id')) db.exec(`ALTER TABLE pipeline_runs ADD COLUMN owner_user_id TEXT`);
 // The plugin that started the run through `ctx.pipelines.run`, whoever owns its
@@ -2965,6 +2975,8 @@ export type PipelineRow = {
   definition: string;
   /** The account (or `plugin:<id>`) that created it; NULL = made before owners existed. */
   owner_user_id?: string | null;
+  /** The plugin that created it for a person (`ctx.pipelines.create` in their request). */
+  plugin_id?: string | null;
   created_at: number;
   updated_at: number;
 };
@@ -3232,8 +3244,11 @@ const countInProgressStmt = db.prepare(
   // fill the parallelism cap and stop every real task from starting.
   `SELECT COUNT(*) as n FROM tasks WHERE status = 'IN_PROGRESS' AND mirror = 0`,
 );
+// An explicit status write supersedes a system interruption. Clear its retry
+// metadata with the status so the dispatcher cannot replay a manual block.
 const updateTaskStatusStmt = db.prepare(
-  `UPDATE tasks SET status = ?, updated_at = ?, blocked_reason = ?, blocked_reason_code = ?, done_comment = ? WHERE id = ?`,
+  `UPDATE tasks SET status = ?, updated_at = ?, blocked_reason = ?, blocked_reason_code = ?, done_comment = ?,
+                    interrupted_reason = NULL, quota_resets_at = NULL WHERE id = ?`,
 );
 // interrupted_reason reset to NULL on
 // (re-)dispatch: the previous attempt's death cause
@@ -3380,6 +3395,8 @@ const forgetTaskBranchStmt = db.prepare(
 const detachTaskWorktreeStmt = db.prepare(
   `UPDATE tasks SET worktree_path = NULL, updated_at = ? WHERE id = ?`,
 );
+const tasksOnWorktreeStmt = db.prepare('SELECT * FROM tasks WHERE worktree_path = ?');
+const detachWorktreeOwnersStmt = db.prepare('UPDATE tasks SET worktree_path = NULL WHERE worktree_path = ?');
 const setTaskMergedShaStmt = db.prepare(
   `UPDATE tasks SET merged_commit_sha = ?, updated_at = ? WHERE id = ?`,
 );
@@ -4235,7 +4252,7 @@ const countOpenDeliveriesStmt = db.prepare(
   `SELECT COUNT(*) AS n FROM agent_request_deliveries WHERE mission_id = ? AND settled_at IS NULL`,
 );
 const updateUsageStmt = db.prepare(
-  `UPDATE missions SET total_cost_usd = COALESCE(?, total_cost_usd),
+  `UPDATE missions SET total_cost_usd = COALESCE(COALESCE(total_cost_usd, 0) + ?, total_cost_usd),
                        tokens_in = COALESCE(?, tokens_in),
                        tokens_out = COALESCE(?, tokens_out)
    WHERE id = ?`,
@@ -4546,6 +4563,15 @@ const listActiveDismissOnByMissionStmt = db.prepare(
 );
 const listActiveDismissOnByTaskStmt = db.prepare(
   `SELECT * FROM notifications WHERE task_id = ? AND dismiss_on IS NOT NULL AND dismissed_at IS NULL`,
+);
+const listActiveByTaskTypeStmt = db.prepare(
+  `SELECT * FROM notifications WHERE task_id = ? AND type = ? AND dismissed_at IS NULL`,
+);
+// No foreign key ties a card to its task: a task deleted while the daemon was
+// down (or by an older one) leaves its alert open with nothing left to close it.
+const listActiveOrphanTaskAlertsStmt = db.prepare(
+  `SELECT n.* FROM notifications n WHERE n.type = 'alert' AND n.dismissed_at IS NULL
+     AND n.task_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = n.task_id)`,
 );
 const listExpiredNotificationsStmt = db.prepare(
   `SELECT * FROM notifications WHERE dismissed_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?`,
@@ -5596,11 +5622,14 @@ export interface ComputerJournalInput {
   args: Record<string, unknown>;
   result: string;
   duration_ms: number;
+  /** The fleet machine (its name here) the command was relayed from; absent for a local agent. */
+  origin?: string | null;
 }
 export interface ComputerJournalRow {
   id: number;
   at: number;
   agent: string;
+  origin: string | null;
   mission_id: string | null;
   command: string;
   args: Record<string, unknown>;
@@ -5774,12 +5803,19 @@ export const dbApi = {
       prev, status, opts.blockedReason ?? null, opts.doneComment ?? prev?.done_comment ?? null,
       opts.blockedReason ? opts.blockedReasonCode ?? null : null,
     );
+    // The statement writes the column whole. A close or a block that brings no
+    // comment keeps the report already there: the review cap blocks the chain
+    // root with its reason only, and used to erase the first round's handoff.
+    // A requeue (PENDING, IN_PROGRESS) still starts from an empty comment, so a
+    // new attempt closed without one never inherits the previous verdict.
+    // An explicit null always clears.
+    const keepsComment = opts.doneComment === undefined && (g.status === 'DONE' || g.status === 'BLOCKED');
     updateTaskStatusStmt.run(
       g.status,
       Date.now(),
       g.blockedReason,
       g.blockedReason ? encodeDaemonMessage(g.blockedReasonCode, redactText) : null,
-      opts.doneComment ?? null,
+      keepsComment ? prev?.done_comment ?? null : opts.doneComment ?? null,
       id,
     );
     // Sha extracted from the comment (merger fallback) → we persist it for audit. New
@@ -6130,6 +6166,13 @@ export const dbApi = {
   /** Drops the worktree folder's path, keeps `branch_name` / `base_branch`. */
   detachTaskWorktree(id: string): void {
     detachTaskWorktreeStmt.run(Date.now(), id);
+  },
+  tasksOnWorktree(path: string): TaskRow[] {
+    return tasksOnWorktreeStmt.all(path) as TaskRow[];
+  },
+  /** Clear all references to the removed folder, keeping the branches and task state. */
+  detachWorktreeOwners(path: string): void {
+    detachWorktreeOwnersStmt.run(path);
   },
   /** `null` clears the sha: it then designates a merge judged incorrect, and the
    *  close guard must demand the one from the repair (see merge-integrity). */
@@ -7592,13 +7635,14 @@ export const dbApi = {
       open_deliveries: (countOpenDeliveriesStmt.get(missionId) as { n: number }).n,
     };
   },
+  /** Adds the new cost and replaces the token counters when supplied. */
   updateMissionUsage(
     id: string,
-    cost: number | null,
+    costDelta: number | null,
     tokensIn: number | null,
     tokensOut: number | null,
   ): void {
-    updateUsageStmt.run(cost, tokensIn, tokensOut, id);
+    updateUsageStmt.run(costDelta, tokensIn, tokensOut, id);
   },
   setMissionSession(id: string, sessionId: string): void {
     updateSessionStmt.run(sessionId, id);
@@ -8330,6 +8374,13 @@ export const dbApi = {
       : listActiveDismissOnByTaskStmt.all(link.taskId)) as NotificationRow[];
     return rows.filter((n) => parseDismissOn(n.dismiss_on).includes(trigger));
   },
+  listActiveNotificationsByTask(taskId: string, type: NotificationType): NotificationRow[] {
+    return listActiveByTaskTypeStmt.all(taskId, type) as NotificationRow[];
+  },
+  /** Open alerts whose task no longer exists. */
+  listActiveOrphanTaskAlerts(): NotificationRow[] {
+    return listActiveOrphanTaskAlertsStmt.all() as NotificationRow[];
+  },
   listExpiredNotifications(now = Date.now()): NotificationRow[] {
     return listExpiredNotificationsStmt.all(now) as NotificationRow[];
   },
@@ -8933,9 +8984,9 @@ export const dbApi = {
   // ── pipelines (declarative → auto-wired Kanban tasks) ─────────────────────
   insertPipeline(row: PipelineRow): void {
     db.prepare(
-      `INSERT INTO pipelines (id, name, description, definition, owner_user_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(row.id, row.name, row.description, row.definition, row.owner_user_id ?? null, row.created_at, row.updated_at);
+      `INSERT INTO pipelines (id, name, description, definition, owner_user_id, plugin_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(row.id, row.name, row.description, row.definition, row.owner_user_id ?? null, row.plugin_id ?? null, row.created_at, row.updated_at);
   },
   updatePipeline(id: string, fields: Partial<Pick<PipelineRow, 'name' | 'description' | 'definition'>>): void {
     db.prepare(
@@ -10281,6 +10332,23 @@ export const dbApi = {
     ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, Date.now(), JSON.stringify(next));
     return next;
   },
+  /**
+   * When the account first opened the app (ms): recorded at the first call,
+   * by the server's clock, then only read. A client never chooses it.
+   */
+  userNoticesFirstOpenedMark(userId: string, now: number = Date.now()): number {
+    if (!userId) throw new Error('user_prefs.user_id must not be empty');
+    db.prepare(
+      `INSERT INTO user_prefs (user_id, theme, layout, scheme, updated_at, notices_first_opened_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         notices_first_opened_at=excluded.notices_first_opened_at,
+         updated_at=excluded.updated_at
+       WHERE user_prefs.notices_first_opened_at IS NULL`,
+    ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, now, now);
+    const row = db.prepare(`SELECT notices_first_opened_at FROM user_prefs WHERE user_id=?`).get(userId) as { notices_first_opened_at: number | null } | undefined;
+    return row?.notices_first_opened_at ?? now;
+  },
   /** Forgets every closed notice of the account, and only of it: the cards may show again. No row, nothing to do. */
   userDismissedNoticesClear(userId: string): string[] {
     if (!userId) throw new Error('user_prefs.user_id must not be empty');
@@ -10631,17 +10699,17 @@ export const dbApi = {
   /** Append one computer-use command to the journal, then drop what exceeds the last `keep` rows. */
   recordComputerJournal(entry: ComputerJournalInput, keep = COMPUTER_JOURNAL_KEEP): void {
     db.prepare(
-      `INSERT INTO computer_journal (at, agent, mission_id, command, args, result, duration_ms)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO computer_journal (at, agent, mission_id, command, args, result, duration_ms, origin)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(entry.at ?? Date.now(), entry.agent, entry.mission_id ?? null, entry.command,
-      JSON.stringify(entry.args), entry.result, Math.max(0, Math.round(entry.duration_ms)));
+      JSON.stringify(entry.args), entry.result, Math.max(0, Math.round(entry.duration_ms)), entry.origin ?? null);
     db.prepare(`DELETE FROM computer_journal WHERE id <= (SELECT MAX(id) FROM computer_journal) - ?`).run(keep);
   },
 
   /** The journal of one agent, most recent first. */
   listComputerJournal(agent: string, limit = 50): ComputerJournalRow[] {
     const rows = db.prepare(
-      `SELECT id, at, agent, mission_id, command, args, result, duration_ms
+      `SELECT id, at, agent, origin, mission_id, command, args, result, duration_ms
          FROM computer_journal WHERE agent=? ORDER BY id DESC LIMIT ?`,
     ).all(agent, Math.max(1, Math.min(Math.trunc(limit) || 50, 500))) as Array<Omit<ComputerJournalRow, 'args'> & { args: string }>;
     return rows.map((row) => ({ ...row, args: JSON.parse(row.args) as Record<string, unknown> }));

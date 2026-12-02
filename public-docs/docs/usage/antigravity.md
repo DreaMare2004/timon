@@ -5,10 +5,12 @@ sidebar_position: 13.5
 
 Timon can run agents on **Google Antigravity**, through its command-line tool `agy`. It drives `agy acp` over the Agent Client Protocol; `agy` keeps its own Google sign-in, and Timon never sees or stores it.
 
-:::danger Off by default: Google suspends accounts used through an orchestrator
-Section 6 of Google's [Antigravity terms](https://antigravity.google/terms/) forbids using third-party software to access Antigravity, and Google accounts used with `agy` through an orchestrator have been suspended. A Google maintainer [made it precise](https://github.com/google-antigravity/antigravity-cli/issues/1493): `agy acp` is allowed only while a person directly drives the session, never as the worker of an autonomous agent or a background orchestrator, with no exception for personal use.
+:::info Google's terms
+Section 6 of Google's [Antigravity terms](https://antigravity.google/terms/) allows running the unmodified `agy` through its supported interfaces: wrapped by another interface over the Agent Client Protocol, called as a tool or subagent from another orchestrator, or in headless mode. Chats, delegated missions, Kanban tasks and scheduled runs on Antigravity are all covered.
 
-Antigravity is therefore **off by default** in Timon. If you turn it on (its switch in **Settings → AI models → Providers → Antigravity (Google)**), you do so at your own risk: use it only in chats you drive yourself, never for Kanban tasks, delegated, scheduled or automated missions. A suspended account can be appealed through the form linked in Google's error message.
+The same section forbids using `agy`'s sign-in outside `agy`, modifying `agy` or using it as a bare model proxy, and sharing one person's plan between several people. Timon never reads the sign-in and runs `agy` as an agent. On an instance shared by several people, Antigravity runs on the one Google account `agy` is signed in to on that machine: keep it to the person that account belongs to.
+
+On a personal Google account, Google may use your conversations to improve its models (section 5) unless you turn this off in your Google account settings. Keep that in mind before you send it confidential code.
 :::
 
 ## What you need
@@ -45,9 +47,9 @@ A **personal Google account** signed in to `agy`: the free plan works, and a Goo
 
    On Linux, `agy` keeps its sign-in in the system keychain unless told otherwise, and a mission cannot reach the keychain from inside its isolation. The variable in front of the command makes `agy` save it in its own folder instead (`~/.gemini/antigravity-cli/antigravity-oauth-token`, readable by your account only), which is where Timon's Antigravity agents read it. A sign-in made with a plain `agy acp --login` keeps working in your terminal, but not in Timon: run the Linux command once more.
 
-3. Turn it on, at your own risk (see the warning above): open **Antigravity (Google)** in **Settings → AI models → Providers** and switch it on at the top of its page. While it is off, Timon starts no `agy`: no model list, no quota reading.
+3. Restart Timon. **Antigravity (Google)** then appears in the model selectors.
 
-4. Restart Timon. **Antigravity (Google)** then appears in the model selectors.
+Antigravity is on as soon as `agy` is installed. To set it aside, switch it off at the top of its page in **Settings → AI models → Providers**: while it is off, Timon starts no `agy`, so no model list and no quota reading.
 
 Timon looks for `agy` on the service's PATH, in `~/.local/bin` on Linux and macOS, and in `%LOCALAPPDATA%\agy\bin` on Windows, which is where Google's installers put it.
 
@@ -63,9 +65,11 @@ Timon does not pick a model for Antigravity: the default is `agy`'s own. The mod
 
 The LLM quotas widget and the strip under the chat composer show Antigravity's quota: one gauge per model group of your plan (for example **Gemini Models** and **Claude and GPT models**), each with the share of its weekly limit already used and when it resets. The models of a group share one weekly limit.
 
-To read it, Timon starts `agy` for about a second, asks it for the figures, then stops it. `agy` fetches them with its own sign-in: Timon reads no token and contacts no Google server itself. Reading the quota uses none of it and leaves no conversation in `agy`'s history. A reading is reused for 5 minutes; the widget's ↻ button asks again.
+To read it, Timon starts `agy` for about a second, asks it for the figures, then stops it. `agy` fetches them with its own sign-in: Timon reads no token and contacts no Google server itself. Reading the quota uses none of it and leaves no conversation in `agy`'s history. A reading is reused for 15 minutes; the widget's ↻ button asks again.
 
-- **Not signed in**: `agy` has no sign-in Timon can use. Run the sign-in command of [Set it up](#set-it-up) under the OS account that runs Timon. Timon never starts the sign-in itself, so it never opens a Google page in your browser; after signing in, press ↻ on the gauge (it checks again on its own every 5 minutes). On Linux, Timon reads the sign-in `agy` saved in its own folder, so the gauge says the same thing your agents will find. On macOS and Windows, `agy` keeps its sign-in in the system keychain, which Timon cannot reach when it runs outside your desktop session (started as a Windows service or as a macOS launch daemon): the gauge then says Antigravity is not signed in, even though `agy` works in your terminal.
+The gauge is **experimental**: `agy` gives its quota through an internal interface that Google does not document, so a later version may change it. It is on by default. To turn it off, open **Antigravity (Google)** in **Settings → AI models → Providers** and switch off **Quota gauge** in its **Settings** section: Timon then starts no `agy` to read the quota, and Antigravity shows no figures, like a provider that reports none. Agents keep working either way.
+
+- **Not signed in**: `agy` has no sign-in Timon can use. Run the sign-in command of [Set it up](#set-it-up) under the OS account that runs Timon. Timon never starts the sign-in itself, so it never opens a Google page in your browser; after signing in, press ↻ on the gauge (it checks again on its own every 15 minutes). On Linux, Timon reads the sign-in `agy` saved in its own folder, so the gauge says the same thing your agents will find. On macOS and Windows, `agy` keeps its sign-in in the system keychain, which Timon cannot reach when it runs outside your desktop session (started as a Windows service or as a macOS launch daemon): the gauge then says Antigravity is not signed in, even though `agy` works in your terminal.
 - **Unknown**: `agy` did not answer in time, or answered in a way Timon does not recognise. Timon shows no figure rather than a zero. An `agy` too old to report its quota asks you to update it.
 - **Server left running**: `agy` exited and left its local server running, and Timon could not stop it. That server answers any program on your machine without a password, so Timon stops reading the quota on its own: end the remaining `agy` process (Task Manager, Activity Monitor or `kill`), then press ↻.
 

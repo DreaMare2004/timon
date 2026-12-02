@@ -35,6 +35,7 @@
     },
     "waiting": {
       "title": "Starting Timon…",
+      "updateTitle": "Finishing the update…",
       "hint": "The first launch can take a moment.",
       "restartTitle": "Restarting Timon…",
       "restartHint": "Timon is handing over to its background service. Setup continues in a moment.",
@@ -169,6 +170,17 @@
       "downgrade": "Return to the previous version",
       "working": "Approval given. Preparing the service…",
       "progressTitle": "Updating Timon to {to}",
+      "steps": {
+        "verify": "Checking the downloaded file",
+        "pause": "Pausing the Timon service",
+        "close": "Closing Timon",
+        "aside": "Setting the previous version aside",
+        "extract": "Unpacking the files",
+        "place": "Moving the files into place",
+        "service": "Restarting the Timon service",
+        "launch": "Starting Timon",
+        "percent": "{percent}%"
+      },
       "preparing": "Preparing the update…",
       "waiting": "Backing up and migrating your data. This may take several minutes…",
       "ready": "Starting Timon…",
@@ -238,6 +250,14 @@
       "saveFailed": "The annotation could not be saved.",
       "pinTitle": "Annotation {count}: click to edit",
       "full": "The queue is full: send it before adding more."
+    },
+    "install": {
+      "incomplete": {
+        "message": "Timon’s installation is incomplete",
+        "detail": "Some of Timon’s files are missing or belong to another version, usually after an update that did not finish. Timon would open with broken pages. Download Timon and run its installer again: your data are kept.",
+        "download": "Download Timon",
+        "quit": "Quit"
+      }
     }
   }
 }

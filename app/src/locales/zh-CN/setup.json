@@ -38,6 +38,8 @@
     "serviceShowDetails": "显示安装详情",
     "serviceHideDetails": "隐藏安装详情",
     "serviceRecheck": "重新检查",
+    "serviceTaskFileBlocked": "Timon 无法写入或读回描述其计划任务的文件（{detail}）。这通常是会隔离或锁定文件的安全软件造成的：请在其隔离区和已阻止项目列表中查找临时文件夹里“timon-task-”文件夹中的文件，允许 Timon，然后重新安装服务。",
+    "serviceTaskSchedulerRefused": "Windows 任务计划程序拒绝注册 Timon 的计划任务（{detail}）。任务文件完好无损，因此这是权限或策略导致的拒绝：请使用有权创建计划任务的帐户批准管理员提示，或询问管理这台计算机的人员是否有策略阻止任务计划程序，然后重新安装服务。如果安装了安全软件，还请检查它是否阻止了 schtasks.exe。",
     "resumeTitle": "此设备上已有 Timon 实例",
     "resumeFound": "在此设备上找到了你自己的 {agents} 个智能体、{projects} 个项目和 {missions} 个任务会话。你之所以看到此页面，只是因为该实例缺少配置文件。",
     "resume": "继续之前的工作",
@@ -214,6 +216,7 @@
     "manual": "将这条官方安装命令粘贴到终端：",
     "docs": "如何安装 {name}",
     "unsupportedVersion": "检测到 {name} {version}。Timon 的安装程序不支持此版本，因此不会改动它，也不会提供安装或更新选项。",
+    "otherCopy": "任务运行的是位于 {path} 的 {name} {version}。{otherPath} 有一个更新的副本（{otherVersion}），但 Timon 不会运行它：请卸载旧副本，或将新副本设为该程序的路径。",
     "signIn": "登录",
     "signInOutcome": {
       "terminal": "命令已输入到 Timon 的终端。请在终端按 Enter，按浏览器中的提示操作，然后点击“重试”。",

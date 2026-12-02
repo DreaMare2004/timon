@@ -6,6 +6,11 @@
       "title": "Uma estrela no GitHub?",
       "action": "Dar uma estrela no GitHub"
     },
+    "discord": {
+      "title": "Participe da comunidade",
+      "body": "Perguntas, ideias e novidades, com quem constrói o Timon.",
+      "action": "Participar"
+    },
     "confirmEmail": {
       "title": "Confirme seu endereço de e-mail",
       "body": "Ele permite redefinir sua senha por e-mail.",
@@ -15,14 +20,10 @@
       "open": "Saiba mais"
     },
     "preview": {
-      "discord": {
-        "title": "Participe da comunidade",
-        "body": "Perguntas, ideias e novidades, com quem constrói o Timon.",
-        "action": "Participar"
-      },
       "feed": {
         "title": "Demo ao vivo na quinta",
-        "body": "Agentes e plugins, uma hora."
+        "body": "Agentes e plugins, uma hora.",
+        "action": "Assistir"
       },
       "update": {
         "highlight1": "As atualizações são baixadas, verificadas e instaladas pelo app.",

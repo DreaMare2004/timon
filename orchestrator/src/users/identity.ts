@@ -23,8 +23,9 @@ export type PublicUser = {
 };
 
 export type RequestAuth = {
-  /** `device`: a paired machine (`users/devices.ts`), acting with its owner's full rights. */
-  kind: 'daemon-token' | 'session' | 'api-token' | 'device';
+  /** `device`: a paired machine (`users/devices.ts`), acting with its owner's full rights.
+   *  `chrome-extension`: the side panel's own token, accepted only on its routes (`chrome-extension/auth.ts`). */
+  kind: 'daemon-token' | 'session' | 'api-token' | 'device' | 'chrome-extension';
   user: UserRow | null;
   isSuperadmin: boolean;
   /**
@@ -43,6 +44,8 @@ export type RequestAuth = {
   missionId?: string | null;
   /** Present only for `kind: 'device'`. */
   deviceId?: string;
+  /** Present only for `kind: 'chrome-extension'`: the token's row id. */
+  extensionTokenId?: string;
 };
 
 declare global {

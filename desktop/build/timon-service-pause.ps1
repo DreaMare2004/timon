@@ -22,6 +22,9 @@
 # The stop phase answers the installer with its exit code: 0 when nothing of
 # Timon runs any more, 5 when something still does. The installer then asks
 # to try again or stops, and never replaces the files of a running daemon.
+#
+# The sweep phase (-Sweep) runs later, right before the installer touches the
+# installation (installer.nsh, customCheckAppRunning): see its block below.
 param(
   # The installer's process: the resume waits for it, and its owner is the
   # account whose Timon this is.
@@ -39,13 +42,20 @@ param(
   # The installer wrote run\stop-request in the data directory, as the user,
   # once this script was started: the daemon is waited for before it is ended.
   [switch]$StopRequested,
-  [switch]$Resume
+  [switch]$Resume,
+  # 'list': is anything running from the installation folder (exit 7 if so).
+  # 'end': wait for it, end it, and check that the files are free (exit 7 if not).
+  [ValidateSet('', 'list', 'end')][string]$Sweep = ''
 )
 $task = 'TimonOrchestrator'
 # Exit code of the stop phase when something of Timon still runs. The installer
 # (installer.nsh, TIMON_SERVICE_STILL_RUNNING) and the host adapter
 # (PROCESSES_REMAIN) read the same number.
 $stillRunning = 5
+# Exit code of the sweep when something still runs from the installation, or a
+# file of it stays open (installer.nsh, TIMON_FILES_IN_USE; update-installer.ts,
+# NSIS_FILES_IN_USE).
+$filesInUse = 7
 if (-not $TimonHome -and $env:USERPROFILE) { $TimonHome = Join-Path $env:USERPROFILE '.timon' }
 if (-not $Log -and $TimonHome) { $Log = Join-Path $TimonHome 'tmp\timon-service-pause.log' }
 $note = {
@@ -94,6 +104,107 @@ if ($Resume) {
   }
   if ($failure) { & $note "resume: could not enable and start $task ($failure)" } else { & $note ("resume: the installer exited, task {0} is {1}" -f $task, (& $taskState)) }
   Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction Ignore
+  exit 0
+}
+
+# The sweep phase. The stop phase below ends the service and what runs Timon's
+# scripts, and leaves the window and Electron's helpers (GPU, utility,
+# renderer, crashpad) to the installer. electron-builder's own check did that
+# with one forced kill and, under /S, gave up without an error when a process
+# stayed: the installer then went on over files still open. Its copy fails on
+# an open file, and its last resort extracts the whole package over the
+# folder, every error ignored: a new
+# Timon.exe beside the previous resources.pak, whose pages show their own
+# stylesheet as text (29/11/2026, the update from Electron 33 to 45).
+# Everything whose image lies in the installation folder is ended here,
+# whoever owns it, and the files Chromium keeps open are checked free before
+# the installer moves a single one. Exit 0 lets it go on, 7 stops it.
+if ($Sweep) {
+  $root = $InstallDir.TrimEnd('\')
+  if (-not $root) { & $note 'sweep: no installation folder given, nothing to check'; exit 0 }
+  $prefix = $root.ToLowerInvariant() + '\'
+  # The path, never the command line: a command line can carry a secret.
+  $describe = {
+    param($process)
+    $path = 'path unreadable'
+    if ($process.ExecutablePath) { $path = $process.ExecutablePath }
+    "pid $($process.ProcessId), $($process.Name), session $($process.SessionId), $path"
+  }
+  # The image, not the command line: Electron's helpers carry no path of the
+  # installation in their arguments. Never this script nor the installer,
+  # which may be an uninstaller started from that very folder.
+  $inside = {
+    $all = @()
+    try { $all = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { & $note "sweep: the process list could not be read: $($_.Exception.Message)" }
+    @($all | Where-Object {
+      $_.ProcessId -ne $PID -and $_.ProcessId -ne $InstallerPid -and $_.ExecutablePath -and
+      $_.ExecutablePath.ToLowerInvariant().StartsWith($prefix)
+    })
+  }
+  $found = @(& $inside)
+  & $note ("sweep: {0}, {1} process(es) run from '{2}'" -f $Sweep, $found.Count, $root)
+  if ($Sweep -eq 'list') { if ($found.Count -gt 0) { exit $filesInUse } else { exit 0 } }
+  # A shell that quits for an update is still closing its windows and helpers:
+  # it is given time to leave before anything is ended by force.
+  $sweepWait = 10
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($found.Count -gt 0 -and $clock.Elapsed.TotalSeconds -lt $sweepWait) {
+    Start-Sleep -Milliseconds 500
+    $found = @(& $inside)
+  }
+  foreach ($process in $found) {
+    & $note ("sweep: found {0}" -f (& $describe $process))
+    $said = (& taskkill.exe /F /T /PID $process.ProcessId 2>&1 | ForEach-Object { "$_".Trim() }) -join ' '
+    & $note ("sweep: taskkill of pid {0} ended with {1}: {2}" -f $process.ProcessId, $LASTEXITCODE, $said)
+  }
+  # A process that was just ended takes a moment to leave the list.
+  foreach ($check in 1..10) {
+    $found = @(& $inside)
+    if ($found.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  if ($found.Count -gt 0) {
+    foreach ($process in $found) { & $note ("sweep: still running: {0}" -f (& $describe $process)) }
+    & $note ("sweep: exit {0}, {1} process(es) still run from the installation" -f $filesInUse, $found.Count)
+    exit $filesInUse
+  }
+  # What Chromium and Electron keep open while they run: the files beside the
+  # executable, its languages and the archives under resources. Opened with no
+  # sharing: any other handle on the file refuses it. An antivirus or the
+  # search indexer holds a file for a moment after its process left, hence the
+  # tries. A file under another folder of resources is the daemon's, which
+  # the stop phase ended.
+  $files = @()
+  foreach ($folder in @($root, (Join-Path $root 'locales'), (Join-Path $root 'resources'))) {
+    $files += @(Get-ChildItem -LiteralPath $folder -File -Force -ErrorAction SilentlyContinue)
+  }
+  $held = {
+    param($path)
+    try {
+      $stream = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+      $stream.Dispose()
+      $false
+    } catch [IO.FileNotFoundException] {
+      $false
+    } catch [IO.IOException] {
+      $true
+    } catch {
+      # Not a sharing refusal (access denied): nothing says the file is open.
+      $false
+    }
+  }
+  $locked = @()
+  foreach ($attempt in 1..10) {
+    $locked = @($files | Where-Object { & $held $_.FullName })
+    if ($locked.Count -eq 0) { break }
+    Start-Sleep -Seconds 1
+  }
+  if ($locked.Count -gt 0) {
+    foreach ($file in $locked) { & $note ("sweep: still open: {0}" -f $file.FullName) }
+    & $note ("sweep: exit {0}, {1} file(s) of the installation stay open: the installer must not go on" -f $filesInUse, $locked.Count)
+    exit $filesInUse
+  }
+  & $note ("sweep: exit 0, nothing runs from the installation and its {0} file(s) are free" -f $files.Count)
   exit 0
 }
 

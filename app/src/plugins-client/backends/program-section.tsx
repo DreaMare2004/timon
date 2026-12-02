@@ -32,7 +32,7 @@ import { pinBinary, pinPathExample, recheckBinaries, unpinBinary } from '@/lib/b
 import { desktopBridge } from '@/lib/desktop';
 import { nativePickerReachesDaemon } from '@/lib/directory-pick';
 import { activeMachineId } from '@/lib/machines/machine-storage';
-import { checkProviderClis, fetchProviderCliInstall, startProviderCliInstall, type InstallJob } from '@/lib/provider-clis';
+import { checkProviderClis, fetchProviderCliInstall, otherCopyNotice, startProviderCliInstall, type InstallJob } from '@/lib/provider-clis';
 import {
   programState, shownAuthorization,
   type ProgramAuthorization, type ProgramState, type ProviderOverview, type ProviderProgramView, type StatusTone,
@@ -153,6 +153,7 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
   const canUpdate = official && program.updateAvailable && !canInstall;
   const manual = failed?.result?.command ?? program.installCommand;
   const status = programStatus(program, state, authorization);
+  const otherCopy = otherCopyNotice(page?.provider.name ?? program.name, program);
   const docs = !program.installable && program.installDocs && (state === 'missing' || program.updateAvailable || program.unsupportedVersion)
     ? program.installDocs
     : null;
@@ -199,6 +200,9 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
         <p role="alert" className="m-0 whitespace-pre-wrap break-words text-xs text-destructive">
           {failed.result?.reason ?? t('providerClis.failed')}
         </p>
+      ) : null}
+      {otherCopy ? (
+        <p className="m-0 text-xs text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300" data-other-copy>{otherCopy}</p>
       ) : null}
       {advanced ? (
         <div className="space-y-4 rounded-lg bg-background/60 p-3" data-program-advanced>

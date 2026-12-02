@@ -446,7 +446,20 @@
       "pickDescription": "Choisissez un pack d'équipe activé. Rien n'est installé avant la dernière étape de l'assistant.",
       "pickEmpty": "Aucun pack d'équipe n'est activé.",
       "pickBrowse": "En trouver un dans Plugins",
-      "pickLine": "{count, plural, one {# agent} other {# agents}} · {installed, plural, =0 {pas encore installé} one {dans # projet} other {dans # projets}}"
+      "pickLine": "{count, plural, one {# agent} other {# agents}} · {installed, plural, =0 {pas encore installé} one {dans # projet} other {dans # projets}}",
+      "roles": "Rôles",
+      "rolesHint": "attribués dans un nouveau projet créé par l'équipe",
+      "roleHeldBy": "{role} : {agent}",
+      "pipelines": "Pipelines",
+      "removePipelinesHint": "Ses pipelines partent avec eux : {names}.",
+      "role": {
+        "code": "Codeur",
+        "review": "Relecteur",
+        "merge": "Intégrateur",
+        "research": "Recherche",
+        "doc": "Documentation",
+        "chore": "Tâches diverses"
+      }
     }
   },
   "providersSettings": {
@@ -729,6 +742,14 @@
       "set": "Définir",
       "replace": "Remplacer",
       "field": "Jeton"
+    },
+    "antigravityQuota": {
+      "title": "Jauge de quota",
+      "experimental": "Expérimental",
+      "on": "Lue par une interface interne d'agy, que Google ne documente pas.",
+      "off": "Désactivée : Timon ne lance pas agy pour lire le quota.",
+      "turnedOn": "Jauge de quota activée.",
+      "turnedOff": "Jauge de quota désactivée."
     }
   },
   "providerList": {

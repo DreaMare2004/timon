@@ -1,6 +1,7 @@
 /**
  * Verification of the signed notice feed, `timon-notices.json`
- * (docs/AUTO-UPDATE.md §10): announcements published without a release.
+ * (docs/AUTO-UPDATE.md §10): announcements published without a release,
+ * contract v1 shared with the website, which relays the feed.
  *
  * The format is owned by `scripts/notices-feed.mjs`, which composes and signs
  * it on the release machine. That file cannot be imported here (the daemon
@@ -22,44 +23,73 @@ export const NOTICES_URL = 'https://timon-ai.com/.well-known/timon-notices.json'
 /** The cards' own limits (app/src/lib/notices.ts). */
 export const NOTICE_TITLE_MAX = 120;
 export const NOTICE_BODY_MAX = 400;
+export const NOTICE_ACTION_LABEL_MAX = 32;
 export const NOTICE_LINK_MAX = 2048;
 export const NOTICES_MAX = 20;
 export const NOTICES_ENVELOPE_MAX = 128 * 1024;
+export const NOTICES_VALID_DAYS_MAX = 365;
 /** The brand logos a card draws itself: a closed list, never an address to load. */
 export const NOTICE_ICONS = ['github', 'discord', 'timon', 'x', 'youtube'] as const;
+/** The languages a localized text may name: the locales of the app (`app/src/locales/<tag>/meta.json`). */
+export const NOTICE_LOCALES: readonly string[] = ['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'zh-CN'];
 
+const DAY_MS = 86_400_000;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
-const NOTICE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const NOTICE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 // Plain text: no control character but a line break in the body.
-const TITLE_TEXT = /^[^\u0000-\u001f\u007f]+$/;
+const LINE_TEXT = /^[^\u0000-\u001f\u007f]+$/;
 const BODY_TEXT = /^[^\u0000-\u0009\u000b-\u001f\u007f]+$/;
+const ALLOWED_HOSTS = ['discord.gg', 'discord.com', 'youtube.com', 'www.youtube.com', 'youtu.be', 'x.com'];
 
 const fail = (message: string): never => { throw new Error(`timon-notices.json: ${message}`); };
 
 const IsoDate = z.string().refine((value) => ISO.test(value) && !Number.isNaN(Date.parse(value)), 'must be an ISO 8601 UTC date');
 
-/** An https address without credentials; a query or a fragment is fine, the link is only ever opened. */
+/**
+ * Whether a link may leave a card: `https:`, no credentials, no port, and a
+ * host of the allow-list — `timon-ai.com` and its subdomains, the project's
+ * repositories on GitHub (`/ai-timon/…`), Discord, YouTube and X. Checked on
+ * the parsed URL, so `..` segments and letter case are resolved first.
+ */
 export function isNoticeLink(value: unknown): boolean {
   if (typeof value !== 'string' || value.length > NOTICE_LINK_MAX) return false;
   let url: URL;
   try { url = new URL(value); } catch { return false; }
-  return url.protocol === 'https:' && !url.username && !url.password && Boolean(url.hostname);
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !url.hostname) return false;
+  const host = url.hostname;
+  if (host === 'timon-ai.com' || host.endsWith('.timon-ai.com')) return true;
+  if (host === 'github.com') return url.pathname.startsWith('/ai-timon/');
+  return ALLOWED_HOSTS.includes(host);
+}
+
+/** A text for every language, or texts by language that hold `en`. */
+function localizedText(max: number, pattern: RegExp, what: string) {
+  const one = z.string().max(max).regex(pattern, `must be ${what}`).refine((value) => value.trim().length > 0, 'is empty');
+  const byLanguage = z.record(z.string(), one).superRefine((texts, ctx) => {
+    for (const tag of Object.keys(texts)) {
+      if (!NOTICE_LOCALES.includes(tag)) ctx.addIssue({ code: 'custom', message: `unknown language ${tag.slice(0, 20)}` });
+    }
+    if (!Object.hasOwn(texts, 'en')) ctx.addIssue({ code: 'custom', message: 'must have an en text' });
+  });
+  return z.union([one, byLanguage]);
 }
 
 const FeedNotice = z.object({
-  id: z.string().regex(NOTICE_ID, "must be 1-64 letters, digits, '.', '_' or '-'"),
+  id: z.string().regex(NOTICE_ID, "must be 1-64 lowercase letters, digits, '.', '_' or '-'"),
   tone: z.enum(['info', 'warning', 'success']),
-  title: z.string().max(NOTICE_TITLE_MAX).regex(TITLE_TEXT, 'must be one line').refine((value) => value.trim().length > 0, 'is empty'),
-  body: z.string().max(NOTICE_BODY_MAX).regex(BODY_TEXT, 'must be plain text').refine((value) => value.trim().length > 0, 'is empty'),
+  title: localizedText(NOTICE_TITLE_MAX, LINE_TEXT, 'one line'),
+  body: localizedText(NOTICE_BODY_MAX, BODY_TEXT, 'plain text'),
   icon: z.enum(NOTICE_ICONS).optional(),
-  link: z.string().refine(isNoticeLink, 'must be an https: address without credentials').optional(),
+  link: z.string().refine(isNoticeLink, 'must be an https: address on an allowed host').optional(),
+  actionLabel: localizedText(NOTICE_ACTION_LABEL_MAX, LINE_TEXT, 'one line').optional(),
   startsAt: IsoDate.optional(),
   endsAt: IsoDate.optional(),
   channels: z.array(z.enum(['beta', 'stable'])).min(1).refine((list) => new Set(list).size === list.length, 'lists a channel twice').optional(),
   minVersion: z.string().refine(isVersion, 'is not x.y.z[-rc.N]').optional(),
   maxVersion: z.string().refine(isVersion, 'is not x.y.z[-rc.N]').optional(),
 }).strict().superRefine((notice, ctx) => {
+  if (notice.actionLabel !== undefined && notice.link === undefined) ctx.addIssue({ code: 'custom', message: 'actionLabel needs a link' });
   if (notice.startsAt && notice.endsAt && Date.parse(notice.startsAt) >= Date.parse(notice.endsAt)) {
     ctx.addIssue({ code: 'custom', message: 'endsAt must follow startsAt' });
   }
@@ -74,7 +104,12 @@ export const NoticesPayloadSchema = z.object({
   expiresAt: IsoDate,
   notices: z.array(FeedNotice).max(NOTICES_MAX),
 }).strict().superRefine((payload, ctx) => {
-  if (Date.parse(payload.issuedAt) >= Date.parse(payload.expiresAt)) ctx.addIssue({ code: 'custom', message: 'expiresAt must follow issuedAt' });
+  const issued = Date.parse(payload.issuedAt);
+  const expires = Date.parse(payload.expiresAt);
+  if (issued >= expires) ctx.addIssue({ code: 'custom', message: 'expiresAt must follow issuedAt' });
+  if (expires - issued > NOTICES_VALID_DAYS_MAX * DAY_MS) {
+    ctx.addIssue({ code: 'custom', message: `expiresAt must be at most ${NOTICES_VALID_DAYS_MAX} days after issuedAt` });
+  }
   const ids = new Set<string>();
   for (const notice of payload.notices) {
     if (ids.has(notice.id)) ctx.addIssue({ code: 'custom', message: `notice id ${notice.id} is used twice` });
@@ -85,6 +120,8 @@ export const NoticesPayloadSchema = z.object({
 export type NoticesPayload = z.infer<typeof NoticesPayloadSchema>;
 export type FeedNotice = z.infer<typeof FeedNotice>;
 export type NoticeIcon = (typeof NOTICE_ICONS)[number];
+/** One text for every language, or texts by language tag that hold `en`. */
+export type NoticeText = string | Record<string, string>;
 
 export function validateNoticesPayload(payload: unknown): NoticesPayload {
   const parsed = NoticesPayloadSchema.safeParse(payload);

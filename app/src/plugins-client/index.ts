@@ -28,6 +28,7 @@ import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
 import { coreBackendsClient } from './backends';
 import { providerClaudeClient } from './provider-claude';
+import { providerAcpClient } from './provider-acp';
 import { corePluginsClient } from './plugins';
 import { workflowsClient } from './workflows';
 import { notificationsClient } from './notifications';
@@ -41,6 +42,7 @@ import { browserRecordingClient } from './browser-recording';
 import { browserAnnotationsClient } from './browser-annotations';
 import { uiDocumentsClient } from './ui-documents';
 import { machinesClient } from './machines';
+import { chromeExtensionClient } from './chrome-extension';
 import { telemetryClient } from './telemetry';
 import { updatesClient } from './updates';
 
@@ -66,6 +68,7 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   coreSecretsClient,
   coreBackendsClient,
   providerClaudeClient,
+  providerAcpClient,
   corePluginsClient,
   workflowsClient,
   notificationsClient,
@@ -79,6 +82,7 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   widgetCardIslandClient,
   uiDocumentsClient,
   machinesClient,
+  chromeExtensionClient,
   telemetryClient,
   updatesClient,
 ];

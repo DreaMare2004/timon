@@ -1,5 +1,6 @@
 import { createHash, verify } from 'node:crypto';
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 // Only immutable product files: user state and installed dependencies are not
@@ -54,7 +55,9 @@ function isExecutable(path) {
 export function digest(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
-export function verifyRelease(root, publicKey) {
+// The signed manifest, once its signature, its version and its inventory
+// match the files on disk; the digests are left to the caller.
+function signedInventory(root, publicKey) {
   const body = readFileSync(join(root, 'release-manifest.json'));
   const signature = readFileSync(join(root, 'release-manifest.sig'));
   if (!verify(null, body, publicKey, signature)) throw new Error('Invalid release signature');
@@ -63,11 +66,50 @@ export function verifyRelease(root, publicKey) {
   const actual = productFiles(root);
   const expected = Object.keys(manifest.files).sort();
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('Release inventory differs');
-  for (const name of actual) {
-    if (digest(join(root, name)) !== manifest.files[name]) throw new Error(`Release integrity failed: ${name}`);
-  }
+  return { manifest, actual };
+}
+function checkExecutables(root, manifest) {
   for (const name of executableFiles) {
     if (name in manifest.files && !isExecutable(join(root, name))) throw new Error(`Release integrity failed: ${name} is not executable`);
   }
+}
+export function verifyRelease(root, publicKey) {
+  const { manifest, actual } = signedInventory(root, publicKey);
+  for (const name of actual) {
+    if (digest(join(root, name)) !== manifest.files[name]) throw new Error(`Release integrity failed: ${name}`);
+  }
+  checkExecutables(root, manifest);
+  return manifest;
+}
+// Files `verifyReleaseAsync` reads at once. An antivirus scans each file of a
+// fresh installation as it is first opened, and one read at a time waits for
+// every scan in turn: 1 136 files took 7 to 8 s on the Windows VM, 2.7 s with
+// four or more in flight, 70 ms once scanned (29/11/2026). Node reads them on
+// its four libuv threads; more in flight gained nothing there.
+export const RELEASE_READS_IN_FLIGHT = 8;
+// `verifyRelease` with the files read concurrently: the same checks, in the
+// same order, and the same first failure — every digest is computed before
+// the first mismatch, in inventory order, is reported.
+export async function verifyReleaseAsync(root, publicKey, inFlight = RELEASE_READS_IN_FLIGHT) {
+  const { manifest, actual } = signedInventory(root, publicKey);
+  const results = new Array(actual.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < actual.length) {
+      const index = next++;
+      try {
+        results[index] = { digest: createHash('sha256').update(await readFile(join(root, actual[index]))).digest('hex') };
+      } catch (error) {
+        results[index] = { error };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(inFlight, actual.length)) }, lane));
+  actual.forEach((name, index) => {
+    const result = results[index];
+    if ('error' in result) throw result.error;
+    if (result.digest !== manifest.files[name]) throw new Error(`Release integrity failed: ${name}`);
+  });
+  checkExecutables(root, manifest);
   return manifest;
 }

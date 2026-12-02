@@ -148,10 +148,16 @@ const ANTIGRAVITY_AUTH_METHOD = 'oauth-personal';
  * the definition the runtime built for the row (`index.js`): the definition is the SDK's contract, the
  * row is only a shorthand for most of it.
  *
+ * `gaugeOn`: the plugin's `quotaGauge` setting, switched from the Antigravity provider page. The
+ * reading goes through an internal interface of `agy`, not one Google documents, so a person may turn
+ * it off; then no `agy` is started for it and the gauge reads as a provider that reports no quota
+ * (`null`), never as an error.
+ *
  * @param {Pick<import('@timon-ai/sdk/provider').ProviderServices, 'binary' | 'runtime'>} services
+ * @param {() => boolean} [gaugeOn]
  * @returns {import('@timon-ai/sdk/provider').UsageStrategy}
  */
-export function antigravityUsage(services) {
+export function antigravityUsage(services, gaugeOn = () => true) {
   const { getUsage } = createAntigravityUsage({
     services,
     names: ANTIGRAVITY.binary?.names ?? [],
@@ -160,7 +166,7 @@ export function antigravityUsage(services) {
   });
   return {
     // `options.force`: a person's ↻, already spaced by the daemon's floor.
-    probe: (profile, options) => getUsage(profile, { force: options?.force === true }),
+    probe: (profile, options) => (gaugeOn() ? getUsage(profile, { force: options?.force === true }) : Promise.resolve(null)),
   };
 }
 
