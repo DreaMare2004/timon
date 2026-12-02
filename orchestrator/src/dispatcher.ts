@@ -68,6 +68,7 @@ import {
 import { isRequestErrorEvent } from './backend-breaker.js';
 import { resultFailureText } from './turn-retry.js';
 import { seriesLlmChoice } from './series-service.js';
+import { DispatchWaitTick, clearDispatchWait, setDispatchWaitInterval, type DispatchHold } from './dispatch-wait.js';
 
 /** Max number of Kanban tasks dispatched IN PARALLEL (bound on
  *  countInProgress, dispatched tasks only). Configurable via
@@ -1510,7 +1511,25 @@ export function diskAllowsDispatch(gate: DiskGate = worktreeDiskGate()): boolean
   return gate.ok;
 }
 
+/**
+ * The ready tasks of `candidates` a hold keeps from starting: the ones whose
+ * own dependencies would let them go. A task still waiting on another one
+ * waits for that, not for the machine.
+ */
+function readyIds(candidates: readonly TaskRow[]): string[] {
+  return candidates.filter((t) => !isMirrorTask(t) && depsGate(t).ok).map((t) => t.id);
+}
+
 async function dispatch(): Promise<void> {
+  const tick = new DispatchWaitTick();
+  try {
+    await dispatchTick(tick);
+  } finally {
+    tick.publish();
+  }
+}
+
+async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
   // Before the back-pressure below: a requeue spawns nothing, and a task that
   // waits for its quota must not wait one more tick because the machine is busy.
   try {
@@ -1526,12 +1545,26 @@ async function dispatch(): Promise<void> {
   const adm = canSpawnMission();
   if (!adm.ok) {
     console.log(`[dispatcher] dispatch deferred: ${adm.reason}`);
+    if (adm.hold) tick.holdAll(adm.hold, readyIds(dbApi.listPendingReady()));
     return;
   }
-  if (!diskAllowsDispatch()) return;
+  const disk = worktreeDiskGate();
+  if (!diskAllowsDispatch(disk) && !disk.ok) {
+    tick.holdAll({ code: 'disk', reason: diskGateMessage(disk) }, readyIds(dbApi.listPendingReady()));
+    return;
+  }
 
   const inProgress = dbApi.countInProgress();
-  if (inProgress >= MAX_PARALLEL()) return;
+  const parallelHold = (running: number): DispatchHold => ({
+    code: 'max_parallel',
+    reason: `parallel task cap reached (${running}/${MAX_PARALLEL()} tasks running)`,
+    current: running,
+    max: MAX_PARALLEL(),
+  });
+  if (inProgress >= MAX_PARALLEL()) {
+    tick.holdAll(parallelHold(inProgress), readyIds(dbApi.listPendingReady()));
+    return;
+  }
 
   const slots = MAX_PARALLEL() - inProgress;
   const candidates = dbApi.listPendingReady();
@@ -1546,8 +1579,11 @@ async function dispatch(): Promise<void> {
       .map((t) => mergeLockKey(t)),
   );
 
-  for (const listed of candidates) {
-    if (spawned >= slots) break;
+  for (const [index, listed] of candidates.entries()) {
+    if (spawned >= slots) {
+      tick.holdSome(parallelHold(inProgress + spawned), readyIds(candidates.slice(index)));
+      break;
+    }
     // The list is read once, and the loop awaits git and launches between two
     // tasks: by the time it reaches this one, a person, an agent or another
     // pass may have moved it. Only the row as it is now decides (TODO #1263).
@@ -1604,6 +1640,7 @@ async function dispatch(): Promise<void> {
     const adm2 = canSpawnMission();
     if (!adm2.ok) {
       console.log(`[dispatcher] stopping tick (${spawned} spawned): ${adm2.reason}`);
+      if (adm2.hold) tick.holdSome(adm2.hold, readyIds(candidates.slice(index)));
       break;
     }
 
@@ -1739,6 +1776,7 @@ async function dispatch(): Promise<void> {
       // above leaves the task PENDING or BLOCKED by its own path, and a second
       // pass that read the same queue finds the task taken and launches nothing.
       claimed = dbApi.claimTaskForDispatch(taskId);
+      if (claimed) clearDispatchWait(taskId);
       if (!claimed) {
         console.log(`[dispatcher] task ${taskId} skipped: no longer PENDING when its launch was due`);
         continue;
@@ -2587,6 +2625,7 @@ export function requeueBackendBlockedTasks(now = Date.now()): number {
 }
 
 export function startDispatcher(intervalMs = DEFAULT_INTERVAL_MS): () => void {
+  setDispatchWaitInterval(intervalMs);
   const unwatch = watchMissionComplete();
   // Run once immediately at startup, then on interval — once the providers shipped as plugins are registered: a
   // pass that found `codex` unknown would send its tasks to another backend without a word.

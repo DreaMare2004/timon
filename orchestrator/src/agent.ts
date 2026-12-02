@@ -1,4 +1,5 @@
 import { daemonMessage } from './daemon-message.js';
+import type { DispatchHold } from './dispatch-wait.js';
 import { assertFreeAccountAccess } from './users/free-access.js';
 import { noteProviderSignedIn, noteProviderSignedOut } from './backends/sign-in-state.js';
 import { assertLicensedExecution } from './license/capabilities.js';
@@ -627,7 +628,7 @@ export function loadStatus(): { high: boolean; load1: number; threshold: number 
  *  autonomous spawners (dispatcher, wake) so they DEFER rather than launch
  *  when we are at the global cap or overheating. Returns ok=false + a
  *  human-readable reason. */
-export function canSpawnMission(): { ok: boolean; reason?: string } {
+export function canSpawnMission(): { ok: boolean; reason?: string; hold?: DispatchHold } {
   const live = running.size;
   if (live >= GLOBAL_MAX_LIVE()) {
     // The slots are often held by processes that have nothing left to do: a
@@ -636,15 +637,14 @@ export function canSpawnMission(): { ok: boolean; reason?: string } {
     // way on 2026-09-19 and stopped the dispatcher for good (#113). One of
     // them gives its slot back now; the caller's own retry takes it.
     const freed = evictIdleMission();
-    return {
-      ok: false,
-      reason: `global cap reached (${live}/${GLOBAL_MAX_LIVE()} live missions)` +
-        (freed ? ` — idle mission ${freed.slice(0, 8)} released, retrying shortly` : ''),
-    };
+    const reason = `global cap reached (${live}/${GLOBAL_MAX_LIVE()} live missions)` +
+      (freed ? ` — idle mission ${freed.slice(0, 8)} released, retrying shortly` : '');
+    return { ok: false, reason, hold: { code: 'global_cap', reason, current: live, max: GLOBAL_MAX_LIVE() } };
   }
   const ld = loadStatus();
   if (ld.high) {
-    return { ok: false, reason: `high load (load1=${ld.load1.toFixed(2)} > threshold ${ld.threshold.toFixed(2)})` };
+    const reason = `high load (load1=${ld.load1.toFixed(2)} > threshold ${ld.threshold.toFixed(2)})`;
+    return { ok: false, reason, hold: { code: 'load', reason, load1: ld.load1, threshold: ld.threshold } };
   }
   return { ok: true };
 }
