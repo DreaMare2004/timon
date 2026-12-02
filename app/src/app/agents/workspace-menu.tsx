@@ -44,8 +44,12 @@ export function WorkspaceMenuItems({ pole, focused, canManage, onRename, onColor
   );
 }
 
-/** `agents.workspace.menu`: paints nothing while no plugin adds an entry. */
-function WorkspaceMenuSlot({ pole, focused, canManage }: { pole: PoleRecord; focused: boolean; canManage: boolean }) {
+/**
+ * `agents.workspace.menu`: paints nothing while no plugin adds an entry. The
+ * canvas's menu and the header of a workspace's section in the Projects view
+ * both hold it, so a plugin's entry follows the workspace wherever it shows.
+ */
+export function WorkspaceMenuSlot({ pole, focused, canManage }: { pole: PoleRecord; focused: boolean; canManage: boolean }) {
   const entries = useSlotEntries(AGENTS_WORKSPACE_MENU_SLOT);
   const { slug, name, color, lead_agent, projects } = pole;
   const value = useMemo<AgentsWorkspaceMenu>(() => ({

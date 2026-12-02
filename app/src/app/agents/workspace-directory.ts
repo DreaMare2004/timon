@@ -88,24 +88,32 @@ export function useWorkspaceDirectory({ onChanged }: { onChanged?: () => void } 
   const remove = async (workspace: PoleRecord) => {
     setDeleting(true);
     try {
-      const accepted = await confirmAction({
-        title: t('agentsViews.deleteWorkspace', { name: workspace.name }),
-        description: t('agentsViews.deleteWorkspaceDescription'),
-        confirmLabel: t('confirmDialog.delete'),
-        destructive: true,
-      });
-      if (!accepted) return;
-      const error = await deletePole(workspace.slug);
-      if (error) toast.error(t('agentsPage.actionFailed', { error }));
-      else {
-        toast.success(t('agentsViews.workspaceDeleted', { name: workspace.name }));
-        (onChanged ?? reload)();
-      }
+      if (await deleteWorkspaceAfterConfirm(workspace)) (onChanged ?? reload)();
     } finally {
       setDeleting(false);
     }
   };
 
-
   return { canManage, data, failed, reload, directory, dialog, setDialog, deleting, remove };
+}
+
+/**
+ * Asks before deleting a workspace, deletes it and says how it went. True
+ * once it is gone: the caller reloads what showed it.
+ */
+export async function deleteWorkspaceAfterConfirm(workspace: PoleRecord): Promise<boolean> {
+  const accepted = await confirmAction({
+    title: t('agentsViews.deleteWorkspace', { name: workspace.name }),
+    description: t('agentsViews.deleteWorkspaceDescription'),
+    confirmLabel: t('confirmDialog.delete'),
+    destructive: true,
+  });
+  if (!accepted) return false;
+  const error = await deletePole(workspace.slug);
+  if (error) {
+    toast.error(t('agentsPage.actionFailed', { error }));
+    return false;
+  }
+  toast.success(t('agentsViews.workspaceDeleted', { name: workspace.name }));
+  return true;
 }

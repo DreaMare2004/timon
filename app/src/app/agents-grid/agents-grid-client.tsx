@@ -13,12 +13,18 @@
  * on the right, bottom action bar) is the one of /agents: only the central area
  * changes, not the cockpit.
  *
+ * The projects stand in one section per workspace, in the workspaces' order,
+ * the projects no workspace holds last (`project-sections.ts`). A section's
+ * header says what the former Workspaces view's card said; a project card
+ * dragged onto another section moves the project into that workspace.
+ *
  * This is the Projects view of /agents (`?view=projects`), an occupant of the
  * `agents.view` slot picked in the page's view selector; /projects and
  * /agents-grid are only redirects to it.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { EyeOff, RefreshCw, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAgentsContentClass } from '@/app/agents/agents-widget-rails';
@@ -35,6 +41,19 @@ import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import type { Agent, Docker, Project, Watcher } from './types';
 import { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import { useCan } from '@/hooks/use-me';
+import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
+import { useProjectsActivity } from '@/lib/projects-activity';
+import type { PoleRecord } from '@/app/agents/agents-client';
+import { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
+import { setProjectPole } from '@/app/agents/hierarchy-actions';
+import { PoleDialog } from '@/app/agents/pole-dialog';
+import { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
+import { buildProjectSections, type ProjectSection } from './project-sections';
+import {
+  RestingWorkspaces, WorkspaceSection, startProjectDrag,
+  type SectionGroup, type SectionStats,
+} from './workspace-section';
 
 const CORE_POLL_MS = 15_000;
 const GREPAI_POLL_MS = 8_000;
@@ -93,25 +112,28 @@ function loadHidden(): Set<string> {
   }
 }
 
-type Group = {
-  project: Project;
-  main: Agent | null;
-  secondaries: Agent[];
+type Group = SectionGroup & {
   /** Live state rank of the project (all agents together): first sort key. */
   rank: number;
   /** Last known TIMON activity, epoch ms: second sort key. */
   at: number;
 };
 
+/** Re-reads the clock once a minute: a project falls asleep without anything else changing. */
+const CLOCK_MS = 60_000;
+
 export function AgentsGridClient() {
   const contentClass = useAgentsContentClass();
   const [projects, setProjects] = useState<Project[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
-  const [activity, setActivity] = useState<Record<string, number>>({});
+  const [poles, setPoles] = useState<PoleRecord[]>([]);
   const [watchers, setWatchers] = useState<Record<string, Watcher>>({});
   const [dockers, setDockers] = useState<Record<string, Docker>>({});
   const [query, setQuery] = useState('');
-  const [workspace, setWorkspace] = useState('all');
+  const [poleDialog, setPoleDialog] = useState<PoleRecord | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const canManage = useCan('projects:manage') === true;
+  const projectsActivity = useProjectsActivity();
   const [loading, setLoading] = useState(true);
   // Empty set on first render: localStorage does not exist on the server and
   // reading it in the initialiser would break hydration.
@@ -119,6 +141,10 @@ export function AgentsGridClient() {
   const [showHidden, setShowHidden] = useState(false);
 
   useEffect(() => setHidden(loadHidden()), []);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   const toggleHidden = useCallback((slug: string) => {
     setHidden((prev) => {
@@ -145,13 +171,12 @@ export function AgentsGridClient() {
   /* ── Projects + agents + activity ─────────────────────────────────────── */
   const loadCore = useCallback(async () => {
     try {
-      const [pr, ar, actr] = await Promise.all([
+      // The activity comes from `useProjectsActivity`; until it answers, the
+      // sort falls back on `projects.last_activity`, less precise but never missing.
+      const [pr, ar, wr] = await Promise.all([
         fetch('/api/ui/projects', { cache: 'no-store' }),
         fetch('/api/ui/agents', { cache: 'no-store' }),
-        // Recent endpoint: until the orchestrator has been restarted, it answers 404
-        // and we fall back on `projects.last_activity` (less precise but never
-        // missing) rather than breaking the sort.
-        fetch('/api/ui/projects/activity', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/ui/workspaces', { cache: 'no-store' }),
       ]);
       if (pr.ok) {
         const j = (await pr.json()) as { projects?: Project[] };
@@ -161,9 +186,9 @@ export function AgentsGridClient() {
         const j = (await ar.json()) as { agents?: Agent[] };
         setAgents(j.agents ?? []);
       }
-      if (actr?.ok) {
-        const j = (await actr.json()) as { activity?: Record<string, number> };
-        setActivity(j.activity ?? {});
+      if (wr.ok) {
+        const j = (await wr.json()) as { workspaces?: PoleRecord[] };
+        setPoles(j.workspaces ?? []);
       }
     } catch {
       /* Silent: a failed poll has no reason to empty the grid already shown. */
@@ -236,7 +261,8 @@ export function AgentsGridClient() {
   }, []);
 
   /* ── Grouping: project → agents ───────────────────────────────────────── */
-  const { groups, workspaces } = useMemo(() => {
+  const activity = projectsActivity?.activity;
+  const groups = useMemo(() => {
     const bySlug = new Map<string, Project>();
     for (const p of projects) bySlug.set(p.slug.toLowerCase(), p);
 
@@ -270,7 +296,7 @@ export function AgentsGridClient() {
         main,
         secondaries,
         rank,
-        at: Math.max(activity[slug] ?? 0, project.last_activity ?? 0),
+        at: Math.max(activity?.[slug] ?? 0, project.last_activity ?? 0),
       });
     }
 
@@ -281,20 +307,14 @@ export function AgentsGridClient() {
         compareText(a.project.name || a.project.slug, b.project.name || b.project.slug),
     );
 
-    const ws = [...new Set(projects.map((p) => p.workspace).filter(Boolean))] as string[];
-    ws.sort();
-
-    return {
-      groups: built,
-      workspaces: ws,
-    };
+    return built;
   }, [projects, agents, activity, stateByAgent]);
 
+  const searching = query.trim() !== '';
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return groups.filter((g) => {
       if (!showHidden && hidden.has(g.project.slug)) return false;
-      if (workspace !== 'all' && g.project.workspace !== workspace) return false;
       if (!q) return true;
       return (
         g.project.slug.toLowerCase().includes(q) ||
@@ -302,10 +322,93 @@ export function AgentsGridClient() {
         (g.project.workspace ?? '').toLowerCase().includes(q)
       );
     });
-  }, [groups, query, workspace, hidden, showHidden]);
+  }, [groups, query, hidden, showHidden]);
+
+  const { sections, resting } = useMemo(
+    () => buildProjectSections(visible, poles, { now, searching }),
+    [visible, poles, now, searching],
+  );
+
+  const projectsBySlug = useMemo(() => {
+    const m = new Map<string, Project>();
+    for (const p of projects) m.set(p.slug.toLowerCase(), p);
+    return m;
+  }, [projects]);
+
+  /** What a section's header counts: its agents, those at work, its lead, its week of missions. */
+  const statsOf = useCallback((section: ProjectSection<SectionGroup>): SectionStats => {
+    const names = new Set<string>();
+    for (const g of [...section.awake, ...section.sleeping]) {
+      if (g.main) names.add(g.main.name);
+      for (const a of g.secondaries) names.add(a.name);
+    }
+    const leadName = section.workspace?.lead_agent ?? null;
+    const lead = leadName ? agents.find((a) => a.name === leadName) ?? null : null;
+    if (lead) names.add(lead.name);
+    const inMission = new Set(Object.values(projectsActivity?.inMission ?? {}).flat());
+    let working = 0;
+    for (const name of names) {
+      if (inMission.has(name) || stateByAgent.get(name) === 'thinking') working += 1;
+    }
+    const slug = section.workspace?.slug;
+    return {
+      agents: names.size,
+      working,
+      lead,
+      missionsPerDay: slug ? projectsActivity?.workspaces[slug]?.missionsPerDay ?? [] : [],
+    };
+  }, [agents, projectsActivity, stateByAgent]);
+
+  /** A project card dropped on a section: the canvas's question first, then the project's record. */
+  const moveProject = useCallback(async (slug: string, target: ProjectSection<SectionGroup>) => {
+    const group = groups.find((g) => g.project.slug === slug);
+    if (!group) return;
+    const from = poles.find((p) => p.projects.some((s) => s.toLowerCase() === slug.toLowerCase()))
+      ?? poles.find((p) => p.name === group.project.workspace)
+      ?? null;
+    const to = target.workspace as PoleRecord | null;
+    if ((from?.slug ?? null) === (to?.slug ?? null)) return;
+    const label = (key: string) => (key.toLowerCase() === slug.toLowerCase() ? group.project.name || group.project.slug : key);
+    const plan = {
+      kind: 'moveProject' as const,
+      agent: group.main?.name ?? '',
+      project: slug,
+      pole: { slug: to?.slug ?? '', name: to?.name ?? t('agentsPage.confirmNoPole') },
+      clearReportsTo: false,
+    };
+    const yes = await confirmAction({
+      title: dropConfirmText(plan, { reportsTo: null, projectPole: from?.name ?? null, project: slug }, label),
+      confirmLabel: t('agentsPage.confirmApply'),
+    });
+    if (!yes) return;
+    const error = await setProjectPole(slug, to?.name ?? null);
+    void loadCore();
+    if (error) {
+      toast.error(t('agentsPage.actionFailed', { error }));
+      return;
+    }
+    toast.success(to
+      ? dropDoneText(plan, label)
+      : t('agentsPage.removedProject', { project: label(slug) }), {
+      action: {
+        label: t('agentsPage.undo'),
+        onClick: () => {
+          void setProjectPole(slug, from?.name ?? null).then((failed) => {
+            void loadCore();
+            if (failed) toast.error(t('agentsPage.actionFailed', { error: failed }));
+            else toast(t('agentsPage.undone'));
+          });
+        },
+      },
+    });
+  }, [groups, poles, loadCore]);
+
+  const removeWorkspace = useCallback(async (pole: PoleRecord) => {
+    if (await deleteWorkspaceAfterConfirm(pole)) void loadCore();
+  }, [loadCore]);
 
   // Counted on `groups` and not on `visible`: the button must announce
-  // everything hidden, including what a workspace filter would exclude anyway.
+  // everything hidden, including what a search would exclude anyway.
   const hiddenCount = useMemo(
     () => groups.filter((g) => hidden.has(g.project.slug)).length,
     [groups, hidden],
@@ -319,6 +422,45 @@ export function AgentsGridClient() {
   }, []);
 
 
+  const renderCard = (g: SectionGroup) => (
+    <div
+      key={g.project.slug}
+      draggable={canManage}
+      onDragStart={(event) => startProjectDrag(event, g.project.slug)}
+      className="min-w-0"
+    >
+      <ProjectCard
+        project={g.project}
+        main={g.main}
+        secondaries={g.secondaries}
+        stateByAgent={stateByAgent}
+        watcher={watchers[g.project.slug] ?? null}
+        docker={dockers[g.project.slug] ?? null}
+        onWatcher={setWatcher}
+        onDocker={setDocker}
+        hidden={hidden.has(g.project.slug)}
+        onToggleHidden={() => toggleHidden(g.project.slug)}
+        onEdited={() => void loadCore()}
+        pendingCommands={pendingFor(pendingCommands, g.project.slug)}
+      />
+    </div>
+  );
+
+  const renderSection = (section: ProjectSection<SectionGroup>, initiallyUnfolded = false) => (
+    <WorkspaceSection
+      key={section.key}
+      section={section}
+      stats={statsOf(section)}
+      projectsBySlug={projectsBySlug}
+      canManage={canManage}
+      onEdit={setPoleDialog}
+      onDelete={(pole) => void removeWorkspace(pole)}
+      onDropProject={(slug, target) => void moveProject(slug, target)}
+      renderCard={renderCard}
+      initiallyUnfolded={initiallyUnfolded}
+    />
+  );
+
   return (
     // `h-full`: the route's height, the viewport's alone, an island's in the workspace (§1).
     <div className="relative z-[1] h-full overflow-hidden">
@@ -331,28 +473,7 @@ export function AgentsGridClient() {
           Tasks on the right from lg) and the bottom for the action bar. */}
       <div className={cn(contentClass, "absolute inset-0 overflow-y-auto overflow-x-hidden pb-24")}>
         <div className="mx-auto flex w-full max-w-[1020px] flex-col gap-4">
-          {/* Workspaces centred, on the grid's axis. */}
-          {workspaces.length > 0 && (
-            <div className="flex flex-wrap justify-center gap-1">
-              {['all', ...workspaces].map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => setWorkspace(w)}
-                  className={cn(
-                    'rounded-md border px-2.5 py-1 text-[10px] transition-colors',
-                    workspace === w
-                      ? 'border-primary/60 bg-primary/10 text-primary'
-                      : 'border-border/60 bg-card/60 text-muted-foreground backdrop-blur hover:text-foreground',
-                  )}
-                >
-                  {w}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Search centred under the workspaces. A 1fr/auto/1fr grid rather
+          {/* Search centred at the top. A 1fr/auto/1fr grid rather
               than a plain flex: the counters do not push the input off the
               axis, it stays centred whatever the sides show. */}
           <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
@@ -404,36 +525,30 @@ export function AgentsGridClient() {
             </div>
           </div>
 
-          {/* Grid: auto-fill bounded by the container width → 3 columns on a
-              large screen, 2 then 1 when the rails eat the room. */}
-          {visible.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border/70 p-10 text-center text-[12.5px] text-muted-foreground">
+          {/* One section per workspace; inside, auto-fill bounded by the
+              container width → 3 columns on a large screen, 2 then 1 when the
+              rails eat the room. */}
+          {sections.length === 0 && resting.length === 0 ? (
+            <p className="rounded-xl bg-card/60 p-10 text-center text-[12.5px] text-muted-foreground">
               {loading ? t('agentsGrid.loading') : t('agentsGrid.noMatchingProject')}
             </p>
           ) : (
-            <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(290px,1fr))]">
-              {visible.map((g) => (
-                <ProjectCard
-                  key={g.project.slug}
-                  project={g.project}
-                  main={g.main}
-                  secondaries={g.secondaries}
-                  stateByAgent={stateByAgent}
-                  watcher={watchers[g.project.slug] ?? null}
-                  docker={dockers[g.project.slug] ?? null}
-                  onWatcher={setWatcher}
-                  onDocker={setDocker}
-                  hidden={hidden.has(g.project.slug)}
-                  onToggleHidden={() => toggleHidden(g.project.slug)}
-                  onEdited={() => void loadCore()}
-                  pendingCommands={pendingFor(pendingCommands, g.project.slug)}
-                />
-              ))}
+            <div className="flex flex-col gap-4">
+              {sections.map((section) => renderSection(section))}
+              <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} />
             </div>
           )}
         </div>
       </div>
 
+      {poleDialog && (
+        <PoleDialog
+          pole={poleDialog}
+          agents={agents.map((a) => a.name)}
+          onClose={() => setPoleDialog(null)}
+          onSaved={() => void loadCore()}
+        />
+      )}
     </div>
   );
 }
