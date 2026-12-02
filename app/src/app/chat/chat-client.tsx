@@ -249,7 +249,8 @@ import {
 } from '@/components/llm-handover-card';
 import { ExternalFileDialog } from '@/components/chat/external-file-dialog';
 import { resolveFileLink } from '@/lib/file-links';
-import { userImageHtml, userImageSrc } from '@/lib/user-image';
+import { clickedUserImage, userImageHtml, userImageSrc } from '@/lib/user-image';
+import { UserImageDialog } from '@/components/chat/user-image-dialog';
 import { openAgentFile } from '@/lib/open-agent-file';
 import {
   ChatMissionsList,
@@ -1916,6 +1917,8 @@ export function ChatClient({
   // survives the markdown's re-render and costs nothing per block.
   // A link to a file outside the agent's folder waits for the user's yes.
   const [externalLink, setExternalLink] = useState<string | null>(null);
+  // An image the user sent, opened from its thumbnail.
+  const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
   const agentCwdRef = useRef<string | undefined>(undefined);
   agentCwdRef.current = agent.cwd;
   useEffect(() => {
@@ -1925,6 +1928,12 @@ export function ChatClient({
       const target = ev.target as HTMLElement | null;
       const btn = target?.closest?.('.copy-btn') as HTMLElement | null;
       if (!btn) {
+        const image = ev.button === 0 ? clickedUserImage(target) : null;
+        if (image) {
+          ev.preventDefault();
+          setEnlargedImage(image);
+          return;
+        }
         // A link to a file the agent made points at the machine it runs on and
         // never works from a browser: open it in the Files viewer instead.
         const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
@@ -7028,6 +7037,7 @@ export function ChatClient({
         onClose={() => setExternalLink(null)}
         onConfirm={(path) => { setExternalLink(null); void openAgentFile(agentId, path, true); }}
       />
+      <UserImageDialog src={enlargedImage} onClose={() => setEnlargedImage(null)} />
   </ComposerReplyProvider>);
   if (chrome) return <BubbleFaceContext.Provider value={bubbleFace}><WithoutChatChrome>{body}</WithoutChatChrome></BubbleFaceContext.Provider>;
   return (
