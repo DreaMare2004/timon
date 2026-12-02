@@ -35,6 +35,8 @@ In the cockpit, the chat card shows its agents as one row of avatars, the one yo
 
 ## Your conversations and automated missions
 
+The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices.
+
 Many missions are not conversations you started: Kanban tasks, routines and triggers, an agent delegating to another or waking up on a message, Timon's own maintenance. A small icon before each title in the Missions table tells who started it (hover it for the label), and the **Origin** filter keeps only one kind:
 
 | Origin | Started by |
