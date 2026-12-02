@@ -1616,7 +1616,13 @@
       "pendingPermission": "Attend une permission ({tool}) depuis {age}",
       "pendingQuestion": "Attend une réponse depuis {age}",
       "pendingDeadline": "refus auto dans {left}",
-      "pendingOthers": "{count, plural, one {# autre carte en attente} other {# autres cartes en attente}}"
+      "pendingOthers": "{count, plural, one {# autre carte en attente} other {# autres cartes en attente}}",
+      "holdLoad": "En attente de départ : charge machine {load} > {threshold}",
+      "holdGlobalCap": "En attente de départ : {current}/{max} missions en cours",
+      "holdMaxParallel": "En attente de départ : {current}/{max} tâches en cours",
+      "holdDisk": "En attente de départ : disque presque plein",
+      "holdOther": "En attente de départ",
+      "holdSince": "depuis {age}"
     }
   },
   "agentsPage": {

@@ -2199,6 +2199,16 @@ async function cmdTaskGet(argv) {
   const j = await http('GET', `/api/tasks/${id}`);
   process.stdout.write(JSON.stringify(j.task, null, 2) + '\n');
   notePendingPermission(j.task?.pending_permission);
+  noteDispatchWait(j.task?.dispatch_wait);
+}
+
+/**
+ * One line on stderr when the dispatcher holds a ready task (machine load, a
+ * cap, the disk): otherwise a held queue reads as a stalled one.
+ */
+function noteDispatchWait(w) {
+  if (!w || typeof w.since !== 'number' || typeof w.reason !== 'string') return;
+  process.stderr.write(`waiting to start for ${shortDuration(Date.now() - w.since)}: ${w.reason}\n`);
 }
 
 async function cmdTaskCreate(argv) {
@@ -3967,7 +3977,11 @@ async function cmdHealth(argv) {
   out.push(`profile      : ${h.profile}${h.appliedProfile && h.appliedProfile !== h.profile ? ` (applied: ${h.appliedProfile} ⚠)` : ''}`);
   out.push(`guard        : ${h.guardEnabled ? 'active' : 'DISABLED'}${h.systemd ? '' : ' (systemd absent)'}`);
   out.push(`missions     : ${h.liveMissions} live / ${l.maxLive} max — ${h.scopes.length} systemd scope(s)`);
-  out.push(`load         : load1 ${h.loadavg[0].toFixed(2)} on ${h.cpuCount} cores`);
+  const threshold = typeof h.loadThreshold === 'number' ? `, dispatch threshold ${h.loadThreshold.toFixed(2)}` : '';
+  out.push(`load         : load1 ${h.loadavg[0].toFixed(2)} on ${h.cpuCount} cores${threshold}`);
+  if (h.dispatchHold && typeof h.dispatchHold.since === 'number') {
+    out.push(`dispatch     : held for ${shortDuration(Date.now() - h.dispatchHold.since)}: ${h.dispatchHold.reason}`);
+  }
   if (h.daemon) {
     out.push(`heap         : ${h.daemon.heapUsedMb} MB used / ${h.daemon.heapLimitMb} MB limit — rss ${h.daemon.rssMb} MB`);
     out.push(`sse          : ${h.daemon.sse.clients} stream(s), ${h.daemon.sse.busEventListeners} bus listener(s)`);
