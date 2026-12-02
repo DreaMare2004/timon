@@ -11,8 +11,7 @@
  *   folding and its fit).
  * - In the middle, whatever the view on screen puts there: the canvas places
  *   its workspace chip, which takes the room left and opens its workspaces in
- *   a drawer of three steps (`workspace-sheet.tsx`), the Workspaces view
- *   included.
+ *   a drawer of three steps (`workspace-sheet.tsx`).
  * - On the right, the page's "+" menu, and the agent search floating above
  *   it, on the same vertical axis.
  *
@@ -44,13 +43,6 @@ export type AgentsMobileBar = {
   center: HTMLElement | null;
   /** A group of the bar's menu, under the views and the help: items are `MenuActionItem`s. */
   menu: HTMLElement | null;
-  /**
-   * The Workspaces view is chosen: on a phone it is the canvas's workspace
-   * drawer, open to the whole page, over the canvas.
-   */
-  workspaces: boolean;
-  /** The drawer came down from the whole page: the address goes back to the canvas. */
-  leaveWorkspaces: () => void;
 };
 
 export const AgentsMobileBarContext = createContext<AgentsMobileBar | null>(null);

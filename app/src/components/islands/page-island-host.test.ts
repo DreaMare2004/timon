@@ -24,7 +24,6 @@ const BODIES: readonly string[] = [
   join('app', 'agents', 'agents-client.tsx'),
   join('app', 'agents-grid', 'agents-grid-client.tsx'),
   join('app', 'agents', 'agents-view-selector.tsx'),
-  join('app', 'agents', 'workspaces-view.tsx'),
 ];
 
 test('each page outside AppFrame wraps its body in the workspace, its TopBar outside', () => {

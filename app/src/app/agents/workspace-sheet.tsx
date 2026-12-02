@@ -7,9 +7,8 @@
  * - Closed, a chip in the bar names the workspace in force, in its colour.
  * - Half open, the drawer holds the occupant of `agents.workspace.selector`
  *   (the product's wheel of cards), as tall as it is.
- * - Fully open, it fills the page under its top bar with the Workspaces view
- *   as a carousel (`workspaces-carousel.tsx`). Choosing the Workspaces view
- *   on a phone opens it there, over the canvas (`AgentsMobileBar.workspaces`).
+ * - Fully open, it fills the page under its top bar with the workspaces'
+ *   cards as a carousel (`workspaces-carousel.tsx`).
  *
  * A tap on the chip or a swipe up from it opens the drawer half way; from
  * there a drag moves it to the step its speed points to, its handle goes to
@@ -27,7 +26,6 @@ import { ChevronUp } from 'lucide-react';
 import { AGENTS_WORKSPACE_SELECTOR_SLOT, AgentsWorkspaceSelectorContext, type AgentsWorkspaceSelector } from '@/lib/agents-workspace-selector';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { t } from '@/lib/i18n';
-import { useAgentsMobileBar } from './agents-mobile-bar';
 import { SHEET_LOWER_LAYER, SHEET_UPPER_LAYER, SteppedSheet, type SheetStep } from './bottom-sheet';
 import { PageFrameProbe } from './page-frame';
 import { WorkspacesCarousel } from './workspaces-carousel';
@@ -47,26 +45,13 @@ export function WorkspaceSheetChip({ selector }: { selector: AgentsWorkspaceSele
   const id = useId();
   const chip = useRef<HTMLButtonElement>(null);
   const frame = useRef<HTMLSpanElement>(null);
-  const bar = useAgentsMobileBar();
   const [step, setStep] = useState<SheetStep>(0);
   const current = selector.workspaces.find((choice) => choice.key === selector.active) ?? null;
   const name = current?.name ?? '';
   // "All workspaces" does not fit beside the bar's buttons on a phone: the chip says "All", its label the whole name.
   const shown = current?.kind === 'all' ? t('agentsMobile.all') : name;
 
-  const page = bar?.workspaces ?? false;
-  const pageRef = useRef(page);
-  pageRef.current = page;
-  const leaveRef = useRef(bar?.leaveWorkspaces);
-  leaveRef.current = bar?.leaveWorkspaces;
-  // The Workspaces view chosen opens the drawer to the whole page; left by the address (back, a search), it closes.
-  useEffect(() => {
-    setStep((at) => (page ? 2 : at === 2 ? 0 : at));
-  }, [page]);
-
   const move = useCallback((next: SheetStep, restore = true) => {
-    // The address says the Workspaces view only while the drawer fills the page.
-    if (next !== 2 && pageRef.current) leaveRef.current?.();
     setStep(next);
     if (next === 0 && restore) chip.current?.focus({ preventScroll: true });
   }, []);

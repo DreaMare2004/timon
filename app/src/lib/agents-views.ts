@@ -49,10 +49,10 @@ export type AgentsViewPage = {
 };
 
 /**
- * `grid` was the first name of the Projects view: links and bookmarks written
- * then must still open it.
+ * `grid` was the first name of the Projects view, and the Workspaces view
+ * became its sections: links and bookmarks written then must still open it.
  */
-const FORMER_KEYS: Readonly<Record<string, string>> = { grid: 'projects' };
+const FORMER_KEYS: Readonly<Record<string, string>> = { grid: 'projects', workspaces: 'projects' };
 
 /** The key a `?view=` value names today, or `null` when it names nothing usable. */
 export function canonicalAgentsViewKey(value: string | null | undefined): string | null {

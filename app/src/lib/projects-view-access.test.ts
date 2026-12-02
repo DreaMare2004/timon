@@ -39,7 +39,7 @@ test('a role granted the former /projects page opens /agents on the Projects vie
   assert.equal(isPageRouteAllowed(caps, '/agents'), true, 'the route opens for the view it holds');
 
   const { dispose, views, nav } = mount(caps);
-  assert.deepEqual(views.map((view) => view.key), ['projects'], 'no canvas, no Workspaces');
+  assert.deepEqual(views.map((view) => view.key), ['projects'], 'no canvas');
   // The bare address is that view: nothing else to open on.
   assert.equal(resolveAgentsView(views, null)?.key, 'projects');
   assert.equal(agentsViewHref(views, 'projects'), '/agents');
@@ -74,7 +74,7 @@ test('a role without any of the three grants is refused the route and sees no vi
 test('a role granted /agents keeps the whole page and one Agents entry, never a second Projects one', () => {
   const caps = restricted(['/', '/agents', '/projects'], ['@timon/agents']);
   const { dispose, views, nav } = mount(caps);
-  assert.deepEqual(views.map((view) => view.key), ['canvas', 'projects', 'workspaces']);
+  assert.deepEqual(views.map((view) => view.key), ['canvas', 'projects']);
   assert.ok(nav.some(([key]) => key === '/agents'));
   assert.ok(!nav.some(([key]) => key === '/projects'));
   assert.equal(slotEntries(AGENTS_ACTION_MENU_SLOT).length, 1);
@@ -84,7 +84,7 @@ test('a role granted /agents keeps the whole page and one Agents entry, never a 
 test('an unrestricted account is unchanged: every view, the Agents entry alone', () => {
   assert.equal(isPageRouteAllowed(null, '/agents'), true);
   const { dispose, views, nav } = mount(null);
-  assert.deepEqual(views.map((view) => view.key), ['canvas', 'projects', 'workspaces']);
+  assert.deepEqual(views.map((view) => view.key), ['canvas', 'projects']);
   assert.ok(!nav.some(([key]) => key === '/projects'));
   dispose();
 });

@@ -14,13 +14,15 @@ import type { Capabilities } from './capabilities';
 
 const views = () => agentsViews(slotEntries(AGENTS_VIEW_SLOT));
 
-test('an address names a view by its key, and the first name of Projects still opens it', () => {
+test('an address names a view by its key; the former names of Projects still open it', () => {
   assert.equal(canonicalAgentsViewKey('grid'), 'projects');
-  for (const view of ['canvas', 'projects', 'workspaces', 'company', 'acme-3d']) assert.equal(canonicalAgentsViewKey(view), view);
+  // The Workspaces view became the sections of Projects.
+  assert.equal(canonicalAgentsViewKey('workspaces'), 'projects');
+  for (const view of ['canvas', 'projects', 'company', 'acme-3d']) assert.equal(canonicalAgentsViewKey(view), view);
   for (const value of [null, undefined, '', 'Canvas', '../x', 'a b', 'x'.repeat(65)]) assert.equal(canonicalAgentsViewKey(value), null, String(value));
 });
 
-test('the product lists Canvas, Projects and Workspaces, in that order, and opens on the canvas', () => {
+test('the product lists Canvas then Projects, and opens on the canvas', () => {
   resetSlotsForTests();
   declareLayoutSlots();
   setLocale('en');
@@ -29,13 +31,11 @@ test('the product lists Canvas, Projects and Workspaces, in that order, and open
   assert.deepEqual(list.map((view) => [view.key, view.label, view.pluginId, view.isDefault]), [
     ['canvas', 'Canvas', '@timon/agents', true],
     ['projects', 'Projects', '@timon/agents-projects', false],
-    ['workspaces', 'Workspaces', '@timon/agents', false],
   ]);
   for (const view of list) assert.ok(view.Icon, `${view.key} has a picto`);
   // The bare route is the default view's address; the others carry their key.
   assert.equal(agentsViewHref(list, 'canvas'), '/agents');
   assert.equal(agentsViewHref(list, 'projects'), '/agents?view=projects');
-  assert.equal(agentsViewHref(list, 'workspaces'), '/agents?view=workspaces');
   assert.equal(agentsViewHref(list, 'gone'), '/agents');
   assert.equal(resolveAgentsView(list, null)?.key, 'canvas');
   assert.equal(resolveAgentsView(list, 'projects')?.key, 'projects');
@@ -57,7 +57,7 @@ test('a plugin view joins the selector with what it says about itself', () => {
   ctx.slots.register({ slot: AGENTS_VIEW_SLOT, key: 'Not A Key', view: { label: 'Unreachable' } }, () => null);
   ctx.slots.register({ slot: AGENTS_VIEW_SLOT, key: 'long', view: { label: 'x'.repeat(60), order: Number.NaN } }, () => null);
   const list = views();
-  assert.deepEqual(list.map((view) => view.key), ['canvas', 'space', 'projects', 'workspaces', 'bare', 'long'],
+  assert.deepEqual(list.map((view) => view.key), ['canvas', 'space', 'projects', 'bare', 'long'],
     'ranked views first, then the others in registration order; a key that cannot be addressed is left out');
   const space = list.find((view) => view.key === 'space');
   assert.deepEqual([space?.label, space?.icon, space?.Icon, space?.pluginId, space?.isDefault], ['3D space', '<svg/>', null, 'acme-3d', false]);
@@ -67,7 +67,7 @@ test('a plugin view joins the selector with what it says about itself', () => {
   assert.equal(list.filter((view) => view.isDefault).length, 1);
   assert.equal(agentsViewHref(list, 'space'), '/agents?view=space');
   ctx.dispose();
-  assert.deepEqual(views().map((view) => view.key), ['canvas', 'projects', 'workspaces']);
+  assert.deepEqual(views().map((view) => view.key), ['canvas', 'projects']);
   off();
 });
 
@@ -102,7 +102,7 @@ test('the examples/plugin-agents-view template adds its view with the SDK alone'
   const ctx = clientContext(pkg.timon.id, pkg.timon.client.slots);
   mod.apply(ctx);
   const list = views();
-  assert.deepEqual(list.map((view) => view.key), ['canvas', 'projects', 'workspaces', 'orbit']);
+  assert.deepEqual(list.map((view) => view.key), ['canvas', 'projects', 'orbit']);
   const orbit = list.find((view) => view.key === 'orbit')!;
   assert.deepEqual([orbit.label, orbit.pluginId, orbit.isDefault], ['Orbit', 'example-agents-view', false]);
   assert.ok(orbit.icon?.startsWith('<svg'));
@@ -111,7 +111,7 @@ test('the examples/plugin-agents-view template adds its view with the SDK alone'
   const page = { active: 'orbit', views: list.map(({ key, label, icon }) => ({ key, label, icon })), select: () => {} };
   const html = renderToStaticMarkup(React.createElement(AgentsViewContext.Provider, { value: page }, React.createElement(orbit.Component)));
   assert.match(html, /data-example-agents-view="orbit"/);
-  for (const key of ['canvas', 'projects', 'workspaces']) assert.match(html, new RegExp(`data-example-open-view="${key}"`));
+  for (const key of ['canvas', 'projects']) assert.match(html, new RegExp(`data-example-open-view="${key}"`));
   assert.doesNotMatch(html, /data-example-open-view="orbit"/);
   // Its entry of a workspace's menu reads the workspace, and stays away from an empty one.
   const { AgentsWorkspaceMenuContext } = await import('./agents-workspace-menu');
@@ -123,7 +123,7 @@ test('the examples/plugin-agents-view template adds its view with the SDK alone'
   assert.match(paint(['shop']), /data-example-workspace-entry="ops"[^>]*>.*Open in Orbit/);
   assert.equal(paint([]), '');
   ctx.dispose();
-  assert.deepEqual(views().map((view) => view.key), ['canvas', 'projects', 'workspaces']);
+  assert.deepEqual(views().map((view) => view.key), ['canvas', 'projects']);
   assert.equal(slotEntries('agents.workspace.menu').length, 0);
   off();
 });
