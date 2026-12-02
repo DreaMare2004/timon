@@ -173,6 +173,16 @@ const MUTATIONS: Array<{ name: string; edit: () => Overrides; expect: string }> 
     expect: '_HostOnlyWidgetKeysUnpublished',
   },
   {
+    name: 'the SDK documents a view option of the Agents page the host does not read',
+    edit: () => withEdit(SDK_ENTRY, 'export type AgentsViewOptions = {\n', 'export type AgentsViewOptions = {\n  badge?: string;\n'),
+    expect: '_AgentsViewOptions',
+  },
+  {
+    name: 'the SDK publishes the host-only picto component of a view',
+    edit: () => withEdit(SDK_ENTRY, 'export type AgentsViewOptions = {\n', 'export type AgentsViewOptions = {\n  Icon?: unknown;\n'),
+    expect: '_HostOnlyAgentsViewKeysUnpublished',
+  },
+  {
     name: 'the host drops a dictation event the SDK lets an engine send',
     edit: () => withEdit(DICTATION, "\n  | { type: 'stopped' };", ';'),
     expect: '_DictationEvent',

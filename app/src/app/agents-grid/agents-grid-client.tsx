@@ -13,30 +13,27 @@
  * on the right, bottom action bar) is the one of /agents: only the central area
  * changes, not the cockpit.
  *
- * This view is mounted by the /agents switcher (Canvas | Grid toggle); the
- * /agents-grid URL is now only a redirect to /agents?view=grid.
+ * This is the Projects view of /agents (`?view=projects`), an occupant of the
+ * `agents.view` slot picked in the page's view selector; /projects and
+ * /agents-grid are only redirects to it.
  */
 
-import Link from 'next/link';
-import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { EyeOff, FolderPlus, ListTodo, MessageSquare, RefreshCw, Search, UserPlus } from 'lucide-react';
+import { EyeOff, RefreshCw, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAgentsContentClass } from '@/app/agents/agents-widget-rails';
+import { AGENTS_CHANGED_EVENT } from '@/lib/agents-changed';
 import { t } from '@/lib/i18n';
 import { compareText } from '@/lib/intl';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { MobileAgentList } from '@/components/mobile-agent-list';
-import { TaskFormModal } from '@/components/task-form-modal';
-import { ProjectEditDialog } from '@/components/project-edit-dialog';
 import { useActiveAgents } from '@/lib/active-agents';
 import { type ActiveState } from '@/lib/agent-state';
 import { ProjectCard } from './project-card';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import type { Agent, Docker, Project, Watcher } from './types';
-import { mainAgentOf } from '@/lib/main-agent';
+import { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 
 const CORE_POLL_MS = 15_000;
@@ -116,8 +113,6 @@ export function AgentsGridClient() {
   const [query, setQuery] = useState('');
   const [workspace, setWorkspace] = useState('all');
   const [loading, setLoading] = useState(true);
-  const [showNewTask, setShowNewTask] = useState(false);
-  const [showNewProject, setShowNewProject] = useState(false);
   // Empty set on first render: localStorage does not exist on the server and
   // reading it in the initialiser would break hydration.
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -178,9 +173,16 @@ export function AgentsGridClient() {
   }, []);
 
   useEffect(() => {
-    void loadCore();
-    const t = setInterval(() => void loadCore(), CORE_POLL_MS);
-    return () => clearInterval(t);
+    const reload = () => { void loadCore(); };
+    reload();
+    const timer = setInterval(reload, CORE_POLL_MS);
+    window.addEventListener(AGENTS_CHANGED_EVENT, reload);
+    window.addEventListener(AGENTS_STRUCTURE_CHANGED_EVENT, reload);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(AGENTS_CHANGED_EVENT, reload);
+      window.removeEventListener(AGENTS_STRUCTURE_CHANGED_EVENT, reload);
+    };
   }, [loadCore]);
 
   /* ── grepai watchers (a single call for all projects) ─────────────────── */
@@ -316,7 +318,6 @@ export function AgentsGridClient() {
     setDockers((prev) => ({ ...prev, [d.slug]: d }));
   }, []);
 
-  const agentNames = useMemo(() => agents.map((a) => ({ name: a.name })), [agents]);
 
   return (
     // `h-full`: the route's height, the viewport's alone, an island's in the workspace (§1).
@@ -432,67 +433,6 @@ export function AgentsGridClient() {
           )}
         </div>
       </div>
-
-      {/* Bottom action bar, identical to /agents. */}
-      <div className="fixed bottom-4 left-1/2 z-[5] flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-xl border border-border bg-card/80 px-2 py-1.5 shadow-lg backdrop-blur scrollbar-none">
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 shrink-0 gap-1.5 px-2.5 text-[11.5px] font-medium"
-          onClick={() => setShowNewTask(true)}
-        >
-          <ListTodo className="size-3.5" />
-          {t('agentsGrid.newTask')}
-        </Button>
-        <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 px-2.5 text-[11.5px] font-medium" asChild>
-          <Link
-            href="/edit?new=1"
-            onClick={(e) => {
-              e.preventDefault();
-              openAgentEditor({ isNew: true });
-            }}
-          >
-            <UserPlus className="size-3.5" />
-            {t('agentsGrid.newAgent')}
-          </Link>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 shrink-0 gap-1.5 px-2.5 text-[11.5px] font-medium"
-          onClick={() => setShowNewProject(true)}
-        >
-          <FolderPlus className="size-3.5" />
-          {t('agentsGrid.newProject')}
-        </Button>
-        <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 px-2.5 text-[11.5px] font-medium" asChild>
-          <Link href="/chat">
-            <MessageSquare className="size-3.5" />
-            {t('agentsGrid.askAgent', { name: mainAgentOf(agents) ?? t('agentsGrid.mainAgentFallback') })}
-          </Link>
-        </Button>
-
-      </div>
-
-
-      <MobileAgentList />
-
-
-      {showNewTask && (
-        <TaskFormModal
-          agents={agentNames}
-          onClose={() => setShowNewTask(false)}
-          onSaved={() => setShowNewTask(false)}
-        />
-      )}
-
-      {showNewProject && (
-        <ProjectEditDialog
-          slug={null}
-          onSaved={() => void loadCore()}
-          onClose={() => setShowNewProject(false)}
-        />
-      )}
 
     </div>
   );

@@ -184,7 +184,7 @@
     },
     "search": {
       "placeholder": "Agents zoeken…",
-      "label": "Agents zoeken op naam, project, pool of team",
+      "label": "Agents zoeken op naam, project, werkruimte of team",
       "clear": "Zoekopdracht wissen",
       "ratio": "{count}/{total}",
       "count": "{count, plural, one {# gevonden agent} other {# gevonden agents}}",

@@ -1183,6 +1183,7 @@ import React3 from "react";
 import * as ui3 from "@timon/ui";
 var t3 = ui3.createTranslator(messages_default);
 var Button4 = ui3.Button;
+var MenuActionItem2 = ui3.MenuActionItem;
 var Switch2 = ui3.Switch;
 var Label4 = ui3.Label;
 var Input4 = ui3.Input;
@@ -1390,11 +1391,15 @@ function ExportDialog({ api, open, onOpenChange }) {
     t3(`export.kind.${option}`)
   ))), open && /* @__PURE__ */ React3.createElement(ExportBody, { api, kind })));
 }
-function ExportEntry({ api }) {
+function ExportEntry({ api, menuItem = false }) {
   const [open, setOpen] = React3.useState(false);
-  return /* @__PURE__ */ React3.createElement(React3.Fragment, null, /* @__PURE__ */ React3.createElement(Button4, { size: "sm", variant: "outline", className: "h-7 shrink-0 gap-1.5 px-2.5 text-[11.5px] font-medium", onClick: () => setOpen(true) }, /* @__PURE__ */ React3.createElement("svg", { viewBox: "0 0 24 24", className: "size-3.5", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, /* @__PURE__ */ React3.createElement("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }), /* @__PURE__ */ React3.createElement("path", { d: "m17 8-5-5-5 5" }), /* @__PURE__ */ React3.createElement("path", { d: "M12 3v12" })), t3("export.open")), /* @__PURE__ */ React3.createElement(ExportDialog, { api, open, onOpenChange: setOpen }));
+  const glyph = /* @__PURE__ */ React3.createElement("svg", { viewBox: "0 0 24 24", className: "size-3.5", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, /* @__PURE__ */ React3.createElement("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }), /* @__PURE__ */ React3.createElement("path", { d: "m17 8-5-5-5 5" }), /* @__PURE__ */ React3.createElement("path", { d: "M12 3v12" }));
+  return /* @__PURE__ */ React3.createElement(React3.Fragment, null, menuItem ? /* @__PURE__ */ React3.createElement(MenuActionItem2, { icon: glyph, onClick: () => setOpen(true) }, t3("export.open")) : /* @__PURE__ */ React3.createElement(Button4, { size: "sm", variant: "outline", className: "h-7 shrink-0 gap-1.5 px-2.5 text-[11.5px] font-medium", onClick: () => setOpen(true) }, glyph, t3("export.open")), /* @__PURE__ */ React3.createElement(ExportDialog, { api, open, onOpenChange: setOpen }));
 }
 var MenuItem = ui3.DropdownMenuItem;
+function DownloadGlyph() {
+  return /* @__PURE__ */ React3.createElement("svg", { "aria-hidden": "true", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React3.createElement("path", { d: "M12 15V3" }), /* @__PURE__ */ React3.createElement("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }), /* @__PURE__ */ React3.createElement("path", { d: "m7 10 5 5 5-5" }));
+}
 async function exportOne(api, name) {
   const body = exportBody([name]);
   if (!body) return "export.errors.invalid";
@@ -1419,6 +1424,7 @@ function ExportAgentMenuItem({ api }) {
         });
       }
     },
+    /* @__PURE__ */ React3.createElement(DownloadGlyph, null),
     t3("export.one")
   );
 }
@@ -1538,6 +1544,7 @@ function HermesSource({ detect, stage }) {
 var t5 = ui5.createTranslator(messages_default);
 var Slot2 = ui5.Slot;
 var Button8 = ui5.Button;
+var MenuActionItem4 = ui5.MenuActionItem;
 var TooltipProvider2 = ui5.TooltipProvider;
 var Tooltip2 = ui5.Tooltip;
 var TooltipTrigger2 = ui5.TooltipTrigger;
@@ -2018,9 +2025,10 @@ function ImportDialog({ api, open, onOpenChange }) {
     if (!next) void close(true);
   } }, /* @__PURE__ */ React6.createElement(DialogContent6, { style: { maxWidth: 720, maxHeight: "85vh", overflowY: "auto" } }, /* @__PURE__ */ React6.createElement(DialogHeader6, null, /* @__PURE__ */ React6.createElement(DialogTitle6, null, t5("title")), /* @__PURE__ */ React6.createElement(DialogDescription6, null, t5("dialogDescription"))), open && /* @__PURE__ */ React6.createElement(AgentImportProvider, { api }, /* @__PURE__ */ React6.createElement(DialogBody, { onPending: setPending2, onDone: () => void close(false) }))));
 }
-function ToolbarEntry({ api }) {
+function ToolbarEntry({ api, menuItem = false }) {
   const [open, setOpen] = React6.useState(false);
-  return /* @__PURE__ */ React6.createElement(React6.Fragment, null, /* @__PURE__ */ React6.createElement(Button8, { size: "sm", variant: "outline", className: "h-7 shrink-0 gap-1.5 px-2.5 text-[11.5px] font-medium", onClick: () => setOpen(true) }, /* @__PURE__ */ React6.createElement("svg", { viewBox: "0 0 24 24", className: "size-3.5", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, /* @__PURE__ */ React6.createElement("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }), /* @__PURE__ */ React6.createElement("path", { d: "m7 10 5 5 5-5" }), /* @__PURE__ */ React6.createElement("path", { d: "M12 15V3" })), t5("open")), /* @__PURE__ */ React6.createElement(ImportDialog, { api, open, onOpenChange: setOpen }));
+  const glyph = /* @__PURE__ */ React6.createElement("svg", { viewBox: "0 0 24 24", className: "size-3.5", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, /* @__PURE__ */ React6.createElement("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }), /* @__PURE__ */ React6.createElement("path", { d: "m7 10 5 5 5-5" }), /* @__PURE__ */ React6.createElement("path", { d: "M12 15V3" }));
+  return /* @__PURE__ */ React6.createElement(React6.Fragment, null, menuItem ? /* @__PURE__ */ React6.createElement(MenuActionItem4, { icon: glyph, onClick: () => setOpen(true) }, t5("open")) : /* @__PURE__ */ React6.createElement(Button8, { size: "sm", variant: "outline", className: "h-7 shrink-0 gap-1.5 px-2.5 text-[11.5px] font-medium", onClick: () => setOpen(true) }, glyph, t5("open")), /* @__PURE__ */ React6.createElement(ImportDialog, { api, open, onOpenChange: setOpen }));
 }
 function RailEntry({ api }) {
   const [open, setOpen] = React6.useState(false);
@@ -2071,6 +2079,8 @@ function apply(ctx) {
   const AddTeam = () => /* @__PURE__ */ React6.createElement(AddTeamEntry, { api, navigate });
   const Onboarding = () => /* @__PURE__ */ React6.createElement(OnboardingEntry, { api });
   const Export = () => /* @__PURE__ */ React6.createElement(ExportEntry, { api });
+  const MenuImport = () => /* @__PURE__ */ React6.createElement(ToolbarEntry, { api, menuItem: true });
+  const MenuExport = () => /* @__PURE__ */ React6.createElement(ExportEntry, { api, menuItem: true });
   const Rail = () => /* @__PURE__ */ React6.createElement(RailEntry, { api });
   const ExportAgent = () => /* @__PURE__ */ React6.createElement(ExportAgentMenuItem, { api });
   const detect = () => detectHermes(api);
@@ -2086,6 +2096,8 @@ function apply(ctx) {
     ctx.slots.register({ slot: ENTRY_SLOTS[0] }, Toolbar),
     ctx.slots.register({ slot: ENTRY_SLOTS[0] }, AddTeam),
     ctx.slots.register({ slot: ENTRY_SLOTS[0] }, Export),
+    ctx.slots.register({ slot: "agents.action" }, MenuImport),
+    ctx.slots.register({ slot: "agents.action" }, MenuExport),
     ctx.slots.register({ slot: ENTRY_SLOTS[1] }, Onboarding),
     ctx.slots.register({ slot: RAIL_SLOT }, Rail),
     ctx.slots.register({ slot: AGENT_MENU_SLOT }, ExportAgent)

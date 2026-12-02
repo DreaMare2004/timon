@@ -11,6 +11,8 @@ import type { AccountUsageView } from '@/lib/account-usage';
 
 export type Agent = {
   name: string;
+  /** The name people read (`config.display_name`); null or absent: the identifier is shown. */
+  display_name?: string | null;
   backend?: string;
   model?: string;
   /** Explicit role from the agent config (coder/reviewer/…). */

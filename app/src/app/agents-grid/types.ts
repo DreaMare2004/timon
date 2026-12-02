@@ -16,6 +16,8 @@ export type Project = {
 
 export type Agent = {
   name: string;
+  /** The name people read (`config.display_name`); null or absent: the identifier is shown. */
+  display_name?: string | null;
   main?: boolean;
   project?: string | null;
   role?: string | null;

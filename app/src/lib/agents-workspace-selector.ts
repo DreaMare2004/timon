@@ -1,0 +1,161 @@
+'use client';
+
+/**
+ * The workspace selector of the Agents canvas, as its occupant reads it: the
+ * choices on offer, the one in force, and the way to another. The canvas owns
+ * the filter (its dimming, its camera, the `?workspace=` address); whatever
+ * paints the choices only calls `select`.
+ */
+import { createContext, useContext } from 'react';
+import type { Hierarchy } from '@/lib/hierarchy';
+
+export { AGENTS_WORKSPACE_SELECTOR_SLOT } from '@/lib/plugin-host/slots';
+
+/** Keys no workspace slug can take: every workspace, and what belongs to none. */
+export const ALL_WORKSPACES_KEY = '*';
+export const NO_WORKSPACE_KEY = '-';
+
+/**
+ * Marks the box an occupant's choices actually take, when that is narrower
+ * than the dock it is given (a fan of a few cards): what stands beside the
+ * selector is centred from that box's right edge, not from the dock's.
+ */
+export const WORKSPACE_SELECTOR_EXTENT_ATTR = 'data-workspace-selector-extent';
+
+/**
+ * Marks each box that makes the selector's silhouette (the wheel's cards):
+ * the canvas fades out under them and a little above, as under a drop
+ * shadow, so nothing of the graph reads through or between them. A selector
+ * that marks none leaves the canvas whole.
+ */
+export const WORKSPACE_SELECTOR_SHAPE_ATTR = 'data-workspace-selector-shape';
+
+export type AgentsWorkspaceChoice = {
+  /** The workspace's slug, `*` for all of them, `-` for what belongs to none. */
+  key: string;
+  kind: 'all' | 'workspace' | 'unassigned';
+  /** Shown name; the two special choices are named in the user's language. */
+  name: string;
+  /** `#rrggbb`, or `null`: the theme's accent. */
+  color: string | null;
+  projects: number;
+  agents: number;
+  /** Names of the choice's agents, its lead first. */
+  members: readonly string[];
+};
+
+export type AgentsWorkspaceSelector = {
+  /** Every choice, in order: all workspaces, each workspace, then what belongs to none when there is any. */
+  workspaces: readonly AgentsWorkspaceChoice[];
+  /** Key of the choice in force. */
+  active: string;
+  /** Applies a choice to the canvas. An unknown key does nothing. */
+  select(key: string): void;
+  /** The account may create and edit workspaces. */
+  canManage: boolean;
+  /** Opens the creation of a workspace. Does nothing without `canManage`. */
+  create(): void;
+  /** Opens the edition of a workspace (name, colour, lead, deletion). Does nothing without `canManage` or for a special choice. */
+  edit(key: string): void;
+  /**
+   * Where the selector is painted: `dock`, the box at the bottom of the canvas
+   * (absent means the same); `sheet`, a drawer risen from the bottom of a
+   * phone's screen, which the drawer itself closes on a swipe down.
+   */
+  placement?: 'dock' | 'sheet';
+  /** Closes the drawer holding the selector, once a choice is made. Absent in the dock. */
+  close?(): void;
+};
+
+export const AgentsWorkspaceSelectorContext = createContext<AgentsWorkspaceSelector | null>(null);
+
+/** The selector an `agents.workspace.selector` occupant paints. `null` outside the canvas. */
+export function useAgentsWorkspaceSelector(): AgentsWorkspaceSelector | null {
+  return useContext(AgentsWorkspaceSelectorContext);
+}
+
+type ChoiceAgent = { name: string; project?: string | null };
+type ChoiceWorkspace = { slug: string; name: string; color: string | null };
+
+/**
+ * The choices of the selector, counted the way the canvas dims: a workspace
+ * holds its lead, the agents of its projects, and the agents without a project
+ * that report into it. The main agent belongs to none and is counted in "all"
+ * only, as it stays lit under every focus. "No workspace" is offered only
+ * when a project or an agent is unattached.
+ */
+export function workspaceChoices(input: {
+  agents: readonly ChoiceAgent[];
+  workspaces: readonly ChoiceWorkspace[];
+  /** Lower-cased keys of every project. */
+  projects: readonly string[];
+  hierarchy: Hierarchy;
+  labels: { all: string; unassigned: string };
+}): AgentsWorkspaceChoice[] {
+  const { agents, workspaces, projects, hierarchy, labels } = input;
+  const projectOf = new Map(agents.map((agent) => [agent.name, agent.project?.toLowerCase() ?? null]));
+  const resolved = new Map<string, string | null>();
+  const workspaceOf = (name: string): string | null => {
+    if (resolved.has(name)) return resolved.get(name)!;
+    resolved.set(name, null); // a reporting cycle belongs nowhere
+    let workspace: string | null = null;
+    if (name !== hierarchy.main) {
+      const led = hierarchy.workspaceOfLead.get(name);
+      const project = projectOf.get(name);
+      if (led) workspace = led;
+      else if (project) workspace = hierarchy.workspaceOfProject.get(project) ?? null;
+      else {
+        const parent = hierarchy.parentOf.get(name);
+        workspace = parent?.kind === 'workspace' ? parent.slug : parent ? workspaceOf(parent.id) : null;
+      }
+    }
+    resolved.set(name, workspace);
+    return workspace;
+  };
+
+  const members = new Map<string, string[]>([[NO_WORKSPACE_KEY, []], ...workspaces.map((w): [string, string[]] => [w.slug, []])]);
+  for (const agent of agents) {
+    if (agent.name === hierarchy.main) continue;
+    const list = members.get(workspaceOf(agent.name) ?? NO_WORKSPACE_KEY) ?? members.get(NO_WORKSPACE_KEY)!;
+    if (hierarchy.workspaceOfLead.has(agent.name)) list.unshift(agent.name);
+    else list.push(agent.name);
+  }
+  const projectCount = new Map<string, number>();
+  for (const project of new Set(projects)) {
+    const slug = hierarchy.workspaceOfProject.get(project) ?? NO_WORKSPACE_KEY;
+    const key = members.has(slug) ? slug : NO_WORKSPACE_KEY;
+    projectCount.set(key, (projectCount.get(key) ?? 0) + 1);
+  }
+
+  const choices: AgentsWorkspaceChoice[] = [{
+    key: ALL_WORKSPACES_KEY, kind: 'all', name: labels.all, color: null,
+    projects: new Set(projects).size, agents: agents.length,
+    members: [...(hierarchy.main && projectOf.has(hierarchy.main) ? [hierarchy.main] : []), ...agents.map((a) => a.name).filter((name) => name !== hierarchy.main)],
+  }];
+  for (const workspace of workspaces) {
+    const list = members.get(workspace.slug)!;
+    choices.push({
+      key: workspace.slug, kind: 'workspace', name: workspace.name, color: workspace.color,
+      projects: projectCount.get(workspace.slug) ?? 0, agents: list.length, members: list,
+    });
+  }
+  const loose = members.get(NO_WORKSPACE_KEY)!;
+  const looseProjects = projectCount.get(NO_WORKSPACE_KEY) ?? 0;
+  if (loose.length > 0 || looseProjects > 0) {
+    choices.push({
+      key: NO_WORKSPACE_KEY, kind: 'unassigned', name: labels.unassigned, color: null,
+      projects: looseProjects, agents: loose.length, members: loose,
+    });
+  }
+  return choices;
+}
+
+/**
+ * The workspaces in the order of their cards on the wheel, without the cards
+ * that filter (all workspaces, no workspace) or act (create one): the order
+ * the canvas's arrangements lay the workspaces out in, so the line reads like
+ * the wheel and the ring turns the same way.
+ */
+export function workspaceCardOrder(choices: readonly AgentsWorkspaceChoice[]): string[] {
+  return choices.filter((choice) => choice.kind === 'workspace').map((choice) => choice.key);
+}

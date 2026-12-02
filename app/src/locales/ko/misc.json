@@ -184,7 +184,7 @@
     },
     "search": {
       "placeholder": "에이전트 검색…",
-      "label": "이름, 프로젝트, 폴, 팀으로 에이전트 검색",
+      "label": "이름, 프로젝트, 워크스페이스, 팀으로 에이전트 검색",
       "clear": "검색 지우기",
       "ratio": "{count}/{total}",
       "count": "일치하는 에이전트 {count}개",

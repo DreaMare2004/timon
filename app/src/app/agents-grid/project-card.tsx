@@ -19,7 +19,9 @@
  */
 
 import { ChatLink } from '@/components/chat/chat-link';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
+import { AgentMenuActions, AgentPointerMenu } from '@/components/agent-editor/agent-menu';
+import { RenameAgentDialog } from '@/components/agent-editor/rename-agent-dialog';
 import {
   CloudUpload,
   Eye,
@@ -60,6 +62,7 @@ import { setGitRemote, useGit, type GitRemote } from '@/lib/git-store';
 import { GREPAI_STALE_AFTER_MS, humanAge } from './types';
 import { apiErrorMessage } from '@/lib/api-error';
 import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
+import { agentLabel } from '@/lib/agent-label';
 
 export type ProjectCardProps = {
   project: Project;
@@ -126,7 +129,12 @@ function RoleGlyph({ role, className }: { role: RoleVisual | null; className?: s
  *  An agent that picked its mascot as its head (`avatar: 'mascot'`) shows it
  *  instead, alive; without that pick the role glyph stays, so no existing
  *  agent changes its face here. */
-function SecondaryAgent({ agent, state, origin }: { agent: Agent; state: ActiveState | undefined; origin?: string }) {
+function SecondaryAgent({ agent, state, origin, onMenu }: {
+  agent: Agent;
+  state: ActiveState | undefined;
+  origin?: string;
+  onMenu: (agent: Agent, event: MouseEvent) => void;
+}) {
   const role = resolveRole(agent.role);
   const mascot = avatarModeOf(agent.avatar) === 'mascot' ? lookOfAgent(agent) : null;
   const color = agent.color || role?.color || 'hsl(var(--muted-foreground))';
@@ -134,7 +142,8 @@ function SecondaryAgent({ agent, state, origin }: { agent: Agent; state: ActiveS
   return (
     <ChatLink
       href={chatHref(agent.name)}
-      title={`${agent.name}${role ? ` — ${role.label}` : ''}${state ? ` · ${t(STATE_VISUALS[state].labelKey)}` : ''}${origin ? `
+      onContextMenu={(event) => onMenu(agent, event)}
+      title={`${agentLabel(agent)}${role ? ` — ${role.label}` : ''}${state ? ` · ${t(STATE_VISUALS[state].labelKey)}` : ''}${origin ? `
 ${origin}` : ''}`}
       className={cn(
         'relative grid size-8 shrink-0 place-items-center rounded-full transition-colors',
@@ -294,6 +303,13 @@ export function ProjectCard({
   // The team pack each agent came from, closing its hover title.
   const origins = new Map([...provenanceByAgent(usePackInstallations(secondaries.length > 0) ?? [])]
     .map(([name, from]) => [name, packOrigin(from)] as const));
+  const [agentMenu, setAgentMenu] = useState<{ agent: Agent; x: number; y: number } | null>(null);
+  const [renameOf, setRenameOf] = useState<string | null>(null);
+
+  function openAgentMenu(agent: Agent, event: MouseEvent) {
+    event.preventDefault();
+    setAgentMenu({ agent, x: event.clientX, y: event.clientY });
+  }
 
   const color = project.color || autoColor(project.name || project.slug);
   const mainState = main ? stateByAgent.get(main.name) : undefined;
@@ -369,6 +385,7 @@ export function ProjectCard({
 
   return (
     <article
+      data-agents-context-local
       className={cn(
         'group relative flex flex-col gap-2.5 rounded-xl border border-border/60 bg-card/70 p-3.5 shadow-lg backdrop-blur transition-colors hover:border-primary/40',
         // Dashes alone: a reduced opacity made hidden cards unreadable, while they
@@ -404,6 +421,7 @@ export function ProjectCard({
         {main ? (
           <ChatLink
             href={chatHref(main.name)}
+            onContextMenu={(event) => openAgentMenu(main, event)}
             title={t('agentsGrid.openAgent', { name: main.name })}
             // The ring and the initials follow the theme: a near-black project
             // colour would draw a ring nobody sees on the dark background.
@@ -433,6 +451,7 @@ export function ProjectCard({
             {main ? (
               <ChatLink
                 href={chatHref(main.name)}
+                onContextMenu={(event) => openAgentMenu(main, event)}
                 className="block truncate text-[14.5px] font-semibold leading-tight tracking-tight hover:underline"
               >
                 {project.name || project.slug}
@@ -469,12 +488,23 @@ export function ProjectCard({
                   agent={a}
                   state={stateByAgent.get(a.name)}
                   origin={origins.get(a.name)}
+                  onMenu={openAgentMenu}
                 />
               ))}
             </div>
           )}
         </div>
       </div>
+
+      {agentMenu && (
+        <AgentPointerMenu x={agentMenu.x} y={agentMenu.y} label={agentLabel(agentMenu.agent)} onClose={() => setAgentMenu(null)}>
+          <AgentMenuActions
+            agent={{ name: agentMenu.agent.name, role: agentMenu.agent.role ?? null }}
+            onRename={setRenameOf}
+          />
+        </AgentPointerMenu>
+      )}
+      {renameOf && <RenameAgentDialog agent={renameOf} onClose={() => setRenameOf(null)} />}
 
       <div className="flex flex-col gap-1 pt-2">
         <GrepaiRow watcher={watcher} busy={busy} onAct={grepaiAct} />

@@ -788,6 +788,7 @@
     "remote_requires_https": "A Chrome on another computer can only pair over HTTPS.",
     "remote_origin_required": "A Chrome that pairs through the app's address must say which HTTPS address it uses.",
     "local_only_route": "This route is for the Chrome of the computer Timon runs on.",
-    "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address."
+    "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address.",
+    "agent_display_name_refused": "{reason, select, control {A name must fit on one line, without control characters.} bidi {A name cannot hold characters that change the text direction.} invisible {A name needs at least one visible character.} too_long {This name is too long: 64 characters at most.} other {This name cannot be used.}}"
   }
 }

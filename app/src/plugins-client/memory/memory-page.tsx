@@ -1,5 +1,6 @@
 'use client';
 
+import { useAgentLabels } from '@/lib/agent-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -391,6 +392,7 @@ function ProposalRow({ p, onAccept, onReject }: { p: Proposal; onAccept: () => v
 
 /* ───────── browse ───────── */
 function Browse({ deepAgent, deepProject }: { deepAgent: string | null; deepProject: string | null }) {
+  const labelOf = useAgentLabels();
   const [scope, setScope] = useState<'project' | 'agent'>(deepAgent ? 'agent' : 'project');
   const [projects, setProjects] = useState<Project[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -437,7 +439,7 @@ function Browse({ deepAgent, deepProject }: { deepAgent: string | null; deepProj
             : (agents.length
                 ? agents.map((a) => (
                     <SidebarItem key={a.name} active={a.name === agent} onClick={() => setAgent(a.name)}
-                      label={a.name} sub={a.role || undefined} />
+                      label={labelOf(a.name)} sub={a.role || undefined} />
                   ))
                 : <SidebarEmpty>{t('memoryPage.noAgents')}</SidebarEmpty>)}
         </div>

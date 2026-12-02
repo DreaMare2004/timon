@@ -29,12 +29,19 @@ import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { MenuActionItem } from '@/components/ui/menu-action-item';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useTodoItem } from '@/plugins-client/kanban/todo-badge-slot';
 import { useTodoDetail } from '@/plugins-client/kanban/todo-detail-slot';
 import { useMissionItem } from '@/plugins-client/missions/mission-badge-slot';
 import { useAgentMenuItem } from '@/plugins-client/bots/agent-menu-slot';
+import { useAgentsView } from '@/lib/agents-views';
+import { useAgentsCanvasStyle } from '@/lib/agents-canvas-style';
+import { useAgentsActionMenu } from '@/lib/agents-actions';
+import { useAgentNodeCard } from '@/lib/agents-node-card';
+import { useAgentsWorkspaceSelector } from '@/lib/agents-workspace-selector';
+import { useAgentsWorkspaceMenu } from '@/lib/agents-workspace-menu';
 import { useConnectionForm } from '@/components/settings/connection-form-slot';
 import { useBrowserChrome, useBrowserSurface } from '@/components/browser-chrome';
 import { useBrowserRecording } from '@/hooks/use-browser-recording';
@@ -119,6 +126,21 @@ export const UI_KIT = {
   useMissionItem,
   // The agent an `agent.menu.item` occupant is rendered for (client API 15).
   useAgentMenuItem,
+  // The Agents page an `agents.view` occupant is painted in (client API 22):
+  // the view on screen, the list of views, and the way to another one.
+  useAgentsView,
+  useAgentsCanvasStyle,
+  useAgentsActionMenu,
+  // The card of an Agents canvas node (`agents.node.card`, client API 22).
+  useAgentNodeCard,
+  // The workspace choices an `agents.workspace.selector` occupant paints, the
+  // one in force and the way to another (client API 22).
+  useAgentsWorkspaceSelector,
+  // The workspace an `agents.workspace.menu` entry is painted for (client API 22).
+  useAgentsWorkspaceMenu,
+  // One entry of that menu (`agents.action`), drawn like the product's own:
+  // its picto follows the hovered or focused item.
+  MenuActionItem,
   // The connection type a `settings.connection.form` occupant is a form for,
   // and in `edit` mode the connection it opens on.
   useConnectionForm,

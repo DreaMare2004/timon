@@ -22,6 +22,7 @@ import { NativeViewCover } from './native-view-cover';
 import { useOpenInNewWindow } from './open-window';
 import { useGlassScope } from '../components/glass-scope';
 import { useAgentMenuItem } from '../plugins-client/bots/agent-menu-slot';
+import { useAgentsView } from './agents-views';
 import { useProviderPage } from '../components/provider-page/provider-page-context';
 import { ProviderSection, ProviderSettingRow } from '../components/provider-page/provider-section';
 import { useProviderRow } from '../components/provider-list/provider-row-context';
@@ -317,6 +318,20 @@ test('the platform `react` module hands out the app\'s own React, and its React 
   // widen it for good, and nobody decided that.
   assert.equal(PLATFORM_MODULE_SOURCES['jsx-runtime.js'], undefined);
   assert.equal((PLATFORM_MODULES as Record<string, string>)['react/jsx-runtime'], undefined);
+});
+
+test('the views of the Agents page open wave 22 in the browser, after 0.1.13 shipped API 21', () => {
+  // A view that reads the page (`useAgentsView`) must declare 22, or a 0.1.13
+  // host would load it and its browser half would die on the missing export.
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  assert.ok(snapshot.apiVersion >= 22);
+  assert.equal(UI_KIT.useAgentsView, useAgentsView);
+  for (const name of ['useAgentsView', 'useAgentsActionMenu', 'useAgentNodeCard', 'useAgentsWorkspaceSelector', 'useAgentsWorkspaceMenu', 'MenuActionItem']) {
+    assert.ok(platformModuleExports('ui.js').includes(name), name);
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 22, name);
+  }
+  assert.ok(declarations.includes('export function useAgentsView(): {'));
+  assert.ok(declarations.includes('export type AgentsViewInfo = {'));
 });
 
 /** Platform names a client bundle imports, per module file (`ui.js`, …). */

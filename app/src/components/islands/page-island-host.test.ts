@@ -16,7 +16,6 @@ const HOSTS: readonly string[] = [
   join('app', 'events', 'page.tsx'),
   join('app', 'notifications', 'page.tsx'),
   join('app', 'agents', 'agents-route.tsx'),
-  join('app', 'projects', 'projects-route.tsx'),
   join('app', 'multichat', 'multichat-client.tsx'),
 ];
 
@@ -24,6 +23,8 @@ const HOSTS: readonly string[] = [
 const BODIES: readonly string[] = [
   join('app', 'agents', 'agents-client.tsx'),
   join('app', 'agents-grid', 'agents-grid-client.tsx'),
+  join('app', 'agents', 'agents-view-selector.tsx'),
+  join('app', 'agents', 'workspaces-view.tsx'),
 ];
 
 test('each page outside AppFrame wraps its body in the workspace, its TopBar outside', () => {

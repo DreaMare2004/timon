@@ -227,7 +227,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "Tus TIMs sin proyecto, agrupados por equipo, con el chat del que elijas."
+        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
       },
       "@timon/files-widget": {
         "label": "Archivos",

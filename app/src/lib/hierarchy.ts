@@ -35,6 +35,8 @@ export type Parent = { kind: 'agent'; id: string } | { kind: 'workspace'; slug: 
 export const workspaceNodeId = (slug: string) => `workspace:${slug}`;
 
 export type Hierarchy = {
+  /** The main agent the hierarchy was resolved around (`mainAgentOf`), if any. */
+  main: string | null;
   parentOf: Map<string, Parent>;
   /** Agent leading each pole, keyed by pole slug (only existing agents). */
   leadOfWorkspace: Map<string, string>;
@@ -135,5 +137,5 @@ export function resolveHierarchy(
     for (const n of path) done.add(n);
   }
 
-  return { parentOf, leadOfWorkspace, workspaceOfLead, workspaceOfProject, leadOfProject };
+  return { main, parentOf, leadOfWorkspace, workspaceOfLead, workspaceOfProject, leadOfProject };
 }
