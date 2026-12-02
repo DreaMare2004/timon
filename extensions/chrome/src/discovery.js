@@ -1,7 +1,8 @@
 // Finding Timon on this computer, for the welcome screen of an extension installed on its own. No chrome.* here, so node --test
-// can run it. The daemon answers `GET /api/chrome-extension/hello` with `{ product: 'timon' }` to anyone on the loopback; nothing
-// secret is read or sent. The ports are the defaults of a normal install (daemon 3000; 3100 is the web app, which does not answer
-// this route, but a setup that put the daemon there does) and the address the person may have configured.
+// can run it. The daemon answers `GET /api/chrome-extension/hello` with `{ product: 'timon', pairing: true }` to anyone on the
+// loopback; nothing secret is read or sent. The ports are the defaults of a normal install (daemon 3000; 3100 is the web app) and
+// the address the person may have configured. The web app relays this route to its daemon, which then answers `pairing: false`:
+// a local pairing cannot go through the relay, so that answer is not taken for Timon and the daemon's own port must be found.
 
 export const DEFAULT_PORTS = [3000, 3100];
 const HOSTS = ['127.0.0.1', 'localhost'];
