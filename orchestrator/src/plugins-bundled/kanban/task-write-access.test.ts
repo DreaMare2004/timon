@@ -193,17 +193,37 @@ test('PUT: blocking a task by hand cancels the retry after a backend outage', as
   assert.equal(task?.interrupted_reason, null);
 });
 
-test('PUT: a bare BLOCKED status on a task waiting for its backend keeps the retry', async () => {
-  const id = seed();
-  assert.equal(dbApi.setTaskInterrupted(id, 'backend_unavailable', 'Circuit breaker opened'), 'blocked');
-  const before = dbApi.getTask(id);
+for (const [label, fields] of [
+  ['omitted', {}],
+  ['null', { blocked_reason: null }],
+  ['empty', { blocked_reason: '' }],
+  ['whitespace-only', { blocked_reason: ' \t ' }],
+] as const) {
+  test(`PUT: BLOCKED with blocked_reason ${label} keeps the backend retry`, async () => {
+    const id = seed();
+    assert.equal(dbApi.setTaskInterrupted(id, 'backend_unavailable', 'Circuit breaker opened'), 'blocked');
 
-  const res = await put(id, 'writer', { status: 'BLOCKED' });
+    const res = await put(id, 'writer', { status: 'BLOCKED', ...fields });
+    assert.equal(res.status, 200, await res.clone().text());
+    const task = dbApi.getTask(id);
+    assert.equal(task?.status, 'BLOCKED');
+    assert.equal(task?.blocked_reason, 'Circuit breaker opened');
+    assert.equal(task?.interrupted_reason, 'backend_unavailable');
+    assert.equal(dbApi.requeueBackendBlockedTask(id), true);
+  });
+}
+
+test('PUT: a null reason on an already blocked task keeps the quota reopening time', async () => {
+  const id = seed();
+  const resetsAt = Date.now() + 60_000;
+  assert.equal(dbApi.setTaskInterrupted(id, 'rate_limit', 'Quota reached', resetsAt), 'blocked');
+
+  const res = await put(id, 'writer', { status: 'BLOCKED', blocked_reason: null });
   assert.equal(res.status, 200, await res.clone().text());
   const task = dbApi.getTask(id);
-  assert.equal(task?.interrupted_reason, 'backend_unavailable');
-  assert.equal(task?.blocked_reason, before?.blocked_reason);
-  assert.equal(dbApi.requeueBackendBlockedTask(id), true);
+  assert.equal(task?.blocked_reason, 'Quota reached');
+  assert.equal(task?.interrupted_reason, 'rate_limit');
+  assert.equal(task?.quota_resets_at, resetsAt);
 });
 
 test('POST /api/tasks/close: an explicit block clears the pending quota reopening', async () => {

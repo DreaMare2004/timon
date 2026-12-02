@@ -1700,10 +1700,9 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       // already carry its idea when `task_done` fires.
       if (todo.value !== undefined) dbApi.setTaskTodoId(req.params.id, todo.value);
       const nextStatus = normalizeTaskStatusInput(body.status);
-      // A block with a reason replaces the one in place, a system interruption
-      // included, so its automatic retry stops. A bare `{ status: 'BLOCKED' }`
-      // (a card dropped back on its own column) changes nothing.
-      const replacesBlock = nextStatus === 'BLOCKED' && task.status === 'BLOCKED' && body.blocked_reason !== undefined;
+      // Only a nonblank reason can replace an existing block and cancel its retry.
+      // A client may send null to leave the reason unchanged.
+      const replacesBlock = nextStatus === 'BLOCKED' && task.status === 'BLOCKED' && !!body.blocked_reason?.trim();
       if (nextStatus && (nextStatus !== task.status || replacesBlock)) {
         // Terminal status: exactly the same path as `POST /api/tasks/close`
         // (code gate, transition, process stop). The non-terminal statuses
