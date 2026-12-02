@@ -1,6 +1,7 @@
 /**
  * Generic circuit breaker: N sterile turns in a row on the SAME backend mean
- * the backend is structurally unavailable, whatever it says about it.
+ * the backend is structurally unavailable, unless the stream identifies a
+ * request-specific refusal.
  *
  * WHY THIS MODULE EXISTS (incident of 2026-09-01, grok). `rate-limit.ts` reads
  * what the provider says: a window, a status, a sentence. That works only for
@@ -45,6 +46,7 @@
  */
 import { settingBool, settingInt } from './settings.js';
 import type { FenceRefusal } from './fence-refusal.js';
+import { isFailedResult } from './turn-retry.js';
 
 /** Why a trip fired. `burst` is the historical verdict — N shapeless bounces
  *  inside the window. `auth` is the CLI saying, in a structured field, that it
@@ -130,6 +132,21 @@ export function isAuthFailureEvent(type: string, payload: unknown): boolean {
   if (type !== 'assistant') return false;
   const p = asRecord(payload);
   return typeof p?.error === 'string' && AUTH_FAILURE_CODES.has(p.error);
+}
+
+// An invalid model or a malformed or oversized body can fail one request on
+// a working backend. A bare 404 can come from an incorrect backend URL.
+const REQUEST_ERROR_STATUSES: ReadonlySet<number> = new Set([400, 413, 422]);
+
+/**
+ * The CLI can qualify a 404 with `model_not_found` on its synthetic assistant
+ * message. Only structured fields distinguish it from a missing endpoint.
+ */
+export function isRequestErrorEvent(type: string, payload: unknown): boolean {
+  if (type !== 'assistant' && (type !== 'result' || !isFailedResult(payload))) return false;
+  const p = asRecord(payload);
+  return p?.error === 'model_not_found'
+    || (typeof p?.api_error_status === 'number' && REQUEST_ERROR_STATUSES.has(p.api_error_status));
 }
 
 /**

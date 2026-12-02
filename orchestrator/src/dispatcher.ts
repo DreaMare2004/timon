@@ -65,6 +65,8 @@ import { liveTaskHolder } from './task-launch-guard.js';
 import {
   backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
+import { isRequestErrorEvent } from './backend-breaker.js';
+import { resultFailureText } from './turn-retry.js';
 import { seriesLlmChoice } from './series-service.js';
 
 /** Max number of Kanban tasks dispatched IN PARALLEL (bound on
@@ -2006,8 +2008,8 @@ function clip(text: string): string {
 
 /**
  * What the backend itself said before the mission died: its `backend_failed` /
- * `spawn_failed` notice, or the error-coded message a CLI writes when it cannot
- * authenticate (that death skips `backend_failed`, cf. `agent.ts`). Payloads are
+ * `spawn_failed` notice, or the error a provider reports on its stream.
+ * Payloads are
  * excerpted and redacted when written (`stderrExcerpt`, `insertEvent`), never
  * the raw stderr. Without it a crash loop only ever showed "crash", and the
  * cause sat in a mission nobody opened (TIM-0065).
@@ -2017,12 +2019,18 @@ export function lastMissionError(missionId: string): string | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const ev = events[i]!;
     if (ev.type !== 'backend_failed' && ev.type !== 'spawn_failed' && ev.type !== 'fence_refused'
-      && ev.type !== 'fence_suspected' && ev.type !== 'assistant') continue;
+      && ev.type !== 'fence_suspected' && ev.type !== 'assistant' && ev.type !== 'result') continue;
     let p: {
       binary?: unknown; cause?: unknown; cwd?: unknown; exitCode?: unknown; stderr?: unknown; error?: unknown;
       message?: { content?: unknown }; access?: unknown; display?: unknown; mechanism?: unknown; said?: unknown;
     };
     try { p = JSON.parse(ev.payload) as typeof p; } catch { continue; }
+    if (ev.type === 'result') {
+      if (!isRequestErrorEvent(ev.type, p)) continue;
+      const text = resultFailureText(p);
+      if (text) return clip(text);
+      continue;
+    }
     // Recorded after the CLI's own words when both exist: the cause, rather than its symptom.
     if (ev.type === 'fence_refused') {
       const verb = p.access === 'write' ? 'write to' : 'read';
