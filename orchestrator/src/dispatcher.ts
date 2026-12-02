@@ -15,6 +15,7 @@ import {
 import { BackendExhaustedError, spawnAgent, canSpawnMission } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
+import { taskWorkspaceRefusal } from './task-workspace.js';
 import { bus } from './bus.js';
 import { loadConfig, type AgentConfig } from './agent.js';
 import { agentModelOn, missionModel } from './agent-config.js';
@@ -52,7 +53,7 @@ import {
 import { MissionFenceBlockedError, MissionFenceRefusedError, profileLimits } from './resources.js';
 import { fenceMechanismName } from './fence-refusal.js';
 import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
-import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, gitTaskRefusal } from './task-git.js';
+import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, GIT_TASK_TYPES, gitTaskRefusal } from './task-git.js';
 import {
   ensureIntegrationBranch, integrationBranchName, integrationBranchRefusal, isIntegrationMode, localBaseRef,
   localTargetOf, usesIntegrationBranch, type IntegrationMode,
@@ -184,9 +185,9 @@ function routeTask(task: TaskRow, seed: boolean): TaskRouting {
 
   const spec = readRoleSpec(slug, task.type);
   const creator = task.creator_mission_id ? dbApi.getMission(task.creator_mission_id) : undefined;
-  // The named agent may not exist (nothing to read a cwd from): the project's
-  // own root is where the seeded role agent works then.
-  const cwd = cfg.cwd ?? dbApi.getProjectRow(slug.toLowerCase())?.cwd ?? null;
+  const projectCwd = dbApi.getProjectRow(slug.toLowerCase())?.cwd;
+  // An explicit workspace is authoritative when seeding a project role.
+  const cwd = (task.project && GIT_TASK_TYPES.includes(task.type) ? projectCwd : null) ?? cfg.cwd ?? projectCwd ?? null;
   // The pilot that assigns work to ITSELF is the case the role system
   // catches, not a choice of agent.
   const avoid = [creator?.agent_name];
@@ -638,6 +639,27 @@ export function inheritedBase(task: TaskRow): string | null {
 /** Why the last worktree creation of a task failed, for its blocked reason. */
 const worktreeFailures = new Map<string, string>();
 
+function taskDeps(task: TaskRow): string[] {
+  try {
+    const deps: unknown = JSON.parse(task.deps);
+    return Array.isArray(deps) ? deps.filter((id): id is string => typeof id === 'string') : [];
+  } catch { return []; }
+}
+
+function reviewWorktreeOf(task: TaskRow): WorktreeInfo | null {
+  const projectCwd = task.project ? dbApi.getProjectRow(task.project)?.cwd : null;
+  for (const id of taskDeps(task)) {
+    const dep = dbApi.getTask(id);
+    if (!dep?.worktree_path || !dep.branch_name || !dep.base_branch || !existsSync(dep.worktree_path)) continue;
+    // The inherited worktree belongs to the project of the work, regardless of the reviewer.
+    const sourceRepo = projectCwd ?? agentCwd(dep.agent_name);
+    if (sourceRepo) {
+      return { taskId: task.id, path: dep.worktree_path, branch: dep.branch_name, base: dep.base_branch, sourceRepo };
+    }
+  }
+  return null;
+}
+
 function worktreeFailure(err: unknown): string {
   const e = err as Error & { stderr?: string };
   return ((e.stderr ?? '').trim() || e.message || 'git worktree add failed').slice(-300);
@@ -729,27 +751,13 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   }
 
   if (task.type === 'review') {
-    let deps: string[];
-    try { deps = JSON.parse(task.deps); } catch { return null; }
-    for (const depId of deps) {
-      const dep = dbApi.getTask(depId);
-      if (dep?.worktree_path && dep.branch_name && dep.base_branch && existsSync(dep.worktree_path)) {
-        // The inherited worktree belongs to the parent, not the reviewer account.
-        const cfg = loadConfig(dep.agent_name);
-        if (!cfg.cwd) continue;
-        await prepareWorktreeDependencies(cfg.cwd, dep.worktree_path);
-        // Also tag this task with the inherited worktree so the
-        // timon-worktree skill can find it via `timon task get`.
-        dbApi.setTaskWorktree(task.id, dep.worktree_path, dep.branch_name, dep.base_branch);
-        return {
-          taskId: task.id,
-          path: dep.worktree_path,
-          branch: dep.branch_name,
-          base: dep.base_branch,
-          sourceRepo: cfg.cwd,
-        };
-      }
+    const info = reviewWorktreeOf(task);
+    if (info) {
+      await prepareWorktreeDependencies(info.sourceRepo, info.path);
+      // The timon-worktree skill finds the inherited checkout via `timon task get`.
+      dbApi.setTaskWorktree(task.id, info.path, info.branch, info.base);
     }
+    return info;
   }
 
   return null;
@@ -1020,6 +1028,32 @@ export function blockIfGitMissing(task: TaskRow, capabilities?: readonly string[
 
 function agentCwd(agentName: string): string | null {
   try { return loadConfig(agentName).cwd ?? null; } catch { return null; }
+}
+
+/** Old tasks, and tasks written by other producers, get the same check before git or role seeding. */
+export function blockIfTaskWorkspaceMismatch(task: TaskRow, fallbackAgent?: string): boolean {
+  if (!task.project || !GIT_TASK_TYPES.includes(task.type)) return false;
+  const agent = fallbackAgent ?? task.agent_name;
+  let reason = fallbackAgent || task.type !== 'review'
+    ? taskWorkspaceRefusal({ project: task.project, agent_name: agent }, agentCwd(agent))
+    : null;
+  // A retry or a chained review can carry a checkout created before this guard.
+  if (!reason && !fallbackAgent) {
+    const parent = task.parent_task_id ? dbApi.getTask(task.parent_task_id) : undefined;
+    const rootId = task.verification_root_id ?? parent?.verification_root_id;
+    const root = rootId ? dbApi.getTask(rootId) : undefined;
+    const inherited = task.type === 'review' ? reviewWorktreeOf(task)?.path : null;
+    const paths = new Set([task.worktree_path, parent?.worktree_path, root?.worktree_path, inherited]);
+    for (const path of paths) {
+      if (!path || !existsSync(path)) continue;
+      reason = taskWorkspaceRefusal(task, path, 'worktree');
+      if (reason) break;
+    }
+  }
+  if (!reason) return false;
+  console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
+  dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: reason });
+  return true;
 }
 
 function blockTask(task: TaskRow, reason: string, message: DaemonMessage): void {
@@ -1608,6 +1642,7 @@ async function dispatch(): Promise<void> {
     }
 
     const taskId = task.id;
+    if (blockIfTaskWorkspaceMismatch(task)) continue;
     const brief = `${task.title}${task.description ? '\n\n' + task.description : ''}`;
     const routing = resolveTaskRouting(task);
     const effectiveAgentName = routing.agent;
@@ -1690,6 +1725,7 @@ async function dispatch(): Promise<void> {
       // A git task the dispatcher could not give a worktree would start in the
       // agent's own folder: the shared checkout every other agent writes to.
       if (await blockIfSharedCheckout(task, wt, effectiveAgentName)) continue;
+      if (!wt && blockIfTaskWorkspaceMismatch(task, effectiveAgentName)) continue;
       // A mission still in its turn on this task, or in its worktree: a second
       // one would write the same files. Not a block: the task waits for it.
       const holder = liveTaskHolder(task, wt?.path ?? null);
