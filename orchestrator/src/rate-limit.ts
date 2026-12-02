@@ -296,7 +296,8 @@ export function isOverloadedEvent(type: string, payload: unknown): boolean {
   const p = asRecord(payload);
   if (!p || type !== 'result' || p.is_error !== true) return false;
   if (p.api_error_status === 529) return true;
-  if (isOverloadedText(p.error)) return true;
+  // The claude CLI puts its error in `result` (`API Error: 529 Overloaded…`).
+  if (isOverloadedText(p.error) || isOverloadedText(p.result)) return true;
   return Array.isArray(p.errors) && p.errors.some(isOverloadedText);
 }
 

@@ -73,7 +73,7 @@ import { ROLE_REGISTRY, getRoleForAgent, withCurrentCloseFlags, type AgentRoleId
 import type { InterruptionReason } from './interruption.js';
 import { assertUsableCwd, CwdUnusableError } from './cwd-check.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, readAgentAvatar, readAgentLook, type AgentAvatarMode, type AgentLook } from './agent-look.js';
-import { bestRateLimit } from './rate-limit.js';
+import { bestRateLimit, isOverloadedEvent } from './rate-limit.js';
 import {
   classifyTurnFailure, isFailedResult, resultFailureText, tallyProviderRetry, turnRetryDelayMs, turnRetryPrompt,
   type ProviderRetryTally, type TransientFailureFields,
@@ -6629,6 +6629,32 @@ function finalizeBouncedTask(agent: RunningAgent): void {
 }
 
 /**
+ * Ends a TASK mission whose provider could not serve its turn — dropped past
+ * every retry, or the model at capacity — so that the dispatcher moves the task
+ * onto its fallback plan (`overloaded`, `backend_unavailable`), or replays it
+ * a bounded number of times (`crash`).
+ *
+ * A one-shot CLI is covered too, unlike a bounce: such a turn may well exit 0,
+ * which reads as a turn that merely ended, and the mission stayed open. Its exit
+ * is imminent, the intent is enough; one already gone left the cause persisted
+ * for the reaper.
+ */
+function finalizeUnservedTask(agent: RunningAgent): void {
+  if (agent.terminationIntent || agent.sessionNotFound) return;
+  if (!dbApi.getTaskByMission(agent.missionId)) return;
+  if (agent.backend.persistentProcess) {
+    finalizeBouncedTask(agent);
+    return;
+  }
+  if (!running.has(agent.missionId)) return;
+  console.warn(
+    `[turn-retry] task mission ${agent.missionId.slice(0, 8)} (${agent.agentName}) not served by `
+    + `${agent.backend.name} → finalised on its exit (${agent.interruptedBy ?? 'crash'})`,
+  );
+  agent.terminationIntent = 'bounced';
+}
+
+/**
  * Tool uses an ACP agent asks about become an Allow/Deny card, like the ones
  * claude's `timon_ask` MCP raises: same requests, same auto-refusal on a
  * mission nobody watches. A developer-owned mission is allowed straight away,
@@ -6882,6 +6908,13 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   const steered = type === 'result' && agent.steerCancelled === true;
   const transient = type === 'result' && !steered && !requestRefused && transientTurnFailure(agent, payload, !!rl);
   const unattended = transient && unattendedMission(agent.missionId);
+  // A task carries a fallback plan the dispatcher applies once its mission ends
+  // with a qualified cause: a dropped turn that cannot be cured ends it.
+  const taskMission = unattended && !!dbApi.getTaskByMission(agent.missionId);
+  // A model at capacity on a task: the provider has already retried, and the
+  // task moves onto its fallback at once — replaying into the full model only
+  // delays that by its own retries, three times over.
+  const overloaded = taskMission && isOverloadedEvent(type, payload);
   let tripped = false;
   // A turn we are cutting (chat STOP, reap, reload) may well end on an empty
   // error `result`: that is our gesture, neither a bounce nor proof of health.
@@ -6930,24 +6963,39 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   let echo = false;
   if (type === 'result') {
     if (transient) {
-      const judged = judgeTransientTurn(agent, payload, unattended);
+      const judged = judgeTransientTurn(agent, payload, unattended, !overloaded);
       const fields = judged.fields;
       echo = judged.echo;
       stored = { ...(payload as Record<string, unknown>), ...fields };
       replaying = !!fields.timon_retry;
-      // An unattended turn the provider dropped AND Timon's replays could not
-      // cure counts toward the breaker: a backend that keeps doing it is
-      // sidelined for the series' fallback instead of being replayed into the
-      // same wall. Not each attempt: the burst window (10 min) would trip
-      // before the third replay ever ran.
-      const trip = unattended && !replaying && !echo
-        ? noteSterileTurn(agent.backend.name, `transient: ${resultFailureText(payload).slice(0, 80)}`)
-        : null;
-      if (trip) {
-        agent.interruptedBy = 'backend_unavailable';
-        noteBackendUnavailable(trip);
+      if (overloaded && !echo) {
+        // One model is full, not the account: no breaker, no cooldown.
+        agent.interruptedBy = 'overloaded';
         tripped = true;
+      } else if (unattended && !replaying && !echo) {
+        // An unattended turn the provider dropped AND Timon's replays could not
+        // cure counts toward the breaker: a backend that keeps doing it is
+        // sidelined for the fallback instead of being replayed into the same
+        // wall. Not each attempt: the burst window (10 min) would trip before
+        // the third replay ever ran. A task's turn trips at once: left open,
+        // its mission went idle, was asked whether its task was finished, and
+        // that question opened a fresh series of replays on the dead backend,
+        // forever, while the task's fallback was never tried.
+        const trip = noteSterileTurn(
+          agent.backend.name,
+          `transient: ${resultFailureText(payload).slice(0, 80)}`,
+          Date.now(),
+          taskMission ? 'unreachable' : 'burst',
+        );
+        if (trip) {
+          agent.interruptedBy = 'backend_unavailable';
+          noteBackendUnavailable(trip);
+        }
+        // Breaker off: the task still ends, as a crash its requeues bound.
+        tripped = !!trip || taskMission;
       }
+      // Before the turn ends: the closure question and the reaper read it.
+      if (tripped && agent.interruptedBy) dbApi.setMissionInterrupted(agent.missionId, agent.interruptedBy);
     } else if (!turnRetryPending(agent.missionId)) {
       // A turn that closed any other way ends the series of replays.
       turnRetries.delete(agent.missionId);
@@ -7002,7 +7050,9 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     // turn proves nothing of the sort, though: before the breaker existed, the
     // very bounce of a dry backend lifted its own exclusion here, on a `result`
     // carrying no rate-limit signal.
-    if (!agent.rateLimited && !sterile && !requestRefused) {
+    // A dropped turn proves nothing either, and clearing here undid at once the
+    // cooldown the breaker had just set for it.
+    if (!agent.rateLimited && !sterile && !requestRefused && !transient) {
       clearBackendCooldown(agent.backend.name);
       dbApi.setMissionInterrupted(agent.missionId, null);
     }
@@ -7012,7 +7062,8 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     } else if (!replaying && !echo) {
       bus.publish({ kind: 'turn_complete', missionId: agent.missionId });
     }
-    if ((requestRefused || (sterile && !replaying) || tripped) && !echo && !steered) finalizeBouncedTask(agent);
+    if ((requestRefused || (sterile && !replaying)) && !echo && !steered) finalizeBouncedTask(agent);
+    else if (tripped && !echo && !steered) finalizeUnservedTask(agent);
     // A model switch requested during the turn: the process is idle now, so
     // this is the right time. Intentional `void` — stdout must not wait for the
     // control response.
@@ -7077,7 +7128,7 @@ function transientTurnFailure(agent: RunningAgent, payload: unknown, rateLimited
  * button is the user's, a replay behind their back could send a message twice.
  */
 function judgeTransientTurn(
-  agent: RunningAgent, payload: unknown, unattended: boolean,
+  agent: RunningAgent, payload: unknown, unattended: boolean, replayable = true,
 ): { fields: TransientFailureFields; echo: boolean } {
   const missionId = agent.missionId;
   const pending = turnRetries.get(missionId);
@@ -7086,7 +7137,7 @@ function judgeTransientTurn(
   // or the series already ended. `turnActive` is false once the first `result`
   // closed the turn; a new input clears the state anyway (`cancelTurnRetry`).
   if (pending?.timer || (pending?.closed && !agent.turnActive)) return { fields: pending.fields, echo: true };
-  const max = unattended ? Math.max(0, Math.floor(settingNum('TIMON_TURN_RETRIES'))) : 0;
+  const max = unattended && replayable ? Math.max(0, Math.floor(settingNum('TIMON_TURN_RETRIES'))) : 0;
   const spent = pending?.spent ?? 0;
   const tally = agent.providerRetries;
   const failure: TransientFailureFields['transient_failure'] = {
