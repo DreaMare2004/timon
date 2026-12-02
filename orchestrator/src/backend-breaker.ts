@@ -50,8 +50,10 @@ import { isFailedResult } from './turn-retry.js';
 
 /** Why a trip fired. `burst` is the historical verdict — N shapeless bounces
  *  inside the window. `auth` is the CLI saying, in a structured field, that it
- *  could not authenticate: that one does not heal on its own. */
-export type BreakerCause = 'burst' | 'auth';
+ *  could not authenticate: that one does not heal on its own. `unreachable` is
+ *  a task's turn the provider dropped and that neither the provider's own
+ *  retries nor Timon's replays could get through. */
+export type BreakerCause = 'burst' | 'auth' | 'unreachable';
 
 /** A trip: the moment the count crosses the threshold, and everything needed
  *  to explain WHY afterwards. A breaker that fires without saying why is
@@ -186,7 +188,14 @@ export function noteSterileTurn(
   // every retry is a mission lost for nothing. Counting to 3 also presumed the
   // bounces came fast; on 2026-09-17 each mission waited out the idle reaper
   // (10 min) before dying, and a window of 10 min never held more than one.
-  const threshold = cause === 'auth' ? 1 : Math.max(2, settingInt('TIMON_BREAKER_THRESHOLD'));
+  // An unreachable provider trips at 1 too: that one turn already IS the
+  // repetition — the provider's own retries, then Timon's replays, all failed.
+  // Waiting for a second such turn inside the window never happened: one series
+  // outlasts the 10 min window on its own, and the task looped on its dead
+  // backend instead of leaving on its fallback.
+  const threshold = cause === 'auth' || cause === 'unreachable'
+    ? 1
+    : Math.max(2, settingInt('TIMON_BREAKER_THRESHOLD'));
   const kept = (failures.get(backend) ?? []).filter((f) => now - f.at < windowMs);
   kept.push({ at: now, signature });
   failures.set(backend, kept);
