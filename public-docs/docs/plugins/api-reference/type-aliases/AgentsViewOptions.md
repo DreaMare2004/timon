@@ -32,4 +32,4 @@ Name shown beside the picto, 40 characters at most; pass your own translated tex
 
 > `optional` **order?**: `number`
 
-Place in the selector, lower first. The product's views take 10 (Canvas), 20 (Projects), 30 (Workspaces).
+Place in the selector, lower first. The product's views take 10 (Canvas) and 20 (Projects).

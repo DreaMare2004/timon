@@ -14,7 +14,7 @@ sidebar_position: 2
 
 The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
 
-**Projects** no longer has its own entry in the side menu: open **Agents** and select **Projects**. The former address `/projects` still works and opens that view. The **Workspaces** view is gone too: its cards became the section headers of **Projects**, and an address that names it (`/agents?view=workspaces`) opens **Projects**.
+**Projects** no longer has its own entry in the side menu: open **Agents** and select **Projects**. The former address `/projects` still works and opens that view.
 
 An account whose role may see the former **Projects** page but not the **Agents** page still has a **Projects** entry in the side menu: it opens the **Agents** page on the **Projects** view alone, without the canvas or the **+** menu.
 
