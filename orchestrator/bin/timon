@@ -979,6 +979,8 @@ Worktrees (git isolation per code task):
   timon worktree info <task-id>                show path/branch/base/merged-sha
   timon worktree create <task-id> [--base B]   force-create (dispatcher does it automatically for type=code)
   timon worktree dispose <task-id>             removes worktree + local branch of a DONE task, once clean and merged
+  timon worktree detach <task-id> [--discard [--yes]]
+                                             removes the worktree, keeps its branch and commits
 
 Pull requests (projects whose jobs land through one, see set-integration):
   timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
@@ -2715,6 +2717,24 @@ async function cmdWorktreeDispose(argv) {
   process.stdout.write(`worktree for task ${id}: ${j.disposed ? 'disposed' : 'no-op (none attached)'}\n`);
 }
 
+async function cmdWorktreeDetach(argv) {
+  const [id, ...flags] = argv;
+  const discard = flags.includes('--discard');
+  const yes = flags.includes('--yes');
+  if (!id || id.startsWith('-') || (yes && !discard) || flags.some((flag) => flag !== '--discard' && flag !== '--yes')) {
+    process.stderr.write('usage: timon worktree detach <task-id> [--discard [--yes]]\n');
+    process.exit(64);
+  }
+  if (discard && !yes && !(await confirm(
+    `Permanently discard all uncommitted changes and untracked files in the worktree for task ${id}? The task branch and its commits are kept. [y/N] `,
+  ))) {
+    process.stderr.write('Worktree detach cancelled.\n');
+    process.exit(1);
+  }
+  const j = await http('POST', `/api/tasks/${encodeURIComponent(id)}/worktree/detach`, discard ? { discard: true } : {});
+  process.stdout.write(`worktree for task ${id}: ${j.detached ? 'detached (branch kept)' : 'no-op (none attached)'}\n`);
+}
+
 async function cmdWorktree(argv) {
   const [sub, ...rest] = argv;
   switch (sub) {
@@ -2722,8 +2742,9 @@ async function cmdWorktree(argv) {
     case 'create':  return cmdWorktreeCreate(rest);
     case 'dispose': return cmdWorktreeDispose(rest);
     case 'rm':      return cmdWorktreeDispose(rest);
+    case 'detach':  return cmdWorktreeDetach(rest);
     default:
-      process.stderr.write('usage: timon worktree <info|create|dispose> <task-id> …\n');
+      process.stderr.write('usage: timon worktree <info|create|dispose|detach> <task-id> …\n');
       process.exit(64);
   }
 }

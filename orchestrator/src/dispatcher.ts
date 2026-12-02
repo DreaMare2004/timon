@@ -1,6 +1,7 @@
 import { composePrompt } from './prompt-presentation.js';
 import { taskAttachmentParts, taskAttachmentsWithInherited, type StoredTaskAttachment } from './attachments.js';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   dbApi,
   isSelfMergePipeline,
@@ -62,6 +63,7 @@ import { chainLanding } from './chain-landing.js';
 import { bypassMissionGrant, spawnWideningRefusal } from './users/privileged-overrides.js';
 import { isMirrorTask } from './task-mirror.js';
 import { liveTaskHolder } from './task-launch-guard.js';
+import { worktreeIsDetaching } from './worktree-service.js';
 import {
   backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
@@ -1686,7 +1688,9 @@ async function dispatch(): Promise<void> {
       // types, we resolve the worktree to use. If the agent runs in a
       // worktree, we also inject the timon-worktree skill so it knows
       // where it is and how to commit/cleanup properly.
-      const wt = await resolveWorktree(task);
+      const currentTask = dbApi.getTask(taskId);
+      if (currentTask?.status !== 'PENDING' || worktreeIsDetaching(currentTask.worktree_path)) continue;
+      const wt = await resolveWorktree(currentTask);
       // A git task the dispatcher could not give a worktree would start in the
       // agent's own folder: the shared checkout every other agent writes to.
       if (await blockIfSharedCheckout(task, wt, effectiveAgentName)) continue;
@@ -1738,6 +1742,7 @@ async function dispatch(): Promise<void> {
       // The reservation comes last, right before the mission: every refusal
       // above leaves the task PENDING or BLOCKED by its own path, and a second
       // pass that read the same queue finds the task taken and launches nothing.
+      if (wt && (worktreeIsDetaching(wt.path) || dbApi.getTask(taskId)?.worktree_path !== wt.path || !existsSync(join(wt.path, '.git')))) continue;
       claimed = dbApi.claimTaskForDispatch(taskId);
       if (!claimed) {
         console.log(`[dispatcher] task ${taskId} skipped: no longer PENDING when its launch was due`);

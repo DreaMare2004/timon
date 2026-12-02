@@ -3371,6 +3371,8 @@ const forgetTaskBranchStmt = db.prepare(
 const detachTaskWorktreeStmt = db.prepare(
   `UPDATE tasks SET worktree_path = NULL, updated_at = ? WHERE id = ?`,
 );
+const tasksOnWorktreeStmt = db.prepare('SELECT * FROM tasks WHERE worktree_path = ?');
+const detachWorktreeOwnersStmt = db.prepare('UPDATE tasks SET worktree_path = NULL WHERE worktree_path = ?');
 const setTaskMergedShaStmt = db.prepare(
   `UPDATE tasks SET merged_commit_sha = ?, updated_at = ? WHERE id = ?`,
 );
@@ -6130,6 +6132,13 @@ export const dbApi = {
   /** Drops the worktree folder's path, keeps `branch_name` / `base_branch`. */
   detachTaskWorktree(id: string): void {
     detachTaskWorktreeStmt.run(Date.now(), id);
+  },
+  tasksOnWorktree(path: string): TaskRow[] {
+    return tasksOnWorktreeStmt.all(path) as TaskRow[];
+  },
+  /** Clear all references to the removed folder, keeping the branches and task state. */
+  detachWorktreeOwners(path: string): void {
+    detachWorktreeOwnersStmt.run(path);
   },
   /** `null` clears the sha: it then designates a merge judged incorrect, and the
    *  close guard must demand the one from the repair (see merge-integrity). */

@@ -1,7 +1,7 @@
 /**
  * TODO #1204 — every path that deletes a task worktree (the GC, `timon worktree
  * dispose`, a merger's cleanup) goes through `removeWorktreeGuarded`: the
- * worktree's real HEAD in a holder, `git status --porcelain` empty, no
+ * worktree's real HEAD in a holder, no uncommitted work, no
  * `--force`, the task read again and the folder detached from it in one
  * transaction. On 2026-09-20 a cleanup destroyed a live task's worktree.
  */
@@ -182,6 +182,22 @@ test('a task reopened between the claim and the removal keeps its folder, and ge
   assert.ok(existsSync(join(t.path, '.git')));
   assert.ok(branchExists(t.branch));
   await forceRemoveTestWorktree({ taskId: t.id, path: t.path, branch: t.branch, base: 'main', sourceRepo: repo });
+});
+
+test('a finished worktree can be disposed when it only holds ignored and generated caches', async () => {
+  const t = await mergedTask();
+  writeFileSync(join(t.path, '.gitignore'), 'ignored-output/\n');
+  git(t.path, 'add', '.gitignore');
+  git(t.path, 'commit', '-q', '-m', 'ignore generated output');
+  git(repo, 'merge', '-q', '--ff-only', t.branch);
+  for (const dir of ['.grepai', '.pytest_cache', 'ignored-output']) {
+    const cache = join(t.path, dir);
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, 'data'), 'generated');
+  }
+  assert.deepEqual(await disposeTaskWorktree(dbApi.getTask(t.id)!), { disposed: true });
+  assert.equal(existsSync(t.path), false);
+  assert.equal(branchExists(t.branch), false);
 });
 
 test('the transactional detach refuses while another task on the folder is not DONE', () => {
