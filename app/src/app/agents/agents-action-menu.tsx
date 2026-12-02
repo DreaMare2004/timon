@@ -41,6 +41,10 @@ export function AgentsActionMenuHost({ children, run, canOpenOrganization, trigg
   // Nobody holds the menu for an account that may only see the Projects view
   // (the product's menu comes with the canvas): no "+" opening an empty box.
   const held = useSlotEntries(AGENTS_ACTION_MENU_SLOT).length > 0;
+  // Mounted once the page has hydrated, not at the first opening: an entry may
+  // hold a dialog another gesture opens (the assistant of a team pack just
+  // turned on), which must show before anyone opened the menu.
+  useEffect(() => { if (held) setMounted(true); }, [held]);
 
   const show = useCallback((next: Anchor) => {
     if (!menu.current?.contains(document.activeElement)) {
