@@ -21,14 +21,14 @@ const code = lines.map(uncomment).join('\n');
 /** The reusable workflow the build job calls: the release's build steps live there. */
 const packages = readWorkflow('build-packages.yml');
 
-const JOBS = ['check', 'build', 'smoke', 'attest', 'draft', 'publish', 'site'];
+const JOBS = ['check', 'build', 'smoke', 'attest', 'draft', 'publish', 'site', 'npm-pack', 'npm'];
 /** The secrets each job may name, and nothing else anywhere (the build passes them to build-packages.yml). */
 const SECRETS = {
   build: ['TIMON_RELEASE_PRIVATE_KEY', 'TIMON_RELEASE_PUBLIC_KEY'],
   publish: ['TIMON_RELEASE_ED25519_KEY', 'TIMON_RELEASE_P256_KEY'],
 };
 /** The write permissions each job may hold. */
-const WRITES = { check: [], build: [], smoke: [], attest: ['attestations', 'id-token'], draft: ['contents'], publish: ['contents'], site: [] };
+const WRITES = { check: [], build: [], smoke: [], attest: ['attestations', 'id-token'], draft: ['contents'], publish: ['contents'], site: [], 'npm-pack': [], npm: ['id-token'] };
 
 /** The jobs, by name, each with its own lines, comments removed (two-space indented keys under `jobs:`). */
 function jobs() {
@@ -117,6 +117,9 @@ test('only main of this repository goes past the first job, and every later job 
   assert.equal(needsOf('draft'), '[check, build, smoke, attest]');
   assert.equal(needsOf('publish'), '[check, draft]');
   assert.equal(needsOf('site'), '[check, publish]');
+  // npm comes after the publication, apart from it: a failure there leaves the release published.
+  assert.equal(needsOf('npm-pack'), '[check, publish]');
+  assert.equal(needsOf('npm'), '[check, npm-pack]');
 });
 
 test('the first job releases a final version only, changed by the push, with no tag yet', () => {
@@ -128,12 +131,12 @@ test('the first job releases a final version only, changed by the push, with no 
   assert.match(jobText('check'), /--channel stable --no-expiry --output \.\.\/release-output --dry-run/);
 });
 
-test('the environments: release-build on the build, release on the publication, nowhere else', () => {
+test('the environments: release-build on the build, release on the publication, npm on the npm publication, nowhere else', () => {
   const found = jobs();
   for (const name of JOBS) {
     const environments = found.get(name).map((line) => /^ {4}environment:\s*(.*)$/.exec(line)?.[1]).filter((value) => value !== undefined);
     // The build calls build-packages.yml, whose job declares the environment.
-    const expected = { publish: ['release'] }[name] ?? [];
+    const expected = { publish: ['release'], npm: ['npm'] }[name] ?? [];
     assert.deepEqual(environments, expected, `job ${name}`);
   }
   assert.equal(packages.keyOf('build', 'environment'), "${{ inputs.purpose == 'release' && 'release-build' || 'nightly-build' }}");
@@ -320,6 +323,41 @@ test('after the publication, the site is checked against the published commit, i
   assert.match(step, /exit "\$status"/);
   assert.doesNotMatch(step, /continue-on-error|\|\| true/);
   assert.doesNotMatch(body, /continue-on-error/);
+});
+
+test('the npm packages: built and checked without a token, published by OIDC alone from the archives', () => {
+  // The build side: the built commit, the daemon's locked dependencies without
+  // their install scripts, both consumer checks, then the archives and their sums.
+  const pack = jobText('npm-pack');
+  assert.doesNotMatch(pack, /id-token|secrets\.|github\.token|GH_TOKEN|NPM_TOKEN|NODE_AUTH_TOKEN|environment:/);
+  assert.match(pack, /ref: \$\{\{ needs\.check\.outputs\.sha \}\}/);
+  assert.match(pack, /npm ci --include=dev --ignore-scripts/);
+  const order = ['packages/sdk', 'npm run build', 'npm run verify-consumer', 'packages/provider-testing', 'npm run build', 'npm run verify-consumer', 'npm pack --ignore-scripts', 'sha256sum sdk.tgz provider-testing.tgz > SHA256SUMS', 'actions/upload-artifact@'];
+  let at = 0;
+  for (const piece of order) {
+    const next = pack.indexOf(piece, at);
+    assert.ok(next >= 0, `npm-pack: "${piece}" missing or out of order`);
+    at = next + piece.length;
+  }
+  assert.match(pack, /for package in sdk provider-testing; do/, 'the SDK first');
+
+  // The publication side: no checkout, no install, no code of the repository;
+  // the OIDC token, the npm registry, the sums, and no token of any kind.
+  const publish = jobText('npm');
+  assert.doesNotMatch(publish, /actions\/checkout@|npm ci|npm install|npm run|npx|(?:^|[\s;&|(])node\s+\S/m);
+  assert.doesNotMatch(publish, /secrets\.|NPM_TOKEN|NODE_AUTH_TOKEN|github\.token|GH_TOKEN/);
+  assert.match(publish, /registry-url: https:\/\/registry\.npmjs\.org\n/);
+  assert.match(publish, /package-manager-cache: false/);
+  assert.match(publish, /sha256sum --strict -c SHA256SUMS/);
+  const step = stepNamed('npm', 'Publish what npm does not have yet');
+  assert.match(step, /for package in sdk provider-testing; do/, 'the SDK first');
+  assert.match(step, /npm publish "\.\/\$package\.tgz" --provenance --access public --ignore-scripts/);
+  // Idempotent: a version npm has is skipped and named on the summary page.
+  assert.match(step, /npm view "\$name@\$version" version/);
+  assert.match(step, /already on npm, left alone" >> "\$GITHUB_STEP_SUMMARY"/);
+  assert.ok(step.indexOf('on_npm; then') < step.indexOf('npm publish'), 'npm is asked before publishing');
+  assert.doesNotMatch(step, /continue-on-error|\|\| true/);
+  assert.doesNotMatch(publish, /continue-on-error/);
 });
 
 test('one release at a time, never cancelled half-way', () => {
