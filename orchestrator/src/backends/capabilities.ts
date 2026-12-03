@@ -3,9 +3,14 @@
  * the one resolver the catalogue, the dispatcher and the chat routes read, so
  * they can never disagree on what a backend can do.
  */
+import { existsSync } from 'node:fs';
 import { BACKEND_CAPABILITIES, DEFAULT_BACKEND_CAPABILITIES, type BackendCapabilities, type BackendProfile, type Dialect, type NativeCompact } from './types.js';
-import { getDialect, installedProfiles } from './registry.js';
+import { getDialect, installedProfiles, registeredBackendOwners } from './registry.js';
 import { baseBackendId } from './instance-id.js';
+import { missionScratchPath } from './provider-scratch.js';
+
+type NativeRewind = NonNullable<Dialect['nativeRewind']>;
+type RewindContext = Parameters<NativeRewind>[0];
 import type { NestedSandboxDeclaration } from './permission-models.js';
 
 /** Dialect AND profile, every key absent = true: a profile narrows, it never
@@ -31,6 +36,24 @@ export function backendCapabilities(id: string | null | undefined): BackendCapab
   const profile = id ? installedProfiles().find((entry) => entry.id === id) : undefined;
   if (!profile) return DEFAULT_BACKEND_CAPABILITIES;
   return resolveCapabilities(getDialect(profile.dialect), profile);
+}
+
+/** How backend `id` cuts its own session at a rewind (`SessionStrategy.rewind`),
+ *  or null: the rewind then goes through summary mode. Read off the dialect,
+ *  like `nativeCompactCommand`. The strategy gets the mission's folder of the
+ *  plugin that registered the dialect, never another plugin's. */
+export function nativeRewindStrategy(
+  id: string | null | undefined,
+): ((ctx: Omit<RewindContext, 'scratch'>) => ReturnType<NativeRewind>) | null {
+  if (!id) return null;
+  const profile = installedProfiles().find((entry) => entry.id === baseBackendId(id));
+  const rewind = profile ? getDialect(profile.dialect)?.nativeRewind : undefined;
+  if (!profile || !rewind) return null;
+  const owner = registeredBackendOwners().dialects[profile.dialect];
+  return (ctx) => {
+    const scratch = owner ? missionScratchPath(owner, ctx.missionId) : null;
+    return rewind({ ...ctx, scratch: scratch && existsSync(scratch) ? scratch : null });
+  };
 }
 
 /**

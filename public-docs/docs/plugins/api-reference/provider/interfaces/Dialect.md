@@ -90,6 +90,38 @@ Cf. `SessionStrategy.compact`: how the agent compacts its own session
 
 ***
 
+### nativeRewind?
+
+> `readonly` `optional` **nativeRewind?**: (`ctx`) => `Promise`\<\{ `resume`: `string` \| `null`; `resumeAt?`: `string`; \}\>
+
+Cf. `SessionStrategy.rewind`. Absent = summary mode.
+
+#### Parameters
+
+##### ctx
+
+###### events
+
+readonly `object`[]
+
+###### missionId
+
+`string`
+
+###### scratch
+
+`string` \| `null`
+
+###### sessionId
+
+`string`
+
+#### Returns
+
+`Promise`\<\{ `resume`: `string` \| `null`; `resumeAt?`: `string`; \}\>
+
+***
+
 ### nestedSandbox?
 
 > `readonly` `optional` **nestedSandbox?**: [`NestedSandboxDeclaration`](../type-aliases/NestedSandboxDeclaration.md)

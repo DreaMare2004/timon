@@ -61,6 +61,7 @@ export function dialectFromDefinition(def: NativeProviderDefinition): AnyDialect
             : { run: def.session.compact.run },
         }
       : {}),
+    ...(def.session.rewind ? { nativeRewind: def.session.rewind } : {}),
   };
 
   if (isRemoteDefinition(def)) {
