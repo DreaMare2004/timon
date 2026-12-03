@@ -169,7 +169,8 @@ export type PluginTransportDefinition = PluginIntegrationDefinition & {
 /** Additive public facades, available from apiVersion 3. */
 export type PluginBusinessEvents = {
   register(definition: PluginBusinessEventDefinition): () => void;
-  publish(type: string, input: PluginBusinessEventInput, options?: { connectionId?: string }): Promise<string[]>;
+  /** An explicit owner requires events:publish:users. Requests can only name their own account. */
+  publish(type: string, input: PluginBusinessEventInput, options?: { connectionId?: string; ownerUserId?: string }): Promise<string[]>;
   /**
    * Listens to a business event of another plugin, by its full name, which the
    * manifest lists in `listens`. `events:listen`. Works before the publisher

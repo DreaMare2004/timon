@@ -42,6 +42,7 @@ Declare permissions in `timon.permissions`. Request only the capabilities your e
 | `usage:read`, `usage:collect` | Read usage; register usage probes |
 | `backends:register` | **Sensitive.** Register backend profiles and provider definitions (the older dialects too) |
 | `events:register`, `events:publish` | Register and publish business events |
+| `events:publish:users` | **Sensitive.** Publish a business event under a named account's identity from a background job. Also requires `events:publish` |
 | `workflows:triggers:register`, `workflows:executors:register` | Workflow extension callbacks |
 | `transports:register` | **Sensitive.** Messaging transport registration |
 | `connections:read`, `connections:write` | Integration connections |
@@ -116,6 +117,7 @@ Some permissions act on other people's work, validate an action, hand out a secr
 | `mcp:issue` | Issues bearer tokens for the remote MCP. |
 | `connections:users:read` | Other accounts' connections and their secrets. |
 | `events:listen` | Receives the business events another plugin publishes, with their payload: reading that plugin's data. |
+| `events:publish:users` | Publishes business events under another account's identity, so that account's workflows, triggers and listeners receive them. |
 | `accounts:read` | Lists accounts. |
 | `accounts:manage` | Disables accounts, shares subscription accounts. |
 | `plugins:read` | Which plugins and modules are installed, and in what state. |

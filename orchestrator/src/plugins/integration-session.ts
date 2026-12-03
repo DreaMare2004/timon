@@ -1,6 +1,7 @@
 import { integrationRegistries, grantIntegrationPermissions, integrationRequestIdentity, assertIntegrationPermission } from './integration-host.js';
 import { callIntegration, PluginIntegrationError } from './integration-primitives.js';
 import { runPluginRequest, type PluginRequestIdentity } from './als.js';
+import { publishPluginBusinessEvent } from './business-events.js';
 import { integrationService } from './integration-runtime.js';
 import { PluginIntegrationScope } from './integration-registry.js';
 import { viewerAllows } from '../users/surfaces.js';
@@ -15,7 +16,7 @@ import type {
 export type PluginIntegrationSession = {
   dispose(): void;
   registerEvent(definition: PluginBusinessEventDefinition): () => void;
-  publishEvent(owner: string, type: string, input: PluginBusinessEventInput, connectionId?: string): Promise<string[]>;
+  publishEvent(owner: string, type: string, input: PluginBusinessEventInput, connectionId?: string, namedOwner?: true): Promise<string[]>;
   listenEvent(type: string, handler: PluginBusinessEventHandler): () => void;
   registerTrigger(definition: PluginWorkflowTriggerDefinition): () => void;
   registerExecutor(definition: PluginWorkflowExecutorDefinition): () => void;
@@ -53,6 +54,17 @@ function listenerIdentity(listenerId: string, publisherId: string, event: Plugin
     integrationRequestIdentity(publisherId, owner);
     return integrationRequestIdentity(listenerId, owner);
   } catch { return undefined; }
+}
+
+function eventOwnerIdentity(pluginId: string, owner: string, namedOwner?: true): PluginRequestIdentity {
+  if (!namedOwner) return integrationRequestIdentity(pluginId, owner);
+  try {
+    const identity = integrationRequestIdentity(pluginId, owner);
+    if (identity.user) return identity;
+  } catch {
+    // Refuse unknown, disabled and inaccessible accounts with the same message.
+  }
+  throw new Error('Business event owner is unavailable');
 }
 
 export type PluginIntegrationSessionOptions = {
@@ -118,16 +130,14 @@ export function openIntegrationSession(
       subscriptions.add(stop);
       return stop;
     },
-    async publishEvent(owner, type, input, connectionId) {
-      assert('events:publish'); integrationRequestIdentity(pluginId, owner);
-      const connection = connectionId === undefined ? undefined : integrationService().get(pluginId, owner, connectionId);
-      if (connectionId !== undefined && !connection?.enabled) throw new Error('Connection unavailable for this owner');
-      const { publishPluginBusinessEvent } = await import('../workflows/plugin-triggers.js');
+    async publishEvent(owner, type, input, connectionId, namedOwner) {
       const authorize = () => {
         assert('events:publish');
-        const identity = integrationRequestIdentity(pluginId, owner);
+        if (namedOwner) assert('events:publish:users');
+        const identity = eventOwnerIdentity(pluginId, owner, namedOwner);
         if (owner !== `plugin:${pluginId}` && !viewerAllows(identity.viewer, 'events:publish')) throw new Error('Owner lacks events:publish');
         if (connectionId !== undefined && !integrationService().get(pluginId, owner, connectionId)?.enabled) throw new Error('Connection unavailable for this owner');
+        return identity;
       };
       return publishPluginBusinessEvent(pluginId, type, owner, input, connectionId, authorize);
     },

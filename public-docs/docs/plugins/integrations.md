@@ -32,7 +32,7 @@ ctx.businessEvents.register({ name: 'issue.created', version: 1, payloadSchema: 
 const runs = await ctx.businessEvents.publish(`${ctx.id}:issue.created@1`, { id: 'ISSUE-42', payload: { title: 'Login fails', priority: 3 } })
 ```
 
-- Only the enabled workflows **of the same account** receive the event: in a request, the signed-in user; in a background job, your plugin. The account is never read from the payload: an `identity` or `ownerUserId` field in it grants nothing.
+- Only the enabled workflows **of the same account** receive the event: in a request, the signed-in user; in a background job, your plugin by default. With both `events:publish` and the sensitive `events:publish:users` permission, a job can pass `{ ownerUserId }` for an active account allowed to use the plugin and publish events. A request can only name its own account. The account is never read from the payload: an `identity` or `ownerUserId` field in it grants nothing.
 - `id` is the event's stable id in your system. Publish again with the same `id` after an error: the workflows already started are not started twice, and `publish` returns the runs it created (an empty list on a deduplicated retry).
 - Timon keeps no queue of events to deliver: if `publish` fails, retry it yourself.
 

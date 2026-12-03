@@ -298,6 +298,7 @@ export const PLUGIN_PERMISSIONS = [
   'backends:register',
   'events:register',
   'events:publish',
+  'events:publish:users',
   // Receives the business events of another plugin, named in the manifest's `listens`. Sensitive.
   'events:listen',
   'workflows:read',
@@ -408,6 +409,7 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'mcp:issue', // issues bearer tokens for the remote MCP
   'connections:users:read', // other accounts' connections and their secrets
   'events:listen', // receives the payloads another plugin publishes: reading that plugin's data
+  'events:publish:users', // publishes events under another account's identity, so that account's workflows run
   'accounts:read', // lists accounts
   'accounts:manage', // disables accounts, shares subscription accounts
   'plugins:read', // which plugins and modules are installed, and in what state

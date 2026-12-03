@@ -23,6 +23,7 @@ const { createPluginContext, daemonHost } = await import('../plugins/context.js'
 const { readManifest } = await import('../plugins/manifest.js');
 const { integrationRegistries, integrationRequestIdentity } = await import('../plugins/integration-host.js');
 const { runPluginRequest } = await import('../plugins/als.js');
+const { openIntegrationSession } = await import('../plugins/integration-session.js');
 const { startPluginWorkflowTriggers } = await import('../workflows/plugin-triggers.js');
 const { createBusinessEventDelivery, eventTriggerUnavailable, startBusinessEventSource } = await import('./business-events.js');
 const { registerActionProvider } = await import('./actions.js');
@@ -49,14 +50,14 @@ function account(plugins: string[], extra: { isSuperadmin?: boolean } = {}) {
 }
 
 /** The publisher plugin, loaded and registering its event; `unload` is the plugin switched off. */
-async function publisher() {
+async function publisher(namedOwner = true) {
   const root = new Context();
   let ctx!: Context;
   const fiber = await root.plugin({ name: PUBLISHER, apply(inner: Context) { ctx = inner; } });
   let loaded = true;
   const unload = async () => { if (!loaded) return; loaded = false; await fiber.dispose(); };
   cleanup.push(unload);
-  const manifest = readManifest({ timon: { id: PUBLISHER, apiVersion: 3, permissions: ['events:register', 'events:publish'] } });
+  const manifest = readManifest({ timon: { id: PUBLISHER, apiVersion: 3, permissions: ['events:register', 'events:publish', ...(namedOwner ? ['events:publish:users'] : [])] } });
   assert.ok(manifest.ok, manifest.ok ? '' : manifest.message);
   const plugin = createPluginContext(ctx, { manifest: manifest.manifest, version: '1.0.0' }, daemonHost(root));
   plugin.businessEvents.register({ name: 'mail.received', version: 1, payloadSchema: z.object({ subject: z.string(), from: z.string().optional() }) });
@@ -65,10 +66,12 @@ async function publisher() {
       () => plugin.businessEvents.publish(EVENT, { id, payload: { subject } }));
     await integrationRegistries.listeners.idle();
   };
-  return { publish, unload };
+  const publishFor = (ownerUserId: string, id: string, subject: string) =>
+    plugin.businessEvents.publish(EVENT, { id, payload: { subject } }, { ownerUserId });
+  return { publish, publishFor, unload };
 }
 
-/** Workflows' publication runtime and this source, as the daemon runs them. */
+/** Both workflow and native event consumers are enabled. */
 function sources() {
   cleanup.push(startPluginWorkflowTriggers(false));
   cleanup.push(startBusinessEventSource());
@@ -137,6 +140,51 @@ test('the event id is the delivery id: a republished event is a duplicate', asyn
   assert.deepEqual(listDeliveries(id).map((row) => row.status), ['duplicate', 'received']);
 });
 
+test('a background event reaches the named account listener and native trigger with Workflows off', async () => {
+  cleanup.push(startBusinessEventSource());
+  const pub = await publisher();
+  const listenerId = 'mail-listener';
+  const listener = openIntegrationSession(listenerId, ['events:listen'], { listens: [EVENT] });
+  cleanup.push(() => listener.dispose());
+  const owners: string[] = [];
+  listener.listenEvent(EVENT, (event) => { owners.push(event.identity.ownerUserId); });
+  const alice = account([PUBLISHER, listenerId]);
+  const bob = account([PUBLISHER, listenerId]);
+  const aliceTrigger = trigger(alice.id);
+  const bobTrigger = trigger(bob.id);
+  assert.deepEqual(await pub.publishFor(alice.id, 'shared-id', 'Alice'), []);
+  assert.deepEqual(await pub.publishFor(alice.id, 'shared-id', 'Retry'), []);
+  assert.deepEqual(await pub.publishFor(bob.id, 'shared-id', 'Bob'), []);
+  await integrationRegistries.listeners.idle();
+  assert.deepEqual(owners, [alice.id, alice.id, bob.id]);
+  assert.deepEqual(todosOf(aliceTrigger), [{ text: `Mail: Alice (${EVENT} #shared-id)`, owner_user_id: alice.id }]);
+  assert.deepEqual(todosOf(bobTrigger), [{ text: `Mail: Bob (${EVENT} #shared-id)`, owner_user_id: bob.id }]);
+});
+
+test('named publication requires the dedicated permission and an eligible account', async () => {
+  const alice = account([PUBLISHER]);
+  const bare = await publisher(false);
+  await assert.rejects(bare.publishFor(alice.id, 'm', 'hello'), {
+    name: 'PluginPermissionError', permission: 'events:publish:users',
+  });
+  await bare.unload();
+
+  const pub = await publisher();
+  const disabled = account([PUBLISHER]);
+  dbApi.setUserStatus(disabled.id, 'disabled');
+  const ungranted = account([]);
+  for (const owner of [randomUUID(), disabled.id, ungranted.id, `plugin:${PUBLISHER}`]) {
+    await assert.rejects(pub.publishFor(owner, 'm', 'hello'), { message: 'Business event owner is unavailable' });
+  }
+  const bob = account([PUBLISHER]);
+  await assert.rejects(runPluginRequest(integrationRequestIdentity(PUBLISHER, alice.id),
+    () => pub.publishFor(bob.id, 'm', 'hello')), {
+    message: `plugin \`${PUBLISHER}\`: caller is missing permission \`events:publish:users\``,
+  });
+  assert.deepEqual(await runPluginRequest(integrationRequestIdentity(PUBLISHER, alice.id),
+    () => pub.publishFor(alice.id, 'm', 'hello')), []);
+});
+
 test('a task made from a plugin event carries the untrusted-data notice', async () => {
   sources();
   const pub = await publisher();
@@ -171,10 +219,10 @@ test('no loop: what a trigger sets off never wakes an event trigger through a pl
   const pub = await publisher();
   const alice = account([PUBLISHER]);
   // An event trigger whose action publishes the very event it listens to.
-  const pending: Promise<void>[] = [];
+  const pending: Promise<string[]>[] = [];
   t.after(registerActionProvider('workflow', {
     check: () => null,
-    run: () => { pending.push(pub.publish(alice.id, `echo-${randomUUID()}`, 'echo')); return 'run'; },
+    run: () => { pending.push(pub.publishFor(alice.id, `echo-${randomUUID()}`, 'echo')); return 'run'; },
     originOfMission: () => null,
   }));
   const looping = trigger(alice.id, { actions: [{ type: 'workflow', workflow: 'w', node: 'n' }] });

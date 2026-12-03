@@ -1076,12 +1076,11 @@ export function createPluginContext(
     if (!host.integrations) throw new Error('Integration host unavailable');
     return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
   };
-  // A plugin reads one account's connections. Inside a request that account
-  // must be the caller: the owner is never picked on behalf of someone else.
-  const connectionOwner = (ownerUserId: string): string => {
+  // A request can target only its own account. A background job can name one.
+  const scopedIntegrationOwner = (ownerUserId: string, permission: PluginPermission): string => {
     const caller = currentPluginOwnerUserId(id);
     if (typeof ownerUserId !== 'string' || !ownerUserId) throw new Error('An owner user id is required');
-    if (caller && caller !== `plugin:${id}` && caller !== ownerUserId) throw new PluginCallerError(id, 'connections:users:read');
+    if (caller && caller !== `plugin:${id}` && caller !== ownerUserId) throw new PluginCallerError(id, permission);
     return ownerUserId;
   };
   const userConnections = (permission: PluginPermission): PluginIntegrationSession => {
@@ -1141,7 +1140,13 @@ export function createPluginContext(
     businessEvents: {
       register(definition) { return integration('events:register').registerEvent(definition); },
       async publish(type, input, options = {}) {
-        return integration('events:publish').publishEvent(integrationOwner(), type, input, options.connectionId);
+        const session = integration('events:publish');
+        const { ownerUserId, connectionId } = options;
+        const caller = integrationOwner();
+        if (ownerUserId === undefined) return session.publishEvent(caller, type, input, connectionId);
+        assert('events:publish:users');
+        const owner = scopedIntegrationOwner(ownerUserId, 'events:publish:users');
+        return session.publishEvent(owner, type, input, connectionId, true);
       },
       on(type, handler) { return integration('events:listen').listenEvent(type, handler); },
     },
@@ -1170,9 +1175,9 @@ export function createPluginContext(
       },
       // A type is a declaration, not data: no caller grant, like a transport.
       registerType(definition) { return userConnections('connections:register').registerConnectionType(definition); },
-      async forUser(ownerUserId) { return userConnections('connections:users:read').listUserConnections(connectionOwner(ownerUserId)); },
+      async forUser(ownerUserId) { return userConnections('connections:users:read').listUserConnections(scopedIntegrationOwner(ownerUserId, 'connections:users:read')); },
       async userSecret(ownerUserId, connectionId, name) {
-        return userConnections('connections:users:read').userConnectionSecret(connectionOwner(ownerUserId), connectionId, name);
+        return userConnections('connections:users:read').userConnectionSecret(scopedIntegrationOwner(ownerUserId, 'connections:users:read'), connectionId, name);
       },
     },
     id,
