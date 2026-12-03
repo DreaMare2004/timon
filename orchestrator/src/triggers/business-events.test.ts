@@ -297,6 +297,18 @@ test('GET /api/triggers/business-events: anonymous 401, then the events of the p
   assert.deepEqual(listed.body.events, [{ event: EVENT, plugin: PUBLISHER, name: 'mail.received', version: 1, fields: ['subject', 'from'] }]);
   assert.deepEqual((await call('GET', '/api/triggers/business-events', 'dave')).body.events, []);
 
+  const created = await call('POST', '/api/triggers', 'alice', {
+    source: 'event', name: 'Mail preview', config: { event: EVENT },
+    filter: { op: 'equals', path: 'payload.subject', value: 'Hello' },
+    actions: [{ type: 'todo', text: '{event} received {payload.subject}' }],
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = (created.body.trigger as { id: string }).id;
+  const preview = await call('POST', `/api/triggers/${id}/test`, 'alice', { payload: { subject: 'Hello' } });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.status, 'dry_run');
+  assert.equal((preview.body.outcomes as Array<{ preview: { text: string } }>)[0]?.preview.text, `${EVENT} received Hello`);
+
   // A plugin event is a valid source by its full name, registered or not; a malformed one is refused.
   const saved = await call('POST', '/api/triggers', 'alice', {
     source: 'event', name: 'later', config: { event: `${PUBLISHER}:mail.sent@1` }, actions: [{ type: 'todo', text: 'x' }],

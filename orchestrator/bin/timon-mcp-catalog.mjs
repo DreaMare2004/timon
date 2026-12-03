@@ -895,7 +895,8 @@ const TOOLS = [
           description:
             'schedule: {cron, tz?}. webhook: {auth: "github"|"gitlab"|"standard"|"generic", ' +
             'rate_limit?, coalesce?: {key, quiet_ms, max_ms?}}. event: {event: "mission_complete"|' +
-            '"task_done"|"task_blocked"|"agent_message"|"notification"|"todo_done"|"todo_resolved", rate_limit?, coalesce?}.',
+            '"task_done"|"task_blocked"|"agent_message"|"notification"|"todo_done"|"todo_resolved", rate_limit?, coalesce?}. ' +
+            'For a plugin business event, set event to "<plugin-id>:<name>@<version>".',
         },
         filter: {
           type: 'object',
@@ -928,7 +929,7 @@ const TOOLS = [
   {
     name: 'trigger_list',
     title: 'List triggers',
-    description: 'Lists your native triggers (never their secrets), optionally by source.',
+    description: 'Lists your triggers (never their secrets), optionally by source. Plugin events appear as <plugin-id>:<name>@<version> in config.event.',
     inputSchema: {
       type: 'object',
       properties: { source: { type: 'string', enum: ['schedule', 'webhook', 'event'] } },
@@ -938,7 +939,8 @@ const TOOLS = [
     name: 'trigger_test',
     title: 'Test a trigger',
     description:
-      'Tests a trigger with a payload you provide. DRY RUN by default: shows whether the ' +
+      'Tests a trigger with a payload you provide. For a plugin event (<plugin-id>:<name>@<version>), ' +
+      'pass the event payload directly. DRY RUN by default: shows whether the ' +
       'filter matches and what each action would create, without doing it. ' +
       '`execute: true` really runs the actions (journaled as a test).',
     inputSchema: {
