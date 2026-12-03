@@ -15,41 +15,60 @@ const MAX_PIXELS = 3840 * 2160;
 const FADE_MS = 420;
 /** The theme's colour is read again this often: a theme switched while the halo shows is followed within a second. */
 const COLOUR_MS = 1000;
-/** Widest blur, in device pixels: zoomed far in, a wider one would cost much and show nothing more. */
-const MAX_BLUR = 48;
+/**
+ * Widest glow under a band, in device pixels: zoomed far in, a wider shadow
+ * costs much and shows nothing more.
+ */
+const MAX_SHADOW = 64;
 
 const BOKEH = 70;
 const PUFFS = 260;
 /** Stops of the conic gradient the bands are painted with. */
 const STOPS = 36;
+/**
+ * The prototype shifts each band's ripple by its offset in pixels, for a ring
+ * of about this radius. A fixed radius keeps that shift while the view zooms,
+ * so the bands never wobble when the wheel turns.
+ */
+const PHASE_RADIUS = 324;
 
-/** One wave of the halo's radius. A whole harmonic closes the curve on itself; speed and phase are drawn once. */
+/** One wave of the halo's radius. A whole harmonic closes the curve on itself; the phase is drawn once. */
 export type Wave = { harmonic: number; amplitude: number; speed: number; phase: number };
+
+export type Band = { offset: number; width: number; alpha: number };
 
 /**
  * The four bands laid on the core's curve, widest first: their offset from it
  * and their width, in shares of the radius, and their opacity on a dark page.
+ * They are sharp strokes: the only glow is a faint white shadow on a dark page.
  */
-export const BANDS: ReadonlyArray<{ offset: number; width: number; alpha: number }> = [
+export const BANDS: readonly Band[] = [
   { offset: 0, width: 0.11, alpha: 0.1 },
   { offset: 0.02, width: 0.05, alpha: 0.22 },
   { offset: -0.015, width: 0.018, alpha: 0.55 },
   { offset: 0.004, width: 0.006, alpha: 0.9 },
 ];
-/** On a light page, where the glow is not added to the dark but laid over the light, it is fainter. */
+/** On a light page, where the light is laid over the page rather than added to it, it is fainter. */
 const LIGHT_DIM = 0.7;
 
-const between = (min: number, max: number, random = Math.random) => min + random() * (max - min);
-const sign = (random = Math.random) => (random() < 0.5 ? -1 : 1);
+/**
+ * What a page paints: on a dark one, every band and the smoke; on a light one,
+ * only the thin bands, since the wide band and the smoke turn into a brown
+ * stain once laid over a light page.
+ */
+export function haloLayers(dark: boolean): { bands: readonly Band[]; smoke: boolean } {
+  return dark ? { bands: BANDS, smoke: true } : { bands: BANDS.filter((b) => b.width < 0.1), smoke: false };
+}
 
-/** The core's slow swell: four waves of whole harmonics, about 1.8 % of the radius in all. */
+const between = (min: number, max: number, random = Math.random) => min + random() * (max - min);
+
+/** The core's slow swell: four waves of whole harmonics, each its own speed and way round. */
 export function ringWaves(random: () => number = Math.random): Wave[] {
-  const spec: Array<[number, number, number]> = [[2, 0.34, 0.12], [3, 0.26, 0.18], [5, 0.18, 0.26], [7, 0.1, 0.4]];
-  const total = spec.reduce((sum, [, weight]) => sum + weight, 0);
+  const spec: Array<[number, number, number]> = [[2, 0.34, 0.22], [3, 0.26, -0.31], [5, 0.16, 0.45], [7, 0.08, -0.7]];
   return spec.map(([harmonic, weight, speed]) => ({
     harmonic,
-    amplitude: (0.018 * weight) / total,
-    speed: sign(random) * speed * between(0.8, 1.25, random),
+    amplitude: 0.018 * weight,
+    speed,
     phase: between(0, 2 * Math.PI, random),
   }));
 }
@@ -96,44 +115,46 @@ export function rgbOf(colour: string): Rgb | null {
   return rgb.every(Number.isFinite) ? rgb : null;
 }
 
-const mix = (c: Rgb, white: number): Rgb => {
-  const lift = (v: number) => Math.round(v + (255 - v) * white);
-  return [lift(c[0]), lift(c[1]), lift(c[2])];
-};
 const rgba = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 
-type Bokeh = { angle: number; drift: number; offset: number; size: number; twinkle: number; phase: number };
-type Puff = { angle: number; drift: number; tube: number; phi: number; roll: number; size: number; born: number; life: number };
+type Bokeh = { angle: number; offset: number; size: number; speed: number; twinkle: number; phase: number };
+/** A puff of smoke rolling round the tube: sizes in shares of the radius, angles in radians, rates per second. */
+type Puff = {
+  angle: number; drift: number; phi: number; roll: number;
+  tube: number; grow: number; out: number; size: number; life: number; born: number;
+};
 
 function bokehOf(): Bokeh {
   return {
     angle: between(0, 2 * Math.PI),
-    drift: sign() * between(0.01, 0.045),
-    // Two draws averaged: most grains stay near the core, a few stray to the edge of ±9 %.
-    offset: (Math.random() + Math.random() - 1) * 0.09,
-    size: between(0.005, 0.02),
-    twinkle: between(0.5, 1.8),
+    offset: between(-0.09, 0.09),
+    size: between(0.012, 0.04),
+    speed: between(-0.06, 0.06),
+    twinkle: between(0.5, 1.6),
     phase: between(0, 2 * Math.PI),
   };
 }
 
-/** One rolls the same way as the others, so the smoke turns round the tube as one. */
-function puffOf(t: number, roll: number, age: number): Puff {
+/** A puff born `age` seconds before `t`. */
+function puffOf(t: number, age: (life: number) => number): Puff {
   const life = between(4, 9);
   return {
     angle: between(0, 2 * Math.PI),
-    drift: sign() * between(0.005, 0.025),
-    tube: between(0.03, 0.075),
+    drift: between(-0.05, 0.05),
     phi: between(0, 2 * Math.PI),
-    roll: roll * between(0.25, 0.6),
-    size: between(0.025, 0.05),
-    born: t - age * life,
+    roll: between(0.55, 0.95),
+    tube: between(0.03, 0.075),
+    grow: between(0.004, 0.014),
+    // One puff in eight drifts away from the tube as it ages.
+    out: Math.random() < 0.12 ? between(0.02, 0.06) : 0,
+    size: between(0.05, 0.11),
     life,
+    born: t - age(life),
   };
 }
 
-/** A soft round sprite of a colour, drawn once and stamped many times. */
-function spriteOf(core: Rgb, edge: Rgb, stops: ReadonlyArray<[number, number]>): HTMLCanvasElement | null {
+/** The soft round sprite of the theme's colour every grain and puff is stamped with. */
+function spriteOf(rgb: Rgb): HTMLCanvasElement | null {
   const size = 64;
   const el = document.createElement('canvas');
   el.width = size;
@@ -141,7 +162,7 @@ function spriteOf(core: Rgb, edge: Rgb, stops: ReadonlyArray<[number, number]>):
   const ctx = el.getContext('2d');
   if (!ctx) return null;
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  stops.forEach(([at, alpha], i) => g.addColorStop(at, rgba(i === 0 ? core : edge, alpha)));
+  for (const [at, alpha] of [[0, 1], [0.3, 0.5], [0.65, 0.14], [1, 0]] as const) g.addColorStop(at, rgba(rgb, alpha));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
   return el;
@@ -155,15 +176,16 @@ export type CircleRingOptions = {
 };
 
 /**
- * The ring the Circle arrangement lays its groups on: a diffuse halo of
- * light in the theme's primary colour, painted on a `<canvas>` under the
- * graph's SVG and moved with it by the view's transform.
+ * The ring the Circle arrangement lays its groups on: a halo of light in the
+ * theme's primary colour, painted on a `<canvas>` under the graph's SVG and
+ * moved with it by the view's transform.
  *
- * Four blurred bands follow a core that swells slowly, painted with a conic
- * gradient whose three bright zones slide round the ring; grains of light
- * drift along it and twinkle, and a thin smoke rolls round the tube under
- * them, brighter in front, which gives it its depth. On a dark page the
- * light adds up; on a light one it is laid over, fainter.
+ * A port of the prototype the halo was validated on: sharp bands following a
+ * core that swells slowly, painted with a conic gradient whose three bright
+ * zones slide round the ring, grains of light drifting along it, and on a
+ * dark page a smoke rolling round the tube. No band is blurred: the only glow
+ * is a faint white shadow on a dark page, where the light adds up. A light
+ * page keeps the thin bands and the grains only.
  *
  * At most 30 frames a second, and only while a ring shows and the tab is
  * visible; a still image for those who ask the system for less motion. The
@@ -171,10 +193,9 @@ export type CircleRingOptions = {
  */
 export function circleRingLayer(canvas: HTMLCanvasElement, options: CircleRingOptions) {
   const waves = ringWaves();
-  const rollWay = sign();
   const started = performance.now() / 1000;
   const bokeh = Array.from({ length: BOKEH }, bokehOf);
-  const puffs = Array.from({ length: PUFFS }, () => puffOf(started, rollWay, Math.random()));
+  const puffs = Array.from({ length: PUFFS }, () => puffOf(started, (life) => Math.random() * life));
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
 
   /** The ring asked for; null once it is taken away, while it may still be fading. */
@@ -187,7 +208,7 @@ export function circleRingLayer(canvas: HTMLCanvasElement, options: CircleRingOp
   let ctx: CanvasRenderingContext2D | null | undefined;
   let size = { w: 0, h: 0, ratio: 1, stale: true };
   let colour: { rgb: Rgb; dark: boolean; at: number } | null = null;
-  let sprites: { bokeh: HTMLCanvasElement | null; back: HTMLCanvasElement | null; front: HTMLCanvasElement | null } | null = null;
+  let sprite: HTMLCanvasElement | null = null;
 
   const still = () => motion?.matches ?? false;
   const paused = () => options.paused?.() ?? false;
@@ -225,17 +246,9 @@ export function circleRingLayer(canvas: HTMLCanvasElement, options: CircleRingOp
     if (colour && now - colour.at < COLOUR_MS) return colour;
     const rgb = rgbOf(getComputedStyle(canvas).color) ?? FALLBACK;
     const dark = document.documentElement.classList.contains('dark');
-    const changed = !colour || colour.dark !== dark || colour.rgb.some((v, i) => v !== rgb[i]);
+    const changed = !colour || colour.rgb.some((v, i) => v !== rgb[i]);
     colour = { rgb, dark, at: now };
-    if (changed || !sprites) {
-      // Lifted towards white on a dark page only: on a light one, white light would vanish into the page.
-      const front = dark ? mix(rgb, 0.45) : rgb;
-      sprites = {
-        bokeh: spriteOf(dark ? mix(rgb, 0.6) : rgb, rgb, [[0, 1], [0.3, 0.6], [1, 0]]),
-        back: spriteOf(rgb, rgb, [[0, 0.7], [0.5, 0.28], [1, 0]]),
-        front: spriteOf(front, front, [[0, 0.8], [0.5, 0.32], [1, 0]]),
-      };
-    }
+    if (changed || !sprite) sprite = spriteOf(rgb);
     return colour;
   }
 
@@ -250,99 +263,107 @@ export function circleRingLayer(canvas: HTMLCanvasElement, options: CircleRingOp
       return;
     }
     const { x: cx, y: cy, r } = ringOnScreen(painted, options.view(), size.ratio);
-    const reach = r * 1.25;
+    // The smoke reaches about 0.3 R past the core, swollen a little by its perspective.
+    const reach = r * 1.5;
     if (r < 2 || cx + reach < 0 || cy + reach < 0 || cx - reach > size.w || cy - reach > size.h) return;
     const { rgb, dark } = theme(now);
     const t = still() ? started : now / 1000;
-    const dim = (dark ? 1 : LIGHT_DIM) * opacity;
+    const layers = haloLayers(dark);
     c.save();
     c.globalCompositeOperation = dark ? 'lighter' : 'source-over';
-    paintSmoke(c, cx, cy, r, t, dim);
-    paintBands(c, cx, cy, r, t, rgb, dim);
-    paintBokeh(c, cx, cy, r, t, dim);
+    paintBands(c, cx, cy, r, t, rgb, dark, layers.bands, opacity);
+    paintBokeh(c, cx, cy, r, t, dark, opacity);
+    if (layers.smoke) paintSmoke(c, cx, cy, r, t, opacity);
     c.restore();
   }
 
   const onScreen = (x: number, y: number, half: number) => x + half >= 0 && y + half >= 0 && x - half <= size.w && y - half <= size.h;
 
-  function paintSmoke(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number, dim: number) {
-    const back = sprites?.back;
-    const front = sprites?.front;
-    if (!back || !front) return;
-    for (let i = 0; i < puffs.length; i++) {
-      let p = puffs[i]!;
-      if (t - p.born >= p.life) {
-        // Reborn a little in its life already: puffs that all died during a pause do not come back as one.
-        p = puffOf(t, rollWay, Math.random() * 0.3);
-        puffs[i] = p;
-      }
-      const age = t - p.born;
-      const envelope = puffEnvelope(age, p.life);
-      if (envelope <= 0) continue;
-      const angle = p.angle + p.drift * age;
-      const phi = p.phi + p.roll * age;
-      const depth = Math.sin(phi);
-      const tube = p.tube * r;
-      const radius = coreRadius(r, waves, angle, t) + tube * Math.cos(phi);
-      // Seen a little from above: the near side of the tube dips and swells, the far side rises and shrinks.
-      const x = cx + Math.cos(angle) * radius;
-      const y = cy + Math.sin(angle) * radius + tube * depth * 0.35;
-      const half = Math.max(2, p.size * r * (1 + 0.25 * depth));
-      if (!onScreen(x, y, half)) continue;
-      c.globalAlpha = dim * envelope * (depth > 0 ? 0.11 + 0.07 * depth : 0.07 + 0.04 * depth);
-      c.drawImage(depth > 0 ? front : back, x - half, y - half, half * 2, half * 2);
-    }
-  }
-
-  function paintBands(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number, rgb: Rgb, dim: number) {
-    const gradient = c.createConicGradient(0.12 * t, cx, cy);
-    for (let i = 0; i <= STOPS; i++) {
-      const at = i / STOPS;
-      gradient.addColorStop(at, rgba(rgb, glowPulse(2 * Math.PI * at, t)));
-    }
-    const core = new Float64Array(POINTS);
-    for (let i = 0; i < POINTS; i++) core[i] = coreRadius(r, waves, (2 * Math.PI * i) / POINTS, t);
-    const blurs = typeof c.filter === 'string';
-    c.strokeStyle = gradient;
-    c.lineJoin = 'round';
-    BANDS.forEach((band, b) => {
-      const width = Math.max(0.8, band.width * r);
+  function paintBands(
+    c: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number,
+    rgb: Rgb, dark: boolean, bands: readonly Band[], opacity: number,
+  ) {
+    const core = new Float64Array(POINTS + 1);
+    for (let i = 0; i <= POINTS; i++) core[i] = coreRadius(r, waves, (2 * Math.PI * i) / POINTS, t);
+    c.globalAlpha = opacity;
+    for (const band of bands) {
+      const phase = band.offset * PHASE_RADIUS;
       c.beginPath();
-      for (let i = 0; i < POINTS; i++) {
+      for (let i = 0; i <= POINTS; i++) {
         const a = (2 * Math.PI * i) / POINTS;
         // Each band ripples finely on its own, so the four never move as one line.
-        const ripple = r * (0.004 * Math.sin(3 * a + 0.6 * t + b * 1.7) + 0.0025 * Math.sin(7 * a - 0.9 * t + b * 2.9));
-        const radius = core[i]! + band.offset * r + ripple;
+        const radius = core[i]! + band.offset * r
+          + r * (0.012 * Math.sin(3 * a + 0.6 * t + phase) + 0.008 * Math.sin(7 * a - 0.9 * t + phase));
         const x = cx + Math.cos(a) * radius;
         const y = cy + Math.sin(a) * radius;
         if (i === 0) c.moveTo(x, y);
         else c.lineTo(x, y);
       }
       c.closePath();
-      if (blurs) {
-        const blur = Math.min(MAX_BLUR, width * 0.5);
-        c.filter = blur >= 0.5 ? `blur(${blur.toFixed(1)}px)` : 'none';
-      }
+      const alpha = band.alpha * (dark ? 1 : LIGHT_DIM);
+      const gradient = c.createConicGradient(0.12 * t, cx, cy);
+      for (let i = 0; i <= STOPS; i++) gradient.addColorStop(i / STOPS, rgba(rgb, alpha * glowPulse((2 * Math.PI * i) / STOPS, t)));
+      const width = band.width * r;
       c.lineWidth = width;
-      c.globalAlpha = band.alpha * dim;
+      c.strokeStyle = gradient;
+      if (dark) {
+        // A shadow's blur ignores the transform: in CSS pixels, as the prototype gives it on any screen.
+        c.shadowBlur = Math.min(MAX_SHADOW, (width / size.ratio) * 1.4);
+        c.shadowColor = 'rgba(255,255,255,0.08)';
+      } else {
+        c.shadowBlur = 0;
+        c.shadowColor = 'rgba(0,0,0,0)';
+      }
       c.stroke();
-    });
-    if (blurs) c.filter = 'none';
+    }
+    c.shadowBlur = 0;
+    c.shadowColor = 'rgba(0,0,0,0)';
   }
 
-  function paintBokeh(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number, dim: number) {
-    const sprite = sprites?.bokeh;
+  function paintBokeh(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number, dark: boolean, opacity: number) {
     if (!sprite) return;
+    const age = t - started;
     for (const g of bokeh) {
-      const angle = g.angle + g.drift * t;
+      const angle = g.angle + g.speed * age;
       const radius = coreRadius(r, waves, angle, t) + g.offset * r;
       const x = cx + Math.cos(angle) * radius;
       const y = cy + Math.sin(angle) * radius;
-      const half = Math.max(1.5, g.size * r);
+      const half = g.size * r;
       if (!onScreen(x, y, half)) continue;
-      const twinkle = 0.3 + 0.7 * ((Math.sin(g.twinkle * t + g.phase) + 1) / 2);
-      c.globalAlpha = dim * 0.6 * twinkle;
+      c.globalAlpha = opacity * (dark ? 0.5 : 0.35) * (0.3 + 0.7 * ((Math.sin(t * g.twinkle + g.phase) + 1) / 2));
       c.drawImage(sprite, x - half, y - half, half * 2, half * 2);
+    }
+  }
+
+  function paintSmoke(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number, opacity: number) {
+    if (!sprite) return;
+    // The tube is seen from a little way off: a puff in front of it grows, one behind it shrinks.
+    const far = r * 2.2;
+    for (let i = 0; i < puffs.length; i++) {
+      let p = puffs[i]!;
+      const over = t - p.born - p.life;
+      if (over >= 0) {
+        // Reborn where the last one ended; after a pause, spread over a life, so they do not all come back as one.
+        p = puffOf(t, (life) => (over < 1 ? over : Math.random() * life));
+        puffs[i] = p;
+      }
+      const age = t - p.born;
+      const env = puffEnvelope(age, p.life);
+      if (env <= 0) continue;
+      const share = age / p.life;
+      const angle = p.angle + p.drift * age;
+      const phi = p.phi + p.roll * age;
+      const tube = (p.tube + p.grow * age + p.out * share) * r;
+      const z = tube * Math.sin(phi);
+      const radius = coreRadius(r, waves, angle, t) + tube * Math.cos(phi);
+      const k = far / (far - z);
+      const x = cx + radius * Math.cos(angle) * k;
+      const y = cy + radius * Math.sin(angle) * k;
+      const side = p.size * r * (1 + share * 0.9) * k;
+      if (!onScreen(x, y, side / 2)) continue;
+      const light = 0.45 + 0.55 * ((Math.sin(phi) + 1) / 2);
+      c.globalAlpha = opacity * Math.min(1, env * light * 0.6 * 0.16);
+      c.drawImage(sprite, x - side / 2, y - side / 2, side, side);
     }
   }
 
