@@ -523,8 +523,9 @@ export function apply(ctx: PluginContext) {
 ```
 
 Compile TypeScript to JavaScript and point `main` at that output before
-packaging. Obtain `@timon-ai/sdk` with the developer distribution; public npm
-availability is not assumed. The [code example](examples.md#provider) shows
+packaging. `@timon-ai/sdk` is not on npm yet: build it from the public
+repository ([Get the SDK](overview.md#get-the-sdk-and-the-examples)). The
+[code example](examples.md#provider) shows
 an entire JavaScript host template.
 
 `RegisteredProfile` requires `id`, `dialect`, `label`, `models` (possibly an
@@ -1203,9 +1204,9 @@ AI provider or the operating system's `echo` command.
 
 ## Test your provider with the conformance bench
 
-`@timon-ai/sdk/testing` ([reference](api-reference/testing/index.md)) is the suite Timon runs on its own providers. Take the SDK
-from your developer distribution (see the [overview](overview.md)) and add it to
-your plugin's development dependencies. **Record one turn of the real CLI** as a
+`@timon-ai/sdk/testing` ([reference](api-reference/testing/index.md)) is the suite Timon runs on its own providers. Build the SDK
+from the public repository and add it to your plugin's development dependencies
+([Get the SDK](overview.md#get-the-sdk-and-the-examples)). **Record one turn of the real CLI** as a
 `.jsonl` file (its raw stdout, before any normalization), and bind your dialect:
 
 ```js
