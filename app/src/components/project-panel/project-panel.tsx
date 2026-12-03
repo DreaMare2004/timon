@@ -37,7 +37,7 @@ import { PageFrameProbe } from '@/app/agents/page-frame';
 import { ActionTip, IconAction } from './panel-rows';
 import { OverviewTab } from './overview-tab';
 import type { ProjectTab } from './project-tabs';
-import { EMPTY_FIELDS, ProjectFieldRows, ProjectMark, SettingsTab, type ProjectField } from './settings-tab';
+import { EMPTY_FIELDS, ProjectFieldRows, ProjectMark, SettingsTab, type ProjectField } from './project-tab';
 import { SignalTab } from './signal-tab';
 import { useProjectPanelData, type ProjectPanelData } from './use-project-panel-data';
 import { AgentsTab } from './work-tabs';
