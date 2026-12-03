@@ -22,7 +22,7 @@ import { basename, isAbsolute, resolve } from 'node:path';
 import { CONFIG_FILE, config, loadConfig, setConfig } from '../config/load.js';
 import { getHost } from '../host/index.js';
 import type { Assert, Equals } from '../type-equality.js';
-import type { PluginPolicyError as ContractPluginPolicyError } from './contract/core.js';
+import type { PluginPolicyError as ContractPluginPolicyError } from './sdk-contract/core.js';
 
 /** Refusal by policy — distinct from `PluginPermissionError` (undeclared). */
 export class PluginPolicyError extends Error {

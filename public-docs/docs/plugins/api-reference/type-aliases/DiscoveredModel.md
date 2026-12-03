@@ -5,6 +5,10 @@
 
 > **DiscoveredModel** = `object`
 
+A model a dialect's own probe found, with what the agent said about it. The
+ levels are the ones THIS model accepts — an agent declares them per model, so
+ the slider of the agent editor can follow the model chosen.
+
 ## Properties
 
 ### slug

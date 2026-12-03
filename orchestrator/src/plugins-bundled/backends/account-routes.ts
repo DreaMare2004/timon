@@ -46,11 +46,11 @@ import {
   submitAccountLoginCode, type LoginInitiator,
 } from '../../backends/account-login.js';
 import { SESSION_COOKIE, hashSessionToken, readCookie } from '../../users/session.js';
-import type { AccountState } from '../../plugins/contract/accounts.js';
-import type { PluginBackendCatalog } from '../../plugins/contract/backends.js';
+import type { AccountState } from '../../plugins/sdk-contract/accounts.js';
+import type { PluginBackendCatalog } from '../../plugins/sdk-contract/backends.js';
 import type { Assert, Equals } from '../../type-equality.js';
 import { apiError } from '../../api-error.js';
-export type { AccountState } from '../../plugins/contract/accounts.js';
+export type { AccountState } from '../../plugins/sdk-contract/accounts.js';
 
 const Name = z.string().trim().min(1).max(60);
 const CreateBody = z.object({

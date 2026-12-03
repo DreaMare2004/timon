@@ -11,8 +11,8 @@ import type { testTriggerSchema } from './schema.js';
 import { publicHeaders } from './signature.js';
 import { excerptOf, recordDelivery, type Trigger } from './store.js';
 import type { z } from 'zod';
-import type { TriggerTestResult } from '../plugins/contract/automation.js';
-export type { TriggerTestResult } from '../plugins/contract/automation.js';
+import type { TriggerTestResult } from '../plugins/sdk-contract/automation.js';
+export type { TriggerTestResult } from '../plugins/sdk-contract/automation.js';
 
 export type TriggerTestBody = z.infer<typeof testTriggerSchema>;
 export type TriggerTestRefusal = { status: number; error: string };

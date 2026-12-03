@@ -22,3 +22,5 @@
 ### transport
 
 > **transport**: \{ `headers?`: `Record`\<`string`, `string`\>; `type`: `"http"`; `url`: `string`; \} \| \{ `args?`: `string`[]; `command`: `string`; `env?`: `Record`\<`string`, `string`\>; `type`: `"stdio"`; \}
+
+`http`; `stdio` only for a superadmin's request.

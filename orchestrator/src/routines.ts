@@ -32,8 +32,8 @@ import { scheduleCadenceProblem } from './triggers/schema.js';
 import { recordDelivery } from './triggers/store.js';
 import { assertSpawnAllowed } from './plugins/policy.js';
 import { PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
-import type { BackupArchive } from './plugins/contract/backup.js';
-export type { BackupArchive } from './plugins/contract/backup.js';
+import type { BackupArchive } from './plugins/sdk-contract/backup.js';
+export type { BackupArchive } from './plugins/sdk-contract/backup.js';
 export { backupArchiveName, backupsDir, BackupSpaceError, listBackupArchives,
   BACKUP_PARTIAL_SUFFIX, BACKUP_SPACE_FACTOR, type BackupRetention } from './backup-archives.js';
 

@@ -33,8 +33,8 @@ import { renderTemplate } from './template.js';
 import { ACTION_PERMISSION, type TriggerAction } from './schema.js';
 import { setTaskTrigger, type Trigger } from './store.js';
 import { PLUGIN_OWNER_PREFIX } from '../users/api-tokens.js';
-import type { ActionOutcome } from '../plugins/contract/automation.js';
-export type { ActionOutcome } from '../plugins/contract/automation.js';
+import type { ActionOutcome } from '../plugins/sdk-contract/automation.js';
+export type { ActionOutcome } from '../plugins/sdk-contract/automation.js';
 
 export type WorkflowAction = Extract<TriggerAction, { type: 'workflow' }>;
 

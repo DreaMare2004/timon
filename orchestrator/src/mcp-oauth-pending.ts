@@ -22,7 +22,7 @@ import { isSealed } from './secrets/box.js';
 import { vaultEnabled } from './secrets/availability.js';
 import { mcpOAuthPendingIdentity } from './secrets/sealed-columns.js';
 import { openWithVault, sealWithVault } from './secrets/store.js';
-import type { OAuthClient, OAuthMetadata } from './plugins/contract/mcp-servers.js';
+import type { OAuthClient, OAuthMetadata } from './plugins/sdk-contract/mcp-servers.js';
 
 /** What a pending flow carries, as `oauth.ts` hands it over. */
 export type PendingFlow = {

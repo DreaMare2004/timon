@@ -1,6 +1,6 @@
 /**
  * The official Codex provider, run the way a third party's would be: its `apply(ctx)` against the
- * stand-in `ctx` of `@timon-ai/sdk/testing`. What the generic bench cannot see is here: the folders the
+ * stand-in `ctx` of `@timon-ai/provider-testing`. What the generic bench cannot see is here: the folders the
  * sandbox is opened to, the pictures of a turn, what the plugin declares to the core and how that agrees
  * with the product's own table.
  */
@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BuildSpawnOpts, NativeProviderDefinition, ProfileRuntime } from '../backends/types.js';
 
-const kit = await import('../../../packages/sdk/src/testing/index.js');
+const kit = await import('../../../packages/provider-testing/src/index.js');
 const plugin = await import('../../official-providers/provider-codex/lib/index.js') as { apply(ctx: unknown): void };
 const { BUILTIN_DECLARATIONS } = await import('../backends/builtin-declarations.js');
 const { declarationProblems } = await import('../backends/provider-declarations.js');

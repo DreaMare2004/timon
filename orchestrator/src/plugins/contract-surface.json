@@ -2866,26 +2866,6 @@
       "value": "not_signed_in",
       "since": 11
     },
-    "provider.isLineSessionDriver": {
-      "type": "function",
-      "arity": 1,
-      "since": 11
-    },
-    "provider.isRemoteDefinition": {
-      "type": "function",
-      "arity": 1,
-      "since": 11
-    },
-    "provider.isRemoteDialect": {
-      "type": "function",
-      "arity": 1,
-      "since": 11
-    },
-    "provider.probeLaunchContext": {
-      "type": "function",
-      "arity": 0,
-      "since": 11
-    },
     "testing.CHUNKINGS": {
       "type": "array",
       "since": 11

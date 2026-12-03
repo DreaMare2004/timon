@@ -6,7 +6,7 @@
 import { account, admin, anonymous, as, code, pluginWith } from '../../tests/helpers/facade-kit.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { PluginMcpServer } from './contract/mcp-servers.js';
+import type { PluginMcpServer } from './sdk-contract/mcp-servers.js';
 
 const { PluginPermissionError, PluginCallerError } = await import('./context.js');
 const { upsertMcp, getMcp, mcpRelayUpstream } = await import('../mcp.js');

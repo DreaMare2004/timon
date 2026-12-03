@@ -36,11 +36,11 @@ import { mcpDeclarationRefusal } from '../users/skills-mcp-guard.js';
 import { pluginAgentOrigin } from './agent-origin.js';
 import { assertExecAllowed } from './policy.js';
 
-import type { PluginMcpServer, PluginMcpServerErrorCode, ScopedMcpServers } from './contract/mcp-servers.js';
-export type { ScopedMcpServers } from './contract/mcp-servers.js';
+import type { PluginMcpServer, PluginMcpServerErrorCode, ScopedMcpServers } from './sdk-contract/mcp-servers.js';
+export type { ScopedMcpServers } from './sdk-contract/mcp-servers.js';
 export type {
   PluginMcpServer, PluginMcpServerSummary, PluginMcpServerInput, PluginMcpServerErrorCode,
-} from './contract/mcp-servers.js';
+} from './sdk-contract/mcp-servers.js';
 
 export class PluginMcpServerError extends Error {
   constructor(readonly code: PluginMcpServerErrorCode, message: string) {
