@@ -15,9 +15,8 @@
  *
  * Sober on purpose (the maintainer, 03/12/2026: "a Christmas tree"): text and pictos are
  * neutral, a problem colours its own picto only, one tint for what waits
- * (`--warning`) and red for what is broken, no coloured chip, no summary line.
- * The health dot shows only when no other mark on the card says the problem:
- * lines hidden (`signals: 'hidden'`), or folded away on a narrow list row.
+ * (`--warning`) and red for what is broken, no coloured chip, no summary line,
+ * and no health dot beside the activity: the text there stays neutral.
  *
  * A click on the card opens the project's window, through the same component
  * every other surface opens it with.
@@ -92,16 +91,6 @@ export type ProjectCardProps = {
 /** Beyond this many faces, the rest is a "+N". */
 export const AGENT_STRIP_MAX = 6;
 
-const DOT: Record<'warn' | 'alert', string> = {
-  warn: 'bg-warning',
-  alert: 'bg-red-600 dark:bg-red-400/90',
-};
-
-const HEALTH_LABEL: Record<'warn' | 'alert', () => string> = {
-  warn: () => t('agentsGrid.card.health.warn'),
-  alert: () => t('agentsGrid.card.health.alert'),
-};
-
 /**
  * One coloured mark per card: the lines' pictos keep their tint only for the
  * worst of them, the first broken line, else the first waiting one. Every
@@ -112,6 +101,13 @@ const ONE_MARK = cn(
   '[&>[data-tone=broken]~[data-tone=broken]_[data-line-picto]]:text-muted-foreground',
   '[&>[data-tone=attention]~[data-tone=attention]_[data-line-picto]]:text-muted-foreground',
 );
+
+/**
+ * The card's hover: a veil laid over its own surface, never in place of it.
+ * Its section is a sunken well; a translucent background would let the well
+ * through and the hovered card would melt into it, in dark above all.
+ */
+const CARD_HOVER = 'hover:[background-image:linear-gradient(hsl(var(--foreground)/0.035),hsl(var(--foreground)/0.035))]';
 
 const ICON_BUTTON = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -323,9 +319,6 @@ export function ProjectCard({
   }
 
   const row = layout === 'row';
-  const worst = reading.health === 'alert' ? 'alert' : reading.health === 'warn' ? 'warn' : null;
-  // The dot is the mark of last resort: the lines carry their problems, the main action the commands.
-  const dot = worst && (!shown ? 'always' : row ? 'narrow' : null);
   const lastSeen = lastActivity ? t('agentsGrid.card.activeAgo', { age: humanAge(Math.max(0, now - lastActivity)) }) : t('agentsGrid.card.noActivity');
 
   const avatar = (
@@ -361,22 +354,9 @@ export function ProjectCard({
         <span className={cn('truncate font-semibold leading-tight tracking-tight', row ? 'text-[13px]' : 'text-[14px]')}>{name}</span>
         {hidden && <EyeOff aria-label={t('agentsGrid.card.hidden')} className="size-3.5 shrink-0 text-muted-foreground" />}
       </button>
-      <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-        {dot && worst && (
-          <Tip text={HEALTH_LABEL[worst]()}>
-            <span
-              role="img"
-              tabIndex={0}
-              aria-label={HEALTH_LABEL[worst]()}
-              data-project-health={worst}
-              className={cn('size-2 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring', DOT[worst], dot === 'narrow' && 'sm:hidden')}
-            />
-          </Tip>
-        )}
-        <span className="truncate tabular-nums">
-          {lastSeen}
-          {inMission.length > 0 && <> · {t('agentsGrid.card.atWork', { count: inMission.length })}</>}
-        </span>
+      <span className="truncate text-[11.5px] tabular-nums text-muted-foreground">
+        {lastSeen}
+        {inMission.length > 0 && <> · {t('agentsGrid.card.atWork', { count: inMission.length })}</>}
       </span>
     </div>
   );
@@ -448,7 +428,7 @@ export function ProjectCard({
           data-project-signals-shown={signals}
           onClick={onCardClick}
           className={cn(
-            'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-card px-3 py-2 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
+            'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-card px-3 py-2 text-card-foreground transition-colors', CARD_HOVER,
             hidden && 'bg-card/60',
           )}
         >
@@ -473,7 +453,7 @@ export function ProjectCard({
         data-project-signals-shown={signals}
         onClick={onCardClick}
         className={cn(
-          'group relative flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl bg-card p-3.5 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
+          'group relative flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl bg-card p-3.5 text-card-foreground transition-colors', CARD_HOVER,
           shown && 'min-h-[9.5rem]',
           // A hidden project shown again reads as set aside, not as faded out.
           hidden && 'bg-card/60',

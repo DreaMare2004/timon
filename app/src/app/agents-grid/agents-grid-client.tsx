@@ -22,14 +22,18 @@
  * `agents.view` slot picked in the page's view selector; /projects and
  * /agents-grid are only redirects to it.
  *
- * On the left, the workspace bar (`workspace-bar.tsx`) shows all the
- * workspaces or only one; below `lg` it is a row above the projects. Above the
- * sections, the "To do" band adds up what the projects shown ask of a person
- * (`todo-band.ts`); a box filters the page on its projects and offers the
- * grouped gesture, when there is one. The sort (activity, urgency, name)
- * orders the projects inside each section; cards or list is the layout; the
+ * Across the top, over the whole width, the "To do" band adds up what the
+ * projects shown ask of a person (`todo-band.ts`); a box filters the page on
+ * its projects and offers the grouped gesture, when there is one. Under it,
+ * the workspace bar (`workspace-bar.tsx`) shows all the workspaces or only
+ * one, on the left of the sections and level with the first of them; below
+ * `lg` it is a row above the projects. The toolbar keeps to the right: the
+ * search, then the sort's funnel (activity, urgency, name), which orders the
+ * projects inside each section; cards or list is the layout; the
  * Indications button shows or hides every project's state lines. All of them
- * are remembered in the browser, like the page's other view choices.
+ * are remembered in the browser, like the page's other view choices. F3,
+ * Ctrl/Cmd+F, Ctrl/Cmd+K and `/` put the cursor in the search while this view
+ * is on screen (`view-search-shortcut.ts`).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -51,7 +55,7 @@ import {
   buildTodoBand, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSignals, parseSortMode, runBulk,
   SIGNALS_STORAGE_KEY, SORT_STORAGE_KEY, type BandBox, type BulkProgress, type Layout, type SignalsMode, type SortMode,
 } from './todo-band';
-import { FilterBar, LayoutToggle, SignalsToggle, SortSegments, TodoBand } from './todo-band-view';
+import { FilterBar, LayoutToggle, SignalsToggle, SortMenu, TodoBand } from './todo-band-view';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import type { Agent, Project } from './types';
@@ -64,6 +68,7 @@ import type { PoleRecord } from '@/app/agents/agents-client';
 import { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
 import { setProjectPole } from '@/app/agents/hierarchy-actions';
 import { PoleDialog } from '@/app/agents/pole-dialog';
+import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/app/agents/view-search-shortcut';
 import { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
 import { buildProjectSections, type ProjectSection } from './project-sections';
 import { WorkspaceBar } from './workspace-bar';
@@ -180,6 +185,17 @@ export function AgentsGridClient() {
   const [bulk, setBulk] = useState<{ key: string; progress: BulkProgress } | null>(null);
   const focusRef = useRef<Focus | null>(null);
   focusRef.current = focus;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // F3, Ctrl/Cmd+F, Ctrl/Cmd+K and `/`: this view's search, while it is the one on screen.
+  useViewSearchShortcut({
+    anchor: rootRef,
+    field: searchRef,
+    onSearch: () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+  });
 
   useEffect(() => setHidden(loadHidden()), []);
   // After mount, for the same reason as `hidden`.
@@ -568,51 +584,33 @@ export function AgentsGridClient() {
 
   return (
     // `h-full`: the route's height, the viewport's alone, an island's in the workspace (§1).
-    <div className="relative z-[1] h-full overflow-hidden">
+    <div ref={rootRef} className="relative z-[1] h-full overflow-hidden">
       {/* Central column: the only scrollable area. The side margins
           keep room for the fixed rails (Notifications on the left from md,
           Tasks on the right from lg) and the bottom for the action bar.
           A size container from lg: the workspace bar measures its height on
           it, the island's own, never the viewport's (`page-island-height`). */}
       <div className={cn(contentClass, "absolute inset-0 overflow-y-auto overflow-x-hidden pb-24 lg:[container-type:size]")}>
-        <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
-          {/* The workspace bar: a column that sticks on a wide screen (its
-              offset counts from the scrolled area's top padding, which
-              already clears the top bar), a row above the projects below lg.
-              `100cqh` is the scrolled area's content box, paddings left out:
-              a long list scrolls inside the bar, above the action bar. */}
-          <WorkspaceBar
-            entries={barEntries}
-            total={listed.length}
-            choice={workspace}
-            onChoose={chooseWorkspace}
-            canManage={canManage}
-            onDropProject={(slug, target) => void moveProject(slug, target)}
-            className="min-w-0 lg:sticky lg:top-0 lg:max-h-[100cqh] lg:w-48 lg:shrink-0 lg:overflow-y-auto xl:w-52"
-          />
-
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
-          {/* Search centred at the top, the sort on its left, the layout
-              on its right. A 1fr/auto/1fr grid rather than a plain flex: the
-              sides do not push the input off the axis. */}
-          <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-            <div className="order-2 flex items-center justify-start sm:order-none">
-              <SortSegments value={sortMode} onChange={chooseSort} />
+        <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4">
+          {/* The toolbar: nothing on the left, and on the right, side by
+              side, the search, the sort's funnel, then the page's pictos. */}
+          <div className="flex flex-wrap items-center justify-end gap-1.5" data-projects-toolbar>
+            <div className="relative w-full sm:w-[240px]">
+              {/* Above the field: its backdrop blur makes it a layer that painted over the magnifier. */}
+              <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                ref={searchRef}
+                aria-keyshortcuts={VIEW_SEARCH_KEYSHORTCUTS}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('agentsGrid.filterProject')}
+                aria-label={t('agentsGrid.filterProject')}
+                className="h-8 border-border/60 bg-card/70 pl-8 text-[12.5px] backdrop-blur"
+              />
             </div>
-
-            <div className="col-span-2 flex items-center justify-center gap-2 sm:col-span-1">
-              <div className="relative w-full sm:w-[240px]">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t('agentsGrid.filterProject')}
-                  className="h-8 border-border/60 bg-card/70 pl-8 text-[12.5px] backdrop-blur"
-                />
-              </div>
-            </div>
-
-            <div className="order-3 flex items-center justify-end gap-2 sm:order-none">
+            <SortMenu value={sortMode} onChange={chooseSort} />
+            <SignalsToggle value={signals} onChange={chooseSignals} />
+            <LayoutToggle value={layout} onChange={chooseLayout} />
             {hiddenCount > 0 && (
               <button
                 type="button"
@@ -633,9 +631,6 @@ export function AgentsGridClient() {
                 {t('agentsGrid.hiddenProjects', { count: hiddenCount })}
               </button>
             )}
-            <SignalsToggle value={signals} onChange={chooseSignals} />
-            <LayoutToggle value={layout} onChange={chooseLayout} />
-            </div>
           </div>
 
           <TodoBand boxes={boxes} active={focus?.key ?? null} onToggle={toggleFocus} />
@@ -652,21 +647,41 @@ export function AgentsGridClient() {
             />
           )}
 
-          {/* One section per workspace, or the chosen one alone; inside,
-              auto-fill bounded by the container width → 3 columns on a large
-              screen, 2 then 1 when the rails eat the room. */}
-          {nothingShown ? (
-            <p className="rounded-xl bg-card/60 p-10 text-center text-[12.5px] text-muted-foreground">
-              {loading ? t('agentsGrid.loading') : t('agentsGrid.noMatchingProject')}
-            </p>
-          ) : chosen ? (
-            <div className="flex flex-col gap-4">{renderSection(chosen.section, chosen.resting)}</div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {sections.map((section) => renderSection(section))}
-              <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} allOpen={layout === 'list'} />
+          {/* The workspace bar and the sections share one row under the band:
+              the bar's first entry and the first section start level. */}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+            {/* The workspace bar: a column that sticks on a wide screen (its
+                offset counts from the scrolled area's top padding, which
+                already clears the top bar), a row above the projects below lg.
+                `100cqh` is the scrolled area's content box, paddings left out:
+                a long list scrolls inside the bar, above the action bar. */}
+            <WorkspaceBar
+              entries={barEntries}
+              total={listed.length}
+              choice={workspace}
+              onChoose={chooseWorkspace}
+              canManage={canManage}
+              onDropProject={(slug, target) => void moveProject(slug, target)}
+              className="min-w-0 lg:sticky lg:top-0 lg:max-h-[100cqh] lg:w-48 lg:shrink-0 lg:overflow-y-auto xl:w-52"
+            />
+
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+            {/* One section per workspace, or the chosen one alone; inside,
+                auto-fill bounded by the container width → 3 columns on a large
+                screen, 2 then 1 when the rails eat the room. */}
+            {nothingShown ? (
+              <p className="rounded-xl bg-card/60 p-10 text-center text-[12.5px] text-muted-foreground">
+                {loading ? t('agentsGrid.loading') : t('agentsGrid.noMatchingProject')}
+              </p>
+            ) : chosen ? (
+              <div className="flex flex-col gap-4">{renderSection(chosen.section, chosen.resting)}</div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {sections.map((section) => renderSection(section))}
+                <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} allOpen={layout === 'list'} />
+              </div>
+            )}
             </div>
-          )}
           </div>
         </div>
       </div>

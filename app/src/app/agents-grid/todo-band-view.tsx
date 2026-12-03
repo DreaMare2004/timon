@@ -2,8 +2,9 @@
 
 /**
  * The top of the Projects view: the "To do" band, the bar of the filter a box
- * sets with its grouped action, and the controls of the page's order, layout
- * and state lines. The counts, the sort and the run come from `todo-band.ts`.
+ * sets with its grouped action, and the controls of the page's order (a
+ * funnel opening a menu), layout and state lines. The counts, the sort and the
+ * run come from `todo-band.ts`.
  *
  * Colour stays scarce (the page read as a Christmas tree): a box is a neutral
  * surface, its number and label neutral text; only its picto takes a tint,
@@ -12,11 +13,13 @@
 
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import Link from 'next/link';
-import { Activity, CircleAlert, LayoutGrid, List, Loader2, X } from 'lucide-react';
+import { Activity, Check, CircleAlert, LayoutGrid, List, ListFilter, Loader2, X } from 'lucide-react';
 import { external } from '@/components/project-signal/external-href';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { t } from '@/lib/i18n';
+import { MENU_FOLLOWS } from '@/lib/menu-colours';
 import { cn } from '@/lib/utils';
 import {
   bandColumns, boxText, bulkActionOf, LAYOUTS, SORT_MODES,
@@ -152,7 +155,7 @@ export function FilterBar({ box, shown, pending, progress, nameOf, onRun, onClea
   );
 }
 
-/** Two or three buttons side by side, one pressed: the sort and the layout. */
+/** Two buttons side by side, one pressed: the layout. */
 function Segments<K extends string>({ label, options, value, onChange }: {
   label: string;
   options: readonly { key: K; label: string; icon?: ReactElement }[];
@@ -205,14 +208,48 @@ const SORT_LABEL: Record<SortMode, () => string> = {
   name: () => t('agentsGrid.band.sort.name'),
 };
 
-export function SortSegments({ value, onChange }: { value: SortMode; onChange: (mode: SortMode) => void }) {
+/**
+ * The sort: a funnel beside the search, whose tooltip says the order in
+ * force, opening a menu of the three orders with a check on the current one.
+ * A menu rather than segments: the toolbar keeps to a row of pictos.
+ */
+export function SortMenu({ value, onChange }: { value: SortMode; onChange: (mode: SortMode) => void }) {
+  const current = t('agentsGrid.band.sort.current', { mode: SORT_LABEL[value]() });
   return (
-    <Segments
-      label={t('agentsGrid.band.sort.label')}
-      options={SORT_MODES.map((key) => ({ key, label: SORT_LABEL[key]() }))}
-      value={value}
-      onChange={onChange}
-    />
+    <div className="flex items-center rounded-lg bg-card/70 p-0.5 backdrop-blur">
+      {/* Not modal: it opens nothing, and a modal menu would lock the page's scroll under it. */}
+      <DropdownMenu modal={false}>
+        <Tip label={current}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={current}
+              data-sort-menu={value}
+              className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors motion-reduce:transition-none hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-foreground/[0.08] data-[state=open]:text-foreground"
+            >
+              <ListFilter aria-hidden className="size-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+        </Tip>
+        <DropdownMenuContent align="end" className="min-w-40" aria-label={t('agentsGrid.band.sort.label')}>
+          {SORT_MODES.map((mode) => {
+            const on = mode === value;
+            return (
+              <DropdownMenuItem
+                key={mode}
+                role="menuitemradio"
+                aria-checked={on}
+                data-sort-mode={mode}
+                onSelect={() => onChange(mode)}
+              >
+                <Check aria-hidden className={cn(MENU_FOLLOWS, !on && 'invisible')} />
+                {SORT_LABEL[mode]()}
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
