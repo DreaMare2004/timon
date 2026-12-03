@@ -1,5 +1,5 @@
 {
-  "apiVersion": 22,
+  "apiVersion": 23,
   "clientContext": {
     "api": {
       "type": "function",
@@ -804,6 +804,18 @@
       "MenuActionItem": {
         "type": "export",
         "since": 22
+      },
+      "useProjectSignal": {
+        "type": "export",
+        "since": 23
+      },
+      "ProjectSignalLine": {
+        "type": "export",
+        "since": 23
+      },
+      "ProjectSignalAction": {
+        "type": "export",
+        "since": 23
       }
     },
     "api.js": {
