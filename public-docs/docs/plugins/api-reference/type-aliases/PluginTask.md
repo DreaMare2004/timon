@@ -5,6 +5,8 @@
 
 > **PluginTask** = `object`
 
+A task as a plugin reads it: the board's row, plus its links to other systems.
+
 ## Properties
 
 ### agent\_name
@@ -16,6 +18,10 @@
 ### attachment\_count
 
 > **attachment\_count**: `number`
+
+Files attached to the task, its verification root's included (an
+ iteration works with them). The files themselves stay behind the HTTP
+ routes `/api/tasks/:id/attachments`.
 
 ***
 
@@ -40,6 +46,8 @@
 ### deps
 
 > **deps**: `string`
+
+JSON array of task ids, as the board stores it.
 
 ***
 
@@ -89,11 +97,15 @@
 
 > **mirror**: `boolean`
 
+Inert image of an external ticket: never dispatched.
+
 ***
 
 ### owner\_user\_id
 
 > **owner\_user\_id**: `string` \| `null`
+
+Account the task belongs to; `plugin:<id>` when a plugin job created it.
 
 ***
 
@@ -107,6 +119,8 @@
 
 > **plan\_group**: `string` \| `null`
 
+Group of the series plan this task belongs to; `null` = none.
+
 ***
 
 ### priority
@@ -118,6 +132,8 @@
 ### project
 
 > **project**: `string` \| `null`
+
+Explicit project slug; `null` = derived from the agent.
 
 ***
 

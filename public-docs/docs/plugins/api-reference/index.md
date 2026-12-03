@@ -121,7 +121,7 @@ contexts are distinct; import these contracts as types in plugin code.
 - [PluginBrowserRecordingOp](type-aliases/PluginBrowserRecordingOp.md)
 - [PluginBrowserRecordingRef](type-aliases/PluginBrowserRecordingRef.md)
 - [PluginBrowserRecordingStep](type-aliases/PluginBrowserRecordingStep.md)
-- [PluginBrowserSession](type-aliases/PluginBrowserSession.md)
+- [~~PluginBrowserSession~~](type-aliases/PluginBrowserSession.md)
 - [PluginBusinessEvent](type-aliases/PluginBusinessEvent.md)
 - [PluginBusinessEventDefinition](type-aliases/PluginBusinessEventDefinition.md)
 - [PluginBusinessEventInput](type-aliases/PluginBusinessEventInput.md)
