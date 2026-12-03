@@ -50,7 +50,7 @@ function subscribe(listener) {
 /** Resolves once the build passed: the band waits for it before the next project. */
 function rerun(slug) {
   setBuild(slug, 'running')
-  return new Promise((resolve) => setTimeout(() => { setBuild(slug, 'passed'); resolve() }, 1500))
+  return /** @type {Promise<void>} */ (new Promise((resolve) => setTimeout(() => { setBuild(slug, 'passed'); resolve() }, 1500)))
 }
 
 const picto = (d) => h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d }))
@@ -90,7 +90,7 @@ function CiLine() {
     }] : [])
   }, [report, slug, state])
 
-  if (!signal || !state) return null
+  if (!signal || !slug || !state) return null
   return h(ProjectSignalLine, {
     icon: picto(CI_ICON),
     label: t('line'),
