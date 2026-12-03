@@ -15,6 +15,8 @@ Copy that directory to your own plugin directory. Read `package.json` and `lib/c
 
 The client imports React from the platform and returns the disposer from `ctx.slots.register`. Keep React external if you later add a bundler.
 
+The example lists `@timon-ai/sdk` in its development dependencies. Run `npm install` in your copy if you want your editor to show the types of `ctx`; the plugin runs without it, because Timon supplies everything at run time. The SDK is on npm, under the MIT licence ([Get the SDK](overview.md#get-the-sdk-and-the-examples)).
+
 ## Install and inspect
 
 :::note Work outside `~/.timon`
