@@ -575,6 +575,14 @@ export function clientTurnState(missionId: string, turnEnded: boolean): { turnAc
   };
 }
 
+/** Is the mission working right now, as every activity view reads it? A
+ *  persistent backend's mission stays `running` in the database between two
+ *  turns, so the status alone counts an agent that finished its turn as busy.
+ *  A replay Timon still owes counts as work in progress (TODO #666). */
+export function missionTurnActive(missionId: string): boolean {
+  return clientTurnState(missionId, false).turnActive;
+}
+
 /* ────────────────────────────────────────────────────────────────────────────
    Concurrency guards (anti-freeze) — global cap + load watchdog
    ──────────────────────────────────────────────────────────────────────────── */

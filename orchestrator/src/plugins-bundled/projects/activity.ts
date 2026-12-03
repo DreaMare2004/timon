@@ -8,7 +8,7 @@
  * its agent's name.
  */
 import { z } from 'zod';
-import type { AgentSummary } from '../../agent.js';
+import { missionTurnActive, type AgentSummary } from '../../agent.js';
 import { dbApi, type DbViewer } from '../../db.js';
 import type { Workspace } from '../../workspaces.js';
 
@@ -17,7 +17,7 @@ export const ACTIVITY_DAYS = 7;
 export const projectsActivityResponseSchema = z.object({
   /** Last known activity of each project (lower-case slug), epoch ms. */
   activity: z.record(z.string(), z.number()),
-  /** Agents with a running mission, per project (lower-case slug), sorted. A project with none is absent. */
+  /** Agents whose mission is in a turn right now, per project (lower-case slug), sorted. A project with none is absent. */
   in_mission: z.record(z.string(), z.array(z.string())),
   /** The seven local days the counts cover, oldest first (`YYYY-MM-DD`, the daemon's time zone). */
   days: z.array(z.string()).length(ACTIVITY_DAYS),
@@ -46,14 +46,25 @@ function localDate(at: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Agents with a running mission, per project. */
-export function agentsInMission(agents: readonly AgentSummary[], viewer: DbViewer | null, now: number): Record<string, string[]> {
+/**
+ * Agents at work, per project: a running mission counts only while its turn
+ * is active, the rule of `/api/agents/active`. A persistent backend keeps its
+ * mission `running` between turns until the idle reaper, so the status alone
+ * would show an agent that finished as still working. `turnActive` is the
+ * seam a test uses in place of the live processes.
+ */
+export function agentsInMission(
+  agents: readonly AgentSummary[],
+  viewer: DbViewer | null,
+  now: number,
+  turnActive: (missionId: string) => boolean = missionTurnActive,
+): Record<string, string[]> {
   const projectOf = new Map<string, string>();
   for (const a of agents) if (a.project) projectOf.set(a.name, a.project.toLowerCase());
   const byProject = new Map<string, Set<string>>();
   // `endedSince = now`: only the running ones come back.
   for (const m of dbApi.listActiveMissions(now, viewer)) {
-    if (m.status !== 'running') continue;
+    if (m.status !== 'running' || !turnActive(m.id)) continue;
     const slug = projectOf.get(m.agent_name);
     if (!slug) continue;
     const names = byProject.get(slug) ?? new Set<string>();

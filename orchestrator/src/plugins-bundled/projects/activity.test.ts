@@ -10,7 +10,8 @@ const { db, dbApi } = await import('../../db.js');
 await import('../../../tests/helpers/claude-provider.js');
 const { agentDir } = await import('../../paths.js');
 const { registerRoutes } = await import('./routes.js');
-const { dayStarts, projectsActivityResponseSchema } = await import('./activity.js');
+const { agentsInMission, dayStarts, projectsActivityResponseSchema } = await import('./activity.js');
+const { listAgents } = await import('../../agent.js');
 
 function agent(name: string, project: string | null): void {
   mkdirSync(agentDir(name), { recursive: true });
@@ -78,7 +79,19 @@ test('agents in a mission per project, and missions per day per workspace, scope
   const ada = await get('ada');
   assert.equal(ada.status, 200, JSON.stringify(ada.body));
   const body = projectsActivityResponseSchema.parse(ada.body);
-  assert.deepEqual(body.in_mission, { alpha: ['alpha.coder', 'alpha.reviewer'] }, 'running only, deduplicated, without another account\'s');
+  // No process holds these missions: each one sits between two turns.
+  assert.deepEqual(body.in_mission, {}, 'a running mission whose turn is over is not at work');
+  // With a turn active, running only, deduplicated, without another account's.
+  const inTurn = new Set(['m-alpha-1', 'm-alpha-3', 'm-beta-done', 'm-gamma-eve']);
+  assert.deepEqual(
+    agentsInMission(listAgents(), { id: 'ada', isSuperadmin: false }, Date.now(), (id) => inTurn.has(id)),
+    { alpha: ['alpha.coder', 'alpha.reviewer'] },
+  );
+  assert.deepEqual(
+    agentsInMission(listAgents(), { id: 'ada', isSuperadmin: false }, Date.now(), (id) => id === 'm-alpha-2'),
+    { alpha: ['alpha.coder'] },
+    'the agent counts through whichever of its missions is in a turn',
+  );
   assert.equal(body.days.length, 7);
   assert.match(body.days[6]!, /^\d{4}-\d{2}-\d{2}$/);
   // Today: three running alpha missions and the finished beta one; the lead's
@@ -87,7 +100,11 @@ test('agents in a mission per project, and missions per day per workspace, scope
   assert.deepEqual(body.workspaces.empty?.missions_per_day, [0, 0, 0, 0, 0, 0, 0]);
 
   const eve = projectsActivityResponseSchema.parse((await get('eve')).body);
-  assert.deepEqual(eve.in_mission, { gamma: ['gamma.coder'] });
+  assert.deepEqual(eve.in_mission, {});
+  assert.deepEqual(
+    agentsInMission(listAgents(), { id: 'eve', isSuperadmin: false }, Date.now(), (id) => inTurn.has(id)),
+    { gamma: ['gamma.coder'] },
+  );
   assert.deepEqual(eve.workspaces.studio?.missions_per_day, [0, 0, 0, 0, 0, 0, 0]);
 });
 
