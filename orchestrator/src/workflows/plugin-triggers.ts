@@ -5,6 +5,7 @@ import { callIntegration, integrationJson, parseIntegrationValue, PluginIntegrat
 import type { IntegrationRegistration } from '../plugins/integration-registry.js';
 import type { PluginBusinessEvent, PluginBusinessEventInput, PluginIntegrationDisposer, PluginWorkflowTriggerDefinition } from '../plugins/integration-types.js';
 import { redactDeep } from '../secrets/redact.js';
+import { currentTriggerOrigin } from '../triggers/origin.js';
 import { evaluateExpr } from './expr.js';
 import { pluginNodeReference } from './nodes/registry.js';
 import { allTriggers, launchTrigger, workflowDefinition, type WorkflowTrigger } from './triggers.js';
@@ -205,9 +206,10 @@ export async function publishPluginBusinessEvent(
       db.prepare('UPDATE workflow_triggers SET last_run_at=? WHERE workflow_id=? AND node_id=?').run(Date.now(), trigger.workflow_id, trigger.node_id);
     } catch (error) { failures.push(error); report(error); }
   }
-  // Other plugins listening to this event get it after the workflows, queued:
-  // their handlers neither delay this call nor change what it returns.
-  integrationRegistries.listeners.dispatch(event, pluginId, lease.signal);
+  // Other plugins listening to this event, and the native triggers, get it
+  // after the workflows, queued: their handlers neither delay this call nor
+  // change what it returns. The origin is read here, in the publisher's call.
+  integrationRegistries.listeners.dispatch(event, pluginId, lease.signal, { triggerId: currentTriggerOrigin() });
   // Retrying after a partial failure reuses persisted source keys, so successful
   // subscribers are not run twice and failed ones are never silently acknowledged.
   if (failures.length) throw new AggregateError(failures, 'Business event delivery failed for one or more workflows');

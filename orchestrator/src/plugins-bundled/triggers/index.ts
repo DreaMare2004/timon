@@ -19,6 +19,7 @@ import { bus, type BusEvent } from '../../bus.js';
 import { createNotification } from '../../notifications.js';
 import { emitAutomationEvent } from '../../plugins/automation-events.js';
 import { registerActionProvider } from '../../triggers/actions.js';
+import { startBusinessEventSource } from '../../triggers/business-events.js';
 import { armSchedules, fireTrigger, stopCoalescing, tickSchedules } from '../../triggers/engine.js';
 import { createEventDispatcher } from '../../triggers/events.js';
 import { startWebhookOutbox } from '../../triggers/outbound.js';
@@ -145,6 +146,8 @@ export function apply(ctx: Context): void {
 
   ctx.effect(() => startScheduleSource());
   ctx.effect(() => startEventSource());
+  // Plugin business events, through the same listeners as a plugin's `ctx.businessEvents.on`.
+  ctx.effect(() => startBusinessEventSource());
   ctx.effect(() => startWebhookOutbox());
   ctx.effect(() => () => stopCoalescing());
   ctx.effect(() => () => stopScripts());
