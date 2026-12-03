@@ -8,14 +8,30 @@
  * named by its title, never a labelled button that would cut the row's text.
  */
 
-import { forwardRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from 'react';
+import { forwardRef, type ComponentPropsWithoutRef, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { ChatLink } from '@/components/chat/chat-link';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export { ProviderSection as PanelSection, ProviderSettingRow as PanelRow } from '@/components/provider-page/provider-section';
 
 const ICON_ACTION = 'size-8 shrink-0 text-muted-foreground hover:text-foreground';
+
+/** Shown on the gesture, the same as a state line's (`signal-line.tsx`). */
+const TIP = 'max-w-72 rounded-md bg-popover px-2 py-1 text-[11.5px] font-medium text-popover-foreground shadow-elev-2';
+
+/** A real tooltip on an action: the browser's `title` is slow, unstyled and absent on touch. */
+export function ActionTip({ label, children }: { label: string; children: ReactElement }): ReactElement {
+  return (
+    <TooltipProvider delayDuration={300} skipDelayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent side="top" sideOffset={4} className={TIP}>{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 type IconActionProps = Omit<ComponentPropsWithoutRef<typeof Button>, 'children' | 'title'> & {
   label: string;
@@ -29,24 +45,37 @@ const TONE = {
   alert: 'text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300',
 } as const;
 
-/** A row's action: an icon, its name in the title and for a screen reader. */
+/**
+ * A row's action: an icon, its name in a tooltip and for a screen reader.
+ * A refused action stays hoverable (`aria-disabled`, not `disabled`): its
+ * tooltip is what says why.
+ */
 export const IconAction = forwardRef<HTMLButtonElement, IconActionProps>(function IconAction(
-  { label, tone, className, children, ...rest },
+  { label, tone, className, children, disabled, onClick, ...rest },
   ref,
 ) {
   return (
-    <Button
-      ref={ref}
-      type="button"
-      size="icon"
-      variant="ghost"
-      aria-label={label}
-      title={label}
-      className={cn(ICON_ACTION, tone && TONE[tone], className)}
-      {...rest}
-    >
-      {children}
-    </Button>
+    <ActionTip label={label}>
+      <Button
+        ref={ref}
+        type="button"
+        size="icon"
+        variant="ghost"
+        aria-label={label}
+        aria-disabled={disabled || undefined}
+        className={cn(ICON_ACTION, tone && TONE[tone], disabled && 'cursor-not-allowed opacity-50 hover:bg-transparent', className)}
+        onClick={(event: MouseEvent<HTMLButtonElement>) => {
+          if (disabled) {
+            event.preventDefault();
+            return;
+          }
+          onClick?.(event);
+        }}
+        {...rest}
+      >
+        {children}
+      </Button>
+    </ActionTip>
   );
 });
 
@@ -59,22 +88,26 @@ export function ChatAction({ href, label, onOpen, children }: {
   children: ReactNode;
 }): ReactElement {
   return (
-    <Button asChild type="button" size="icon" variant="ghost" className={ICON_ACTION}>
-      <ChatLink href={href} aria-label={label} title={label} onClick={onOpen}>
-        {children}
-      </ChatLink>
-    </Button>
+    <ActionTip label={label}>
+      <Button asChild type="button" size="icon" variant="ghost" className={ICON_ACTION}>
+        <ChatLink href={href} aria-label={label} onClick={onOpen}>
+          {children}
+        </ChatLink>
+      </Button>
+    </ActionTip>
   );
 }
 
 /** A row's action that opens an address in a new tab. */
 export function LinkAction({ href, label, children }: { href: string; label: string; children: ReactNode }): ReactElement {
   return (
-    <Button asChild type="button" size="icon" variant="ghost" className={ICON_ACTION}>
-      <a href={href} target="_blank" rel="noreferrer" aria-label={label} title={label}>
-        {children}
-      </a>
-    </Button>
+    <ActionTip label={label}>
+      <Button asChild type="button" size="icon" variant="ghost" className={ICON_ACTION}>
+        <a href={href} target="_blank" rel="noreferrer" aria-label={label}>
+          {children}
+        </a>
+      </Button>
+    </ActionTip>
   );
 }
 
@@ -94,10 +127,4 @@ export function RowGlyph({ tone, children }: { tone?: 'ok' | 'idle' | 'warn' | '
       {children}
     </span>
   );
-}
-
-/** The last gesture's refusal, under the rows it came from. */
-export function ActionError({ error }: { error: string | null }): ReactElement | null {
-  if (!error) return null;
-  return <p role="alert" className="m-0 break-words px-1 text-xs text-destructive">{error}</p>;
 }

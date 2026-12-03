@@ -15,7 +15,7 @@ const ACME = { slug: 'acme', name: 'Acme', color: '#112233', icon: '', workspace
 /** The colour the daemon draws from the name "Acme": the same formula as `autoColor`. */
 const AUTO_ACME = '#d742b4';
 
-async function mount(slug: string | null, opts: { agentsLeft?: string[] } = {}) {
+async function mount(slug: string | null, opts: { agentsLeft?: string[]; agents?: unknown[] } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -45,6 +45,7 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[] } = {}) 
       return Response.json({ projects: [ACME, { slug: 'beta', name: 'Beta' }] });
     }
     if (url === '/api/ui/projects' && method === 'POST') return Response.json({ ok: true });
+    if (url === '/api/ui/agents' && method === 'GET') return Response.json({ agents: opts.agents ?? [] });
     if (url === '/api/ui/projects/acme/meta' && method === 'PUT') {
       // The daemon answers with what it stored: an emptied colour comes back drawn from the name.
       const sent = JSON.parse(String(init.body)) as { color?: string };
@@ -172,6 +173,25 @@ test('Git and Services are the project\'s state lines, and a tab none of its lin
   } finally {
     await view.unmount();
     for (const dispose of disposers) dispose();
+  }
+});
+
+test('a click on an agent opens its conversation, and its chat icon names the gesture in a tooltip', async () => {
+  const view = await mount('acme', { agents: [{ name: 'acme.coder', project: 'acme', role: 'coder' }, { name: 'other.coder', project: 'beta' }] });
+  try {
+    await view.press(view.document.querySelector('[data-project-tab="agents"]'));
+    const rows = Array.from(view.document.querySelectorAll('[data-project-agent]')).map((row) => row.getAttribute('data-project-agent'));
+    assert.deepEqual(rows, ['acme.coder'], 'the project\'s agents only');
+    const open = view.document.querySelector('[data-project-agent="acme.coder"] [data-project-agent-open]');
+    assert.equal(open?.tagName, 'A', 'the agent itself is the link');
+    assert.equal(open?.getAttribute('href'), '/chat?agent=acme.coder');
+    const icon = view.document.querySelector('[data-project-agent="acme.coder"] a:not([data-project-agent-open])');
+    assert.equal(icon?.getAttribute('aria-label'), open?.getAttribute('aria-label'));
+    assert.equal(icon?.getAttribute('title'), null, 'a real tooltip, not the browser\'s title');
+    await view.click(open);
+    assert.ok(view.events.includes('closed'), 'the panel leaves for the conversation');
+  } finally {
+    await view.unmount();
   }
 });
 

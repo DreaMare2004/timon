@@ -34,7 +34,7 @@ import { isAsleep } from '@/app/agents-grid/project-health';
 import { humanAge } from '@/app/agents-grid/types';
 import { BottomSheet } from '@/app/agents/bottom-sheet';
 import { PageFrameProbe } from '@/app/agents/page-frame';
-import { IconAction } from './panel-rows';
+import { ActionTip, IconAction } from './panel-rows';
 import { OverviewTab } from './overview-tab';
 import type { ProjectTab } from './project-tabs';
 import { EMPTY_FIELDS, ProjectFieldRows, ProjectMark, SettingsTab, type ProjectField } from './settings-tab';
@@ -124,11 +124,13 @@ export function ProductProjectPanel(): ReactElement | null {
       workspaceColor={creating ? null : data.workspace?.color ?? null}
       menu={host.remove ? (
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" size="icon" variant="ghost" className="size-8 text-muted-foreground" aria-label={t('projectPanel.more')} title={t('projectPanel.more')} data-project-panel-menu="">
-              <MoreHorizontal aria-hidden className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
+          <ActionTip label={t('projectPanel.more')}>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" size="icon" variant="ghost" className="size-8 text-muted-foreground" aria-label={t('projectPanel.more')} data-project-panel-menu="">
+                <MoreHorizontal aria-hidden className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+          </ActionTip>
           <DropdownMenuContent align="end" className="min-w-40">
             <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => { void host.remove?.(); }}>
               <Trash2 aria-hidden />
