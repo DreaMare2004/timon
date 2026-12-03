@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { toProjectProblem, type ProjectProblem, type ProjectSignalProblem } from '@/components/project-signal/problems';
 import {
-  boxText, buildTodoBand, bulkActionOf, compareProjects, parseLayout, parseSortMode, runBulk,
+  bandColumns, boxText, buildTodoBand, bulkActionOf, compareProjects, parseLayout, parseSignals, parseSortMode, runBulk,
   type BulkProgress, type Sortable,
 } from './todo-band';
 
@@ -94,4 +94,15 @@ test('a stored sort or layout that is not known falls back on the defaults', () 
   assert.equal(parseSortMode(null), 'activity');
   assert.equal(parseLayout('list'), 'list');
   assert.equal(parseLayout('grid'), 'cards');
+  assert.equal(parseSignals('hidden'), 'hidden');
+  assert.equal(parseSignals('off'), 'shown');
+  assert.equal(parseSignals(null), 'shown');
+});
+
+test('the band spreads one equal column per box over the width, and wraps beyond six', () => {
+  assert.equal(bandColumns(1), 1);
+  assert.equal(bandColumns(4), 4);
+  assert.equal(bandColumns(6), 6);
+  assert.equal(bandColumns(9), 6);
+  assert.equal(bandColumns(0), 1);
 });

@@ -48,6 +48,18 @@ export function buildTodoBand(entries: readonly { slug: string; problems: readon
   return [...boxes.values()].sort(compareBoxes);
 }
 
+/**
+ * Beyond this many boxes, a wide screen wraps them: the band spreads its
+ * boxes over the whole width, one equal column each, and seven boxes in one
+ * row would squeeze their labels.
+ */
+export const BAND_MAX_COLUMNS = 6;
+
+/** The columns of the band on a wide screen: one per box shown, up to `BAND_MAX_COLUMNS`. */
+export function bandColumns(boxes: number): number {
+  return Math.max(1, Math.min(boxes, BAND_MAX_COLUMNS));
+}
+
 /** The text of a box: what the problem calls its group, else its own label. */
 export function boxText(box: BandBox): string {
   return box.problem.groupLabel?.(box.slugs.length, box.total) ?? box.problem.label;
@@ -118,8 +130,13 @@ export type SortMode = typeof SORT_MODES[number];
 export const LAYOUTS = ['cards', 'list'] as const;
 export type Layout = typeof LAYOUTS[number];
 
+/** The projects' state lines (git, containers, a plugin's CI…): shown, or all hidden at once. */
+export const SIGNALS_MODES = ['shown', 'hidden'] as const;
+export type SignalsMode = typeof SIGNALS_MODES[number];
+
 export const SORT_STORAGE_KEY = 'timon.agents-grid.sort';
 export const LAYOUT_STORAGE_KEY = 'timon.agents-grid.layout';
+export const SIGNALS_STORAGE_KEY = 'timon.agents-grid.signals';
 
 export function parseSortMode(raw: string | null | undefined): SortMode {
   return (SORT_MODES as readonly string[]).includes(raw ?? '') ? raw as SortMode : 'activity';
@@ -127,6 +144,10 @@ export function parseSortMode(raw: string | null | undefined): SortMode {
 
 export function parseLayout(raw: string | null | undefined): Layout {
   return (LAYOUTS as readonly string[]).includes(raw ?? '') ? raw as Layout : 'cards';
+}
+
+export function parseSignals(raw: string | null | undefined): SignalsMode {
+  return (SIGNALS_MODES as readonly string[]).includes(raw ?? '') ? raw as SignalsMode : 'shown';
 }
 
 /** What the sort reads of a project. */
