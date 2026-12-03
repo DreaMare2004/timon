@@ -1,6 +1,6 @@
 // Generated from packages/sdk/src/contract/usage.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
 /** `ctx.usage`: a backend's quota usage, as a plugin reads or reports it (TODO #512). */
-import type { AccountUsage, UsageProbeOptions } from './provider-kit.js';
+import type { AccountUsage, UsageProbeOptions } from '../../backends/types.js';
 /**
  * One backend's usage, as a PLUGIN sees it (`ctx.usage`, permission
  * `usage:read`).

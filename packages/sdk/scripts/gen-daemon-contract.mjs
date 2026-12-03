@@ -17,14 +17,18 @@
  * `plugins/sdk-contract.test.ts` refuses a stale copy.
  *
  * The declarations are what `tsc` emits for the contract, with each specifier
- * that leaves `src/contract/` (the provider door, `provider-kit.ts`) rewritten
- * to stay valid from the daemon's folder.
+ * that leaves `src/contract/` rewritten to stay valid from the daemon's folder:
+ * a module of the provider contract (`src/provider/`, the SDK's MIT copy of the
+ * daemon's provider kit) is named by the daemon module it copies
+ * (`provider-mirror.mjs`), so the daemon checks its plugin context against its
+ * own provider types, held equal to the copy by `backends/sdk-provider-mirror.test.ts`.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { daemonModuleOf, MIRROR } from './provider-mirror.mjs';
 
 const PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(PACKAGE, '..', '..');
@@ -43,8 +47,11 @@ const posix = (p) => p.split(sep).join('/');
 /** A specifier written in `src/contract/<file>`, as the same file in `TARGET` must write it. */
 function rewrite(specifier) {
   if (!specifier.startsWith('.')) return specifier;
-  const absolute = resolve(CONTRACT, specifier);
+  let absolute = resolve(CONTRACT, specifier);
   if (dirname(absolute) === CONTRACT) return specifier;
+  if (absolute.startsWith(MIRROR + sep)) {
+    absolute = daemonModuleOf(relative(MIRROR, absolute).replace(/\.js$/, '.ts')).replace(/\.ts$/, '.js');
+  }
   const moved = posix(relative(TARGET, absolute));
   return moved.startsWith('.') ? moved : `./${moved}`;
 }
@@ -64,7 +71,7 @@ export function render() {
     }));
     const result = spawnSync(process.execPath, [compiler(), '-p', config], { encoding: 'utf8' });
     if (result.status !== 0) throw new Error(`the contract does not compile:\n${result.stdout}${result.stderr}`);
-    const emitted = join(out, posix(relative(REPO, CONTRACT)));
+    const emitted = join(out, posix(relative(join(PACKAGE, 'src'), CONTRACT)));
     const files = {};
     for (const leaf of leaves) {
       const name = leaf.replace(/\.ts$/, '.d.ts');

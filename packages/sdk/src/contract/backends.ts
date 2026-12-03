@@ -1,7 +1,7 @@
 /** Public plugin types, extracted from the host implementations (TODO #512). */
-import type {
-  BackendCapabilities, CatalogModel, PermissionModel, RateLimitReporting, ReasoningControl,
-} from './provider-kit.js';
+import type { BackendCapabilities, PermissionModel, RateLimitReporting } from '../provider/types.js';
+import type { CatalogModel } from '../provider/catalog-model.js';
+import type { ReasoningControl } from '../provider/reasoning-control.js';
 
 /** A subject the provider has not seen work on the real program (`declares.unverified`). */
 export type PluginBackendUnverified = {

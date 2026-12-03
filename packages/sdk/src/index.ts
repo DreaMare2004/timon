@@ -432,11 +432,11 @@ export type {
 } from './contract/integration.js';
 
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
-export type { AccountUsage, UsageProbeOptions, UsageWindow } from './contract/provider-kit.js';
+export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
 
 import type { PluginEventKind } from './contract/events.js';
 import type { UsageEntry } from './contract/usage.js';
-import type { UsageProbeOptions } from './contract/provider-kit.js';
+import type { UsageProbeOptions } from './provider/types.js';
 
 /** Readable alias for the current API contract version. */
 export { PLUGIN_API_VERSION as apiVersion } from './contract/manifest.js';
@@ -790,32 +790,32 @@ export type {
 } from './contract/realtime.js';
 
 /** Provider authoring contracts; exported by the SDK in API 4. */
-export type { RegisteredProfile } from './contract/provider-kit.js';
+export type { RegisteredProfile } from './provider/types.js';
 export type {
   BackendProfile, Dialect, EnvResolver, SecretRef, BuildSpawnOpts, SpawnResult,
   ProfileRuntime, ProviderConfig, NormalizedEvent, PermissionModel,
   RateLimitReporting, SessionStore, ImageAttachment, LocalEnvPolicy, DiscoveredModel,
   NativeCompact, NativeCompactContext, NativeCompactResult,
-} from './contract/provider-kit.js';
+} from './provider/types.js';
 /** Backends with no local process (`transport: 'remote'`); exported in API 7. */
 export type {
   RemoteDialect, RemoteSessionOpenArgs, RemoteSessionHost, SessionEnd, SessionDriver, SessionHost,
   SessionInfo, SessionCapabilities, TurnOutcome, PermissionRequest, PermissionDecision, PermissionWait, ApprovalScope,
   RemoteResumeState, RemoteSessionResume,
-} from './contract/provider-kit.js';
+} from './provider/types.js';
 /** An agent's own blocking question, as a card (`SessionHost.ask`), API 14. */
 export type {
   SessionAnswer, SessionAskOutcome, SessionAskRequest, SessionQuestion, SessionQuestionOption,
-} from './contract/provider-kit.js';
+} from './provider/types.js';
 
 /** For whom a backend's resolver and session are called (`EnvResolver`, `RemoteSessionOpenArgs.launch`), API 7. */
-export type { BackendLaunchContext } from './contract/provider-kit.js';
+export type { BackendLaunchContext } from './provider/types.js';
 /** Declared backend capabilities (`Dialect.capabilities`, `BackendProfile.capabilities`), API 7. */
-export type { BackendCapabilities, BackendCapability } from './contract/provider-kit.js';
-export type { CatalogModel } from './contract/provider-kit.js';
+export type { BackendCapabilities, BackendCapability } from './provider/types.js';
+export type { CatalogModel } from './provider/catalog-model.js';
 export type {
   DeclaredReasoningControl, ModelReasoning, ReasoningControl,
-} from './contract/provider-kit.js';
+} from './provider/reasoning-control.js';
 export type { LocalBackendFile } from './contract/local-backends.js';
 
 /** A declarative pack reference to its own declared secret setting. */
