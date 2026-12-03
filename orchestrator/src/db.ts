@@ -2376,16 +2376,16 @@ export {
   type SpanKind, type SpanStatus, type SpanOpenOp, type SpanCloseOp, type SpanOp,
 } from './backends/span-types.js';
 import type { SpanKind, SpanOp, SpanStatus } from './backends/span-types.js';
-import type { MessageKind, MessageStatus } from './plugins/contract/messages.js';
-import type { TaskType as ContractTaskType } from './plugins/contract/tasks.js';
+import type { MessageKind, MessageStatus } from './plugins/sdk-contract/messages.js';
+import type { TaskType as ContractTaskType } from './plugins/sdk-contract/tasks.js';
 import type { Assert, Equals } from './type-equality.js';
-import type { NotificationType } from './plugins/contract/notifications.js';
-import type { LayoutProposalStatus, CommandRequestStatus } from './plugins/contract/layout.js';
-import type { UiDocumentStatus, UiDocumentOriginKind, UiDocumentBridge } from './plugins/contract/ui-documents.js';
-export type { UiDocumentStatus, UiDocumentOriginKind, UiDocumentBridge } from './plugins/contract/ui-documents.js';
-export type { LayoutProposalStatus, CommandRequestStatus } from './plugins/contract/layout.js';
-export type { NotificationType } from './plugins/contract/notifications.js';
-export type { MessageKind, MessageStatus } from './plugins/contract/messages.js';
+import type { NotificationType } from './plugins/sdk-contract/notifications.js';
+import type { LayoutProposalStatus, CommandRequestStatus } from './plugins/sdk-contract/layout.js';
+import type { UiDocumentStatus, UiDocumentOriginKind, UiDocumentBridge } from './plugins/sdk-contract/ui-documents.js';
+export type { UiDocumentStatus, UiDocumentOriginKind, UiDocumentBridge } from './plugins/sdk-contract/ui-documents.js';
+export type { LayoutProposalStatus, CommandRequestStatus } from './plugins/sdk-contract/layout.js';
+export type { NotificationType } from './plugins/sdk-contract/notifications.js';
+export type { MessageKind, MessageStatus } from './plugins/sdk-contract/messages.js';
 
 export type SpanRow = {
   /** Backend tool_use_id when there is one, otherwise a uuid. */

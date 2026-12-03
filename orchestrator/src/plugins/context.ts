@@ -230,17 +230,18 @@ import {
   type PluginPermission,
   type PluginSetting,
 } from './manifest.js';
-import { PLUGIN_EVENT_KINDS, type PluginEventKind } from './contract/events.js';
-import type { PluginPermission as ContractPluginPermission } from './contract/permissions.js';
+import type { PluginEventKind } from './sdk-contract/events.js';
+import { PLUGIN_EVENT_KINDS } from './event-kinds.js';
+import type { PluginPermission as ContractPluginPermission } from './sdk-contract/permissions.js';
 import type { Equals } from '../type-equality.js';
-import type { PluginAsyncEffectHandle, PluginEffect } from './contract/effects.js';
-import type { PluginExecResult, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './contract/core.js';
-import type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './contract/missions.js';
+import type { PluginAsyncEffectHandle, PluginEffect } from './sdk-contract/effects.js';
+import type { PluginExecResult, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './sdk-contract/core.js';
+import type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './sdk-contract/missions.js';
 import type {
   PluginTodo, PluginTodoAttachment, PluginTodoAttachmentInput, PluginTodoInput, PluginTodoLink, PluginTodoLinkInput,
   PluginTodoListFilter, PluginTodoPatch, PluginTodoPromoteInput,
-} from './contract/todos.js';
-import type { PluginContext } from './contract/context.js';
+} from './sdk-contract/todos.js';
+import type { PluginContext } from './sdk-contract/context.js';
 import { guardPluginCallback } from '../kernel/rejection-guard.js';
 import { apiError } from '../api-error.js';
 
@@ -649,24 +650,24 @@ export type PluginHost = {
 
 // ── The contract ──────────────────────────────────────────────────────────────
 
-// Declared in `contract/` (leaf modules the SDK points at), re-exported so the
-// daemon keeps one import site for the whole contract.
-export { PLUGIN_EVENT_KINDS } from './contract/events.js';
-export type { PluginEventKind } from './contract/events.js';
+// Declared in the SDK's contract (read through `sdk-contract/`), re-exported so
+// the daemon keeps one import site for the whole contract.
+export { PLUGIN_EVENT_KINDS } from './event-kinds.js';
+export type { PluginEventKind } from './sdk-contract/events.js';
 export type {
   PluginAsyncEffect, PluginAsyncEffectHandle, PluginDisposer, PluginEffect, PluginEffectHandle, PluginSyncEffect,
-} from './contract/effects.js';
-export type { PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginSqlStatement, PluginStorage } from './contract/core.js';
-export type { PluginSecrets } from './contract/secrets.js';
+} from './sdk-contract/effects.js';
+export type { PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginSqlStatement, PluginStorage } from './sdk-contract/core.js';
+export type { PluginSecrets } from './sdk-contract/secrets.js';
 export type {
   PluginTodo, PluginTodoAttachment, PluginTodoAttachmentInput, PluginTodoErrorCode, PluginTodoInput, PluginTodoLink,
   PluginTodoLinkInput, PluginTodoListFilter, PluginTodoPatch, PluginTodoPromoteInput, PluginTodos,
-} from './contract/todos.js';
-export type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './contract/missions.js';
+} from './sdk-contract/todos.js';
+export type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './sdk-contract/missions.js';
 export type {
   PluginMcpServers, PluginMessages, PluginNotifications, PluginOutbox, PluginQuestions, PluginSkills, PluginUiDocuments,
-} from './contract/facades.js';
-export type { PluginContext } from './contract/context.js';
+} from './sdk-contract/facades.js';
+export type { PluginContext } from './sdk-contract/context.js';
 
 export type PluginSpec = {
   manifest: PluginManifest;

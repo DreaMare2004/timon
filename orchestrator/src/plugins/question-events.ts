@@ -22,12 +22,12 @@ import { todoEventAudience } from './todo-events.js';
 
 import type {
   PluginQuestionEventKind, PluginQuestionEvent, PluginQuestionEventHandler,
-} from './contract/questions.js';
+} from './sdk-contract/questions.js';
 import type { Assert, Equals } from '../type-equality.js';
 export type {
   PluginQuestionEventKind, PluginQuestionActor, PluginQuestionPendingEvent, PluginQuestionResolvedEvent,
   PluginQuestionEvent, PluginQuestionEventMap, PluginQuestionEventHandler,
-} from './contract/questions.js';
+} from './sdk-contract/questions.js';
 
 export const PLUGIN_QUESTION_EVENT_KINDS = Object.freeze(['question_pending', 'question_resolved'] as const);
 /** `PluginQuestionEventKind` spells this list out in the public contract; compilation fails if they part. */

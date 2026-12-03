@@ -35,11 +35,11 @@ import {
   McpOAuthVaultUnavailableError, forgetMcpOAuthTokens, mcpOAuthVaultAvailable, readMcpOAuthClientSecret, readMcpOAuthTokens,
   storeMcpOAuthClientSecret, storeMcpOAuthTokens,
 } from './mcp-oauth-store.js';
-import type { OAuthClient } from './plugins/contract/mcp-servers.js';
+import type { OAuthClient } from './plugins/sdk-contract/mcp-servers.js';
 import type {
   McpExternalConfig, McpServer, McpSummary, McpHttpConfig, McpSource, McpStdioConfig, OAuthStatus, OAuthTokens,
-} from './plugins/contract/mcp-servers.js';
-export type { McpServer, McpSummary, McpExternalConfig, McpHttpConfig, McpSource, McpStdioConfig, McpTransport, OAuthStatus } from './plugins/contract/mcp-servers.js';
+} from './plugins/sdk-contract/mcp-servers.js';
+export type { McpServer, McpSummary, McpExternalConfig, McpHttpConfig, McpSource, McpStdioConfig, McpTransport, OAuthStatus } from './plugins/sdk-contract/mcp-servers.js';
 
 /** A header whose value the vault holds: the secret's id, and what goes before its value (`Bearer `). */
 export type McpHeaderSecret = {

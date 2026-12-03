@@ -34,12 +34,12 @@ import type {
   PluginMissionErrorCode, PluginMissionSendResult, PluginMissionSummary, PluginMissionForkInput,
   PluginMissionFork, PluginMissionSearchFilter, PluginMissionSearchResult, PluginStopScope,
   PluginStopReport, PluginTraceOptions, PluginMissionSpawnOverrides,
-} from './contract/missions.js';
+} from './sdk-contract/missions.js';
 export type {
   PluginMissionErrorCode, PluginMissionSendResult, PluginMissionSummary, PluginMissionForkInput,
   PluginMissionFork, PluginMissionSearchFilter, PluginMissionSearchResult, PluginStopScope,
   PluginStopReport, PluginTraceOptions, PluginMissionSpawnOverrides,
-} from './contract/missions.js';
+} from './sdk-contract/missions.js';
 
 export class PluginMissionError extends Error {
   constructor(readonly code: PluginMissionErrorCode, message: string = code) {

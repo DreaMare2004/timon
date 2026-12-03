@@ -108,7 +108,7 @@ function examplesWithCode() {
 
 /** The contract's API version, read from its source. */
 function contractApiVersion() {
-  const source = readFileSync(join(REPO, 'orchestrator', 'src', 'plugins', 'contract', 'manifest.ts'), 'utf8');
+  const source = readFileSync(join(PACKAGE, 'src', 'contract', 'manifest.ts'), 'utf8');
   const match = /export const PLUGIN_API_VERSION\s*=\s*(\d+)/.exec(source);
   if (!match) throw new Error('PLUGIN_API_VERSION not found in contract/manifest.ts');
   return Number(match[1]);

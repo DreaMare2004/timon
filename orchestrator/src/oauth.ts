@@ -18,12 +18,12 @@
  * already happened instead of "unknown state".
  */
 import { createHash, randomBytes } from 'node:crypto';
-import type { OAuthClient, OAuthMetadata, OAuthTokens } from './plugins/contract/mcp-servers.js';
+import type { OAuthClient, OAuthMetadata, OAuthTokens } from './plugins/sdk-contract/mcp-servers.js';
 import {
   clearPendingFlowsForTests, dropPendingFlow, forgetPendingFlows, pendingFlowHashes, pendingStateHash,
   reapPendingFlows, savePendingFlow, takePendingFlow, type PendingFlowHeader,
 } from './mcp-oauth-pending.js';
-export type { OAuthClient, OAuthMetadata, OAuthTokens } from './plugins/contract/mcp-servers.js';
+export type { OAuthClient, OAuthMetadata, OAuthTokens } from './plugins/sdk-contract/mcp-servers.js';
 
 export type PendingAuth = {
   mcp_id: string;
