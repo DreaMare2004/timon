@@ -18,6 +18,12 @@ test('the workspace dialog keeps its fields inside the box with long labels', as
   const act = (fn: () => void) => React.act(async () => { fn(); });
   t.after(async () => {
     await act(() => root.unmount());
+    // Radix's FocusScope dispatches its unmount event from a setTimeout(0)
+    // queued by the unmount, built with the global CustomEvent: run once the
+    // globals are restored, it is Node's, which jsdom rejects as an uncaught
+    // error after the test. A 0 ms timer queued now runs after it (Node runs
+    // timers of one duration in order), so it fires while jsdom is installed.
+    await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     dom.window.close();
     for (const [key, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
