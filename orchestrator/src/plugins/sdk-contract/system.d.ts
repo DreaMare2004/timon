@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/system.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type LinuxRelease = {
     /** `ID` of `/etc/os-release`, e.g. `ubuntu`, `debian`, `fedora`. */
     id: string | null;
@@ -53,7 +52,7 @@ export type ProfileLimits = {
     /** COLLECTIVE CPU quota of the slice, in % of one core (400 = 4 cores). */
     cpuQuotaPct: number;
     /** COLLECTIVE memory ceiling of the slice, in GB. The slice's only memory
-     *  limit: no soft threshold, see the 19/09 pitfall at the top of `resources.ts`. */
+     *  limit: there is no soft threshold. */
     memMaxGb: number;
     /** PER-MISSION memory ceiling actually applied, in GB (may be
      *  fractional: it is `missionMemMaxMiB` / 1024). */
@@ -86,7 +85,7 @@ export type DoctorReport = {
         present: boolean;
     };
     binaries: BinaryReport[];
-    /** Whether the user is signed in, for the providers that can tell (C4). */
+    /** Whether the user is signed in, for the providers that can tell. */
     auth: ProviderAuthReport[];
     /** Providers reached with an API key through the CLI of another one. */
     apiKeyProviders: Array<{
@@ -98,11 +97,11 @@ export type DoctorReport = {
     }>;
     systemd: boolean;
     /**
-     * The supervisor available on this machine (step 5.7.1). Distinct from
+     * The supervisor available on this machine. Distinct from
      * `config.daemon.supervisor`, which is what the config ASKS for: onboarding
      * no longer offers a choice, the machine dictates the answer. `null` = no
      * supervisor Timon knows how to install into (a Linux without systemd), or
-     * a Windows account whose task Windows never started (TODO #342).
+     * a Windows account whose task Windows never started.
      */
     supervisor: SupervisorKind;
     /** Distribution and package manager; `null` off Linux or without os-release. */
@@ -115,7 +114,7 @@ export type DoctorReport = {
     display: string | null;
     /**
      * Whether the built-in terminal can start: node-pty's native module loads
-     * in this process, and the loader's own error when it does not (TIM-0162).
+     * in this process, and the loader's own error when it does not.
      * A warning, never a blocker. Optional: reports built before it lack it.
      * Contract 20: 0.1.10 and 0.1.11 shipped 19 without it.
      */
@@ -130,8 +129,8 @@ export type DoctorReport = {
      */
     builtInBrowser?: BuiltInBrowserReport;
     /**
-     * Mission isolation: whether the kernel fences a mission launched now
-     * (`host/fence.ts`, `resources.ts` `hostFenceStatus`), and what a launch does
+     * Mission isolation: whether the kernel fences a mission launched now,
+     * and what a launch does
      * when it cannot. `tampered` is apart from `unsupported` on purpose: the
      * release ships a launcher that is gone, not executable, replaced or unable
      * to run, a sign the package was altered.
@@ -171,7 +170,7 @@ export type DoctorReport = {
         maskedPaths: number;
     };
     /**
-     * Free space on the filesystem of `timonHome` (TIM-0109): a full or failing
+     * Free space on the filesystem of `timonHome`: a full or failing
      * disk stops the database, and the daemon with it. `null` when the OS
      * cannot tell. A warning, never a blocker.
      */
@@ -181,7 +180,7 @@ export type DoctorReport = {
         low: boolean;
     };
     /**
-     * The cross-project orchestrator seat (TIM-0142): who holds it, and who may
+     * The cross-project orchestrator seat: who holds it, and who may
      * take it when nobody does. `null` while the first-run wizard is pending
      * or before any agent exists, when an empty seat is expected. A warning,
      * never a blocker. Optional: reports built before it existed lack it.
@@ -194,7 +193,7 @@ export type DoctorReport = {
     capabilities: string[];
     /**
      * Bundled modules this machine's capabilities switch off or reduce, one
-     * line each (`requires` / `recommends` in `kernel/catalog.ts`). Read from
+     * line each (what each module `requires` or `recommends`). Read from
      * the catalogue, not from the live daemon: a forced module or a licence
      * can still change the outcome.
      */
@@ -203,7 +202,7 @@ export type DoctorReport = {
     blockers: string[];
     ok: boolean;
 };
-/** Why the built-in browser is missing or degraded (`host/built-in-browser-status.ts`). */
+/** Why the built-in browser is missing or degraded. */
 export type BuiltInBrowserProblemId = 'stale-provider' | 'host-turned-off' | 'host-appimage' | 'desktop-missing' | 'host-unit-missing' | 'host-unit-stopped' | 'host-crash-loop' | 'host-not-ready' | 'desktop-closed' | 'no-provider' | 'no-fonts' | 'no-sandbox';
 export type BuiltInBrowserProblem = {
     id: BuiltInBrowserProblemId;
@@ -225,7 +224,7 @@ export type BuiltInBrowserReport = {
 };
 export type BinaryReport = {
     name: string;
-    /** Set for the AI CLIs of the product's own providers (C1). */
+    /** Set for the AI CLIs of the product's own providers. */
     provider?: BinaryProvider;
     /** Resolved path, `null` if not found. */
     path: string | null;

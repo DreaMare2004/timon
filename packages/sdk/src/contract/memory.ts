@@ -1,5 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
-
 // Moved from `memory-queries.ts`, which re-exports it (TODO #512, volet 3).
 export type MemoryOverview = {
   counts: { facts: number; pitfalls: number; rules: number; pending: number; projects: number };

@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/projects.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { ProjectEventOrigin } from './origin.js';
 export type TaskRole = 'code' | 'review' | 'merge' | 'research' | 'doc' | 'chore';
 /** A project as a plugin sees it. `cwd` is `null` unless the caller may manage projects. */

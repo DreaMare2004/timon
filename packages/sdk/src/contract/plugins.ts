@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type PluginInfo = {
   id: string;
   /** Empty for a bundled module. */

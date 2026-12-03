@@ -5,12 +5,10 @@
 /**
  * The shape of a provider as the single engine sees it: a TRANSPORT (who owns
  * the process, if any), a CODEC (how bytes become events and a prompt becomes
- * bytes) and STRATEGIES (everything else a provider declares). cf.
- * `docs/PROVIDERS-SDK.md` § 7.
+ * bytes) and STRATEGIES (everything else a provider declares).
  *
- * Nothing here knows the core. The signatures only name types of
- * `../types.ts`, which is what the public SDK re-exports, so these pieces can
- * be handed to a third-party provider as they are. The daemon keeps the
+ * Nothing here knows the core: the signatures only name types this entry
+ * point exports. The daemon keeps the
  * process: a definition DESCRIBES a transport, it never holds a handle.
  */
 import type { AccountUsage, BuildSpawnOpts, DiscoveredModel, NormalizedEvent, ImageAttachment, NativeCompact, PermissionModel, ProfileRuntime, RateLimitReporting, RemoteSessionOpenArgs, SessionDriver, SessionOpenArgs, SessionStdio, SessionStore, SpanOp, SpanState, SpawnResult, UsageProbeOptions } from '../types.js';
@@ -77,7 +75,7 @@ export type SessionStrategy = {
      * running a provider-specific protocol hook (`run`, e.g. Codex App Server
      * `thread/compact/start`). The conversation goes on in the same mission and
      * session, with a shorter context. Absent = no native compaction; Timon then
-     * summarizes the transcript and forks a new mission (docs/MISSION-COMPACT.md).
+     * summarizes the transcript and forks a new mission.
      * A `process-per-turn` launch sees a command turn with
      * `BuildSpawnOpts.agentCommand: true`, so a CLI that reads a leading `/` as
      * plain text by default (Grok's `--verbatim`) can let the command through.
@@ -159,7 +157,7 @@ type ProviderCommon = {
     readonly lifecycle?: LifecycleStrategy;
     /** Trace spans an event opens or closes; absent = the provider is not traced. A native provider declares them in `declares.spans`. */
     spans?(ev: NormalizedEvent, state: SpanState, eventId: number): SpanOp[];
-    /** C1 to C9: what the core reads about this provider instead of asking its name. */
+    /** What the core reads about this provider instead of asking its name. */
     readonly declares?: ProviderDeclarations;
 };
 /** The transport decides which codecs make sense: a one-shot process has no

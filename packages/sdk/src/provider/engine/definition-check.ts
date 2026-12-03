@@ -3,7 +3,7 @@
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
- * Does a provider definition agree with itself? (`docs/PROVIDERS-SDK.md` § 7.3)
+ * Does a provider definition agree with itself?
  *
  * The type system checks the SHAPE of a `ProviderDefinition`; this checks what a
  * type cannot say, and what a plugin written in JavaScript owes nobody: a

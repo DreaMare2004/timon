@@ -4,8 +4,7 @@
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
  * The `SessionDriver` of an ACP agent: transport + event mapping, assembled
- * behind the contract the runner speaks (`../types.ts`, "Bidirectional session
- * drivers").
+ * behind the session driver contract the runner speaks (`SessionDriver`).
  *
  * What lives here and nowhere else:
  *  - the handshake, and which way a stored session is reopened, decided by what

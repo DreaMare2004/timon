@@ -1,18 +1,16 @@
-/**
- * The `timon` field of a plugin's `package.json`, as the SDK publishes it
- * (TODO #512, volet 4). Spelled out from `plugins/manifest.ts`, whose zod schema
- * validates it: deriving it (`z.infer`) would put zod and the daemon's manifest
- * checks in every plugin's types. `plugins/manifest-contract-guards.ts` proves
- * at compilation that both say the same thing. What each field means is
- * documented on the schema.
- */
+// The `timon` field of a plugin's `package.json`. Spelled out from the daemon's zod schema
+// of the manifest, which validates it: deriving it (`z.infer`) would put zod and the
+// daemon's manifest checks in every plugin's types. A compile-time guard in the daemon
+// proves that both say the same thing.
 import type { PluginPermission } from './permissions.js';
 
+// Kept equal to the daemon's own constant by a compile-time guard: bump both together.
+// The minor of this package's version is this number (see docs/SDK-COMPAT.md).
 /**
- * The plugin contract this daemon implements. A manifest declares the minimum
- * it targets (`apiVersion`); the daemon accepts anything `<=` this. Kept equal
- * to the daemon's own constant by `plugins/manifest-contract-guards.ts`: bump
- * both together (the history of each version is beside the daemon's).
+ * The plugin API version this SDK describes. A manifest declares the minimum
+ * it targets (`apiVersion`); a Timon daemon accepts any manifest whose
+ * `apiVersion` is `<=` its own. The minor of `@timon-ai/sdk`'s version is this
+ * number.
  */
 export const PLUGIN_API_VERSION = 21;
 
@@ -143,18 +141,18 @@ export type PluginHttpDecl = {
   hosts: PluginHttpHostDecl[];
 };
 
-/**
- * A plugin manifest once read: `kind` is always a list, deduced when the
- * package omits it. Spelled out as one object rather than as the daemon's
- * `Omit<…> & { kind }` (TODO #578): an intersection with an unexported base
- * left the SDK reference with no field to list. The guard compares it to the
- * daemon's type flattened, so the two forms still have to say the same thing.
- */
 /** One anonymous path: `GET` or `POST`, relative to `/api/plugins/<id>`, `/segment` or `/:param`. */
 export type PluginPublicPathDecl = { method: 'GET' | 'POST'; path: string };
 
 export type PluginRoutesDecl = { publicPaths: PluginPublicPathDecl[] };
 
+/**
+ * A plugin manifest once read: `kind` is always a list, deduced when the
+ * package omits it.
+ */
+// Spelled out as one object rather than as the daemon's `Omit<…> & { kind }`: an
+// intersection with an unexported base left the SDK reference with no field to list. The
+// guard compares it to the daemon's type flattened, so the two forms still agree.
 export type PluginManifest = {
   id: string;
   apiVersion: number;

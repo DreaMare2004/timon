@@ -1,9 +1,5 @@
 /**
  * The `PluginContext` type — everything a plugin can do through the daemon.
- *
- * Extracted verbatim from `plugins/context.ts`, which re-exports it: the public
- * contract lives in leaf modules so `@timon-ai/sdk` can name it without the
- * implementation (TODO #512, option B).
  */
 import type { PluginAccountUser, PluginBackendAccount } from './accounts.js';
 import type {
@@ -168,7 +164,7 @@ export type PluginContext = {
    */
   sql: PluginSqlDatabase;
   settings: { get(key: string): PluginSettingValue };
-  /** Vault entries granted to this plugin (§9.4). Requires `secrets:read`. */
+  /** Vault entries granted to this plugin. Requires `secrets:read`. */
   secrets: PluginSecrets;
   /**
    * Missions. `spawn` / `get` / `list` since API 1 (`missions:spawn` /
@@ -216,8 +212,7 @@ export type PluginContext = {
   };
   /**
    * The board's tasks, `kanban:read` / `kanban:write` (`kanban:delete` for
-   * `delete`, `kanban:read:project` for a job's granted projects — see
-   * `docs/PLUGINS.md`). Bounded by the caller like `missions.list`: in a
+   * `delete`, `kanban:read:project` for a job's granted projects). Bounded by the caller like `missions.list`: in a
    * request, what that user sees and writes; in a job, the tasks this plugin
    * created, plus — read only — the projects the operator granted it in
    * `pluginPolicy.kanban.projects`. A task outside that view answers as one that
@@ -460,7 +455,7 @@ export type PluginContext = {
     fallback: {
       list(seriesId: string): Promise<PluginSeriesRule[]>;
       set(seriesId: string, rule: PluginSeriesFallbackInput): Promise<PluginSeriesFallbackResult>;
-      /** `group`: the rule of that group of volets; absent = the series-wide one. */
+      /** `group`: the rule of that plan group; absent = the series-wide one. */
       clear(seriesId: string, scope: string, group?: string | null): Promise<PluginSeriesRule[]>;
     };
     role: {
@@ -629,7 +624,7 @@ export type PluginContext = {
   };
   /**
    * `browser:recordings:read` / `browser:recordings:write` (API 13, both sensitive): the
-   * recordings of the built-in browser (TODO #461). Inside the owner's request only — a job
+   * recordings of the built-in browser. Inside the owner's request only — a job
    * reads nothing, another account's recording answers like a missing one. `patch` applies
    * review edits, destructive for masked values; `setRef` links one outside object.
    */
@@ -643,7 +638,7 @@ export type PluginContext = {
   };
   /**
    * `browser:annotations:read` / `browser:annotations:write` (API 13, both sensitive): the
-   * annotations of the built-in browser (TODO #468). Inside the owner's request only — a job
+   * annotations of the built-in browser. Inside the owner's request only — a job
    * reads nothing, another account's annotation answers like a missing one. `get` returns the
    * comment (the user's) and what the page said (untrusted); `resolve` closes one with a summary
    * or a reason; `setRef` links one outside object. Sending a batch to an agent stays the user's.
@@ -780,7 +775,7 @@ export type PluginContext = {
      */
     asOwner<T>(name: string, fn: () => T | Promise<T>): Promise<PluginWebhookOwnerRun<T>>;
   };
-  /** Present ONLY with `http:outbound` (§10.4): absence is the refusal. */
+  /** Present ONLY with `http:outbound`: absence is the refusal. */
   readonly fetch?: typeof globalThis.fetch;
   /**
    * An image from any public host (API 20), present ONLY with
@@ -796,7 +791,7 @@ export type PluginContext = {
   readonly fetchPublicImage?: (url: string | URL, options?: PluginPublicImageOptions) => Promise<PluginPublicImage>;
   host: { exec(bin: string, args?: readonly string[], opts?: { cwd?: string }): Promise<PluginExecResult> };
   /**
-   * Quota of the LLM accounts this machine uses (§10.15). Inside a request,
+   * Quota of the LLM accounts this machine uses. Inside a request,
    * the caller's subscription accounts are listed too, never another user's;
    * outside one (a job), none. `list`/`get` need
    * `usage:read`; supplying a probe needs `usage:collect`, a separate
@@ -816,7 +811,7 @@ export type PluginContext = {
     registerCollector(backend: string, collect: UsageCollector): () => void;
   };
   /**
-   * LLM providers (§10.15), permission `backends:register`.
+   * LLM providers, permission `backends:register`.
    *
    * `registerProfile` is the common case: another endpoint served by a CLI the
    * product already speaks (a profile, zero parsing). `registerDialect` is for
@@ -855,7 +850,7 @@ export type PluginContext = {
    * it (API 12, `backends:register`): the runtime a provider is written with
    * (`ctx.provider.runtime`), and the services that need a privilege only the
    * daemon holds. A member throws for a plugin that declared an older
-   * `apiVersion`. Cf. `docs/PROVIDERS-SDK.md` § 6 and `docs/SDK-COMPAT.md` § 34.
+   * `apiVersion`. See the provider guide at https://docs.timon-ai.com/plugins/providers.
    */
   provider: ProviderServices;
   ui: {

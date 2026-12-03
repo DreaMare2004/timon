@@ -13,9 +13,8 @@ export type ScopedMessages = {
         createdAt: number;
     }>;
 };
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type MessageKind = 'msg' | 'request' | 'response' | 'notification';
-/** `held`: stopped by the agent-to-agent circuit breaker (agent-pair-breaker.ts).
+/** `held`: stopped by the agent-to-agent circuit breaker.
  *  Out of `pending`, so no delivery path (wake, sweep, inbox pull) sees it. */
 export type MessageStatus = 'pending' | 'picked' | 'expired' | 'held';
 /** A message as a plugin reads it. */

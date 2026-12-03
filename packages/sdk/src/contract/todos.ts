@@ -1,9 +1,5 @@
 /**
  * `ctx.kanban.todos`: the TO DO notebook as a plugin sees it.
- *
- * Extracted verbatim from `plugins/context.ts`, which re-exports it: the public
- * contract lives in leaf modules so `@timon-ai/sdk` can name it without the
- * implementation (TODO #512, option B).
  */
 import type { WriteOrigin as TodoOrigin } from './origin.js';
 
@@ -194,7 +190,7 @@ export type PluginTodos = {
    * input (`base`, `pipeline`, `type`, a project that no longer exists).
    * With nobody in front (a job, a webhook delivery, an event handler) the
    * task that runs is a spawn: `forbidden` with `reason: 'spawn_policy'` until
-   * the operator approves the plugin in `pluginPolicy.spawn` (TODO #562).
+   * the operator approves the plugin in `pluginPolicy.spawn`.
    */
   promote(id: number, input: PluginTodoPromoteInput): Promise<{ task: unknown; item: PluginTodo }>;
   /** Deletes the idea and its links. `todo_deleted` follows, with this plugin

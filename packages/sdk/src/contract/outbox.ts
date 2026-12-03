@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type PluginOutboxMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Where the call goes: a URL, or the NAME of a granted vault entry holding it. */

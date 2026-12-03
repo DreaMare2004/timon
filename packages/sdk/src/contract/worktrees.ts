@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 /** The worktree of a task, as a plugin sees it. Every field but `taskId` is `null` until one exists. */
 export type PluginWorktree = Readonly<{
   taskId: string;

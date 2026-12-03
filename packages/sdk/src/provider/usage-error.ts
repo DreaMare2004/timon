@@ -7,7 +7,7 @@
  *
  * Distinct from a transport failure: the probe exists, the operator simply
  * has not signed in. Callers must detect this by type or `code`, never by
- * comparing the English message (TIM-0011).
+ * comparing the English message.
  */
 export const USAGE_NOT_SIGNED_IN = 'not_signed_in' as const;
 export type UsageNotSignedInCode = typeof USAGE_NOT_SIGNED_IN;

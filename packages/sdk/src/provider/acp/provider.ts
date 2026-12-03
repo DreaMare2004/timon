@@ -3,11 +3,8 @@
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
- * An ACP agent as DATA (`docs/PROVIDERS-SDK.md` § 7.1, § 10.2): the table `AGENTS`
- * of the old `acp` dialect was closed — three rows in the core — and each new agent
- * meant a branch in the protocol code. Here an agent is a row a plugin writes
- * (`official-providers/provider-acp/lib/agents.js` carries opencode, Hermes and Pi):
- * the command that puts the binary in ACP mode, whether the agent arbitrates its
+ * An ACP agent as DATA: a row a plugin writes (the official ACP provider plugin
+ * carries opencode, Hermes and Pi this way): the command that puts the binary in ACP mode, whether the agent arbitrates its
  * own tool uses, and the few things only it knows. The protocol — transport,
  * session driver, event mapper, permissions through the card and the classifier —
  * is the daemon's, supplied through `ctx.provider.runtime.acp`.
@@ -18,11 +15,10 @@
  *   }));
  *
  * What an agent's own quirks need beyond a row is a hook in ITS plugin, never a
- * branch here (Orca's rule: "the lifecycle and the identity of the lines stay
- * shared"). The Timon MCP servers of the session come from `services.mcp`
- * (S1), so the identity travels as a reference the daemon swaps on the pipe.
+ * branch here: the lifecycle and the identity of the lines stay shared. The Timon
+ * MCP servers of the session come from `services.mcp`, so the identity travels as a reference the daemon swaps on the pipe.
  *
- * Leaf: the driver is given pipes, never a process.
+ * The driver is given pipes, never a process.
  */
 import type { NativeProviderDefinition } from '../engine/definition.js';
 import type { ProviderDeclarations, ProviderBinaryDeclaration } from '../provider-declarations.js';
@@ -39,7 +35,7 @@ export type AcpAgentSpec = {
     readonly id: string;
     /** Arguments that put the binary in ACP mode: `['acp']` for a CLI whose subcommand speaks the protocol, `[]` for a binary that speaks it as launched. */
     readonly args: readonly string[];
-    /** The binary (C1), as for any provider. */
+    /** The binary, as for any provider (`ProviderDeclarations.binary`). */
     readonly binary: ProviderBinaryDeclaration;
     /**
      * The agent arbitrates its own tool uses and never sends `session/request_permission`

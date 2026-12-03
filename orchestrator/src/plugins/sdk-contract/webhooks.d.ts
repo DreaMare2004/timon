@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/webhooks.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 /** What the handler of a plugin webhook receives. */
 export type PluginWebhookRequest = {
     /** The manifest name the call was addressed to. */

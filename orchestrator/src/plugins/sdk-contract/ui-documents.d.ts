@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/ui-documents.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 /** The document without its HTML. `reply` is present only for whoever may read it (D6, D8). */
 export type UiDocumentView = {
     id: string;

@@ -3,7 +3,7 @@
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
- * An ACP agent's OWN blocking requests (`docs/PROVIDERS-SDK.md` § 13): methods
+ * An ACP agent's OWN blocking requests: methods
  * outside the protocol that the agent sends and then waits on — Cursor's
  * `cursor/ask_question` and `cursor/create_plan`. Without a hook, the transport
  * answers "method not found" and what the agent does next is its own guess.
@@ -15,8 +15,8 @@
  * asks a person), its life (retired when the agent stops waiting) and the reply
  * on the wire: the daemon's. Nothing here names an agent.
  *
- * Leaf: types, validation and the card adapter over `SessionHost.ask`, so the
- * SDK's testing kit runs the same code a mission does.
+ * Types, validation and the card adapter over `SessionHost.ask`, so the
+ * conformance bench runs the same code a mission does.
  */
 import type { SessionHost } from '../types.js';
 import type { PLAN_APPROVE_LABEL, PLAN_REJECT_LABEL } from '../session-questions.js';

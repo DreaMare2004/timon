@@ -1,5 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
-
 // Spelled out from the constants of `series-plan.ts`, which proves at compilation that both agree (TODO #512, volet 3).
 export type SeriesPlanMode =
   | 'sequential-here'
@@ -15,8 +13,8 @@ export type SeriesPlanGroupRole = 'code' | 'review' | 'merge' | 'doc';
 export type SeriesPlanAnswer = {
   mode: SeriesPlanMode;
   roles: Partial<Record<SeriesPlanRole, SeriesPlanRoleConfig>>;
-  /** Settings per group of volets, keyed by the group names of the form sent.
-   *  Resolution (volet 2): task override > group > series role > project role. */
+  /** Settings per plan group, keyed by the group names of the form sent.
+   *  Resolution: task override > group > series role > project role. */
   groups?: Record<string, SeriesPlanGroupConfig>;
   /** Free text typed below the form. It may qualify or contradict the
    *  choices: the agent must read it. */
@@ -45,7 +43,7 @@ export type SeriesPlanBranch = { kind: 'new' | 'existing'; name: string };
 /** Where a planned job's branch ends up (`SeriesPlanAnswer.finish`). */
 export type SeriesPlanFinish = 'merge' | 'keep';
 
-/** Settings of a group of volets: per role, the same fields as a global row.
+/** Settings of a plan group: per role, the same fields as a global row.
  *  Absent = the role's global setting (then the project role) applies. */
 export type SeriesPlanGroupConfig = Partial<Record<SeriesPlanGroupRole, SeriesPlanRoleConfig>>;
 
@@ -79,7 +77,7 @@ export type PluginQuestionItem = Readonly<{
   placeholder: string | null;
 }>;
 
-/** The Kanban planner an agent opens with `kanban_plan`. `group` is the volet's
+/** The Kanban planner an agent opens with `kanban_plan`. `group` is the part's
  *  group name when the agent proposed one (model settings per group), else `null`. */
 export type PluginQuestionPlan = Readonly<{
   title: string;

@@ -1,5 +1,3 @@
-
-
 // Moved from `plugins/layout-facade.ts`, which re-exports it (TODO #512, volet 3).
 export type ScopedLayout = {
   widgets: {
@@ -32,7 +30,6 @@ export type ScopedChat = {
     get(id: string): Promise<PluginCommandRequest | undefined>;
   };
 };
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 
 // Moved from `db.ts`, which re-exports it (TODO #512, volet 3).
 export type LayoutProposalStatus = 'pending' | 'applied' | 'dismissed';

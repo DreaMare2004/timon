@@ -3,7 +3,7 @@
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
- * Span normaliser for the stream-json vocabulary (docs/PRD-WORKFLOWS.md §4.1).
+ * Span normaliser for the stream-json vocabulary.
  *
  * Shared by the `claude` and `grok` dialects: grok's
  * `--output-format streaming-messages-json` emits claude's exact event shapes

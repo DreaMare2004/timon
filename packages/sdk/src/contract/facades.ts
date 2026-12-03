@@ -1,9 +1,5 @@
 /**
  * Facade shapes named by `PluginContext` (`ctx.outbox`, `ctx.messages`, `ctx.notifications`…).
- *
- * Extracted verbatim from `plugins/context.ts`, which re-exports it: the public
- * contract lives in leaf modules so `@timon-ai/sdk` can name it without the
- * implementation (TODO #512, option B).
  */
 import type { ScopedMcpServers } from './mcp-servers.js';
 import type { ScopedMessages } from './messages.js';
@@ -19,7 +15,8 @@ import type {
 
 /**
  * `ctx.outbox`, permission `http:outbound` (and `secrets:read` to name a vault
- * entry in `target`, `sign` or `auth`). See `plugins/outbox.ts`.
+ * entry in `target`, `sign` or `auth`). The daemon sends each call, retries it
+ * and signs it, so a plugin never holds the secret.
  */
 export type PluginOutbox = {
   /** Queues one call and returns its id (also its `webhook-id`). The body is

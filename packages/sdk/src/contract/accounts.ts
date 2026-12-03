@@ -1,5 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
-
 // Moved from `plugins-bundled/backends/account-routes.ts`, which re-exports it (TODO #512, volet 3).
 export type AccountState = 'active' | 'cooldown' | 'reauth';
 

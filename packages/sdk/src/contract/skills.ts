@@ -1,5 +1,3 @@
-
-
 // Moved from `plugins/skills-facade.ts`, which re-exports it (TODO #512, volet 3).
 export type ScopedSkills = {
   list(): Promise<PluginSkillSummary[]>;
@@ -9,7 +7,6 @@ export type ScopedSkills = {
   /** `true` when the skill existed. */
   rm(id: string): Promise<boolean>;
 };
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type PluginSkillSummary = {
   id: string;
   title: string;

@@ -1,10 +1,6 @@
 // Generated from packages/sdk/src/contract/missions.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
 /**
  * Mission spawn input and remote MCP tokens (`ctx.missions.spawn`, `ctx.mcp`).
- *
- * Extracted verbatim from `plugins/context.ts`, which re-exports it: the public
- * contract lives in leaf modules so `@timon-ai/sdk` can name it without the
- * implementation (TODO #512, option B).
  */
 /** Who caused a title change: an account, an agent's mission, a plugin, or the daemon itself. */
 export type MissionTitleOrigin = Readonly<{
@@ -119,7 +115,7 @@ export type PluginMissionTurnCompleteEvent = Readonly<{
     outcome: 'completed' | 'failed' | 'cancelled';
 }>;
 /**
- * The mission's title was written (TODO #358). `source` ranks who set it
+ * The mission's title was written. `source` ranks who set it
  * (`manual` > `preset` > `native` > `generated`; null = cleared) and `origin`
  * says who caused the write — a plugin's own rename comes back as
  * `{ kind: 'plugin', id: <its id> }`, so it can ignore its echo.

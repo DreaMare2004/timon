@@ -1,5 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
-
 // Moved from `db.ts`, which re-exports it (TODO #512, volet 3).
 export type NotificationType = 'action_required' | 'alert' | 'report';
 

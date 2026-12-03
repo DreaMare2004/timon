@@ -3,8 +3,7 @@
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
- * Reading a model list out of what a CLI or an endpoint answers. A leaf of the
- * backends module, moved verbatim out of `dialects/copilot-models.ts`.
+ * Reading a model list out of what a CLI or an endpoint answers.
  */
 /**
  * Model ids from a `session/new` result. Two shapes, read in turn: the ACP

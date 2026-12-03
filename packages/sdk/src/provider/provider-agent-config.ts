@@ -4,8 +4,7 @@
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
  * What a provider may read of the agent a mission runs for: the stable subset
- * of `AgentConfig` that dialects have actually used to build a launch. A leaf
- * of the backends module, so the SDK can publish it without the rest of the
+ * of `AgentConfig` that dialects have actually used to build a launch, without the rest of the
  * agent record (hierarchy, delegation rights, avatar…), which no provider has
  * any business with and which changes with the product.
  *

@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/browser-recordings.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { ProjectEventOrigin } from './origin.js';
 export type RecordedStepType = 'click' | 'input' | 'secret' | 'enter' | 'navigate' | 'newTab' | 'switchTab' | 'closeTab' | 'credential'
 /** The user acted inside an embedded frame, which is never recorded: `origin` names the frame's site. */
@@ -53,7 +52,7 @@ export type BrowserRecordingMetadata = {
     learnMissionId: string | null;
     /**
      * The skill the conversion mission created, once it has: the server lets that mission create
-     * one `browser-*` skill and nothing else (`users/skills-mcp-guard.ts`), and records it here.
+     * one `browser-*` skill and nothing else, and records it here.
      */
     learnedSkillId: string | null;
     /** False once the raw steps were dropped (after learning, or at the purge). */

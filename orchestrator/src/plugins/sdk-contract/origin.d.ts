@@ -1,5 +1,5 @@
 // Generated from packages/sdk/src/contract/origin.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Who caused a write, as the events a plugin receives carry it (TODO #512). */
+/** Who caused a write, as the events a plugin receives carry it. */
 export type WriteOrigin = Readonly<{
     kind: 'user' | 'agent' | 'plugin' | 'system';
     /** User id, agent name or plugin id; `null` for the daemon itself. */

@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 /** What the handler of a plugin webhook receives. */
 export type PluginWebhookRequest = {
   /** The manifest name the call was addressed to. */

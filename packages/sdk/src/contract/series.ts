@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 /** One rule of a series: a fallback target, or a per-type LLM choice. */
 export type PluginSeriesRule = Readonly<{
   /** `orchestrator`, `*` or a task type for a fallback; a task type for a role choice. */
@@ -7,7 +6,7 @@ export type PluginSeriesRule = Readonly<{
   backend: string | null;
   model: string | null;
   updatedAt: number;
-  /** Group of volets of the series plan the rule governs; `null` = the whole
+  /** Plan group the rule governs; `null` = the whole
    *  series. A task of a group resolves on its group's rules first. */
   planGroup: string | null;
 }>;
@@ -19,7 +18,7 @@ export type PluginSeriesFallbackInput = {
   model?: string;
   /** Apply the rule at once to the PENDING/BLOCKED tasks of the scope. Default true. */
   apply?: boolean;
-  /** Group of volets the rule governs (≤ 60 chars); absent = the whole series.
+  /** Plan group the rule governs (≤ 60 chars); absent = the whole series.
    *  Never on `orchestrator`. */
   group?: string | null;
 };
@@ -37,7 +36,7 @@ export type PluginSeriesRoleInput = {
   scope: string;
   backend?: string;
   model?: string;
-  /** Group of volets the choice governs (≤ 60 chars); absent = the whole series. */
+  /** Plan group the choice governs (≤ 60 chars); absent = the whole series. */
   group?: string | null;
 };
 

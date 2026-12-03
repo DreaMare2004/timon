@@ -13,8 +13,6 @@
  * environment and its deadline, and stops its process tree. This module only
  * speaks the protocol on top, so a probe a provider writes cannot start a
  * program the operator did not authorize.
- *
- * Leaf: it reaches nothing of the daemon, as `transport.ts` does not.
  */
 import type { AcpTransport } from './transport.js';
 /** What of a `ProviderConversation` this module uses. */

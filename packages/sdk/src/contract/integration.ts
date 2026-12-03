@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 /**
  * Integration contracts and public facades (apiVersion 3). Exporting these
  * types enables no capability; runtime operations require manifest permissions.

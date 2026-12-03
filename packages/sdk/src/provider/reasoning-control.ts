@@ -4,9 +4,7 @@
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
  * What a model's thinking looks like: the kinds of control it can offer, how
- * one is declared by hand, and what is known of it. A leaf of the backends
- * module: provider contracts name it without pulling the models.dev catalogue.
- * Moved verbatim out of `reasoning.ts`.
+ * one is declared by hand, and what is known of it.
  */
 /** One way of setting a model's thinking. */
 export type ReasoningControl = 

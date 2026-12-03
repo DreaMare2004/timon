@@ -1,5 +1,3 @@
-
-
 // Moved from `plugins/messages-facade.ts`, which re-exports it (TODO #512, volet 3).
 export type ScopedMessages = {
   send(input: PluginMessageInput): Promise<{ id: string; createdAt: number }>;
@@ -9,12 +7,11 @@ export type ScopedMessages = {
   /** Answers a message sent to one of the plugin's agents, as that agent. */
   reply(id: string, payload: string | Record<string, unknown>): Promise<{ id: string; createdAt: number }>;
 };
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 
 // Moved from `db.ts`, which re-exports it (TODO #512, volet 3).
 export type MessageKind = 'msg' | 'request' | 'response' | 'notification';
 
-/** `held`: stopped by the agent-to-agent circuit breaker (agent-pair-breaker.ts).
+/** `held`: stopped by the agent-to-agent circuit breaker.
  *  Out of `pending`, so no delivery path (wake, sweep, inbox pull) sees it. */
 export type MessageStatus = 'pending' | 'picked' | 'expired' | 'held';
 

@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/tasks.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { WriteOrigin as TaskOrigin } from './origin.js';
 export type TaskType = 'code' | 'review' | 'merge' | 'research' | 'doc' | 'chore';
 /** A task as a plugin reads it: the board's row, plus its links to other systems. */
@@ -20,7 +19,7 @@ export type PluginTask = {
     done_comment: string | null;
     done_summary: string | null;
     group_id: string | null;
-    /** Group of volets of the series plan; `null` = none. */
+    /** Group of the series plan this task belongs to; `null` = none. */
     plan_group: string | null;
     pipeline: string | null;
     base_branch: string | null;
@@ -71,7 +70,7 @@ export type PluginTaskInput = {
     type?: string;
     project?: string | null;
     groupId?: string | null;
-    /** Group of volets of the series plan (≤ 60 chars): the task and the chain
+    /** Group of the series plan (≤ 60 chars): the task and the chain
      *  after it resolve their LLM and fallback on the group's rules first. */
     planGroup?: string | null;
     /** TO DO idea this task works on; only an idea the caller owns. */

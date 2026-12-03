@@ -5,7 +5,7 @@
 /**
  * The stream-json wire format (Anthropic's), shared by every CLI that speaks it:
  * the line that carries a user turn to stdin, and the partial text of a streamed
- * answer. A leaf of the backends module, moved verbatim out of the former Claude dialect.
+ * answer.
  */
 import type { ImageAttachment, NormalizedEvent } from '../types.js';
 /**

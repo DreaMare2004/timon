@@ -5,15 +5,14 @@
 /**
  * What a mission's agent may NOT run, and which of Timon's own CLI commands it
  * needs, as data a provider turns into its CLI's rule syntax
- * (`ctx.provider.mcp().commandPolicy`, docs/PROVIDERS-SDK.md S1).
+ * (`ctx.provider.mcp().commandPolicy`).
  *
- * These are decisions of the PRODUCT, not of a provider (AGENTS.md rules 1 and 3):
+ * These are decisions of the PRODUCT, not of a provider:
  * a mission runs UNDER the orchestrator, so restarting it kills its own mission;
  * the frozen archive of the ancestor must not be started again. A provider
  * written as a plugin must enforce them as the product's own do, and must not
  * have to know why. grok writes them as `Bash(rm -rf /*)`, copilot as
- * `shell(rm -rf /)`: each keeps its syntax and reads the content from here
- * (`command-policy.test.ts` holds both to this list).
+ * `shell(rm -rf /)`: each keeps its syntax and reads the content from here.
  *
  * A `*` ending a command matches any continuation of it.
  */

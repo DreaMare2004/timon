@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/agents.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { WriteOrigin } from './origin.js';
 export type AgentAvatarInput = {
     clear: true;
@@ -55,7 +54,6 @@ export type PluginAgentLookInput = Omit<PluginAgentLook, 'acc'> & {
 };
 /**
  * Which head the agent shows: its emoji, its picture or its mascot (`look`).
- * Spelled out from `AGENT_AVATAR_MODES` in `agent-look.ts`, which proves both agree.
  */
 export type PluginAgentAvatarMode = 'emoji' | 'image' | 'mascot';
 /** An agent as a plugin sees it: who it is, not how it runs. */
@@ -192,11 +190,11 @@ export type PluginAgentExport = {
     /** Absolute working directory on THIS machine, `null` when none. */
     cwd: string | null;
     memoryScope: 'NONE' | 'SESSION' | 'AGENT' | 'GLOBAL' | null;
-    /** `system-prompt.md`. */
+    /** The agent's system prompt (its `system-prompt.md` file). */
     systemPrompt: string;
     /** The extra directives added after the role's. */
     directives: string | null;
-    /** The identity documents at the agent's root (`SOUL.md`, `USER.md`…), `system-prompt.md` excepted. */
+    /** The identity documents at the agent's root (`SOUL.md`, `USER.md`…), the system prompt file excepted. */
     docs: Array<{
         name: string;
         content: string;

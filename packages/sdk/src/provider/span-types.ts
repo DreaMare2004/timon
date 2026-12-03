@@ -5,10 +5,9 @@
 /**
  * The vocabulary of trace spans, free of the daemon: a dialect emits `SpanOp`s
  * and the store applies them, so the SDK can hand the same types to a provider
- * without dragging the database along. Moved verbatim out of `db.ts`.
+ * without dragging the database along.
  */
-/** What a span stands for — see docs/PRD-WORKFLOWS.md §4.1 for who opens and
- *  closes each kind. */
+/** What a span stands for. */
 export const SPAN_KINDS = [
   'turn', 'tool', 'thinking', 'permission', 'spawn', 'message', 'switch',
   'interrupt', 'node', 'workflow',

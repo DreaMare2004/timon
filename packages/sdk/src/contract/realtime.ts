@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type PluginRealtimeOptions = { ownerUserId: string };
 
 export type PluginRealtime = {

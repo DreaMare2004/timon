@@ -1,8 +1,9 @@
+// Spelled out from the daemon's list the manifest schema validates; a compile-time guard
+// in the daemon proves that both agree.
 /**
- * The permissions a plugin may declare (TODO #512). Spelled out from
- * `PLUGIN_PERMISSIONS` (`plugins/manifest.ts`), the list the manifest schema
- * validates: `plugins/context.ts` proves at compilation that both agree. Which
- * facade each one opens, and which are sensitive, is documented beside that list.
+ * The permissions a plugin may declare in its manifest (`timon.permissions`).
+ * Each one opens a facade of `ctx`; which facade, and which permissions are
+ * sensitive, is listed at https://docs.timon-ai.com/plugins/permissions.
  */
 export type PluginPermission =
   | 'missions:spawn'

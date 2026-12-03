@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { ProjectEventOrigin } from './origin.js';
 
 // Moved from `projects.ts`, which re-exports it (TODO #512, volet 3).

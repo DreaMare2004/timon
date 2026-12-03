@@ -5,12 +5,11 @@
 /**
  * A private folder a provider writes its per-mission state into — the system
  * prompt a CLI reads from a file, its MCP configuration, a turn's images, the
- * session store of a CLI that keeps it next to the mission (S3,
- * `docs/PROVIDERS-SDK.md` § 6.1) — and the operations that go wrong on a user's
+ * session store of a CLI that keeps it next to the mission — and the operations that go wrong on a user's
  * machine if each provider writes them by hand.
  *
- * Leaf on purpose: the daemon builds one over `<TIMON_HOME>/provider-runs/…`, and
- * the testing kit builds one over a temporary folder, so a provider is exercised
+ * The daemon builds one over `<TIMON_HOME>/provider-runs/…`, and
+ * the conformance bench builds one over a temporary folder, so a provider is exercised
  * against the same code.
  *
  *   - every path is RELATIVE to the folder and resolved inside it: `..`, an
@@ -18,12 +17,12 @@
  *   - a file is written 0600, in a folder that is 0700 (Windows ignores the modes:
  *     the folder sits in the user's profile, whose ACL already shuts others out);
  *   - `writeFile` hands the content to `swap` first, which is where the daemon
- *     turns the references of `launch-seal.ts` back into values;
+ *     turns its secret references back into values;
  *   - `link` exposes a credential file of the user's to the mission with the
- *     chain a CLI's auth file taught the product (TIM-0009): a symbolic link, then
+ *     chain CLIs' auth files need: a symbolic link, then
  *     a hard link, then a copy — Windows without the privilege refuses the first.
  */
-/** How a reference is written back: as the inside of a JSON or TOML string, or raw (`launch-seal.ts` knows the same two). */
+/** How a reference is written back: as the inside of a JSON or TOML string, or raw. */
 export type ScratchEscape = 'none' | 'json';
 export type ScratchLinkMethod = 'symlink' | 'hardlink' | 'copy';
 export type ScratchWriteOptions = {
@@ -58,7 +57,7 @@ export type ScratchDirOptions = {
     swap?(text: string, escape: ScratchEscape): string;
     /** Absolute folders `link` may take a source from. Empty = `link` refuses everything. */
     readonly linkRoots?: readonly string[];
-    /** Test seam: the attempts `link` makes, in order. Default: symbolic link, hard link, copy. */
+    /** For tests: the attempts `link` makes, in order. Default: symbolic link, hard link, copy. */
     readonly linkChain?: (real: string, target: string) => Array<[ScratchLinkMethod, () => void]>;
 };
 export declare function createScratchDir(options: ScratchDirOptions): ProviderScratchDir;
