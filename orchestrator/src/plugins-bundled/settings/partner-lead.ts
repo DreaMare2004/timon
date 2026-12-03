@@ -66,14 +66,16 @@ const PHONE = /^[0-9 +().-]*$/;
 
 /**
  * The application form, as the site validates it: the same bounds on both
- * sides, so what the daemon accepts the site accepts too. Optional fields
- * left empty are dropped rather than sent blank.
+ * sides, checked after a trim, so what the daemon accepts the site accepts
+ * too. A 400 from the site is never retried, so a field it would refuse must
+ * be refused here first. Optional fields left empty are omitted: the site
+ * refuses `null`, and a blank string is not an answer.
  */
 export const AgencyApplication = z.object({
   agencyName: z.string().trim().min(1).max(120).regex(SINGLE_LINE),
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
-  country: z.string().regex(/^[A-Z]{2}$/),
+  country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/),
   phone: z.string().trim().max(32).regex(PHONE).optional().transform((value) => value || undefined),
   message: z.string().trim().max(2000).optional().transform((value) => value || undefined),
 });

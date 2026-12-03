@@ -295,13 +295,16 @@ test('the form\'s rules, as the site holds them', () => {
     { ...ok, agencyName: 'two\nlines' },
     { ...ok, firstName: 'x'.repeat(81) },
     { ...ok, lastName: '' },
-    { ...ok, country: 'fr' },
+    { ...ok, country: '' },
+    { ...ok, country: 'F1' },
     { ...ok, country: 'FRA' },
     { ...ok, phone: '+33 (0)1 23-45.67' + '8'.repeat(20) },
     { ...ok, phone: '06 12 ab' },
     { ...ok, message: 'x'.repeat(2001) },
   ]) assert.equal(AgencyApplication.safeParse(bad).success, false, JSON.stringify(bad).slice(0, 80));
   assert.equal(AgencyApplication.safeParse({ ...ok, phone: '+33 (0)1 23-45.67', message: 'x'.repeat(2000), agencyName: 'x'.repeat(120) }).success, true);
+  assert.equal(AgencyApplication.parse({ ...ok, country: ' be ' }).country, 'BE', 'the country leaves in capitals');
+  assert.equal(AgencyApplication.parse({ ...ok, agencyName: `  ${'x'.repeat(120)}  ` }).agencyName.length, 120, 'trimmed before the length check');
 });
 
 test('a request left waiting by an earlier version, without an application, is set aside and never sent', async () => {
@@ -317,4 +320,47 @@ test('a request left waiting by an earlier version, without an application, is s
   } finally {
     await site.close();
   }
+});
+
+/** The body the site receives, for one application. */
+async function posted(application: Record<string, unknown>): Promise<{ body: Record<string, unknown>; bytes: number }> {
+  const site = await fakeSite();
+  try {
+    const { leads } = setup(() => site.url);
+    site.replies.push({ status: 201, body: { withdrawToken: 'tok' } });
+    await leads.subscribe('u1', EMAIL, 'zh-CN', AgencyApplication.parse(application));
+    const body = site.hits[0]!.body;
+    return { body, bytes: Buffer.byteLength(JSON.stringify(body)) };
+  } finally {
+    await site.close();
+  }
+}
+
+const noNull = (body: Record<string, unknown>): boolean => Object.values(body).every((value) => value !== null && value !== '');
+
+test('the exact shape sent: a full application, and one without phone nor message', async () => {
+  const full = await posted({ ...APPLICATION, country: 'fr' });
+  assert.deepEqual(full.body, {
+    email: NORMALIZED, usageKind: 'agency', locale: 'zh-CN', appVersion: '0.1.8-rc.2', consentVersion: '2026-12-01',
+    agencyName: 'Acme Agency', firstName: 'Ada', lastName: 'Lovelace', country: 'FR', phone: '+33 1 23 45 67 89', message: 'We run agents for 12 clients.',
+  });
+  assert.ok(noNull(full.body));
+  for (const omitted of [{}, { phone: '', message: '' }, { phone: '   ', message: ' \n ' }]) {
+    const short = await posted({ agencyName: 'Acme Agency', firstName: 'Ada', lastName: 'Lovelace', country: 'FR', ...omitted });
+    assert.deepEqual(short.body, {
+      email: NORMALIZED, usageKind: 'agency', locale: 'zh-CN', appVersion: '0.1.8-rc.2', consentVersion: '2026-12-01',
+      agencyName: 'Acme Agency', firstName: 'Ada', lastName: 'Lovelace', country: 'FR',
+    }, JSON.stringify(omitted));
+    assert.equal('phone' in short.body || 'message' in short.body, false);
+    assert.ok(noNull(short.body));
+  }
+});
+
+test('the body stays under the site\'s 16 KiB: 2,000 CJK characters, and the worst escaping the rules allow', async () => {
+  const cjk = await posted({ ...APPLICATION, agencyName: '代'.repeat(120), firstName: '名'.repeat(80), lastName: '姓'.repeat(80), message: '合'.repeat(2000) });
+  assert.equal((cjk.body.message as string).length, 2000);
+  assert.ok(cjk.bytes < 16 * 1024, `${cjk.bytes} bytes`);
+  // A control character is the costliest: six bytes once JSON-escaped.
+  const worst = await posted({ ...APPLICATION, agencyName: '代'.repeat(120), firstName: '\u0001'.repeat(80), lastName: '\u0001'.repeat(80), message: `x${'\u0001'.repeat(1998)}x` });
+  assert.ok(worst.bytes < 16 * 1024, `${worst.bytes} bytes`);
 });
