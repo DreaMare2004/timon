@@ -4,8 +4,7 @@
 # @timon-ai/sdk/provider
 
 `@timon-ai/sdk/provider` — what a provider author writes an LLM provider
-AGAINST: the contract's types, its constants, and the few guards that decide
-nothing by themselves.
+AGAINST: the contract's types and its constants. Nothing else.
 
 The BEHAVIOUR is not here. Codecs, the usage-limit detector, the session
 drivers, the MCP serializers and the ACP client come from the daemon, through
@@ -13,14 +12,15 @@ drivers, the MCP serializers and the ACP client come from the daemon, through
 installed plugin without its author publishing again. Your dialect is built from
 `ctx.provider.runtime` (its `events`, `jsonLines`, `limits`…), usually by a factory
 the plugin's `apply` calls (`createMyDialect(ctx.provider.runtime)`), so that your
-tests can hand it the same object — `@timon-ai/sdk/testing` builds a stand-in `ctx` that carries a
-copy of the daemon's runtime for tests run outside the daemon.
+tests can hand it the same object. The conformance bench, `@timon-ai/provider-testing`
+(a separate test-only package), builds a stand-in `ctx` that carries a copy of the
+daemon's runtime for tests run outside the daemon.
 
-This entry point is built to run outside the repository: every module it
-reaches is free of the daemon (no database, no host adapter, no settings),
-which a test in the repository enforces. Because nothing here holds state or
-behaviour, nothing depends on identity: errors are recognised by `code`,
-drivers by brand (`isLineSessionDriver`), never by `instanceof`.
+Every module behind this entry point is a type, or a constant of the contract:
+importing it at run time loads nothing but those constants. The functions and
+classes it describes (`ProviderRuntime`) are declared only, so a value can only
+come from `ctx.provider.runtime`. Nothing depends on identity: errors are
+recognised by `code`, drivers by brand (`LINE_SESSION_DRIVER`), never by `instanceof`.
 
 Declare `apiVersion: 12` in the plugin manifest to use `ctx.provider`: from that
 version the daemon also refuses, at registration, a dialect whose declarations
@@ -238,10 +238,3 @@ before you ship).
 - [UNVERIFIED\_NOTE\_MAX\_CHARS](variables/UNVERIFIED_NOTE_MAX_CHARS.md)
 - [UNVERIFIED\_SUBJECTS](variables/UNVERIFIED_SUBJECTS.md)
 - [USAGE\_NOT\_SIGNED\_IN](variables/USAGE_NOT_SIGNED_IN.md)
-
-## Functions
-
-- [isLineSessionDriver](functions/isLineSessionDriver.md)
-- [isRemoteDefinition](functions/isRemoteDefinition.md)
-- [isRemoteDialect](functions/isRemoteDialect.md)
-- [probeLaunchContext](functions/probeLaunchContext.md)
