@@ -3569,6 +3569,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "Le plugin qui publie cet événement est désactivé ou désinstallé. Le trigger repart tout seul dès que le plugin revient.",
+      "owner_not_an_account": "Ce trigger n’appartient à aucun compte : il ne peut pas recevoir d’événements de plugin.",
+      "owner_cannot_use_plugin": "Le compte propriétaire de ce trigger n’a pas le droit d’utiliser ce plugin : il ne peut pas recevoir ses événements."
+    },
     "title": "Triggers",
     "subtitle": "Une source — un horaire, un webhook ou un événement interne — lance des actions : une idée TO DO, une task pour un agent, une notification.",
     "tabsLabel": "Sources des triggers",

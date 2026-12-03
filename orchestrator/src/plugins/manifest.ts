@@ -26,6 +26,7 @@ import { WEBHOOK_FORMAT_IDS, WEBHOOK_FORMATS_API_VERSION } from './webhook-forma
 import { PLUGIN_HOOK_NAME_RE, RESERVED_PLUGIN_ID } from './webhook-path.js';
 import { SECRET_NAME_RE } from '../secrets/resolve.js';
 import { reservedRouteSegment } from './reserved-routes.js';
+import { parseIntegrationId } from './integration-primitives.js';
 
 /**
  * Version of the `PluginContext` contract (§10.4) this daemon implements.
@@ -153,11 +154,21 @@ import { reservedRouteSegment } from './reserved-routes.js';
  * shipped in 0.1.12, so a new kind opens a new wave: a manifest declaring
  * `team` must declare 21, so a host 20 refuses it instead of installing a
  * plugin that does nothing.
+ *
+ * 22 — business events between plugins: `ctx.businessEvents.on` with the
+ * sensitive `events:listen` permission and the manifest's `listens` list, and
+ * the `ownerUserId` option of `ctx.businessEvents.publish` under the sensitive
+ * `events:publish:users` permission. API 21 shipped in 0.1.13 knowing none of
+ * them, and such a host refuses these permissions as unknown, which hides the
+ * cause: a manifest using any of them must declare 22 so the refusal names it.
  */
-export const PLUGIN_API_VERSION = 21;
+export const PLUGIN_API_VERSION = 22;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
+
+/** First contract that knows `ctx.businessEvents.on`, `listens` and `events:publish:users`. */
+export const EVENTS_LISTEN_API_VERSION = 22;
 
 /** First contract that knows the `team` kind and the `timon.team` block. */
 export const TEAM_API_VERSION = 21;
@@ -297,6 +308,9 @@ export const PLUGIN_PERMISSIONS = [
   'backends:register',
   'events:register',
   'events:publish',
+  'events:publish:users',
+  // Receives the business events of another plugin, named in the manifest's `listens`. Sensitive.
+  'events:listen',
   'workflows:read',
   'workflows:run',
   'workflows:triggers:register',
@@ -404,6 +418,8 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'secrets:broker', // calls an API or fetches a git credential under a brokered identity
   'mcp:issue', // issues bearer tokens for the remote MCP
   'connections:users:read', // other accounts' connections and their secrets
+  'events:listen', // receives the payloads another plugin publishes: reading that plugin's data
+  'events:publish:users', // publishes events under another account's identity, so that account's workflows run
   'accounts:read', // lists accounts
   'accounts:manage', // disables accounts, shares subscription accounts
   'plugins:read', // which plugins and modules are installed, and in what state
@@ -893,6 +909,15 @@ export const PluginManifestSchema = z.object({
    */
   migrations: z.string().min(1).max(200).optional(),
   /**
+   * Business events of other plugins this plugin listens to
+   * (`ctx.businessEvents.on`), by full name `<plugin>:<name>@<version>`.
+   * Requires `events:listen`; a name absent from this list cannot be listened to.
+   */
+  listens: z.array(z.string().refine((name) => parseIntegrationId(name) !== undefined,
+    'invalid event name (expected `<plugin>:<name>@<version>`, e.g. `timon-mail:mail.received@1`)')).max(50)
+    .refine((list) => new Set(list).size === list.length, 'duplicate event name')
+    .optional(),
+  /**
    * API 15 — routes reachable without a session, under the plugin's own prefix
    * (`/api/plugins/<id>/…`), behind the core's rate limit, body ceiling and
    * cross-site refusal. Requires `http:public`.
@@ -1213,6 +1238,21 @@ export function readManifest(
   }
   if (manifest.migrations && !manifest.permissions.includes('storage:sql')) {
     return fail('manifest', '`migrations` requires permission `storage:sql`');
+  }
+  // Listening and publishing for a named account are contract 22: a manifest written for an older one cannot know them.
+  if (manifest.apiVersion < EVENTS_LISTEN_API_VERSION) {
+    if (manifest.permissions.includes('events:listen')) {
+      return fail('manifest', `permission \`events:listen\` (listening to another plugin's business events) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
+    if (manifest.listens !== undefined) {
+      return fail('manifest', `\`listens\` (listening to another plugin's business events) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
+    if (manifest.permissions.includes('events:publish:users')) {
+      return fail('manifest', `permission \`events:publish:users\` (publishing a business event for a named account) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
+  }
+  if (manifest.listens?.length && !manifest.permissions.includes('events:listen')) {
+    return fail('manifest', '`listens` requires permission `events:listen`');
   }
   if (manifest.webhooks?.length && !manifest.permissions.includes('webhooks:receive')) {
     return fail('manifest', '`webhooks` requires permission `webhooks:receive`');

@@ -25,6 +25,7 @@ The `timon` field in `package.json` declares the plugin contract. The npm packag
 | `team.manifest` | Package-relative path of the `timon-agent-import` document of a [team pack](team.md); required for `kind: team`, refused otherwise. Needs `apiVersion: 21` |
 | `settings` | Declarative fields: `key`, `type`, `label`, optional `default` |
 | `webhooks` | Incoming webhooks: `name` (lowercase slug) and `auth`, the sender's signature format — `standard` (default), `github`, `gitea`, `forgejo`, `gitlab`, `stripe`, `slack`, `shopify`, `linear`, `discord` or `meta`. Any value other than `standard` needs `apiVersion: 8`. Needs `webhooks:receive` ([Receiving webhooks](webhooks.md)) |
+| `listens` | Business events of other plugins this plugin listens to with `ctx.businessEvents.on`, each by full name `<plugin id>:<name>@<version>`. At most 50, no duplicates. Needs `events:listen` and `apiVersion: 22` ([Listening to another plugin's events](integrations.md#listening-to-another-plugins-events)) |
 | `migrations` | Package-relative folder of the migrations of the plugin's own database: `001-name.sql`, `002-name.sql`… Needs `storage:sql` and `apiVersion: 15` ([below](#database-and-migrations)) |
 | `routes.publicPaths` | Routes of the plugin that anyone may call without a session: `{ method, path }`, `GET` or `POST`, at most 10. Needs `http:public` and `apiVersion: 15` ([below](#routes-reachable-without-a-session)) |
 | `license.required` | Whether the licence must explicitly permit the plugin; default `false` |

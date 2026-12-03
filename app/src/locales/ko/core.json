@@ -3636,6 +3636,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "이 플러그인 이벤트는 현재 등록되어 있지 않습니다.",
+      "owner_not_an_account": "이 트리거에는 플러그인 이벤트를 수신할 계정이 없습니다.",
+      "owner_cannot_use_plugin": "트리거 소유자는 이 플러그인을 사용할 수 없습니다."
+    },
     "title": "트리거",
     "subtitle": "소스(일정, webhook, 내부 이벤트)가 동작을 실행합니다: TO DO 아이디어, 에이전트 작업, 알림.",
     "tabsLabel": "트리거 소스",

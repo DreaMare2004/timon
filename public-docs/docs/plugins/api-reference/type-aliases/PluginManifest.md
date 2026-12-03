@@ -116,6 +116,14 @@ package omits it.
 
 ***
 
+### listens?
+
+> `optional` **listens?**: `string`[]
+
+API 22 — business events of other plugins listened to (`ctx.businessEvents.on`), full names `<plugin>:<name>@<version>`. Requires `events:listen`.
+
+***
+
 ### mascot?
 
 > `optional` **mascot?**: [`PluginMascotDecl`](PluginMascotDecl.md)

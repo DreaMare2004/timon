@@ -71,6 +71,24 @@ export type PluginBusinessEvent = PluginBusinessEventInput & {
   connectionId?: string;
 };
 
+/**
+ * A business event of another plugin, as a listener receives it: the payload
+ * validated by the publisher's `payloadSchema`, in the account it was published
+ * for. A copy per listener; the publisher's connection id is not passed on.
+ */
+export type PluginReceivedBusinessEvent = {
+  /** The publisher's stable id: a retried publication repeats it, dedupe on it. */
+  readonly id: string;
+  /** Full name, `<plugin>:<name>@<version>`. */
+  readonly type: string;
+  readonly payload: PluginJsonValue;
+  readonly occurredAt: number;
+  readonly identity: PluginIntegrationIdentity;
+};
+
+/** Runs inside the event's account, one event at a time per listening plugin. */
+export type PluginBusinessEventHandler = (event: PluginReceivedBusinessEvent) => void | Promise<void>;
+
 export type PluginIntegrationCallContext = {
   readonly signal: AbortSignal;
   readonly identity: PluginIntegrationIdentity;
@@ -151,7 +169,14 @@ export type PluginTransportDefinition = PluginIntegrationDefinition & {
 /** Additive public facades, available from apiVersion 3. */
 export type PluginBusinessEvents = {
   register(definition: PluginBusinessEventDefinition): () => void;
-  publish(type: string, input: PluginBusinessEventInput, options?: { connectionId?: string }): Promise<string[]>;
+  /** An explicit owner requires events:publish:users. Requests can only name their own account. */
+  publish(type: string, input: PluginBusinessEventInput, options?: { connectionId?: string; ownerUserId?: string }): Promise<string[]>;
+  /**
+   * Listens to a business event of another plugin, by its full name, which the
+   * manifest lists in `listens`. `events:listen`. Works before the publisher
+   * registers the event. Returns the function that stops listening.
+   */
+  on(type: string, handler: PluginBusinessEventHandler): () => void;
 };
 
 export type PluginWorkflows = {

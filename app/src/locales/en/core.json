@@ -3569,6 +3569,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "The plugin that publishes this event is switched off or uninstalled. The trigger starts working again by itself when the plugin is back.",
+      "owner_not_an_account": "This trigger is not owned by an account, so it cannot receive plugin events.",
+      "owner_cannot_use_plugin": "The account that owns this trigger is not allowed to use this plugin, so it cannot receive its events."
+    },
     "title": "Triggers",
     "subtitle": "A source — a schedule, a webhook or an internal event — runs actions: a TO DO idea, a task for an agent, a notification.",
     "tabsLabel": "Trigger sources",

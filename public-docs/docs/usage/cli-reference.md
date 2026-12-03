@@ -275,11 +275,12 @@ Workflows (graphs of nodes — agents, conditions, waits — run from a publishe
                                              (reads TIMON_WORKFLOW_RUN_ID and TIMON_WORKFLOW_NODE_ID)
 
 Triggers (source → filter → actions, run unattended):
-  timon trigger list [--source schedule|webhook|event]
+  timon trigger list [--source schedule|webhook|event] (plugin events appear as <plugin-id>:<name>@<version>)
   timon trigger create --source schedule --name TEXT --cron EXPR [--tz ZONE] --action JSON ...
   timon trigger create --source webhook --name TEXT --slug NAME --auth github|gitlab|standard|generic
                        [--filter JSON] --action JSON ...   prints the secret ONCE
-  timon trigger create --source event --name TEXT --event KIND [--filter JSON] --action JSON ...
+  timon trigger create --source event --name TEXT --event EVENT [--filter JSON] --action JSON ...
+    EVENT is a built-in kind or a plugin event name: <plugin-id>:<name>@<version>.
                        shortcuts instead of --action: --todo TEXT [--project SLUG] | --notify TITLE
                        | --task-agent NAME --prompt TEXT
                        | --script BIN [--arg A ...] --cwd DIR [--env SECRET ...] [--timeout SECONDS]
@@ -291,7 +292,8 @@ Triggers (source → filter → actions, run unattended):
   timon trigger approve-script <id|slug>     approves its scripts' files as they are now; a run whose files
                                              changed since the last approval is refused (never from a mission)
   timon trigger test <id|slug> [--payload JSON] [--header Name:Value ...] [--execute]
-                                             dry run unless --execute
+                                             dry run unless --execute; for a plugin event
+                                             (<plugin-id>:<name>@<version>) --payload is its payload
   timon trigger remove <id|slug>
 
 Pipelines (multi-agent workflow templates → Kanban tasks):

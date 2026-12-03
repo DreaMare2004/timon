@@ -3703,6 +3703,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "此插件事件当前未注册。",
+      "owner_not_an_account": "此触发器没有可接收插件事件的所属账户。",
+      "owner_cannot_use_plugin": "触发器的所有者无法使用此插件。"
+    },
     "title": "触发器",
     "subtitle": "按计划、收到 Webhook 或发生内部事件时，可自动执行操作，例如创建待办想法、向智能体分派任务或发送通知。",
     "tabsLabel": "触发来源",

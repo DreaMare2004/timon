@@ -9,9 +9,35 @@ Additive public facades, available from apiVersion 3.
 
 ## Methods
 
+### on()
+
+> **on**(`type`, `handler`): () => `void`
+
+Listens to a business event of another plugin, by its full name, which the
+manifest lists in `listens`. `events:listen`. Works before the publisher
+registers the event. Returns the function that stops listening.
+
+#### Parameters
+
+##### type
+
+`string`
+
+##### handler
+
+[`PluginBusinessEventHandler`](PluginBusinessEventHandler.md)
+
+#### Returns
+
+() => `void`
+
+***
+
 ### publish()
 
 > **publish**(`type`, `input`, `options?`): `Promise`\<`string`[]\>
+
+An explicit owner requires events:publish:users. Requests can only name their own account.
 
 #### Parameters
 
@@ -26,6 +52,10 @@ Additive public facades, available from apiVersion 3.
 ##### options?
 
 ###### connectionId?
+
+`string`
+
+###### ownerUserId?
 
 `string`
 

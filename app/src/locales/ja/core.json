@@ -3636,6 +3636,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "このプラグインイベントは現在登録されていません。",
+      "owner_not_an_account": "このトリガーにはプラグインイベントを受け取るアカウントがありません。",
+      "owner_cannot_use_plugin": "トリガーの所有者はこのプラグインを使用できません。"
+    },
     "title": "トリガー",
     "subtitle": "ソース (スケジュール、Webhook、内部イベント) がアクションを実行します: TO DO のアイデア、エージェントへのタスク、通知。",
     "tabsLabel": "トリガーのソース",
