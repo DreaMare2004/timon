@@ -13,6 +13,7 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import Link from 'next/link';
 import { Activity, CircleAlert, LayoutGrid, List, Loader2, X } from 'lucide-react';
+import { external } from '@/components/project-signal/external-href';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { t } from '@/lib/i18n';
@@ -109,7 +110,9 @@ export function FilterBar({ box, shown, pending, progress, nameOf, onRun, onClea
   } else if (action?.kind === 'open') {
     control = (
       <Button asChild size="sm" className="h-8">
-        <Link href={action.href} prefetch={false}>{action.label}</Link>
+        {external(action.href)
+          ? <a href={action.href} target="_blank" rel="noreferrer">{action.label}</a>
+          : <Link href={action.href} prefetch={false}>{action.label}</Link>}
       </Button>
     );
   }

@@ -20,6 +20,7 @@ import { ChatLink } from '@/components/chat/chat-link';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useProjectSignal } from './project-signal';
+import { external } from './external-href';
 
 /** The colour of a line's picto: only what waits for someone stands out. */
 export type ProjectSignalLineTone = 'ok' | 'neutral' | 'attention' | 'broken';
@@ -102,9 +103,6 @@ const ACTION_TONE = {
   attention: 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400/90 dark:hover:text-amber-300',
   broken: 'text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400/90 dark:hover:text-red-300',
 } as const;
-
-/** An address outside the app opens in a new tab; one of the app moves the page. */
-const external = (href: string) => /^https?:\/\//i.test(href);
 
 export function ProjectSignalAction({ label, children, onClick, href, disabled = false, busy = false, tone }: {
   /** What the gesture does, or why it is refused: the tooltip and the accessible name. */
