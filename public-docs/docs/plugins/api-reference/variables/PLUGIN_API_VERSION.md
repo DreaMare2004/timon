@@ -3,4 +3,4 @@
 
 # Variable: PLUGIN\_API\_VERSION
 
-> `const` **PLUGIN\_API\_VERSION**: `22` = `22`
+> `const` **PLUGIN\_API\_VERSION**: `23` = `23`
