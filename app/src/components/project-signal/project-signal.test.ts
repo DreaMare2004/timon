@@ -136,3 +136,75 @@ test('a line mounted in the DOM reports from its effect and takes its problems a
     }
   }
 });
+
+/**
+ * `examples/plugin-project-signal`, loaded as the platform loads it: plain ESM
+ * whose `react` and `@timon/ui` imports are the platform's own.
+ */
+async function loadExample(): Promise<{ apply: (ctx: unknown) => void; cleanup: () => void }> {
+  const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join, resolve } = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const source = readFileSync(resolve(process.cwd(), '..', 'examples', 'plugin-project-signal', 'lib', 'client.js'), 'utf8');
+  const platform = source
+    .replace(/import React from 'react'\n/, 'const React = globalThis.__signalTestReact\n')
+    .replace(/import \{([^}]*)\} from '@timon\/ui'\n/, 'const {$1} = globalThis.__signalTestUi\n');
+  assert.notEqual(platform, source, 'the client still imports react and @timon/ui');
+  const { UI_KIT } = await import('../../lib/plugin-host/ui-kit');
+  Object.assign(globalThis, { __signalTestReact: React, __signalTestUi: UI_KIT });
+  const dir = mkdtempSync(join(tmpdir(), 'project-signal-example-'));
+  const file = join(dir, 'client.mjs');
+  writeFileSync(file, platform);
+  const mod = await import(pathToFileURL(file).href) as { apply: (ctx: unknown) => void };
+  return { apply: mod.apply, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test('the examples/plugin-project-signal template paints a CI line and reports a red build with the SDK alone', async () => {
+  resetSlotsForTests();
+  resetProblemsForTests();
+  const { setLocale } = await import('../../lib/i18n');
+  setLocale('en');
+  const example = await loadExample();
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const install = (key: string, value: unknown) => {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  };
+  install('window', dom.window);
+  install('document', dom.window.document);
+  install('IS_REACT_ACT_ENVIRONMENT', true);
+  try {
+    example.apply(clientContext('example-project-signal', ['project.signal']));
+    const { createRoot } = await import('react-dom/client');
+    const host = dom.window.document.getElementById('root');
+    assert.ok(host);
+    const root = createRoot(host);
+    // The fake CI draws its state from the slug: `ccc` (297) is red, `acme` (406) is green.
+    await React.act(async () => {
+      root.render(React.createElement(React.Fragment, null,
+        React.createElement(ProjectSignalSlot, { project: 'ccc', mode: 'panel' }),
+        React.createElement(ProjectSignalSlot, { project: 'acme', mode: 'card' })));
+    });
+    const lines = Array.from(host.querySelectorAll('[data-project-signal-line]'));
+    assert.deepEqual(lines.map((l) => [l.getAttribute('data-project-signal-line'), l.getAttribute('data-tone')]), [['CI', 'broken'], ['CI', 'ok']]);
+    assert.match(lines[0]?.textContent ?? '', /main · failed/);
+    assert.ok(host.querySelector('a[href="https://ci.example.com/ccc"]'), 'the build opens in a new tab');
+    const red = readProblems('ccc');
+    assert.deepEqual(red.map((p) => [p.key, p.tone, p.label]), [['example-project-signal:red', 'broken', 'The CI build failed']]);
+    assert.equal(red[0]?.bulk?.label(2), 'Re-run all (2)');
+    assert.equal(red[0]?.groupLabel?.(2, 2), '2 projects with a red build');
+    assert.deepEqual(readProblems('acme'), [], 'a green build reports nothing');
+    await React.act(async () => { root.unmount(); });
+    assert.deepEqual(readProblems('ccc'), []);
+  } finally {
+    example.cleanup();
+    dom.window.close();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete (globalThis as Record<string, unknown>)[key];
+    }
+  }
+});
