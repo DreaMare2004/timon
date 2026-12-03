@@ -23,6 +23,7 @@
  *   3. parse a single line of JSONL stdout into TIMON-internal events,
  *   4. extract the provider's session/thread id so we can resume next time.
  */
+/// <reference types="node" preserve="true" />
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import type { ProviderAgentConfig } from './provider-agent-config.js';

@@ -13,6 +13,7 @@
  * (`timon-seal-…`) the daemon swaps at the points where the data leaves for the
  * agent's process (`launch-seal.ts`).
  */
+/// <reference types="node" preserve="true" />
 import type { BuildSpawnOpts, ProfileRuntime } from './types.js';
 import type { COMMAND_POLICY } from './command-policy.js';
 import type { McpLaunchServer } from './mcp-serialize.js';

@@ -29,6 +29,7 @@
  * buffer without bound; a callback that throws cannot kill the read loop;
  * pending requests can never outlive the process.
  */
+/// <reference types="node" preserve="true" />
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import type { RPC_INVALID_PARAMS, RPC_METHOD_NOT_FOUND, AcpMcpServer, AcpMcpServerHttp, AcpRecord, AcpSessionMcpServer, AcpUsage } from './wire.js';
