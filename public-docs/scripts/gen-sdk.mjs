@@ -20,7 +20,7 @@ const root = resolve(process.env.TIMON_DOCS_OUT || resolve(site, 'docs'), 'plugi
 const entries = [
   {name: '@timon-ai/sdk', pkg: 'sdk', source: 'index.ts', folder: ''},
   {name: '@timon-ai/sdk/provider', pkg: 'sdk', source: 'provider.ts', folder: 'provider'},
-  {name: '@timon-ai/provider-testing', pkg: 'provider-testing', source: 'index.ts', folder: 'testing'},
+  {name: '@timon-ai/provider-testing', pkg: 'provider-testing', source: 'index.ts', folder: 'provider-testing'},
 ];
 function annotate(directory) {
   for (const entry of readdirSync(directory, {withFileTypes: true})) {

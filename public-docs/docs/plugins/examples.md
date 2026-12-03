@@ -5,7 +5,9 @@ sidebar_position: 18
 
 48 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
-Obtain the example tree with your developer distribution. There is no public repository link. Use a licensed test instance and follow [Testing](testing.md) before installing third-party code.
+The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
+
+An example whose code names the SDK lists `@timon-ai/sdk` in its development dependencies, and the provider and dictation examples also list the conformance bench, `@timon-ai/provider-testing`: `npm install` in your copy gets both from npm ([Get the SDK](overview.md#get-the-sdk-and-the-examples)). Installing an example in Timon needs neither.
 
 ## Content in a workspace tab or split {#island}
 

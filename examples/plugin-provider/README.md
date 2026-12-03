@@ -60,10 +60,10 @@ on the dialect: the checks Timon applies to its own providers, on a recorded tur
 test-only package: it carries a copy of the daemon's provider runtime, under
 AGPL-3.0 with the plugin exception, so it goes in your development dependencies
 and never ships with the plugin, which depends on `@timon-ai/sdk` (MIT) alone.
-Neither package is on the public npm registry yet: build and pack them from
-`packages/sdk` and `packages/provider-testing` of the Timon repository, then:
+Install both, then run the test:
 
 ```bash
+npm install --save-dev @timon-ai/sdk @timon-ai/provider-testing
 node --test test/conformance.test.mjs
 ```
 

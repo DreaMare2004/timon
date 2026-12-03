@@ -44,8 +44,8 @@ timon plugin add ./examples/plugin-provider-cursor
 and confirm the permission it asks for (`backends:register`). Authorize the program as below. The install loop itself has not
 been exercised end to end on a real installation: the tests load the package through the plugin context, not through the
 CLI. To *develop* the plugin (run its tests), add `@timon-ai/provider-testing` to your project's development dependencies
-(a test-only package, AGPL-3.0 with the plugin exception, never shipped with the plugin); neither it nor the SDK is on the
-public npm registry yet: build and pack them from `packages/provider-testing` and `packages/sdk` of the Timon repository.
+(a test-only package, AGPL-3.0 with the plugin exception, never shipped with the plugin), next to `@timon-ai/sdk` (MIT):
+`npm install --save-dev @timon-ai/sdk @timon-ai/provider-testing`.
 
 Install Cursor's CLI and sign in **first**, in a terminal on the machine that runs the daemon:
 
