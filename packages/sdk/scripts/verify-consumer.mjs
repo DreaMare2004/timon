@@ -12,7 +12,8 @@
  *      repository's own `node_modules`: nothing is downloaded;
  *   4. copies the provider and dictation examples there and type-checks their code
  *      with `moduleResolution: NodeNext`, the mode that reads `exports`, plus a
- *      provider written in TypeScript against `@timon-ai/sdk/provider`;
+ *      provider written in TypeScript against `@timon-ai/sdk/provider`, then
+ *      both entries from a consumer that loads no global types (`types: []`);
  *   5. type-checks EVERY example's host and browser half (`checkJs`) against the
  *      main entry `@timon-ai/sdk` and `@timon-ai/sdk/ui`, with declaration
  *      checking on, plus a TypeScript consumer that names the context, the
@@ -191,6 +192,29 @@ try {
     ],
   }, null, 2));
   run('tsc', process.execPath, [compiler(), '-p', 'tsconfig.json'], consumer, 180_000);
+
+  step('type-check a consumer that loads no global types (types: [])');
+  // A browser-only plugin (`plugins/github-issues`) loads no global types: the
+  // declarations must bring the node types they name themselves. One project per
+  // entry: the main entry reaches node through `@types/express`, which would hide
+  // a gap in `/provider` checked in the same program.
+  const bareEntries = {
+    main: ["import type { PluginContext } from '@timon-ai/sdk';", "export type Router = ReturnType<PluginContext['router']>;"],
+    provider: ["import type { ProviderPluginContext } from '@timon-ai/sdk/provider';", 'export type Provider = ProviderPluginContext;'],
+  };
+  for (const [entry, lines] of Object.entries(bareEntries)) {
+    const dir = join(consumer, 'bare', entry);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'consumer.ts'), [...lines, ''].join('\n'));
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({
+      compilerOptions: {
+        target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', lib: ['ES2022', 'DOM'],
+        strict: true, noEmit: true, skipLibCheck: false, types: [],
+      },
+      files: ['consumer.ts'],
+    }, null, 2));
+    run(`tsc types: [] (${entry} entry)`, process.execPath, [compiler(), '-p', join('bare', entry, 'tsconfig.json')], consumer, 180_000);
+  }
 
   step('type-check every example against @timon-ai/sdk (checkJs)');
   const mainExamples = examplesWithCode();
