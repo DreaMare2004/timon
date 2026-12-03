@@ -185,7 +185,7 @@ test('the release\'s version bump leaves the npm packages alone', () => {
   const script = readFileSync(join(REPO, 'scripts', 'bump-version.mjs'), 'utf8');
   const list = /const PACKAGES = \[([^\]]*)\]/.exec(script);
   assert.ok(list, 'scripts/bump-version.mjs no longer lists its packages in `const PACKAGES = [...]`');
-  const bumped = [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const bumped = [...(list[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1] ?? '');
   assert.ok(bumped.length > 0);
   assert.deepEqual(bumped.filter((p) => p.startsWith('packages/')), [],
     'the npm packages follow the plugin API, not the product: their version is 0.<API>.<fix>');
