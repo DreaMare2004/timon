@@ -13,7 +13,7 @@
  * always there, and before it the one problem no line shows (the commands
  * the agents wait on), when there is one.
  *
- * Sober on purpose (Rom, 03/12/2026: "a Christmas tree"): text and pictos are
+ * Sober on purpose (the maintainer, 03/12/2026: "a Christmas tree"): text and pictos are
  * neutral, a problem colours its own picto only, one tint for what waits
  * (`--warning`) and red for what is broken, no coloured chip, no summary line.
  * The health dot shows only when no other mark on the card says the problem:

@@ -6,7 +6,7 @@
  * one whoever wrote each line.
  *
  * A line is the picto, one line of state, then its gestures, on ONE row: an
- * indication and its buttons stay together (Rom, 03/12/2026). Each gesture is
+ * indication and its buttons stay together (the maintainer, 03/12/2026). Each gesture is
  * an icon named by a real tooltip, never by the browser's `title` alone, and
  * stays visible: a button that appears on hover pushes its neighbours.
  *
@@ -30,7 +30,7 @@ const TIP = 'max-w-72 rounded-md bg-popover px-2 py-1 text-[11.5px] font-medium 
 /**
  * The one tint of what waits for someone (`--warning`, muted in both themes)
  * and the red of what is broken. A picto or a dot only, never a line of text:
- * a card keeps at most one coloured mark at rest (Rom, 03/12/2026: "a
+ * a card keeps at most one coloured mark at rest (the maintainer, 03/12/2026: "a
  * Christmas tree, fluorescent yellow everywhere in dark mode").
  */
 export const ATTENTION_TEXT = 'text-warning';

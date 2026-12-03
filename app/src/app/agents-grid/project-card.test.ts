@@ -1,5 +1,5 @@
 /**
- * The project card of the Projects view, second pass (Rom, 03/12/2026): the
+ * The project card of the Projects view, second pass (the maintainer, 03/12/2026): the
  * "…" menu is always painted, every icon button has a real tooltip and no
  * `title`, the agents sit under the name and a face opens the agent's chat
  * without opening the project, the main action leaves an `https:` page to a

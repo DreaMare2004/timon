@@ -68,7 +68,7 @@ export type ProjectReading = {
  * The card's main action: the first problem no state line shows, the
  * commands its agents wait on. A line's problem has its gesture at the end of
  * its own line; repeating it at the top of the card made two buttons for one
- * gesture (Rom, 03/12/2026). Hidden lines (`signals: 'hidden'`) hide their
+ * gesture (the maintainer, 03/12/2026). Hidden lines (`signals: 'hidden'`) hide their
  * gestures too: the card then keeps no action at all, only its dot.
  */
 export function cardPrimary(reading: Pick<ProjectReading, 'problems'>): ProjectProblem | null {

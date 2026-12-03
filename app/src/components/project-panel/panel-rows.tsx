@@ -39,7 +39,7 @@ type IconActionProps = Omit<ComponentPropsWithoutRef<typeof Button>, 'children' 
 };
 
 /**
- * The panel's only two colours, as sober as the card's (Rom, 03/12/2026: "a
+ * The panel's only two colours, as sober as the card's (the maintainer, 03/12/2026: "a
  * Christmas tree, fluorescent yellow everywhere in dark"): everything is
  * neutral, ONE muted amber marks what waits for someone, red only what is
  * broken. The amber is deep in light and dimmed in dark, never the bright one.
