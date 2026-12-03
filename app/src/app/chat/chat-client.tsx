@@ -204,6 +204,8 @@ import {
   type DictationDraft,
 } from '@/lib/dictation/draft-contract';
 import { t as i18n } from '@/lib/i18n';
+import { enqueue, editText, loadQueue, moveDown, moveUp, putBack, remove as removeQueued, saveQueue, takeHead, clear as clearQueued, type QueuedTurn } from '@/lib/queued-turns';
+import { QueuedTurnsPanel } from '@/components/chat/queued-turns-panel';
 import { regionalTag } from '@/lib/intl';
 import { BRAND } from '@/lib/brand';
 import { formatMsgTime } from '@/lib/message-time';
@@ -303,7 +305,7 @@ import type {
   SkillItem,
   SkillSource,
 } from '@/components/chat/chat-types';
-import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import { machineLocalStorage, machineScopedStorage } from '@/lib/machines/machine-storage';
 import { startChatBind } from '@/lib/chat-bind-timing';
 import { compactStore, useCompactSettled, type CompactSettled } from '@/lib/mission-compact';
 import {
@@ -1874,7 +1876,38 @@ export function ChatClient({
    *  them as soon as `turn_complete` / `mission_complete` fires, in the
    *  SAME mission — instead of losing them, or worse, opening a parallel
    *  thread. */
-  const queuedTurns = useRef<Array<{ txt: string; imgs: PendingImage[]; files: PendingFile[]; reply?: ComposerReply | null }>>([]);
+  const queuedTurns = useRef<QueuedTurn[]>([]);
+  /** The same queue, for the panel above the composer. Every change goes
+   *  through `setQueue`, which also keeps the browser's copy up to date. */
+  const [queuedView, setQueuedView] = useState<QueuedTurn[]>([]);
+  const droppedWarned = useRef(0);
+  const setQueue = useCallback((next: QueuedTurn[]) => {
+    queuedTurns.current = next;
+    setQueuedView(next);
+    const mid = activeMissionId.current;
+    // A mission id names an object of one daemon: its queue is kept per machine.
+    const storage = machineLocalStorage();
+    if (!mid || !storage) return;
+    const { droppedAttachments } = saveQueue(storage, mid, next);
+    // Said once per growth: the toast must not repeat at every edit.
+    if (droppedAttachments > droppedWarned.current) toast.warning(i18n('queuedTurns.attachmentsLost'));
+    droppedWarned.current = droppedAttachments;
+  }, []);
+  /** Leaving a conversation: the view empties, the stored copy stays for the
+   *  way back. */
+  const hideQueue = useCallback(() => {
+    queuedTurns.current = [];
+    setQueuedView([]);
+    droppedWarned.current = 0;
+  }, []);
+  /** Back on a conversation: its stored queue returns. */
+  const restoreQueue = useCallback((missionId: string) => {
+    const storage = machineLocalStorage();
+    if (!storage) return;
+    const stored = loadQueue(storage, missionId);
+    queuedTurns.current = stored;
+    setQueuedView(stored);
+  }, []);
   /** The earlier message the next turn answers (Reply under a bubble). A ref
    *  beside the state: `send` and the queue read it without re-creating. */
   const [reply, setReplyState] = useState<ComposerReply | null>(null);
@@ -2952,7 +2985,7 @@ export function ChatClient({
         activeStream.current?.close();
         activeStream.current = null;
         activeMissionId.current = null;
-        queuedTurns.current = [];
+        hideQueue();
         liveThread.current = null;
         gptLiveStopRef.current();
         seenEvents.current = new Set();
@@ -2991,6 +3024,7 @@ export function ChatClient({
         // unanswered is in flight. Queued after the replay's own updates.
         if (!detail.turn_active) setMessages(interruptUnfinishedTools);
         activeMissionId.current = missionId;
+        restoreQueue(missionId);
         pinMissionInUrl(missionId, owner);
         freshStart.current = false;
         // A summary runs with no process registered yet: `running` is still
@@ -3119,9 +3153,10 @@ export function ChatClient({
     activeStream.current?.close();
     activeStream.current = null;
     activeMissionId.current = null;
-    // Pending turns belonged to the conversation we're leaving: keeping
-    // them would send them into the next mission, out of their context.
-    queuedTurns.current = [];
+    // Pending turns belong to the conversation we're leaving: they are kept
+    // in the browser under its id and come back with it, never sent into the
+    // next mission out of their context.
+    hideQueue();
     liveThread.current = null;
     gptLiveStopRef.current();
     seenEvents.current = new Set();
@@ -3375,7 +3410,7 @@ export function ChatClient({
     const mid = activeMissionId.current;
     if (!mid || mid !== missionId) return 'failed';
     const queue = (notice: string): 'queued' => {
-      queuedTurns.current = [...queuedTurns.current, { txt: text, imgs: [], files: [] }];
+      setQueue(enqueue(queuedTurns.current, { txt: text, imgs: [], files: [] }));
       setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '', notice }]);
       return 'queued';
     };
@@ -4705,9 +4740,9 @@ export function ChatClient({
    */
   async function flushQueuedTurn(): Promise<void> {
     const mid = activeMissionId.current;
-    const next = queuedTurns.current[0];
+    const { head: next, rest } = takeHead(queuedTurns.current);
     if (!mid || !next) return;
-    queuedTurns.current = queuedTurns.current.slice(1);
+    setQueue(rest);
     try {
       const body: Record<string, unknown> = {
         input: next.txt + '\n',
@@ -4723,7 +4758,7 @@ export function ChatClient({
         body: JSON.stringify(body),
       });
       if (r.status === 409) {
-        queuedTurns.current = [next, ...queuedTurns.current];
+        setQueue(putBack(queuedTurns.current, next));
         return;
       }
       // Quota exhausted: the turn stays queued, but we SAY it. The
@@ -4731,12 +4766,12 @@ export function ChatClient({
       // while no turn will go out until the window reopens.
       if (r.status === 429) {
         const j = await r.json().catch(() => ({}) as Record<string, unknown>);
-        queuedTurns.current = [next, ...queuedTurns.current];
+        setQueue(putBack(queuedTurns.current, next));
         toast.error(i18n('chatPage.quotaExhaustedTitle'), { description: quotaNotice(j) });
         return;
       }
       if (!r.ok) {
-        queuedTurns.current = [next, ...queuedTurns.current];
+        setQueue(putBack(queuedTurns.current, next));
         toast.error(i18n('chatPage.queuedMessageNotDelivered'), {
           description: i18n('chatPage.queuedMessageRetry', { status: r.status }),
         });
@@ -4747,8 +4782,55 @@ export function ChatClient({
       const sw = await r.json().catch(() => ({}) as Record<string, unknown>);
       if (sw.switched) noteBackendSwitch(sw, setMessages);
     } catch {
-      queuedTurns.current = [next, ...queuedTurns.current];
+      setQueue(putBack(queuedTurns.current, next));
     }
+  }
+
+  /**
+   * "Send now" on a queued message. Idle agent: it goes to the head and out
+   * at once. Agent at work: it redirects the running turn through the steer
+   * route, unless it carries files (a steer skips them) or the daemon
+   * refuses — then it stays queued and a toast says so.
+   */
+  async function sendQueuedNow(id: string): Promise<void> {
+    const mid = activeMissionId.current;
+    const turn = queuedTurns.current.find((q) => q.id === id);
+    if (!mid || !turn) return;
+    if (!thinking) {
+      setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
+      void flushQueuedTurn();
+      return;
+    }
+    if (turn.files.length > 0) {
+      toast.info(i18n('queuedTurns.sendNowFiles'));
+      return;
+    }
+    try {
+      const res = await fetch(`/api/ui/missions/${encodeURIComponent(mid)}/steer`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          input: turn.txt,
+          ...(turn.imgs.length ? { images: turn.imgs.map((i) => ({ media_type: i.mediaType, data: i.base64 })) } : {}),
+          ...replyField(turn.reply),
+        }),
+      });
+      if (res.ok) {
+        setQueue(removeQueued(queuedTurns.current, id));
+        return;
+      }
+      // The turn ended meanwhile: nothing left to steer, so the message goes
+      // out as the next ordinary turn instead of being refused.
+      const j = await res.json().catch(() => ({}) as Record<string, unknown>);
+      if (j.code === 'no_turn_to_steer') {
+        setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
+        void flushQueuedTurn();
+        return;
+      }
+    } catch {
+      // Falls through to the toast: the message stays queued.
+    }
+    toast.info(i18n('queuedTurns.sendNowRefused'));
   }
 
   function openStream(missionId: string) {
@@ -5024,7 +5106,7 @@ export function ChatClient({
     const workingMid = activeMissionId.current;
     if (mode && thinking && workingMid && replay === null && spoken === null) {
       const queueIt = (notice: string): void => {
-        queuedTurns.current = [...queuedTurns.current, { txt, imgs, files, reply: replyTo }];
+        setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
         setMessages((m) => [
           ...m,
           { id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '', notice },
@@ -5208,7 +5290,7 @@ export function ChatClient({
         // The turn is queued and will go out on its own at
         // `turn_complete`, in this same mission.
         if (res.status === 409) {
-          queuedTurns.current = [...queuedTurns.current, { txt, imgs, files, reply: replyTo }];
+          setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
           setMessages((m) => [
             ...m,
             {
@@ -5228,7 +5310,7 @@ export function ChatClient({
         // reopened.
         if (res.status === 429) {
           const j = await res.json().catch(() => ({}) as Record<string, unknown>);
-          queuedTurns.current = [...queuedTurns.current, { txt, imgs, files, reply: replyTo }];
+          setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
           setMessages((m) => [
             ...m,
             {
@@ -6546,6 +6628,16 @@ export function ChatClient({
               flight, then what the pilot still waits for (the same hook as
               the rail's card). */}
           <ComposerTrays compact={dense} wide={larg}>
+            <QueuedTurnsPanel
+              turns={queuedView}
+              compact={dense}
+              onEdit={(id, txt) => setQueue(editText(queuedTurns.current, id, txt))}
+              onRemove={(id) => setQueue(removeQueued(queuedTurns.current, id))}
+              onMoveUp={(id) => setQueue(moveUp(queuedTurns.current, id))}
+              onMoveDown={(id) => setQueue(moveDown(queuedTurns.current, id))}
+              onSendNow={(id) => void sendQueuedNow(id)}
+              onClear={() => setQueue(clearQueued())}
+            />
             <RunningToolBar tools={inlineRunning || setup ? [] : runningTools} compact={dense} />
             <DelegationsBar delegations={delegations} compact={dense} />
           </ComposerTrays>
