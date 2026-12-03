@@ -59,6 +59,7 @@ const INTERNAL: ReadonlyArray<{ re: RegExp; why: string }> = [
   { re: /\bTODO\s*#\s*\d+/i, why: 'an internal TODO number' },
   { re: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i, why: 'a task or mission id' },
   { re: /\/home\/[A-Za-z]|\/Users\/[A-Za-z]|[A-Z]:\\Users\\/, why: 'a path on a machine' },
+  // No personal names here: dist/ is built from the SDK sources, which check-public-tree already scans before a push.
   { re: /\btask [0-9a-f]{8}\b/i, why: 'a task id' },
   { re: /orchestrator\//, why: 'a path of the daemon' },
   { re: /\bplugins-bundled\//, why: 'a path of the daemon' },
