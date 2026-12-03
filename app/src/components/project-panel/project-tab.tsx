@@ -168,6 +168,9 @@ function useFieldSaver(record: ProjectEditFields | null, update: ((patch: Partia
     }
     // Refused already, and its error is under the field: sending it again would only be refused again.
     if (own.refused === value) return;
+    // An emptied working directory is a path being replaced, not one to drop: the
+    // project's agents, index and worktrees hang off it. Leaving the field puts it back.
+    if (field === 'cwd' && !value.trim()) return;
     const write = updateRef.current;
     if (!write) return;
     own.busy = true;
@@ -213,7 +216,12 @@ function useFieldSaver(record: ProjectEditFields | null, update: ((patch: Partia
     timers.current.clear();
   }, [commit]);
 
-  return { values, errors, commit, type, choose };
+  /** Puts a field back on its stored value (an emptied working directory, left). */
+  const restore = useCallback((field: SavedField) => {
+    setValues((current) => ({ ...current, [field]: stored.current[field] }));
+  }, []);
+
+  return { values, errors, commit, type, choose, restore };
 }
 
 /** The Project tab: the form, saving each field, then the rows plugins add (`project.settings`). */
@@ -232,7 +240,11 @@ export function ProjectTab({ slug, project, data }: ProjectTabProps): ReactEleme
         creating={false}
         disabled={unread || host?.busy === 'delete'}
         onType={(field, value) => { if (field !== 'slug') saver.type(field, value); }}
-        onLeave={(field, value) => { if (field !== 'slug') void saver.commit(field, value); }}
+        onLeave={(field, value) => {
+          if (field === 'slug') return;
+          if (field === 'cwd' && !value.trim()) saver.restore('cwd');
+          else void saver.commit(field, value);
+        }}
         onChoose={(field, value) => { if (field !== 'slug') saver.choose(field, value); }}
       />
       <ProjectSettingsSlot project={slug} />

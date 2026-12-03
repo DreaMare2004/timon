@@ -316,6 +316,21 @@ test('a refusal stays under its field with what was typed, and is not sent again
   }
 });
 
+test('an emptied working directory is never written: leaving the field puts the path back', async () => {
+  const view = await mount('acme');
+  try {
+    await view.type(view.field('cwd'), '');
+    await new Promise((r) => setTimeout(r, 700));
+    await view.settle();
+    assert.equal(view.puts().length, 0, 'the pause does not clear it');
+    await view.leave(view.field('cwd'));
+    assert.equal(view.puts().length, 0);
+    assert.equal(view.field('cwd')?.value, '/srv/acme');
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('the workspace is a menu of the workspaces in the page\'s order, then None, saved on the pick', async () => {
   const view = await mount('acme');
   try {
