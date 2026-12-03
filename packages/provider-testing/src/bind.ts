@@ -7,11 +7,11 @@
  * will run.
  */
 
-import {
-  isRemoteDialect, probeLaunchContext,
-  type AnyDialect, type Backend, type BuildSpawnOpts, type NormalizedEvent, type ProfileRuntime,
-  type RemoteSessionOpenArgs, type SessionOpenArgs, type SpawnResult,
-} from '../provider.js';
+import type {
+  AnyDialect, Backend, BuildSpawnOpts, NormalizedEvent, ProfileRuntime,
+  RemoteSessionOpenArgs, SessionOpenArgs, SpawnResult,
+} from '../../sdk/src/provider.js';
+import { isRemoteDialect, probeLaunchContext } from '../../../orchestrator/src/backends/types.js';
 import { providerRuntime } from './runtime.js';
 
 const { credentialValues, serializeResumeState } = providerRuntime.resume;

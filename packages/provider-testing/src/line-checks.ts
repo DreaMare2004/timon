@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import {
   ASSISTANT_DELTA, PERMISSION_MODELS, RATE_LIMIT_REPORTINGS, SESSION_STORES,
   type Backend, type BuildSpawnOpts, type NormalizedEvent,
-} from '../provider.js';
+} from '../../sdk/src/provider.js';
 import { providerRuntime } from './runtime.js';
 
 const { accountUsageProblems, isUsageNotSignedInError } = providerRuntime.usage;

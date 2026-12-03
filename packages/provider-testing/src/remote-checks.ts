@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {
   ASSISTANT_DELTA, PERMISSION_MODELS, RATE_LIMIT_REPORTINGS, SESSION_STORES,
   type Backend, type NormalizedEvent, type RemoteResumeState, type RemoteSessionResume, type SessionEnd,
-} from '../provider.js';
+} from '../../sdk/src/provider.js';
 import { providerRuntime } from './runtime.js';
 
 const { serializeResumeState } = providerRuntime.resume;

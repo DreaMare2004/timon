@@ -10,8 +10,8 @@ import type { InstalledAgent } from './store.js';
 
 const { registryAgentSpec } = await import('./service.js');
 const { defineProvider } = await import('../../backends/acp/provider.js');
-const { createAcpReplayPeer } = await import('../../../../packages/sdk/src/testing/acp-checks.js');
-type Step = import('../../../../packages/sdk/src/testing/acp-checks.js').AcpScriptStep;
+const { createAcpReplayPeer } = await import('../../../../packages/provider-testing/src/acp-checks.js');
+type Step = import('../../../../packages/provider-testing/src/acp-checks.js').AcpScriptStep;
 
 const services = {
   mcp: async () => ({ servers: [] }),

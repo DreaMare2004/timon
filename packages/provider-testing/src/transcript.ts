@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
-import type { Backend, BuildSpawnOpts, NormalizedEvent, SessionDriver } from '../provider.js';
+import type { Backend, BuildSpawnOpts, NormalizedEvent, SessionDriver } from '../../sdk/src/provider.js';
 import { providerRuntime } from './runtime.js';
 
 const { fromLegacy, openProcessSession } = providerRuntime.engine;

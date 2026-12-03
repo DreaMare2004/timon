@@ -1,4 +1,4 @@
-import type { Backend, NormalizedEvent } from '../provider.js';
+import type { Backend, NormalizedEvent } from '../../sdk/src/provider.js';
 
 /** One verdict of the suite: throws (an `AssertionError`) when the provider breaks the contract. */
 export type ConformanceCheck = {

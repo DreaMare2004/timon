@@ -20,7 +20,7 @@ import { PassThrough } from 'node:stream';
 import {
   ASSISTANT_DELTA, type Backend, type BuildSpawnOpts, type NormalizedEvent, type PermissionDecision, type PermissionRequest,
   type ProviderConversation, type SessionAskOutcome, type SessionAskRequest, type SessionDriver, type SessionHost, type SessionStdio,
-} from '../provider.js';
+} from '../../sdk/src/provider.js';
 import { DEFAULT_MESSAGE, spawnOptions } from './line-checks.js';
 import type { ConformanceCheck, ConformanceContext } from './types.js';
 

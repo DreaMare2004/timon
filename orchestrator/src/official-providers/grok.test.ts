@@ -1,6 +1,6 @@
 /**
  * The official Grok provider, run the way a third party's would be: its `apply(ctx)` against
- * the stand-in `ctx` of `@timon-ai/sdk/testing`, then the conformance bench of the SDK on what
+ * the stand-in `ctx` of `@timon-ai/provider-testing`, then the conformance bench on what
  * it registered. What the generic bench cannot see is here: the contents of the per-mission
  * GROK_HOME, the translation of the permission mode, the prompt channel, the sign-in file.
  */
@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BuildSpawnOpts, ImageAttachment, NativeProviderDefinition, ProfileRuntime } from '../backends/types.js';
 
-const kit = await import('../../../packages/sdk/src/testing/index.js');
+const kit = await import('../../../packages/provider-testing/src/index.js');
 const { createScratchDir } = await import('../backends/scratch-dir.js');
 const plugin = await import('../../official-providers/provider-grok/lib/index.js') as {
   apply(ctx: unknown): void;
@@ -419,7 +419,7 @@ test('parseLine: the http_status buried in errors[] comes up as api_error_status
   assert.equal((plain[0]!.payload as Record<string, unknown>).api_error_status, undefined);
 });
 
-/* ── The conformance bench of the SDK, on a recorded turn ──────────────────── */
+/* ── The conformance bench, on a recorded turn ──────────────────── */
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '..', 'backends', '__fixtures__', 'grok.jsonl');
 const benchScratch = await ctx.provider.scratch.mission({ ...opts(), missionId: kit.DEFAULT_MISSION_ID });

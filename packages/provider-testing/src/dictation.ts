@@ -5,7 +5,7 @@
  * applies, and a fake engine to test what sits around an engine.
  *
  *   import { test } from 'node:test';
- *   import { defineConformanceTests, dictationEngineChecks } from '@timon-ai/sdk/testing';
+ *   import { defineConformanceTests, dictationEngineChecks } from '@timon-ai/provider-testing';
  *
  *   defineConformanceTests(test, dictationEngineChecks(createMyEngine(), {
  *     speech: readWavPcm(readFileSync('fixtures/bonjour.wav')),   // recorded, 16 kHz mono
@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import type {
   DictationAvailability, DictationEngine, DictationErrorCode, DictationEvent, DictationInterim, DictationLanguages,
   DictationSession,
-} from '../dictation.js';
+} from '../../sdk/src/dictation.js';
 import type { ConformanceCheck } from './types.js';
 
 /** The only rate the product feeds: 16 kHz mono, Float32 in [-1, 1]. */

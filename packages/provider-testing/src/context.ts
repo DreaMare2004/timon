@@ -14,21 +14,21 @@
 import type {
   AnyDialect, BackendProfile, BuildSpawnOpts, Dialect, NativeProviderDefinition, ProviderGeneratedMedia, ProviderMcpOptions, ProviderMcpPlan,
   ProviderConversation, ProviderMcpServer, ProviderPluginContext, ProviderProbeResult, ProviderSettingValue, RegisteredProfile, RemoteDialect,
-} from '../provider.js';
+} from '../../sdk/src/provider.js';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createScratchDir, type ProviderScratchDir } from '../../../../orchestrator/src/backends/scratch-dir.js';
-import { COMMAND_POLICY } from '../../../../orchestrator/src/backends/command-policy.js';
-import { PRE_APPROVED_MCP_TOOLS } from '../../../../orchestrator/src/backends/mcp-preapproved.js';
-import { ASK_MCP_FORMS_ONLY_ENV, ASK_MCP_SERVER, CLAUDE_PERMISSION_PROMPT_TOOL, claudeAskToolNames } from '../../../../orchestrator/src/ask-mcp.js';
+import { createScratchDir, type ProviderScratchDir } from '../../../orchestrator/src/backends/scratch-dir.js';
+import { COMMAND_POLICY } from '../../../orchestrator/src/backends/command-policy.js';
+import { PRE_APPROVED_MCP_TOOLS } from '../../../orchestrator/src/backends/mcp-preapproved.js';
+import { ASK_MCP_FORMS_ONLY_ENV, ASK_MCP_SERVER, CLAUDE_PERMISSION_PROMPT_TOOL, claudeAskToolNames } from '../../../orchestrator/src/ask-mcp.js';
 import { providerRuntime } from './runtime.js';
 
 /** What the stand-in answers to `ctx.provider.mcp()`: a reference where the daemon would put one, never a token. */
 export const FAKE_TOKEN_REFERENCE = 'timon-seal-00000000000000000000000000000000';
 
-/** How every reference the daemon mints starts (`launch-seal.ts`, kept out of the published SDK), the stand-in's included. */
+/** How every reference the daemon mints starts (`launch-seal.ts`, kept out of this package), the stand-in's included. */
 const SEAL_REFERENCE_PREFIX = 'timon-seal-';
 
 export type ProviderContextOptions = {

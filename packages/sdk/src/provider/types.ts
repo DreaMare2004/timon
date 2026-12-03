@@ -907,7 +907,7 @@ export type RemoteSessionOpenArgs = Omit<SessionOpenArgs, 'io' | 'host' | 'mcpEn
  * `ProviderDefinition` a new-style provider will supply. New providers declare
  * `apiVersion: 11` (registration then refuses a dialect whose declarations
  * contradict each other, `dialectProblems`) and are written with
- * `@timon-ai/sdk/provider`, tested with `@timon-ai/sdk/testing`.
+ * `@timon-ai/sdk/provider`, tested with `@timon-ai/provider-testing`.
  * Cf. `docs/SDK-COMPAT.md` § 33.
  */
 /**
