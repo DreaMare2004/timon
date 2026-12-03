@@ -31,7 +31,7 @@ export type ProjectSignalTone = 'attention' | 'broken';
 export type ProjectSignalProblemAction = {
   label: string;
   run?: () => unknown;
-  /** An address of the app, or an `https:` page opened in a new tab. */
+  /** An address of the app, or a web page (`http:` or `https:`) opened in a new tab. */
   href?: string;
   /** Why the gesture is refused here (a missing right, a missing tool); `null` or absent: offered. */
   refusal?: string | null;
