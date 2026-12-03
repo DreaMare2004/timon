@@ -54,7 +54,6 @@ A plugin listens to an event another plugin registered with `ctx.businessEvents.
 ```json
 "timon": {
   "id": "acme-triage",
-  "apiVersion": 21,
   "permissions": ["events:listen"],
   "listens": ["timon-mail:mail.received@1"]
 }
@@ -63,10 +62,12 @@ A plugin listens to an event another plugin registered with `ctx.businessEvents.
 ```js
 const stop = ctx.businessEvents.on('timon-mail:mail.received@1', async (event) => {
   // event.id, event.type, event.payload, event.occurredAt, event.identity.ownerUserId
-  await ctx.outbox.send({ subject: event.payload.subject })
+  ctx.log.info(`mail received: ${event.payload.subject}`)
 })
 // stop() stops listening; unloading your plugin stops every listener.
 ```
+
+Declare the `apiVersion` of the Timon release that ships listening, as for any other feature: a Timon release that does not know `events:listen` or `listens` refuses the manifest with an unknown-permission error. Listening is not in a released Timon yet.
 
 - A name that is not in `listens` throws when you call `on`. Subscribing before the publisher has registered the event works: delivery starts when it does.
 - The handler runs in the identity of the account the event was published for. That account must be allowed to use **both** plugins at delivery time; a plugin never receives another account's events, an administrator's included. Events a plugin published from a job under its own identity (no named account) reach no listener.
