@@ -1,10 +1,11 @@
 /**
- * The leaves of `plugins/contract/` are the public plugin contract: the SDK entry
- * names them, and a leaf that imports the daemon drags the daemon into every
- * plugin's types (TODO #512, volet 3). So a leaf imports other leaves, and
- * nothing else, except through two doors pinned below by name. Both are
- * mandated, not exceptions waiting for a cleanup: arbitrated on 2026-10-29
- * (TODO #512, volet 3), see `MANDATED_DOORS`.
+ * The leaves of `packages/sdk/src/contract/` are the public plugin contract: the
+ * SDK entry names them, and a leaf that imports the daemon drags the daemon into
+ * every plugin's types (TODO #512, volet 3), and its AGPL sources into the MIT
+ * package. So a leaf imports other leaves, and nothing else, except through two
+ * doors pinned below by name, arbitrated on 2026-10-29 (TODO #512, volet 3), see
+ * `MANDATED_DOORS`. The provider door is the one path left from the SDK entry
+ * into `orchestrator/`, until the provider kit moves into the package too.
  *
  *   - `provider-kit.ts` re-exports provider kit types, from modules the published
  *     `@timon-ai/sdk/provider` already reaches (its closure is pinned by
@@ -20,8 +21,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 
-const CONTRACT = join(import.meta.dirname, 'contract');
 const REPO = resolve(import.meta.dirname, '..', '..', '..');
+const CONTRACT = join(REPO, 'packages', 'sdk', 'src', 'contract');
 const rel = (p: string): string => relative(REPO, p).split('\\').join('/');
 
 /**
@@ -202,7 +203,7 @@ test('the SDK entry reaches only contract leaves, and the door targets through t
   const { edges } = entryClosure();
   const stray = edges.filter(([from, to]) => !isLeaf(to) && !ENTRY_EDGES[from]?.includes(to));
   assert.deepEqual(stray.map(([from, to]) => `${from} → ${to}`), [],
-    'the SDK entry names a module outside plugins/contract/. Name it through a leaf (spell the type out, guard it with type-equality.ts), or take a new decision: the doors are a closed list.');
+    'the SDK entry names a module outside packages/sdk/src/contract/. Name it through a leaf (spell the type out, guard it with type-equality.ts), or take a new decision: the doors are a closed list.');
   const missing = Object.entries(ENTRY_EDGES).flatMap(([from, targets]) => targets.map((to) => [from, to] as const))
     .filter(([from, to]) => !edges.some(([f, t]) => f === from && t === to));
   assert.deepEqual(missing.map(([from, to]) => `${from} → ${to}`), [], 'pinned edges the SDK entry no longer walks: remove them so the list stays the truth');
@@ -223,4 +224,30 @@ test('the SDK entry never reaches the daemon, even behind a door', () => {
   const reached: Array<[from: string, to: string]> = [...edges, ...[...beyond].map(([to, from]) => [from, to] as [string, string])];
   const forbidden = reached.filter(([, to]) => FORBIDDEN.some((re) => re.test(to)));
   assert.deepEqual(forbidden.map(([from, to]) => `${to} (named by ${from})`), [], 'the SDK entry drags the daemon into every plugin');
+});
+
+/**
+ * The closure of the SDK entry, file by file: the package's own sources, the
+ * modules of the provider door, and nothing else of `orchestrator/`. The SDK is
+ * MIT and the daemon AGPL: a daemon module in this walk ships in the package.
+ * The provider door is the one exception left, temporary (it closes when the
+ * provider kit moves into the package).
+ */
+test('the SDK entry reaches no file of orchestrator/, except through the provider door', () => {
+  const { edges, beyond } = entryClosure();
+  const providerDoor = CONTRACT_DIR + 'provider-kit.ts';
+  const doorTargets = new Set(MANDATED_DOORS['provider-kit.ts']);
+  const kit = providerKitClosure();
+  const reached = new Map<string, string>();
+  for (const [from, to] of edges) if (!reached.has(to)) reached.set(to, from);
+  for (const [to, from] of beyond) if (!reached.has(to)) reached.set(to, from);
+  const stray = [...reached].filter(([to, from]) => to.startsWith('orchestrator/')
+    && !(from === providerDoor && doorTargets.has(to))
+    && !(beyond.has(to) && kit.has(to)));
+  assert.deepEqual(stray.map(([to, from]) => `${to} (named by ${from})`), [],
+    'the SDK entry reaches the daemon outside the provider door: the package is MIT, the daemon AGPL');
+  const own = [...reached.keys()].filter((to) => to.startsWith('packages/'));
+  assert.deepEqual(own.filter((to) => !to.startsWith('packages/sdk/src/')), [], 'the SDK entry reaches another package');
+  const doorNamers = edges.filter(([, to]) => to.startsWith('orchestrator/')).map(([from]) => from);
+  assert.deepEqual([...new Set(doorNamers)], [providerDoor], 'only the provider door may name orchestrator/ before the kit');
 });

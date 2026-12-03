@@ -2,10 +2,10 @@
  * The provider kit types the plugin contract names: `ctx.backends.registerProfile`
  * and `registerDialect`, `ctx.provider`, the usage a collector reports and the
  * backend catalogue; and the provider authoring types the SDK entry publishes
- * beside them, so that the entry names nothing outside `plugins/contract/`
+ * beside them, so that the entry names nothing outside `contract/`
  * (volet 4).
  *
- * One of the two doors out of `plugins/contract/`, by decision (arbitrated
+ * One of the two doors out of `contract/`, by decision (arbitrated
  * 2026-10-29, TODO #512, volet 3). These types are already published as
  * `@timon-ai/sdk/provider`, from modules whose closure
  * `backends/sdk-closure.test.ts` pins to vetted leaves (no database, host,
@@ -22,7 +22,7 @@ export type {
   SessionAnswer, SessionAskOutcome, SessionAskRequest, SessionCapabilities, SessionDriver, SessionEnd, SessionHost, SessionInfo,
   SessionQuestion, SessionQuestionOption, SessionStore, SpawnResult, TurnOutcome,
   UsageProbeOptions, UsageWindow,
-} from '../../backends/types.js';
-export type { CatalogModel } from '../../backends/catalog-model.js';
-export type { ProviderServices } from '../../backends/provider-plugin-context.js';
-export type { DeclaredReasoningControl, ModelReasoning, ReasoningControl } from '../../backends/reasoning-control.js';
+} from '../../../../orchestrator/src/backends/types.js';
+export type { CatalogModel } from '../../../../orchestrator/src/backends/catalog-model.js';
+export type { ProviderServices } from '../../../../orchestrator/src/backends/provider-plugin-context.js';
+export type { DeclaredReasoningControl, ModelReasoning, ReasoningControl } from '../../../../orchestrator/src/backends/reasoning-control.js';

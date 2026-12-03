@@ -11,8 +11,8 @@
  * `dist/orchestrator/src/…`): the entries re-export modules that live in the
  * daemon's tree but reach nothing else of it. The provider kit's closure is
  * pinned by `orchestrator/src/backends/sdk-closure.test.ts`; the main entry's
- * (the hand-written contract in `plugins/contract/`, two type-only doors to the
- * provider kit and Express's `Router`) by `plugins/contract-imports.test.ts`.
+ * (the hand-written contract in `src/contract/`, two type-only doors to the
+ * provider kit and Express's `Router`) by `orchestrator/src/plugins/contract-imports.test.ts`.
  * `exports` in `package.json` hides the paths from the consumer. The only value
  * the main entry carries is `PLUGIN_API_VERSION` (and its alias `apiVersion`).
  *

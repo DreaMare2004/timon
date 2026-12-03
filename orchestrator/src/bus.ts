@@ -7,10 +7,10 @@ import type { BrowserAnnotationEventName, BrowserAnnotationMetadata } from './br
 import { ASSISTANT_DELTA } from './backends/types.js';
 import { redactDeep } from './secrets/redact.js';
 import { dropRedactStream, flushRedactStream, redactStreamChunk } from './secrets/redact-stream.js';
-import type { ProjectEventOrigin } from './plugins/contract/origin.js';
+import type { ProjectEventOrigin } from './plugins/sdk-contract/origin.js';
 import type { OnboardingStepAction, OnboardingStepDetail, OnboardingStepName } from './onboarding-events.js';
 import type { UsageKind } from './onboarding-usage-kind.js';
-export type { ProjectEventOrigin } from './plugins/contract/origin.js';
+export type { ProjectEventOrigin } from './plugins/sdk-contract/origin.js';
 
 /** A task link, as it stood before the cascade of a delete removed it. */
 export type TaskDeletedLink = Readonly<{

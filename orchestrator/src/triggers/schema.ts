@@ -14,7 +14,7 @@ import { AUTH_SCHEMES } from './signature.js';
 import { SECRET_NAME_RE } from '../secrets/resolve.js';
 import type {
   TriggerAction as ContractTriggerAction, TriggerDefinition as ContractTriggerDefinition,
-} from '../plugins/contract/automation.js';
+} from '../plugins/sdk-contract/automation.js';
 import type { Assert, Equals } from '../type-equality.js';
 
 export const TRIGGER_SOURCES = ['schedule', 'webhook', 'event'] as const;

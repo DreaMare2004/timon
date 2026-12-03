@@ -5,7 +5,13 @@
     "moduleResolution": "NodeNext",
     "strict": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // The contract names Express's `Router` (`ctx.router()`). The package declares
+    // `@types/express`, which a consumer installs; in this repository the types come
+    // from the daemon's own `node_modules`: nothing is installed for the SDK.
+    "paths": {
+      "express": ["../../orchestrator/node_modules/@types/express/index.d.ts"]
+    }
   },
   "include": ["src/**/*.ts"]
 }
