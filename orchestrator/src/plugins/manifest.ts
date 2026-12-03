@@ -168,8 +168,16 @@ import { reservedRouteSegment } from './reserved-routes.js';
  * `agents.help.item` slot. These were numbered 18 on their branch, written
  * before `main` shipped 18 to 21, so they all moved to 22
  * (docs/SDK-COMPAT.md §122-§126, §147).
+ *
+ * 23 — the state lines of a project, in the browser only. The
+ * `project.signal` slot: one line per occupant on a project's card and in its
+ * panel (git, containers, a CI, an index…), read with `useProjectSignal`,
+ * painted with `ProjectSignalLine` and `ProjectSignalAction`, and the
+ * problems a line reports for the project's health, its main action and the
+ * Projects view's "To do" band. A manifest naming the slot must declare 23:
+ * a host 22 has neither the slot nor the hook (docs/SDK-COMPAT.md §148).
  */
-export const PLUGIN_API_VERSION = 22;
+export const PLUGIN_API_VERSION = 23;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
@@ -230,6 +238,7 @@ export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze
   'agents.workspace.selector': 22,
   'agents.workspace.menu': 22,
   'agents.help.item': 22,
+  'project.signal': 23,
 });
 
 /** A public path relative to the plugin prefix: lowercase segments or `:name` parameters, never a wildcard. */

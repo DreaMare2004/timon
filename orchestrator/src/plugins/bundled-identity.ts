@@ -207,8 +207,9 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // page is gone (c69d708b), its Git cards moved to `@timon/git` (TODO #275)
   // and its Files card to `@timon/files-widget` (TODO #311, #356).
   '@timon/kanban-code': identity('behavior'),
-  // Git status and Git remote cards of the chat rails (TODO #275).
-  '@timon/git': widget(['chat.left.widget', 'chat.right.widget']),
+  // Git status and Git remote cards of the chat rails (TODO #275), and the
+  // git line of a project's card and panel (`project.signal`).
+  '@timon/git': widget(['chat.left.widget', 'chat.right.widget', 'project.signal']),
   // The Triggers page (TODO #216) is the former Routines page, renamed:
   // `/routines` stays a route (it redirects there), so a grant written for it
   // still names something, and the routines half stands in for the page when
@@ -220,8 +221,9 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/agent-chat': widget(),
   '@timon/resources-guard': identity('behavior'),
   '@timon/vault': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/brain' }),
-  '@timon/grepai': widget(['chat.right.widget']),
-  '@timon/docker-supervision': widget(['chat.right.widget']),
+  // Each also paints its line on a project's card and panel (`project.signal`).
+  '@timon/grepai': widget(['chat.right.widget', 'project.signal']),
+  '@timon/docker-supervision': widget(['chat.right.widget', 'project.signal']),
   '@timon/browser-embedded': identity('behavior'),
   // The record button and its pill in the browser's address bar, the review drawer over the page.
   '@timon/browser-recording': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer'] }),

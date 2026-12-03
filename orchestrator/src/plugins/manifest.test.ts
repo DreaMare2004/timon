@@ -797,6 +797,16 @@ test('a slot opened by API 19 needs a manifest that declares it', () => {
   assert.equal(SLOT_API_VERSIONS['kanban.todo.landing'], 19);
 });
 
+test('the project.signal slot opens with API 23', () => {
+  // A host 22 has neither the slot nor `useProjectSignal`: a line declared at
+  // 22 would load there and its browser half die on the missing export.
+  assert.match(refusal(pkg({ apiVersion: 22, client: { slots: ['project.signal'] } })),
+    /names `project\.signal`, which needs `apiVersion: 23`/);
+  const res = readManifest(pkg({ apiVersion: 23, client: { slots: ['project.signal'] } }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.equal(SLOT_API_VERSIONS['project.signal'], 23);
+});
+
 test('http:public-images needs API 20 and is shown apart at install', () => {
   // A host 19 has no `ctx.fetchPublicImage`: the plugin would load there and
   // find the member missing, without a word to its author.
