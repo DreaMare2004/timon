@@ -196,6 +196,7 @@ test('the examples/plugin-project-signal template paints a CI line and reports a
     assert.deepEqual(red.map((p) => [p.key, p.tone, p.label]), [['example-project-signal:red', 'broken', 'The CI build failed']]);
     assert.equal(red[0]?.bulk?.label(2), 'Re-run all (2)');
     assert.equal(red[0]?.groupLabel?.(2, 2), '2 projects with a red build');
+    assert.equal(red[0]?.groupLabel?.(1, 1), '1 project with a red build');
     assert.deepEqual(readProblems('acme'), [], 'a green build reports nothing');
     await React.act(async () => { root.unmount(); });
     assert.deepEqual(readProblems('ccc'), []);

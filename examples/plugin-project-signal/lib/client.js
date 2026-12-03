@@ -8,12 +8,12 @@ const t = createTranslator({
   en: {
     line: 'CI', passed: 'main · passed', failed: 'main · failed', running: 'main · running',
     rerun: 'Re-run the build', open: 'Open the build', problem: 'The CI build failed',
-    rerunAll: 'Re-run all ({count})', group: '{count} projects with a red build',
+    rerunAll: 'Re-run all ({count})', group: '{count, plural, one {# project with a red build} other {# projects with a red build}}',
   },
   fr: {
     line: 'CI', passed: 'main · réussi', failed: 'main · en échec', running: 'main · en cours',
     rerun: 'Relancer le build', open: 'Ouvrir le build', problem: 'Le build de la CI a échoué',
-    rerunAll: 'Tout relancer ({count})', group: '{count} projets au build rouge',
+    rerunAll: 'Tout relancer ({count})', group: '{count, plural, one {# projet au build rouge} other {# projets au build rouge}}',
   },
 })
 
