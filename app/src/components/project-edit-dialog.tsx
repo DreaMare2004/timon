@@ -18,11 +18,11 @@
  * declares it.
  *
  * The window stays open after a write: a field saved from the panel's
- * settings leaves the panel where it was, and a creation turns into the
- * edition of the new project, on its overview.
+ * Project tab leaves the panel where it was, and a creation turns into the
+ * edition of the new project, its form saving each field from then on.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -34,12 +34,12 @@ import {
 import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, parseApiError } from '@/lib/api-error';
 import { announceProjectsChanged } from '@/hooks/use-project-meta';
 import { ProductProjectPanel } from '@/components/project-panel/project-panel';
 import {
   ProjectEditDialogContext, useProjectEditDialog,
-  type ProjectAgentsChoice, type ProjectAgentsFate, type ProjectEditDialogValue, type ProjectEditFields,
+  type ProjectAgentsChoice, type ProjectAgentsFate, type ProjectEditDialogValue, type ProjectEditFields, type ProjectWriteResult,
 } from './project-edit-dialog-context';
 
 type Project = {
@@ -53,6 +53,29 @@ type Project = {
 };
 
 const SLUG_RE = /^[A-Za-z0-9._-]{1,64}$/;
+
+/** The fields a write carries besides the slug. */
+const WRITTEN: readonly (keyof ProjectEditFields)[] = ['name', 'color', 'icon', 'workspace', 'cwd', 'speech'];
+
+const EMPTY_RECORD: ProjectEditFields = { slug: '', name: '', color: '', icon: '', workspace: '', cwd: '', speech: '' };
+
+/** The daemon's words for a slug another project holds (`createProject`, projects.ts). */
+const TAKEN = /already exists/i;
+
+/**
+ * The field a refusal of several fields is about, read from the daemon's
+ * English (the zod path that starts it, or the words of `project-service.ts`):
+ * the panel shows it under that field. `null` when it names none.
+ */
+export function fieldOfRefusal(message: string): keyof ProjectEditFields | null {
+  const path = /^(name|color|icon|workspace|cwd|speech|slug)\b\s*:/.exec(message.trim());
+  if (path) return path[1] as keyof ProjectEditFields;
+  if (TAKEN.test(message) || /\bslug\b/i.test(message)) return 'slug';
+  if (/\bcwd\b|working directory/i.test(message)) return 'cwd';
+  if (/\bworkspace\b/i.test(message)) return 'workspace';
+  if (/\bicon\b/i.test(message)) return 'icon';
+  return null;
+}
 
 /** Slugs of the other projects, offered as the destination of the agents. */
 async function otherProjects(slug: string): Promise<string[]> {
@@ -84,13 +107,17 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
   const [editingSlug, setEditingSlug] = useState<string | null>(openedOn);
   useEffect(() => { setEditingSlug(openedOn); }, [openedOn]);
   const [project, setProject] = useState<{ slug: string; fields: ProjectEditFields } | null>(null);
+  // The record as the last write left it, read by writes still in flight.
+  const recordRef = useRef(project);
+  recordRef.current = project;
   const [busy, setBusy] = useState<ProjectEditDialogValue['busy']>(null);
   // Set when the daemon refuses to delete a project that still has agents: the user picks their fate.
   const [fate, setFate] = useState<ProjectAgentsFate | null>(null);
 
   // The full record is not in the props: read it again on open.
   useEffect(() => {
-    setProject(null);
+    // A creation already wrote the record of its new project: no blank beat while it is read again.
+    setProject((before) => (before && before.slug === editingSlug ? before : null));
     setFate(null);
     if (editingSlug === null) return;
     let cancelled = false;
@@ -122,25 +149,19 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
     };
   }, [editingSlug]);
 
-  const save = useCallback(async (draft: ProjectEditFields): Promise<boolean> => {
-    const slug = draft.slug.trim();
-    if (!SLUG_RE.test(slug)) {
-      toast.error(t('projectsPage.invalidSlug'));
-      return false;
-    }
+  // Several fields can be in flight at once (each field saves on its own): the window is busy until the last one answers.
+  const writes = useRef(0);
+  const [savedAt, setSavedAt] = useState(0);
+
+  /** Sends one write and says how it went; the record shown follows it. */
+  const write = useCallback(async (
+    slug: string,
+    isEdit: boolean,
+    body: Record<string, string>,
+    sent: readonly (keyof ProjectEditFields)[],
+  ): Promise<ProjectWriteResult> => {
+    writes.current += 1;
     setBusy('save');
-    const body: Record<string, string> = { slug };
-    if (draft.name.trim()) body.name = draft.name.trim();
-    if (draft.color.trim()) body.color = draft.color.trim();
-    if (draft.icon.trim()) body.icon = draft.icon.trim();
-    if (draft.workspace.trim()) body.workspace = draft.workspace.trim();
-    if (draft.cwd.trim()) body.cwd = draft.cwd.trim();
-    if (draft.speech.trim()) body.speech = draft.speech.trim();
-    const isEdit = !!editingSlug;
-    // An emptied colour is the one field sent empty: it puts the project back on
-    // its auto colour. Only when the record had one, so an unread record clears nothing.
-    const stored = project?.slug === slug ? project.fields.color : '';
-    if (isEdit && !draft.color.trim() && stored) body.color = '';
     try {
       const url = isEdit
         ? `/api/ui/projects/${encodeURIComponent(slug)}/meta`
@@ -151,10 +172,15 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
         body: JSON.stringify(body),
       });
       if (!r.ok) {
-        const j = await r.json().catch(() => ({}));
-        throw new Error(apiErrorMessage(j, { status: r.status }));
+        const j: unknown = await r.json().catch(() => ({}));
+        const detail = parseApiError(j);
+        const english = String(detail?.params.detail ?? detail?.message ?? '');
+        // One field sent: the refusal is about it, whatever the daemon's words.
+        const field = sent.length === 1 ? sent[0] ?? null : fieldOfRefusal(english);
+        const error = field === 'slug' && TAKEN.test(english) ? t('projectPanel.slugTaken') : apiErrorMessage(j, { status: r.status });
+        return { ok: false, field, error: error.slice(0, 240) };
       }
-      toast.success(t(isEdit ? 'projectsPage.updated' : 'projectsPage.created', { slug }));
+      if (!isEdit) toast.success(t('projectsPage.created', { slug }));
       // A privileged save is accepted even when the daemon cannot use the path:
       // say so now, not when a card later shows an empty signal row.
       const saved = await r.json().catch(() => ({})) as { meta?: { color?: string | null }; warnings?: CwdWarning[] };
@@ -165,31 +191,58 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
           : 'cwdWarnMissing';
         toast.warning(t(`projectsPage.${key}`, { path: w.path, code: w.code }));
       }
+      // A field the daemon did not receive kept its value: the record shown keeps it too.
+      const kept = recordRef.current?.slug === slug ? recordRef.current.fields : { ...EMPTY_RECORD, slug };
+      const fields: ProjectEditFields = { ...kept, slug };
+      for (const key of Object.keys(body) as (keyof ProjectEditFields)[]) {
+        if (key in fields) fields[key] = body[key] ?? '';
+      }
+      // A colour put back on auto is the one the daemon drew: show that one.
+      if (body.color === '') fields.color = saved.meta?.color ?? '';
+      recordRef.current = { slug, fields };
+      setProject(recordRef.current);
+      setSavedAt(Date.now());
       announceProjectsChanged();
       onSaved();
-      if (isEdit) {
-        // An empty field is not sent, so the daemon kept its value: the record shown keeps it too.
-        setProject((before) => {
-          const kept = before?.slug === slug ? before.fields : null;
-          const fields = { ...draft };
-          for (const key of Object.keys(fields) as (keyof ProjectEditFields)[]) {
-            fields[key] = fields[key].trim() || kept?.[key] || '';
-          }
-          // A colour put back on auto is the one the daemon drew: show that one.
-          if (body.color === '') fields.color = saved.meta?.color ?? '';
-          return { slug, fields: { ...fields, slug } };
-        });
-      } else {
-        setEditingSlug(slug);
-      }
-      return true;
+      if (!isEdit) setEditingSlug(slug);
+      return { ok: true, fields };
     } catch (e) {
-      toast.error(String((e as Error).message || e).slice(0, 120));
-      return false;
+      return { ok: false, field: sent.length === 1 ? sent[0] ?? null : null, error: String((e as Error).message || e).slice(0, 240) };
     } finally {
-      setBusy(null);
+      writes.current -= 1;
+      if (writes.current === 0) setBusy(null);
     }
-  }, [editingSlug, project, onSaved]);
+  }, [onSaved]);
+
+  const save = useCallback(async (draft: ProjectEditFields): Promise<ProjectWriteResult> => {
+    const slug = draft.slug.trim();
+    if (!draft.name.trim()) return { ok: false, field: 'name', error: t('projectPanel.nameRequired') };
+    if (!SLUG_RE.test(slug)) return { ok: false, field: 'slug', error: t('projectsPage.invalidSlug') };
+    const body: Record<string, string> = { slug };
+    const sent: (keyof ProjectEditFields)[] = [];
+    for (const key of WRITTEN) {
+      const value = draft[key].trim();
+      if (value) {
+        body[key] = value;
+        sent.push(key);
+      }
+    }
+    const isEdit = !!editingSlug;
+    // An emptied colour is the one field sent empty: it puts the project back on
+    // its auto colour. Only when the record had one, so an unread record clears nothing.
+    const stored = project?.slug === slug ? project.fields.color : '';
+    if (isEdit && !draft.color.trim() && stored) body.color = '';
+    return write(slug, isEdit, body, ['slug', ...sent]);
+  }, [editingSlug, project, write]);
+
+  const update = useCallback(async (patch: Partial<Omit<ProjectEditFields, 'slug'>>): Promise<ProjectWriteResult> => {
+    const keys = (Object.keys(patch) as (keyof typeof patch)[]).filter((key) => WRITTEN.includes(key));
+    if (!editingSlug) return { ok: false, field: keys[0] ?? null, error: t('projectPanel.notCreated') };
+    if (patch.name !== undefined && !patch.name.trim()) return { ok: false, field: 'name', error: t('projectPanel.nameRequired') };
+    const body: Record<string, string> = { slug: editingSlug };
+    for (const key of keys) body[key] = (patch[key] ?? '').trim();
+    return write(editingSlug, true, body, keys);
+  }, [editingSlug, write]);
 
   /** `query` is empty on the first attempt; the daemon answers 409 with the agent list when some are left. */
   const removeWith = useCallback(async (query: string): Promise<boolean> => {
@@ -237,17 +290,19 @@ export function ProjectEditDialog({ slug: openedOn, tab: initialTab, onSaved, on
 
   const value = useMemo<ProjectEditDialogValue>(() => ({
     slug: editingSlug,
-    // A creation that turns into an edition lands on the overview, whatever the opener asked.
+    // A creation that turns into an edition stays on the first tab, whatever the opener asked.
     initialTab: editingSlug !== null && editingSlug === openedOn ? initialTab : undefined,
     // A record read for the project open before is not this one's.
     project: project && project.slug === editingSlug ? project.fields : null,
     busy,
     save,
+    update,
+    savedAt,
     remove: editingSlug ? remove : null,
     fate: editingSlug ? fate : null,
     settleFate,
     close: onClose,
-  }), [editingSlug, openedOn, initialTab, project, busy, save, remove, fate, settleFate, onClose]);
+  }), [editingSlug, openedOn, initialTab, project, busy, save, update, savedAt, remove, fate, settleFate, onClose]);
 
   return (
     <ProjectEditDialogContext.Provider value={value}>

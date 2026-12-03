@@ -10,13 +10,14 @@
  * it was. On a phone it is the pages' drawer from the bottom (`BottomSheet`),
  * holding the same content.
  *
- * - Editing: the project's head (logo, name, workspace, last activity, its
- *   "…" menu with the deletion), then its tabs, Overview, Agents, Git,
- *   Services and Settings (`project-tabs.ts`). Git and Services are the
- *   project's state lines (`project.signal`), hidden while none of their
- *   lines has anything to say about the project.
- * - Creation: the same panel, empty, in one step: the fields as rows, then
- *   Create. Once created, the panel stays open on the new project's overview.
+ * - Editing: the project's head (logo, name and how its last write went,
+ *   workspace, last activity, its "…" menu with the deletion), then its
+ *   tabs, Project (its form, saving each field by itself), Overview, Agents,
+ *   Git and Services (`project-tabs.ts`). Git and Services are the project's
+ *   state lines (`project.signal`), hidden while none of their lines has
+ *   anything to say about the project.
+ * - Creation: the same form, empty, then Create. Once created, the panel
+ *   stays open on the new project's form, which saves each field from then on.
  */
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
@@ -37,7 +38,7 @@ import { PageFrameProbe } from '@/app/agents/page-frame';
 import { ActionTip, IconAction } from './panel-rows';
 import { OverviewTab } from './overview-tab';
 import type { ProjectTab } from './project-tabs';
-import { EMPTY_FIELDS, ProjectFieldRows, ProjectMark, SettingsTab, type ProjectField } from './project-tab';
+import { EMPTY_FIELDS, ProjectCreateForm, ProjectMark, ProjectTab as ProjectFormTab, workspaceOfTag } from './project-tab';
 import { SignalTab } from './signal-tab';
 import { useProjectPanelData, type ProjectPanelData } from './use-project-panel-data';
 import { AgentsTab } from './work-tabs';
@@ -47,12 +48,18 @@ const GIT_MODULE = '@timon/git';
 
 /** The product's tabs, in their order. Plugin tabs (`project.panel.tab`, to come) go after them. */
 export const PROJECT_PANEL_TABS: readonly ProjectTab[] = [
+  { id: 'project', label: () => t('projectPanel.tabs.project'), Panel: ProjectFormTab },
   { id: 'overview', label: () => t('projectPanel.tabs.overview'), Panel: OverviewTab },
   { id: 'agents', label: () => t('projectPanel.tabs.agents'), Panel: AgentsTab },
   { id: 'git', label: () => t('projectPanel.tabs.git'), lines: (entry) => entry.pluginId === GIT_MODULE },
   { id: 'services', label: () => t('projectPanel.tabs.services'), lines: (entry) => entry.pluginId !== GIT_MODULE },
-  { id: 'settings', label: () => t('projectPanel.tabs.settings'), Panel: SettingsTab },
 ];
+
+/** The tabs asked by their former name: "Project settings…" of the chat's project menu still says `settings`. */
+const TAB_ALIASES: Readonly<Record<string, string>> = { settings: 'project' };
+
+/** What a creation focuses on opening: its name. An edition focuses nothing, a keyboard would cover a phone. */
+const CREATION_FOCUS = '[data-project-form="create"] #project-field-name-input';
 
 /** A phone: the panel becomes the drawer from the bottom. Read at once, the panel only opens on a gesture. */
 function usePhone(): boolean {
@@ -73,7 +80,8 @@ export function ProductProjectPanel(): ReactElement | null {
   const host = useProjectEditDialog();
   const phone = usePhone();
   const slug = host?.slug ?? null;
-  const initialTab = host?.initialTab ?? 'overview';
+  const asked = host?.initialTab ?? 'project';
+  const initialTab = TAB_ALIASES[asked] ?? asked;
   const data = useProjectPanelData(slug);
   const [tab, setTab] = useState(initialTab);
   // The line tabs that have something to show, as they say once mounted.
@@ -87,11 +95,10 @@ export function ProductProjectPanel(): ReactElement | null {
       return next;
     });
   }, []);
+  // A creation's draft, held here for the head that paints it.
   const [draft, setDraft] = useState<ProjectEditFields>(EMPTY_FIELDS);
-  // A creation opens on its name: the slug follows it.
-  const [field, setField] = useState<ProjectField | null>('name');
 
-  // A creation that succeeds lands on the new project's overview (the host drops the opener's tab then).
+  // A creation that succeeds lands on the new project's form (the host drops the opener's tab then).
   useEffect(() => {
     setTab(initialTab);
   }, [slug, initialTab]);
@@ -101,7 +108,7 @@ export function ProductProjectPanel(): ReactElement | null {
   const current = PROJECT_PANEL_TABS.find((entry) => entry.id === tab);
   const lost = current?.lines !== undefined && !painted.has(current.id) && current.id !== initialTab;
   useEffect(() => {
-    if (lost) setTab('overview');
+    if (lost) setTab('project');
   }, [lost]);
 
   if (!host) return null;
@@ -112,16 +119,21 @@ export function ProductProjectPanel(): ReactElement | null {
   const name = fields.name.trim() || (creating ? t('projectPanel.newProject') : slug ?? '');
   const busy = host.busy !== null;
 
-  const create = () => { void host.save(draft); };
   const asleep = isAsleep(data.lastActivity || null, Date.now());
+
+  // The head follows the record as the form writes it, not the slower list the data hook polls.
+  const tag = fields.workspace.trim();
+  const workspace = tag ? workspaceOfTag(tag, data.workspaces) ?? { name: tag, color: null } : null;
+  const saveState = creating ? null : host.busy === 'save' ? t('projectPanel.saving') : host.savedAt > 0 ? t('projectPanel.saved') : null;
 
   const head = (title: ReactNode) => (
     <PanelHead
       fields={fields}
       title={title}
+      saveState={saveState}
       line={creating ? t('projectPanel.notCreated') : activityLine(data)}
-      workspace={creating ? draft.workspace.trim() || null : data.workspace?.name ?? null}
-      workspaceColor={creating ? null : data.workspace?.color ?? null}
+      workspace={workspace?.name ?? null}
+      workspaceColor={workspace?.color ?? null}
       menu={host.remove ? (
         <DropdownMenu modal={false}>
           <ActionTip label={t('projectPanel.more')}>
@@ -144,26 +156,12 @@ export function ProductProjectPanel(): ReactElement | null {
   );
 
   const body = creating ? (
-    <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1">
-        <ProjectFieldRows
-          fields={draft}
-          onFields={setDraft}
-          creating
-          open={field}
-          onOpen={setField}
-          onCommit={() => setField(null)}
-          onCancel={() => setField(null)}
-          busy={host.busy === 'save'}
-        />
-      </div>
-      <div className="flex shrink-0 justify-end gap-2 px-4 pb-4 pt-2">
-        <Button type="button" variant="ghost" onClick={close} disabled={busy}>{t('common.cancel')}</Button>
-        <Button type="button" onClick={create} disabled={busy} data-project-create="">
-          {host.busy === 'save' ? t('projectPanel.creating') : t('projectPanel.create')}
-        </Button>
-      </div>
-    </>
+    <ProjectCreateForm
+      draft={draft}
+      onDraft={setDraft}
+      workspaces={data.workspaces}
+      footer={<Button type="button" variant="ghost" onClick={close} disabled={busy}>{t('common.cancel')}</Button>}
+    />
   ) : (
     <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
       <TabsList aria-label={t('projectPanel.sections')} className="mx-4 flex h-auto shrink-0 justify-start gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
@@ -221,10 +219,12 @@ function activityLine(data: ProjectPanelData): string {
 }
 
 /** The project's head: its mark, its name, its workspace and last activity, its menu and the close button. */
-function PanelHead({ fields, title, line, workspace, workspaceColor, menu, onClose }: {
+function PanelHead({ fields, title, saveState, line, workspace, workspaceColor, menu, onClose }: {
   fields: ProjectEditFields;
   /** The name, as the frame's title; `null` where the frame already names the project (the phone's drawer). */
   title: ReactNode;
+  /** How the form's last write went ("Saving…", "Saved"), beside the name; `null` before any. */
+  saveState: string | null;
   line: string;
   workspace: string | null;
   workspaceColor: string | null;
@@ -235,7 +235,10 @@ function PanelHead({ fields, title, line, workspace, workspaceColor, menu, onClo
     <div className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-4" data-project-panel-head="">
       <ProjectMark fields={fields} size={44} />
       <div className="min-w-0 flex-1 space-y-1">
-        {title}
+        <div className="flex min-w-0 items-baseline gap-2">
+          {title}
+          <span aria-live="polite" className="shrink-0 text-[11px] text-muted-foreground" data-project-save-state="">{saveState}</span>
+        </div>
         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           <span
             aria-hidden
@@ -262,7 +265,7 @@ function PanelHead({ fields, title, line, workspace, workspaceColor, menu, onClo
 /**
  * The panel on a wide screen: a raised island at the right of the window,
  * over a light scrim; the page stays where it was. Escape and a click outside
- * close it, except an Escape given to an open field, which folds the field.
+ * close it; a field whose typing pause is still running is written as it closes.
  */
 function SideFrame({ onClose, children }: { onClose: () => void; children: ReactNode }): ReactElement {
   return (
@@ -274,13 +277,10 @@ function SideFrame({ onClose, children }: { onClose: () => void; children: React
           data-project-panel=""
           onOpenAutoFocus={(event) => {
             // Radix would focus the first button, the head's "…", and ring it as if
-            // the person had tabbed there: the open field takes the focus, else the panel.
+            // the person had tabbed there: a creation's name takes the focus, else the panel.
             event.preventDefault();
             const panel = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-            (panel?.querySelector<HTMLElement>('[data-project-field-editor] input') ?? panel)?.focus();
-          }}
-          onEscapeKeyDown={(event) => {
-            if (document.activeElement?.closest('[data-project-field-editor]')) event.preventDefault();
+            (panel?.querySelector<HTMLElement>(CREATION_FOCUS) ?? panel)?.focus();
           }}
           className="timon-below-window-band fixed bottom-2 right-2 top-2 z-50 flex w-[min(460px,calc(100vw-1rem))] flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-elev-3 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-right-8 data-[state=open]:duration-200"
         >
@@ -309,7 +309,7 @@ function PhoneFrame({ title, onClose, children }: { title: string; onClose: () =
         dragFrom="head"
         fill={0.9}
         under
-        initialFocus={(panel) => panel.querySelector<HTMLElement>('[data-project-field-editor] input') ?? panel}
+        initialFocus={(panel) => panel.querySelector<HTMLElement>(CREATION_FOCUS) ?? panel}
       >
         <div className="flex min-h-0 flex-1 flex-col" data-project-panel="">{children}</div>
       </BottomSheet>

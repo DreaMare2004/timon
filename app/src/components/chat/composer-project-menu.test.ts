@@ -100,9 +100,9 @@ test('the project pill opens a menu whose "Project settings…" opens the projec
     // The project's side panel, over the chat: the page stays where it was.
     const title = view.document.querySelector('[role="dialog"][data-project-panel] h2')?.textContent ?? '';
     assert.match(title, /acme/i, `the project's window on acme (${title})`);
-    // Straight on its settings, not on the overview the grid opens.
-    assert.equal(view.document.querySelector('[data-project-tab="settings"]')?.getAttribute('data-state'), 'active');
-    assert.ok(view.document.querySelector('[data-project-field="name"]'), 'the settings rows are painted');
+    // Straight on its form: the menu still asks for `settings`, the tab's former name.
+    assert.equal(view.document.querySelector('[data-project-tab="project"]')?.getAttribute('data-state'), 'active');
+    assert.ok(view.document.querySelector('[data-project-field="name"] input'), 'the form\'s fields are open');
   } finally {
     await view.unmount();
   }
