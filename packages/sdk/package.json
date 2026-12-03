@@ -45,11 +45,6 @@
   "peerDependencies": {
     "@types/node": ">=20"
   },
-  "peerDependenciesMeta": {
-    "@types/node": {
-      "optional": true
-    }
-  },
   "engines": {
     "node": ">=20"
   },

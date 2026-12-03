@@ -11,8 +11,12 @@ plugin does at run time comes from the Timon daemon that loads it.
 ## Install
 
 ```bash
-npm install --save-dev @timon-ai/sdk
+npm install --save-dev @timon-ai/sdk @types/node
 ```
+
+`@types/node` is a required peer dependency: the declarations name Node's
+types (streams, processes, buffers), so TypeScript needs them to read the SDK.
+npm 7 and later install it with the SDK when your project has none.
 
 A development dependency is enough when your plugin only imports types
 (`import type …`). If it imports one of the few values at run time

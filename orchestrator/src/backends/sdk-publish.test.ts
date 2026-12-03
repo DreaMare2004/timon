@@ -38,6 +38,8 @@ type Manifest = {
   engines?: { node?: string };
   publishConfig?: { access?: string; provenance?: boolean };
   files?: string[];
+  peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 };
 
 const manifestOf = (dir: string): Manifest => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest;
@@ -114,6 +116,9 @@ test('both packages carry the metadata a public npm publication needs', () => {
     assert.ok((m.keywords ?? []).includes('timon'), `${m.name}: keywords`);
     assert.match(m.engines?.node ?? '', /^>=\d+/, `${m.name}: engines.node`);
     assert.ok((m.files ?? []).includes('dist'), `${m.name}: files`);
+    // The declarations name Node's types (`/// <reference types="node" />`): without them a consumer's tsc fails.
+    assert.ok(m.peerDependencies?.['@types/node'], `${m.name}: @types/node is a peer dependency`);
+    assert.notEqual(m.peerDependenciesMeta?.['@types/node']?.optional, true, `${m.name}: its declarations need @types/node, so the peer is not optional`);
   }
 });
 

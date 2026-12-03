@@ -7,8 +7,11 @@ a recorded transcript, with no CLI, no account and no network.
 ## Install
 
 ```bash
-npm install --save-dev @timon-ai/provider-testing @timon-ai/sdk
+npm install --save-dev @timon-ai/provider-testing @timon-ai/sdk @types/node
 ```
+
+`@types/node` is a required peer dependency of both packages: their
+declarations name Node's types.
 
 **A test-only package.** Add it to the development dependencies of your plugin,
 never to its dependencies, and never ship it with the plugin. Your plugin is
