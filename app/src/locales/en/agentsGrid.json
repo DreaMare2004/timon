@@ -96,7 +96,9 @@
         "neverIndexed": "{count, plural, one {never indexed} other {never indexed}}",
         "gitUnpublished": "{count, plural, one {never published} other {never published}}",
         "dockerStopped": "{count, plural, one {container stopped} other {containers stopped}}",
-        "inProjects": "in {count} projects"
+        "inProjects": "in {count} projects",
+        "dockerProjects": "{count, plural, one {project with containers down} other {projects with containers down}}",
+        "commandsProjects": "{count, plural, one {project with commands waiting} other {projects with commands waiting}}"
       },
       "bulk": {
         "restartAll": "Restart all ({count})",
@@ -119,6 +121,10 @@
         "cards": "Cards",
         "list": "List"
       }
+    },
+    "signal": {
+      "git": "Git",
+      "containers": "Containers"
     }
   }
 }
