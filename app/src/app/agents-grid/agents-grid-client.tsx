@@ -22,11 +22,12 @@
  * `agents.view` slot picked in the page's view selector; /projects and
  * /agents-grid are only redirects to it.
  *
- * On the left, the workspace bar (`workspace-bar.tsx`) shows all the
- * workspaces or only one; below `lg` it is a row above the projects. Above the
- * sections, the "To do" band adds up what the projects shown ask of a person
- * (`todo-band.ts`); a box filters the page on its projects and offers the
- * grouped gesture, when there is one. The toolbar keeps to the right: the
+ * Across the top, over the whole width, the "To do" band adds up what the
+ * projects shown ask of a person (`todo-band.ts`); a box filters the page on
+ * its projects and offers the grouped gesture, when there is one. Under it,
+ * the workspace bar (`workspace-bar.tsx`) shows all the workspaces or only
+ * one, on the left of the sections and level with the first of them; below
+ * `lg` it is a row above the projects. The toolbar keeps to the right: the
  * search, then the sort's funnel (activity, urgency, name), which orders the
  * projects inside each section; cards or list is the layout; the
  * Indications button shows or hides every project's state lines. All of them
@@ -576,23 +577,7 @@ export function AgentsGridClient() {
           A size container from lg: the workspace bar measures its height on
           it, the island's own, never the viewport's (`page-island-height`). */}
       <div className={cn(contentClass, "absolute inset-0 overflow-y-auto overflow-x-hidden pb-24 lg:[container-type:size]")}>
-        <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
-          {/* The workspace bar: a column that sticks on a wide screen (its
-              offset counts from the scrolled area's top padding, which
-              already clears the top bar), a row above the projects below lg.
-              `100cqh` is the scrolled area's content box, paddings left out:
-              a long list scrolls inside the bar, above the action bar. */}
-          <WorkspaceBar
-            entries={barEntries}
-            total={listed.length}
-            choice={workspace}
-            onChoose={chooseWorkspace}
-            canManage={canManage}
-            onDropProject={(slug, target) => void moveProject(slug, target)}
-            className="min-w-0 lg:sticky lg:top-0 lg:max-h-[100cqh] lg:w-48 lg:shrink-0 lg:overflow-y-auto xl:w-52"
-          />
-
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4">
           {/* The toolbar: nothing on the left, and on the right, side by
               side, the search, the sort's funnel, then the page's pictos. */}
           <div className="flex flex-wrap items-center justify-end gap-1.5" data-projects-toolbar>
@@ -645,21 +630,41 @@ export function AgentsGridClient() {
             />
           )}
 
-          {/* One section per workspace, or the chosen one alone; inside,
-              auto-fill bounded by the container width → 3 columns on a large
-              screen, 2 then 1 when the rails eat the room. */}
-          {nothingShown ? (
-            <p className="rounded-xl bg-card/60 p-10 text-center text-[12.5px] text-muted-foreground">
-              {loading ? t('agentsGrid.loading') : t('agentsGrid.noMatchingProject')}
-            </p>
-          ) : chosen ? (
-            <div className="flex flex-col gap-4">{renderSection(chosen.section, chosen.resting)}</div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {sections.map((section) => renderSection(section))}
-              <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} allOpen={layout === 'list'} />
+          {/* The workspace bar and the sections share one row under the band:
+              the bar's first entry and the first section start level. */}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+            {/* The workspace bar: a column that sticks on a wide screen (its
+                offset counts from the scrolled area's top padding, which
+                already clears the top bar), a row above the projects below lg.
+                `100cqh` is the scrolled area's content box, paddings left out:
+                a long list scrolls inside the bar, above the action bar. */}
+            <WorkspaceBar
+              entries={barEntries}
+              total={listed.length}
+              choice={workspace}
+              onChoose={chooseWorkspace}
+              canManage={canManage}
+              onDropProject={(slug, target) => void moveProject(slug, target)}
+              className="min-w-0 lg:sticky lg:top-0 lg:max-h-[100cqh] lg:w-48 lg:shrink-0 lg:overflow-y-auto xl:w-52"
+            />
+
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+            {/* One section per workspace, or the chosen one alone; inside,
+                auto-fill bounded by the container width → 3 columns on a large
+                screen, 2 then 1 when the rails eat the room. */}
+            {nothingShown ? (
+              <p className="rounded-xl bg-card/60 p-10 text-center text-[12.5px] text-muted-foreground">
+                {loading ? t('agentsGrid.loading') : t('agentsGrid.noMatchingProject')}
+              </p>
+            ) : chosen ? (
+              <div className="flex flex-col gap-4">{renderSection(chosen.section, chosen.resting)}</div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {sections.map((section) => renderSection(section))}
+                <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} allOpen={layout === 'list'} />
+              </div>
+            )}
             </div>
-          )}
           </div>
         </div>
       </div>
