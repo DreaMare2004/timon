@@ -1,7 +1,7 @@
 import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createProviderContext, dialectConformance, defineConformanceTests } from '../../../packages/sdk/src/testing/index.js';
+import { createProviderContext, dialectConformance, defineConformanceTests } from '../../../packages/provider-testing/src/index.js';
 import { createClaudeProvider, extraDirArgs, writeGuardSettings, WRITE_GUARD_TIMEOUT_S } from '../../official-providers/provider-claude/lib/claude.js';
 import { createClaudeToken } from '../../official-providers/provider-claude/lib/token.js';
 import { createClaudeUsage } from '../../official-providers/provider-claude/lib/usage.js';

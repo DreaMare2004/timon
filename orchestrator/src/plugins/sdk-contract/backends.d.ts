@@ -1,6 +1,8 @@
 // Generated from packages/sdk/src/contract/backends.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
 /** Public plugin types, extracted from the host implementations (TODO #512). */
-import type { BackendCapabilities, CatalogModel, PermissionModel, RateLimitReporting, ReasoningControl } from './provider-kit.js';
+import type { BackendCapabilities, PermissionModel, RateLimitReporting } from '../../backends/types.js';
+import type { CatalogModel } from '../../backends/catalog-model.js';
+import type { ReasoningControl } from '../../backends/reasoning-control.js';
 /** A subject the provider has not seen work on the real program (`declares.unverified`). */
 export type PluginBackendUnverified = {
     subject: 'session' | 'mcp' | 'permissions' | 'sign-in' | 'models' | 'extension-requests' | 'credential-dirs' | 'binary-identity';

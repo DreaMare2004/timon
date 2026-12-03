@@ -71,7 +71,7 @@ const bridge = await import('../../official-providers/provider-pi/lib/timon-brid
   McpHttpClient: new (server: HttpServer) => Client;
   default(pi: unknown): void;
 };
-const kit = await import('../../../packages/sdk/src/testing/index.js');
+const kit = await import('../../../packages/provider-testing/src/index.js');
 const plugin = await import('../../official-providers/provider-pi/lib/index.js') as { apply(ctx: unknown): void };
 const { RpcSessionDriver } = await import('../../official-providers/provider-pi/lib/rpc-driver.js') as {
   RpcSessionDriver: new (opts: Record<string, unknown>) => SessionDriver;

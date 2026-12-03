@@ -66,7 +66,8 @@ import type {
 import type { PluginModuleInfo } from './modules.js';
 import type { PluginPermission } from './permissions.js';
 import type { PluginInfo } from './plugins.js';
-import type { Dialect, ProviderServices, RegisteredProfile, RemoteDialect, UsageProbeOptions } from './provider-kit.js';
+import type { Dialect, RegisteredProfile, RemoteDialect, UsageProbeOptions } from '../provider/types.js';
+import type { ProviderServices } from '../provider/provider-plugin-context.js';
 import type {
   PluginProjectEventKind, PluginProjectEventMap, PluginProject, PluginProjectInput, PluginProjectPatch,
   PluginProjectRoles, PluginProjectWrite, PluginRoleInput, PluginWorkspace,

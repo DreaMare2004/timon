@@ -31,7 +31,8 @@ import type { PluginMissionEventKind, PluginMissionEventMap, PluginMissionFork, 
 import type { PluginModuleInfo } from './modules.js';
 import type { PluginPermission } from './permissions.js';
 import type { PluginInfo } from './plugins.js';
-import type { Dialect, ProviderServices, RegisteredProfile, RemoteDialect, UsageProbeOptions } from './provider-kit.js';
+import type { Dialect, RegisteredProfile, RemoteDialect, UsageProbeOptions } from '../../backends/types.js';
+import type { ProviderServices } from '../../backends/provider-plugin-context.js';
 import type { PluginProjectEventKind, PluginProjectEventMap, PluginProject, PluginProjectInput, PluginProjectPatch, PluginProjectRoles, PluginProjectWrite, PluginRoleInput, PluginWorkspace } from './projects.js';
 import type { PluginQuestionEventKind, PluginQuestionEventMap } from './questions.js';
 import type { PluginRealtime } from './realtime.js';

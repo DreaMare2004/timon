@@ -1,10 +1,32 @@
 
 <!-- Generated file. Do not edit by hand. Run npm run gen:sdk. -->
 
-# @timon-ai/sdk/testing
+# @timon-ai/provider-testing
 
-`@timon-ai/sdk/testing`: the conformance bench for provider authors.
-The guide "Add a provider" walks through it, from a recorded transcript to a green run.
+`@timon-ai/provider-testing` — the conformance bench a provider author runs on
+their own dialect, from a recorded transcript to a green run (the guide "Add a
+provider" walks through it).
+
+A development dependency of your TESTS, never of your plugin: it carries a copy
+of the daemon's provider runtime (session engine, codecs, ACP client) to drive
+your dialect the way the daemon does, and that code is AGPL-3.0, with the plugin
+exception. Your plugin itself depends on `@timon-ai/sdk` (MIT) alone, and gets
+the runtime from `ctx.provider.runtime`.
+
+The product's own providers pass the same checks: a green run here is the contract Timon applies, not a courtesy approximation of it.
+From API 14 it also holds the bench of a dictation engine
+(`dictationEngineChecks`, fake PCM, a fake engine).
+
+```js
+import { test } from 'node:test';
+import { bindDialect, defineConformanceTests, lineProviderChecks, loadTranscript } from '@timon-ai/provider-testing';
+
+const provider = bindDialect(myDialect, { id: 'my-llm', env: { MY_KEY: 'x' } });
+defineConformanceTests(test, lineProviderChecks(provider, {
+  transcript: loadTranscript('fixtures/turn.jsonl'),   // recorded from the real CLI
+  sessionId: 'abc-123', cmd: 'my-cli', model: 'my-model-1',
+}, { cwd: process.cwd() }));
+```
 
 ## Type Aliases
 
