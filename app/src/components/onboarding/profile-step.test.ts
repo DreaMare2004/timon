@@ -172,7 +172,7 @@ test('the agency card carries its badge and one button; "Continue" sends nothing
     assert.deepEqual(writes(r.calls, '/api/ui/onboarding/usage-kind').map((c) => c.body), [{ usageKind: 'team' }, { usageKind: 'agency' }]);
     assert.equal(q(r.host, '[data-usage-kind="agency"]').getAttribute('aria-pressed'), 'true');
     assert.ok(q(r.host, '[data-agency-apply]'));
-    assert.equal(r.host.querySelector('[data-agency-consent], [data-agency-email]'), null, 'no form on the card itself');
+    assert.ok(!r.host.querySelector('[data-agency-consent], [data-agency-email]'), 'no form on the card itself');
     await click(r, '[data-profile="automation"]');
     await click(r, '[data-profile-continue]');
     assert.equal(r.nexts(), 1);
@@ -209,9 +209,9 @@ test('a complete form is sent once, trimmed, without the empty optional fields; 
     assert.deepEqual({ ...body, locale: 'x' }, {
       email: 'boss@agency.example', locale: 'x', consent: true, agencyName: 'Acme Agency', firstName: 'Ada', lastName: 'Lovelace', country: 'BE',
     });
-    assert.equal(document.body.querySelector('[data-agency-application]'), null, 'the panel closed');
+    assert.ok(!document.body.querySelector('[data-agency-application]'), 'the panel closed');
     assert.ok(q(r.host, '[data-agency-applied]'));
-    assert.equal(r.host.querySelector('[data-agency-apply]'), null);
+    assert.ok(!r.host.querySelector('[data-agency-apply]'));
     assert.equal(r.nexts(), 0, 'applying does not leave the step');
   });
 });
@@ -222,7 +222,7 @@ test('a refused application keeps the person in the panel with a readable error'
     await fillForm(r);
     await press(r, '[data-agency-submit]');
     assert.ok(q(panel(), '[role="alert"]'));
-    assert.equal(r.host.querySelector('[data-agency-applied]'), null);
+    assert.ok(!r.host.querySelector('[data-agency-applied]'));
   }, (c) => (c.url === '/api/ui/partners/lead' && c.method === 'POST'
     ? Response.json({ state: 'rejected', email: 'boss@agency.example', error: 'invalid', at: 1 })
     : undefined));
