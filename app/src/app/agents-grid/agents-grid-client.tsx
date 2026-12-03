@@ -571,12 +571,16 @@ export function AgentsGridClient() {
     <div className="relative z-[1] h-full overflow-hidden">
       {/* Central column: the only scrollable area. The side margins
           keep room for the fixed rails (Notifications on the left from md,
-          Tasks on the right from lg) and the bottom for the action bar. */}
-      <div className={cn(contentClass, "absolute inset-0 overflow-y-auto overflow-x-hidden pb-24")}>
+          Tasks on the right from lg) and the bottom for the action bar.
+          A size container from lg: the workspace bar measures its height on
+          it, the island's own, never the viewport's (`page-island-height`). */}
+      <div className={cn(contentClass, "absolute inset-0 overflow-y-auto overflow-x-hidden pb-24 lg:[container-type:size]")}>
         <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
           {/* The workspace bar: a column that sticks on a wide screen (its
               offset counts from the scrolled area's top padding, which
-              already clears the top bar), a row above the projects below lg. */}
+              already clears the top bar), a row above the projects below lg.
+              `100cqh` is the scrolled area's content box, paddings left out:
+              a long list scrolls inside the bar, above the action bar. */}
           <WorkspaceBar
             entries={barEntries}
             total={listed.length}
@@ -584,7 +588,7 @@ export function AgentsGridClient() {
             onChoose={chooseWorkspace}
             canManage={canManage}
             onDropProject={(slug, target) => void moveProject(slug, target)}
-            className="min-w-0 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-var(--timon-topbar-h)-8rem)] lg:w-48 lg:shrink-0 lg:overflow-y-auto xl:w-52"
+            className="min-w-0 lg:sticky lg:top-0 lg:max-h-[100cqh] lg:w-48 lg:shrink-0 lg:overflow-y-auto xl:w-52"
           />
 
           <div className="flex min-w-0 flex-1 flex-col gap-4">
