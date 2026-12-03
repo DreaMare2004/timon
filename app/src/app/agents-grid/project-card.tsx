@@ -74,6 +74,8 @@ export type ProjectCardProps = {
   lastActivity?: number | null;
   /** `row`: one compact line of the list layout. */
   layout?: 'card' | 'row';
+  /** `hidden`: the view's Indications button hid every project's state lines. */
+  signals?: 'shown' | 'hidden';
 };
 
 const DOT: Record<'ok' | 'warn' | 'alert' | 'idle', string> = {
@@ -121,6 +123,7 @@ export function ProjectCard({
   inMission = [],
   lastActivity = null,
   layout = 'card',
+  signals: signalsMode = 'shown',
 }: ProjectCardProps) {
   const [busy, setBusy] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -298,7 +301,8 @@ export function ProjectCard({
   );
 
   // The project's state lines, each with its gestures; nothing while no line has something to say.
-  const signals = (
+  // Hidden lines still report: the view mounts every project's lines for its band.
+  const signals = signalsMode === 'hidden' ? null : (
     <ProjectSignalSlot
       project={project.slug}
       mode="card"
