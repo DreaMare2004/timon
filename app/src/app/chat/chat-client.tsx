@@ -305,7 +305,7 @@ import type {
   SkillItem,
   SkillSource,
 } from '@/components/chat/chat-types';
-import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import { machineLocalStorage, machineScopedStorage } from '@/lib/machines/machine-storage';
 import { startChatBind } from '@/lib/chat-bind-timing';
 import { compactStore, useCompactSettled, type CompactSettled } from '@/lib/mission-compact';
 import {
@@ -1885,8 +1885,10 @@ export function ChatClient({
     queuedTurns.current = next;
     setQueuedView(next);
     const mid = activeMissionId.current;
-    if (!mid || typeof window === 'undefined') return;
-    const { droppedAttachments } = saveQueue(window.localStorage, mid, next);
+    // A mission id names an object of one daemon: its queue is kept per machine.
+    const storage = machineLocalStorage();
+    if (!mid || !storage) return;
+    const { droppedAttachments } = saveQueue(storage, mid, next);
     // Said once per growth: the toast must not repeat at every edit.
     if (droppedAttachments > droppedWarned.current) toast.warning(i18n('queuedTurns.attachmentsLost'));
     droppedWarned.current = droppedAttachments;
@@ -1900,8 +1902,9 @@ export function ChatClient({
   }, []);
   /** Back on a conversation: its stored queue returns. */
   const restoreQueue = useCallback((missionId: string) => {
-    if (typeof window === 'undefined') return;
-    const stored = loadQueue(window.localStorage, missionId);
+    const storage = machineLocalStorage();
+    if (!storage) return;
+    const stored = loadQueue(storage, missionId);
     queuedTurns.current = stored;
     setQueuedView(stored);
   }, []);
