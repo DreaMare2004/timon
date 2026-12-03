@@ -26,7 +26,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -109,9 +109,8 @@ test('every module of the SDK provider contract copies a daemon module', () => {
   assert.deepEqual(orphans, [], 'a module of packages/sdk/src/provider/ has no daemon original: pair it in provider-mirror.mjs');
 });
 
-test('the SDK provider contract says what the daemon says', { timeout: 170_000 }, () => {
-  const exports = mirrorExports();
-  assert.ok(exports.length > 300, `only ${exports.length} exports: the scan no longer reads them`);
+/** The generated check file: one assertion per export, `checked` naming the export each line holds. */
+function guardFile(exports: Export[]): { text: string; checked: Map<number, string> } {
   const lines = [
     'type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;',
     'type Assert<T extends true> = T;',
@@ -144,22 +143,28 @@ test('the SDK provider contract says what the daemon says', { timeout: 170_000 }
         : `Equals<${s}, ${d}>`;
     lines.push(`export type _${checked.size} = Assert<${assertion}>;`);
   }
+  return { text: `${lines.join('\n')}\n`, checked };
+}
+
+const COMPILER_OPTIONS = {
+  target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true, noUncheckedIndexedAccess: true,
+  esModuleInterop: true, resolveJsonModule: true, skipLibCheck: true, noEmit: true,
+  types: ['node'], typeRoots: [join(ORCHESTRATOR, 'node_modules', '@types')],
+  paths: { express: [join(ORCHESTRATOR, 'node_modules', '@types', 'express', 'index.d.ts')] },
+};
+
+test('the SDK provider contract says what the daemon says', { timeout: 170_000 }, () => {
+  const exports = mirrorExports();
+  assert.ok(exports.length > 300, `only ${exports.length} exports: the scan no longer reads them`);
+  const { text, checked } = guardFile(exports);
   for (const key of [...ONE_WAY, ...Object.keys(EXEMPT)]) {
     assert.ok(exports.some((e) => `${e.module}#${e.name}` === key), `${key} is no longer exported: remove it from the list`);
   }
 
   const work = mkdtempSync(join(tmpdir(), 'timon-sdk-provider-mirror-'));
   try {
-    writeFileSync(join(work, 'guards.ts'), `${lines.join('\n')}\n`);
-    writeFileSync(join(work, 'tsconfig.json'), JSON.stringify({
-      compilerOptions: {
-        target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true, noUncheckedIndexedAccess: true,
-        esModuleInterop: true, resolveJsonModule: true, skipLibCheck: true, noEmit: true,
-        types: ['node'], typeRoots: [join(ORCHESTRATOR, 'node_modules', '@types')],
-        paths: { express: [join(ORCHESTRATOR, 'node_modules', '@types', 'express', 'index.d.ts')] },
-      },
-      files: ['guards.ts'],
-    }));
+    writeFileSync(join(work, 'guards.ts'), text);
+    writeFileSync(join(work, 'tsconfig.json'), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ['guards.ts'] }));
     const result = spawnSync(process.execPath, [TSC, '-p', join(work, 'tsconfig.json')], {
       cwd: work, encoding: 'utf8', timeout: 160_000, maxBuffer: 32 * 1024 * 1024,
     });
@@ -178,6 +183,52 @@ test('the SDK provider contract says what the daemon says', { timeout: 170_000 }
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+});
+
+/**
+ * The exports of `module`'s check that fail once the daemon's original reads
+ * `daemonText`. Compiled in process, the daemon file swapped in memory: the
+ * repository is never written.
+ */
+function failingWithDaemon(module: string, daemonText: string): string[] {
+  const exports = mirrorExports().filter((e) => e.module === module);
+  assert.ok(exports.length > 0, `${module} has no export`);
+  const { text, checked } = guardFile(exports);
+  const guards = join(ORCHESTRATOR, 'sdk-provider-mirror-mutation', 'guards.ts');
+  const overrides = new Map([[resolve(guards), text], [resolve(mirror.daemonModuleOf(module)), daemonText]]);
+  const { options, errors } = ts.convertCompilerOptionsFromJson(COMPILER_OPTIONS, ORCHESTRATOR);
+  assert.deepEqual(errors, []);
+  const host = ts.createCompilerHost(options, true);
+  const readFile = host.readFile.bind(host);
+  const fileExists = host.fileExists.bind(host);
+  const getSourceFile = host.getSourceFile.bind(host);
+  host.readFile = (name) => overrides.get(resolve(name)) ?? readFile(name);
+  host.fileExists = (name) => overrides.has(resolve(name)) || fileExists(name);
+  host.getSourceFile = (name, version, onError) => {
+    const override = overrides.get(resolve(name));
+    return override === undefined ? getSourceFile(name, version, onError) : ts.createSourceFile(name, override, version, true);
+  };
+  const program = ts.createProgram({ rootNames: [guards], options, host });
+  const source = program.getSourceFile(guards);
+  assert.ok(source, 'the generated check is not in the program');
+  const failing = new Set<string>();
+  for (const diagnostic of [...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source)]) {
+    const line = diagnostic.start === undefined ? -1 : source.getLineAndCharacterOfPosition(diagnostic.start).line + 1;
+    failing.add(checked.get(line) ?? `guards.ts line ${line}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`);
+  }
+  return [...failing].sort();
+}
+
+// The app reads the backend capabilities from the SDK's copy (`app/sdk-guards/
+// sdk-mirrors.ts`), which no longer reaches the daemon: a rename in the daemon
+// must stop here, or the app keeps reading a name the daemon no longer sends.
+test('guard bites: the daemon renames a capability the app reads', { timeout: 60_000 }, () => {
+  const daemon = readFileSync(mirror.daemonModuleOf('types.ts'), 'utf8');
+  const from = "['worktree', 'timonMcp',";
+  assert.ok(daemon.includes(from), `mutation anchor not found in the daemon's backends/types.ts: ${from}`);
+  assert.deepEqual(failingWithDaemon('types.ts', daemon), [], 'the in-process check fails without a mutation');
+  const failing = failingWithDaemon('types.ts', daemon.replace(from, "['worktree', 'timonTools',"));
+  assert.ok(failing.includes('types.ts#BackendCapability'), `expected types.ts#BackendCapability to fail, got ${JSON.stringify(failing)}`);
 });
 
 test('the constants of the SDK provider contract equal the daemon\'s', async () => {
