@@ -94,6 +94,8 @@ Cf. `SessionStrategy.compact`: how the agent compacts its own session
 
 > `readonly` `optional` **nativeRewind?**: (`ctx`) => `Promise`\<\{ `resume`: `string` \| `null`; `resumeAt?`: `string`; \}\>
 
+Cf. `SessionStrategy.rewind`. Absent = summary mode.
+
 #### Parameters
 
 ##### ctx

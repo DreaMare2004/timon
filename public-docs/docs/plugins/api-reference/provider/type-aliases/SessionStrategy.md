@@ -45,6 +45,17 @@ Does a new process find the thread again? Cf. `Backend.sessionResumable`.
 
 > `readonly` `optional` **rewind?**: (`ctx`) => `Promise`\<\{ `resume`: `string` \| `null`; `resumeAt?`: `string`; \}\>
 
+Cuts the provider session where a chat rewind cut the thread, at the
+mission's next spawn, before its prompt is sent. `sessionId` is the session
+the cut part was spoken in; `events` is the thread as it stands after the
+cut; `scratch` is the mission's private folder the provider's launches
+opened (`ctx.provider.scratch.mission`), where a per-mission session store
+lives, or null when none exists. Resolves the session the turn resumes, or
+null for a fresh one, and optionally the provider message to resume it at
+(`BuildSpawnOpts.resumeAt`). Absent, on any throw, or when that launch
+cannot find the session (`notFound`), Timon starts a fresh session seeded
+with a summary of the visible thread.
+
 #### Parameters
 
 ##### ctx

@@ -106,6 +106,10 @@ This mission must run no shell command and read or write no file (the
 
 > `optional` **resumeAt?**: `string`
 
+A rewind (`SessionStrategy.rewind`): resume `resumeSession` only up to
+ this provider message, into a new session that leaves the original whole.
+ Absent = resume all of it.
+
 ***
 
 ### resumeSession

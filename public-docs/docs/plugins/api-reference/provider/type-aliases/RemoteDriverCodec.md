@@ -43,7 +43,7 @@ Cf. `ProcessDriverCodec.extractSessionId`.
 
 ##### args
 
-`Omit`\<[`RemoteSessionOpenArgs`](RemoteSessionOpenArgs.md), `"env"` \| `"profileId"` \| `"launch"`\> & `Partial`\<`Pick`\<[`RemoteSessionOpenArgs`](RemoteSessionOpenArgs.md), `"env"` \| `"profileId"` \| `"launch"`\>\>
+`Omit`\<[`RemoteSessionOpenArgs`](RemoteSessionOpenArgs.md), `"profileId"` \| `"launch"` \| `"env"`\> & `Partial`\<`Pick`\<[`RemoteSessionOpenArgs`](RemoteSessionOpenArgs.md), `"profileId"` \| `"launch"` \| `"env"`\>\>
 
 #### Returns
 
