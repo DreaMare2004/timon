@@ -50,6 +50,12 @@ export const BANDS: readonly Band[] = [
 ];
 /** On a light page, where the light is laid over the page rather than added to it, it is fainter. */
 const LIGHT_DIM = 0.7;
+/**
+ * The whole halo's opacity once faded in: bands, grains and smoke together,
+ * on a dark page as on a light one. At full strength it drew the eye away from
+ * the agents it surrounds.
+ */
+export const HALO_STRENGTH = 0.5;
 
 /**
  * What a page paints: on a dark one, every band and the smoke; on a light one,
@@ -257,7 +263,7 @@ export function circleRingLayer(canvas: HTMLCanvasElement, options: CircleRingOp
     if (!c) return;
     resize(c);
     c.clearRect(0, 0, size.w, size.h);
-    const opacity = level(now);
+    const opacity = level(now) * HALO_STRENGTH;
     if (!painted || opacity <= 0) {
       if (fade.to === 0) painted = null;
       return;

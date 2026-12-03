@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  BANDS, backingRatio, circleRingLayer, coreRadius, glowPulse, haloLayers, puffEnvelope, rgbOf, ringOnScreen, ringWaves,
+  BANDS, HALO_STRENGTH, backingRatio, circleRingLayer, coreRadius, glowPulse, haloLayers, puffEnvelope, rgbOf, ringOnScreen, ringWaves,
 } from './canvas-circle-ring';
 
 /** A seeded draw, so the waves are the same at every run. */
@@ -130,10 +130,13 @@ class RecordingContext {
   strokes: Array<{ width: number; shadowBlur: number; shadowColor: string; composite: string }> = [];
   images = 0;
   filters: string[] = [];
+  alphas: number[] = [];
   lineWidth = 1;
   shadowBlur = 0;
   shadowColor = 'rgba(0,0,0,0)';
-  globalAlpha = 1;
+  private alpha = 1;
+  get globalAlpha() { return this.alpha; }
+  set globalAlpha(value: number) { this.alpha = value; this.alphas.push(value); }
   globalCompositeOperation = 'source-over';
   strokeStyle: unknown = '';
   fillStyle: unknown = '';
@@ -223,4 +226,15 @@ test('a light page paints three thin bands without shadow, the grains, and neith
     assert.equal(s.shadowBlur, 0);
   }
   assert.ok(ctx.images > 0 && ctx.images <= 70, 'the grains only: no puff of smoke');
+});
+
+test('once faded in, the halo is painted at HALO_STRENGTH at most, on a dark page as on a light one', async () => {
+  assert.ok(HALO_STRENGTH > 0 && HALO_STRENGTH < 1);
+  for (const dark of [true, false]) {
+    const ctx = await paintOnce(dark);
+    assert.ok(ctx.alphas.length > 0, 'every layer sets its opacity');
+    assert.ok(ctx.alphas.every((a) => a >= 0 && a <= HALO_STRENGTH + 1e-9), `an opacity above ${HALO_STRENGTH}`);
+    // The bands are stroked at the common opacity itself: the fade is over, so it is HALO_STRENGTH exactly.
+    assert.ok(Math.abs(Math.max(...ctx.alphas) - HALO_STRENGTH) < 1e-9);
+  }
 });
