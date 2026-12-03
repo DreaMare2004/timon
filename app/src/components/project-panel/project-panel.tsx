@@ -12,23 +12,25 @@
  *
  * - Editing: the project's head (logo, name, workspace, last activity, its
  *   "…" menu with the deletion), then its tabs, Overview, Agents, Git,
- *   Services and Settings (`project-tabs.ts`).
+ *   Services and Settings (`project-tabs.ts`). Git and Services are the
+ *   project's state lines (`project.signal`), hidden while none of their
+ *   lines has anything to say about the project.
  * - Creation: the same panel, empty, in one step: the fields as rows, then
  *   Create. Once created, the panel stays open on the new project's overview.
  */
 
-import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { MoreHorizontal, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { GitRemoteCreateDialog, type CreateRemoteOptions } from '@/components/git-remote-create-dialog';
 import { useProjectEditDialog, type ProjectEditFields } from '@/components/project-edit-dialog-context';
 import { MOBILE_MQ } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
+import { isAsleep } from '@/app/agents-grid/project-health';
 import { humanAge } from '@/app/agents-grid/types';
 import { BottomSheet } from '@/app/agents/bottom-sheet';
 import { PageFrameProbe } from '@/app/agents/page-frame';
@@ -36,15 +38,19 @@ import { IconAction } from './panel-rows';
 import { OverviewTab } from './overview-tab';
 import type { ProjectTab } from './project-tabs';
 import { EMPTY_FIELDS, ProjectFieldRows, ProjectMark, SettingsTab, type ProjectField } from './settings-tab';
+import { SignalTab } from './signal-tab';
 import { useProjectPanelData, type ProjectPanelData } from './use-project-panel-data';
-import { AgentsTab, GitTab, ServicesTab } from './work-tabs';
+import { AgentsTab } from './work-tabs';
+
+/** The module whose line the Git tab holds; every other line is a service of the project. */
+const GIT_MODULE = '@timon/git';
 
 /** The product's tabs, in their order. Plugin tabs (`project.panel.tab`, to come) go after them. */
 export const PROJECT_PANEL_TABS: readonly ProjectTab[] = [
   { id: 'overview', label: () => t('projectPanel.tabs.overview'), Panel: OverviewTab },
   { id: 'agents', label: () => t('projectPanel.tabs.agents'), Panel: AgentsTab },
-  { id: 'git', label: () => t('projectPanel.tabs.git'), Panel: GitTab },
-  { id: 'services', label: () => t('projectPanel.tabs.services'), Panel: ServicesTab },
+  { id: 'git', label: () => t('projectPanel.tabs.git'), lines: (entry) => entry.pluginId === GIT_MODULE },
+  { id: 'services', label: () => t('projectPanel.tabs.services'), lines: (entry) => entry.pluginId !== GIT_MODULE },
   { id: 'settings', label: () => t('projectPanel.tabs.settings'), Panel: SettingsTab },
 ];
 
@@ -70,7 +76,17 @@ export function ProductProjectPanel(): ReactElement | null {
   const initialTab = host?.initialTab ?? 'overview';
   const data = useProjectPanelData(slug);
   const [tab, setTab] = useState(initialTab);
-  const [publishing, setPublishing] = useState(false);
+  // The line tabs that have something to show, as they say once mounted.
+  const [painted, setPainted] = useState<ReadonlySet<string>>(() => new Set());
+  const paint = useCallback((id: string, on: boolean) => {
+    setPainted((was) => {
+      if (was.has(id) === on) return was;
+      const next = new Set(was);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const [draft, setDraft] = useState<ProjectEditFields>(EMPTY_FIELDS);
   // A creation opens on its name: the slug follows it.
   const [field, setField] = useState<ProjectField | null>('name');
@@ -78,8 +94,15 @@ export function ProductProjectPanel(): ReactElement | null {
   // A creation that succeeds lands on the new project's overview (the host drops the opener's tab then).
   useEffect(() => {
     setTab(initialTab);
-    setPublishing(false);
   }, [slug, initialTab]);
+
+  // A line tab whose lines all went quiet (the containers removed) hands over to the overview.
+  const shown = (entry: ProjectTab) => !entry.lines || painted.has(entry.id) || entry.id === initialTab;
+  const current = PROJECT_PANEL_TABS.find((entry) => entry.id === tab);
+  const lost = current?.lines !== undefined && !painted.has(current.id) && current.id !== initialTab;
+  useEffect(() => {
+    if (lost) setTab('overview');
+  }, [lost]);
 
   if (!host) return null;
   const creating = slug === null;
@@ -90,9 +113,7 @@ export function ProductProjectPanel(): ReactElement | null {
   const busy = host.busy !== null;
 
   const create = () => { void host.save(draft); };
-  const submitRemote = async (options: CreateRemoteOptions) => {
-    if (await data.gitAct('create-remote', options)) setPublishing(false);
-  };
+  const asleep = isAsleep(data.lastActivity || null, Date.now());
 
   const head = (title: ReactNode) => (
     <PanelHead
@@ -144,22 +165,31 @@ export function ProductProjectPanel(): ReactElement | null {
   ) : (
     <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
       <TabsList aria-label={t('projectPanel.sections')} className="mx-4 flex h-auto shrink-0 justify-start gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
-        {PROJECT_PANEL_TABS.map((entry) => (
+        {PROJECT_PANEL_TABS.filter(shown).map((entry) => (
           <TabsTrigger key={entry.id} value={entry.id} data-project-tab={entry.id} className="rounded-lg px-2.5 py-1 text-[13px]">
             {entry.label()}
           </TabsTrigger>
         ))}
       </TabsList>
-      {PROJECT_PANEL_TABS.map(({ id, Panel }) => (
-        <TabsContent key={id} value={id} className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4 focus-visible:ring-inset focus-visible:ring-offset-0">
-          <Panel
-            slug={slug ?? ''}
-            project={host.project}
-            data={data}
-            lead={lead}
-            onPublish={() => setPublishing(true)}
-            onClose={close}
-          />
+      {PROJECT_PANEL_TABS.map((entry) => (
+        <TabsContent
+          key={entry.id}
+          value={entry.id}
+          // A line tab stays mounted, hidden, to know whether its lines have anything to show.
+          forceMount={entry.lines ? true : undefined}
+          className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4 focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=inactive]:hidden"
+        >
+          {entry.lines ? (
+            <SignalTab slug={slug ?? ''} lines={entry.lines} asleep={asleep} onPainted={(on) => paint(entry.id, on)} />
+          ) : (
+            <entry.Panel
+              slug={slug ?? ''}
+              project={host.project}
+              data={data}
+              lead={lead}
+              onClose={close}
+            />
+          )}
         </TabsContent>
       ))}
     </Tabs>
@@ -177,19 +207,6 @@ export function ProductProjectPanel(): ReactElement | null {
           {head(<DialogPrimitive.Title asChild><h2 className="m-0 truncate text-[15px] font-semibold leading-tight">{name}</h2></DialogPrimitive.Title>)}
           {body}
         </SideFrame>
-      )}
-      {data.git && !creating && (
-        <GitRemoteCreateDialog
-          open={publishing}
-          onOpenChange={setPublishing}
-          defaultName={data.git.default_repo_name ?? slug ?? ''}
-          branch={data.git.branch}
-          commits={data.git.ahead}
-          ghAccount={data.git.gh_account}
-          busy={data.busy === 'git:create-remote'}
-          error={data.error}
-          onSubmit={submitRemote}
-        />
       )}
     </>
   );

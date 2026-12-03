@@ -136,7 +136,7 @@ test('the host reads the record and the panel paints it, its path folded behind 
     assert.equal(view.document.querySelector('[data-project-panel] h2')?.textContent, 'Acme', 'the name, from the record the host read');
     assert.equal(view.document.querySelector('[data-project-panel-workspace]')?.textContent, 'work');
     const tabs = Array.from(view.document.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent);
-    assert.deepEqual(tabs, ['Overview', 'Agents', 'Git', 'Services', 'Settings']);
+    assert.deepEqual(tabs, ['Overview', 'Agents', 'Settings'], 'no state line paints: no Git, no Services');
     await view.press(view.document.querySelector('[data-project-tab="settings"]'));
     const cwd = view.document.querySelector('[data-project-field="cwd"]');
     assert.match(cwd?.textContent ?? '', /Folder acme/);
@@ -144,6 +144,34 @@ test('the host reads the record and the panel paints it, its path folded behind 
     assert.ok(!view.document.querySelector('input'), 'no field stays open');
   } finally {
     await view.unmount();
+  }
+});
+
+test('Git and Services are the project\'s state lines, and a tab none of its lines paints is hidden', async () => {
+  const { clientContext } = await import('@/lib/plugin-host/loader');
+  const { useProjectSignal } = await import('./project-signal/project-signal');
+  const React = await import('react');
+  // The git line has nothing to say (not a repository); a plugin's CI line has.
+  const quiet = () => null;
+  const ci = () => {
+    const signal = useProjectSignal();
+    return React.createElement('div', { 'data-ci-line': `${signal?.project}:${signal?.mode}` }, 'CI passed');
+  };
+  const disposers = [
+    clientContext('@timon/git', ['project.signal']).slots.register({ slot: 'project.signal', order: 10 }, quiet),
+    clientContext('acme-ci', ['project.signal']).slots.register({ slot: 'project.signal', order: 40 }, ci),
+  ];
+  const view = await mount('acme');
+  try {
+    const tabs = Array.from(view.document.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent);
+    assert.deepEqual(tabs, ['Overview', 'Agents', 'Services', 'Settings'], 'Git hidden, Services shown');
+    await view.press(view.document.querySelector('[data-project-tab="services"]'));
+    const services = view.document.querySelector('[role="tabpanel"][data-state="active"]');
+    assert.ok(services?.querySelector('[data-ci-line="acme:panel"]'), 'the plugin\'s line, in the panel\'s mode');
+    assert.ok(!(services?.textContent ?? '').includes('Containers'), 'no container row of the panel\'s own');
+  } finally {
+    await view.unmount();
+    for (const dispose of disposers) dispose();
   }
 });
 
