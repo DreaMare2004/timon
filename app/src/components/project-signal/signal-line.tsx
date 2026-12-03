@@ -92,7 +92,7 @@ export function ProjectSignalLine({ icon, label, text, tone = 'ok', detail, chil
     <TooltipProvider delayDuration={300} skipDelayDuration={300}>
       <div data-project-signal-line={label} data-tone={tone} className="flex h-6 min-w-0 items-center gap-1.5 text-[11.5px]">
         <Tip text={label}>
-          <span role="img" aria-label={label} className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5', PICTO_TONE[tone])}>
+          <span role="img" aria-label={label} data-line-picto="" className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5', PICTO_TONE[tone])}>
             {icon}
           </span>
         </Tip>

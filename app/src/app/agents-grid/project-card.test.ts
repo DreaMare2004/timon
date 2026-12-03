@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setLocale } from '@/lib/i18n';
-import { toProjectProblem } from '@/components/project-signal/problems';
+import { reportProblems, resetProblemsForTests, toProjectProblem } from '@/components/project-signal/problems';
 import type { Agent, Project } from './types';
 
 setLocale('en');
@@ -94,6 +94,20 @@ test('the "…" menu is always painted, and no control of the card carries a bar
     assert.ok(host.querySelector('[data-project-primary="timon:commands"]'), 'the commands, which no line shows, are the main action');
     assert.deepEqual(Array.from(host.querySelectorAll('[title]')).map((el) => el.outerHTML.slice(0, 80)), []);
   });
+});
+
+test('one coloured mark per card: with a line in trouble, the main action stays neutral', async () => {
+  resetProblemsForTests();
+  await mount(await card({ pendingCommands: 2 }), async (host) => {
+    const primary = host.querySelector('[data-project-primary="timon:commands"]');
+    assert.ok(primary && /text-warning/.test(primary.className), 'alone, the commands carry the tint');
+  });
+  reportProblems('acme', 'containers', '@timon/docker-supervision', Symbol('line'), [{ kind: 'stopped', tone: 'attention', label: '2 containers stopped' }]);
+  await mount(await card({ pendingCommands: 2 }), async (host) => {
+    const primary = host.querySelector('[data-project-primary="timon:commands"]');
+    assert.ok(primary && !/text-warning/.test(primary.className), 'the line holds the mark');
+  });
+  resetProblemsForTests();
 });
 
 test('a click on a face opens its chat, not the project; a click on the card still does', async () => {

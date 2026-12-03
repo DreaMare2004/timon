@@ -46,7 +46,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
+import { AgentAvatar, agentIdentity, isHttpUrl, showsMascot } from '@/components/agent-avatar';
 import { ProjectEditDialog } from '@/components/project-edit-dialog';
 import { ProjectSignalSlot } from '@/components/project-signal/project-signal';
 import { useReportedProblems, type ProjectProblem } from '@/components/project-signal/problems';
@@ -59,8 +59,9 @@ import { accentVars } from '@/lib/accent-color';
 import { STATE_VISUALS, type ActiveState } from '@/lib/agent-state';
 import { openTerminalWindow } from '@/lib/terminal-web';
 import { agentLabel } from '@/lib/agent-label';
+import { resolveRole } from '@/lib/roles';
 import { humanAge, type Agent, type Project } from './types';
-import { cardPrimary, commandsProblem, readProject } from './project-health';
+import { cardPrimary, commandsProblem, HOST_SOURCE, readProject } from './project-health';
 
 /** Whether the card shows the project's state lines; the view's switch flips it for every card. */
 export type ProjectCardSignals = 'shown' | 'hidden';
@@ -101,6 +102,17 @@ const HEALTH_LABEL: Record<'warn' | 'alert', () => string> = {
   alert: () => t('agentsGrid.card.health.alert'),
 };
 
+/**
+ * One coloured mark per card: the lines' pictos keep their tint only for the
+ * worst of them, the first broken line, else the first waiting one. Every
+ * line still says its problem in words.
+ */
+const ONE_MARK = cn(
+  '[&:has(>[data-tone=broken])>[data-tone=attention]_[data-line-picto]]:text-muted-foreground',
+  '[&>[data-tone=broken]~[data-tone=broken]_[data-line-picto]]:text-muted-foreground',
+  '[&>[data-tone=attention]~[data-tone=attention]_[data-line-picto]]:text-muted-foreground',
+);
+
 const ICON_BUTTON = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
 
 function ProjectAvatar({ project, small = false }: { project: Project; small?: boolean }) {
@@ -114,6 +126,24 @@ function ProjectAvatar({ project, small = false }: { project: Project; small?: b
   return (
     <span className={cn('font-semibold uppercase text-[var(--accent)] dark:text-[var(--accent-dark)]', small ? 'text-[11px]' : 'text-[13px]')}>
       {(project.name || project.slug).slice(0, 2)}
+    </span>
+  );
+}
+
+/**
+ * An agent's face in the strip: its own picture, mascot or emoji when it has
+ * one; otherwise its role's picto on a neutral disc. Six discs of the
+ * project's colour, each with the same letter, said nothing and lit the card.
+ */
+function AgentFace({ agent, color }: { agent: Agent; color: string }): ReactElement {
+  const identity = agentIdentity(agent, { color });
+  if (isHttpUrl(identity.iconUrl) || showsMascot(identity) || agent.emoji?.trim()) {
+    return <AgentAvatar identity={identity} size="sm" roleBadge={false} live={false} />;
+  }
+  const Icon = resolveRole(agent.role)?.icon ?? null;
+  return (
+    <span className="grid size-6 place-items-center rounded-[var(--avatar-radius)] bg-foreground/[0.07] text-[10px] font-semibold text-muted-foreground">
+      {Icon ? <Icon aria-hidden className="size-3.5" /> : identity.fallback}
     </span>
   );
 }
@@ -133,8 +163,6 @@ export function AgentStrip({ agents, color }: { agents: readonly Agent[]; color:
         const label = agentLabel(agent);
         const role = agent.role?.trim() || null;
         const tip = role ? t('agentsGrid.card.agentTip', { name: label, role }) : label;
-        // The project's colour, not its logo: faces that all wore the logo could not be told apart.
-        const identity = agentIdentity(agent, { color });
         return (
           <li key={agent.name} className="shrink-0">
             <Tip text={tip}>
@@ -145,7 +173,7 @@ export function AgentStrip({ agents, color }: { agents: readonly Agent[]; color:
                 draggable={false}
                 className="block rounded-[var(--avatar-radius)] outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <AgentAvatar identity={identity} size="sm" roleBadge={false} live={false} />
+                <AgentFace agent={agent} color={color} />
               </ChatLink>
             </Tip>
           </li>
@@ -170,13 +198,15 @@ export function AgentStrip({ agents, color }: { agents: readonly Agent[]; color:
 
 /**
  * The card's one main action, a problem no line shows. Its picto takes the
- * problem's tint, its button stays neutral. A page outside the app opens in a
- * new tab (`GestureLink`); a refused gesture keeps its tooltip, which says why.
+ * problem's tint unless `quiet` (a line already holds the card's coloured
+ * mark); its button stays neutral. A page outside the app opens in a new tab
+ * (`GestureLink`); a refused gesture keeps its tooltip, which says why.
  */
-export function CardPrimaryAction({ problem, busy, onRun }: {
+export function CardPrimaryAction({ problem, busy, onRun, quiet = false }: {
   problem: ProjectProblem;
   busy: boolean;
   onRun: (run: () => unknown) => void;
+  quiet?: boolean;
 }): ReactElement | null {
   const action = problem.action;
   if (!action) return null;
@@ -184,7 +214,7 @@ export function CardPrimaryAction({ problem, busy, onRun }: {
   const className = cn(
     ICON_BUTTON,
     '[&_svg]:size-4 hover:bg-foreground/[0.06]',
-    problem.tone === 'broken' ? BROKEN_TEXT : ATTENTION_TEXT,
+    quiet ? 'text-foreground/80' : problem.tone === 'broken' ? BROKEN_TEXT : ATTENTION_TEXT,
     (busy || refusal !== null) && 'cursor-not-allowed opacity-40 hover:bg-transparent',
   );
   const picto = busy ? <Loader2 aria-hidden className="animate-spin" /> : problem.icon ?? <CircleAlert aria-hidden />;
@@ -249,6 +279,8 @@ export function ProjectCard({
   const shown = signals === 'shown';
   const primary = shown ? cardPrimary(reading) : null;
   const agents = main ? [main, ...secondaries] : secondaries;
+  // A line in trouble holds the card's one coloured mark; the main action then stays neutral.
+  const lineMarked = shown && reading.problems.some((p) => p.source !== HOST_SOURCE);
 
   // The ring says someone works: a running mission, or a live state on one of its agents.
   const liveStates = agents
@@ -352,7 +384,7 @@ export function ProjectCard({
   const actionsLabel = t('agentsGrid.card.actions', { name });
   const actions = (
     <div className={cn('flex shrink-0 items-center', row ? '-mr-1' : '-mr-1 -mt-1')}>
-      {primary && <CardPrimaryAction problem={primary} busy={busy} onRun={(run) => void runPrimary(run)} />}
+      {primary && <CardPrimaryAction problem={primary} busy={busy} quiet={lineMarked} onRun={(run) => void runPrimary(run)} />}
 
       {/* Always painted: a menu that appeared on hover pushed the button beside it. */}
       <DropdownMenu modal={false}>
@@ -398,7 +430,7 @@ export function ProjectCard({
       project={project.slug}
       mode="card"
       asleep={reading.asleep}
-      className={cn(row && 'hidden w-60 shrink-0 sm:flex')}
+      className={cn(ONE_MARK, row && 'hidden w-60 shrink-0 sm:flex')}
     />
   ) : null;
 
