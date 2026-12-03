@@ -2,20 +2,29 @@
 
 /**
  * The top of the Projects view: the "To do" band, the bar of the filter a box
- * sets with its grouped action, and the controls of the page's order and
- * layout. The counts, the sort and the run come from `todo-band.ts`.
+ * sets with its grouped action, and the controls of the page's order, layout
+ * and state lines. The counts, the sort and the run come from `todo-band.ts`.
+ *
+ * Colour stays scarce (the page read as a Christmas tree): a box is a neutral
+ * surface, its number and label neutral text; only its picto takes a tint,
+ * the one attention tint, or red for what is broken.
  */
 
-import type { ReactElement, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import Link from 'next/link';
-import { CircleAlert, LayoutGrid, List, Loader2, X } from 'lucide-react';
+import { Activity, CircleAlert, LayoutGrid, List, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import {
-  boxText, bulkActionOf, LAYOUTS, SORT_MODES,
-  type BandBox, type BulkProgress, type Layout, type SortMode,
+  bandColumns, boxText, bulkActionOf, LAYOUTS, SORT_MODES,
+  type BandBox, type BulkProgress, type Layout, type SignalsMode, type SortMode,
 } from './todo-band';
+
+/** The one attention tint: muted enough not to glare on a dark background. */
+const ATTENTION_TINT = 'text-amber-700/80 dark:text-amber-300/70';
+const BROKEN_TINT = 'text-red-600 dark:text-red-400/90';
 
 export function TodoBand({ boxes, active, onToggle }: {
   boxes: readonly BandBox[];
@@ -26,29 +35,32 @@ export function TodoBand({ boxes, active, onToggle }: {
   return (
     <section aria-labelledby="todo-band" className="flex flex-col gap-2" data-todo-band>
       <h2 id="todo-band" className="px-1 text-[12px] font-medium text-muted-foreground">{t('agentsGrid.band.title')}</h2>
-      {/* Tracks of one width whatever the count: the boxes line up, and two boxes do not stretch across the page. */}
-      <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr))]">
+      {/* The boxes share the whole width, one equal column each on a wide
+          screen; narrower, as many 9rem columns as fit, wrapping cleanly. */}
+      <div
+        style={{ '--band-cols': bandColumns(boxes.length) } as CSSProperties}
+        className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))] lg:[grid-template-columns:repeat(var(--band-cols),minmax(0,1fr))]"
+      >
         {boxes.map((box) => {
           const on = active === box.key;
           const broken = box.problem.tone === 'broken';
           const label = boxText(box);
           return (
+            <Tip key={box.key} label={on ? t('agentsGrid.band.showAll') : t('agentsGrid.band.filter', { label })}>
             <button
-              key={box.key}
               type="button"
               data-todo-box={box.key}
               aria-pressed={on}
-              title={on ? t('agentsGrid.band.showAll') : t('agentsGrid.band.filter', { label })}
               onClick={() => onToggle(box)}
               className={cn(
                 'flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-2 text-left outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring',
-                on ? 'bg-primary/10 ring-2 ring-primary/50' : 'bg-card hover:bg-foreground/[0.035]',
+                on ? 'bg-foreground/[0.07] ring-2 ring-ring/60' : 'bg-card hover:bg-foreground/[0.035]',
               )}
             >
               <span
                 className={cn(
-                  'grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-4',
-                  broken ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+                  'grid size-7 shrink-0 place-items-center rounded-lg bg-foreground/[0.05] [&_svg]:size-4',
+                  broken ? BROKEN_TINT : ATTENTION_TINT,
                 )}
               >
                 {box.problem.icon ?? <CircleAlert aria-hidden />}
@@ -58,6 +70,7 @@ export function TodoBand({ boxes, active, onToggle }: {
                 <span className="line-clamp-2 text-[12px] leading-tight text-muted-foreground">{label}</span>
               </span>
             </button>
+            </Tip>
           );
         })}
       </div>
@@ -147,13 +160,12 @@ function Segments<K extends string>({ label, options, value, onChange }: {
     <div role="group" aria-label={label} className="flex items-center gap-0.5 rounded-lg bg-card/70 p-0.5 backdrop-blur">
       {options.map((option) => {
         const on = option.key === value;
-        return (
+        const button = (
           <button
             key={option.key}
             type="button"
             aria-pressed={on}
             aria-label={option.icon ? option.label : undefined}
-            title={option.label}
             onClick={() => onChange(option.key)}
             // The picto has no colour of its own: it takes the button's, at rest, on hover and pressed.
             className={cn(
@@ -165,8 +177,22 @@ function Segments<K extends string>({ label, options, value, onChange }: {
             {option.icon ?? option.label}
           </button>
         );
+        // An icon alone says nothing to a pointer: its name comes up in a tooltip.
+        return option.icon ? <Tip key={option.key} label={option.label}>{button}</Tip> : button;
       })}
     </div>
+  );
+}
+
+/** A real tooltip over a button, below it. */
+function Tip({ label, children }: { label: string; children: ReactElement }) {
+  return (
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent side="bottom">{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -184,6 +210,35 @@ export function SortSegments({ value, onChange }: { value: SortMode; onChange: (
       value={value}
       onChange={onChange}
     />
+  );
+}
+
+/**
+ * Shows or hides every project's state lines at once (git, the containers, a
+ * plugin's CI…): pressed while they show. An icon with a real tooltip, beside
+ * the layout's buttons and drawn like them.
+ */
+export function SignalsToggle({ value, onChange }: { value: SignalsMode; onChange: (mode: SignalsMode) => void }) {
+  const shown = value === 'shown';
+  const label = shown ? t('agentsGrid.band.signals.hide') : t('agentsGrid.band.signals.show');
+  return (
+    <div className="flex items-center rounded-lg bg-card/70 p-0.5 backdrop-blur">
+      <Tip label={label}>
+        <button
+          type="button"
+          aria-pressed={shown}
+          aria-label={t('agentsGrid.band.signals.label')}
+          onClick={() => onChange(shown ? 'hidden' : 'shown')}
+          data-signals-toggle={value}
+          className={cn(
+            'inline-flex size-7 items-center justify-center rounded-md outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring',
+            shown ? 'bg-foreground/[0.08] text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground',
+          )}
+        >
+          <Activity aria-hidden className="size-3.5" />
+        </button>
+      </Tip>
+    </div>
   );
 }
 
