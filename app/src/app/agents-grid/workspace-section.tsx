@@ -9,6 +9,9 @@
  *
  * In the list layout a section shows every project as a row, the sleeping ones
  * included: a list is read top to bottom, there is nothing to fold.
+ *
+ * A section is a sunken surface, rounded, with no border: the workspaces read
+ * apart from each other, and the cards stand raised on it in both themes.
  */
 import { useState, type DragEvent, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -268,9 +271,11 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
         const slug = event.dataTransfer.getData(PROJECT_DRAG_TYPE);
         if (slug) onDropProject(slug, section);
       }}
+      // A sunken well, a step below the page in both themes, holding raised
+      // cards: each workspace reads as one block, with no border.
       className={cn(
-        'flex flex-col gap-3 rounded-2xl p-2 transition-colors motion-reduce:transition-none',
-        over && 'bg-primary/[0.06] ring-2 ring-primary/40',
+        'flex flex-col gap-3 rounded-2xl bg-[hsl(var(--surface-sunken))] p-3 transition-shadow motion-reduce:transition-none',
+        over && 'ring-2 ring-primary/50',
       )}
     >
       <SectionHeader

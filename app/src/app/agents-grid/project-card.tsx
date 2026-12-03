@@ -102,6 +102,13 @@ const ONE_MARK = cn(
   '[&>[data-tone=attention]~[data-tone=attention]_[data-line-picto]]:text-muted-foreground',
 );
 
+/**
+ * The card's hover: a veil laid over its own surface, never in place of it.
+ * Its section is a sunken well; a translucent background would let the well
+ * through and the hovered card would melt into it, in dark above all.
+ */
+const CARD_HOVER = 'hover:[background-image:linear-gradient(hsl(var(--foreground)/0.035),hsl(var(--foreground)/0.035))]';
+
 const ICON_BUTTON = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
 
 function ProjectAvatar({ project, small = false }: { project: Project; small?: boolean }) {
@@ -421,7 +428,7 @@ export function ProjectCard({
           data-project-signals-shown={signals}
           onClick={onCardClick}
           className={cn(
-            'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-card px-3 py-2 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
+            'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-card px-3 py-2 text-card-foreground transition-colors', CARD_HOVER,
             hidden && 'bg-card/60',
           )}
         >
@@ -446,7 +453,7 @@ export function ProjectCard({
         data-project-signals-shown={signals}
         onClick={onCardClick}
         className={cn(
-          'group relative flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl bg-card p-3.5 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
+          'group relative flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl bg-card p-3.5 text-card-foreground transition-colors', CARD_HOVER,
           shown && 'min-h-[9.5rem]',
           // A hidden project shown again reads as set aside, not as faded out.
           hidden && 'bg-card/60',
