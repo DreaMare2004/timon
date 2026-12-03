@@ -17,7 +17,9 @@ import { t } from '@/lib/i18n';
 import { humanAge } from '@/app/agents-grid/types';
 import type { ProblemKind, ProjectProblem } from '@/app/agents-grid/project-health';
 import { ActionError, ChatAction, IconAction, PanelRow, PanelSection, RowGlyph } from './panel-rows';
-import { dockerSignal, gitSignal, indexSignal } from './signals';
+import { dockerSignal } from '@/plugins-client/project-signals/docker-readings';
+import { gitSignal } from '@/plugins-client/project-signals/git-readings';
+import { indexSignal } from '@/plugins-client/project-signals/grepai-readings';
 import type { ProjectTabProps } from './project-tabs';
 
 const PROBLEM_GLYPH: Record<ProblemKind, ReactElement> = {

@@ -44,49 +44,6 @@ export type CwdReport = {
   cwd_code: string | null;
 };
 
-export type WatcherState = 'running' | 'stopped' | 'not-indexed' | 'no-cwd';
-
-export type Watcher = CwdReport & {
-  slug: string;
-  state: WatcherState;
-  cwd: string | null;
-  pid: number | null;
-  indexed_at: number | null;
-  index_age_ms: number | null;
-  index_bytes: number | null;
-};
-
-export type DockerState =
-  | 'no-cwd'
-  | 'no-docker'
-  | 'none'
-  | 'running'
-  | 'partial'
-  | 'stopped';
-
-export type DockerContainer = {
-  id: string;
-  name: string;
-  service: string | null;
-  state: string;
-  health: string | null;
-  started_at: number | null;
-  url: string | null;
-  ports: string[];
-};
-
-export type Docker = CwdReport & {
-  slug: string;
-  state: DockerState;
-  cwd: string | null;
-  project: string | null;
-  containers: DockerContainer[];
-  url: string | null;
-};
-
-/** Beyond this, the index is deemed doubtful even if a watcher runs. */
-export const GREPAI_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-
 /** Deliberately approximate compact duration: we want an order of magnitude. */
 export function humanAge(ms: number): string {
   const s = Math.round(ms / 1000);

@@ -67,8 +67,11 @@ import { setGitRemote, useGit, type GitRemote } from '@/lib/git-store';
 import { apiErrorMessage } from '@/lib/api-error';
 import { openTerminalWindow } from '@/lib/terminal-web';
 import { agentLabel } from '@/lib/agent-label';
-import { cwdValue } from './cwd-value';
-import { GREPAI_STALE_AFTER_MS, humanAge, type Agent, type Docker, type Project, type Watcher } from './types';
+import { humanAge, type Agent, type Project } from './types';
+import type { Docker } from '@/lib/docker-status';
+import { dockerDetail } from '@/plugins-client/project-signals/docker-readings';
+import { gitDetail, gitShort } from '@/plugins-client/project-signals/git-readings';
+import { indexDetail, type Watcher } from '@/plugins-client/project-signals/grepai-readings';
 import { readProject, type ProblemKind, type ProjectProblem, type SignalTone } from './project-health';
 
 export type ProjectCardProps = {
@@ -158,59 +161,6 @@ function Pastille({ tone, detail, children }: { tone: SignalTone; detail: string
       {children}
     </span>
   );
-}
-
-function indexDetail(watcher: Watcher | null): string {
-  if (!watcher || watcher.state === 'no-cwd') return cwdValue(watcher);
-  const age = watcher.index_age_ms !== null ? humanAge(watcher.index_age_ms) : null;
-  if (watcher.state === 'running') {
-    return watcher.index_age_ms !== null && watcher.index_age_ms > GREPAI_STALE_AFTER_MS
-      ? t('agentsGrid.staleSince', { age: age ?? '' })
-      : t('agentsGrid.upToDate', { age: age ? ` · ${age}` : '' });
-  }
-  if (watcher.state === 'not-indexed') return t('agentsGrid.neverIndexed');
-  return t('agentsGrid.watcherStopped', { age: age ? ` · ${age}` : '' });
-}
-
-function gitDetail(git: GitRemote | null): string {
-  if (!git) return '…';
-  if (git.state === 'no-cwd') return cwdValue(git);
-  if (git.state === 'not-a-repo') return t('agentsGrid.notGitRepository');
-  if (git.state === 'no-remote') {
-    return git.has_commits ? t('agentsGrid.unpublishedLocalOnly') : t('agentsGrid.unpublishedNoCommits');
-  }
-  const pending = git.ahead ?? 0;
-  // The remote is only named when there is room for confusion.
-  const namedRemote =
-    git.remote_name && (git.remote_count > 1 || git.remote_name !== 'origin') ? git.remote_name : null;
-  return [
-    git.branch ?? '—',
-    pending > 0 ? t('agentsGrid.pendingPush', { count: pending }) : t('agentsGrid.upToDate', { age: '' }),
-    namedRemote,
-    git.dirty ? t('agentsGrid.uncommitted', { count: git.dirty }) : null,
-  ].filter(Boolean).join(' · ');
-}
-
-/** The short text of the git pastille: the branch and what it has to push, or "unpublished". */
-function gitShort(git: GitRemote | null): string | null {
-  if (!git) return null;
-  if (git.state === 'no-remote' && git.has_commits) return t('agentsGrid.card.unpublished');
-  if (git.state !== 'ahead' && git.state !== 'synced' && git.state !== 'no-upstream') return null;
-  const ahead = git.ahead ?? 0;
-  return [git.branch, ahead > 0 ? `↑${ahead}` : null].filter(Boolean).join(' ') || null;
-}
-
-function dockerDetail(docker: Docker): string {
-  if (docker.state === 'no-docker') return t('agentsGrid.daemonUnreachable');
-  const total = docker.containers.length;
-  const up = docker.containers.filter((c) => c.state === 'running').length;
-  const host = docker.url?.replace(/^https?:\/\//, '') ?? null;
-  if (docker.state === 'running') {
-    return t('agentsGrid.dockerRunning', { host: host ?? t('agentsGrid.containerCount', { count: total }) });
-  }
-  return docker.state === 'partial'
-    ? t('agentsGrid.dockerPartial', { up, total })
-    : t('agentsGrid.dockerStopped', { count: total });
 }
 
 const PRIMARY_ICON: Record<ProblemKind, ReactElement> = {

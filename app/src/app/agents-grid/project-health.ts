@@ -9,7 +9,10 @@
  */
 
 import type { GitRemote } from '@/lib/git-store';
-import { GREPAI_STALE_AFTER_MS, type Docker, type Watcher } from './types';
+import type { Docker } from '@/lib/docker-status';
+import { dockerTone } from '@/plugins-client/project-signals/docker-readings';
+import { gitTone } from '@/plugins-client/project-signals/git-readings';
+import { indexTone, type Watcher } from '@/plugins-client/project-signals/grepai-readings';
 
 /** Beyond this without activity, a project is asleep. */
 export const SLEEP_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -120,29 +123,6 @@ export function signalTones(signals: ProjectSignals): SignalTones {
   const { watcher, git, docker } = signals;
   const asleep = isAsleep(signals.lastActivity, signals.now);
   return { index: indexTone(watcher, asleep), git: gitTone(git), docker: dockerTone(docker) };
-}
-
-function indexTone(watcher: Watcher | null, asleep: boolean): SignalTone {
-  if (!watcher || watcher.state === 'no-cwd') return watcher?.cwd_error ? 'warn' : 'neutral';
-  if (watcher.state === 'running') {
-    return watcher.index_age_ms !== null && watcher.index_age_ms > GREPAI_STALE_AFTER_MS ? 'warn' : 'ok';
-  }
-  // Asleep, an index left cold is the expected state: nothing to colour.
-  if (asleep) return 'neutral';
-  return watcher.state === 'stopped' ? 'alert' : 'warn';
-}
-
-function gitTone(git: GitRemote | null): SignalTone {
-  if (!git || git.state === 'not-a-repo') return 'neutral';
-  if (git.state === 'no-cwd') return git.cwd_error ? 'warn' : 'neutral';
-  if (git.state === 'no-remote') return git.has_commits ? 'alert' : 'neutral';
-  return (git.ahead ?? 0) > 0 ? 'warn' : 'ok';
-}
-
-function dockerTone(docker: Docker | null): SignalTone | null {
-  if (!docker || docker.state === 'none' || docker.state === 'no-cwd') return null;
-  if (docker.state === 'no-docker') return 'neutral';
-  return docker.state === 'running' ? 'ok' : 'warn';
 }
 
 /** Problems, main action, dot and pastilles in one reading: the card, the band and the panel agree. */

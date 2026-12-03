@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GitRemote } from '@/lib/git-store';
 import { isAsleep, projectHealth, projectProblems, readProject, signalTones, SLEEP_AFTER_MS, type ProjectSignals } from './project-health';
-import { GREPAI_STALE_AFTER_MS } from './types';
-import type { Docker, Watcher } from './types';
+import type { Docker } from '@/lib/docker-status';
+import { GREPAI_STALE_AFTER_MS, type Watcher } from '@/plugins-client/project-signals/grepai-readings';
 
 const NOW = Date.UTC(2026, 11, 2);
 const cwd = { cwd_path: null, cwd_error: null, cwd_code: null } as const;

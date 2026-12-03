@@ -20,7 +20,9 @@ import { setGitRemote, useGit, type GitRemote } from '@/lib/git-store';
 import { responseErrorText } from '@/lib/permission-refusal';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import { projectProblems, type ProjectProblem } from '@/app/agents-grid/project-health';
-import type { Agent, Docker, Project, Watcher } from '@/app/agents-grid/types';
+import type { Agent, Project } from '@/app/agents-grid/types';
+import type { Docker } from '@/lib/docker-status';
+import type { Watcher } from '@/plugins-client/project-signals/grepai-readings';
 
 /** The panel is open on one project: a slow read is enough, a gesture answers at once. */
 const POLL_MS = 15_000;

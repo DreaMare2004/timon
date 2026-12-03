@@ -19,7 +19,9 @@ import { MENU_FOLLOWS } from '@/lib/menu-colours';
 import { resolveRole } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 import { ActionError, ChatAction, IconAction, LinkAction, PanelRow, PanelSection, RowGlyph } from './panel-rows';
-import { dockerSignal, gitSignal, indexSignal } from './signals';
+import { dockerSignal } from '@/plugins-client/project-signals/docker-readings';
+import { gitSignal } from '@/plugins-client/project-signals/git-readings';
+import { indexSignal } from '@/plugins-client/project-signals/grepai-readings';
 import type { ProjectTabProps } from './project-tabs';
 
 export function AgentsTab({ project, data, onClose }: ProjectTabProps): ReactElement {

@@ -51,7 +51,9 @@ import {
 import { FilterBar, LayoutToggle, SortSegments, TodoBand } from './todo-band-view';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
-import type { Agent, Docker, Project, Watcher } from './types';
+import type { Agent, Project } from './types';
+import type { Docker } from '@/lib/docker-status';
+import type { Watcher } from '@/plugins-client/project-signals/grepai-readings';
 import { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { useCan } from '@/hooks/use-me';
