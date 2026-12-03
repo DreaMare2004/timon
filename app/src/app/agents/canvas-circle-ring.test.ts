@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  BANDS, backingRatio, circleRingLayer, coreRadius, glowPulse, puffEnvelope, rgbOf, ringOnScreen, ringWaves,
+  BANDS, backingRatio, circleRingLayer, coreRadius, glowPulse, haloLayers, puffEnvelope, rgbOf, ringOnScreen, ringWaves,
 } from './canvas-circle-ring';
 
 /** A seeded draw, so the waves are the same at every run. */
@@ -13,20 +13,19 @@ function seeded(seed: number) {
   };
 }
 
-test('the core swells by about 1.8 % of the radius and closes on itself', () => {
+test('the core swells by the prototype\'s waves and closes on itself', () => {
   const waves = ringWaves(seeded(7));
   assert.deepEqual(waves.map((w) => w.harmonic), [2, 3, 5, 7]);
+  assert.deepEqual(waves.map((w) => w.speed), [0.22, -0.31, 0.45, -0.7]);
+  assert.deepEqual(waves.map((w) => Number((w.amplitude / 0.018).toFixed(6))), [0.34, 0.26, 0.16, 0.08]);
   const total = waves.reduce((sum, w) => sum + w.amplitude, 0);
-  assert.ok(Math.abs(total - 0.018) < 1e-9);
   for (const t of [0, 3.2, 41]) {
     assert.ok(Math.abs(coreRadius(300, waves, 0, t) - coreRadius(300, waves, 2 * Math.PI, t)) < 1e-9);
     for (let a = 0; a < 2 * Math.PI; a += 0.1) {
       const r = coreRadius(300, waves, a, t);
-      assert.ok(r >= 300 * (1 - 0.018) - 1e-9 && r <= 300 * (1 + 0.018) + 1e-9);
+      assert.ok(r >= 300 * (1 - total) - 1e-9 && r <= 300 * (1 + total) + 1e-9);
     }
   }
-  // Slow: no wave goes round faster than half a radian a second.
-  assert.ok(waves.every((w) => Math.abs(w.speed) <= 0.5));
 });
 
 test('the light along the ring has three bright zones that slide with time', () => {
@@ -43,6 +42,14 @@ test('the bands go from a wide faint glow to a thin bright core', () => {
     assert.ok(BANDS[i]!.width < BANDS[i - 1]!.width);
     assert.ok(BANDS[i]!.alpha > BANDS[i - 1]!.alpha);
   }
+});
+
+test('a light page keeps the thin bands only, and no smoke', () => {
+  assert.deepEqual(haloLayers(true), { bands: BANDS, smoke: true });
+  const light = haloLayers(false);
+  assert.equal(light.smoke, false);
+  assert.deepEqual(light.bands, BANDS.slice(1));
+  assert.ok(light.bands.every((b) => b.width < 0.11));
 });
 
 test('a puff fades in and out over its life and is gone outside it', () => {
@@ -116,4 +123,104 @@ test('the layer reports the ring asked for, stops at once without a context and 
     }
     dom.window.close();
   }
+});
+
+/** A 2D context that keeps what was asked of it: the strokes, the stamped images, every filter set. */
+class RecordingContext {
+  strokes: Array<{ width: number; shadowBlur: number; shadowColor: string; composite: string }> = [];
+  images = 0;
+  filters: string[] = [];
+  lineWidth = 1;
+  shadowBlur = 0;
+  shadowColor = 'rgba(0,0,0,0)';
+  globalAlpha = 1;
+  globalCompositeOperation = 'source-over';
+  strokeStyle: unknown = '';
+  fillStyle: unknown = '';
+  get filter() { return 'none'; }
+  set filter(value: string) { this.filters.push(value); }
+  save() {}
+  restore() {}
+  clearRect() {}
+  fillRect() {}
+  setTransform() {}
+  beginPath() {}
+  moveTo() {}
+  lineTo() {}
+  closePath() {}
+  stroke() {
+    this.strokes.push({
+      width: this.lineWidth, shadowBlur: this.shadowBlur, shadowColor: this.shadowColor, composite: this.globalCompositeOperation,
+    });
+  }
+  drawImage() { this.images++; }
+  createConicGradient() { return { addColorStop() {} }; }
+  createRadialGradient() { return { addColorStop() {} }; }
+}
+
+/** Paints one still frame of a ring of radius 200 in an 800 × 600 canvas, on a dark or a light page. */
+async function paintOnce(dark: boolean): Promise<RecordingContext> {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<canvas></canvas>', { url: 'http://localhost/agents', pretendToBeVisual: true });
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const install = (key: string, value: unknown) => {
+    if (!saved.has(key)) saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  };
+  // Less motion asked: the halo is painted at once at full strength, without frames.
+  dom.window.matchMedia = ((query: string) => ({
+    matches: true, media: query, addEventListener() {}, removeEventListener() {},
+  })) as unknown as typeof dom.window.matchMedia;
+  install('window', dom.window);
+  install('document', dom.window.document);
+  install('getComputedStyle', dom.window.getComputedStyle.bind(dom.window));
+  install('requestAnimationFrame', () => 1);
+  install('cancelAnimationFrame', () => {});
+  try {
+    const doc = dom.window.document;
+    doc.documentElement.classList.toggle('dark', dark);
+    const contexts = new Map<unknown, RecordingContext>();
+    dom.window.HTMLCanvasElement.prototype.getContext = function getContext(this: unknown) {
+      let c = contexts.get(this);
+      if (!c) contexts.set(this, (c = new RecordingContext()));
+      return c;
+    } as unknown as typeof dom.window.HTMLCanvasElement.prototype.getContext;
+    const canvas = doc.querySelector('canvas')!;
+    Object.defineProperty(canvas, 'clientWidth', { value: 800 });
+    Object.defineProperty(canvas, 'clientHeight', { value: 600 });
+    const layer = circleRingLayer(canvas, { view: () => ({ x: 0, y: 0, k: 1 }) });
+    layer.draw({ x: 400, y: 300, r: 200 });
+    layer.dispose();
+    return contexts.get(canvas)!;
+  } finally {
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete (globalThis as Record<string, unknown>)[key];
+    }
+    dom.window.close();
+  }
+}
+
+test('the bands are sharp strokes: no filter is ever set, the only glow is a faint white shadow on a dark page', async () => {
+  const ctx = await paintOnce(true);
+  assert.deepEqual(ctx.filters, [], 'a blur filter turns the wide band into a smear');
+  assert.deepEqual(ctx.strokes.map((s) => Number(s.width.toFixed(3))), BANDS.map((b) => Number((b.width * 200).toFixed(3))));
+  for (const s of ctx.strokes) {
+    assert.equal(s.composite, 'lighter');
+    assert.equal(s.shadowColor, 'rgba(255,255,255,0.08)');
+    assert.ok(Math.abs(s.shadowBlur - Math.min(64, s.width * 1.4)) < 1e-9);
+  }
+  assert.ok(ctx.images > 70, 'grains of light and smoke are stamped');
+});
+
+test('a light page paints three thin bands without shadow, the grains, and neither smoke nor wide band', async () => {
+  const ctx = await paintOnce(false);
+  assert.deepEqual(ctx.filters, []);
+  assert.equal(ctx.strokes.length, 3);
+  for (const s of ctx.strokes) {
+    assert.ok(s.width < 0.11 * 200, 'no wide band on a light page');
+    assert.equal(s.composite, 'source-over');
+    assert.equal(s.shadowBlur, 0);
+  }
+  assert.ok(ctx.images > 0 && ctx.images <= 70, 'the grains only: no puff of smoke');
 });
