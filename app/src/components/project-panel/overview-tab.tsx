@@ -5,6 +5,9 @@
  * per problem its state lines report, its gesture as an icon), the lines
  * themselves (`project.signal`: git, the containers, a plugin's CI…, each
  * with its gestures), then the missions its agents run.
+ *
+ * A problem's glyph carries its colour (attention or broken); its gesture
+ * stays neutral, so a row is never painted twice.
  */
 
 import type { ReactElement } from 'react';
@@ -16,7 +19,7 @@ import { chatHref } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import { humanAge } from '@/app/agents-grid/types';
 import { isAsleep, type ProjectProblem } from '@/app/agents-grid/project-health';
-import { ActionError, ChatAction, IconAction, LinkAction, PanelRow, PanelSection, RowGlyph } from './panel-rows';
+import { ChatAction, IconAction, LinkAction, PanelRow, PanelSection, RowGlyph } from './panel-rows';
 import type { ProjectTabProps } from './project-tabs';
 
 /** The commands waiting are decided in the conversation of the mission that asked: the project's lead holds it. */
@@ -30,18 +33,16 @@ function commandsAction(lead: string | null, onClose: () => void): ReactElement 
 
 export function OverviewTab({ slug, project, data, lead, onClose }: ProjectTabProps): ReactElement {
   const speech = project?.speech.trim() ?? '';
-  const idle = data.busy !== null;
   const asleep = isAsleep(data.lastActivity || null, Date.now());
 
   function action(problem: ProjectProblem): ReactElement | null {
     if (problem.key === 'timon:commands') return commandsAction(lead, onClose);
     const gesture = problem.action;
     if (!gesture) return null;
-    const tone = problem.tone === 'broken' ? 'alert' : 'warn';
     if (gesture.run) {
       const run = gesture.run;
       return (
-        <IconAction label={gesture.refusal ?? gesture.label} tone={tone} disabled={idle || !!gesture.refusal} onClick={() => { void Promise.resolve(run()).catch(() => undefined); }}>
+        <IconAction label={gesture.refusal ?? gesture.label} disabled={!!gesture.refusal} onClick={() => { void Promise.resolve(run()).catch(() => undefined); }}>
           {problem.icon ?? <CircleAlert aria-hidden />}
         </IconAction>
       );
@@ -77,7 +78,6 @@ export function OverviewTab({ slug, project, data, lead, onClose }: ProjectTabPr
           />
         )}
       </PanelSection>
-      <ActionError error={data.error} />
 
       <PanelSection title={t('projectPanel.status')}>
         <ProjectSignalSlot project={slug} mode="panel" asleep={asleep} />

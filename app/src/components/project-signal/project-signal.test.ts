@@ -47,6 +47,22 @@ test('a plugin naming the slot paints its line for the project, in the mode of t
   assert.equal(paint('acme', 'card'), '');
 });
 
+test('`only` keeps some of the lines: the panel spreads them over its tabs', () => {
+  resetSlotsForTests();
+  const git = clientContext('acme-git', ['project.signal']).slots.register({ slot: 'project.signal' }, Line);
+  const Other = () => React.createElement('span', { 'data-other': '' });
+  const ci = clientContext('acme-ci', ['project.signal']).slots.register({ slot: 'project.signal' }, Other);
+  const only = (pluginId: string) => renderToStaticMarkup(React.createElement(ProjectSignalSlot, {
+    project: 'acme', mode: 'panel', only: (entry) => entry.pluginId === pluginId,
+  }));
+  assert.match(only('acme-git'), /data-line=/);
+  assert.doesNotMatch(only('acme-git'), /data-other/);
+  assert.match(only('acme-ci'), /data-other/);
+  assert.equal(only('nobody'), '', 'nothing kept: no frame either');
+  git();
+  ci();
+});
+
 test('a plugin that does not name the slot is refused, a widget included', () => {
   resetSlotsForTests();
   for (const declared of [[], ['cockpit.widget'], ['project.settings']]) {
