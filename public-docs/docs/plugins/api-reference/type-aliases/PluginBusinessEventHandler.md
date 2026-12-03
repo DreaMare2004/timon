@@ -5,6 +5,8 @@
 
 > **PluginBusinessEventHandler** = (`event`) => `void` \| `Promise`\<`void`\>
 
+Runs inside the event's account, one event at a time per listening plugin.
+
 ## Parameters
 
 ### event
