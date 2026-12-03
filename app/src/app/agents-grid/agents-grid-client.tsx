@@ -31,7 +31,9 @@
  * search, then the sort's funnel (activity, urgency, name), which orders the
  * projects inside each section; cards or list is the layout; the
  * Indications button shows or hides every project's state lines. All of them
- * are remembered in the browser, like the page's other view choices.
+ * are remembered in the browser, like the page's other view choices. F3,
+ * Ctrl/Cmd+F, Ctrl/Cmd+K and `/` put the cursor in the search while this view
+ * is on screen (`view-search-shortcut.ts`).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -66,6 +68,7 @@ import type { PoleRecord } from '@/app/agents/agents-client';
 import { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
 import { setProjectPole } from '@/app/agents/hierarchy-actions';
 import { PoleDialog } from '@/app/agents/pole-dialog';
+import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/app/agents/view-search-shortcut';
 import { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
 import { buildProjectSections, type ProjectSection } from './project-sections';
 import { WorkspaceBar } from './workspace-bar';
@@ -182,6 +185,17 @@ export function AgentsGridClient() {
   const [bulk, setBulk] = useState<{ key: string; progress: BulkProgress } | null>(null);
   const focusRef = useRef<Focus | null>(null);
   focusRef.current = focus;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // F3, Ctrl/Cmd+F, Ctrl/Cmd+K and `/`: this view's search, while it is the one on screen.
+  useViewSearchShortcut({
+    anchor: rootRef,
+    field: searchRef,
+    onSearch: () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+  });
 
   useEffect(() => setHidden(loadHidden()), []);
   // After mount, for the same reason as `hidden`.
@@ -570,7 +584,7 @@ export function AgentsGridClient() {
 
   return (
     // `h-full`: the route's height, the viewport's alone, an island's in the workspace (§1).
-    <div className="relative z-[1] h-full overflow-hidden">
+    <div ref={rootRef} className="relative z-[1] h-full overflow-hidden">
       {/* Central column: the only scrollable area. The side margins
           keep room for the fixed rails (Notifications on the left from md,
           Tasks on the right from lg) and the bottom for the action bar.
@@ -584,6 +598,8 @@ export function AgentsGridClient() {
             <div className="relative w-full sm:w-[240px]">
               <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
               <Input
+                ref={searchRef}
+                aria-keyshortcuts={VIEW_SEARCH_KEYSHORTCUTS}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('agentsGrid.filterProject')}

@@ -29,7 +29,11 @@ test('the help card opens from its button, takes plugin lines and gives the focu
 
   // Only the canvas drags nodes and has workspace nodes: the other views keep the menu line.
   assert.ok(agentsHelpLines('canvas').length > agentsHelpLines('projects').length);
-  assert.deepEqual(agentsHelpLines('projects'), agentsHelpLines('company'));
+  // The search keys reach the search of the view on screen: each view that has one says so.
+  const { t: say } = await import('@/lib/i18n');
+  assert.deepEqual(agentsHelpLines('projects'), [...agentsHelpLines('company'), say('agentsHelp.searchProjects')]);
+  assert.ok(agentsHelpLines('canvas').includes(say('agentsHelp.searchCanvas')));
+  assert.match(say('agentsHelp.searchProjects'), /F3, Ctrl\+F, Ctrl\+K/);
   // The canvas's workspace wheel is explained there, and only there.
   const { t: tr } = await import('@/lib/i18n');
   assert.match(tr('agentsHelp.workspaceWheel'), /workspace/i);

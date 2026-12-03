@@ -5,7 +5,8 @@
  * "+" one, above the search's magnifier (`agents-search.tsx`), which opens a
  * card of short sentences and a sketch of how workspaces, projects and agents
  * fit together. Every view of the page shows it; the gesture lines follow the
- * active view, since only the canvas drags nodes around.
+ * active view, since only the canvas drags nodes around, and so does the line
+ * of the search keys, which reach the search of the view on screen.
  *
  * A plugin adds its own line through the `agents.help.item` list slot, painted
  * under the product's lines.
@@ -38,6 +39,8 @@ export function agentsHelpLines(view: string): string[] {
     ...(view === 'canvas'
       ? [t('agentsHelp.drag'), t('agentsHelp.menuCanvas'), t('agentsHelp.workspaceWheel'), t('agentsHelp.workspaceMenu'), t('agentsHelp.emptyWorkspace')]
       : [t('agentsHelp.menu')]),
+    // The search keys, on the views that take them (`view-search-shortcut.ts`).
+    ...(view === 'canvas' ? [t('agentsHelp.searchCanvas')] : view === 'projects' ? [t('agentsHelp.searchProjects')] : []),
   ];
 }
 

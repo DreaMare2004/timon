@@ -14,8 +14,9 @@
  * The field stands at the foot of the panel, near the thumb and the button;
  * the list rises above it, the best match closest to the field. It follows
  * every key: the arrows move as the list reads (up runs to the next match),
- * Enter chooses, Escape closes and hands the focus back to the button. `/`
- * (on the page) or Ctrl/Cmd+K opens it.
+ * Enter chooses, Escape closes and hands the focus back to the button. On the
+ * canvas, `/`, F3, Ctrl/Cmd+F or Ctrl/Cmd+K opens it (`view-search-shortcut.ts`);
+ * another view with a search of its own (Projects) takes those keys instead.
  *
  * It is the page's own control, not a slot: what it finds is shown by the
  * canvas, whose node card (`agents.node.card`) is the replaceable surface.
@@ -25,6 +26,7 @@ import { createPortal } from 'react-dom';
 import { Search } from 'lucide-react';
 import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
 import type { ActiveAgent } from '@/lib/agent-state';
+import { useAgentsView } from '@/lib/agents-views';
 import { MENU_DIMMED } from '@/lib/menu-colours';
 import { NativeViewCover } from '@/lib/native-view-cover';
 import { placePopover } from '@/lib/popover-placement';
@@ -33,6 +35,7 @@ import { cn } from '@/lib/utils';
 import { agentSearchEntries, searchAgents, type AgentSearchChip, type AgentSearchEntry, type AgentSearchProject, type AgentSearchSource, type AgentSearchWorkspace } from './agents-search-match';
 import { BottomSheet } from './bottom-sheet';
 import { PageFrameProbe, usePageFrame } from './page-frame';
+import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from './view-search-shortcut';
 
 /** Reads the lists the search looks through, as the canvas reads them. */
 async function loadEntries(): Promise<AgentSearchEntry[]> {
@@ -56,11 +59,6 @@ async function loadEntries(): Promise<AgentSearchEntry[]> {
     workspaces: workspaces.workspaces ?? [],
     states: new Map((active.agents ?? []).map((agent) => [agent.name, agent.state])),
   });
-}
-
-function isEditable(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
 export function AgentsSearch({ host, onChoose }: {
@@ -87,26 +85,10 @@ export function AgentsSearch({ host, onChoose }: {
     onChoose(name);
   };
 
-  // `/` on the page, Ctrl/Cmd+K on the page or with nothing focused: not from a field, nor under a dialog.
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.shiftKey) return;
-      const mod = event.ctrlKey || event.metaKey;
-      const slash = event.key === '/' && !mod;
-      const k = mod && event.key.toLowerCase() === 'k';
-      if (!slash && !k) return;
-      const target = event.target;
-      if (isEditable(target)) return;
-      const page = frame.current?.closest('[data-agents-page]');
-      const onPage = target instanceof Node && !!page?.contains(target);
-      if (!onPage && !(k && target === document.body)) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
-      event.preventDefault();
-      setOpen(true);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  // The keys open it on the canvas only (or outside the views' page): the
+  // Projects view's own handler takes them there, and only one may answer.
+  const view = useAgentsView();
+  useViewSearchShortcut({ anchor: frame, enabled: !view || view.active === 'canvas', onSearch: () => setOpen(true) });
 
   const label = t('agentsSearch.label');
   const trigger = <button
@@ -118,7 +100,7 @@ export function AgentsSearch({ host, onChoose }: {
     aria-haspopup="dialog"
     aria-expanded={open}
     aria-controls={open ? id : undefined}
-    aria-keyshortcuts="/ Control+K Meta+K"
+    aria-keyshortcuts={VIEW_SEARCH_KEYSHORTCUTS}
     onClick={() => (open ? close() : setOpen(true))}
     className={sheet
       ? 'grid size-11 shrink-0 place-items-center rounded-full bg-card text-muted-foreground shadow-elev-2 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-expanded:bg-accent aria-expanded:text-accent-foreground'
