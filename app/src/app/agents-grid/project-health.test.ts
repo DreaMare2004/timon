@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { toProjectProblem, type ProjectProblem, type ProjectSignalProblem } from '@/components/project-signal/problems';
 import { setLocale } from '@/lib/i18n';
-import { commandsProblem, isAsleep, projectHealth, projectProblems, readProject, SLEEP_AFTER_MS } from './project-health';
+import { cardPrimary, commandsProblem, isAsleep, projectHealth, projectProblems, readProject, SLEEP_AFTER_MS } from './project-health';
 
 setLocale('en');
 
@@ -49,6 +49,14 @@ test('the main action is the first problem that offers a gesture', () => {
   assert.equal(reading.health, 'alert');
   assert.equal(readProject({ reported: [ci], lastActivity: null, now: NOW }).primary, null, 'a problem with no gesture is not an action');
   assert.equal(readProject({ reported: [], lastActivity: NOW, now: NOW }).health, 'ok');
+});
+
+test("the card's main action is a problem no line shows: a line's gesture is never repeated at the top", () => {
+  const withCommands = readProject({ reported: [stack, push], own: [commandsProblem(2, { action: { label: 'Decide', href: '/chat?agent=acme.main' } })], lastActivity: NOW, now: NOW });
+  assert.equal(withCommands.primary?.key, '@timon/docker-supervision:stopped', 'the band and the panel still read the first gesture');
+  assert.equal(cardPrimary(withCommands)?.key, 'timon:commands');
+  assert.equal(cardPrimary(readProject({ reported: [stack, push], lastActivity: NOW, now: NOW })), null, 'every problem sits on its line');
+  assert.equal(cardPrimary(readProject({ reported: [], own: [commandsProblem(1)], lastActivity: NOW, now: NOW })), null, 'no gesture, no action');
 });
 
 test('a project asleep for more than 30 days with nothing to do has a neutral dot', () => {

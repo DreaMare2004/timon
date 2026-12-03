@@ -59,11 +59,11 @@
       "hidden": "Hidden from the grid",
       "activeAgo": "active {age} ago",
       "noActivity": "no activity yet",
+      "agentTip": "{name} · {role}",
+      "moreAgents": "{count, plural, one {# more agent} other {# more agents}}",
       "health": {
-        "ok": "Healthy",
         "warn": "Needs attention",
-        "alert": "Needs action now",
-        "idle": "Asleep"
+        "alert": "Needs action now"
       },
       "unpublished": "unpublished",
       "atWork": "{count, plural, one {# agent at work} other {# agents at work}}",

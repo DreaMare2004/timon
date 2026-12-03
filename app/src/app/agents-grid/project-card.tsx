@@ -1,28 +1,32 @@
 'use client';
 
 /**
- * Project card of the Projects view of `/agents`: a project's health at a
- * glance, in the language of the redesigned Agents page (a `bg-card` surface,
- * rounded, no border, no shadow, a steady height).
+ * Project card of the Projects view of `/agents`: a project at a glance, in
+ * the language of the redesigned Agents page (a `bg-card` surface, rounded,
+ * no border, no shadow, a steady height).
  *
  * Top to bottom: the avatar (a ring moves while an agent of the project is in
- * a mission), the name and a status line (health dot, last activity), the
- * project's state lines (`project.signal`: git, the containers, a plugin's
- * CI…, each with its own gestures), the agents at work, and ONE amber line
- * naming what waits for a person. On the right of the header, one main
- * action, the most urgent one (`readProject`), then the "…" menu holding the
- * project's own gestures. The card carries no labelled button: a narrow
- * column would truncate the project's name for it.
+ * a mission), the name and the last activity, the agents of the project (a
+ * click opens one's conversation), then the project's state lines
+ * (`project.signal`: git, the containers, a plugin's CI…), each with its own
+ * gestures at the end of its row. On the right of the header, the "…" menu,
+ * always there, and before it the one problem no line shows (the commands
+ * the agents wait on), when there is one.
+ *
+ * Sober on purpose (Rom, 03/12/2026: "a Christmas tree"): text and pictos are
+ * neutral, a problem colours its own picto only, one tint for what waits
+ * (`--warning`) and red for what is broken, no coloured chip, no summary line.
+ * The health dot shows only when no other mark on the card says the problem:
+ * lines hidden (`signals: 'hidden'`), or folded away on a narrow list row.
  *
  * A click on the card opens the project's window, through the same component
  * every other surface opens it with.
  *
- * The list layout (`layout="row"`) shows the same reading on one compact line:
- * avatar, name and activity, the state lines, the problems, the main action
- * and the "…" menu. Same state, same gestures: only the arrangement changes.
+ * The list layout (`layout="row"`) shows the same reading on one compact line.
+ * Same state, same gestures: only the arrangement changes.
  */
 
-import { useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent, type ReactElement } from 'react';
 import { toast } from 'sonner';
 import {
   CircleAlert,
@@ -41,9 +45,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { AgentAvatar, agentIdentity, isHttpUrl, showsMascot } from '@/components/agent-avatar';
 import { ProjectEditDialog } from '@/components/project-edit-dialog';
 import { ProjectSignalSlot } from '@/components/project-signal/project-signal';
-import { useReportedProblems } from '@/components/project-signal/problems';
+import { useReportedProblems, type ProjectProblem } from '@/components/project-signal/problems';
+import { ATTENTION_TEXT, BROKEN_TEXT, GestureLink, Tip } from '@/components/project-signal/signal-line';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { chatHref } from '@/lib/chat-island-params';
@@ -52,8 +59,12 @@ import { accentVars } from '@/lib/accent-color';
 import { STATE_VISUALS, type ActiveState } from '@/lib/agent-state';
 import { openTerminalWindow } from '@/lib/terminal-web';
 import { agentLabel } from '@/lib/agent-label';
+import { resolveRole } from '@/lib/roles';
 import { humanAge, type Agent, type Project } from './types';
-import { commandsProblem, readProject } from './project-health';
+import { cardPrimary, commandsProblem, HOST_SOURCE, readProject } from './project-health';
+
+/** Whether the card shows the project's state lines; the view's switch flips it for every card. */
+export type ProjectCardSignals = 'shown' | 'hidden';
 
 export type ProjectCardProps = {
   project: Project;
@@ -74,25 +85,35 @@ export type ProjectCardProps = {
   lastActivity?: number | null;
   /** `row`: one compact line of the list layout. */
   layout?: 'card' | 'row';
+  /** `hidden`: logo, name, activity, agents and the "…" menu only. */
+  signals?: ProjectCardSignals;
 };
 
-const DOT: Record<'ok' | 'warn' | 'alert' | 'idle', string> = {
-  ok: 'bg-emerald-500',
-  warn: 'bg-amber-500',
-  alert: 'bg-red-500',
-  idle: 'bg-muted-foreground/40',
+/** Beyond this many faces, the rest is a "+N". */
+export const AGENT_STRIP_MAX = 6;
+
+const DOT: Record<'warn' | 'alert', string> = {
+  warn: 'bg-warning',
+  alert: 'bg-red-600 dark:bg-red-400/90',
 };
 
-const HEALTH_LABEL: Record<'ok' | 'warn' | 'alert' | 'idle', () => string> = {
-  ok: () => t('agentsGrid.card.health.ok'),
+const HEALTH_LABEL: Record<'warn' | 'alert', () => string> = {
   warn: () => t('agentsGrid.card.health.warn'),
   alert: () => t('agentsGrid.card.health.alert'),
-  idle: () => t('agentsGrid.card.health.idle'),
 };
 
+/**
+ * One coloured mark per card: the lines' pictos keep their tint only for the
+ * worst of them, the first broken line, else the first waiting one. Every
+ * line still says its problem in words.
+ */
+const ONE_MARK = cn(
+  '[&:has(>[data-tone=broken])>[data-tone=attention]_[data-line-picto]]:text-muted-foreground',
+  '[&>[data-tone=broken]~[data-tone=broken]_[data-line-picto]]:text-muted-foreground',
+  '[&>[data-tone=attention]~[data-tone=attention]_[data-line-picto]]:text-muted-foreground',
+);
 
-/** Hidden on a pointer that hovers until the card is hovered or focused; always there on touch. */
-const ON_HOVER = '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:data-[state=open]:opacity-100';
+const ICON_BUTTON = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
 
 function ProjectAvatar({ project, small = false }: { project: Project; small?: boolean }) {
   if (isIconUrl(project.icon)) {
@@ -109,6 +130,122 @@ function ProjectAvatar({ project, small = false }: { project: Project; small?: b
   );
 }
 
+/**
+ * An agent's face in the strip: its own picture, mascot or emoji when it has
+ * one; otherwise its role's picto on a neutral disc. Six discs of the
+ * project's colour, each with the same letter, said nothing and lit the card.
+ */
+function AgentFace({ agent, color }: { agent: Agent; color: string }): ReactElement {
+  const identity = agentIdentity(agent, { color });
+  if (isHttpUrl(identity.iconUrl) || showsMascot(identity) || agent.emoji?.trim()) {
+    return <AgentAvatar identity={identity} size="sm" roleBadge={false} live={false} />;
+  }
+  const Icon = resolveRole(agent.role)?.icon ?? null;
+  return (
+    <span className="grid size-6 place-items-center rounded-[var(--avatar-radius)] bg-foreground/[0.07] text-[10px] font-semibold text-muted-foreground">
+      {Icon ? <Icon aria-hidden className="size-3.5" /> : identity.fallback}
+    </span>
+  );
+}
+
+/**
+ * The agents of the project, in the order of their role, the orchestrator
+ * first. A face opens the agent's conversation, the same link as every other
+ * "open the chat" of the app, and never the project's window.
+ */
+export function AgentStrip({ agents, color }: { agents: readonly Agent[]; color: string }): ReactElement | null {
+  if (agents.length === 0) return null;
+  const shown = agents.slice(0, AGENT_STRIP_MAX);
+  const rest = agents.slice(AGENT_STRIP_MAX);
+  return (
+    <ul data-project-agents="" className="flex min-w-0 items-center gap-1">
+      {shown.map((agent) => {
+        const label = agentLabel(agent);
+        const role = agent.role?.trim() || null;
+        const tip = role ? t('agentsGrid.card.agentTip', { name: label, role }) : label;
+        return (
+          <li key={agent.name} className="shrink-0">
+            <Tip text={tip}>
+              <ChatLink
+                href={chatHref(agent.name)}
+                aria-label={t('agentsGrid.openAgent', { name: label })}
+                data-project-agent={agent.name}
+                draggable={false}
+                className="block rounded-[var(--avatar-radius)] outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <AgentFace agent={agent} color={color} />
+              </ChatLink>
+            </Tip>
+          </li>
+        );
+      })}
+      {rest.length > 0 && (
+        <li className="shrink-0">
+          <Tip text={rest.map(agentLabel).join(', ')}>
+            <span
+              tabIndex={0}
+              aria-label={t('agentsGrid.card.moreAgents', { count: rest.length })}
+              className="grid h-6 min-w-6 place-items-center rounded-[var(--avatar-radius)] bg-foreground/[0.06] px-1 text-[10.5px] font-medium tabular-nums text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              +{rest.length}
+            </span>
+          </Tip>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/**
+ * The card's one main action, a problem no line shows. Its picto takes the
+ * problem's tint unless `quiet` (a line already holds the card's coloured
+ * mark); its button stays neutral. A page outside the app opens in a new tab
+ * (`GestureLink`); a refused gesture keeps its tooltip, which says why.
+ */
+export function CardPrimaryAction({ problem, busy, onRun, quiet = false }: {
+  problem: ProjectProblem;
+  busy: boolean;
+  onRun: (run: () => unknown) => void;
+  quiet?: boolean;
+}): ReactElement | null {
+  const action = problem.action;
+  if (!action) return null;
+  const refusal = action.refusal ?? null;
+  const className = cn(
+    ICON_BUTTON,
+    '[&_svg]:size-4 hover:bg-foreground/[0.06]',
+    quiet ? 'text-foreground/80' : problem.tone === 'broken' ? BROKEN_TEXT : ATTENTION_TEXT,
+    (busy || refusal !== null) && 'cursor-not-allowed opacity-40 hover:bg-transparent',
+  );
+  const picto = busy ? <Loader2 aria-hidden className="animate-spin" /> : problem.icon ?? <CircleAlert aria-hidden />;
+  if (action.href && !action.run) {
+    return (
+      <Tip text={action.label}>
+        <GestureLink href={action.href} aria-label={action.label} data-project-primary={problem.key} className={className}>
+          {picto}
+        </GestureLink>
+      </Tip>
+    );
+  }
+  if (!action.run) return null;
+  const run = action.run;
+  return (
+    <Tip text={refusal ?? action.label}>
+      <button
+        type="button"
+        // `aria-disabled` rather than `disabled`: a disabled button gets no pointer events, so its tooltip would never show.
+        aria-disabled={busy || refusal !== null || undefined}
+        onClick={() => { if (!busy && refusal === null) onRun(run); }}
+        aria-label={refusal ? `${action.label} — ${refusal}` : action.label}
+        data-project-primary={problem.key}
+        className={className}
+      >
+        {picto}
+      </button>
+    </Tip>
+  );
+}
+
 export function ProjectCard({
   project,
   main,
@@ -121,6 +258,7 @@ export function ProjectCard({
   inMission = [],
   lastActivity = null,
   layout = 'card',
+  signals = 'shown',
 }: ProjectCardProps) {
   const [busy, setBusy] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -138,11 +276,15 @@ export function ProjectCard({
       : { label: t('agentsGrid.card.decideCommandsHere'), run: () => setEditOpen(true) },
   });
   const reading = readProject({ reported, own: [commands], lastActivity, now });
-  const primary = reading.primary;
+  const shown = signals === 'shown';
+  const primary = shown ? cardPrimary(reading) : null;
+  const agents = main ? [main, ...secondaries] : secondaries;
+  // A line in trouble holds the card's one coloured mark; the main action then stays neutral.
+  const lineMarked = shown && reading.problems.some((p) => p.source !== HOST_SOURCE);
 
   // The ring says someone works: a running mission, or a live state on one of its agents.
-  const liveStates = [main, ...secondaries]
-    .map((a) => (a ? stateByAgent.get(a.name) : undefined))
+  const liveStates = agents
+    .map((a) => stateByAgent.get(a.name))
     .filter((s): s is ActiveState => s === 'thinking' || s === 'needs_action');
   const ringState: ActiveState | null = liveStates.includes('needs_action')
     ? 'needs_action'
@@ -180,20 +322,11 @@ export function ProjectCard({
     setEditOpen(true);
   }
 
-  const lastSeen = lastActivity ? t('agentsGrid.card.activeAgo', { age: humanAge(Math.max(0, now - lastActivity)) }) : t('agentsGrid.card.noActivity');
-  const healthLabel = HEALTH_LABEL[reading.health]();
-  const problemsLine = reading.problems.map((problem) => problem.label).join(' · ');
-  const action = primary?.action ?? null;
-  const refusal = action?.refusal ?? null;
-  const primaryTone = primary?.tone === 'broken'
-    ? 'text-red-600 hover:bg-red-500/10 dark:text-red-400'
-    : 'text-amber-700 hover:bg-amber-500/15 dark:text-amber-400';
-  const primaryClass = cn(
-    'inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
-    primaryTone,
-  );
-
   const row = layout === 'row';
+  const worst = reading.health === 'alert' ? 'alert' : reading.health === 'warn' ? 'warn' : null;
+  // The dot is the mark of last resort: the lines carry their problems, the main action the commands.
+  const dot = worst && (!shown ? 'always' : row ? 'narrow' : null);
+  const lastSeen = lastActivity ? t('agentsGrid.card.activeAgo', { age: humanAge(Math.max(0, now - lastActivity)) }) : t('agentsGrid.card.noActivity');
 
   const avatar = (
     <span
@@ -222,56 +355,50 @@ export function ProjectCard({
       <button
         type="button"
         onClick={() => setEditOpen(true)}
-        title={t('agentsGrid.card.open', { name })}
+        aria-label={t('agentsGrid.card.open', { name })}
         className="flex min-w-0 items-center gap-1.5 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className={cn('truncate font-semibold leading-tight tracking-tight', row ? 'text-[13px]' : 'text-[14px]')}>{name}</span>
         {hidden && <EyeOff aria-label={t('agentsGrid.card.hidden')} className="size-3.5 shrink-0 text-muted-foreground" />}
       </button>
       <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-        <span role="img" aria-label={healthLabel} title={healthLabel} className={cn('size-2 shrink-0 rounded-full', DOT[reading.health])} />
-        <span className="truncate tabular-nums">{lastSeen}</span>
-        {row && inMission.length > 0 && (
-          <span className="truncate" title={inMission.join(', ')}>· {t('agentsGrid.card.atWork', { count: inMission.length })}</span>
+        {dot && worst && (
+          <Tip text={HEALTH_LABEL[worst]()}>
+            <span
+              role="img"
+              tabIndex={0}
+              aria-label={HEALTH_LABEL[worst]()}
+              data-project-health={worst}
+              className={cn('size-2 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring', DOT[worst], dot === 'narrow' && 'sm:hidden')}
+            />
+          </Tip>
         )}
+        <span className="truncate tabular-nums">
+          {lastSeen}
+          {inMission.length > 0 && <> · {t('agentsGrid.card.atWork', { count: inMission.length })}</>}
+        </span>
       </span>
     </div>
   );
 
+  const actionsLabel = t('agentsGrid.card.actions', { name });
   const actions = (
     <div className={cn('flex shrink-0 items-center', row ? '-mr-1' : '-mr-1 -mt-1')}>
-      {primary && action && (action.href && !action.run ? (
-        <ChatLink href={action.href} title={action.label} aria-label={action.label} data-project-primary={primary.key} className={primaryClass}>
-          {primary.icon ?? <CircleAlert aria-hidden />}
-        </ChatLink>
-      ) : action.run ? (
-        <button
-          type="button"
-          onClick={() => { if (action.run) void runPrimary(action.run); }}
-          disabled={busy || refusal !== null}
-          title={refusal ?? action.label}
-          aria-label={refusal ? `${action.label} — ${refusal}` : action.label}
-          data-project-primary={primary.key}
-          className={primaryClass}
-        >
-          {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : primary.icon ?? <CircleAlert aria-hidden />}
-        </button>
-      ) : null)}
+      {primary && <CardPrimaryAction problem={primary} busy={busy} quiet={lineMarked} onRun={(run) => void runPrimary(run)} />}
 
+      {/* Always painted: a menu that appeared on hover pushed the button beside it. */}
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            title={t('agentsGrid.card.actions', { name })}
-            aria-label={t('agentsGrid.card.actions', { name })}
-            className={cn(
-              'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-[opacity,color,background-color] hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring',
-              ON_HOVER,
-            )}
-          >
-            <MoreHorizontal aria-hidden className="size-4" />
-          </button>
-        </DropdownMenuTrigger>
+        <Tip text={actionsLabel}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={actionsLabel}
+              className={cn(ICON_BUTTON, 'text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground data-[state=open]:text-foreground')}
+            >
+              <MoreHorizontal aria-hidden className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+        </Tip>
         <DropdownMenuContent align="end" className="min-w-52">
           {main && (
             <DropdownMenuItem asChild>
@@ -298,14 +425,14 @@ export function ProjectCard({
   );
 
   // The project's state lines, each with its gestures; nothing while no line has something to say.
-  const signals = (
+  const lines = shown ? (
     <ProjectSignalSlot
       project={project.slug}
       mode="card"
       asleep={reading.asleep}
-      className={cn(row && 'hidden w-60 shrink-0 sm:flex')}
+      className={cn(ONE_MARK, row && 'hidden w-60 shrink-0 sm:flex')}
     />
-  );
+  ) : null;
 
   const dialogs = editOpen ? (
     <ProjectEditDialog slug={project.slug} onSaved={onEdited} onClose={() => setEditOpen(false)} />
@@ -313,64 +440,57 @@ export function ProjectCard({
 
   if (row) {
     return (
-      <article
-        data-agents-context-local
-        data-project-card={project.slug}
-        data-project-layout="row"
-        onClick={onCardClick}
-        className={cn(
-          'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-card px-3 py-2 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
-          hidden && 'bg-card/60',
-        )}
-      >
-        {avatar}
-        {identity}
-        {signals}
-        <p
-          role={problemsLine ? 'status' : undefined}
-          className="hidden min-w-0 flex-1 truncate text-[11.5px] font-medium text-amber-700 dark:text-amber-400 md:block"
-          title={problemsLine || undefined}
+      <TooltipProvider delayDuration={300} skipDelayDuration={300}>
+        <article
+          data-agents-context-local
+          data-project-card={project.slug}
+          data-project-layout="row"
+          data-project-signals-shown={signals}
+          onClick={onCardClick}
+          className={cn(
+            'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-card px-3 py-2 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
+            hidden && 'bg-card/60',
+          )}
         >
-          {problemsLine}
-        </p>
-        {actions}
-        {dialogs}
-      </article>
+          {avatar}
+          {identity}
+          <div className="hidden min-w-0 flex-1 md:flex">
+            <AgentStrip agents={agents} color={color} />
+          </div>
+          {lines}
+          {actions}
+          {dialogs}
+        </article>
+      </TooltipProvider>
     );
   }
 
   return (
-    <article
-      data-agents-context-local
-      data-project-card={project.slug}
-      onClick={onCardClick}
-      className={cn(
-        'group relative flex min-h-[9.5rem] min-w-0 cursor-pointer flex-col gap-2 rounded-xl bg-card p-3.5 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
-        // A hidden project shown again reads as set aside, not as faded out.
-        hidden && 'bg-card/60',
-      )}
-    >
-      <div className="flex items-start gap-3">
-        {avatar}
-        {identity}
-        {actions}
-      </div>
+    <TooltipProvider delayDuration={300} skipDelayDuration={300}>
+      <article
+        data-agents-context-local
+        data-project-card={project.slug}
+        data-project-signals-shown={signals}
+        onClick={onCardClick}
+        className={cn(
+          'group relative flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl bg-card p-3.5 text-card-foreground transition-colors hover:bg-foreground/[0.035]',
+          shown && 'min-h-[9.5rem]',
+          // A hidden project shown again reads as set aside, not as faded out.
+          hidden && 'bg-card/60',
+        )}
+      >
+        <div className="flex items-start gap-3">
+          {avatar}
+          {identity}
+          {actions}
+        </div>
 
-      {signals}
+        <AgentStrip agents={agents} color={color} />
 
-      {inMission.length > 0 && (
-        <p className="truncate text-[11.5px] text-muted-foreground" title={inMission.join(', ')}>
-          {t('agentsGrid.card.atWork', { count: inMission.length })}
-        </p>
-      )}
+        {lines}
 
-      {problemsLine && (
-        <p role="status" className="mt-auto truncate text-[11.5px] font-medium text-amber-700 dark:text-amber-400" title={problemsLine}>
-          {problemsLine}
-        </p>
-      )}
-
-      {dialogs}
-    </article>
+        {dialogs}
+      </article>
+    </TooltipProvider>
   );
 }

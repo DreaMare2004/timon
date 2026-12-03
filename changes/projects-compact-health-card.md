@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-Project cards on the Agents page are now compact: a health dot, three status pastilles, the most urgent action as one button, every other action in a "…" menu, and a click on the card opens the project.
+Project cards on the Projects view are sober and compact: the project's agents under its name (a click on a face opens that agent's conversation), one line per state with its own buttons and one muted mark for a problem, the "…" menu always shown, real tooltips on every button, and a click on the card opens the project.

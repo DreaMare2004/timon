@@ -2193,7 +2193,8 @@ declare module '@timon/ui' {
      * The gesture that fixes it on this project, offered as the card's main
      * action and beside the problem in the panel: `run` (the host shows a
      * spinner while its promise is pending) or `href` (an address of the app,
-     * or an `https:` page opened in a new tab). `refusal` disables it and says why.
+     * or a web page, `http:` or `https:`, opened in a new tab). `refusal`
+     * disables it and says why.
      */
     action?: { label: string; run?: () => unknown; href?: string; refusal?: string | null };
     /**
@@ -2246,7 +2247,9 @@ declare module '@timon/ui' {
    * A gesture at the end of a `ProjectSignalLine` (client API 23): an icon
    * button named by a real tooltip. Props: `{ label, children (the picto),
    * onClick?, href?, disabled?, busy?, tone?: 'attention' | 'broken' }`; with
-   * `href` it is a link (`https:` opens a new tab), with `busy` it spins.
+   * `href` it is a link (a web page, `http:` or `https:`, opens a new tab:
+   * a stack's address is often `http://localhost:<port>`), with `busy` it
+   * spins.
    */
   export const ProjectSignalAction: PlatformComponent;
 

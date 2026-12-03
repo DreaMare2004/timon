@@ -14,7 +14,7 @@
  * sections, the line's name above its state.
  */
 
-import type { MouseEvent, ReactElement, ReactNode } from 'react';
+import { forwardRef, type ComponentPropsWithoutRef, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { ChatLink } from '@/components/chat/chat-link';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -26,15 +26,24 @@ export type ProjectSignalLineTone = 'ok' | 'neutral' | 'attention' | 'broken';
 
 const TIP = 'max-w-72 rounded-md bg-popover px-2 py-1 text-[11.5px] font-medium text-popover-foreground shadow-elev-2';
 
+/**
+ * The one tint of what waits for someone (`--warning`, muted in both themes)
+ * and the red of what is broken. A picto or a dot only, never a line of text:
+ * a card keeps at most one coloured mark at rest (Rom, 03/12/2026: "a
+ * Christmas tree, fluorescent yellow everywhere in dark mode").
+ */
+export const ATTENTION_TEXT = 'text-warning';
+export const BROKEN_TEXT = 'text-red-600 dark:text-red-400/90';
+
 const PICTO_TONE: Record<ProjectSignalLineTone, string> = {
   ok: 'text-muted-foreground',
   neutral: 'text-muted-foreground/60',
-  attention: 'text-amber-600 dark:text-amber-400/90',
-  broken: 'text-red-600 dark:text-red-400/90',
+  attention: ATTENTION_TEXT,
+  broken: BROKEN_TEXT,
 };
 
 /** A tooltip on anything: the host's, never the browser's `title`. */
-function Tip({ text, children }: { text: ReactNode; children: ReactElement }): ReactElement {
+export function Tip({ text, children }: { text: ReactNode; children: ReactElement }): ReactElement {
   if (!text) return children;
   return (
     <Tooltip>
@@ -83,7 +92,7 @@ export function ProjectSignalLine({ icon, label, text, tone = 'ok', detail, chil
     <TooltipProvider delayDuration={300} skipDelayDuration={300}>
       <div data-project-signal-line={label} data-tone={tone} className="flex h-6 min-w-0 items-center gap-1.5 text-[11.5px]">
         <Tip text={label}>
-          <span role="img" aria-label={label} className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5', PICTO_TONE[tone])}>
+          <span role="img" aria-label={label} data-line-picto="" className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5', PICTO_TONE[tone])}>
             {icon}
           </span>
         </Tip>
@@ -98,13 +107,33 @@ export function ProjectSignalLine({ icon, label, text, tone = 'ok', detail, chil
   );
 }
 
+// A gesture takes its line's tint on hover only: at rest the line's picto
+// already says it, and a second coloured mark on the same row is noise.
 const ACTION_TONE = {
-  attention: 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400/90 dark:hover:text-amber-300',
-  broken: 'text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400/90 dark:hover:text-red-300',
+  attention: 'text-muted-foreground hover:bg-warning/10 hover:text-warning focus-visible:text-warning',
+  broken: 'text-muted-foreground hover:bg-red-500/10 hover:text-red-700 focus-visible:text-red-700 dark:hover:text-red-300 dark:focus-visible:text-red-300',
 } as const;
 
-/** An address outside the app opens in a new tab; one of the app moves the page. */
-const external = (href: string) => /^https?:\/\//i.test(href);
+/**
+ * An address outside the app, opened in a new tab; one of the app moves the
+ * page. `http:` counts as well as `https:`: the containers line opens what a
+ * stack publishes, `http://localhost:<port>` or a router without TLS.
+ */
+export function isExternalHref(href: string): boolean {
+  return /^https?:\/\//i.test(href);
+}
+
+type GestureLinkProps = Omit<ComponentPropsWithoutRef<'a'>, 'href'> & { href: string };
+
+/**
+ * The link of a gesture: a page outside the app opens in a new tab and never
+ * goes through the chat navigation (`switchChat`, `preloadChatHref` only read
+ * addresses of the app); any other address is a `ChatLink`.
+ */
+export const GestureLink = forwardRef<HTMLAnchorElement, GestureLinkProps>(function GestureLink({ href, ...rest }, ref) {
+  if (isExternalHref(href)) return <a ref={ref} href={href} target="_blank" rel="noreferrer" {...rest} />;
+  return <ChatLink ref={ref} href={href} {...rest} />;
+});
 
 export function ProjectSignalAction({ label, children, onClick, href, disabled = false, busy = false, tone }: {
   /** What the gesture does, or why it is refused: the tooltip and the accessible name. */
@@ -134,10 +163,7 @@ export function ProjectSignalAction({ label, children, onClick, href, disabled =
   };
 
   if (href && !disabled) {
-    const link = external(href)
-      ? <a href={href} target="_blank" rel="noreferrer" aria-label={label} className={className} onClick={guard}>{picto}</a>
-      : <ChatLink href={href} aria-label={label} className={className} onClick={guard}>{picto}</ChatLink>;
-    return <Tip text={label}>{link}</Tip>;
+    return <Tip text={label}><GestureLink href={href} aria-label={label} className={className} onClick={guard}>{picto}</GestureLink></Tip>;
   }
   return (
     <Tip text={label}>

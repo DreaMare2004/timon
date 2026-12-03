@@ -59,11 +59,11 @@
       "hidden": "Masqué de la grille",
       "activeAgo": "actif il y a {age}",
       "noActivity": "aucune activité",
+      "agentTip": "{name} · {role}",
+      "moreAgents": "{count, plural, one {# autre agent} other {# autres agents}}",
       "health": {
-        "ok": "En bonne santé",
         "warn": "À surveiller",
-        "alert": "Action requise",
-        "idle": "Endormi"
+        "alert": "Action requise"
       },
       "unpublished": "non publié",
       "atWork": "{count, plural, one {# agent au travail} other {# agents au travail}}",
