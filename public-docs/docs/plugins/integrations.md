@@ -8,8 +8,8 @@ Your plugin can feed Timon's workflows with events from another system, add node
 | Call | Permission |
 | --- | --- |
 | `ctx.businessEvents.register(definition)` | `events:register` |
-| `ctx.businessEvents.publish(type, input, options?)` | `events:publish` (and the sensitive `events:publish:users` to name an account from a job) |
-| `ctx.businessEvents.on(type, handler)` | `events:listen` (sensitive) and the event in the manifest's `listens` |
+| `ctx.businessEvents.publish(type, input, options?)` | `events:publish` (and the sensitive `events:publish:users`, API 22, to name an account from a job) |
+| `ctx.businessEvents.on(type, handler)` | `events:listen` (sensitive, API 22) and the event in the manifest's `listens` |
 | `ctx.workflows.registerTrigger(definition)` | `workflows:triggers:register` |
 | `ctx.workflows.registerExecutor(definition)` | `workflows:executors:register` |
 | `ctx.transports.register(definition)` | `transports:register` (sensitive) |
@@ -54,6 +54,7 @@ A plugin listens to an event another plugin registered with `ctx.businessEvents.
 ```json
 "timon": {
   "id": "acme-triage",
+  "apiVersion": 22,
   "permissions": ["events:listen"],
   "listens": ["timon-mail:mail.received@1"]
 }
@@ -67,7 +68,7 @@ const stop = ctx.businessEvents.on('timon-mail:mail.received@1', async (event) =
 // stop() stops listening; unloading your plugin stops every listener.
 ```
 
-Declare the `apiVersion` of the Timon release that ships listening, as for any other feature: a Timon release that does not know `events:listen` or `listens` refuses the manifest with an unknown-permission error. Listening is not in a released Timon yet.
+Listening needs `apiVersion: 22` or later, and so does `events:publish:users`. A Timon older than API 22 refuses such a manifest with an unknown-permission error; declaring 22 makes the refusal say which version is missing.
 
 - A name that is not in `listens` throws when you call `on`. Subscribing before the publisher has registered the event works: delivery starts when it does.
 - The handler runs in the identity of the account the event was published for. That account must be allowed to use **both** plugins at delivery time; a plugin never receives another account's events, an administrator's included. Events a plugin published from a job under its own identity (no named account) reach no listener.

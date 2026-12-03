@@ -31,7 +31,7 @@ async function load(id: string, permissions: PluginPermission[], listens?: strin
   let disposed = false;
   const dispose = async () => { if (disposed) return; disposed = true; await fiber.dispose(); };
   cleanup.push(dispose);
-  const result = readManifest({ timon: { id, apiVersion: 3, permissions, ...(listens ? { listens } : {}) } });
+  const result = readManifest({ timon: { id, apiVersion: 22, permissions, ...(listens ? { listens } : {}) } });
   assert.ok(result.ok, result.ok ? '' : result.message);
   return { plugin: createPluginContext(ctx, { manifest: result.manifest, version: '1.0.0' }, daemonHost(root)), dispose };
 }
@@ -59,12 +59,12 @@ async function publishAs(pub: Awaited<ReturnType<typeof publisher>>, owner: stri
 
 test('the manifest lists the events listened to, behind a sensitive permission', () => {
   assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes('events:listen'));
-  const ok = readManifest({ timon: { id: LISTENER, apiVersion: 3, permissions: ['events:listen'], listens: [EVENT] } });
+  const ok = readManifest({ timon: { id: LISTENER, apiVersion: 22, permissions: ['events:listen'], listens: [EVENT] } });
   assert.ok(ok.ok); assert.deepEqual(ok.manifest.listens, [EVENT]);
-  const unpermitted = readManifest({ timon: { id: LISTENER, apiVersion: 3, listens: [EVENT] } });
+  const unpermitted = readManifest({ timon: { id: LISTENER, apiVersion: 22, listens: [EVENT] } });
   assert.ok(!unpermitted.ok); assert.match(unpermitted.message, /events:listen/);
   for (const listens of [['mail.received'], [`${PUBLISHER}:mail.received`], ['Bad:x@1'], [EVENT, EVENT]]) {
-    assert.ok(!readManifest({ timon: { id: LISTENER, apiVersion: 3, permissions: ['events:listen'], listens } }).ok, JSON.stringify(listens));
+    assert.ok(!readManifest({ timon: { id: LISTENER, apiVersion: 22, permissions: ['events:listen'], listens } }).ok, JSON.stringify(listens));
   }
 });
 

@@ -154,11 +154,21 @@ import { parseIntegrationId } from './integration-primitives.js';
  * shipped in 0.1.12, so a new kind opens a new wave: a manifest declaring
  * `team` must declare 21, so a host 20 refuses it instead of installing a
  * plugin that does nothing.
+ *
+ * 22 — business events between plugins: `ctx.businessEvents.on` with the
+ * sensitive `events:listen` permission and the manifest's `listens` list, and
+ * the `ownerUserId` option of `ctx.businessEvents.publish` under the sensitive
+ * `events:publish:users` permission. API 21 shipped in 0.1.13 knowing none of
+ * them, and such a host refuses these permissions as unknown, which hides the
+ * cause: a manifest using any of them must declare 22 so the refusal names it.
  */
-export const PLUGIN_API_VERSION = 21;
+export const PLUGIN_API_VERSION = 22;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
+
+/** First contract that knows `ctx.businessEvents.on`, `listens` and `events:publish:users`. */
+export const EVENTS_LISTEN_API_VERSION = 22;
 
 /** First contract that knows the `team` kind and the `timon.team` block. */
 export const TEAM_API_VERSION = 21;
@@ -1228,6 +1238,18 @@ export function readManifest(
   }
   if (manifest.migrations && !manifest.permissions.includes('storage:sql')) {
     return fail('manifest', '`migrations` requires permission `storage:sql`');
+  }
+  // Listening and publishing for a named account are contract 22: a manifest written for an older one cannot know them.
+  if (manifest.apiVersion < EVENTS_LISTEN_API_VERSION) {
+    if (manifest.permissions.includes('events:listen')) {
+      return fail('manifest', `permission \`events:listen\` (listening to another plugin's business events) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
+    if (manifest.listens !== undefined) {
+      return fail('manifest', `\`listens\` (listening to another plugin's business events) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
+    if (manifest.permissions.includes('events:publish:users')) {
+      return fail('manifest', `permission \`events:publish:users\` (publishing a business event for a named account) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
   }
   if (manifest.listens?.length && !manifest.permissions.includes('events:listen')) {
     return fail('manifest', '`listens` requires permission `events:listen`');

@@ -1,5 +1,5 @@
 {
-  "apiVersion": 21,
+  "apiVersion": 22,
   "members": {
     "accountProvider": {
       "type": "object",
@@ -303,7 +303,7 @@
     "businessEvents.on": {
       "type": "function",
       "arity": 2,
-      "since": 21
+      "since": 22
     },
     "businessEvents.publish": {
       "type": "function",

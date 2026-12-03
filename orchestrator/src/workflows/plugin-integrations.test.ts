@@ -113,7 +113,7 @@ test('a background event uses the named account for workflow delivery and durabl
   let ctx!: Context;
   const fiber = await root.plugin({ name: pluginId, apply(inner: Context) { ctx = inner; } });
   t.after(() => fiber.dispose());
-  const manifest = readManifest({ timon: { id: pluginId, apiVersion: 3, permissions: ['events:register', 'events:publish', 'events:publish:users'] } });
+  const manifest = readManifest({ timon: { id: pluginId, apiVersion: 22, permissions: ['events:register', 'events:publish', 'events:publish:users'] } });
   assert.ok(manifest.ok);
   const plugin = createPluginContext(ctx, { manifest: manifest.manifest, version: '1.0.0' }, daemonHost(root));
   plugin.businessEvents.register({

@@ -57,7 +57,7 @@ async function publisher(namedOwner = true) {
   let loaded = true;
   const unload = async () => { if (!loaded) return; loaded = false; await fiber.dispose(); };
   cleanup.push(unload);
-  const manifest = readManifest({ timon: { id: PUBLISHER, apiVersion: 3, permissions: ['events:register', 'events:publish', ...(namedOwner ? ['events:publish:users'] : [])] } });
+  const manifest = readManifest({ timon: { id: PUBLISHER, apiVersion: 22, permissions: ['events:register', 'events:publish', ...(namedOwner ? ['events:publish:users'] : [])] } });
   assert.ok(manifest.ok, manifest.ok ? '' : manifest.message);
   const plugin = createPluginContext(ctx, { manifest: manifest.manifest, version: '1.0.0' }, daemonHost(root));
   plugin.businessEvents.register({ name: 'mail.received', version: 1, payloadSchema: z.object({ subject: z.string(), from: z.string().optional() }) });
