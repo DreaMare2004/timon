@@ -46,7 +46,8 @@ export type SectionStats = {
   missionsPerDay: number[];
 };
 
-function draggedProject(event: DragEvent): boolean {
+/** Whether a drag carries a project card of this view. */
+export function draggedProject(event: DragEvent): boolean {
   return Array.from(event.dataTransfer.types).includes(PROJECT_DRAG_TYPE);
 }
 
@@ -96,7 +97,8 @@ function MiniProjectFace({ project }: { project: Project }) {
   );
 }
 
-function WorkspaceDot({ workspace }: { workspace: PoleRecord | null }) {
+/** The workspace's colour dot; the box of "To sort" for the projects no workspace holds. */
+export function WorkspaceDot({ workspace }: { workspace: PoleRecord | null }) {
   if (!workspace) return <Archive aria-hidden className="size-4 shrink-0 text-muted-foreground" />;
   return (
     <span
@@ -134,8 +136,9 @@ function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage
         {stats.working > 0 && (
           <span className="inline-flex items-center gap-1.5 text-foreground">
             <span aria-hidden className="relative grid size-2 place-items-center">
-              <span className="absolute inset-0 animate-ping rounded-full bg-primary/60 motion-reduce:animate-none" />
-              <span className="size-2 rounded-full bg-primary" />
+              {/* Neutral like the rest of the header: the motion says "at work", no colour needed. */}
+              <span className="absolute inset-0 animate-ping rounded-full bg-foreground/30 motion-reduce:animate-none" />
+              <span className="size-2 rounded-full bg-foreground/60" />
             </span>
             {t('projectSections.working', { count: stats.working })}
           </span>

@@ -22,10 +22,13 @@
  * `agents.view` slot picked in the page's view selector; /projects and
  * /agents-grid are only redirects to it.
  *
- * Above the sections, the "To do" band adds up what every project asks of a
- * person (`todo-band.ts`); a box filters the page on its projects and offers
- * the grouped gesture, when there is one. The sort (activity, urgency, name)
- * orders the projects inside each section; cards or list is the layout. Both
+ * On the left, the workspace bar (`workspace-bar.tsx`) shows all the
+ * workspaces or only one; below `lg` it is a row above the projects. Above the
+ * sections, the "To do" band adds up what the projects shown ask of a person
+ * (`todo-band.ts`); a box filters the page on its projects and offers the
+ * grouped gesture, when there is one. The sort (activity, urgency, name)
+ * orders the projects inside each section; cards or list is the layout; the
+ * Indications button shows or hides every project's state lines. All of them
  * are remembered in the browser, like the page's other view choices.
  */
 
@@ -45,10 +48,10 @@ import { ProjectSignalReporters } from '@/components/project-signal/project-sign
 import { useReportedProblemsOf } from '@/components/project-signal/problems';
 import { commandsProblem, isAsleep, readProject, type ProjectReading } from './project-health';
 import {
-  buildTodoBand, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSortMode, runBulk,
-  SORT_STORAGE_KEY, type BandBox, type BulkProgress, type Layout, type SortMode,
+  buildTodoBand, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSignals, parseSortMode, runBulk,
+  SIGNALS_STORAGE_KEY, SORT_STORAGE_KEY, type BandBox, type BulkProgress, type Layout, type SignalsMode, type SortMode,
 } from './todo-band';
-import { FilterBar, LayoutToggle, SortSegments, TodoBand } from './todo-band-view';
+import { FilterBar, LayoutToggle, SignalsToggle, SortSegments, TodoBand } from './todo-band-view';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import type { Agent, Project } from './types';
@@ -63,6 +66,8 @@ import { setProjectPole } from '@/app/agents/hierarchy-actions';
 import { PoleDialog } from '@/app/agents/pole-dialog';
 import { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
 import { buildProjectSections, type ProjectSection } from './project-sections';
+import { WorkspaceBar } from './workspace-bar';
+import { chosenSection, inWorkspace, resolveWorkspaceChoice, workspaceBarEntries, WORKSPACE_STORAGE_KEY } from './workspace-filter';
 import {
   RestingWorkspaces, WorkspaceSection, startProjectDrag,
   type SectionGroup, type SectionStats,
@@ -168,6 +173,9 @@ export function AgentsGridClient() {
   const [showHidden, setShowHidden] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('activity');
   const [layout, setLayout] = useState<Layout>('cards');
+  const [signals, setSignals] = useState<SignalsMode>('shown');
+  /** The workspace the page shows, as stored; resolved against the workspaces once they load. */
+  const [workspaceChoice, setWorkspaceChoice] = useState<string | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [bulk, setBulk] = useState<{ key: string; progress: BulkProgress } | null>(null);
   const focusRef = useRef<Focus | null>(null);
@@ -178,6 +186,8 @@ export function AgentsGridClient() {
   useEffect(() => {
     setSortMode(parseSortMode(readStored(SORT_STORAGE_KEY)));
     setLayout(parseLayout(readStored(LAYOUT_STORAGE_KEY)));
+    setSignals(parseSignals(readStored(SIGNALS_STORAGE_KEY)));
+    setWorkspaceChoice(readStored(WORKSPACE_STORAGE_KEY) || null);
   }, []);
   const chooseSort = useCallback((mode: SortMode) => {
     setSortMode(mode);
@@ -186,6 +196,10 @@ export function AgentsGridClient() {
   const chooseLayout = useCallback((next: Layout) => {
     setLayout(next);
     writeStored(LAYOUT_STORAGE_KEY, next);
+  }, []);
+  const chooseSignals = useCallback((next: SignalsMode) => {
+    setSignals(next);
+    writeStored(SIGNALS_STORAGE_KEY, next);
   }, []);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), CLOCK_MS);
@@ -333,12 +347,28 @@ export function AgentsGridClient() {
     return [...groups].sort((a, b) => compareProjects(sortMode, sortable(a), sortable(b)));
   }, [groups, readings, sortMode]);
 
-  /** What the band counts: every project on the page, whatever the search. */
+  /** Every project the hidden list lets through, whatever the search: what the bar counts. */
+  const listed = useMemo(
+    () => sorted.filter((g) => showHidden || !hidden.has(g.project.slug)),
+    [sorted, hidden, showHidden],
+  );
+  const barEntries = useMemo(
+    () => workspaceBarEntries(buildProjectSections(listed, poles, { now, searching: false })),
+    [listed, poles, now],
+  );
+  // Until the workspaces load, a stored choice cannot be checked: keep it rather than drop it.
+  const workspace = loading ? workspaceChoice : resolveWorkspaceChoice(workspaceChoice, barEntries);
+  const inChosen = useMemo(
+    () => inWorkspace(workspace, poles, listed.map((g) => g.project)),
+    [workspace, poles, listed],
+  );
+
+  /** What the band counts: every project of the workspace shown, whatever the search. */
   const boxes = useMemo(
-    () => buildTodoBand(groups
-      .filter((g) => showHidden || !hidden.has(g.project.slug))
+    () => buildTodoBand(listed
+      .filter((g) => inChosen(g.project.slug))
       .map((g) => ({ slug: g.project.slug, problems: readings.get(g.project.slug)?.problems ?? [] }))),
-    [groups, readings, hidden, showHidden],
+    [listed, inChosen, readings],
   );
 
   const searching = query.trim() !== '' || focus !== null;
@@ -356,10 +386,13 @@ export function AgentsGridClient() {
     });
   }, [sorted, query, hidden, showHidden, focus]);
 
-  const { sections, resting } = useMemo(
+  const laid = useMemo(
     () => buildProjectSections(visible, poles, { now, searching }),
     [visible, poles, now, searching],
   );
+  const chosen = workspace === null ? null : chosenSection(laid, workspace);
+  const { sections, resting } = laid;
+  const nothingShown = workspace === null ? sections.length === 0 && resting.length === 0 : chosen === null;
 
   const projectsBySlug = useMemo(() => {
     const m = new Map<string, Project>();
@@ -454,6 +487,12 @@ export function AgentsGridClient() {
     setFocus(null);
     setBulk((prev) => (prev?.progress.running ? prev : null));
   }, []);
+  /** Another workspace: the band's filter belonged to the one left, so it goes too. */
+  const chooseWorkspace = useCallback((key: string | null) => {
+    setWorkspaceChoice(key);
+    writeStored(WORKSPACE_STORAGE_KEY, key ?? '');
+    clearFocus();
+  }, [clearFocus]);
 
   const nameOf = useCallback(
     (slug: string) => projectsBySlug.get(slug.toLowerCase())?.name || slug,
@@ -506,6 +545,7 @@ export function AgentsGridClient() {
         inMission={agentsInMission(projectsActivity, g.project.slug)}
         lastActivity={g.at || null}
         layout={layout === 'list' ? 'row' : 'card'}
+        signals={signals}
       />
     </div>
   );
@@ -529,15 +569,25 @@ export function AgentsGridClient() {
   return (
     // `h-full`: the route's height, the viewport's alone, an island's in the workspace (§1).
     <div className="relative z-[1] h-full overflow-hidden">
-
-
-
-
       {/* Central column: the only scrollable area. The side margins
           keep room for the fixed rails (Notifications on the left from md,
           Tasks on the right from lg) and the bottom for the action bar. */}
       <div className={cn(contentClass, "absolute inset-0 overflow-y-auto overflow-x-hidden pb-24")}>
-        <div className="mx-auto flex w-full max-w-[1020px] flex-col gap-4">
+        <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+          {/* The workspace bar: a column that sticks on a wide screen (its
+              offset counts from the scrolled area's top padding, which
+              already clears the top bar), a row above the projects below lg. */}
+          <WorkspaceBar
+            entries={barEntries}
+            total={listed.length}
+            choice={workspace}
+            onChoose={chooseWorkspace}
+            canManage={canManage}
+            onDropProject={(slug, target) => void moveProject(slug, target)}
+            className="min-w-0 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-var(--timon-topbar-h)-8rem)] lg:w-48 lg:shrink-0 lg:overflow-y-auto xl:w-52"
+          />
+
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
           {/* Search centred at the top, the sort on its left, the layout
               on its right. A 1fr/auto/1fr grid rather than a plain flex: the
               sides do not push the input off the axis. */}
@@ -579,6 +629,7 @@ export function AgentsGridClient() {
                 {t('agentsGrid.hiddenProjects', { count: hiddenCount })}
               </button>
             )}
+            <SignalsToggle value={signals} onChange={chooseSignals} />
             <LayoutToggle value={layout} onChange={chooseLayout} />
             </div>
           </div>
@@ -588,7 +639,7 @@ export function AgentsGridClient() {
           {focus && (
             <FilterBar
               box={focusBox}
-              shown={visible.length}
+              shown={visible.filter((g) => inChosen(g.project.slug)).length}
               pending={focusPending.length}
               progress={bulk?.key === focus.key ? bulk.progress : null}
               nameOf={nameOf}
@@ -597,19 +648,22 @@ export function AgentsGridClient() {
             />
           )}
 
-          {/* One section per workspace; inside, auto-fill bounded by the
-              container width → 3 columns on a large screen, 2 then 1 when the
-              rails eat the room. */}
-          {sections.length === 0 && resting.length === 0 ? (
+          {/* One section per workspace, or the chosen one alone; inside,
+              auto-fill bounded by the container width → 3 columns on a large
+              screen, 2 then 1 when the rails eat the room. */}
+          {nothingShown ? (
             <p className="rounded-xl bg-card/60 p-10 text-center text-[12.5px] text-muted-foreground">
               {loading ? t('agentsGrid.loading') : t('agentsGrid.noMatchingProject')}
             </p>
+          ) : chosen ? (
+            <div className="flex flex-col gap-4">{renderSection(chosen.section, chosen.resting)}</div>
           ) : (
             <div className="flex flex-col gap-4">
               {sections.map((section) => renderSection(section))}
               <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} allOpen={layout === 'list'} />
             </div>
           )}
+          </div>
         </div>
       </div>
 

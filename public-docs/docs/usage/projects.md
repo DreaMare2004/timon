@@ -74,28 +74,32 @@ A project with no activity for more than 30 days is asleep: a stopped watcher or
 
 ## Projects grouped by workspace
 
-The view groups your projects in one section per workspace, in the workspaces' order; a last **To sort** section holds the projects that belong to none. In a section, the project you are working on comes first. Its header shows the workspace's colour and name, its number of projects and agents, how many agents are at work (with a pulsing dot), its lead agent, and a small curve of the missions started in it over the last seven days. The canvas button next to it opens the **Canvas** on that workspace, and the **…** menu edits or deletes it. A new workspace shows as an empty section, ready to receive projects.
+The view groups your projects in one section per workspace, in the workspaces' order; a last **To sort** section holds the projects that belong to none. In a section, the project you are working on comes first. Its header shows the workspace's colour and name, its number of projects and agents, how many agents are at work (with a pulsing grey dot), its lead agent, and a small curve of the missions started in it over the last seven days. The canvas button next to it opens the **Canvas** on that workspace, and the **…** menu edits or deletes it. A new workspace shows as an empty section, ready to receive projects.
 
 A project with no activity for more than 30 days, or none ever, is asleep: it is folded into a small chip, with its logo and name, at the foot of its section. Select **Show** to unfold the sleeping projects as cards, and **Fold** to fold them again. A workspace whose projects are all asleep moves to **Resting workspaces** at the end of the page, one line each; select a line to unfold its projects. While you type in the search field, nothing is folded: every matching project shows as a card, under its workspace.
 
-To move a project into another workspace, drag its card (or its chip) onto that workspace's section, or onto **To sort** to take it out of any workspace. Timon asks you to confirm the move, then offers to undo it. You need permission to manage projects.
+To move a project into another workspace, drag its card (or its chip) onto that workspace's section or its entry in the workspace bar, or onto **To sort** to take it out of any workspace. Timon asks you to confirm the move, then offers to undo it. You need permission to manage projects.
+
+## The workspace bar
+
+On the left of the projects, the workspace bar lists **All**, then every workspace with its colour and number of projects, **To sort** when some projects belong to no workspace, and last the resting workspaces, dimmed. Select a workspace to show only its projects; the To do band then counts only them. Select **All**, or the workspace again, to see every workspace. The bar stays in view while you scroll, and Timon remembers your choice in this browser. On a narrow screen, the bar is a row above the projects that you scroll sideways.
 
 ## The To do band
 
-Above the sections, the **To do** band adds up what all your projects ask of you, one box per kind of problem: containers stopped, branches to push (with their total of commits), commands waiting for your decision, projects never published, watchers stopped, projects never indexed, and what your plugins' lines report. A box only shows when at least one project has that problem; asleep projects do not count for the watcher and the index, and hidden projects are left out.
+Above the sections, the **To do** band adds up what the projects shown ask of you, one box per kind of problem, spread over the whole width: what the projects' state lines report (containers stopped, branches to push with their total of commits, projects never published, and what your plugins' lines report, such as watchers stopped or projects never indexed while the code index module is on), plus the commands waiting for your decision. A box only shows when at least one project has that problem; hidden projects are left out. A box's icon is amber when the problem can wait a little, red when something is broken.
 
 Select a box to show only its projects. A bar appears under the band with the grouped action, when there is one:
 
-- **Restart all** restarts every stopped watcher, **Index all** builds every missing index, and **Start all** starts every stopped stack. Timon acts on one project after the other and shows its progress; when a project fails, the bar names it with the error, and the button offers to retry the ones left.
+- **Start all** starts every stopped stack, and, while the code index module is on, **Restart all** restarts every stopped watcher and **Index all** builds every missing index. Timon acts on one project after the other and shows its progress; when a project fails, the bar names it with the error, and the button offers to retry the ones left.
 - **Open the queue** opens your notifications, where the waiting commands are.
 - A plugin's line may offer its own grouped action, run the same way.
 - Branches to push and projects never published only filter the page: Timon never pushes or publishes in bulk. Push or publish each project from its card, where you confirm it.
 
 Select **Show all**, or the box again, to see every project.
 
-## Sort and layout
+## Sort, layout and indications
 
-The buttons on the left of the search field sort the projects inside each workspace section: **Activity** (what an agent waits on, then the most recent work), **Urgency** (what needs you now, then the projects with the most problems) or **Name**. The buttons on its right switch between **Cards** and **List**. In the list, each project is one line with its avatar, name, last activity, agents, state lines, main action and **…** menu, still grouped by workspace; asleep projects and resting workspaces are shown in full. Timon remembers both choices in this browser.
+The buttons on the left of the search field sort the projects inside each workspace section: **Activity** (what an agent waits on, then the most recent work), **Urgency** (what needs you now, then the projects with the most problems) or **Name**. The buttons on its right switch between **Cards** and **List**. In the list, each project is one line with its avatar, name, last activity, agents, state lines, main action and **…** menu, still grouped by workspace; asleep projects and resting workspaces are shown in full. The **Indications** button, next to them, hides or shows the state lines (git, the containers, a plugin's) of every card and every line of the list at once; the To do band still counts them. Timon remembers these choices in this browser.
 
 ## Docker containers
 

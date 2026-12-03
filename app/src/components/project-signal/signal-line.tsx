@@ -20,6 +20,7 @@ import { ChatLink } from '@/components/chat/chat-link';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useProjectSignal } from './project-signal';
+import { external } from './external-href';
 
 /** The colour of a line's picto: only what waits for someone stands out. */
 export type ProjectSignalLineTone = 'ok' | 'neutral' | 'attention' | 'broken';

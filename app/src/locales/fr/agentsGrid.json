@@ -47,6 +47,10 @@
     "hiddenProjects": "masqués · {count}",
     "loading": "Chargement…",
     "noMatchingProject": "Aucun projet ne correspond au filtre.",
+    "workspaceBar": {
+      "label": "Workspaces",
+      "all": "Tous"
+    },
     "newTask": "Nouvelle tâche",
     "newProject": "Nouveau projet",
     "newAgent": "Nouvel agent",
@@ -116,6 +120,11 @@
         "label": "Affichage",
         "cards": "Cartes",
         "list": "Liste"
+      },
+      "signals": {
+        "label": "Indications",
+        "show": "Afficher les indications (git, conteneurs…)",
+        "hide": "Masquer les indications (git, conteneurs…)"
       }
     },
     "signal": {

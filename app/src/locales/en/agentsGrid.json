@@ -47,6 +47,10 @@
     "hiddenProjects": "hidden · {count}",
     "loading": "Loading…",
     "noMatchingProject": "No project matches the filter.",
+    "workspaceBar": {
+      "label": "Workspaces",
+      "all": "All"
+    },
     "newTask": "New task",
     "newProject": "New project",
     "newAgent": "New agent",
@@ -116,6 +120,11 @@
         "label": "Layout",
         "cards": "Cards",
         "list": "List"
+      },
+      "signals": {
+        "label": "Indications",
+        "show": "Show the indications (git, containers…)",
+        "hide": "Hide the indications (git, containers…)"
       }
     },
     "signal": {
