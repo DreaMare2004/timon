@@ -9,7 +9,9 @@
  *     nothing else;
  *   - the declarations a plugin author's editor shows on hover carry no internal
  *     note: tsc copies every JSDoc comment into `dist/*.d.ts`;
- *   - the release's version bump leaves both packages alone.
+ *   - the release's version bump leaves both packages alone;
+ *   - the examples name both packages as development dependencies of the
+ *     current API, the bench never as a dependency of the plugin.
  */
 import '../test-home.js';
 import { after, before, test } from 'node:test';
@@ -38,6 +40,8 @@ type Manifest = {
   engines?: { node?: string };
   publishConfig?: { access?: string; provenance?: boolean };
   files?: string[];
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 };
@@ -97,7 +101,8 @@ test('the minor of each package version is the plugin API version', () => {
     assert.ok(parts, `${name} is ${version}: its version must read 0.<plugin API version>.<fix>`);
     assert.equal(Number(parts[1]), PLUGIN_API_VERSION,
       `${name} is ${version} while PLUGIN_API_VERSION is ${PLUGIN_API_VERSION}. When the plugin API rises, set the version of `
-      + `both packages/sdk and packages/provider-testing to 0.${PLUGIN_API_VERSION}.0: the minor is the API, and the fix number `
+      + `both packages/sdk and packages/provider-testing to 0.${PLUGIN_API_VERSION}.0, and the examples' development dependencies `
+      + `on them to ^0.${PLUGIN_API_VERSION}.0: the minor is the API, and the fix number `
       + 'starts again at 0. A fix that changes no contract only raises the last number.');
   }
 });
@@ -184,4 +189,36 @@ test('the release\'s version bump leaves the npm packages alone', () => {
   assert.ok(bumped.length > 0);
   assert.deepEqual(bumped.filter((p) => p.startsWith('packages/')), [],
     'the npm packages follow the plugin API, not the product: their version is 0.<API>.<fix>');
+});
+
+/** Every file of `dir` that holds code, outside `node_modules`. */
+function codeFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && /\.(?:m?js|ts)$/.test(e.name))
+    .map((e) => join(e.parentPath, e.name))
+    .filter((file) => !relative(dir, file).split(sep).includes('node_modules'));
+}
+
+test('the examples take the SDK and the bench as development dependencies of the current API', () => {
+  const EXAMPLES = join(REPO, 'examples');
+  const range = `^0.${PLUGIN_API_VERSION}.0`;
+  const problems: string[] = [];
+  let checked = 0;
+  for (const name of readdirSync(EXAMPLES)) {
+    const dir = join(EXAMPLES, name);
+    let manifest: Manifest;
+    try { manifest = manifestOf(dir); } catch { continue; }
+    const code = codeFiles(dir).map((file) => readFileSync(file, 'utf8'));
+    for (const pkg of ['@timon-ai/sdk', '@timon-ai/provider-testing']) {
+      if (manifest.dependencies?.[pkg] && pkg === '@timon-ai/provider-testing') {
+        problems.push(`${name}: ${pkg} is in dependencies — it is AGPL test tooling and must never ship with a plugin`);
+      }
+      if (!code.some((text) => text.includes(pkg))) continue;
+      checked += 1;
+      const declared = manifest.devDependencies?.[pkg] ?? manifest.dependencies?.[pkg];
+      if (declared !== range) problems.push(`${name}: its code names ${pkg}, declared ${declared ?? 'nowhere'}, expected "${range}" in devDependencies`);
+    }
+  }
+  assert.ok(checked >= 30, `only ${checked} example dependencies checked: the scan no longer finds the examples`);
+  assert.deepEqual(problems, []);
 });
