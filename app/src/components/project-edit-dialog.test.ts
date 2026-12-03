@@ -15,7 +15,21 @@ const ACME = { slug: 'acme', name: 'Acme', color: '#112233', icon: '', workspace
 /** The colour the daemon draws from the name "Acme": the same formula as `autoColor`. */
 const AUTO_ACME = '#d742b4';
 
-async function mount(slug: string | null, opts: { agentsLeft?: string[]; agents?: unknown[] } = {}) {
+/** The workspaces, in the order the projects page lists them. */
+const WORKSPACES = [
+  { slug: 'home', name: 'Home', color: '#22aa44', lead_agent: null, projects: [] },
+  { slug: 'work', name: 'work', color: '#3355ff', lead_agent: null, projects: ['acme'] },
+];
+
+type Refusal = { status: number; body: unknown };
+
+async function mount(slug: string | null, opts: {
+  agentsLeft?: string[];
+  agents?: unknown[];
+  tab?: string;
+  /** The daemon's refusal of a write naming this field (PUT), or of every creation (`create`). */
+  refuse?: Partial<Record<'cwd' | 'create', Refusal>>;
+} = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -34,6 +48,12 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[]; agents?
   install('cancelAnimationFrame', dom.window.cancelAnimationFrame.bind(dom.window));
   install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   install('IS_REACT_ACT_ENVIRONMENT', true);
+  // What Radix Select asks of a browser and jsdom does not have.
+  const proto = dom.window.Element.prototype as unknown as Record<string, unknown>;
+  proto.hasPointerCapture = () => false;
+  proto.setPointerCapture = () => {};
+  proto.releasePointerCapture = () => {};
+  proto.scrollIntoView = () => {};
 
   const calls: Call[] = [];
   let agentsLeft = opts.agentsLeft ?? [];
@@ -44,11 +64,16 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[]; agents?
     if (url === '/api/ui/projects' && method === 'GET') {
       return Response.json({ projects: [ACME, { slug: 'beta', name: 'Beta' }] });
     }
-    if (url === '/api/ui/projects' && method === 'POST') return Response.json({ ok: true });
+    if (url === '/api/ui/projects' && method === 'POST') {
+      if (opts.refuse?.create) return Response.json(opts.refuse.create.body, { status: opts.refuse.create.status });
+      return Response.json({ ok: true });
+    }
     if (url === '/api/ui/agents' && method === 'GET') return Response.json({ agents: opts.agents ?? [] });
-    if (url === '/api/ui/projects/acme/meta' && method === 'PUT') {
+    if (url === '/api/ui/workspaces' && method === 'GET') return Response.json({ workspaces: WORKSPACES });
+    if (/^\/api\/ui\/projects\/[^/]+\/meta$/.test(url) && method === 'PUT') {
+      const sent = JSON.parse(String(init.body)) as { color?: string; cwd?: string };
+      if (sent.cwd !== undefined && opts.refuse?.cwd) return Response.json(opts.refuse.cwd.body, { status: opts.refuse.cwd.status });
       // The daemon answers with what it stored: an emptied colour comes back drawn from the name.
-      const sent = JSON.parse(String(init.body)) as { color?: string };
       return Response.json({ meta: { color: sent.color === '' ? AUTO_ACME : sent.color ?? ACME.color } });
     }
     if (url.startsWith('/api/ui/projects/acme') && method === 'DELETE') {
@@ -75,7 +100,7 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[]; agents?
   };
   await React.act(async () => {
     root.render(React.createElement(ProjectEditDialog, {
-      slug, onSaved: () => events.push('saved'), onClose: () => events.push('closed'),
+      slug, tab: opts.tab, onSaved: () => events.push('saved'), onClose: () => events.push('closed'),
     }));
   });
   await settle();
@@ -96,13 +121,42 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[]; agents?
     await settle();
   };
   const type = async (el: Element | null, value: string) => {
-    assert.ok(el instanceof dom.window.HTMLInputElement);
-    const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')?.set;
+    assert.ok(el instanceof dom.window.HTMLInputElement || el instanceof dom.window.HTMLTextAreaElement);
+    const proto = el instanceof dom.window.HTMLInputElement ? dom.window.HTMLInputElement.prototype : dom.window.HTMLTextAreaElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
     await React.act(async () => {
+      el.focus();
       setter?.call(el, value);
       el.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
     await settle();
+  };
+  /** Leaves a field: React's onBlur listens to focusout. */
+  const leave = async (el: Element | null) => {
+    assert.ok(el instanceof dom.window.HTMLElement);
+    await React.act(async () => {
+      el.focus();
+      el.blur();
+    });
+    await settle();
+  };
+  const field = (name: string) => dom.window.document.querySelector<HTMLInputElement>(`#project-field-${name}-input`);
+  const puts = () => calls.filter((c) => c.method === 'PUT');
+  /** Opens the workspace menu and picks the option of `value`. */
+  const pickWorkspace = async (value: string) => {
+    await press(dom.window.document.querySelector('[data-project-workspace-select]'));
+    const option = dom.window.document.querySelector(`[role="option"][data-project-workspace-option="${value}"]`);
+    assert.ok(option, `option ${value}`);
+    await click(option);
+  };
+  const options = async () => {
+    await press(dom.window.document.querySelector('[data-project-workspace-select]'));
+    const listed = Array.from(dom.window.document.querySelectorAll('[role="option"]')).map((o) => o.textContent ?? '');
+    await React.act(async () => {
+      dom.window.document.activeElement?.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    await settle();
+    return listed;
   };
   const unmount = async () => {
     await React.act(async () => { root.unmount(); });
@@ -117,7 +171,7 @@ async function mount(slug: string | null, opts: { agentsLeft?: string[]; agents?
       else delete (globalThis as Record<string, unknown>)[k];
     }
   };
-  return { document: dom.window.document, calls, events, byText, click, named, press, type, unmount };
+  return { document: dom.window.document, calls, events, byText, click, named, press, type, leave, field, puts, pickWorkspace, options, settle, unmount };
 }
 
 test('project.edit.dialog is reserved, not declared: no plugin claims it before its client API', async () => {
@@ -130,19 +184,32 @@ test('project.edit.dialog is reserved, not declared: no plugin claims it before 
   assert.throws(() => plugin.slots.register({ slot: PROJECT_EDIT_DIALOG_SLOT }, () => null), /not declared/);
 });
 
-test('the host reads the record and the panel paints it, its path folded behind its row', async () => {
+test('the panel opens on its Project tab, every field open with the stored record', async () => {
   const view = await mount('acme');
   try {
     assert.ok(view.document.querySelector('[data-project-panel]'), 'the side panel, not a centred popup');
     assert.equal(view.document.querySelector('[data-project-panel] h2')?.textContent, 'Acme', 'the name, from the record the host read');
     assert.equal(view.document.querySelector('[data-project-panel-workspace]')?.textContent, 'work');
     const tabs = Array.from(view.document.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent);
-    assert.deepEqual(tabs, ['Overview', 'Agents', 'Settings'], 'no state line paints: no Git, no Services');
-    await view.press(view.document.querySelector('[data-project-tab="settings"]'));
-    const cwd = view.document.querySelector('[data-project-field="cwd"]');
-    assert.match(cwd?.textContent ?? '', /Folder acme/);
-    assert.ok(!(view.document.body.textContent ?? '').includes('/srv/acme'), 'no path stays on screen');
-    assert.ok(!view.document.querySelector('input'), 'no field stays open');
+    assert.deepEqual(tabs, ['Project', 'Overview', 'Agents'], 'no state line paints: no Git, no Services; no Settings tab');
+    assert.equal(view.document.querySelector('[data-project-tab="project"]')?.getAttribute('data-state'), 'active');
+    assert.equal(view.field('name')?.value, 'Acme');
+    assert.equal(view.field('slug')?.value, 'acme');
+    assert.ok(view.field('slug')?.readOnly, 'the slug is the project\'s for good: the daemon has no rename');
+    assert.equal(view.field('cwd')?.value, '/srv/acme');
+    assert.ok(!view.document.querySelector('[aria-label^="Change"]'), 'no Edit button left');
+    assert.equal(view.document.querySelector('[data-project-save-state]')?.textContent, '', 'nothing saved yet');
+    assert.equal(view.puts().length, 0);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('"Project settings…" still asks for `settings`: the panel opens on Project', async () => {
+  const view = await mount('acme', { tab: 'settings' });
+  try {
+    assert.equal(view.document.querySelector('[data-project-tab="project"]')?.getAttribute('data-state'), 'active');
+    assert.ok(!view.document.querySelector('[data-project-tab="settings"]'));
   } finally {
     await view.unmount();
   }
@@ -165,7 +232,7 @@ test('Git and Services are the project\'s state lines, and a tab none of its lin
   const view = await mount('acme');
   try {
     const tabs = Array.from(view.document.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent);
-    assert.deepEqual(tabs, ['Overview', 'Agents', 'Services', 'Settings'], 'Git hidden, Services shown');
+    assert.deepEqual(tabs, ['Project', 'Overview', 'Agents', 'Services'], 'Git hidden, Services shown');
     await view.press(view.document.querySelector('[data-project-tab="services"]'));
     const services = view.document.querySelector('[role="tabpanel"][data-state="active"]');
     assert.ok(services?.querySelector('[data-ci-line="acme:panel"]'), 'the plugin\'s line, in the panel\'s mode');
@@ -195,20 +262,87 @@ test('a click on an agent opens its conversation, and its chat icon names the ge
   }
 });
 
-test('a field opens in place of its row and saves through the host, the panel staying open', async () => {
+test('a text field saves once left, alone, and nothing leaves while its value is the stored one', async () => {
   const view = await mount('acme');
   try {
-    await view.press(view.document.querySelector('[data-project-tab="settings"]'));
-    await view.click(view.named('Change: Name'));
-    await view.type(view.document.querySelector('[data-project-field-editor="name"] input'), 'Acme Corp');
-    await view.click(view.byText('Save'));
-    const put = view.calls.filter((c) => c.method === 'PUT');
-    assert.equal(put.length, 1);
-    assert.equal(put[0]?.url, '/api/ui/projects/acme/meta');
-    assert.deepEqual(put[0]?.body, { slug: 'acme', name: 'Acme Corp', color: '#112233', workspace: 'work', cwd: '/srv/acme' });
+    await view.leave(view.field('name'));
+    assert.equal(view.puts().length, 0, 'left unchanged: no call');
+    await view.type(view.field('name'), 'Acme Corp');
+    assert.equal(view.puts().length, 0, 'the pause has not run out yet');
+    await view.leave(view.field('name'));
+    assert.deepEqual(view.puts().map((c) => [c.url, c.body]), [['/api/ui/projects/acme/meta', { slug: 'acme', name: 'Acme Corp' }]], 'the field alone');
+    await new Promise((r) => setTimeout(r, 700));
+    await view.settle();
+    await view.leave(view.field('name'));
+    assert.equal(view.puts().length, 1, 'neither the pause nor a second blur writes it again');
     assert.deepEqual(view.events, ['saved'], 'the caller reloads, the panel stays');
-    assert.ok(!view.document.querySelector('[data-project-field-editor]'), 'the field folds back');
     assert.equal(view.document.querySelector('[data-project-panel] h2')?.textContent, 'Acme Corp');
+    assert.equal(view.document.querySelector('[data-project-save-state]')?.textContent, 'Saved');
+    assert.equal(view.field('name')?.value, 'Acme Corp');
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('a pause in the typing saves without leaving the field, the last value winning', async () => {
+  const view = await mount('acme');
+  try {
+    await view.type(view.field('speech'), 'Ships');
+    await view.type(view.field('speech'), 'Ships rockets');
+    await new Promise((r) => setTimeout(r, 700));
+    await view.settle();
+    assert.deepEqual(view.puts().map((c) => c.body), [{ slug: 'acme', speech: 'Ships rockets' }], 'one write, of the last value');
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('a refusal stays under its field with what was typed, and is not sent again', async () => {
+  const refusal = { status: 403, body: { error: 'cwd must be an existing directory on the host: "/nope" (ENOENT)', code: 'project_cwd_denied' } };
+  const view = await mount('acme', { refuse: { cwd: refusal } });
+  try {
+    await view.type(view.field('cwd'), '/nope');
+    await view.leave(view.field('cwd'));
+    assert.equal(view.puts().length, 1);
+    const error = view.document.querySelector('[data-project-field-error="cwd"]');
+    assert.match(error?.textContent ?? '', /existing directory/);
+    assert.equal(view.field('cwd')?.value, '/nope', 'what was typed is kept');
+    assert.equal(view.field('cwd')?.getAttribute('aria-invalid'), 'true');
+    await view.leave(view.field('cwd'));
+    assert.equal(view.puts().length, 1, 'the same refused value is not sent again');
+    assert.ok(!view.events.includes('saved'));
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('an emptied working directory is never written: leaving the field puts the path back', async () => {
+  const view = await mount('acme');
+  try {
+    await view.type(view.field('cwd'), '');
+    await new Promise((r) => setTimeout(r, 700));
+    await view.settle();
+    assert.equal(view.puts().length, 0, 'the pause does not clear it');
+    await view.leave(view.field('cwd'));
+    assert.equal(view.puts().length, 0);
+    assert.equal(view.field('cwd')?.value, '/srv/acme');
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('the workspace is a menu of the workspaces in the page\'s order, then None, saved on the pick', async () => {
+  const view = await mount('acme');
+  try {
+    assert.ok(!view.document.querySelector('[data-project-field="workspace"] input'), 'no free field');
+    assert.match(view.document.querySelector('[data-project-workspace-select]')?.textContent ?? '', /work/);
+    assert.deepEqual(await view.options(), ['Home', 'work', 'None (unsorted)']);
+    await view.pickWorkspace('home');
+    assert.deepEqual(view.puts().map((c) => c.body), [{ slug: 'acme', workspace: 'Home' }], 'the workspace\'s name, at once');
+    assert.equal(view.document.querySelector('[data-project-panel-workspace]')?.textContent, 'Home', 'the head follows');
+    await view.pickWorkspace(':none');
+    assert.deepEqual(view.puts()[1]?.body, { slug: 'acme', workspace: '' }, 'None clears it');
+    assert.equal(view.document.querySelector('[data-project-panel-workspace]')?.textContent, 'No workspace');
   } finally {
     await view.unmount();
   }
@@ -235,51 +369,84 @@ test('the head menu deletes; refused for the agents left, it asks their fate, th
   }
 });
 
-test('creation: one step of rows, no deletion; once created the panel stays on the new project', async () => {
+test('creation: the same form, empty, written by Create; then each field saves by itself', async () => {
   const view = await mount(null);
   try {
     assert.ok(!view.document.querySelector('[data-project-panel-menu]'), 'nothing to delete yet');
     assert.ok(!view.calls.some((c) => c.url === '/api/ui/projects' && c.method === 'GET'));
-    // The name field takes the focus a beat after opening: let it, before typing.
-    await new Promise((r) => setTimeout(r, 100));
-    const name = view.document.querySelector('[data-project-field-editor="name"] input');
-    assert.equal(view.document.activeElement, name);
-    await view.type(name, 'Acme Labs');
-    await view.click(view.byText('Done'));
-    assert.match(view.document.querySelector('[data-project-field="slug"]')?.textContent ?? '', /acme-labs/, 'the slug follows the name');
+    assert.ok(view.document.querySelector('[data-project-form="create"]'));
+    assert.equal(view.document.activeElement, view.field('name'), 'the name takes the focus');
+    await view.type(view.field('name'), 'Acme Labs');
+    assert.equal(view.field('slug')?.value, 'acme-labs', 'the slug follows the name');
+    await view.leave(view.field('name'));
+    assert.equal(view.calls.filter((c) => c.method !== 'GET').length, 0, 'nothing is written before Create');
+    await view.pickWorkspace('work');
+    assert.equal(view.calls.filter((c) => c.method !== 'GET').length, 0, 'a pick neither');
     await view.click(view.document.querySelector('[data-project-create]'));
     const post = view.calls.filter((c) => c.method === 'POST' && c.url === '/api/ui/projects');
-    assert.deepEqual(post.map((c) => c.body), [{ slug: 'acme-labs', name: 'Acme Labs' }]);
+    assert.deepEqual(post.map((c) => c.body), [{ slug: 'acme-labs', name: 'Acme Labs', workspace: 'work' }]);
     assert.deepEqual(view.events, ['saved'], 'the panel stays open');
-    assert.equal(view.document.querySelector('[data-project-tab="overview"]')?.getAttribute('data-state'), 'active', 'on the new project\'s overview');
+    assert.equal(view.document.querySelector('[data-project-tab="project"]')?.getAttribute('data-state'), 'active', 'on the new project\'s form');
+    assert.ok(view.document.querySelector('[data-project-form="edit"]'));
+    assert.equal(view.field('name')?.value, 'Acme Labs', 'what was written, without a blank beat');
+    await view.type(view.field('speech'), 'Labs');
+    await view.leave(view.field('speech'));
+    assert.deepEqual(view.puts().map((c) => [c.url, c.body]), [['/api/ui/projects/acme-labs/meta', { slug: 'acme-labs', speech: 'Labs' }]]);
   } finally {
     await view.unmount();
   }
 });
 
-test('"Auto" really clears the colour: the save sends it empty and the row reads Automatic', async () => {
+test('creation: a missing name and a slug already taken show under their field, the draft kept', async () => {
+  const taken = { status: 400, body: { error: 'The project change was refused', code: 'project_refused', params: { detail: 'project already exists: "acme"' } } };
+  const view = await mount(null, { refuse: { create: taken } });
+  try {
+    await view.click(view.document.querySelector('[data-project-create]'));
+    assert.equal(view.document.querySelector('[data-project-field-error="name"]')?.textContent, 'A name is required.');
+    assert.equal(view.calls.filter((c) => c.method === 'POST').length, 0, 'refused before the daemon');
+    await view.type(view.field('name'), 'Acme');
+    assert.ok(!view.document.querySelector('[data-project-field-error="name"]'), 'typing clears its error');
+    await view.click(view.document.querySelector('[data-project-create]'));
+    assert.equal(view.calls.filter((c) => c.method === 'POST').length, 1);
+    assert.equal(view.document.querySelector('[data-project-field-error="slug"]')?.textContent, 'Another project already uses this slug.');
+    assert.equal(view.field('slug')?.value, 'acme', 'the slug typed is kept');
+    assert.ok(view.document.querySelector('[data-project-form="create"]'), 'still a creation');
+    await view.type(view.field('slug'), 'acme!');
+    await view.click(view.document.querySelector('[data-project-create]'));
+    assert.match(view.document.querySelector('[data-project-field-error="slug"]')?.textContent ?? '', /Invalid slug/);
+    assert.equal(view.calls.filter((c) => c.method === 'POST').length, 1, 'an invalid slug is refused before the daemon');
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('"Auto" really clears the colour, at once; another field saved afterwards does not send it', async () => {
   const { autoColor } = await import('@/lib/project-visual');
   assert.equal(autoColor('Acme'), AUTO_ACME, 'the stand-in daemon draws the same colour as the app');
   const view = await mount('acme');
   try {
-    await view.press(view.document.querySelector('[data-project-tab="settings"]'));
-    assert.match(view.document.querySelector('[data-project-field="color"]')?.textContent ?? '', /#112233/);
-    await view.click(view.named('Change: Color'));
-    await view.click(view.byText('auto'));
-    await view.click(view.byText('Save'));
-    const put = view.calls.filter((c) => c.method === 'PUT');
-    assert.equal(put.length, 1);
-    assert.equal((put[0]?.body as { color?: string }).color, '', 'the emptied colour is sent, not left out');
-    assert.match(view.document.querySelector('[data-project-field="color"]')?.textContent ?? '', /Automatic/);
+    assert.equal(view.field('color')?.value, '#112233');
+    await view.click(view.document.querySelector('[data-project-color-auto]'));
+    assert.deepEqual(view.puts().map((c) => c.body), [{ slug: 'acme', color: '' }], 'the emptied colour is sent, at once');
+    assert.equal(view.field('color')?.value, '', 'the field reads automatic');
+    assert.equal(view.document.querySelector('[data-project-color-auto]')?.getAttribute('aria-pressed'), 'true');
+    await view.leave(view.field('color'));
+    assert.equal(view.puts().length, 1, 'leaving the automatic colour writes nothing');
 
-    // Saving another field afterwards does not send the colour again.
-    await view.click(view.named('Change: Name'));
-    await view.type(view.document.querySelector('[data-project-field-editor="name"] input'), 'Acme');
-    await view.click(view.byText('Save'));
-    const second = view.calls.filter((c) => c.method === 'PUT')[1]?.body as { color?: string };
-    assert.equal(second.color, AUTO_ACME, 'the stored auto colour goes back as it is');
-    assert.match(view.document.querySelector('[data-project-field="color"]')?.textContent ?? '', /Automatic/);
+    await view.type(view.field('name'), 'Acme Two');
+    await view.leave(view.field('name'));
+    assert.deepEqual(view.puts()[1]?.body, { slug: 'acme', name: 'Acme Two' }, 'the colour is not sent again');
   } finally {
     await view.unmount();
   }
+});
+
+test('the field a refusal is about is read from the daemon\'s words', async () => {
+  const { fieldOfRefusal } = await import('./project-edit-dialog');
+  assert.equal(fieldOfRefusal('project already exists: "acme"'), 'slug');
+  assert.equal(fieldOfRefusal('invalid slug "a b"'), 'slug');
+  assert.equal(fieldOfRefusal('icon: an emoji or short text'), 'icon');
+  assert.equal(fieldOfRefusal('cwd must be an absolute path: "x"'), 'cwd');
+  assert.equal(fieldOfRefusal('unknown workspace "x" (known: none)'), 'workspace');
+  assert.equal(fieldOfRefusal('database is locked'), null);
 });

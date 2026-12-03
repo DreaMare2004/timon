@@ -33,6 +33,8 @@ export type ProjectPanelData = {
   /** The missions its agents run now. */
   missions: ActiveAgent[];
   workspace: ProjectWorkspace | null;
+  /** Every workspace, in the order the projects page lists them: the form's choices. Read on a creation too. */
+  workspaces: ProjectWorkspace[];
   /** Last activity in epoch ms, 0 when none is known. */
   lastActivity: number;
   pendingCommands: number;
@@ -83,6 +85,16 @@ export function useProjectPanelData(slug: string | null): ProjectPanelData {
     setActivity(0);
   }, [slug]);
 
+  // A creation has no project to read yet, but its form offers the workspaces.
+  useEffect(() => {
+    if (slug) return;
+    const controller = new AbortController();
+    void readJson<{ workspaces?: ProjectWorkspace[] }>('/api/ui/workspaces', controller.signal).then((ws) => {
+      if (ws && !controller.signal.aborted) setWorkspaces(ws.workspaces ?? []);
+    });
+    return () => controller.abort();
+  }, [slug]);
+
   useEffect(() => {
     if (!slug) return;
     const controller = new AbortController();
@@ -118,6 +130,6 @@ export function useProjectPanelData(slug: string | null): ProjectPanelData {
     const lastActivity = Math.max(activity, record?.last_activity ?? 0);
     const pendingCommands = slug ? pending.projects.find((p) => p.project !== null && same(p.project, slug))?.pending ?? 0 : 0;
     const problems = projectProblems(reported, [commandsProblem(pendingCommands)]);
-    return { record, agents, missions, workspace, lastActivity, pendingCommands, problems };
+    return { record, agents, missions, workspace, workspaces, lastActivity, pendingCommands, problems };
   }, [slug, allAgents, active, record, workspaces, activity, pending, reported]);
 }
