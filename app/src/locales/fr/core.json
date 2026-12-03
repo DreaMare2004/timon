@@ -3569,6 +3569,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "Cet événement de plugin n’est pas enregistré actuellement.",
+      "owner_not_an_account": "Ce déclencheur n’est associé à aucun compte pour recevoir les événements de plugin.",
+      "owner_cannot_use_plugin": "Le propriétaire du déclencheur ne peut pas utiliser ce plugin."
+    },
     "title": "Triggers",
     "subtitle": "Une source — un horaire, un webhook ou un événement interne — lance des actions : une idée TO DO, une task pour un agent, une notification.",
     "tabsLabel": "Sources des triggers",

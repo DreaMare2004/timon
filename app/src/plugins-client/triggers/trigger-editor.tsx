@@ -9,8 +9,8 @@ import { requestJson, triggerApi, TRIGGERS_API } from './api';
 import { TriggerModal, TriggerModalTitle } from './modal';
 import {
   ACTION_TYPES, AUTH_SCHEMES, EVENT_KINDS, EVENT_VARIABLES, FILTER_OPS, MAX_ACTIONS, SCHEDULE_VARIABLES, TASK_TYPES, URGENCIES,
-  draftFromTrigger, draftToBody, emptyAction, emptyCondition, slugify,
-  type ActionDraft, type ActionType, type AuthScheme, type ConditionDraft, type DraftProblem, type EventKind, type FilterDraft,
+  draftFromTrigger, draftToBody, emptyAction, emptyCondition, isEventKind, PATH_RE, slugify,
+  type ActionDraft, type ActionType, type AuthScheme, type ConditionDraft, type BusinessEventInfo, type DraftProblem, type FilterDraft,
   type FilterOp, type TriggerDraft, type TriggerPublic, type TriggerSource,
 } from './model';
 
@@ -36,12 +36,17 @@ function Field({ label, htmlFor, children, hint }: { label: string; htmlFor: str
   );
 }
 
-function SourceStep({ draft, set, editing, slugTouched, onSlug }: {
+type BusinessEventGroup = { label: string; events: BusinessEventInfo[] };
+
+function SourceStep({ draft, set, editing, slugTouched, onSlug, groups, eventVariables, unavailable }: {
   draft: TriggerDraft;
   set: (patch: Partial<TriggerDraft>) => void;
   editing: boolean;
   slugTouched: boolean;
   onSlug: (slug: string) => void;
+  groups: ReadonlyMap<string, BusinessEventGroup>;
+  eventVariables: readonly string[];
+  unavailable: TriggerPublic['unavailable'];
 }): React.ReactElement {
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   return (
@@ -94,9 +99,22 @@ function SourceStep({ draft, set, editing, slugTouched, onSlug }: {
 
       {draft.source === 'event' && (
         <Field label={t('triggersPage.editor.event')} htmlFor="trigger-event">
-          <select id="trigger-event" value={draft.event} onChange={(e) => set({ event: e.target.value as EventKind })} className={SELECT}>
+          <select id="trigger-event" value={draft.event} onChange={(e) => set({ event: e.target.value })} className={SELECT}>
             {EVENT_KINDS.map((kind) => <option key={kind} value={kind}>{t(`triggersPage.events.${kind}`)}</option>)}
+            {[...groups].map(([plugin, group]) => (
+              <optgroup key={plugin} label={group.label}>
+                {group.events.map(({ event, name, version }) => <option key={event} value={event}>{`${name}@${version}`}</option>)}
+              </optgroup>
+            ))}
+            {!isEventKind(draft.event) && ![...groups.values()].some((group) => group.events.some(({ event }) => event === draft.event)) && (
+              <option value={draft.event}>{draft.event}</option>
+            )}
           </select>
+          {unavailable && <p className={HINT}>{t(`triggersPage.eventUnavailable.${unavailable}`)}</p>}
+          {/* code-font: template variables */}
+          {!isEventKind(draft.event) && eventVariables.length > 0 && (
+            <p className={HINT}>{t('triggersPage.editor.variables')} <code className="font-mono">{eventVariables.join(' ')}</code></p>
+          )}
         </Field>
       )}
 
@@ -451,13 +469,13 @@ function ActionCard({ action, index, agents, workflows, onChange, onRemove }: {
   );
 }
 
-function ActionStep({ draft, agents, workflows, set }: {
+function ActionStep({ draft, agents, workflows, variables, set }: {
   draft: TriggerDraft;
   agents: readonly string[];
   workflows: readonly WorkflowChoice[] | null;
+  variables: readonly string[];
   set: (actions: ActionDraft[]) => void;
 }): React.ReactElement {
-  const variables = draft.source === 'schedule' ? SCHEDULE_VARIABLES : draft.source === 'event' ? EVENT_VARIABLES[draft.event] : [];
   return (
     <div className="space-y-3">
       <p className={HINT}>
@@ -497,6 +515,11 @@ export function TriggerEditor({ source, trigger, agents, workflows = null, onClo
   const editing = trigger !== null;
   const [initial] = useState<TriggerDraft>(() => draftFromTrigger(trigger, source, agents[0] ?? ''));
   const [draft, setDraft] = useState<TriggerDraft>(initial);
+  const [groups, setGroups] = useState<ReadonlyMap<string, BusinessEventGroup>>(new Map());
+  const selectedEvent = [...groups.values()].flatMap((group) => group.events).find(({ event }) => event === draft.event);
+  const eventVariables = isEventKind(draft.event)
+    ? EVENT_VARIABLES[draft.event]
+    : (selectedEvent?.fields ?? []).filter((field) => !field.includes('.') && PATH_RE.test(field)).map((field) => `{payload.${field}}`);
   const [step, setStep] = useState(0);
   const [slugTouched, setSlugTouched] = useState(editing);
   const [problem, setProblem] = useState<DraftProblem | null>(null);
@@ -508,6 +531,29 @@ export function TriggerEditor({ source, trigger, agents, workflows = null, onClo
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const resumeFocus = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (source !== 'event') return;
+    let active = true;
+    void Promise.all([
+      requestJson<{ events: BusinessEventInfo[] }>('GET', `${TRIGGERS_API}/business-events`),
+      requestJson<{ plugins: Array<{ id: string; label: string | null }> }>('GET', '/api/ui/plugins'),
+    ]).then(([catalog, plugins]) => {
+      if (!active || !catalog.ok) return;
+      const labels = new Map((plugins.ok ? plugins.data.plugins : []).map(({ id, label }) => [id, label]));
+      const grouped = new Map<string, BusinessEventGroup>();
+      for (const event of catalog.data.events) {
+        let group = grouped.get(event.plugin);
+        if (!group) {
+          group = { label: labels.get(event.plugin) ?? event.plugin, events: [] };
+          grouped.set(event.plugin, group);
+        }
+        group.events.push(event);
+      }
+      setGroups(grouped);
+    });
+    return () => { active = false; };
+  }, [source]);
 
   useEffect(() => {
     if (confirmingDiscard) return;
@@ -591,11 +637,17 @@ export function TriggerEditor({ source, trigger, agents, workflows = null, onClo
           {step === 0 && (
             <SourceStep
               draft={draft} set={set} editing={editing} slugTouched={slugTouched}
+              groups={groups} eventVariables={eventVariables} unavailable={draft.event === initial.event ? trigger?.unavailable : null}
               onSlug={(slug) => { setSlugTouched(true); set({ slug: slug.toLowerCase() }); }}
             />
           )}
           {step === 1 && <FilterStep draft={draft.filter} source={draft.source} set={(filter) => set({ filter })} />}
-          {step === 2 && <ActionStep draft={draft} agents={agents} workflows={workflows} set={(actions) => set({ actions })} />}
+          {step === 2 && (
+            <ActionStep draft={draft} agents={agents} workflows={workflows}
+              variables={source === 'schedule' ? SCHEDULE_VARIABLES : source === 'event' ? eventVariables : []}
+              set={(actions) => set({ actions })}
+            />
+          )}
         </div>
 
         {problem && <p role="alert" className="mt-3 text-[12px] text-destructive">{t(problem.key, problem.vars)}</p>}

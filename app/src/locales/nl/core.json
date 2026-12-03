@@ -3636,6 +3636,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "Deze plug-in-gebeurtenis is momenteel niet geregistreerd.",
+      "owner_not_an_account": "Deze trigger heeft geen account dat plug-in-gebeurtenissen ontvangt.",
+      "owner_cannot_use_plugin": "De triggereigenaar kan deze plug-in niet gebruiken."
+    },
     "title": "Triggers",
     "subtitle": "Een bron — een planning, een webhook of een interne gebeurtenis — voert acties uit: een TO DO-idee, een taak voor een agent, een melding.",
     "tabsLabel": "Triggerbronnen",

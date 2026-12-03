@@ -3636,6 +3636,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "Questo evento del plugin non è attualmente registrato.",
+      "owner_not_an_account": "Questo trigger non è associato a un account per gli eventi dei plugin.",
+      "owner_cannot_use_plugin": "Il proprietario del trigger non può usare questo plugin."
+    },
     "title": "Trigger",
     "subtitle": "Una sorgente — una pianificazione, un webhook o un evento interno — esegue azioni: un’idea TO DO, un’attività per un agente, una notifica.",
     "tabsLabel": "Sorgenti dei trigger",

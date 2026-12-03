@@ -3569,6 +3569,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "This plugin event is currently unregistered.",
+      "owner_not_an_account": "This trigger has no account owner for plugin events.",
+      "owner_cannot_use_plugin": "The trigger owner cannot use this plugin."
+    },
     "title": "Triggers",
     "subtitle": "A source — a schedule, a webhook or an internal event — runs actions: a TO DO idea, a task for an agent, a notification.",
     "tabsLabel": "Trigger sources",

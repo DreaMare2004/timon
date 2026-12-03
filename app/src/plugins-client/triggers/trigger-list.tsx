@@ -10,7 +10,7 @@ import { isModuleOn, useCapabilities } from '@/lib/capabilities';
 import { fmtDate } from '../routines/routines-page';
 import { requestJson, triggerApi, TRIGGERS_API } from './api';
 import {
-  hookUrl, needsScriptApproval, type AuthScheme, type EventConfig, type ScheduleConfig, type TriggerPublic, type TriggerSource, type WebhookConfig,
+  hookUrl, isEventKind, needsScriptApproval, type AuthScheme, type EventConfig, type ScheduleConfig, type TriggerPublic, type TriggerSource, type WebhookConfig,
 } from './model';
 import { copyWithToast } from './modal';
 import { SecretDialog } from './secret-dialog';
@@ -26,7 +26,8 @@ function sourceChip(trigger: TriggerPublic): string {
   if (!config) return trigger.source;
   if (trigger.source === 'schedule') return (config as ScheduleConfig).cron;
   if (trigger.source === 'webhook') return t(`triggersPage.auth.${(config as WebhookConfig).auth}`);
-  return t(`triggersPage.events.${(config as EventConfig).event}`);
+  const event = (config as EventConfig).event;
+  return isEventKind(event) ? t(`triggersPage.events.${event}`) : event;
 }
 
 export type TriggerListState =
@@ -210,6 +211,11 @@ export function TriggerList({ source, excludeRoutines = false }: { source: Trigg
                   <Copy className="size-3" />
                 </Button>
               </div>
+            )}
+            {trigger.unavailable && (
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                {t(`triggersPage.eventUnavailable.${trigger.unavailable}`)}
+              </p>
             )}
             {needsScriptApproval(trigger) && (
               <p className="mt-0.5 text-[11px] text-[hsl(var(--warning))]" data-testid="trigger-script-approval">

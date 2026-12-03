@@ -3636,6 +3636,11 @@
     }
   },
   "triggersPage": {
+    "eventUnavailable": {
+      "event_not_registered": "Dieses Plugin-Ereignis ist derzeit nicht registriert.",
+      "owner_not_an_account": "Dieser Auslöser gehört keinem Konto für Plugin-Ereignisse.",
+      "owner_cannot_use_plugin": "Der Besitzer des Auslösers kann dieses Plugin nicht verwenden."
+    },
     "title": "Trigger",
     "subtitle": "Eine Quelle — ein Zeitplan, ein Webhook oder ein internes Ereignis — führt Aktionen aus: eine TO-DO-Idee, eine Aufgabe für einen Agenten, eine Benachrichtigung.",
     "tabsLabel": "Trigger-Quellen",
