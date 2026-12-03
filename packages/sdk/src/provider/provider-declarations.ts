@@ -3,16 +3,12 @@
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
- * What a provider DECLARES about itself, as data the core reads
- * (`docs/PROVIDERS-SDK.md` § 6.2, C1 to C9; § 4 lists where the core names a
- * provider today and what each remedy is).
+ * What a provider DECLARES about itself, as data the core reads.
  *
  * The core never asks "is this claude?": it asks the provider what it declared.
- * This file is the vocabulary of those declarations and the pure helpers that read
- * them; the code that applies them (`host/binary-path.ts`, `host/isolation.ts`,
- * `equivalence.ts`…) lives with the part of the core it belongs to. Leaf on
- * purpose: the SDK publishes the types, and a provider's tests run the same
- * validation (`runtime.check.definitionProblems`) the daemon runs at registration.
+ * This is the vocabulary of those declarations and the pure helpers that read
+ * them. A provider's tests run the same validation
+ * (`runtime.check.definitionProblems`) the daemon runs at registration.
  */
 /// <reference types="node" preserve="true" />
 import type { BackendCapabilities, LocalEnvPolicy, NormalizedEvent, SpanOp, SpanState } from './types.js';
@@ -236,8 +232,7 @@ export type ProviderLoginRun = (args: readonly string[], env: Readonly<Record<st
     readonly stdout: string;
 }>;
 /**
- * How a CLI signs an account in, as a PURE description the daemon plays
- * (`backends/account-login.ts`): the CLI runs on the daemon's machine while the
+ * How a CLI signs an account in, as a PURE description the daemon plays: the CLI runs on the daemon's machine while the
  * person is in a browser, maybe on another one, so a callback to `localhost` would
  * never reach it. The CLI signs in in a staging folder; only once the identity is
  * checked (not a duplicate, the one expected on a reconnect) does `install` move the
@@ -310,16 +305,16 @@ export type ProviderAccountsDeclaration = {
     readonly host?: ProviderHostSignInDeclaration;
 };
 export type ProviderDeclarations = {
-    /** C1 */
+    /** The CLI program the provider runs: its names, versions and how it installs. */
     readonly binary?: ProviderBinaryDeclaration;
     /**
-     * C2 — folders, relative to the home folder (`.grok`, `.config/opencode`), where
+     * Folders, relative to the home folder (`.grok`, `.config/opencode`), where
      * the CLI keeps its sign-in. A mission running on ANOTHER backend has them
-     * masked; a mission on this one keeps them (`host/isolation.ts`).
+     * masked; a mission on this one keeps them.
      */
     readonly credentialDirs?: readonly string[];
     /**
-     * C2 bis — names of variables of the daemon's environment that MOVE the folder where the CLI
+     * Names of variables of the daemon's environment that MOVE the folder where the CLI
      * keeps its sign-in (`CODEX_AUTH_DIR`, `GROK_AUTH_DIR`). The operator set them on purpose, and
      * the CLI's own error message tells people to; a mission must keep finding its sign-in there.
      * The folder is added to the places `scratch.link` takes a source from — for a provider shipped
@@ -327,35 +322,35 @@ export type ProviderDeclarations = {
      */
     readonly credentialDirEnv?: readonly string[];
     /**
-     * C6 — names of NON-secret variables of the daemon's environment copied into
+     * Names of NON-secret variables of the daemon's environment copied into
      * the CLI's: `COPILOT_HOME`, `OPENCODE_CONFIG`, `HERMES_HOME`… The CLI needs
      * them to find its own sign-in; a name that looks like a credential is refused.
      */
     readonly passthroughEnv?: readonly string[];
-    /** C5 — this provider can serve the daemon's own one-shot tasks (summaries, memory…), with this model. */
+    /** This provider can serve the daemon's own one-shot tasks (summaries, memory…), with this model. */
     readonly oneShot?: {
         readonly model: string;
     };
     /**
-     * C7 — which trace spans an event opens or closes: `'stream-json'` for a provider
+     * Which trace spans an event opens or closes: `'stream-json'` for a provider
      * that speaks claude's vocabulary (`runtime.events`), or its own function.
      * Absent = the provider is not traced.
      */
     readonly spans?: 'stream-json' | ((ev: NormalizedEvent, state: SpanState, eventId: number) => SpanOp[]);
     /**
-     * S7 — this provider takes subscription accounts: several sign-ins of the same CLI,
+     * This provider takes subscription accounts: several sign-ins of the same CLI,
      * each in a folder of its own, that missions run on (`<backend>@<account>`). Who
-     * may use which account, and when, stays the core's (`MULTI-USER.md`); the provider
+     * may use which account, and when, stays the core's; the provider
      * says how its CLI signs in.
      */
     readonly accounts?: ProviderAccountsDeclaration;
-    /** C11 */
+    /** The account's own model list, as the CLI last reported it. */
     readonly modelCache?: ProviderModelCache;
-    /** C12 — the API protocols this provider's CLI can be pointed at (`anthropic`, `openai-responses`). */
+    /** The API protocols this provider's CLI can be pointed at (`anthropic`, `openai-responses`). */
     readonly protocols?: readonly ProviderProtocol[];
-    /** C4 */
+    /** Whether the user is signed in to the CLI, read from the environment it would run with. */
     authStatus?(env: Readonly<Record<string, string>>): ProviderAuthStatus | Promise<ProviderAuthStatus>;
-    /** C9 */
+    /** The provider's logo in the interface. */
     readonly brand?: ProviderBrand;
     /** Cf. `BackendCapabilities`: what this provider cannot do, whatever profile runs it. A key left out = true. */
     readonly capabilities?: Partial<BackendCapabilities>;
@@ -384,7 +379,7 @@ export type TemplateContext = {
  * own separator, so the same declaration serves every OS.
  */
 export declare function expandDirectory(template: string, ctx: TemplateContext): string | null;
-/** What is wrong with the binary declaration (C1); empty = fine. */
+/** What is wrong with the binary declaration; empty = fine. */
 export declare function binaryProblems(binary: unknown): string[];
 /** The value replaced by the real folder of the launcher's package. */
 export declare const NPM_NATIVE_PACKAGE_ROOT = "${packageRoot}";
@@ -394,11 +389,11 @@ export declare function npmNativeProblems(value: unknown): string[];
 export declare function unverifiedProblems(unverified: unknown): string[];
 /** Why a passthrough name is refused, or null. */
 export declare function passthroughProblem(name: unknown): string | null;
-/** Why `dir` cannot be a credential folder of the provider `ownId` (or of a profile among `ownId`), or null (`host/isolation.ts` holds the policy). */
+/** Why `dir` cannot be a credential folder of the provider `ownId` (or of a profile among `ownId`), or null. */
 export declare function credentialDirProblem(dir: unknown, ownId?: string | readonly string[]): string | null;
-/** What is wrong with the accounts declaration (S7): a login driver is five functions and a kind of prompt. */
+/** What is wrong with the accounts declaration: a login driver is five functions and a kind of prompt. */
 export declare function accountsProblems(accounts: unknown): string[];
-/** What is wrong with the brand (C9): oversized, or SVG that is more than a picture. */
+/** What is wrong with the brand: oversized, or SVG that is more than a picture. */
 export declare function brandProblems(brand: unknown): string[];
 /** What is wrong with the declarations of a provider; empty = coherent. */
 export declare function declarationProblems(declares: unknown, ownId?: string): string[];

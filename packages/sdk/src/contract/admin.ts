@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 /**
  * `code` of a refusal:
  *  - `invalid`: the input is wrong, nothing was written;

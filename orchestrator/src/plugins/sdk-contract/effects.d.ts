@@ -1,10 +1,6 @@
 // Generated from packages/sdk/src/contract/effects.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
 /**
  * Effect bodies and handles (`ctx.effect`).
- *
- * Extracted verbatim from `plugins/context.ts`, which re-exports it: the public
- * contract lives in leaf modules so `@timon-ai/sdk` can name it without the
- * implementation (TODO #512, option B).
  */
 /**
  * Function returned by an effect and called during unload. It may be async:

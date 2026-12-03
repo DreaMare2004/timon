@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/questions.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type SeriesPlanMode = 'sequential-here' | 'sequential-new-mission' | 'kanban-full' | 'kanban-code-self' | 'kanban-code-group';
 export type SeriesPlanRole = 'orchestrator' | 'mission' | 'code' | 'review' | 'merge' | 'doc';
 export type SeriesPlanGroupRole = 'code' | 'review' | 'merge' | 'doc';
@@ -7,8 +6,8 @@ export type SeriesPlanGroupRole = 'code' | 'review' | 'merge' | 'doc';
 export type SeriesPlanAnswer = {
     mode: SeriesPlanMode;
     roles: Partial<Record<SeriesPlanRole, SeriesPlanRoleConfig>>;
-    /** Settings per group of volets, keyed by the group names of the form sent.
-     *  Resolution (volet 2): task override > group > series role > project role. */
+    /** Settings per plan group, keyed by the group names of the form sent.
+     *  Resolution: task override > group > series role > project role. */
     groups?: Record<string, SeriesPlanGroupConfig>;
     /** Free text typed below the form. It may qualify or contradict the
      *  choices: the agent must read it. */
@@ -38,7 +37,7 @@ export type SeriesPlanBranch = {
 };
 /** Where a planned job's branch ends up (`SeriesPlanAnswer.finish`). */
 export type SeriesPlanFinish = 'merge' | 'keep';
-/** Settings of a group of volets: per role, the same fields as a global row.
+/** Settings of a plan group: per role, the same fields as a global row.
  *  Absent = the role's global setting (then the project role) applies. */
 export type SeriesPlanGroupConfig = Partial<Record<SeriesPlanGroupRole, SeriesPlanRoleConfig>>;
 /** Setting of one row. Every field is optional: absent = inherit
@@ -67,7 +66,7 @@ export type PluginQuestionItem = Readonly<{
     multiSelect: boolean;
     placeholder: string | null;
 }>;
-/** The Kanban planner an agent opens with `kanban_plan`. `group` is the volet's
+/** The Kanban planner an agent opens with `kanban_plan`. `group` is the part's
  *  group name when the agent proposed one (model settings per group), else `null`. */
 export type PluginQuestionPlan = Readonly<{
     title: string;

@@ -43,7 +43,6 @@ export type ScopedChat = {
         get(id: string): Promise<PluginCommandRequest | undefined>;
     };
 };
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type LayoutProposalStatus = 'pending' | 'applied' | 'dismissed';
 /** `done`: the owner ran a pasted command and said so (optionally with its output). */
 export type CommandRequestStatus = 'pending' | 'allow' | 'paste' | 'deny' | 'done';

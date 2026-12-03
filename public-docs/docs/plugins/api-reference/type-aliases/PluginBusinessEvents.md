@@ -5,6 +5,8 @@
 
 > **PluginBusinessEvents** = `object`
 
+Additive public facades, available from apiVersion 3.
+
 ## Methods
 
 ### publish()

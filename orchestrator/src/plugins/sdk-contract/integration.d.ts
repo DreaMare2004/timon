@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/integration.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 /**
  * Integration contracts and public facades (apiVersion 3). Exporting these
  * types enables no capability; runtime operations require manifest permissions.

@@ -9,7 +9,7 @@
  * local profile's) goes through it unchanged: none of them is asked for a new
  * member, and an absent one keeps the value it had.
  *
- * Mapping, cf. `docs/PROVIDERS-SDK.md` § 7.2:
+ * Mapping:
  *   - `openRemoteSession`              → `remote` transport, `driver` codec;
  *   - `openSession`                    → `stdio-persistent`, `driver` codec;
  *   - `parseLine` + `writeUserInput`   → `lines` codec, on `stdio-persistent`

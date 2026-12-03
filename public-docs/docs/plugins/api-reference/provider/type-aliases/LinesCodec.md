@@ -5,6 +5,9 @@
 
 > **LinesCodec** = `object`
 
+A line-oriented CLI: it talks, one JSON object per line, and listens on
+ stdin (or, per turn, on its argv).
+
 ## Properties
 
 ### kind
@@ -16,6 +19,8 @@
 ### extractSessionId()
 
 > **extractSessionId**(`ev`): `string` \| `null`
+
+The provider's session id carried by an event, if any. Must be pure.
 
 #### Parameters
 
@@ -33,6 +38,8 @@
 
 > **parseLine**(`line`): [`NormalizedEvent`](NormalizedEvent.md)[]
 
+One stdout line into 0..N normalized events; `[]` drops the line.
+
 #### Parameters
 
 ##### line
@@ -48,6 +55,9 @@
 ### writeUserInput()
 
 > **writeUserInput**(`io`, `text`, `images?`): `void`
+
+A follow-up turn onto the persistent process. Never called for a
+ `process-per-turn` provider: its next turn is a new launch.
 
 #### Parameters
 

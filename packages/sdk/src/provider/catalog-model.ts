@@ -3,14 +3,12 @@
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
- * A model offered to the user. A leaf of the backends module: provider
- * profiles name it without pulling the catalogue (registry, database,
- * discovery). Moved verbatim out of `catalog.ts`.
+ * A model offered to the user, as a provider describes it in the catalogue.
  */
 import type { DeclaredReasoningControl, ModelReasoning } from './reasoning-control.js';
 /**
  * How a model ranks inside its own provider's range. The automatic quota fallback
- * (`equivalence.ts`) keeps the calibre of the work it moves: a flagship falls back
+ * keeps the calibre of the work it moves: a flagship falls back
  * on a flagship of another backend, never on a small model by accident.
  */
 export const MODEL_TIERS = ['flagship', 'mid', 'small'] as const;
@@ -27,7 +25,7 @@ export type ModelTier = (typeof MODEL_TIERS)[number];
 export type CatalogModel = {
     /** Value passed as is to the CLI's `--model` flag. */
     slug: string;
-    /** C3 — where this model sits in its provider's range, for the automatic fallback.
+    /** Where this model sits in its provider's range, for the automatic fallback.
      *  Absent = the default model of the profile is a flagship, any other is `mid`. */
     tier?: ModelTier;
     /** Local additions keep their first registration time (milliseconds). */
@@ -41,7 +39,7 @@ export type CatalogModel = {
     /** The user typed `contextWindow` by hand (the provider's page in Settings › AI models › Providers, or the file
      *  of a provider they added). The context gauge then trusts it over the
      *  window the runtime reports: the hand-typed figure exists precisely
-     *  because the reported one was wrong (TODO #175). */
+     *  because the reported one can be wrong. */
     contextWindowDeclared?: boolean;
     /** Present = the model appears in the quick-preset grid of the
      *  dialogs (new mission / fork / compact). Absent = menu only. */

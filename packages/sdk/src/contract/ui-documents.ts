@@ -1,5 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
-
 // Moved from `plugins-bundled/ui-documents/model.ts`, which re-exports it (TODO #512, volet 3).
 /** The document without its HTML. `reply` is present only for whoever may read it (D6, D8). */
 export type UiDocumentView = {

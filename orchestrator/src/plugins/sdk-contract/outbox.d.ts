@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/outbox.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type PluginOutboxMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** Where the call goes: a URL, or the NAME of a granted vault entry holding it. */
 export type PluginOutboxTarget = string | {

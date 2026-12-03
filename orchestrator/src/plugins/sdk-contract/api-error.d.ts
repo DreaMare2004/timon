@@ -1,8 +1,8 @@
 // Generated from packages/sdk/src/contract/api-error.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
 /**
- * The body of an API error the webview can translate (TODO #829).
+ * The body of an API error the web app can translate.
  *
- * The daemon speaks English (AGENTS.md, language rule): `error` stays the
+ * The daemon speaks English: `error` stays the
  * English sentence every existing reader shows — CLI, MCP, agents, plugins.
  * `code` is a stable name the webview looks up under `apiErrors.<code>` in the
  * reader's language, `params` the values its message interpolates. A reader

@@ -6,11 +6,11 @@
  * The adapter from a NATIVE `ProviderDefinition` — what a plugin registers with
  * `ctx.provider.registerProvider` — to the `Dialect` the registry and the runner
  * already speak. It is `fromLegacy` read the other way round, and for the same
- * reason: the runner is not touched (docs/PROVIDERS-SDK.md § 7.1, "Phase 1"), so
+ * reason: the runner is not touched, so
  * everything downstream — profiles, the catalogue, the dispatcher, the reaper —
  * sees a dialect and stays as it was.
  *
- * Mapping, the inverse of `legacy.ts`:
+ * Mapping, the inverse of `fromLegacy`:
  *   - `remote` transport                  → `RemoteDialect`;
  *   - `stdio-persistent` + `driver` codec → `persistentProcess`, `openSession`;
  *   - `stdio-persistent` + `lines` codec  → `persistentProcess`, `parseLine`…;

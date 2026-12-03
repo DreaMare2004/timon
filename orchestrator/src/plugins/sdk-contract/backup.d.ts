@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/backup.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type BackupArchive = {
     name: string;
     bytes: number;

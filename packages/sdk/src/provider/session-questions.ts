@@ -6,11 +6,10 @@
  * `SessionHost.ask` in and out of the `question` card: what a driver may ask,
  * the form the card is opened with, and the answer read back per question.
  *
- * Leaf on purpose (types only): the SDK's testing kit checks a provider's cards
- * with the same rules the daemon applies, and the daemon refuses a card here,
- * before `permissions.ts` — whose own refusal of a malformed form counts
- * towards closing the mission's question channel, a sanction meant for an agent
- * that writes the form itself, not for a provider's translation of it.
+ * The conformance bench checks a provider's cards with the same rules the
+ * daemon applies. A card refused here does not count towards closing the
+ * mission's question channel, a sanction meant for an agent that writes the
+ * form itself, not for a provider's translation of it.
  */
 import type { SessionAnswer, SessionAskRequest, SessionQuestion } from './types.js';
 export declare const SESSION_ASK_MAX_QUESTIONS = 4;

@@ -5,6 +5,9 @@
 
 > **PluginBackendCatalog** = `object`
 
+The catalogue of backends, accounts and models, as the Providers page and the
+agents' tools read it.
+
 ## Properties
 
 ### backends

@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { BackendCapabilities, PermissionModel, RateLimitReporting } from '../provider/types.js';
 import type { CatalogModel } from '../provider/catalog-model.js';
 import type { ReasoningControl } from '../provider/reasoning-control.js';
@@ -10,9 +9,8 @@ export type PluginBackendUnverified = {
 };
 
 /**
- * The catalogue as the page and the tool read it. Spelled out from what
- * `catalogForViewer` (`plugins-bundled/backends/account-routes.ts`) returns:
- * that module proves at compilation that both agree (TODO #512, volet 3).
+ * The catalogue of backends, accounts and models, as the Providers page and the
+ * agents' tools read it.
  */
 export type PluginBackendCatalog = {
   backends: {

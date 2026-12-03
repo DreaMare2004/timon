@@ -2,30 +2,25 @@
 // types and the contract's constants. Functions and classes are declared, not implemented: their
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
+// Every module reached here is free of the database, the host adapter, the settings and
+// the licence (a daemon test pins it), because the conformance bench imports it directly
+// and runs without a daemon.
 /**
  * The behaviour a provider is written with, handed to a plugin by the daemon as
- * `ctx.provider.runtime` (`docs/PROVIDERS-SDK.md` § 6.3, decision of 18/10/2026).
+ * `ctx.provider.runtime`: the daemon's own copy, so a fix to a codec, to the
+ * usage-limit detector or to a session driver reaches every installed plugin at
+ * once. `@timon-ai/sdk/provider` keeps what has no behaviour — types and the
+ * contract's constants — and the test-only package `@timon-ai/provider-testing`
+ * builds a stand-in `ctx` that holds a copy of this object for tests run outside
+ * the daemon.
  *
- * The first version of the kit shipped this code INSIDE the SDK package, so every
- * plugin carried its own copy: a fix to a codec, to the usage-limit detector or
- * to a session driver reached a plugin only when its author published again. A
- * provider now reaches the daemon's own copy, and a fix made here benefits every
- * installed plugin at once. The package `@timon-ai/sdk/provider` keeps what has no
- * behaviour — types and the contract's constants — and the test-only package
- * `@timon-ai/provider-testing` builds a stand-in `ctx` that holds a copy of this object
- * for tests run outside the daemon.
- *
- * Rules of this module:
- *  - LEAVES ONLY. Every module reached here is free of the database, the host
- *    adapter, the settings and the license (`sdk-closure.test.ts`), because the
- *    testing kit imports it directly and runs without a daemon.
  *  - Identity never decides. A plugin may hold a different copy of a class (the
- *    testing kit's), so errors are recognised by `code` and drivers by brand.
+ *    bench's), so errors are recognised by `code` and drivers by brand.
  *  - Redaction is not here: it needs the secrets only the daemon knows
  *    (`ctx.provider.redact`).
  *  - Every namespace is frozen, so a plugin cannot replace a function other
  *    plugins call. This is hygiene, not containment: a plugin runs in the
- *    daemon's process (`SECURITY.md` § 6.4).
+ *    daemon's process.
  */
 import type { definitionProblems, dialectFromDefinition, fromLegacy, LineSessionDriver, openProcessSession, openRemoteSession, createLineSplitter } from './engine/index.js';
 import type { mcpScriptPaths } from './mcp-paths.js';
@@ -53,7 +48,7 @@ import type { sandboxLevelForPermissionMode } from './permission-models.js';
 import type { modelIdsFromList, modelIdsFromSessionNew, normalizeDiscoveredModels } from './model-ids.js';
 import type { exchangeRefreshToken, expiryMs, hhmm, isExpired, serializeRefresh, writeStoreAtomically } from './oauth-store.js';
 export declare const providerRuntime: Readonly<{
-    /** The normalised event vocabulary (C10): what the daemon's readers expect. */
+    /** The normalised event vocabulary: what the daemon's readers expect. */
     events: Readonly<{
         systemInitEvent: typeof systemInitEvent;
         assistantTextEvent: typeof assistantTextEvent;
@@ -158,7 +153,7 @@ export declare const providerRuntime: Readonly<{
         encodeRpcResult: typeof encodeRpcResult;
         encodeRpcError: typeof encodeRpcError;
     }>;
-    /** R4: the Agent Client Protocol client, over pipes the daemon hands the plugin. */
+    /** the Agent Client Protocol client, over pipes the daemon hands the plugin. */
     acp: Readonly<{
         AcpTransport: typeof AcpTransport;
         AcpTransportError: typeof AcpTransportError;

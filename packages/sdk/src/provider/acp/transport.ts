@@ -134,8 +134,8 @@ export type AcpSpawnOptions = Omit<AcpTransportOptions, 'io'> & {
     cwd: string;
     /** The COMPLETE environment, passed verbatim (the host adapter's contract). */
     env?: NodeJS.ProcessEnv;
-    /** How the process starts: the daemon's host adapter in production (see
-     *  `host-transport.ts`), anything in a test. Required, so this module reaches
+    /** How the process starts: the daemon's host adapter in production,
+     *  anything in a test. Required, so this module reaches
      *  nothing of the daemon and can be handed to a provider plugin as it is. */
     spawn: AcpSpawnFn;
     /** SIGTERM → SIGKILL delay of `stop()`, ms. Default 3 000. */

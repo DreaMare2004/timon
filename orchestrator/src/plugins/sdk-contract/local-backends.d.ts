@@ -1,11 +1,7 @@
 // Generated from packages/sdk/src/contract/local-backends.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
 /**
  * A declarative backend file (`~/.timon/backends/<id>.json`, or an entry of a
- * pack's `backends`), as the SDK publishes it (TODO #512, volet 4). Spelled out
- * from `localBackendSchema` (`backends/local-profiles.ts`), which validates it
- * and proves at compilation that both agree: deriving it (`z.infer`) would put
- * zod, the daemon's paths and its registry in every plugin's types. What each
- * field means is documented on the schema.
+ * pack's `backends`): another endpoint served by a CLI Timon already speaks.
  *
  * Held as a member of a carrier type rather than declared as an alias of its
  * own, and with its required fields first: `contract-surface.json` records the

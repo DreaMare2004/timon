@@ -3,7 +3,7 @@
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
- * The shapes of what `ctx.provider.*` returns (`docs/PROVIDERS-SDK.md` § 6.1),
+ * The shapes of what `ctx.provider.*` returns,
  * apart from the code that builds them: this file is types only, so the SDK can
  * publish it without a line of the daemon behind it.
  *
@@ -11,7 +11,7 @@
  * value the plugin must not hold has to travel (the mission's token, the
  * credentials of the user's own MCP servers), the field holds a REFERENCE
  * (`timon-seal-…`) the daemon swaps at the points where the data leaves for the
- * agent's process (`launch-seal.ts`).
+ * agent's process.
  */
 /// <reference types="node" preserve="true" />
 import type { BuildSpawnOpts, ProfileRuntime } from './types.js';
@@ -75,7 +75,7 @@ export type ProviderEnvPlan = {
     /** The project the mission works for, from the agent's declaration or the cwd. */
     readonly project: string | null;
 };
-/** S3 — private per-mission state. */
+/** Private per-mission state. */
 export type ProviderScratch = {
     /**
      * The private folder of this mission, created on first use under the daemon's own
@@ -99,7 +99,7 @@ export type ProviderScratch = {
      */
     profile(profile: ProfileRuntime): ProviderScratchDir;
 };
-/** S5 — masks, in what a provider emits, the values only the daemon knows. */
+/** Masks, in what a provider emits, the values only the daemon knows. */
 export type ProviderRedact = {
     /** `text` with every vault value of 12 characters or more replaced by `***`. */
     text(text: string): string;
@@ -172,7 +172,7 @@ export type ProviderConversation = {
     /** Ends stdin and stops the process with its tree. Safe to call twice. */
     stop(): Promise<void>;
 };
-/** S4 — the programs the manifest declared (`provider.binaries`), and nothing else. */
+/** The programs the manifest declared (`provider.binaries`), and nothing else. */
 export type ProviderBinary = {
     /** Where `name` resolves on this host (the operator's pins, the PATH, the vendor's known folders and what the provider declared), or null. */
     resolve(name: string): Promise<string | null>;
@@ -207,7 +207,7 @@ export type ProviderGeneratedMedia = {
     readonly mime: string;
     readonly name: string;
 };
-/** S6 — adopting into a turn the files a CLI produced. */
+/** Adopting into a turn the files a CLI produced. */
 export type ProviderMedia = {
     /**
      * The pictures the CLI wrote into `directory` since `sinceMs`, copied into the
@@ -229,7 +229,7 @@ export type ProviderMedia = {
      */
     allowShow(missionId: string, directory: string): void;
 };
-/** S8 — one entry of the OS credential store, read-only. */
+/** One entry of the OS credential store, read-only. */
 export type ProviderOsCredentials = {
     /** Forget a cached miss after an explicit sign-in or usage refresh; only a declared entry. */
     invalidate(service: string, account?: string): void;
@@ -249,7 +249,7 @@ export type ProviderAccountContext = {
     /** The account's own private folder (0700): where the CLI keeps THIS sign-in. Point the CLI at it (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`) so it does not fall back on the host's. */
     readonly configDir: string;
 };
-/** S7 — which account a launch is for. Who may use which account is the core's; the sign-in flow is `declares.accounts`. */
+/** Which account a launch is for. Who may use which account is the core's; the sign-in flow is `declares.accounts`. */
 export type ProviderAccount = {
     /**
      * The account the profile of this launch runs on, or undefined for the host's own

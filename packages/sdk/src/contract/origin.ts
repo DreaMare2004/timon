@@ -1,4 +1,4 @@
-/** Who caused a write, as the events a plugin receives carry it (TODO #512). */
+/** Who caused a write, as the events a plugin receives carry it. */
 
 // Moved from `write-origin.ts`, which re-exports it (TODO #512, volet 3).
 export type WriteOrigin = Readonly<{

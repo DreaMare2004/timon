@@ -2,29 +2,21 @@
 // types and the contract's constants. Functions and classes are declared, not implemented: their
 // behaviour reaches a plugin through `ctx.provider.runtime`. A daemon test holds this copy equal to
 // its original (`sdk-provider-mirror.test.ts`): change both together.
+// The forms server was called `timon_permission`, with the tools `ask_user` and
+// `ask_series_plan`: an agent asked to "open a Kanban permission request" was drawn to
+// `ask_user` by the word "permission". The script's path and `FORM_CARD_TOOL` kept their old
+// names on purpose (a config written before the rename, the events of past missions). The
+// shim is a standalone script and cannot import this module: the names are written there a
+// second time, and a daemon test holds the two together.
 /**
- * Names of the forms MCP server — `bin/permission-mcp.mjs` — and of its tools.
+ * Names of the forms MCP server and of its tools: every tool that opens a form
+ * in the UI and blocks until the person answers.
  *
- * The server carries every tool that opens a form in the UI and blocks until
- * the human answers. It was called `timon_permission`, with the tools
- * `ask_user` and `ask_series_plan`: an agent asked to "open a Kanban
- * permission request" was drawn to `ask_user` by the word "permission", and
- * "series" is not a word a user says. Hence `timon_ask`, `question` and
- * `kanban_plan`.
- *
- * TWO THINGS DID NOT MOVE, on purpose:
- *  - the script's path and `PERMISSION_MCP_PATH`: a config written before the
- *    rename still points at a file that exists;
- *  - the identifier of a form CARD, `FORM_CARD_TOOL`. It is persisted in the
- *    events of every past mission and read back by the UI; the shim keeps
- *    posting it whatever name the model called. It is NOT derived from the
- *    tool's public name, and the public name `question` is never mapped onto
- *    it at the daemon's entry: a backend's own tool can be called `question`
- *    (opencode has one), and its permission request must stay an Allow/Deny
- *    card rather than be read as a malformed form.
- *
- * The shim is a standalone script and cannot import this module: the names are
- * written there a second time, and `ask-mcp.test.ts` holds the two together.
+ * The identifier of a form CARD, `FORM_CARD_TOOL`, is not derived from a tool's
+ * public name, and the public name `question` is never mapped onto it: a
+ * backend's own tool can be called `question` (opencode has one), and its
+ * permission request must stay an Allow/Deny card rather than be read as a
+ * malformed form.
  */
 /** The MCP server's name, as every dialect registers it. */
 export const ASK_MCP_SERVER = 'timon_ask';
@@ -34,7 +26,7 @@ export const ASK_MCP_SERVER = 'timon_ask';
 export declare const LEGACY_ASK_MCP_SERVER = "timon_permission";
 /** A one-off decision: questions with buttons. */
 export const ASK_TOOL_QUESTION = 'question';
-/** The Kanban planner: how a chantier runs, and with which models. */
+/** The Kanban planner: how a piece of work runs, and with which models. */
 export const ASK_TOOL_KANBAN_PLAN = 'kanban_plan';
 /** The Allow/Deny round trip. Called by the harness, never by the model. */
 export const ASK_TOOL_REQUEST = 'request';

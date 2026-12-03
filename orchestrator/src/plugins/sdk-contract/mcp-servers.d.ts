@@ -6,7 +6,6 @@ export type ScopedMcpServers = {
     /** `true` when the server existed. */
     rm(id: string): Promise<boolean>;
 };
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type OAuthClient = {
     client_id: string;
     client_secret?: string;
@@ -55,7 +54,7 @@ export type McpServer = {
      *  routes the agent through a proxy pinned to the address it checked.
      *  `false`: a mission holding agents:privileged-config wrote it last. Absent
      *  on a server a mission declared: written before the rule, held to it at
-     *  boot (TODO #577). */
+     *  boot. */
     public_only?: boolean;
     /** Set when the server was connected from the Apps catalogue
      *  (`@timon/mcp-apps`): the slug of its entry. Disconnecting from Apps only
@@ -91,7 +90,7 @@ export type McpHttpConfig = {
     /**
      * OAuth state for this server. Populated by the /api/mcp/:id/oauth/* routes.
      * When present, a launch hands the CLI the daemon's relay instead of the
-     * server (`mcp-relay.ts`): the relay adds the bearer, refreshed when due.
+     * server: the relay adds the bearer, refreshed when due.
      */
     oauth?: {
         metadata: OAuthMetadata;

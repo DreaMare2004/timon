@@ -15,7 +15,7 @@
  *  - `agent_thought_chunk`: an agent sends ~165 per turn (Hermes). They fold
  *    into ONE `{type:'thinking'}` block, emitted when something else happens.
  *    Persisting each fragment would blow up the events table; the UI already
- *    joins thinking blocks (`app/src/lib/thinking.ts`).
+ *    joins thinking blocks.
  *  - `agent_message_chunk`: streamed as ephemeral deltas, and the assembled text
  *    is persisted once as an `assistant` message (deltas are never stored).
  *  - `tool_call` / `tool_call_update`: an agent opens a call with an empty

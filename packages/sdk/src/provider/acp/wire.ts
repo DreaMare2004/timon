@@ -4,8 +4,7 @@
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
  * The few shapes of the Agent Client Protocol that cross a module boundary,
- * free of any I/O so a provider author can import them. Moved verbatim out of
- * `transport.ts`, which re-exports them.
+ * free of any I/O so a provider author can import them.
  */
 export type AcpRecord = Record<string, unknown>;
 /** Stdio MCP server as `session/new.mcpServers` wants it. `env` is a list of

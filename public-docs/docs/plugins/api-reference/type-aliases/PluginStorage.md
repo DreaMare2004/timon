@@ -11,6 +11,8 @@
 
 > `readonly` **dir**: `string`
 
+`~/.timon/plugins-data/<id>/`, created on first access.
+
 ***
 
 ### kv

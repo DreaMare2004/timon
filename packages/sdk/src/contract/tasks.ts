@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { WriteOrigin as TaskOrigin } from './origin.js';
 
 // Spelled out from the constant of `db.ts`, which proves at compilation that both agree (TODO #512, volet 3).
@@ -22,7 +21,7 @@ export type PluginTask = {
   done_comment: string | null;
   done_summary: string | null;
   group_id: string | null;
-  /** Group of volets of the series plan; `null` = none. */
+  /** Group of the series plan this task belongs to; `null` = none. */
   plan_group: string | null;
   pipeline: string | null;
   base_branch: string | null;
@@ -76,7 +75,7 @@ export type PluginTaskInput = {
   type?: string;
   project?: string | null;
   groupId?: string | null;
-  /** Group of volets of the series plan (≤ 60 chars): the task and the chain
+  /** Group of the series plan (≤ 60 chars): the task and the chain
    *  after it resolve their LLM and fallback on the group's rules first. */
   planGroup?: string | null;
   /** TO DO idea this task works on; only an idea the caller owns. */

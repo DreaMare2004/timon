@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/notifications.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type NotificationType = 'action_required' | 'alert' | 'report';
 export type PluginNotification = Readonly<{
     id: string;

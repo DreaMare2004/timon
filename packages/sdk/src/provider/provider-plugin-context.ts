@@ -6,11 +6,10 @@
  * The part of `PluginContext` a provider plugin uses, written structurally so the
  * SDK can publish it on its own: `apply(ctx)` of a provider plugin is typed with
  * this, and nothing else of the host contract has to travel with the provider kit.
- *
- * A compile-time guard at the end of `plugins/context.ts` asserts that the whole
- * `PluginContext` is assignable to it, so the two cannot drift: widening one
- * member here without the host providing it fails the build.
  */
+// A compile-time guard in the daemon asserts that the whole `PluginContext` is assignable to
+// it, so the two cannot drift: widening one member here without the host providing it fails
+// the build.
 import type { NativeProviderDefinition } from './engine/definition.js';
 import type { BuildSpawnOpts } from './types.js';
 import type { ProviderCredentialStore, ProviderAccount, ProviderBinary, ProviderEnvPlan, ProviderGit, ProviderMcpOptions, ProviderMcpPlan, ProviderMedia, ProviderOsCredentials, ProviderRedact, ProviderScratch } from './provider-services.js';
@@ -39,7 +38,7 @@ export type ProviderServices = {
     /** A custom profile's model controls, resolved by the daemon's catalogue. */
     modelReasoning(profile: import('./types.js').ProfileRuntime, model: string | undefined): Promise<import('./reasoning-control.js').ModelReasoning | undefined>;
     /**
-     * S1 — Timon's MCP servers for the mission being launched, neutral, with the
+     * Timon's MCP servers for the mission being launched, neutral, with the
      * identity as a reference the daemon swaps for the mission's token where the
      * data reaches the MCP servers: the stdin payload of the launch, the session's
      * pipe, a file written with `scratch.writeFile`. Never the command line nor the
@@ -49,29 +48,29 @@ export type ProviderServices = {
      */
     mcp(spawn: BuildSpawnOpts, options?: ProviderMcpOptions): Promise<ProviderMcpPlan>;
     /**
-     * S2 — the base environment of the mission's process: what a provider that
+     * The base environment of the mission's process: what a provider that
      * inspects the environment (to find an API key) must start from, without
      * rebuilding what the daemon decides. A third-party provider gets no vault
      * value and none of the daemon's environment.
      */
     env(spawn: BuildSpawnOpts): Promise<ProviderEnvPlan>;
-    /** S3 — a private folder per mission, with the file operations that go wrong by hand. */
+    /** A private folder per mission, with the file operations that go wrong by hand. */
     readonly scratch: ProviderScratch;
     /**
-     * S4 — the programs the manifest declares: where they are, which version, a short
+     * The programs the manifest declares: where they are, which version, a short
      * question to ask them, a headless server to start. Only a name in `provider.binaries`;
      * the process gets no credential of the daemon's. A probe never opens a session.
      */
     readonly binary: ProviderBinary;
-    /** S3 bis — the folders a sandboxed CLI must be able to write for git to work in a working directory. */
+    /** The folders a sandboxed CLI must be able to write for git to work in a working directory. */
     readonly git: ProviderGit;
-    /** S7 — the subscription account a launch runs on. */
+    /** The subscription account a launch runs on. */
     readonly account: ProviderAccount;
-    /** S6 — adopt into a turn the pictures a CLI produced. */
+    /** Adopt into a turn the pictures a CLI produced. */
     readonly media: ProviderMedia;
-    /** S8 — one entry of the OS credential store, read-only, only if the manifest declared it. */
+    /** One entry of the OS credential store, read-only, only if the manifest declared it. */
     readonly osCredentials: ProviderOsCredentials;
-    /** S5 — the daemon's redaction, applied to what your provider emits. */
+    /** The daemon's redaction, applied to what your provider emits. */
     readonly redact: ProviderRedact;
     /**
      * Registers a provider written against the SDK: a `ProviderDefinition` (transport ×

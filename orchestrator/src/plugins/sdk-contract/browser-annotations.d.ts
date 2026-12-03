@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/browser-annotations.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { SecretHint } from './browser-recordings.js';
 import type { ProjectEventOrigin } from './origin.js';
 export interface AnnotationRect {
@@ -80,10 +79,7 @@ export type BrowserAnnotationSourceView = {
 };
 export type PluginBrowserAnnotation = Readonly<Omit<BrowserAnnotationMetadata, 'ownerUserId' | 'thumbnailBytes'>>;
 export type PluginBrowserAnnotationRef = BrowserAnnotationExternalRef;
-/**
- * What `ownerAnnotationView` (`browser-annotations.ts`) returns for the page, the source and the
- * resolution, spelled out: that module proves at compilation that both agree (TODO #512, volet 3).
- */
+/** The page, the source and the resolution of an annotation, as its owner reads them. */
 type OwnerView = {
     page: {
         textWithheld: false;

@@ -58,7 +58,7 @@ export type NormalizedEvent = {
  * EPHEMERAL BY CONTRACT: `processEvent` short-circuits this type BEFORE
  * `insertEvent`/`appendAgentLog` — a 3-minute turn produces thousands of
  * deltas; persisting them would blow up the `events` table (which feeds SSE
- * replay and summary.ts). They only travel on the bus and SSE. The full
+ * replay and summaries). They only travel on the bus and SSE. The full
  * `assistant` message remains the only persisted source: after a page
  * reload we fall back to block-by-block display.
  */
@@ -83,7 +83,7 @@ export type AssistantDeltaPayload = {
  */
 export const PROVIDER_RETRY = 'provider_retry';
 /** What the provider is retrying against. `rate_limit` is a short throttle the
- *  provider absorbs itself, not the quota wall `rate-limit.ts` detects. */
+ *  provider absorbs itself, not the quota wall `rateLimitFromEvent` detects. */
 export const PROVIDER_RETRY_KINDS = ['transport', 'rate_limit', 'overloaded', 'server'] as const;
 export type ProviderRetryKind = (typeof PROVIDER_RETRY_KINDS)[number];
 /** Payload of a `provider_retry` event. `attempt` and `max` are null when the
@@ -124,8 +124,8 @@ export type BuildSpawnOpts = {
     /** Resolved memory directory to inject via --add-dir, or undefined if
      *  memory_scope is NONE or not set. */
     memoryDir?: string;
-    /** Folders outside the working directory a person gave the agent
-     *  (`agent-extra-dirs.ts`), each checked by the daemon at this launch:
+    /** Folders outside the working directory a person gave the agent,
+     *  each checked by the daemon at this launch:
      *  `read` to read, `write` to read and write. The fence enforces both when
      *  it applies; a dialect tells its CLI (Claude and Copilot `--add-dir`, Codex
      *  `writable_roots` for `write`) and must never make a `read` one writable.
@@ -139,7 +139,7 @@ export type BuildSpawnOpts = {
      *  to the agent. Absent = declare them, as always. */
     timonMcp?: boolean;
     /** This mission must run no shell command and read or write no file (the
-     *  conversion mission of a browser recording, TODO #469, #471): the dialect
+     *  conversion mission of a browser recording): the dialect
      *  removes or disables every tool of its CLI that runs a command, reads or
      *  writes a file, or reaches a server the daemon did not hand it (an account
      *  connector), whatever `cfg` says; only the mission's MCP servers stay. The
@@ -152,7 +152,7 @@ export type BuildSpawnOpts = {
      *  Absent = an ordinary turn. */
     agentCommand?: boolean;
     /** This launch is one of the daemon's own one-shot prompts (summary,
-     *  compaction, title, memory pass: `summary.ts`), whose input may carry text
+     *  compaction, title, memory pass), whose input may carry text
      *  a third party wrote. A provider whose agent arbitrates its own tool uses
      *  confines it here (ACP `AcpAgentSpec.oneShotEnv`): the daemon's refusal of
      *  every permission request never reaches such an agent. Absent = a mission. */
@@ -212,7 +212,7 @@ export type PermissionModel = (typeof PERMISSION_MODELS)[number];
  *     proves NOTHING — an unexplained death stays `unknown`, never "no
  *     rate limit".
  *
- * This value drives no heuristic: `rate-limit.ts` applies every known rule
+ * This value drives no heuristic: `rateLimitFromEvent` applies every known rule
  * to every dialect (they are mutually exclusive). It is here to qualify
  * SILENCE, which no probe can do on its own.
  */
@@ -317,7 +317,7 @@ export type UsageProbeOptions = {
  *
  * `wireApi`: `"responses"` is the only value accepted by codex 0.130 for a
  * declared provider — `"chat"` makes config.toml fail to load at startup
- * (explicit CLI message, cf. docs/BACKEND_PROFILES.md). The field stays a
+ * (explicit CLI message). The field stays a
  * `string` so we do not freeze a constraint that belongs to one CLI version.
  */
 export type ProviderConfig = {
@@ -345,7 +345,7 @@ export type BackendProfile = {
     disabled?: boolean;
     rank?: number;
     /**
-     * C3 — where this backend stands among the candidates of the automatic quota
+     * Where this backend stands among the candidates of the automatic quota
      * fallback (lowest first). Absent = never chosen automatically: a profile with
      * no declared rank is reachable only through an explicit fallback (task, series,
      * global setting), which is what a custom provider of unknown calibre should be.
@@ -365,7 +365,7 @@ export type BackendProfile = {
      */
     vendor?: string;
     /**
-     * Logo key, resolved to an SVG component by the UI (`brand-icons.tsx`).
+     * Logo key, resolved to an SVG component by the UI.
      * Separates the profile's visual identity from its React implementation;
      * an unknown key degrades to a badge with the initial, never to an error.
      */
@@ -380,7 +380,7 @@ export type BackendProfile = {
     /** Binary to spawn. Absent → the dialect's. */
     cmd?: string;
     /**
-     * C2 for ONE profile — folders, relative to the home folder, where the CLI keeps THIS
+     * `credentialDirs` for ONE profile — folders, relative to the home folder, where the CLI keeps THIS
      * profile's sign-in, for a profile whose id differs from its dialect's (`ollama-cloud`
      * on `codex`, folder `.ollama`). The mission keeps them, every other backend has them
      * masked, and they REPLACE what the dialect declared for this profile: it does not
@@ -397,8 +397,8 @@ export type BackendProfile = {
     /**
      * Env values set first, `envFrom` overriding them when its source exists.
      * A literal string is a fixed, NON-secret value; a credential is a
-     * `{ secret: '<NAME>' }` reference to a vault entry, opened at each spawn
-     * (cf. `./credentials.ts`). A reference whose entry is missing or unreadable
+     * `{ secret: '<NAME>' }` reference to a vault entry, opened at each spawn.
+     * A reference whose entry is missing or unreadable
      * makes the profile inactive, same as a missing `requiredEnv` variable.
      */
     env?: Record<string, EnvValue>;
@@ -426,7 +426,7 @@ export type BackendProfile = {
      * Oldest CLI version known to accept this profile's model list. Checked
      * once per daemon lifetime before the first spawn (`--version`): an older
      * CLI rejects the newest slugs with an error nobody can act on from the
-     * chat. A tester on codex 0.133 could not start gpt-5.6-sol (TIM-0009).
+     * chat.
      */
     minCliVersion?: string;
     /** Models offered in the UI. May be empty when the upstream list is not
@@ -438,7 +438,7 @@ export type BackendProfile = {
      * continuously: a list frozen in the code ages between two commits,
      * whereas upstream knows the truth. What is discovered takes precedence
      * over `models`, which remains the fallback (and the source of metadata:
-     * `presetLabel`, `contextWindow`, labels). Cf. `model-discovery.ts`.
+     * `presetLabel`, `contextWindow`, labels).
      */
     modelsEndpoint?: {
         /** Absolute URL to query with GET. */
@@ -555,7 +555,7 @@ export type ProfileRuntime = {
     knownModels?: readonly string[];
 };
 /** One write to `trace_spans`: open a span (possibly already terminal for an
- *  instantaneous one) or close a `running` one. Re-exported from `db.ts` so
+ *  instantaneous one) or close a `running` one, so
  *  a dialect emits exactly what the store applies. */
 export type { SpanOp } from './span-types.js';
 import type { SpanOp } from './span-types.js';
@@ -569,8 +569,8 @@ export type OpenSpan = {
 };
 /**
  * Per-mission span state, owned by `RunningAgent` and mutated in place by
- * `Dialect.spans`. Rebuilt on `--resume` from the mission's `running` spans
- * (cf. `trace-recorder.ts`), so a turn cut by a crash is closed by the
+ * `Dialect.spans`. Rebuilt on `--resume` from the mission's `running` spans,
+ * so a turn cut by a crash is closed by the
  * `result` of the resumed process rather than left open forever.
  */
 export type SpanState = {
@@ -872,7 +872,7 @@ export type SessionOpenArgs = {
      *  driver never logs it. Absent = the servers get the non-secret identity
      *  only. A dialect a PLUGIN registered gets `TIMON_API_TOKEN` as a reference,
      *  not the token: write it where the token belongs and the daemon swaps it on
-     *  the way to the process (`mission-token-seal.ts`). */
+     *  the way to the process. */
     readonly mcpEnv?: Readonly<Record<string, string>>;
     /** For whom this session is opened — the same context the profile's `env`
      *  resolver received for this launch. Always set by the daemon; optional in
@@ -909,7 +909,6 @@ export type RemoteSessionOpenArgs = Omit<SessionOpenArgs, 'io' | 'host' | 'mcpEn
  * `apiVersion: 11` (registration then refuses a dialect whose declarations
  * contradict each other, `dialectProblems`) and are written with
  * `@timon-ai/sdk/provider`, tested with `@timon-ai/provider-testing`.
- * Cf. `docs/SDK-COMPAT.md` § 33.
  */
 /**
  * What a USER-ADDED profile (a `~/.timon/backends/*.json` file, or the form
@@ -1030,7 +1029,7 @@ export interface Dialect {
     parseLine(line: string): NormalizedEvent[];
     extractSessionId(ev: NormalizedEvent): string | null;
     /**
-     * Trace spans this event opens or closes (PRD §4.1). `state` is the
+     * Trace spans this event opens or closes. `state` is the
      * mission's open-span bookkeeping, mutated in place; `eventId` is the
      * `events.id` of the persisted line (span `seq` / `event_id_*`). Absent =
      * the dialect is not traced: the caller records nothing, never guesses.
@@ -1096,7 +1095,7 @@ export interface Backend {
      * does find the thread (verified) — always restarted on a new mission,
      * without the in-progress plan's context.
      *
-     * `true` for codex since #607: its per-mission CODEX_HOME outlives a kill
+     * `true` for codex: its per-mission CODEX_HOME outlives a kill
      * until the retention purge, and a resume that misses the rollout is replayed
      * on a fresh thread by `session.notFound`.
      *
@@ -1210,7 +1209,7 @@ export interface Backend {
      */
     readonly maxPromptBytes?: number;
     /** Cf. `Dialect.nativeCompact`. Absent = the agent cannot compact its own
-     *  session: a compaction summarizes and forks (`mission-compact.ts`). */
+     *  session: a compaction summarizes and forks. */
     readonly nativeCompact?: NativeCompact;
     /**
      * Bound programmatic compaction runner, present when `nativeCompact` uses

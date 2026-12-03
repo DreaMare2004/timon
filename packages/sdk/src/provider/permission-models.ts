@@ -16,9 +16,6 @@
  *   protocol   — the agent asks through its protocol (ACP
  *                `session/request_permission`); the session driver forwards it
  *                to `SessionHost.requestPermission`.
- *
- * A leaf of the backends module: the mapping is moved verbatim out of
- * le plugin `provider-codex` (`official-providers/provider-codex/lib/codex.js`).
  */
 /** Map our agent.permission_mode → a sandbox level, as Codex's `--sandbox` has
  *  them. Only three levels (read-only / workspace-write / danger-full-access),
@@ -89,8 +86,8 @@ export type FencedArgs = {
 };
 /**
  * An option of `offArgs` whose value is a JSON object, which the launch also
- * passes as a JSON object (claude's `--settings`: the write guard's hook,
- * TODO #1239), is folded into the launch's own value instead of being passed
+ * passes as a JSON object (claude's `--settings`: the write guard's hook),
+ * is folded into the launch's own value instead of being passed
  * twice: a CLI reads one value per option, and the second would silently drop
  * the first. The declaration's keys win, one level deep. Anything else is
  * left as it was. Pure.

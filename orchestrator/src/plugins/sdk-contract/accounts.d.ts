@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/accounts.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type AccountState = 'active' | 'cooldown' | 'reauth';
 export type PluginAccountUser = {
     id: string;

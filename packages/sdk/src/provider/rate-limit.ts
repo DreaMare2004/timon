@@ -4,19 +4,9 @@
 // its original (`sdk-provider-mirror.test.ts`): change both together.
 /**
  * "Usage limit reached" detection on a NORMALISED event, for every
- * dialect.
- *
- * WHY THIS MODULE: the same question was settled in two places with
- * two different vocabularies.
- *   - `agent.ts` (live stream) knew the three shapes: `rate_limit_event`,
- *     `result` in 429, and the text message a dialect without a structured
- *     status produces.
- *   - `db.ts` (after-the-fact autopsy, `detectMissionDeathSignal`) only knew
- *     the first two — that is the vocabulary of a single dialect.
- * Consequence: a mission killed by the quota on a backend that only reports
- * text died WITHOUT a signal, so its task went back to a silent BLOCKED. Very
- * exactly the incident `interruption.ts` was written to eliminate, left
- * open for the other backends.
+ * dialect: the live stream and the after-the-fact autopsy of a mission read
+ * the same three shapes (`rate_limit_event`, `result` in 429, and the text
+ * message a dialect without a structured status produces).
  *
  * The rules apply to EVERY dialect, without a name test: they are
  * mutually exclusive (a dialect that emits no `rate_limit_event`
@@ -24,8 +14,8 @@
  * the textual rule. The `Dialect.rateLimitReporting` capability therefore does NOT drive
  * the detection — it DESCRIBES what can be expected of a dialect, and that is
  * what allows saying of a silent death that it is `unknown` rather than
- * "not a rate limit" (see `interruption.ts`). Necessary, because
- * the autopsy (`db.ts`) works on persisted events whose original backend
+ * "not a rate limit". Necessary, because
+ * the autopsy works on persisted events whose original backend
  * is no longer reliably known.
  *
  * Shape reminder: every backend rewrites its native stream into
@@ -42,7 +32,7 @@
  */
 export type RateLimitHit = {
     /**
-     * Two families that must NOT be handled alike (incident 2026-09-01, grok):
+     * Two families that must NOT be handled alike:
      *
      *   - `rate_limit`: a usage window is full. It reopens BY ITSELF, so a
      *     time-bounded cooldown is the right answer.
@@ -65,7 +55,7 @@ export type RateLimitHit = {
      * The request is QUEUED while waiting for the quota, not rejected. The turn
      * can still succeed: it is a reason to mark the agent "paused", not
      * to conclude it died of it. The autopsy reads one as a cause only when the
-     * mission ended still waiting on it (`queuedQuotaWall`, db.ts).
+     * mission ended still waiting on it.
      */
     pending: boolean;
 };

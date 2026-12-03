@@ -1,5 +1,4 @@
 // Generated from packages/sdk/src/contract/automation.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { WriteOrigin as TodoOrigin } from './origin.js';
 import type { TaskType } from './tasks.js';
 export type TriggerTestResult = {

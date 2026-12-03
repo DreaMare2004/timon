@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { ProjectEventOrigin } from './origin.js';
 
 // Spelled out from the constants of `browser-recording-rules.ts`, which proves at compilation that both agree (TODO #512, volet 3).
@@ -67,7 +66,7 @@ export type BrowserRecordingMetadata = {
   learnMissionId: string | null;
   /**
    * The skill the conversion mission created, once it has: the server lets that mission create
-   * one `browser-*` skill and nothing else (`users/skills-mcp-guard.ts`), and records it here.
+   * one `browser-*` skill and nothing else, and records it here.
    */
   learnedSkillId: string | null;
   /** False once the raw steps were dropped (after learning, or at the purge). */

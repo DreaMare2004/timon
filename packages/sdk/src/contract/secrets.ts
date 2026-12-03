@@ -1,9 +1,5 @@
 /**
  * `ctx.secrets`.
- *
- * Extracted verbatim from `plugins/context.ts`, which re-exports it: the public
- * contract lives in leaf modules so `@timon-ai/sdk` can name it without the
- * implementation (TODO #512, option B).
  */
 
 // Moved from `secrets/broker.ts`, which re-exports it (TODO #512, volet 3).
@@ -17,7 +13,7 @@ export interface BrokerHttpResult {
 
 /**
  * Read access to the secrets vault. Asynchronous although the local provider is
- * synchronous: an external provider (SECRETS-VAULT.md §3.2, Doppler, Vault)
+ * synchronous: an external provider (Doppler, Vault)
  * would need the network, and widening the signature later would mean a new
  * `apiVersion`.
  */

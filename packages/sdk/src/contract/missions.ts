@@ -1,9 +1,5 @@
 /**
  * Mission spawn input and remote MCP tokens (`ctx.missions.spawn`, `ctx.mcp`).
- *
- * Extracted verbatim from `plugins/context.ts`, which re-exports it: the public
- * contract lives in leaf modules so `@timon-ai/sdk` can name it without the
- * implementation (TODO #512, option B).
  */
 
 // Moved from `mission-title-source.ts`, which re-exports it (TODO #512, volet 3).
@@ -129,7 +125,7 @@ export type PluginMissionTurnCompleteEvent = Readonly<{
 }>;
 
 /**
- * The mission's title was written (TODO #358). `source` ranks who set it
+ * The mission's title was written. `source` ranks who set it
  * (`manual` > `preset` > `native` > `generated`; null = cleared) and `origin`
  * says who caused the write — a plugin's own rename comes back as
  * `{ kind: 'plugin', id: <its id> }`, so it can ignore its echo.

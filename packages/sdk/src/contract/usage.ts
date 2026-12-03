@@ -1,4 +1,4 @@
-/** `ctx.usage`: a backend's quota usage, as a plugin reads or reports it (TODO #512). */
+/** `ctx.usage`: a backend's quota usage, as a plugin reads or reports it. */
 import type { AccountUsage, UsageProbeOptions } from '../provider/types.js';
 
 // Moved from `usage.ts`, which re-exports it (TODO #512, volet 3).

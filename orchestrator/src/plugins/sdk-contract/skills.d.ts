@@ -7,7 +7,6 @@ export type ScopedSkills = {
     /** `true` when the skill existed. */
     rm(id: string): Promise<boolean>;
 };
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 export type PluginSkillSummary = {
     id: string;
     title: string;

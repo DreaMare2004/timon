@@ -1,4 +1,3 @@
-/** Public plugin types, extracted from the host implementations (TODO #512). */
 import type { WriteOrigin } from './origin.js';
 
 // Spelled out from the zod schema of `agent-avatar.ts`, which proves at compilation that both agree (TODO #512, volet 3).
@@ -65,7 +64,6 @@ export type PluginAgentLookInput = Omit<PluginAgentLook, 'acc'> & { acc?: Plugin
 
 /**
  * Which head the agent shows: its emoji, its picture or its mascot (`look`).
- * Spelled out from `AGENT_AVATAR_MODES` in `agent-look.ts`, which proves both agree.
  */
 export type PluginAgentAvatarMode = 'emoji' | 'image' | 'mascot';
 
@@ -210,11 +208,11 @@ export type PluginAgentExport = {
   /** Absolute working directory on THIS machine, `null` when none. */
   cwd: string | null;
   memoryScope: 'NONE' | 'SESSION' | 'AGENT' | 'GLOBAL' | null;
-  /** `system-prompt.md`. */
+  /** The agent's system prompt (its `system-prompt.md` file). */
   systemPrompt: string;
   /** The extra directives added after the role's. */
   directives: string | null;
-  /** The identity documents at the agent's root (`SOUL.md`, `USER.md`…), `system-prompt.md` excepted. */
+  /** The identity documents at the agent's root (`SOUL.md`, `USER.md`…), the system prompt file excepted. */
   docs: Array<{ name: string; content: string }>;
   /** Skill ids the agent holds itself (its checked skills). */
   skills: string[];
