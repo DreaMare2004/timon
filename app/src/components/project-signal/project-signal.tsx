@@ -71,14 +71,19 @@ function SignalEntries({ entries, project, mode, asleep }: { entries: readonly S
  * The lines of one project, in their order. Nothing while no line is
  * registered; the frame hides itself while every line it holds paints
  * nothing (a folder that is not a repository and runs no container).
+ *
+ * `only` keeps some of the lines: the project's panel spreads them over its
+ * tabs (git on one, the rest on another) without knowing what each one says.
  */
-export function ProjectSignalSlot({ project, mode, asleep = false, className }: {
+export function ProjectSignalSlot({ project, mode, asleep = false, only, className }: {
   project: string;
   mode: ProjectSignalMode;
   asleep?: boolean;
+  only?: (entry: SlotEntry) => boolean;
   className?: string;
 }): ReactElement | null {
-  const entries = useSlotEntries(PROJECT_SIGNAL_SLOT);
+  const all = useSlotEntries(PROJECT_SIGNAL_SLOT);
+  const entries = only ? all.filter(only) : all;
   if (entries.length === 0) return null;
   return (
     <div
