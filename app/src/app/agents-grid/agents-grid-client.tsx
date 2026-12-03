@@ -596,7 +596,8 @@ export function AgentsGridClient() {
               side, the search, the sort's funnel, then the page's pictos. */}
           <div className="flex flex-wrap items-center justify-end gap-1.5" data-projects-toolbar>
             <div className="relative w-full sm:w-[240px]">
-              <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
+              {/* Above the field: its backdrop blur makes it a layer that painted over the magnifier. */}
+              <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 ref={searchRef}
                 aria-keyshortcuts={VIEW_SEARCH_KEYSHORTCUTS}
