@@ -108,6 +108,7 @@
       },
       "sort": {
         "label": "Sort",
+        "current": "Sort: {mode}",
         "activity": "Activity",
         "urgency": "Urgency",
         "name": "Name"

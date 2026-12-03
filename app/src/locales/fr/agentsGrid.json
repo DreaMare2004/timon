@@ -108,6 +108,7 @@
       },
       "sort": {
         "label": "Tri",
+        "current": "Tri : {mode}",
         "activity": "Activité",
         "urgency": "Urgence",
         "name": "Nom"

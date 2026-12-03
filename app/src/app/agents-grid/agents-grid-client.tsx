@@ -26,8 +26,9 @@
  * workspaces or only one; below `lg` it is a row above the projects. Above the
  * sections, the "To do" band adds up what the projects shown ask of a person
  * (`todo-band.ts`); a box filters the page on its projects and offers the
- * grouped gesture, when there is one. The sort (activity, urgency, name)
- * orders the projects inside each section; cards or list is the layout; the
+ * grouped gesture, when there is one. The toolbar keeps to the right: the
+ * search, then the sort's funnel (activity, urgency, name), which orders the
+ * projects inside each section; cards or list is the layout; the
  * Indications button shows or hides every project's state lines. All of them
  * are remembered in the browser, like the page's other view choices.
  */
@@ -51,7 +52,7 @@ import {
   buildTodoBand, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSignals, parseSortMode, runBulk,
   SIGNALS_STORAGE_KEY, SORT_STORAGE_KEY, type BandBox, type BulkProgress, type Layout, type SignalsMode, type SortMode,
 } from './todo-band';
-import { FilterBar, LayoutToggle, SignalsToggle, SortSegments, TodoBand } from './todo-band-view';
+import { FilterBar, LayoutToggle, SignalsToggle, SortMenu, TodoBand } from './todo-band-view';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import type { Agent, Project } from './types';
@@ -592,27 +593,22 @@ export function AgentsGridClient() {
           />
 
           <div className="flex min-w-0 flex-1 flex-col gap-4">
-          {/* Search centred at the top, the sort on its left, the layout
-              on its right. A 1fr/auto/1fr grid rather than a plain flex: the
-              sides do not push the input off the axis. */}
-          <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-            <div className="order-2 flex items-center justify-start sm:order-none">
-              <SortSegments value={sortMode} onChange={chooseSort} />
+          {/* The toolbar: nothing on the left, and on the right, side by
+              side, the search, the sort's funnel, then the page's pictos. */}
+          <div className="flex flex-wrap items-center justify-end gap-1.5" data-projects-toolbar>
+            <div className="relative w-full sm:w-[240px]">
+              <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('agentsGrid.filterProject')}
+                aria-label={t('agentsGrid.filterProject')}
+                className="h-8 border-border/60 bg-card/70 pl-8 text-[12.5px] backdrop-blur"
+              />
             </div>
-
-            <div className="col-span-2 flex items-center justify-center gap-2 sm:col-span-1">
-              <div className="relative w-full sm:w-[240px]">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t('agentsGrid.filterProject')}
-                  className="h-8 border-border/60 bg-card/70 pl-8 text-[12.5px] backdrop-blur"
-                />
-              </div>
-            </div>
-
-            <div className="order-3 flex items-center justify-end gap-2 sm:order-none">
+            <SortMenu value={sortMode} onChange={chooseSort} />
+            <SignalsToggle value={signals} onChange={chooseSignals} />
+            <LayoutToggle value={layout} onChange={chooseLayout} />
             {hiddenCount > 0 && (
               <button
                 type="button"
@@ -633,9 +629,6 @@ export function AgentsGridClient() {
                 {t('agentsGrid.hiddenProjects', { count: hiddenCount })}
               </button>
             )}
-            <SignalsToggle value={signals} onChange={chooseSignals} />
-            <LayoutToggle value={layout} onChange={chooseLayout} />
-            </div>
           </div>
 
           <TodoBand boxes={boxes} active={focus?.key ?? null} onToggle={toggleFocus} />
