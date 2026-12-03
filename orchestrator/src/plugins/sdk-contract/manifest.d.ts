@@ -6,7 +6,7 @@ import type { PluginPermission } from './permissions.js';
  * `apiVersion` is `<=` its own. The minor of `@timon-ai/sdk`'s version is this
  * number.
  */
-export declare const PLUGIN_API_VERSION = 21;
+export declare const PLUGIN_API_VERSION = 22;
 /**
  * What a plugin is; spelled out from `PLUGIN_KINDS`. Not exported by the SDK:
  * `@inline` writes its values out where the reference uses it.
@@ -157,6 +157,8 @@ export type PluginManifest = {
     http?: PluginHttpDecl | undefined;
     /** API 15 — folder of the package holding the migrations of `ctx.sql` (`NNN-name.sql`). Requires `storage:sql`. */
     migrations?: string | undefined;
+    /** API 22 — business events of other plugins listened to (`ctx.businessEvents.on`), full names `<plugin>:<name>@<version>`. Requires `events:listen`. */
+    listens?: string[] | undefined;
     /** API 15 — routes reachable without a session, under the plugin prefix. Requires `http:public`. */
     routes?: PluginRoutesDecl | undefined;
     license: {

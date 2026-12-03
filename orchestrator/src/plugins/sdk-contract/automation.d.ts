@@ -127,7 +127,8 @@ export type TriggerDefinition = {
     name: string;
     actions: TriggerAction[];
     config: {
-        event: 'mission_complete' | 'task_done' | 'task_blocked' | 'agent_message' | 'notification' | 'todo_done' | 'todo_resolved';
+        /** A built-in event, or a plugin business event by its full name `<plugin>:<name>@<version>`. */
+        event: 'mission_complete' | 'task_done' | 'task_blocked' | 'agent_message' | 'notification' | 'todo_done' | 'todo_resolved' | `${string}:${string}@${number}`;
         rate_limit?: number | undefined;
         coalesce?: TriggerCoalesce | undefined;
     };
