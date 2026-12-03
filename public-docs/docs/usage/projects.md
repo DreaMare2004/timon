@@ -14,17 +14,18 @@ Your projects are the **Projects** view of the **Agents** page: open **Agents** 
 
 ## The project panel
 
-Creating a project, opening one from its card, or choosing **Project settings…** in the project menu above the chat's message box opens the project's panel at the right of the window, over the page you were on; **Project settings…** opens it straight on its **Settings** tab. On a phone it rises from the bottom of the screen instead. Close it with its close button, **Escape** or a click outside it.
+Creating a project, opening one from its card, or choosing **Project settings…** in the project menu above the chat's message box opens the project's panel at the right of the window, over the page you were on; it opens on its **Project** tab. On a phone it rises from the bottom of the screen instead. Close it with its close button, **Escape** or a click outside it.
 
 Its head shows the project's logo, its name, its workspace and when it was last active. Its **…** menu holds **Delete** (see [Deleting a project](#deleting-a-project)). Below come up to five tabs:
+
+- **Project**: the project's form, every field open: logo, name, slug, colour, workspace, working directory and description. Each change is saved by itself: a text field when you leave it or pause typing, a choice (the workspace, **Auto**, the logo, a folder) as soon as you make it. **Saving…** then **Saved** shows beside the project's name; a change Timon refuses shows its reason under the field, with what you typed kept. **Auto**, next to the colour, puts the project back on the colour drawn from its name. The workspace is picked from a menu of your workspaces, or **None** to leave the project unsorted. The slug is set at creation and cannot be changed. Integrations that plugins add come after the form.
 
 - **Overview**: the project's description, then **To do**, one line per thing that waits for you (containers stopped, commits to push, commands waiting for your decision, a repository never published, the code index watcher stopped or never built), each with its action as a button on the right. Only what waits for you is coloured: amber for what can wait a little, red for what is broken. Then **Status**, the same lines as on the card (git, the containers, the code index while its module is on, a plugin's), each with its buttons, and the missions its agents are running.
 - **Agents**: the project's agents and what each one is doing. Click an agent, or the chat button at the end of its line, to open its conversation: the mission it is running, otherwise its chat.
 - **Git**: the project's git line, the same as on its card: the branch, what is left to push, and its buttons (**Push**, **Publish** to create the remote repository, **git fetch**, open the remote's page). Hidden when the folder is not a git repository.
 - **Services**: the project's other lines, the same as on its card: the Docker containers (start, restart, stop, open their address), the code index while its module is on, and the lines plugins add (a CI, for example). Hidden when none of them has anything to show for the project.
-- **Settings**: the project's name, slug, colour, logo, workspace, working directory and description, one per line. Click a line's pencil to change it: the field opens in its place, and **Save** writes it. **Auto**, next to the colour, puts the project back on the colour drawn from its name. The slug is set at creation. Integrations that plugins add come after them.
 
-To create a project, use **New project**: the same panel opens with every field as a line, the name open first (the slug follows it until you edit it). Fill in what you need, then click **Create the project**. The panel stays open on the new project's overview.
+To create a project, use **New project**: the same form opens, empty, on the name (the slug follows it until you edit it). The name and the slug are required. Fill in what you need, then click **Create the project**: a slug already used by another project, or a missing name, is shown under its field. The panel then stays open on the new project's form, which saves each change by itself from then on.
 
 Use **Browse…** beside the working directory when creating or editing a
 project to choose a folder on the machine running Timon. In the desktop app on
