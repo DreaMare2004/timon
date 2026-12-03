@@ -9,6 +9,26 @@ Additive public facades, available from apiVersion 3.
 
 ## Methods
 
+### on()
+
+> **on**(`type`, `handler`): () => `void`
+
+#### Parameters
+
+##### type
+
+`string`
+
+##### handler
+
+[`PluginBusinessEventHandler`](PluginBusinessEventHandler.md)
+
+#### Returns
+
+() => `void`
+
+***
+
 ### publish()
 
 > **publish**(`type`, `input`, `options?`): `Promise`\<`string`[]\>
@@ -26,6 +46,10 @@ Additive public facades, available from apiVersion 3.
 ##### options?
 
 ###### connectionId?
+
+`string`
+
+###### ownerUserId?
 
 `string`
 
