@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-50 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+51 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 Obtain the example tree with your developer distribution. There is no public repository link. Use a licensed test instance and follow [Testing](testing.md) before installing third-party code.
 
@@ -1310,6 +1310,57 @@ export function apply(ctx) {
     { slot: 'agents.canvas.style', key: 'example-rows', view: { label: t('label'), icon, order: 100 } },
     Rows,
   );
+}
+```
+
+## A state line on every project {#project-signal}
+
+Source: `examples/plugin-project-signal`. Manifest ID: `example-project-signal`. Minimum API: **23**.
+
+API 23. One registration in the list slot project.signal adds a line to every project of the Projects view, on its card and in its panel, after the product's own (git, the containers, the code index): here a fake CI build, its state on one row, then a re-run and a link to the build. The component reads useProjectSignal(): the project it is painted for, the mode (card or panel), whether the project is asleep, and report(problems). It paints one ProjectSignalLine with its ProjectSignalAction gestures, each named by a tooltip, or nothing for a project it has nothing to say about. A failed build is reported as a broken problem: the project's dot turns red, the card offers the re-run as its main action, and the To do band groups the projects whose build is red, with one gesture that re-runs them one after the other. The line is painted for every project, and hidden for those off screen so that the band counts them: its state comes from one shared store, never a fetch per mount. Remove the plugin and the line goes, with its problems.
+
+Permissions: none. Read the [related guide](slots.md).
+
+`timon plugin add ./examples/plugin-project-signal` installs this package on the target instance.
+
+From `examples/plugin-project-signal/lib/client.js`, line 73 (excerpt):
+
+```js
+function CiLine() {
+  const signal = useProjectSignal()
+  const slug = signal ? signal.project : null
+  const state = React.useSyncExternalStore(subscribe, () => (slug ? buildOf(slug) : null), () => null)
+
+  const report = signal ? signal.report : null
+  React.useEffect(() => {
+    if (!report || !slug) return
+    // Called on every change, with the problems of the current state; `[]` clears them.
+    report(state === 'failed' ? [{
+      kind: 'red',
+      tone: 'broken',
+      label: t('problem'),
+      icon: picto(RERUN_ICON),
+      action: { label: t('rerun'), run: () => rerun(slug) },
+      bulk: { label: (projects) => t('rerunAll', { count: projects }), run: () => rerun(slug) },
+      groupLabel: (projects) => t('group', { count: projects }),
+    }] : [])
+  }, [report, slug, state])
+
+  if (!signal || !state) return null
+  return h(ProjectSignalLine, {
+    icon: picto(CI_ICON),
+    label: t('line'),
+    text: t(state),
+    tone: state === 'failed' ? 'broken' : state === 'running' ? 'neutral' : 'ok',
+  },
+  h(ProjectSignalAction, { label: t('rerun'), busy: state === 'running', tone: state === 'failed' ? 'broken' : undefined, onClick: () => void rerun(slug) }, picto(RERUN_ICON)),
+  h(ProjectSignalAction, { label: t('open'), href: `https://ci.example.com/${encodeURIComponent(slug)}` }, picto(OPEN_ICON)))
+}
+
+/** @param {import('@timon-ai/sdk').ClientContext} ctx */
+export function apply(ctx) {
+  // A plugin's line comes after the product's (git, the containers, the index), in registration order.
+  ctx.slots.register({ slot: 'project.signal', key: 'ci' }, CiLine)
 }
 ```
 

@@ -3,11 +3,11 @@
 /**
  * The Agents, Git and Services tabs of a project's panel: the state and the
  * gestures a project's card offered (the conversations of its agents, push,
- * publish, fetch, the index watcher and the containers), one row each.
+ * publish, fetch and the containers), one row each.
  */
 
 import type { ReactElement } from 'react';
-import { CloudUpload, ExternalLink, GitBranch, MessageSquare, Play, RefreshCw, RotateCw, ScanSearch, Square, Upload, Zap } from 'lucide-react';
+import { CloudUpload, ExternalLink, GitBranch, MessageSquare, Play, RefreshCw, RotateCw, Square, Upload } from 'lucide-react';
 import { DockerIcon, GithubIcon } from '@/components/brand-icons';
 import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -19,7 +19,8 @@ import { MENU_FOLLOWS } from '@/lib/menu-colours';
 import { resolveRole } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 import { ActionError, ChatAction, IconAction, LinkAction, PanelRow, PanelSection, RowGlyph } from './panel-rows';
-import { dockerSignal, gitSignal, indexSignal } from './signals';
+import { dockerSignal } from '@/plugins-client/project-signals/docker-readings';
+import { gitSignal } from '@/plugins-client/project-signals/git-readings';
 import type { ProjectTabProps } from './project-tabs';
 
 export function AgentsTab({ project, data, onClose }: ProjectTabProps): ReactElement {
@@ -122,24 +123,9 @@ export function GitTab({ data, onPublish }: ProjectTabProps): ReactElement {
 }
 
 export function ServicesTab({ data }: ProjectTabProps): ReactElement {
-  const { watcher, docker, busy } = data;
-  const index = indexSignal(watcher);
+  const { docker, busy } = data;
   const containers = dockerSignal(docker);
   const up = docker?.containers.filter((c) => c.state === 'running').length ?? 0;
-
-  const indexAction = watcher?.state === 'running' ? (
-    <IconAction label={t('agentsGrid.stopGrepaiWatcher')} disabled={busy !== null} onClick={() => void data.grepai('stop')}>
-      <Square aria-hidden />
-    </IconAction>
-  ) : watcher?.state === 'not-indexed' ? (
-    <IconAction label={t('agentsGrid.indexProject')} tone="warn" disabled={busy !== null} onClick={() => void data.grepai('init')}>
-      <Zap aria-hidden />
-    </IconAction>
-  ) : watcher?.state === 'stopped' ? (
-    <IconAction label={t('agentsGrid.restartGrepaiWatcher')} tone="alert" disabled={busy !== null} onClick={() => void data.grepai('start')}>
-      <Play aria-hidden />
-    </IconAction>
-  ) : null;
 
   const stackAction = docker && containers && docker.state !== 'no-docker' ? (
     docker.state === 'running' ? (
@@ -180,15 +166,6 @@ export function ServicesTab({ data }: ProjectTabProps): ReactElement {
 
   return (
     <div className="flex flex-col gap-5">
-      <PanelSection title={t('projectPanel.index')}>
-        <PanelRow
-          data-project-index=""
-          leading={<RowGlyph tone={index.tone}><ScanSearch /></RowGlyph>}
-          title={t('agentsGrid.grepaiIndex')}
-          status={<span className="block truncate" title={index.text}>{index.text}</span>}
-          action={indexAction}
-        />
-      </PanelSection>
       <PanelSection title={t('projectPanel.containers')}>
         {containers && docker ? (
           <>

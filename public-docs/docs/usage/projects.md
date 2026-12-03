@@ -18,10 +18,10 @@ Creating a project, opening one from its card, or choosing **Project settings…
 
 Its head shows the project's logo, its name, its workspace and when it was last active. Its **…** menu holds **Delete** (see [Deleting a project](#deleting-a-project)). Below come five tabs:
 
-- **Overview**: the project's description, then **To do**, one line per thing that waits for you (containers stopped, commits to push, commands waiting for your decision, a repository never published, the code index watcher stopped or never built), each with its action as a button on the right. Then the state of the code index, Git and the containers, and the missions its agents are running.
+- **Overview**: the project's description, then **To do**, one line per thing that waits for you (containers stopped, commits to push, commands waiting for your decision, a repository never published, the code index watcher stopped or never built), each with its action as a button on the right. Then **Status**, the same lines as on the card (git, the containers, the code index while its module is on, a plugin's), each with its buttons, and the missions its agents are running.
 - **Agents**: the project's agents and what each one is doing, with a button that opens its conversation.
 - **Git**: the branch, what is left to push, and **Push**, **Publish** (create the remote repository) and **git fetch**; the remote's page opens from its line.
-- **Services**: the code index (start, stop or build it) and the project's Docker containers (start, restart, stop, open their address).
+- **Services**: the project's Docker containers (start, restart, stop, open their address).
 - **Settings**: the project's name, slug, colour, logo, workspace, working directory and description, one per line. Click a line's pencil to change it: the field opens in its place, and **Save** writes it. **Auto**, next to the colour, puts the project back on the colour drawn from its name. The slug is set at creation. Integrations that plugins add come after them.
 
 To create a project, use **New project**: the same panel opens with every field as a line, the name open first (the slug follows it until you edit it). Fill in what you need, then click **Create the project**. The panel stays open on the new project's overview.
@@ -33,7 +33,7 @@ machine, or in a web browser, it lists the folders of that machine instead
 (**Hidden folders** shows the ones starting with a dot). Cancelling keeps the
 current path. You can always type the path directly.
 
-If Timon cannot use the working directory, the index and git pastilles of the project card turn amber and their tooltip says why instead of "no working directory": **folder not found** (the path does not exist on the computer running Timon), **access denied** with the system error code (on macOS, check System Settings › Privacy & Security for folders such as Documents or Desktop), or **not a folder**. The registered path is shown next to the reason. As the owner you may still save a path that does not exist yet; Timon warns you when you do.
+If Timon cannot use the working directory, the git and index lines of the project card turn amber and their tooltip says why instead of "no working directory": **folder not found** (the path does not exist on the computer running Timon), **access denied** with the system error code (on macOS, check System Settings › Privacy & Security for folders such as Documents or Desktop), or **not a folder**. The registered path is shown next to the reason. As the owner you may still save a path that does not exist yet; Timon warns you when you do.
 
 Inspect project configuration from the CLI:
 
@@ -66,10 +66,10 @@ Each card of the **Projects** view sums up a project's health:
 
 - the project's avatar, with a moving ring while one of its agents is in a mission;
 - a dot (green: nothing to do, amber: something waits, red: act now, grey: the project is asleep) and when it was last active;
-- three pastilles: the code index, git (the branch and the commits to push, or **unpublished**) and, when the project has containers, Docker. Hover a pastille for its details;
+- one line per state the project has: git (the branch and where it stands: up to date, commits to push, **unpublished**, files modified), the containers when the project has some (their address and whether they run), the code index while the grepai module is on, and the lines your plugins add (a CI build, for instance). Each line ends with its own buttons — push, fetch or publish; start, restart, stop or open the containers — and every picto and button names itself in a tooltip;
 - how many agents are at work, and one amber line listing what needs you.
 
-The button at the top right of the card runs the most urgent action: start the stopped containers, push the waiting commits, open the conversation where commands wait for your decision, publish the repository, restart the index watcher, or build the index, in that order. The **…** menu, shown when you hover the card (always on a touch screen), holds every other action: open the orchestrator's conversation, the repository or a terminal in the project's folder, stop or restart the watcher, fetch, the containers' actions, hide the project, and edit it. Click anywhere else on the card to open the project.
+The button at the top right of the card runs the most urgent action: start the stopped containers, push the waiting commits, open the conversation where commands wait for your decision, publish the repository, restart the index watcher, or build the index, in that order; a problem a plugin's line reports takes its place among them. The **…** menu, shown when you hover the card (always on a touch screen), opens the orchestrator's conversation or a terminal in the project's folder, hides the project, and edits it. Click anywhere else on the card to open the project.
 
 A project with no activity for more than 30 days is asleep: a stopped watcher or an index never built is not reported there.
 
@@ -83,19 +83,20 @@ To move a project into another workspace, drag its card (or its chip) onto that 
 
 ## The To do band
 
-Above the sections, the **To do** band adds up what all your projects ask of you, one box per kind of problem: watchers stopped, branches to push (with their total of commits), commands waiting for your decision, projects never indexed, projects never published, and containers stopped. A box only shows when at least one project has that problem; asleep projects do not count for the watcher and the index, and hidden projects are left out.
+Above the sections, the **To do** band adds up what all your projects ask of you, one box per kind of problem: containers stopped, branches to push (with their total of commits), commands waiting for your decision, projects never published, watchers stopped, projects never indexed, and what your plugins' lines report. A box only shows when at least one project has that problem; asleep projects do not count for the watcher and the index, and hidden projects are left out.
 
 Select a box to show only its projects. A bar appears under the band with the grouped action, when there is one:
 
 - **Restart all** restarts every stopped watcher, **Index all** builds every missing index, and **Start all** starts every stopped stack. Timon acts on one project after the other and shows its progress; when a project fails, the bar names it with the error, and the button offers to retry the ones left.
 - **Open the queue** opens your notifications, where the waiting commands are.
+- A plugin's line may offer its own grouped action, run the same way.
 - Branches to push and projects never published only filter the page: Timon never pushes or publishes in bulk. Push or publish each project from its card, where you confirm it.
 
 Select **Show all**, or the box again, to see every project.
 
 ## Sort and layout
 
-The buttons on the left of the search field sort the projects inside each workspace section: **Activity** (what an agent waits on, then the most recent work), **Urgency** (what needs you now, then the projects with the most problems) or **Name**. The buttons on its right switch between **Cards** and **List**. In the list, each project is one line with its avatar, name, last activity, pastilles, problems, main action and **…** menu, still grouped by workspace; asleep projects and resting workspaces are shown in full. Timon remembers both choices in this browser.
+The buttons on the left of the search field sort the projects inside each workspace section: **Activity** (what an agent waits on, then the most recent work), **Urgency** (what needs you now, then the projects with the most problems) or **Name**. The buttons on its right switch between **Cards** and **List**. In the list, each project is one line with its avatar, name, last activity, state lines, problems, main action and **…** menu, still grouped by workspace; asleep projects and resting workspaces are shown in full. Timon remembers both choices in this browser.
 
 ## Docker containers
 

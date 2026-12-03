@@ -102,6 +102,8 @@ import { usePullRequestDialog } from '@/plugins-client/kanban/pull-request-dialo
 import { GitStackProjectPicker, useGitStackProject } from '@/plugins-client/kanban/git-stack-project';
 import { useTodoOpener } from '@/plugins-client/kanban/todo-opener';
 import { useProjectSettings } from '@/components/project-settings-slot';
+import { useProjectSignal } from '@/components/project-signal/project-signal';
+import { ProjectSignalAction, ProjectSignalLine } from '@/components/project-signal/signal-line';
 import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } from '@/components/widget-host/widget-self';
 import { onAccountSwitch } from '@/lib/account-change';
 
@@ -238,6 +240,9 @@ export const UI_KIT = {
   useTodoOpener,
   // The project a `project.settings` row is painted for (client API 19).
   useProjectSettings,
+  // A project's state line (client API 23, `project.signal`): the project, card or panel,
+  // whether it sleeps, and `report` for the problems it sees; the line and its gestures.
+  useProjectSignal, ProjectSignalLine, ProjectSignalAction,
   // What a widget hands its tab in a stack (client API 19): a count, a dot while something waits
   // for the person, its header actions moved to the widget's menu, and whether it is in view.
   useWidgetCount, useWidgetAttention, useWidgetMenu, useWidgetInFront,

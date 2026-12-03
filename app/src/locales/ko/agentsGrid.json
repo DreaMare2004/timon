@@ -29,7 +29,6 @@
     "restartContainers": "컨테이너 다시 시작",
     "stopContainers": "컨테이너 중지",
     "openUrl": "{url} 열기",
-    "gitPublication": "Git 게시",
     "notGitRepository": "Git 저장소가 아님",
     "unpublishedLocalOnly": "게시 안 됨 — 로컬 디스크에만 있음",
     "unpublishedNoCommits": "게시 안 됨 — 커밋 없음",

@@ -29,7 +29,6 @@
     "restartContainers": "Container neu starten",
     "stopContainers": "Container stoppen",
     "openUrl": "{url} öffnen",
-    "gitPublication": "Git-Veröffentlichung",
     "notGitRepository": "kein Git-Repository",
     "unpublishedLocalOnly": "unveröffentlicht — nur lokal",
     "unpublishedNoCommits": "unveröffentlicht — keine Commits",

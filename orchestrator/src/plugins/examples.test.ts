@@ -334,6 +334,17 @@ test('plugin-agents-view: a browser-only view of the Agents page loads at API 22
   });
 });
 
+test('plugin-project-signal: a browser-only state line of a project loads at API 23', async () => {
+  await withExample('plugin-project-signal', '@timon-ai/plugin-project-signal', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-project-signal'))).json() as {
+      state: string; kind: string[]; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.kind, ['behavior']);
+    assert.deepEqual(gallery.client?.slots, ['project.signal']);
+  });
+});
+
 test('plugin-agents-canvas-style: a browser-only canvas style loads at API 22', async () => {
   await withExample('plugin-agents-canvas-style', '@timon-ai/plugin-agents-canvas-style', async (url) => {
     const gallery = await (await fetch(url('/api/plugins/example-agents-canvas-style'))).json() as {

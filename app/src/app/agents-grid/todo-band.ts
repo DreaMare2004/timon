@@ -3,79 +3,72 @@
  * and layout a person picks for the page. Pure, so the counts, the sort and
  * the run of a grouped action read and test without a screen.
  *
- * The band adds up the problems `project-health.ts` reads on every project:
- * one box per kind of problem, shown only when at least one project has it.
- * A box filters the page on its projects; some kinds then offer one gesture
- * for all of them. Nothing here ever pushes to a repository: a push stays a
- * gesture confirmed on its own project.
+ * The band adds up the problems `project-health.ts` reads on every project,
+ * whichever line reported them: one box per kind of problem (`key`), shown
+ * only when at least one project has it. A box filters the page on its
+ * projects; the problem may then offer one gesture for all of them (`bulk`).
+ * Nothing here knows git, Docker or an index: a line that offers no grouped
+ * gesture, like a push, is confirmed on each project.
  */
 
 import { compareText } from '@/lib/intl';
-import type { ProblemKind, ProjectProblem, ProjectReading } from './project-health';
-
-/** The boxes, in the order the band shows them. */
-export const BAND_ORDER: readonly ProblemKind[] = [
-  'watcher-stopped',
-  'git-push',
-  'commands',
-  'never-indexed',
-  'git-unpublished',
-  'docker-stopped',
-];
+import type { ProjectProblem, ProjectReading } from './project-health';
 
 export type BandBox = {
-  kind: ProblemKind;
+  /** The problem's `key` (`<source>:<kind>`). */
+  key: string;
   /** The projects that have the problem, in the order they came in. */
   slugs: string[];
   /** What their problems count together: commits to push, commands waiting, containers down. */
   total: number;
+  /** The problem as its first project reported it: picto, tone, labels, grouped gesture. */
+  problem: ProjectProblem;
 };
 
+/** Broken first, then by the problems' priority. */
+function compareBoxes(a: BandBox, b: BandBox): number {
+  return (a.problem.tone === b.problem.tone ? 0 : a.problem.tone === 'broken' ? -1 : 1)
+    || a.problem.order - b.problem.order
+    || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+
 export function buildTodoBand(entries: readonly { slug: string; problems: readonly ProjectProblem[] }[]): BandBox[] {
-  const boxes = new Map<ProblemKind, BandBox>();
+  const boxes = new Map<string, BandBox>();
   for (const { slug, problems } of entries) {
     for (const problem of problems) {
-      const box = boxes.get(problem.kind);
+      const box = boxes.get(problem.key);
       if (box) {
         box.slugs.push(slug);
         box.total += problem.count;
       } else {
-        boxes.set(problem.kind, { kind: problem.kind, slugs: [slug], total: problem.count });
+        boxes.set(problem.key, { key: problem.key, slugs: [slug], total: problem.count, problem });
       }
     }
   }
-  return BAND_ORDER.flatMap((kind) => {
-    const box = boxes.get(kind);
-    return box && box.slugs.length > 0 ? [box] : [];
-  });
+  return [...boxes.values()].sort(compareBoxes);
+}
+
+/** The text of a box: what the problem calls its group, else its own label. */
+export function boxText(box: BandBox): string {
+  return box.problem.groupLabel?.(box.slugs.length, box.total) ?? box.problem.label;
 }
 
 /**
- * What a box offers for all its projects at once: a route called project by
- * project, a page to open, or nothing (the box only filters). The branches to
- * push and the projects never published get nothing on purpose: each one is
- * confirmed on its own project.
+ * What a box offers for all its projects at once: the problem's gesture
+ * called project by project, a page to open, or nothing (the box only
+ * filters).
  */
 export type BulkAction =
-  | { kind: 'run'; step: BulkStep }
-  | { kind: 'open'; href: string }
+  | { kind: 'run'; label: string }
+  | { kind: 'open'; href: string; label: string }
   | null;
 
-/** A route the grid calls for each project, under `/api/ui/<service>/<slug>/<action>`. */
-export type BulkStep = { service: 'grepai' | 'docker'; action: 'start' | 'init' };
-
-export const COMMAND_QUEUE_HREF = '/notifications';
-
-export function bulkActionOf(kind: ProblemKind): BulkAction {
-  switch (kind) {
-    case 'watcher-stopped': return { kind: 'run', step: { service: 'grepai', action: 'start' } };
-    case 'never-indexed': return { kind: 'run', step: { service: 'grepai', action: 'init' } };
-    case 'docker-stopped': return { kind: 'run', step: { service: 'docker', action: 'start' } };
-    case 'commands': return { kind: 'open', href: COMMAND_QUEUE_HREF };
-    case 'git-push':
-    case 'git-unpublished':
-      return null;
-  }
+export function bulkActionOf(box: BandBox, projects: number): BulkAction {
+  const bulk = box.problem.bulk;
+  if (!bulk) return null;
+  if (bulk.run) return { kind: 'run', label: bulk.label(projects) };
+  if (bulk.href) return { kind: 'open', href: bulk.href, label: bulk.label(projects) };
+  return null;
 }
 
 export type BulkFailure = { slug: string; error: string };
@@ -90,7 +83,7 @@ export type BulkProgress = {
 };
 
 /**
- * Runs one step per project, one project after the other: a stopped watcher
+ * Runs one step per project, one project after the other: a stopped service
  * restarted or a stack started is a process launched on the machine, and
  * launching them all at once would load it for nothing. A failure does not
  * stop the run; it is reported with its project.

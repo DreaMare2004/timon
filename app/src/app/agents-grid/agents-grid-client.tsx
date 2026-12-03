@@ -41,17 +41,17 @@ import { Input } from '@/components/ui/input';
 import { useActiveAgents } from '@/lib/active-agents';
 import { type ActiveState } from '@/lib/agent-state';
 import { ProjectCard } from './project-card';
-import { useGitRemotes } from '@/lib/git-store';
-import { apiErrorMessage } from '@/lib/api-error';
-import { readProject, type ProblemKind, type ProjectReading } from './project-health';
+import { ProjectSignalReporters } from '@/components/project-signal/project-signal';
+import { useReportedProblemsOf } from '@/components/project-signal/problems';
+import { commandsProblem, isAsleep, readProject, type ProjectReading } from './project-health';
 import {
-  buildTodoBand, bulkActionOf, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSortMode, runBulk,
-  SORT_STORAGE_KEY, type BandBox, type BulkProgress, type BulkStep, type Layout, type SortMode,
+  buildTodoBand, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSortMode, runBulk,
+  SORT_STORAGE_KEY, type BandBox, type BulkProgress, type Layout, type SortMode,
 } from './todo-band';
 import { FilterBar, LayoutToggle, SortSegments, TodoBand } from './todo-band-view';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
-import type { Agent, Docker, Project, Watcher } from './types';
+import type { Agent, Project } from './types';
 import { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { useCan } from '@/hooks/use-me';
@@ -69,10 +69,6 @@ import {
 } from './workspace-section';
 
 const CORE_POLL_MS = 15_000;
-const GREPAI_POLL_MS = 8_000;
-/** Container state rarely changes on its own: no need to scan docker as often
- *  as the index. */
-const DOCKER_POLL_MS = 10_000;
 /** Display order of the secondary roles: the pipeline in reading order (code,
  *  review, merge), the support roles after. */
 const ROLE_ORDER = ['coder', 'reviewer', 'merger', 'ops', 'librarian', 'research'];
@@ -138,7 +134,7 @@ const CLOCK_MS = 60_000;
 /** A box of the band clicked: its kind, and its projects at that moment. The
  *  set is kept while the person acts, so a project fixed by the grouped action
  *  stays on screen with its new state instead of vanishing. */
-type Focus = { kind: ProblemKind; slugs: ReadonlySet<string> };
+type Focus = { key: string; slugs: ReadonlySet<string> };
 
 function readStored(key: string): string | null {
   try {
@@ -161,8 +157,6 @@ export function AgentsGridClient() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [poles, setPoles] = useState<PoleRecord[]>([]);
-  const [watchers, setWatchers] = useState<Record<string, Watcher>>({});
-  const [dockers, setDockers] = useState<Record<string, Docker>>({});
   const [query, setQuery] = useState('');
   const [poleDialog, setPoleDialog] = useState<PoleRecord | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -175,7 +169,7 @@ export function AgentsGridClient() {
   const [sortMode, setSortMode] = useState<SortMode>('activity');
   const [layout, setLayout] = useState<Layout>('cards');
   const [focus, setFocus] = useState<Focus | null>(null);
-  const [bulk, setBulk] = useState<{ kind: ProblemKind; progress: BulkProgress } | null>(null);
+  const [bulk, setBulk] = useState<{ key: string; progress: BulkProgress } | null>(null);
   const focusRef = useRef<Focus | null>(null);
   focusRef.current = focus;
 
@@ -263,56 +257,6 @@ export function AgentsGridClient() {
     };
   }, [loadCore]);
 
-  /* ── grepai watchers (a single call for all projects) ─────────────────── */
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const r = await fetch('/api/ui/grepai', { cache: 'no-store' });
-        if (!r.ok) return;
-        const j = (await r.json()) as { watchers?: Watcher[] };
-        if (cancelled) return;
-        const next: Record<string, Watcher> = {};
-        for (const w of j.watchers ?? []) next[w.slug] = w;
-        setWatchers(next);
-      } catch {
-        /* same: keep the last known state */
-      }
-    }
-    void load();
-    const t = setInterval(() => void load(), GREPAI_POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-  }, []);
-
-  /* ── Docker containers (a single call for all projects) ───────────────── */
-  // Same shape as grepai: the orchestrator scans docker once and splits by
-  // project; one call per card would rerun a full `docker inspect`.
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const r = await fetch('/api/ui/docker', { cache: 'no-store' });
-        if (!r.ok) return;
-        const j = (await r.json()) as { services?: Docker[] };
-        if (cancelled) return;
-        const next: Record<string, Docker> = {};
-        for (const d of j.services ?? []) next[d.slug] = d;
-        setDockers(next);
-      } catch {
-        /* keep the last known state */
-      }
-    }
-    void load();
-    const t = setInterval(() => void load(), DOCKER_POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-  }, []);
-
   /* ── Grouping: project → agents ───────────────────────────────────────── */
   const activity = projectsActivity?.activity;
   const groups = useMemo(() => {
@@ -357,26 +301,27 @@ export function AgentsGridClient() {
   }, [projects, agents, activity, stateByAgent]);
 
   /* ── Every project's reading: the band, the urgency sort ──────────────── */
-  const gitSlugs = useMemo(
-    () => groups.filter((g) => g.project.cwd).map((g) => g.project.slug),
-    [groups],
-  );
-  const gitRemotes = useGitRemotes(gitSlugs);
+  // What the project's lines report (`project.signal`), every project of the
+  // page mounting its lines hidden below, plus the commands its agents wait on.
+  const slugs = useMemo(() => groups.map((g) => g.project.slug), [groups]);
+  const reported = useReportedProblemsOf(slugs);
   const readings = useMemo(() => {
     const m = new Map<string, ProjectReading>();
     for (const g of groups) {
       const slug = g.project.slug;
       m.set(slug, readProject({
-        watcher: watchers[slug] ?? null,
-        git: gitRemotes.get(slug) ?? null,
-        docker: dockers[slug] ?? null,
-        pendingCommands: pendingFor(pendingCommands, slug),
+        reported: reported.get(slug) ?? [],
+        own: [commandsProblem(pendingFor(pendingCommands, slug))],
         lastActivity: g.at || null,
         now,
       }));
     }
     return m;
-  }, [groups, watchers, gitRemotes, dockers, pendingCommands, now]);
+  }, [groups, reported, pendingCommands, now]);
+  const reporters = useMemo(
+    () => groups.map((g) => ({ slug: g.project.slug, asleep: isAsleep(g.at || null, now) })),
+    [groups, now],
+  );
 
   const sorted = useMemo(() => {
     const sortable = (g: Group) => ({
@@ -501,15 +446,8 @@ export function AgentsGridClient() {
     [groups, hidden],
   );
 
-  const setWatcher = useCallback((w: Watcher) => {
-    setWatchers((prev) => ({ ...prev, [w.slug]: w }));
-  }, []);
-  const setDocker = useCallback((d: Docker) => {
-    setDockers((prev) => ({ ...prev, [d.slug]: d }));
-  }, []);
-
   const toggleFocus = useCallback((box: BandBox) => {
-    setFocus((prev) => (prev?.kind === box.kind ? null : { kind: box.kind, slugs: new Set(box.slugs) }));
+    setFocus((prev) => (prev?.key === box.key ? null : { key: box.key, slugs: new Set(box.slugs) }));
     setBulk((prev) => (prev?.progress.running ? prev : null));
   }, []);
   const clearFocus = useCallback(() => {
@@ -523,37 +461,30 @@ export function AgentsGridClient() {
   );
 
   /** The filtered projects that still have the problem: what a grouped action acts on. */
-  const focusPending = useMemo(() => {
-    if (!focus) return [];
-    const box = boxes.find((b) => b.kind === focus.kind);
-    return box ? box.slugs.filter((slug) => focus.slugs.has(slug)) : [];
-  }, [focus, boxes]);
+  const focusBox = useMemo(() => (focus ? boxes.find((b) => b.key === focus.key) ?? null : null), [focus, boxes]);
+  const focusPending = useMemo(
+    () => (focus && focusBox ? focusBox.slugs.filter((slug) => focus.slugs.has(slug)) : []),
+    [focus, focusBox],
+  );
 
-  const runStep = useCallback(async (step: BulkStep, slug: string) => {
-    const r = await fetch(`/api/ui/${step.service}/${encodeURIComponent(slug)}/${step.action}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: '{}',
-    });
-    const j = (await r.json().catch(() => ({}))) as { watcher?: Watcher; docker?: Docker; error?: string };
-    if (!r.ok) throw new Error(apiErrorMessage(j, { status: r.status }));
-    if (j.watcher) setWatcher(j.watcher);
-    if (j.docker) setDocker(j.docker);
-  }, [setWatcher, setDocker]);
+  /** The box's gesture on one project: the closure its own line reported for it. */
+  const runStep = useCallback(async (key: string, slug: string) => {
+    const problem = readings.get(slug)?.problems.find((p) => p.key === key);
+    if (!problem?.bulk?.run) return;
+    await problem.bulk.run();
+  }, [readings]);
 
   const runFocusAction = useCallback(() => {
-    if (!focus || bulk?.progress.running) return;
-    const action = bulkActionOf(focus.kind);
-    if (action?.kind !== 'run' || focusPending.length === 0) return;
-    const kind = focus.kind;
-    void runBulk(focusPending, (slug) => runStep(action.step, slug), (progress) => setBulk({ kind, progress }))
+    if (!focus || !focusBox?.problem.bulk?.run || bulk?.progress.running || focusPending.length === 0) return;
+    const key = focus.key;
+    void runBulk(focusPending, (slug) => runStep(key, slug), (progress) => setBulk({ key, progress }))
       .then((result) => {
         // The bar lists the failures; once it is closed, only a toast can say it.
-        if (result.failures.length > 0 && focusRef.current?.kind !== kind) {
+        if (result.failures.length > 0 && focusRef.current?.key !== key) {
           toast.error(t('agentsGrid.band.bulk.doneWithFailures', { done: result.done - result.failures.length, failed: result.failures.length }));
         }
       });
-  }, [focus, focusPending, bulk, runStep]);
+  }, [focus, focusBox, focusPending, bulk, runStep]);
 
 
   const renderCard = (g: SectionGroup) => (
@@ -568,10 +499,6 @@ export function AgentsGridClient() {
         main={g.main}
         secondaries={g.secondaries}
         stateByAgent={stateByAgent}
-        watcher={watchers[g.project.slug] ?? null}
-        docker={dockers[g.project.slug] ?? null}
-        onWatcher={setWatcher}
-        onDocker={setDocker}
         hidden={hidden.has(g.project.slug)}
         onToggleHidden={() => toggleHidden(g.project.slug)}
         onEdited={() => void loadCore()}
@@ -656,14 +583,14 @@ export function AgentsGridClient() {
             </div>
           </div>
 
-          <TodoBand boxes={boxes} active={focus?.kind ?? null} onToggle={toggleFocus} />
+          <TodoBand boxes={boxes} active={focus?.key ?? null} onToggle={toggleFocus} />
 
           {focus && (
             <FilterBar
-              kind={focus.kind}
+              box={focusBox}
               shown={visible.length}
               pending={focusPending.length}
-              progress={bulk?.kind === focus.kind ? bulk.progress : null}
+              progress={bulk?.key === focus.key ? bulk.progress : null}
               nameOf={nameOf}
               onRun={runFocusAction}
               onClear={clearFocus}
@@ -685,6 +612,9 @@ export function AgentsGridClient() {
           )}
         </div>
       </div>
+
+      {/* Every project's lines, hidden: a project filtered out, folded or scrolled past still counts in the band. */}
+      <ProjectSignalReporters projects={reporters} />
 
       {poleDialog && (
         <PoleDialog

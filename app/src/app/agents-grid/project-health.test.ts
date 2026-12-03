@@ -1,116 +1,63 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { GitRemote } from '@/lib/git-store';
-import { isAsleep, projectHealth, projectProblems, readProject, signalTones, SLEEP_AFTER_MS, type ProjectSignals } from './project-health';
-import { GREPAI_STALE_AFTER_MS } from './types';
-import type { Docker, Watcher } from './types';
+import { toProjectProblem, type ProjectProblem, type ProjectSignalProblem } from '@/components/project-signal/problems';
+import { setLocale } from '@/lib/i18n';
+import { commandsProblem, isAsleep, projectHealth, projectProblems, readProject, SLEEP_AFTER_MS } from './project-health';
+
+setLocale('en');
 
 const NOW = Date.UTC(2026, 11, 2);
-const cwd = { cwd_path: null, cwd_error: null, cwd_code: null } as const;
 
-function watcher(state: Watcher['state']): Watcher {
-  return { ...cwd, slug: 'acme', state, cwd: '/srv/acme', pid: null, indexed_at: null, index_age_ms: null, index_bytes: null };
+function reported(source: string, problem: Partial<ProjectSignalProblem> & Pick<ProjectSignalProblem, 'kind'>): ProjectProblem {
+  const p = toProjectProblem(source, { tone: 'attention', label: problem.kind, ...problem });
+  assert.ok(p);
+  return p;
 }
 
-function docker(states: string[]): Docker {
-  const up = states.filter((s) => s === 'running').length;
-  return {
-    ...cwd, slug: 'acme', cwd: '/srv/acme', project: 'acme', url: null,
-    state: up === states.length ? 'running' : up === 0 ? 'stopped' : 'partial',
-    containers: states.map((state, i) => ({ id: String(i), name: `c${i}`, service: null, state, health: null, started_at: null, url: null, ports: [] })),
-  };
-}
+const push = reported('@timon/git', { kind: 'push', order: 20, count: 3, action: { label: 'Push', run: () => {} } });
+const stack = reported('@timon/docker-supervision', { kind: 'stopped', order: 10, action: { label: 'Start', run: () => {} } });
+const watcher = reported('acme-index', { kind: 'watcher-stopped', tone: 'broken', order: 50, action: { label: 'Restart', run: () => {} } });
+const ci = reported('acme-ci', { kind: 'red', tone: 'broken' });
 
-function git(patch: Partial<GitRemote>): GitRemote {
-  return {
-    slug: 'acme', state: 'synced', cwd: '/srv/acme', branch: 'main', remote_name: 'origin', remote_count: 1,
-    remote: 'git@github.com:acme/acme.git', remote_web: null, upstream: 'origin/main', compare_ref: null,
-    branch_published: true, ahead: 0, behind: 0, dirty: 0, has_commits: true, last_commit_at: null, fetched_at: null,
-    gh_available: true, gh_account: null, default_repo_name: null, branches: [], ...patch,
-  };
-}
-
-const quiet: ProjectSignals = { watcher: watcher('running'), git: git({}), docker: null, pendingCommands: 0, lastActivity: NOW - 1000, now: NOW };
-
-test('a project with nothing waiting has no problem and a green dot', () => {
-  assert.deepEqual(projectProblems(quiet), []);
+test('a project with nothing reported and no command waiting has no problem and a green dot', () => {
+  assert.deepEqual(projectProblems([]), []);
   assert.equal(projectHealth([]), 'ok');
+  assert.equal(commandsProblem(0), null);
 });
 
-test('problems come in the order of the main action: containers, push, commands, publish, watcher, index', () => {
-  const problems = projectProblems({
-    ...quiet,
-    watcher: watcher('stopped'),
-    git: git({ state: 'ahead', ahead: 3 }),
-    docker: docker(['running', 'exited']),
-    pendingCommands: 2,
-  });
-  assert.deepEqual(problems.map((p) => [p.kind, p.count]), [['docker-stopped', 1], ['git-push', 3], ['commands', 2], ['watcher-stopped', 1]]);
-  assert.equal(projectHealth(problems), 'alert', 'a stopped watcher is the worst');
+test('problems come in the order of the main action, whoever reported them: containers, push, commands, then the rest', () => {
+  const problems = projectProblems([watcher, push, ci, stack], [commandsProblem(2)]);
+  assert.deepEqual(problems.map((p) => [p.key, p.count]), [
+    ['@timon/docker-supervision:stopped', 1], ['@timon/git:push', 3], ['timon:commands', 2], ['acme-index:watcher-stopped', 1], ['acme-ci:red', 1],
+  ]);
+  assert.equal(projectHealth(problems), 'alert', 'a broken problem is the worst');
+  assert.equal(projectHealth([push]), 'warn');
 });
 
-test('an unpublished repository is a problem once it has a commit', () => {
-  assert.deepEqual(projectProblems({ ...quiet, git: git({ state: 'no-remote', has_commits: false }) }), []);
-  const problems = projectProblems({ ...quiet, git: git({ state: 'no-remote', has_commits: true }) });
-  assert.deepEqual(problems.map((p) => p.kind), ['git-unpublished']);
+test('the commands waiting are the page\'s own problem: its surface gives the gesture, the band the queue', () => {
+  const commands = commandsProblem(3, { action: { label: 'Decide', href: '/chat/acme' } });
+  assert.equal(commands?.key, 'timon:commands');
+  assert.equal(commands?.label, '3 commands waiting');
+  assert.equal(commands?.action?.href, '/chat/acme');
+  assert.equal(commands?.bulk?.href, '/notifications');
+  assert.equal(commands?.groupLabel?.(2, 5), 'projects with commands waiting');
 });
 
-test('a project asleep for more than 30 days does not ask for its index', () => {
+test('the main action is the first problem that offers a gesture', () => {
+  const reading = readProject({ reported: [ci, push, watcher], own: [commandsProblem(1)], lastActivity: NOW - 1000, now: NOW });
+  assert.equal(reading.primary?.key, '@timon/git:push');
+  assert.equal(reading.health, 'alert');
+  assert.equal(readProject({ reported: [ci], lastActivity: null, now: NOW }).primary, null, 'a problem with no gesture is not an action');
+  assert.equal(readProject({ reported: [], lastActivity: NOW, now: NOW }).health, 'ok');
+});
+
+test('a project asleep for more than 30 days with nothing to do has a neutral dot', () => {
   const old = NOW - SLEEP_AFTER_MS - 1;
   assert.ok(isAsleep(old, NOW));
   assert.ok(!isAsleep(null, NOW), 'no known activity is not sleep');
-  assert.deepEqual(projectProblems({ ...quiet, lastActivity: old, watcher: watcher('stopped') }), []);
-  assert.deepEqual(projectProblems({ ...quiet, lastActivity: old, watcher: watcher('not-indexed') }), []);
-  const awake = projectProblems({ ...quiet, watcher: watcher('not-indexed') });
-  assert.deepEqual(awake.map((p) => p.kind), ['never-indexed']);
-  assert.equal(projectHealth(awake), 'warn');
-});
-
-test('a branch never pushed asks for its push too, a branch with nothing ahead does not', () => {
-  const problems = projectProblems({ ...quiet, git: git({ state: 'no-upstream', branch_published: false, upstream: null, ahead: 2 }) });
-  assert.deepEqual(problems.map((p) => [p.kind, p.count]), [['git-push', 2]]);
-  assert.deepEqual(projectProblems({ ...quiet, git: git({ state: 'no-upstream', branch_published: false, upstream: null, ahead: 0 }) }), []);
-});
-
-test('running containers and an absent stack are not problems', () => {
-  assert.deepEqual(projectProblems({ ...quiet, docker: docker(['running']) }), []);
-  assert.deepEqual(projectProblems({ ...quiet, docker: { ...docker([]), state: 'none' } }), []);
-});
-
-test('the main action is the first problem, by priority', () => {
-  const reading = readProject({ ...quiet, git: git({ state: 'ahead', ahead: 2 }), pendingCommands: 1, watcher: watcher('stopped') });
-  assert.equal(reading.primary?.kind, 'git-push');
-  assert.equal(reading.health, 'alert');
-  assert.equal(readProject(quiet).primary, null);
-  assert.equal(readProject(quiet).health, 'ok');
-});
-
-test('a project asleep with nothing to do has a neutral dot and neutral index pastille', () => {
-  const old = NOW - SLEEP_AFTER_MS - 1;
-  const reading = readProject({ ...quiet, lastActivity: old, watcher: watcher('stopped') });
+  const reading = readProject({ reported: [], lastActivity: old, now: NOW });
   assert.equal(reading.asleep, true);
   assert.equal(reading.health, 'idle');
-  assert.equal(reading.signals.index, 'neutral');
-  // A gap that is not about the index still counts while asleep.
-  const ahead = readProject({ ...quiet, lastActivity: old, git: git({ state: 'ahead', ahead: 1 }) });
-  assert.equal(ahead.health, 'warn');
-  assert.equal(ahead.signals.git, 'warn');
-});
-
-test('the pastilles follow their own signal', () => {
-  assert.deepEqual(signalTones(quiet), { index: 'ok', git: 'ok', docker: null });
-  const stale = { ...watcher('running'), index_age_ms: GREPAI_STALE_AFTER_MS + 1 };
-  assert.equal(signalTones({ ...quiet, watcher: stale }).index, 'warn');
-  assert.equal(signalTones({ ...quiet, watcher: watcher('stopped') }).index, 'alert');
-  assert.equal(signalTones({ ...quiet, watcher: watcher('not-indexed') }).index, 'warn');
-  assert.equal(signalTones({ ...quiet, watcher: null }).index, 'neutral');
-  assert.equal(signalTones({ ...quiet, watcher: { ...watcher('no-cwd'), cwd_error: 'missing' } }).index, 'warn');
-  assert.equal(signalTones({ ...quiet, git: git({ state: 'no-remote', has_commits: true }) }).git, 'alert');
-  assert.equal(signalTones({ ...quiet, git: git({ state: 'no-remote', has_commits: false }) }).git, 'neutral');
-  assert.equal(signalTones({ ...quiet, git: git({ state: 'not-a-repo' }) }).git, 'neutral');
-  assert.equal(signalTones({ ...quiet, git: null }).git, 'neutral');
-  assert.equal(signalTones({ ...quiet, docker: docker(['running']) }).docker, 'ok');
-  assert.equal(signalTones({ ...quiet, docker: docker(['exited']) }).docker, 'warn');
-  assert.equal(signalTones({ ...quiet, docker: { ...docker([]), state: 'no-docker' } }).docker, 'neutral');
-  assert.equal(signalTones({ ...quiet, docker: { ...docker([]), state: 'none' } }).docker, null);
+  // A gap still counts while asleep.
+  assert.equal(readProject({ reported: [push], lastActivity: old, now: NOW }).health, 'warn');
 });

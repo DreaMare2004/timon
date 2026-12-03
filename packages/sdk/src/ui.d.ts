@@ -2167,6 +2167,89 @@ declare module '@timon/ui' {
   /** The project of a `project.settings` row (client API 19); `null` outside the slot. */
   export function useProjectSettings(): ProjectSettingsValue | null;
 
+  /** Where a `project.signal` line is painted (client API 23): a project's card, or its panel. */
+  export type ProjectSignalMode = 'card' | 'panel';
+  /** A problem's weight (client API 23): `attention` can wait a little, `broken` waits for a gesture now. */
+  export type ProjectSignalTone = 'attention' | 'broken';
+  /**
+   * What a line reports about its project (client API 23): it counts in the
+   * project's health dot, its first problem with an `action` is the card's
+   * main action, and the Projects view's "To do" band adds the problems of
+   * every project up, one box per `kind`.
+   */
+  export type ProjectSignalProblem = {
+    /** Stable id of the kind of problem, unique within your plugin: the band groups projects on it. */
+    kind: string;
+    tone: ProjectSignalTone;
+    /** One line naming it on this project, in your own translated text: "3 commits to push". */
+    label: string;
+    /** What it counts (commits, containers down…); 1 when absent. The band adds the counts up. */
+    count?: number;
+    /** Priority among a project's problems, lower first; 100 when absent. The product's take 10 to 60. */
+    order?: number;
+    /** Its picto, a React element (`h(Icon)`), on the card's main action and in the band's box. */
+    icon?: unknown;
+    /**
+     * The gesture that fixes it on this project, offered as the card's main
+     * action and beside the problem in the panel: `run` (the host shows a
+     * spinner while its promise is pending) or `href` (an address of the app,
+     * or an `https:` page opened in a new tab). `refusal` disables it and says why.
+     */
+    action?: { label: string; run?: () => unknown; href?: string; refusal?: string | null };
+    /**
+     * The gesture the band offers for every project that has the problem:
+     * `run` is called on each project, one after the other (a failure, a
+     * rejected promise, is listed with its project and does not stop the
+     * others); `href` opens one page instead. `label` receives the number of
+     * projects. Leave it out for a gesture each project must confirm.
+     */
+    bulk?: { label: (projects: number) => string; run?: () => Promise<unknown>; href?: string };
+    /** The band box's text, given how many projects have it and what they count together; `label` when absent. */
+    groupLabel?: (projects: number, total: number) => string;
+  };
+  /**
+   * The project a `project.signal` line is painted for (client API 23). The
+   * line is registered once and painted for every project, so it reads the
+   * project from here, never from props. Paint ONE line with
+   * `ProjectSignalLine`, or nothing (`null`) when there is nothing to say
+   * about this project (no repository, no container). The host may mount the
+   * line hidden, for a project not on screen, only so that its problems still
+   * count in the band: read from a shared store, never fetch once per mount.
+   */
+  export type ProjectSignalValue = {
+    /** Slug of the project. */
+    project: string;
+    mode: ProjectSignalMode;
+    /** No activity on the project for 30 days: a line may stay quiet about what can wait. */
+    asleep: boolean;
+    /**
+     * Replaces the problems this line reports for the project; `[]` clears
+     * them. Call it from an effect, with the problems of the current state:
+     * the host compares what changed (kind, tone, label, count, order, the
+     * labels and refusal of the gestures) and keeps the latest closures. The
+     * line's problems are dropped when it unmounts.
+     */
+    report(problems: readonly ProjectSignalProblem[]): void;
+  };
+  /** The project of a `project.signal` line (client API 23); `null` outside the slot. */
+  export function useProjectSignal(): ProjectSignalValue | null;
+  /**
+   * One line of a project's state (client API 23), the same on the card and
+   * in the panel: the picto, the line's name (a tooltip on the card, a title
+   * in the panel), one line of state, then the gestures (`children`, each a
+   * `ProjectSignalAction`) at the right. Props:
+   * `{ icon, label, text, tone?: 'ok' | 'neutral' | 'attention' | 'broken', detail?, children? }`;
+   * `detail` is the longer text a tooltip shows on the state.
+   */
+  export const ProjectSignalLine: PlatformComponent;
+  /**
+   * A gesture at the end of a `ProjectSignalLine` (client API 23): an icon
+   * button named by a real tooltip. Props: `{ label, children (the picto),
+   * onClick?, href?, disabled?, busy?, tone?: 'attention' | 'broken' }`; with
+   * `href` it is a link (`https:` opens a new tab), with `busy` it spins.
+   */
+  export const ProjectSignalAction: PlatformComponent;
+
   /**
    * What a widget hands its tab when it is one tab of a stack (client API 19).
    * Register it with `widget.liveCount` so it stays mounted, hidden, behind

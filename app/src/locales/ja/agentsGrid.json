@@ -29,7 +29,6 @@
     "restartContainers": "コンテナを再起動",
     "stopContainers": "コンテナを停止",
     "openUrl": "{url} を開く",
-    "gitPublication": "Git の公開",
     "notGitRepository": "Git リポジトリではありません",
     "unpublishedLocalOnly": "未公開 — ローカルディスクのみ",
     "unpublishedNoCommits": "未公開 — コミットなし",

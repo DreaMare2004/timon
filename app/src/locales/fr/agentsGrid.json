@@ -29,7 +29,6 @@
     "restartContainers": "Redémarrer les conteneurs",
     "stopContainers": "Arrêter les conteneurs",
     "openUrl": "Ouvrir {url}",
-    "gitPublication": "Publication git",
     "notGitRepository": "pas un dépôt git",
     "unpublishedLocalOnly": "non publié — ce disque uniquement",
     "unpublishedNoCommits": "non publié — aucun commit",
@@ -92,11 +91,10 @@
         "watcherStopped": "{count, plural, one {watcher arrêté} other {watchers arrêtés}}",
         "gitPush": "{count, plural, one {branche à pousser} other {branches à pousser}}",
         "commits": "{count, plural, one {# commit} other {# commits}}",
-        "commands": "{count, plural, one {commande en attente} other {commandes en attente}}",
         "neverIndexed": "{count, plural, one {jamais indexé} other {jamais indexés}}",
         "gitUnpublished": "{count, plural, one {jamais publié} other {jamais publiés}}",
-        "dockerStopped": "{count, plural, one {conteneur arrêté} other {conteneurs arrêtés}}",
-        "inProjects": "dans {count} projets"
+        "dockerProjects": "{count, plural, one {projet aux conteneurs arrêtés} other {projets aux conteneurs arrêtés}}",
+        "commandsProjects": "{count, plural, one {projet avec des commandes en attente} other {projets avec des commandes en attente}}"
       },
       "bulk": {
         "restartAll": "Tout relancer ({count})",
@@ -119,6 +117,10 @@
         "cards": "Cartes",
         "list": "Liste"
       }
+    },
+    "signal": {
+      "git": "Git",
+      "containers": "Conteneurs"
     }
   }
 }

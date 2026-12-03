@@ -719,6 +719,17 @@ export const PULL_REQUEST_DIALOG_SLOT = 'kanban.pull.dialog';
 export const PROJECT_SETTINGS_SLOT = 'project.settings';
 
 /**
+ * Slot of the state lines of a project (client API 23): git, the containers,
+ * a code index, a plugin's CI, one line each on the project's card and in
+ * its panel. The occupant reads the project and where it is painted from
+ * `useProjectSignal()`, paints one `ProjectSignalLine` or nothing, and
+ * reports its problems, which make the project's health, main action and the
+ * Projects view's "To do" band (`components/project-signal/`). A list, a boot
+ * slot like `project.settings`: a line registers when the plugins load.
+ */
+export const PROJECT_SIGNAL_SLOT = 'project.signal';
+
+/**
  * Reserved name of the slot of a project's window (create, edit, delete),
  * opened from the agents grid, a project's card and the chat's project menu.
  * NOT declared yet: a slot declared at boot without its contract version in
@@ -921,6 +932,7 @@ function declareBootSlots(): void {
   declareSlot(PULL_REQUEST_DIALOG_SLOT, 'single');
   declareSlot(PAGE_TOC_SLOT, 'single');
   declareSlot(PROJECT_SETTINGS_SLOT, 'list');
+  declareSlot(PROJECT_SIGNAL_SLOT, 'list');
   declareSlot(CHAT_SECRET_REQUEST_SLOT, 'single');
   declareSlot(CHAT_FENCE_GRANT_SLOT, 'single');
   // Deprecated, never painted: declared so that its former occupants still load.
