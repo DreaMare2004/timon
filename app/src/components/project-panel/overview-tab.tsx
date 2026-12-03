@@ -5,6 +5,9 @@
  * per problem its state lines report, its gesture as an icon), the lines
  * themselves (`project.signal`: git, the containers, a plugin's CI…, each
  * with its gestures), then the missions its agents run.
+ *
+ * A problem's glyph carries its colour (attention or broken); its gesture
+ * stays neutral, so a row is never painted twice.
  */
 
 import type { ReactElement } from 'react';
@@ -36,11 +39,10 @@ export function OverviewTab({ slug, project, data, lead, onClose }: ProjectTabPr
     if (problem.key === 'timon:commands') return commandsAction(lead, onClose);
     const gesture = problem.action;
     if (!gesture) return null;
-    const tone = problem.tone === 'broken' ? 'alert' : 'warn';
     if (gesture.run) {
       const run = gesture.run;
       return (
-        <IconAction label={gesture.refusal ?? gesture.label} tone={tone} disabled={!!gesture.refusal} onClick={() => { void Promise.resolve(run()).catch(() => undefined); }}>
+        <IconAction label={gesture.refusal ?? gesture.label} disabled={!!gesture.refusal} onClick={() => { void Promise.resolve(run()).catch(() => undefined); }}>
           {problem.icon ?? <CircleAlert aria-hidden />}
         </IconAction>
       );

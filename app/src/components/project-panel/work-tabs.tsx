@@ -15,7 +15,8 @@ import { STATE_VISUALS } from '@/lib/agent-state';
 import { chatHref } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import { resolveRole } from '@/lib/roles';
-import { ChatAction, PanelRow, PanelSection } from './panel-rows';
+import { cn } from '@/lib/utils';
+import { ATTENTION_DOT, ChatAction, PanelRow, PanelSection } from './panel-rows';
 import type { ProjectTabProps } from './project-tabs';
 
 export function AgentsTab({ project, data, onClose }: ProjectTabProps): ReactElement {
@@ -28,7 +29,8 @@ export function AgentsTab({ project, data, onClose }: ProjectTabProps): ReactEle
         const role = lead ? t('projectPanel.orchestrator') : resolveRole(agent.role)?.label ?? t('projectPanel.noRole');
         const mission = missions.get(agent.name);
         const state = mission?.state;
-        // Its conversation: the mission it runs now, else its own chat.
+        // Its conversation: the mission it runs now, else its own chat. Only a
+        // mission that waits for someone is coloured; one at work stays neutral.
         const href = chatHref(agent.name, mission?.mission_id ?? null);
         const open = t('projectPanel.openChat', { name: identity.label });
         return (
@@ -44,7 +46,7 @@ export function AgentsTab({ project, data, onClose }: ProjectTabProps): ReactEle
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className="block truncate text-[13px] font-medium">{identity.label}</span>
                 <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  {state && <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: STATE_VISUALS[state].colorVar }} />}
+                  {state && <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', state === 'needs_action' ? ATTENTION_DOT : 'bg-muted-foreground/60')} />}
                   <span className="truncate">{role} · {state ? t(STATE_VISUALS[state].labelKey) : t('projectPanel.idle')}</span>
                 </span>
               </span>

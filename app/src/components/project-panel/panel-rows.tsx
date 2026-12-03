@@ -35,23 +35,28 @@ export function ActionTip({ label, children }: { label: string; children: ReactE
 
 type IconActionProps = Omit<ComponentPropsWithoutRef<typeof Button>, 'children' | 'title'> & {
   label: string;
-  /** The tone of a gesture that waits: amber for what can wait a little, red for what cannot. */
-  tone?: 'warn' | 'alert';
   children: ReactNode;
 };
 
-const TONE = {
-  warn: 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300',
-  alert: 'text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300',
-} as const;
+/**
+ * The panel's only two colours, as sober as the card's (Rom, 03/12/2026: "a
+ * Christmas tree, fluorescent yellow everywhere in dark"): everything is
+ * neutral, ONE muted amber marks what waits for someone, red only what is
+ * broken. The amber is deep in light and dimmed in dark, never the bright one.
+ */
+export const ATTENTION_TEXT = 'text-amber-700 dark:text-amber-500/85';
+export const BROKEN_TEXT = 'text-red-600 dark:text-red-400/90';
+export const ATTENTION_DOT = 'bg-amber-600 dark:bg-amber-500/85';
+
 
 /**
- * A row's action: an icon, its name in a tooltip and for a screen reader.
+ * A row's action: an icon, neutral (the row's glyph carries its colour), its
+ * name in a tooltip and for a screen reader.
  * A refused action stays hoverable (`aria-disabled`, not `disabled`): its
  * tooltip is what says why.
  */
 export const IconAction = forwardRef<HTMLButtonElement, IconActionProps>(function IconAction(
-  { label, tone, className, children, disabled, onClick, ...rest },
+  { label, className, children, disabled, onClick, ...rest },
   ref,
 ) {
   return (
@@ -63,7 +68,7 @@ export const IconAction = forwardRef<HTMLButtonElement, IconActionProps>(functio
         variant="ghost"
         aria-label={label}
         aria-disabled={disabled || undefined}
-        className={cn(ICON_ACTION, tone && TONE[tone], disabled && 'cursor-not-allowed opacity-50 hover:bg-transparent', className)}
+        className={cn(ICON_ACTION, disabled && 'cursor-not-allowed opacity-50 hover:bg-transparent', className)}
         onClick={(event: MouseEvent<HTMLButtonElement>) => {
           if (disabled) {
             event.preventDefault();
@@ -118,8 +123,8 @@ export function RowGlyph({ tone, children }: { tone?: 'ok' | 'idle' | 'warn' | '
       aria-hidden
       className={cn(
         'flex size-8 items-center justify-center rounded-lg bg-background [&_svg]:size-4',
-        tone === 'warn' ? 'text-amber-600 dark:text-amber-400'
-          : tone === 'alert' ? 'text-red-600 dark:text-red-400'
+        tone === 'warn' ? ATTENTION_TEXT
+          : tone === 'alert' ? BROKEN_TEXT
             : tone === 'idle' ? 'text-muted-foreground/60'
               : 'text-muted-foreground',
       )}
