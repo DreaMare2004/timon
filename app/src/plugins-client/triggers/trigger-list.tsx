@@ -87,6 +87,12 @@ function useWorkflowChoices(): WorkflowChoice[] | null {
   return on ? list : null;
 }
 
+/** The dot is also the on/off switch: its label says what a click does, and why an enabled trigger is not firing. */
+function dotLabel(trigger: TriggerPublic): string {
+  if (trigger.enabled && trigger.unavailable) return t('triggersPage.disableUnavailable');
+  return t(trigger.enabled ? 'triggersPage.disable' : 'triggersPage.enable');
+}
+
 function authOf(trigger: TriggerPublic): AuthScheme | null {
   return trigger.source === 'webhook' && trigger.config ? (trigger.config as WebhookConfig).auth : null;
 }
@@ -192,11 +198,17 @@ export function TriggerList({ source, excludeRoutines = false }: { source: Trigg
           <button
             type="button"
             onClick={() => toggle(trigger)}
-            aria-label={t(trigger.enabled ? 'triggersPage.disable' : 'triggersPage.enable')}
-            title={t(trigger.enabled ? 'triggersPage.disable' : 'triggersPage.enable')}
+            aria-label={dotLabel(trigger)}
+            title={dotLabel(trigger)}
+            data-state={!trigger.enabled ? 'off' : trigger.unavailable ? 'blocked' : 'active'}
             className={cn(
               'h-2 w-2 flex-none rounded-full',
-              trigger.enabled ? 'bg-[hsl(var(--success))] shadow-[0_0_0_3px_hsl(var(--success)/0.18)]' : 'bg-muted-foreground/40',
+              !trigger.enabled
+                ? 'bg-muted-foreground/40'
+                // On but unable to fire: the page's warning tone instead of the success one.
+                : trigger.unavailable
+                  ? 'bg-[hsl(var(--warning))] shadow-[0_0_0_3px_hsl(var(--warning)/0.18)]'
+                  : 'bg-[hsl(var(--success))] shadow-[0_0_0_3px_hsl(var(--success)/0.18)]',
             )}
           />
           <div className="min-w-0 flex-1">
