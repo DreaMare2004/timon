@@ -43,7 +43,7 @@ import { createAccountProviderFacade } from './account-provider-facade.js';
 import { createPermissionSourceFacade } from './permission-source-facade.js';
 import { publishPluginRealtime } from './realtime.js';
 import express, { type Router } from 'express';
-import { openIntegrationSession, type PluginIntegrationSession } from './integration-session.js';
+import { openIntegrationSession, type PluginIntegrationSession, type PluginIntegrationSessionOptions } from './integration-session.js';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
@@ -468,7 +468,7 @@ export type PluginAdminHost = {
 export type PluginHost = {
   realtime?: { publish: typeof publishPluginRealtime };
   /** Optional on legacy/test hosts; capabilities fail explicitly when unavailable. */
-  integrations?: { open(pluginId: string, permissions: readonly PluginPermission[]): PluginIntegrationSession };
+  integrations?: { open(pluginId: string, permissions: readonly PluginPermission[], options?: PluginIntegrationSessionOptions): PluginIntegrationSession };
   /**
    * Mounts a router and returns a disposer (the kernel `http` service).
    * `owner` names the plugin in the log when one of its routes fails.
@@ -1074,7 +1074,7 @@ export function createPluginContext(
     // Jobs act as this plugin. Requests and callbacks retain their own user.
     if (currentPluginOwnerUserId(id) !== `plugin:${id}`) assertPermission(permission);
     if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted]);
+    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
   };
   // A plugin reads one account's connections. Inside a request that account
   // must be the caller: the owner is never picked on behalf of someone else.
@@ -1088,7 +1088,7 @@ export function createPluginContext(
     assert(permission);
     if (integrationClosed) throw new Error('Plugin integration session was unloaded');
     if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted]);
+    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
   };
   const integrationOwner = (): string => {
     const owner = currentPluginOwnerUserId(id);
@@ -1143,6 +1143,7 @@ export function createPluginContext(
       async publish(type, input, options = {}) {
         return integration('events:publish').publishEvent(integrationOwner(), type, input, options.connectionId);
       },
+      on(type, handler) { return integration('events:listen').listenEvent(type, handler); },
     },
     workflows: {
       registerTrigger(definition) { return integration('workflows:triggers:register').registerTrigger(definition); },

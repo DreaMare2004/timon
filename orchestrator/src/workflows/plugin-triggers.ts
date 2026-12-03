@@ -205,6 +205,9 @@ export async function publishPluginBusinessEvent(
       db.prepare('UPDATE workflow_triggers SET last_run_at=? WHERE workflow_id=? AND node_id=?').run(Date.now(), trigger.workflow_id, trigger.node_id);
     } catch (error) { failures.push(error); report(error); }
   }
+  // Other plugins listening to this event get it after the workflows, queued:
+  // their handlers neither delay this call nor change what it returns.
+  integrationRegistries.listeners.dispatch(event, pluginId, lease.signal);
   // Retrying after a partial failure reuses persisted source keys, so successful
   // subscribers are not run twice and failed ones are never silently acknowledged.
   if (failures.length) throw new AggregateError(failures, 'Business event delivery failed for one or more workflows');

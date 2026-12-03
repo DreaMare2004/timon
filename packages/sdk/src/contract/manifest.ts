@@ -187,6 +187,8 @@ export type PluginManifest = {
   http?: PluginHttpDecl | undefined;
   /** API 15 — folder of the package holding the migrations of `ctx.sql` (`NNN-name.sql`). Requires `storage:sql`. */
   migrations?: string | undefined;
+  /** Business events of other plugins listened to (`ctx.businessEvents.on`), full names `<plugin>:<name>@<version>`. Requires `events:listen`. */
+  listens?: string[] | undefined;
   /** API 15 — routes reachable without a session, under the plugin prefix. Requires `http:public`. */
   routes?: PluginRoutesDecl | undefined;
   license: {

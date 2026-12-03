@@ -1,6 +1,7 @@
+import { redactDeep } from '../secrets/redact.js';
 import { callIntegration, integrationId, integrationTimeout, PluginIntegrationError } from './integration-primitives.js';
 import type {
-  PluginBusinessEventDefinition, PluginConnectionField, PluginConnectionSecretField, PluginConnectionTypeDefinition, PluginIntegrationDefinition, PluginIntegrationSchema,
+  PluginBusinessEvent, PluginBusinessEventDefinition, PluginConnectionField, PluginConnectionSecretField, PluginConnectionTypeDefinition, PluginIntegrationDefinition, PluginIntegrationSchema,
   PluginTransportDefinition, PluginWorkflowExecutorDefinition, PluginWorkflowTriggerDefinition,
 } from './integration-types.js';
 
@@ -108,6 +109,69 @@ export class PluginIntegrationScope {
   }
 }
 
+/**
+ * One plugin listening to one event name. `deliver` is built by the listener's
+ * integration session: it applies the account rules and runs the handler.
+ */
+export type BusinessEventSubscription = {
+  readonly pluginId: string;
+  readonly type: string;
+  deliver(event: PluginBusinessEvent, publisherId: string, signal: AbortSignal): Promise<void>;
+};
+
+/** Pending deliveries per listening plugin: past this, a slow listener loses events instead of the daemon's memory. */
+export const LISTENER_QUEUE_LIMIT = 1000;
+
+type ListenerQueue = { tail: Promise<void>; pending: number };
+
+/**
+ * Who listens to which business event. Not a registry of definitions: a
+ * subscription names an event that may not be registered yet (the publisher
+ * loads later), so nothing here tells a listener whether the publisher exists.
+ * Deliveries run one at a time per listening plugin, in publication order, and
+ * a failure stays the listener's own.
+ */
+export class BusinessEventListeners {
+  readonly #subscriptions = new Set<BusinessEventSubscription>();
+  readonly #queues = new Map<string, ListenerQueue>();
+
+  subscribe(subscription: BusinessEventSubscription): () => void {
+    const entry = Object.freeze({ ...subscription });
+    this.#subscriptions.add(entry);
+    return () => { this.#subscriptions.delete(entry); };
+  }
+
+  list(): readonly BusinessEventSubscription[] { return [...this.#subscriptions]; }
+
+  /** Queues the event for every subscription to its name; never throws, never waits for a handler. */
+  dispatch(event: PluginBusinessEvent, publisherId: string, publisherSignal: AbortSignal): void {
+    for (const subscription of this.#subscriptions) {
+      if (subscription.type !== event.type) continue;
+      const queue = this.#queues.get(subscription.pluginId) ?? { tail: Promise.resolve(), pending: 0 };
+      if (queue.pending >= LISTENER_QUEUE_LIMIT) {
+        console.error(`[plugin:${subscription.pluginId}] business event listener is behind; dropped ${event.type}`);
+        continue;
+      }
+      queue.pending++;
+      this.#queues.set(subscription.pluginId, queue);
+      queue.tail = queue.tail.then(async () => {
+        // Stopped listening, or the publisher was unloaded, while the event waited.
+        if (!this.#subscriptions.has(subscription) || publisherSignal.aborted) return;
+        await subscription.deliver(event, publisherId, publisherSignal);
+      }).catch((error: unknown) => {
+        console.error(`[plugin:${subscription.pluginId}] business event listener failed on ${event.type}:`, redactDeep(error instanceof Error ? error.message : String(error)));
+      }).finally(() => {
+        if (--queue.pending === 0 && this.#queues.get(subscription.pluginId) === queue) this.#queues.delete(subscription.pluginId);
+      });
+    }
+  }
+
+  /** Resolves once every delivery queued so far has settled. */
+  async idle(): Promise<void> {
+    while (this.#queues.size) await Promise.all([...this.#queues.values()].map((queue) => queue.tail));
+  }
+}
+
 /** Instantiated by the host in S2/S3. Importing the SDK does not create global state. */
 export function createIntegrationRegistries() {
   return {
@@ -144,6 +208,7 @@ export function createIntegrationRegistries() {
       };
     }),
     connectionTypes: new IntegrationRegistry<PluginConnectionTypeDefinition>(normalizeConnectionType),
+    listeners: new BusinessEventListeners(),
   };
 }
 

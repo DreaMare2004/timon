@@ -115,6 +115,7 @@ Some permissions act on other people's work, validate an action, hand out a secr
 | `secrets:broker` | Calls an API or fetches a git credential under a brokered identity. |
 | `mcp:issue` | Issues bearer tokens for the remote MCP. |
 | `connections:users:read` | Other accounts' connections and their secrets. |
+| `events:listen` | Receives the business events another plugin publishes, with their payload: reading that plugin's data. |
 | `accounts:read` | Lists accounts. |
 | `accounts:manage` | Disables accounts, shares subscription accounts. |
 | `plugins:read` | Which plugins and modules are installed, and in what state. |

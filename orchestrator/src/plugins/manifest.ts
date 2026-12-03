@@ -26,6 +26,7 @@ import { WEBHOOK_FORMAT_IDS, WEBHOOK_FORMATS_API_VERSION } from './webhook-forma
 import { PLUGIN_HOOK_NAME_RE, RESERVED_PLUGIN_ID } from './webhook-path.js';
 import { SECRET_NAME_RE } from '../secrets/resolve.js';
 import { reservedRouteSegment } from './reserved-routes.js';
+import { parseIntegrationId } from './integration-primitives.js';
 
 /**
  * Version of the `PluginContext` contract (§10.4) this daemon implements.
@@ -297,6 +298,8 @@ export const PLUGIN_PERMISSIONS = [
   'backends:register',
   'events:register',
   'events:publish',
+  // Receives the business events of another plugin, named in the manifest's `listens`. Sensitive.
+  'events:listen',
   'workflows:read',
   'workflows:run',
   'workflows:triggers:register',
@@ -404,6 +407,7 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'secrets:broker', // calls an API or fetches a git credential under a brokered identity
   'mcp:issue', // issues bearer tokens for the remote MCP
   'connections:users:read', // other accounts' connections and their secrets
+  'events:listen', // receives the payloads another plugin publishes: reading that plugin's data
   'accounts:read', // lists accounts
   'accounts:manage', // disables accounts, shares subscription accounts
   'plugins:read', // which plugins and modules are installed, and in what state
@@ -893,6 +897,15 @@ export const PluginManifestSchema = z.object({
    */
   migrations: z.string().min(1).max(200).optional(),
   /**
+   * Business events of other plugins this plugin listens to
+   * (`ctx.businessEvents.on`), by full name `<plugin>:<name>@<version>`.
+   * Requires `events:listen`; a name absent from this list cannot be listened to.
+   */
+  listens: z.array(z.string().refine((name) => parseIntegrationId(name) !== undefined,
+    'invalid event name (expected `<plugin>:<name>@<version>`, e.g. `timon-mail:mail.received@1`)')).max(50)
+    .refine((list) => new Set(list).size === list.length, 'duplicate event name')
+    .optional(),
+  /**
    * API 15 — routes reachable without a session, under the plugin's own prefix
    * (`/api/plugins/<id>/…`), behind the core's rate limit, body ceiling and
    * cross-site refusal. Requires `http:public`.
@@ -1213,6 +1226,9 @@ export function readManifest(
   }
   if (manifest.migrations && !manifest.permissions.includes('storage:sql')) {
     return fail('manifest', '`migrations` requires permission `storage:sql`');
+  }
+  if (manifest.listens?.length && !manifest.permissions.includes('events:listen')) {
+    return fail('manifest', '`listens` requires permission `events:listen`');
   }
   if (manifest.webhooks?.length && !manifest.permissions.includes('webhooks:receive')) {
     return fail('manifest', '`webhooks` requires permission `webhooks:receive`');

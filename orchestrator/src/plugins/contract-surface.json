@@ -300,6 +300,11 @@
       "type": "object",
       "since": 3
     },
+    "businessEvents.on": {
+      "type": "function",
+      "arity": 2,
+      "since": 21
+    },
     "businessEvents.publish": {
       "type": "function",
       "arity": 2,

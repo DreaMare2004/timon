@@ -116,6 +116,12 @@ package omits it.
 
 ***
 
+### listens?
+
+> `optional` **listens?**: `string`[]
+
+***
+
 ### mascot?
 
 > `optional` **mascot?**: [`PluginMascotDecl`](PluginMascotDecl.md)

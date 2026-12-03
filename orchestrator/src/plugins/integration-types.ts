@@ -2,7 +2,7 @@ export type {
   PluginJsonValue, PluginJsonObject, PluginIntegrationSchema, PluginIntegrationDefinition,
   PluginIntegrationDisposer, PluginIntegrationIdentity, PluginConnection, PluginConnectionInput,
   PluginMessagingConnection, PluginConnectionPatch, PluginBusinessEventDefinition,
-  PluginBusinessEventInput, PluginBusinessEvent, PluginIntegrationCallContext,
+  PluginBusinessEventInput, PluginBusinessEvent, PluginReceivedBusinessEvent, PluginBusinessEventHandler, PluginIntegrationCallContext,
   PluginWorkflowTriggerContext, PluginWorkflowTriggerDefinition, PluginWorkflowExecutorContext,
   PluginWorkflowExecutorResult, PluginWorkflowExecutorDefinition, PluginTransportContext,
   PluginTransportRequest, PluginInboundMessage, PluginTransportReply, PluginTransportDelivery,

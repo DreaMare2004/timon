@@ -63,6 +63,7 @@ export type PluginPermission =
   | 'backends:register'
   | 'events:register'
   | 'events:publish'
+  | 'events:listen'
   | 'workflows:read'
   | 'workflows:run'
   | 'workflows:triggers:register'
