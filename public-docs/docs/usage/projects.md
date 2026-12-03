@@ -33,7 +33,7 @@ machine, or in a web browser, it lists the folders of that machine instead
 (**Hidden folders** shows the ones starting with a dot). Cancelling keeps the
 current path. You can always type the path directly.
 
-If Timon cannot use the working directory, the git and index lines of the project card turn amber and their tooltip says why instead of "no working directory": **folder not found** (the path does not exist on the computer running Timon), **access denied** with the system error code (on macOS, check System Settings › Privacy & Security for folders such as Documents or Desktop), or **not a folder**. The registered path is shown next to the reason. As the owner you may still save a path that does not exist yet; Timon warns you when you do.
+If Timon cannot use the working directory, the git and index lines of the project card are marked and their tooltip says why instead of "no working directory": **folder not found** (the path does not exist on the computer running Timon), **access denied** with the system error code (on macOS, check System Settings › Privacy & Security for folders such as Documents or Desktop), or **not a folder**. The registered path is shown next to the reason. As the owner you may still save a path that does not exist yet; Timon warns you when you do.
 
 Inspect project configuration from the CLI:
 
@@ -62,14 +62,13 @@ The project role is the normal default for a task; task-specific overrides are u
 
 ## Project cards
 
-Each card of the **Projects** view sums up a project's health:
+Each card of the **Projects** view sums up a project at a glance, in neutral colours:
 
-- the project's avatar, with a moving ring while one of its agents is in a mission;
-- a dot (green: nothing to do, amber: something waits, red: act now, grey: the project is asleep) and when it was last active;
-- one line per state the project has: git (the branch and where it stands: up to date, commits to push, **unpublished**, files modified), the containers when the project has some (their address and whether they run), the code index while the grepai module is on, and the lines your plugins add (a CI build, for instance). Each line ends with its own buttons — push, fetch or publish; start, restart, stop or open the containers — and every picto and button names itself in a tooltip;
-- how many agents are at work, and one amber line listing what needs you.
+- the project's avatar, with a moving ring while one of its agents is in a mission, its name, when it was last active and how many agents are at work;
+- the project's agents, in the order of their role, up to six faces and then **+N**. Hover a face to read the agent's name and role; click it to open the agent's conversation;
+- one line per state the project has: git (the branch and where it stands: up to date, commits to push, **unpublished**, files modified), the containers when the project has some (their address and whether they run), the code index while the grepai module is on, and the lines your plugins add (a CI build, for instance). Each line ends with its own buttons — push, fetch or publish; start, restart, stop or open the containers — and every picto and button names itself in a tooltip.
 
-The button at the top right of the card runs the most urgent action: start the stopped containers, push the waiting commits, open the conversation where commands wait for your decision, publish the repository, restart the index watcher, or build the index, in that order; a problem a plugin's line reports takes its place among them. The **…** menu, shown when you hover the card (always on a touch screen), opens the orchestrator's conversation or a terminal in the project's folder, hides the project, and edits it. Click anywhere else on the card to open the project.
+A problem colours its own line's picto only, in one muted tint for what waits and red for what is broken: the card shows at most one coloured mark, and each line still says its problem in words. Commands waiting for your decision have no line: a button at the top right of the card opens the conversation where they wait. The **…** menu, always at the top right, opens the orchestrator's conversation or a terminal in the project's folder, hides the project, and edits it. Click anywhere else on the card to open the project.
 
 A project with no activity for more than 30 days is asleep: a stopped watcher or an index never built is not reported there.
 
@@ -96,7 +95,7 @@ Select **Show all**, or the box again, to see every project.
 
 ## Sort and layout
 
-The buttons on the left of the search field sort the projects inside each workspace section: **Activity** (what an agent waits on, then the most recent work), **Urgency** (what needs you now, then the projects with the most problems) or **Name**. The buttons on its right switch between **Cards** and **List**. In the list, each project is one line with its avatar, name, last activity, state lines, problems, main action and **…** menu, still grouped by workspace; asleep projects and resting workspaces are shown in full. Timon remembers both choices in this browser.
+The buttons on the left of the search field sort the projects inside each workspace section: **Activity** (what an agent waits on, then the most recent work), **Urgency** (what needs you now, then the projects with the most problems) or **Name**. The buttons on its right switch between **Cards** and **List**. In the list, each project is one line with its avatar, name, last activity, agents, state lines, main action and **…** menu, still grouped by workspace; asleep projects and resting workspaces are shown in full. Timon remembers both choices in this browser.
 
 ## Docker containers
 
