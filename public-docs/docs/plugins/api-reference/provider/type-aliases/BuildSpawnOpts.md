@@ -67,6 +67,12 @@
 
 ***
 
+### resumeAt?
+
+> `optional` **resumeAt?**: `string`
+
+***
+
 ### resumeSession
 
 > **resumeSession**: `string` \| `null`
