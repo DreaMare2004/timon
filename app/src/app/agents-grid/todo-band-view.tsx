@@ -8,61 +8,18 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import Link from 'next/link';
-import {
-  CloudUpload, LayoutGrid, List, Loader2, ScanSearch, SquareTerminal, Upload, X, Zap,
-} from 'lucide-react';
-import { DockerIcon } from '@/components/brand-icons';
+import { CircleAlert, LayoutGrid, List, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { ProblemKind } from './project-health';
 import {
-  bulkActionOf, LAYOUTS, SORT_MODES,
+  boxText, bulkActionOf, LAYOUTS, SORT_MODES,
   type BandBox, type BulkProgress, type Layout, type SortMode,
 } from './todo-band';
 
-/** Kinds that wait for a gesture now: the same as `project-health`'s `alert` problems. */
-const ALERT_KINDS: ReadonlySet<ProblemKind> = new Set(['watcher-stopped', 'git-unpublished']);
-
-const BOX_ICON: Record<ProblemKind, ReactElement> = {
-  'watcher-stopped': <ScanSearch aria-hidden className="size-4" />,
-  'git-push': <Upload aria-hidden className="size-4" />,
-  commands: <SquareTerminal aria-hidden className="size-4" />,
-  'never-indexed': <Zap aria-hidden className="size-4" />,
-  'git-unpublished': <CloudUpload aria-hidden className="size-4" />,
-  'docker-stopped': <DockerIcon className="size-4" />,
-};
-
-/** The big number of a box: projects, except where the problem counts things of its own. */
-function boxNumber(box: BandBox): number {
-  return box.kind === 'commands' || box.kind === 'docker-stopped' ? box.total : box.slugs.length;
-}
-
-/** The label under a box's number. */
-export function boxLabel(box: BandBox): string {
-  const count = boxNumber(box);
-  switch (box.kind) {
-    case 'watcher-stopped': return t('agentsGrid.band.box.watcherStopped', { count });
-    case 'git-push': return t('agentsGrid.band.box.gitPush', { count });
-    case 'commands': return t('agentsGrid.band.box.commands', { count });
-    case 'never-indexed': return t('agentsGrid.band.box.neverIndexed', { count });
-    case 'git-unpublished': return t('agentsGrid.band.box.gitUnpublished', { count });
-    case 'docker-stopped': return t('agentsGrid.band.box.dockerStopped', { count });
-  }
-}
-
-/** A second line, where the number alone does not say it all. */
-function boxDetail(box: BandBox): string | null {
-  if (box.kind === 'git-push') return t('agentsGrid.band.box.commits', { count: box.total });
-  if ((box.kind === 'commands' || box.kind === 'docker-stopped') && box.slugs.length > 1) {
-    return t('agentsGrid.band.box.inProjects', { count: box.slugs.length });
-  }
-  return null;
-}
-
 export function TodoBand({ boxes, active, onToggle }: {
   boxes: readonly BandBox[];
-  active: ProblemKind | null;
+  active: string | null;
   onToggle: (box: BandBox) => void;
 }) {
   if (boxes.length === 0) return null;
@@ -72,15 +29,14 @@ export function TodoBand({ boxes, active, onToggle }: {
       {/* Tracks of one width whatever the count: the boxes line up, and two boxes do not stretch across the page. */}
       <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr))]">
         {boxes.map((box) => {
-          const on = active === box.kind;
-          const alert = ALERT_KINDS.has(box.kind);
-          const label = boxLabel(box);
-          const detail = boxDetail(box);
+          const on = active === box.key;
+          const broken = box.problem.tone === 'broken';
+          const label = boxText(box);
           return (
             <button
-              key={box.kind}
+              key={box.key}
               type="button"
-              data-todo-box={box.kind}
+              data-todo-box={box.key}
               aria-pressed={on}
               title={on ? t('agentsGrid.band.showAll') : t('agentsGrid.band.filter', { label })}
               onClick={() => onToggle(box)}
@@ -91,17 +47,14 @@ export function TodoBand({ boxes, active, onToggle }: {
             >
               <span
                 className={cn(
-                  'grid size-7 shrink-0 place-items-center rounded-lg',
-                  alert ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+                  'grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-4',
+                  broken ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
                 )}
               >
-                {BOX_ICON[box.kind]}
+                {box.problem.icon ?? <CircleAlert aria-hidden />}
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="text-[18px] font-semibold leading-tight tabular-nums">{boxNumber(box)}</span>
-                  {detail && <span className="truncate text-[11px] tabular-nums text-muted-foreground">{detail}</span>}
-                </span>
+                <span className="text-[18px] font-semibold leading-tight tabular-nums">{box.slugs.length}</span>
                 <span className="line-clamp-2 text-[12px] leading-tight text-muted-foreground">{label}</span>
               </span>
             </button>
@@ -112,21 +65,13 @@ export function TodoBand({ boxes, active, onToggle }: {
   );
 }
 
-function bulkLabel(kind: ProblemKind, count: number): string {
-  switch (kind) {
-    case 'watcher-stopped': return t('agentsGrid.band.bulk.restartAll', { count });
-    case 'never-indexed': return t('agentsGrid.band.bulk.indexAll', { count });
-    case 'docker-stopped': return t('agentsGrid.band.bulk.startAll', { count });
-    default: return '';
-  }
-}
-
 /**
  * The bar of an active filter: what it shows, the box's grouped action with
  * its progress and failures, and the way back to every project.
  */
-export function FilterBar({ kind, shown, pending, progress, nameOf, onRun, onClear }: {
-  kind: ProblemKind;
+export function FilterBar({ box, shown, pending, progress, nameOf, onRun, onClear }: {
+  /** The box the filter came from; `null` once no project has the problem any more. */
+  box: BandBox | null;
   /** Projects the filter shows. */
   shown: number;
   /** Projects that still have the problem: what the grouped action would act on. */
@@ -136,22 +81,22 @@ export function FilterBar({ kind, shown, pending, progress, nameOf, onRun, onCle
   onRun: () => void;
   onClear: () => void;
 }) {
-  const action = bulkActionOf(kind);
+  const action = box ? bulkActionOf(box, pending) : null;
   const running = progress?.running === true;
   let control: ReactNode = null;
   if (action?.kind === 'run') {
     control = (
-      <Button size="sm" className="h-8 gap-1.5" disabled={running || pending === 0} onClick={onRun} data-todo-bulk={kind}>
+      <Button size="sm" className="h-8 gap-1.5" disabled={running || pending === 0} onClick={onRun} data-todo-bulk={box?.key}>
         {running && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
         {running
           ? t('agentsGrid.band.bulk.running', { done: progress?.done ?? 0, total: progress?.total ?? 0 })
-          : bulkLabel(kind, pending)}
+          : action.label}
       </Button>
     );
   } else if (action?.kind === 'open') {
     control = (
       <Button asChild size="sm" className="h-8">
-        <Link href={action.href} prefetch={false}>{t('agentsGrid.band.bulk.openQueue')}</Link>
+        <Link href={action.href} prefetch={false}>{action.label}</Link>
       </Button>
     );
   }
@@ -159,7 +104,7 @@ export function FilterBar({ kind, shown, pending, progress, nameOf, onRun, onCle
   const succeeded = finished ? finished.done - finished.failures.length : 0;
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl bg-card px-3 py-2" data-todo-filter={kind} role="region" aria-label={t('agentsGrid.band.filterBar')}>
+    <div className="flex flex-col gap-1.5 rounded-xl bg-card px-3 py-2" data-todo-filter={box?.key ?? ''} role="region" aria-label={t('agentsGrid.band.filterBar')}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-[12.5px]">
           {t('agentsGrid.band.showing', { count: shown })}
@@ -171,7 +116,7 @@ export function FilterBar({ kind, shown, pending, progress, nameOf, onRun, onCle
               : t('agentsGrid.band.bulk.done', { count: succeeded })}
           </span>
         )}
-        {action === null && <span className="text-[12px] text-muted-foreground">{t('agentsGrid.band.bulk.oneByOne')}</span>}
+        {box && action === null && <span className="text-[12px] text-muted-foreground">{t('agentsGrid.band.bulk.oneByOne')}</span>}
         {control}
         <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-muted-foreground" onClick={onClear}>
           <X aria-hidden className="size-3.5" />

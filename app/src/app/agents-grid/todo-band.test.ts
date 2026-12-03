@@ -1,37 +1,55 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ProjectProblem } from './project-health';
+import { toProjectProblem, type ProjectProblem, type ProjectSignalProblem } from '@/components/project-signal/problems';
 import {
-  BAND_ORDER, buildTodoBand, bulkActionOf, compareProjects, parseLayout, parseSortMode, runBulk,
+  boxText, buildTodoBand, bulkActionOf, compareProjects, parseLayout, parseSortMode, runBulk,
   type BulkProgress, type Sortable,
 } from './todo-band';
 
-const p = (kind: ProjectProblem['kind'], count = 1, severity: ProjectProblem['severity'] = 'warn'): ProjectProblem => ({ kind, count, severity });
+function problem(source: string, kind: string, patch: Partial<ProjectSignalProblem> = {}): ProjectProblem {
+  const p = toProjectProblem(source, { kind, tone: 'attention', label: kind, ...patch });
+  assert.ok(p);
+  return p;
+}
 
-test('the band adds up every project and shows only the kinds someone has, in its own order', () => {
+const run = () => Promise.resolve();
+const stopped = (count = 1) => problem('@timon/docker-supervision', 'stopped', {
+  order: 10, count, bulk: { label: (n) => `Start all (${n})`, run },
+  groupLabel: (projects) => `${projects} projects with containers stopped`,
+});
+const push = (count = 1) => problem('@timon/git', 'push', { order: 20, count, action: { label: 'Push', run } });
+const watcher = () => problem('acme-index', 'watcher-stopped', { tone: 'broken', order: 50, bulk: { label: () => 'Restart all', run } });
+const commands = () => problem('timon', 'commands', { order: 30, bulk: { label: () => 'Open the queue', href: '/notifications' } });
+const ci = () => problem('acme-ci', 'red', { tone: 'broken' });
+
+test('the band adds up every project and shows only the problems someone has, broken first then by priority', () => {
   const band = buildTodoBand([
-    { slug: 'acme', problems: [p('docker-stopped', 2), p('git-push', 3)] },
-    { slug: 'globex', problems: [p('git-push', 4), p('watcher-stopped', 1, 'alert')] },
+    { slug: 'acme', problems: [stopped(2), push(3)] },
+    { slug: 'globex', problems: [push(4), watcher(), ci()] },
     { slug: 'initech', problems: [] },
   ]);
-  assert.deepEqual(band.map((b) => b.kind), ['watcher-stopped', 'git-push', 'docker-stopped']);
-  const push = band.find((b) => b.kind === 'git-push');
-  assert.deepEqual(push?.slugs, ['acme', 'globex']);
-  assert.equal(push?.total, 7);
+  assert.deepEqual(band.map((b) => b.key), ['acme-index:watcher-stopped', 'acme-ci:red', '@timon/docker-supervision:stopped', '@timon/git:push']);
+  const pushes = band.find((b) => b.key === '@timon/git:push');
+  assert.deepEqual(pushes?.slugs, ['acme', 'globex']);
+  assert.equal(pushes?.total, 7);
   assert.deepEqual(buildTodoBand([{ slug: 'quiet', problems: [] }]), []);
 });
 
-test('every kind of problem has a place in the band', () => {
-  assert.equal(new Set(BAND_ORDER).size, 6);
+test('a box says what its problem calls the group, else the problem itself', () => {
+  const [docker, red] = buildTodoBand([{ slug: 'a', problems: [stopped()] }, { slug: 'b', problems: [stopped(), ci()] }])
+    .sort((x, y) => x.key.localeCompare(y.key));
+  assert.equal(docker && boxText(docker), '2 projects with containers stopped');
+  assert.equal(red && boxText(red), 'red');
 });
 
-test('a box never pushes: branches and unpublished projects only filter', () => {
-  assert.equal(bulkActionOf('git-push'), null);
-  assert.equal(bulkActionOf('git-unpublished'), null);
-  assert.deepEqual(bulkActionOf('watcher-stopped'), { kind: 'run', step: { service: 'grepai', action: 'start' } });
-  assert.deepEqual(bulkActionOf('never-indexed'), { kind: 'run', step: { service: 'grepai', action: 'init' } });
-  assert.deepEqual(bulkActionOf('docker-stopped'), { kind: 'run', step: { service: 'docker', action: 'start' } });
-  assert.equal(bulkActionOf('commands')?.kind, 'open');
+test('a box runs the gesture its problem offers for all, opens a page, or only filters', () => {
+  const boxes = new Map(buildTodoBand([{ slug: 'a', problems: [stopped(), push(), watcher(), commands(), ci()] }]).map((b) => [b.key, b]));
+  const of = (key: string, projects = 3) => { const box = boxes.get(key); assert.ok(box); return bulkActionOf(box, projects); };
+  assert.equal(of('@timon/git:push'), null, 'a push is confirmed on each project');
+  assert.equal(of('acme-ci:red'), null);
+  assert.deepEqual(of('@timon/docker-supervision:stopped'), { kind: 'run', label: 'Start all (3)' });
+  assert.deepEqual(of('acme-index:watcher-stopped'), { kind: 'run', label: 'Restart all' });
+  assert.deepEqual(of('timon:commands'), { kind: 'open', href: '/notifications', label: 'Open the queue' });
 });
 
 test('a grouped action runs project by project, reports each step and keeps going past a failure', async () => {
@@ -60,9 +78,9 @@ const item = (name: string, patch: Partial<Sortable> = {}): Sortable => ({
 test('the three sorts: activity, urgency, name', () => {
   const quietRecent = item('Zeta', { at: 300 });
   const waiting = item('Beta', { rank: 3, at: 100 });
-  const alert = item('Alpha', { at: 50, reading: { health: 'alert', problems: [p('watcher-stopped', 1, 'alert')] } });
-  const warnTwice = item('Gamma', { at: 10, reading: { health: 'warn', problems: [p('git-push'), p('commands')] } });
-  const warnOnce = item('Delta', { at: 200, reading: { health: 'warn', problems: [p('git-push')] } });
+  const alert = item('Alpha', { at: 50, reading: { health: 'alert', problems: [watcher()] } });
+  const warnTwice = item('Gamma', { at: 10, reading: { health: 'warn', problems: [push(), commands()] } });
+  const warnOnce = item('Delta', { at: 200, reading: { health: 'warn', problems: [push()] } });
   const all = [quietRecent, waiting, alert, warnTwice, warnOnce];
   const sorted = (mode: Parameters<typeof compareProjects>[0]) => [...all].sort((a, b) => compareProjects(mode, a, b)).map((g) => g.name);
   assert.deepEqual(sorted('activity'), ['Beta', 'Zeta', 'Delta', 'Alpha', 'Gamma']);

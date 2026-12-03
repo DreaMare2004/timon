@@ -29,7 +29,6 @@
     "restartContainers": "重启容器",
     "stopContainers": "停止容器",
     "openUrl": "打开 {url}",
-    "gitPublication": "Git 发布状态",
     "notGitRepository": "不是 Git 仓库",
     "unpublishedLocalOnly": "未发布 · 仅保存在本地",
     "unpublishedNoCommits": "未发布 · 尚无提交",

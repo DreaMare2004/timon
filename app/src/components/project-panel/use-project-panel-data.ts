@@ -3,8 +3,9 @@
 /**
  * What a project's panel reads besides the record its host holds: the
  * project's agents and the missions they run, its workspace, its activity,
- * the code index, the containers and git, and the gestures the card offers on
- * them (index, containers, push, fetch, publish).
+ * the containers and git, the gestures the Git and Services tabs offer on
+ * them (push, fetch, publish, the containers), and the problems its state
+ * lines report (`project.signal`) with the commands its agents wait on.
  *
  * The same routes as the agents grid, read for one project while the panel is
  * open. Every gesture answers with the new state, which replaces the shown one
@@ -15,14 +16,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useActiveAgents } from '@/lib/active-agents';
 import type { ActiveAgent } from '@/lib/agent-state';
 import { AGENTS_CHANGED_EVENT } from '@/lib/agents-changed';
-import { apiErrorMessage } from '@/lib/api-error';
 import { setGitRemote, useGit, type GitRemote } from '@/lib/git-store';
 import { responseErrorText } from '@/lib/permission-refusal';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
-import { projectProblems, type ProjectProblem } from '@/app/agents-grid/project-health';
+import { useReportedProblems } from '@/components/project-signal/problems';
+import { commandsProblem, projectProblems, type ProjectProblem } from '@/app/agents-grid/project-health';
 import type { Agent, Project } from '@/app/agents-grid/types';
-import type { Docker } from '@/lib/docker-status';
-import type { Watcher } from '@/plugins-client/project-signals/grepai-readings';
+import { dockerStatus, runDockerAction, type Docker } from '@/lib/docker-status';
 
 /** The panel is open on one project: a slow read is enough, a gesture answers at once. */
 const POLL_MS = 15_000;
@@ -39,16 +39,15 @@ export type ProjectPanelData = {
   workspace: ProjectWorkspace | null;
   /** Last activity in epoch ms, 0 when none is known. */
   lastActivity: number;
-  watcher: Watcher | null;
   docker: Docker | null;
   git: GitRemote | null;
   pendingCommands: number;
+  /** What the project's lines report, and the commands waiting: the overview's "To do". */
   problems: ProjectProblem[];
   /** The gesture under way (`git:push`, `docker:start`…), or `null`. */
   busy: string | null;
   /** The last gesture's refusal, in the daemon's words. */
   error: string | null;
-  grepai: (action: 'start' | 'stop' | 'init') => Promise<boolean>;
   dockerAct: (action: 'start' | 'stop' | 'restart') => Promise<boolean>;
   gitAct: (action: 'push' | 'fetch' | 'create-remote', body?: unknown) => Promise<boolean>;
 };
@@ -75,12 +74,12 @@ export function useProjectPanelData(slug: string | null): ProjectPanelData {
   const [allAgents, setAllAgents] = useState<Agent[]>([]);
   const [workspaces, setWorkspaces] = useState<ProjectWorkspace[]>([]);
   const [activity, setActivity] = useState(0);
-  const [watcher, setWatcher] = useState<Watcher | null>(null);
-  const [docker, setDocker] = useState<Docker | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const { data: git } = useGit('remote', slug);
+  const docker = dockerStatus.use(slug);
+  const reported = useReportedProblems(slug);
   const active = useActiveAgents();
   const pending = usePendingCommandRequests();
 
@@ -97,8 +96,6 @@ export function useProjectPanelData(slug: string | null): ProjectPanelData {
 
   useEffect(() => {
     setRecord(null);
-    setWatcher(null);
-    setDocker(null);
     setActivity(0);
     setError(null);
   }, [slug]);
@@ -108,13 +105,11 @@ export function useProjectPanelData(slug: string | null): ProjectPanelData {
     const controller = new AbortController();
     const { signal } = controller;
     void (async () => {
-      const [projects, agents, ws, act, grepai, dockers] = await Promise.all([
+      const [projects, agents, ws, act] = await Promise.all([
         readJson<{ projects?: Project[] }>('/api/ui/projects', signal),
         readJson<{ agents?: Agent[] }>('/api/ui/agents', signal),
         readJson<{ workspaces?: ProjectWorkspace[] }>('/api/ui/workspaces', signal),
         readJson<{ activity?: Record<string, number> }>('/api/ui/projects/activity', signal),
-        readJson<{ watchers?: Watcher[] }>('/api/ui/grepai', signal),
-        readJson<{ services?: Docker[] }>('/api/ui/docker', signal),
       ]);
       if (signal.aborted) return;
       // A failed read keeps what is shown: an empty panel would read as a project emptied.
@@ -125,20 +120,15 @@ export function useProjectPanelData(slug: string | null): ProjectPanelData {
         const at = Object.entries(act.activity).find(([key]) => same(key, slug))?.[1];
         setActivity(typeof at === 'number' ? at : 0);
       }
-      if (grepai) setWatcher(grepai.watchers?.find((w) => same(w.slug, slug)) ?? null);
-      if (dockers) setDocker(dockers.services?.find((d) => same(d.slug, slug)) ?? null);
     })();
     return () => controller.abort();
   }, [slug, round]);
 
-  const act = useCallback(async (key: string, url: string, body: unknown, apply: (j: Record<string, unknown>) => void): Promise<boolean> => {
+  const act = useCallback(async (key: string, run: () => Promise<void>): Promise<boolean> => {
     setBusy(key);
     setError(null);
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-      const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!r.ok) throw new Error(key.startsWith('git:') ? responseErrorText(j, `HTTP ${r.status}`) : apiErrorMessage(j, { status: r.status }));
-      apply(j);
+      await run();
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -148,23 +138,19 @@ export function useProjectPanelData(slug: string | null): ProjectPanelData {
     }
   }, []);
 
-  const grepai = useCallback((action: 'start' | 'stop' | 'init') => {
-    if (!slug) return Promise.resolve(false);
-    return act(`grepai:${action}`, `/api/ui/grepai/${encodeURIComponent(slug)}/${action}`, {}, (j) => {
-      if (j.watcher) setWatcher(j.watcher as Watcher);
-    });
-  }, [slug, act]);
-
   const dockerAct = useCallback((action: 'start' | 'stop' | 'restart') => {
     if (!slug) return Promise.resolve(false);
-    return act(`docker:${action}`, `/api/ui/docker/${encodeURIComponent(slug)}/${action}`, {}, (j) => {
-      if (j.docker) setDocker(j.docker as Docker);
-    });
+    return act(`docker:${action}`, () => runDockerAction(slug, action));
   }, [slug, act]);
 
   const gitAct = useCallback((action: 'push' | 'fetch' | 'create-remote', body: unknown = {}) => {
     if (!slug) return Promise.resolve(false);
-    return act(`git:${action}`, `/api/ui/git-remote/${encodeURIComponent(slug)}/${action}`, body, (j) => {
+    return act(`git:${action}`, async () => {
+      const r = await fetch(`/api/ui/git-remote/${encodeURIComponent(slug)}/${action}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!r.ok) throw new Error(responseErrorText(j, `HTTP ${r.status}`));
       if (j.git) setGitRemote(slug, j.git as GitRemote);
     });
   }, [slug, act]);
@@ -180,10 +166,10 @@ export function useProjectPanelData(slug: string | null): ProjectPanelData {
     const lastActivity = Math.max(activity, record?.last_activity ?? 0);
     const pendingCommands = slug ? pending.projects.find((p) => p.project !== null && same(p.project, slug))?.pending ?? 0 : 0;
     const gitState = git ?? null;
-    const problems = projectProblems({ watcher, git: gitState, docker, pendingCommands, lastActivity, now: Date.now() });
+    const problems = projectProblems(reported, [commandsProblem(pendingCommands)]);
     return {
-      record, agents, missions, workspace, lastActivity, watcher, docker, git: gitState, pendingCommands, problems,
-      busy, error, grepai, dockerAct, gitAct,
+      record, agents, missions, workspace, lastActivity, docker, git: gitState, pendingCommands, problems,
+      busy, error, dockerAct, gitAct,
     };
-  }, [slug, allAgents, active, record, workspaces, activity, pending, git, watcher, docker, busy, error, grepai, dockerAct, gitAct]);
+  }, [slug, allAgents, active, record, workspaces, activity, pending, git, docker, reported, busy, error, dockerAct, gitAct]);
 }
