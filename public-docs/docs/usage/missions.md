@@ -187,6 +187,17 @@ How a steer reaches the agent depends on its backend:
 
 When the turn was stopped to take your message, the chat shows "turn redirected". A message with a file attached is always queued. If the agent cannot be redirected right now (for example a Codex turn that has only just started), the message is queued instead and the chat says so.
 
+### The queued messages
+
+Messages that wait for the end of the turn are listed in a **Queued (N)** panel above the message box, visible only while at least one waits. Each line shows the start of the message, how many attachments it carries and the message it replies to. For each message you can:
+
+- **Edit** it in place: Enter saves, Escape cancels.
+- **Remove** it, or **move it up or down** to change the order in which the messages go out.
+- **Send now**: the message redirects the running turn, as Enter does. A message with files cannot do that, and a refused redirect leaves the message in the queue; a notice says so. When the agent is idle, it goes out at once.
+- **Clear all**, after a confirmation.
+
+The queue is kept in this browser, per conversation: it survives a reload and comes back when you return to the conversation, instead of being dropped when you open another one. Text, replies and attachments up to about half a megabyte each are kept; a larger attachment is lost on reload, and a notice warns you when that is the case. The queue is not shared with another browser or device.
+
 From a terminal, or from another agent with the `mission_steer` tool:
 
 ```bash
