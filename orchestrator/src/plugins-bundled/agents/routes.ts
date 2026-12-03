@@ -9,7 +9,7 @@ import express from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createRole, deleteRole, isSafeRoleIconSvg, listRoles, getRole, resetRoleDirectives, updateRole } from '../../agent-roles.js';
-import { canonicalAgentName, createEphemeralAgent, deleteAgent, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, killRunningForAgent, listAgents, loadConfig, patchAgentConfig, renamedTriggerReason, spawnAgent, upsertAgent } from '../../agent.js';
+import { canonicalAgentName, createEphemeralAgent, deleteAgent, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, killRunningForAgent, listAgents, missionTurnActive, loadConfig, patchAgentConfig, renamedTriggerReason, spawnAgent, upsertAgent } from '../../agent.js';
 import { config } from '../../config/load.js';
 import { dropTrashedAgentBrowserProfiles, resolveBrowserProfile } from '../../browser-profiles.js';
 import { resolveBrowserProject } from '../../browser-project.js';
@@ -845,8 +845,7 @@ export function registerRoutes(app: express.IRouter): void {
         // persistent backends (claude) it stays running between turns.
         // The actual "is claude working right now" bit lives in memory.
         const turn = getTurnState(m.id);
-        // A replay Timon still owes is work in progress (TODO #666).
-        const isWorking = clientTurnState(m.id, false).turnActive;
+        const isWorking = missionTurnActive(m.id);
         const state: ActiveState = hasPending
           ? 'needs_action'
           : isWorking
