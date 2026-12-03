@@ -383,9 +383,8 @@
       },
       "offer": {
         "title": "Pensado para agencias",
-        "early": "Acceso anticipado a Timon Pro y línea directa con el equipo",
+        "early": "Acceso anticipado a las ofertas para agencias y línea directa con el equipo",
         "partners": "Un lugar en el programa de partners",
-        "discount": "Las 10 primeras agencias seleccionadas obtienen un 50 % de descuento en Timon Pro de por vida.",
         "consent": "Quiero recibir la oferta para agencias en",
         "emailLabel": "Dirección de correo para la oferta para agencias",
         "notice": "Solo esta oferta, enviada por Timon a esta dirección. Puedes retirar tu consentimiento cuando quieras en {settingsPath}.",

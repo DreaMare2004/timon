@@ -387,9 +387,8 @@
       },
       "offer": {
         "title": "Built for agencies",
-        "early": "Early access to Timon Pro and a direct line to the team",
+        "early": "Early access to the agency offers and a direct line to the team",
         "partners": "A place in the partner program",
-        "discount": "The first 10 agencies selected get 50% off Timon Pro for life.",
         "consent": "Send me the agency offer at",
         "emailLabel": "Email address for the agency offer",
         "notice": "Only this offer, sent by Timon to this address. Withdraw anytime in {settingsPath}.",

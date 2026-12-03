@@ -383,9 +383,8 @@
       },
       "offer": {
         "title": "Stworzone dla agencji",
-        "early": "Wczesny dostęp do Timon Pro i bezpośredni kontakt z zespołem",
+        "early": "Wczesny dostęp do ofert dla agencji i bezpośredni kontakt z zespołem",
         "partners": "Miejsce w programie partnerskim",
-        "discount": "Pierwszych 10 wybranych agencji otrzymuje dożywotnio 50% zniżki na Timon Pro.",
         "consent": "Wyślijcie mi ofertę dla agencji na adres",
         "emailLabel": "Adres e-mail do oferty dla agencji",
         "notice": "Tylko ta oferta, wysłana przez Timona na ten adres. Zgodę możesz wycofać w dowolnej chwili w {settingsPath}.",

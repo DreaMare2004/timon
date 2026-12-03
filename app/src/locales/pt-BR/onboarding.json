@@ -383,9 +383,8 @@
       },
       "offer": {
         "title": "Feito para agências",
-        "early": "Acesso antecipado ao Timon Pro e um canal direto com a equipe",
+        "early": "Acesso antecipado às ofertas para agências e um canal direto com a equipe",
         "partners": "Uma vaga no programa de parceiros",
-        "discount": "As 10 primeiras agências selecionadas ganham 50% de desconto no Timon Pro para sempre.",
         "consent": "Quero receber a oferta para agências em",
         "emailLabel": "Endereço de e-mail para a oferta para agências",
         "notice": "Só esta oferta, enviada pelo Timon para este endereço. Você pode retirar o consentimento a qualquer momento em {settingsPath}.",

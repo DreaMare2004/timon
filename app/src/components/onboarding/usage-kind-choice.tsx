@@ -100,8 +100,8 @@ export function UsageKindChoice({
         <div data-agency-offer className="timon-onboarding-rise mt-3 w-full rounded-2xl bg-primary/[0.07] p-4 text-left ring-1 ring-primary/20">
           <p className="text-[13.5px] font-semibold">{t('onboarding.usage.offer.title')}</p>
           <ul className="mt-2 space-y-1.5">
-            {(['early', 'partners', 'discount'] as const).map((line) => (
-              <li key={line} className={cn('flex items-start gap-2 text-[13px] leading-snug', line === 'discount' && 'font-semibold')}>
+            {(['early', 'partners'] as const).map((line) => (
+              <li key={line} className="flex items-start gap-2 text-[13px] leading-snug">
                 <Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary" />
                 <span>{t(`onboarding.usage.offer.${line}`)}</span>
               </li>

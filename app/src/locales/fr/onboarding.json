@@ -387,9 +387,8 @@
       },
       "offer": {
         "title": "Pensé pour les agences",
-        "early": "Accès anticipé à Timon Pro et contact direct avec l’équipe",
+        "early": "Accès anticipé aux offres agences et contact direct avec l’équipe",
         "partners": "Une place dans le programme partenaires",
-        "discount": "Les 10 premières agences sélectionnées ont 50 % de remise à vie sur Timon Pro.",
         "consent": "M’envoyer l’offre agence à",
         "emailLabel": "Adresse e-mail pour l’offre agence",
         "notice": "Uniquement cette offre, envoyée par Timon à cette adresse. Retrait possible à tout moment dans {settingsPath}.",
