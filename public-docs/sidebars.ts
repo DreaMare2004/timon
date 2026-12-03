@@ -127,7 +127,7 @@ const sidebars: SidebarsConfig = {
         "plugins/examples",
         "plugins/api-reference/index",
         "plugins/api-reference/provider/index",
-        "plugins/api-reference/testing/index"
+        "plugins/api-reference/provider-testing/index"
       ]
     }
   ]
