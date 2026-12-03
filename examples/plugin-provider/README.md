@@ -57,8 +57,9 @@ the CLI honours every mode.
 `test/conformance.test.mjs` runs the conformance bench of `@timon-ai/sdk/testing`
 on the dialect: the checks Timon applies to its own providers, on a recorded turn
 (`test/fixtures/turn.jsonl`). No CLI, no account, no network. The SDK is not on the
-public npm registry: add it to your project's development dependencies from your
-developer distribution, then:
+public npm registry yet: build it from this repository and add it to your project's
+development dependencies, as the public guide's "Get the SDK and the examples"
+explains, then:
 
 ```bash
 node --test test/conformance.test.mjs
