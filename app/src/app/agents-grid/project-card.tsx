@@ -15,9 +15,8 @@
  *
  * Sober on purpose (the maintainer, 03/12/2026: "a Christmas tree"): text and pictos are
  * neutral, a problem colours its own picto only, one tint for what waits
- * (`--warning`) and red for what is broken, no coloured chip, no summary line.
- * The health dot shows only when no other mark on the card says the problem:
- * lines hidden (`signals: 'hidden'`), or folded away on a narrow list row.
+ * (`--warning`) and red for what is broken, no coloured chip, no summary line,
+ * and no health dot beside the activity: the text there stays neutral.
  *
  * A click on the card opens the project's window, through the same component
  * every other surface opens it with.
@@ -91,16 +90,6 @@ export type ProjectCardProps = {
 
 /** Beyond this many faces, the rest is a "+N". */
 export const AGENT_STRIP_MAX = 6;
-
-const DOT: Record<'warn' | 'alert', string> = {
-  warn: 'bg-warning',
-  alert: 'bg-red-600 dark:bg-red-400/90',
-};
-
-const HEALTH_LABEL: Record<'warn' | 'alert', () => string> = {
-  warn: () => t('agentsGrid.card.health.warn'),
-  alert: () => t('agentsGrid.card.health.alert'),
-};
 
 /**
  * One coloured mark per card: the lines' pictos keep their tint only for the
@@ -323,9 +312,6 @@ export function ProjectCard({
   }
 
   const row = layout === 'row';
-  const worst = reading.health === 'alert' ? 'alert' : reading.health === 'warn' ? 'warn' : null;
-  // The dot is the mark of last resort: the lines carry their problems, the main action the commands.
-  const dot = worst && (!shown ? 'always' : row ? 'narrow' : null);
   const lastSeen = lastActivity ? t('agentsGrid.card.activeAgo', { age: humanAge(Math.max(0, now - lastActivity)) }) : t('agentsGrid.card.noActivity');
 
   const avatar = (
@@ -361,22 +347,9 @@ export function ProjectCard({
         <span className={cn('truncate font-semibold leading-tight tracking-tight', row ? 'text-[13px]' : 'text-[14px]')}>{name}</span>
         {hidden && <EyeOff aria-label={t('agentsGrid.card.hidden')} className="size-3.5 shrink-0 text-muted-foreground" />}
       </button>
-      <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-        {dot && worst && (
-          <Tip text={HEALTH_LABEL[worst]()}>
-            <span
-              role="img"
-              tabIndex={0}
-              aria-label={HEALTH_LABEL[worst]()}
-              data-project-health={worst}
-              className={cn('size-2 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring', DOT[worst], dot === 'narrow' && 'sm:hidden')}
-            />
-          </Tip>
-        )}
-        <span className="truncate tabular-nums">
-          {lastSeen}
-          {inMission.length > 0 && <> · {t('agentsGrid.card.atWork', { count: inMission.length })}</>}
-        </span>
+      <span className="truncate text-[11.5px] tabular-nums text-muted-foreground">
+        {lastSeen}
+        {inMission.length > 0 && <> · {t('agentsGrid.card.atWork', { count: inMission.length })}</>}
       </span>
     </div>
   );

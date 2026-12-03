@@ -132,7 +132,7 @@ test('a click on a face opens its chat, not the project; a click on the card sti
   });
 });
 
-test('signals hidden: logo, name, activity, agents and menu only — no line, no main action, the dot says the problem', async () => {
+test('signals hidden: logo, name, activity, agents and menu only — no line, no main action', async () => {
   await mount(await card({ pendingCommands: 2, signals: 'hidden' }), async (host) => {
     const article = host.querySelector('article');
     assert.equal(article?.getAttribute('data-project-signals-shown'), 'hidden');
@@ -140,16 +140,25 @@ test('signals hidden: logo, name, activity, agents and menu only — no line, no
     assert.ok(!host.querySelector('[data-project-primary]'));
     assert.ok(host.querySelector('[data-project-agents]'));
     assert.ok(host.querySelector('button[aria-label="Actions for Acme"]'));
-    assert.equal(host.querySelector('[data-project-health]')?.getAttribute('data-project-health'), 'warn');
   });
-  // Shown, the commands have their button: the dot would say it twice.
-  await mount(await card({ pendingCommands: 2 }), async (host) => {
-    assert.ok(!host.querySelector('[data-project-health]'));
-  });
-  // Nothing wrong: no dot either way.
-  await mount(await card({ signals: 'hidden' }), async (host) => {
-    assert.ok(!host.querySelector('[data-project-health]'));
-  });
+});
+
+test('no health dot beside the activity, on a card or a list row, whatever the problems (the maintainer, 03/12/2026)', async () => {
+  for (const props of [
+    { pendingCommands: 2, signals: 'hidden' as const },
+    { pendingCommands: 2 },
+    { pendingCommands: 2, layout: 'row' as const },
+    { pendingCommands: 2, layout: 'row' as const, signals: 'hidden' as const },
+  ]) {
+    await mount(await card(props), async (host) => {
+      assert.ok(!host.querySelector('[data-project-health]'));
+      const activity = Array.from(host.querySelectorAll('span')).find((el) => el.textContent?.startsWith('active ') && el.children.length === 0);
+      assert.ok(activity, 'the activity is said');
+      // Compared as strings: a failing assertion on a jsdom node inspects the whole document.
+      assert.equal(activity.previousElementSibling?.tagName ?? 'none', 'BUTTON', 'only the name stands above it');
+      assert.equal(activity.parentElement?.children.length ?? 0, 2, 'the name and the activity, nothing else');
+    });
+  }
 });
 
 test('the main action opens a page outside the app in a new tab, never through the chat navigation', async () => {
