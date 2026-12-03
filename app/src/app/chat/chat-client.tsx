@@ -4816,6 +4816,14 @@ export function ChatClient({
         setQueue(removeQueued(queuedTurns.current, id));
         return;
       }
+      // The turn ended meanwhile: nothing left to steer, so the message goes
+      // out as the next ordinary turn instead of being refused.
+      const j = await res.json().catch(() => ({}) as Record<string, unknown>);
+      if (j.code === 'no_turn_to_steer') {
+        setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
+        void flushQueuedTurn();
+        return;
+      }
     } catch {
       // Falls through to the toast: the message stays queued.
     }
