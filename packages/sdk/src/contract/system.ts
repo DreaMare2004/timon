@@ -1,3 +1,5 @@
+/// <reference types="node" preserve="true" />
+
 // Moved from `host/machine.ts`, which re-exports it (TODO #512, volet 3).
 export type LinuxRelease = {
   /** `ID` of `/etc/os-release`, e.g. `ubuntu`, `debian`, `fedora`. */

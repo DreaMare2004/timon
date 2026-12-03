@@ -1,4 +1,5 @@
 // Generated from packages/sdk/src/contract/system.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
+/// <reference types="node" preserve="true" />
 export type LinuxRelease = {
     /** `ID` of `/etc/os-release`, e.g. `ubuntu`, `debian`, `fedora`. */
     id: string | null;

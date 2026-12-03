@@ -10,6 +10,7 @@
  * them. A provider's tests run the same validation
  * (`runtime.check.definitionProblems`) the daemon runs at registration.
  */
+/// <reference types="node" preserve="true" />
 import type { BackendCapabilities, LocalEnvPolicy, NormalizedEvent, SpanOp, SpanState } from './types.js';
 export const INSTALL_PLATFORMS = ['linux', 'darwin', 'win32'] as const;
 export type InstallPlatform = (typeof INSTALL_PLATFORMS)[number];

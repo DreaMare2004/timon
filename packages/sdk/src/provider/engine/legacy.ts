@@ -19,6 +19,7 @@
  * a provider never holds. The adapter is therefore built per LAUNCH and keeps
  * the process the daemon just spawned; the codec it exposes only takes pipes.
  */
+/// <reference types="node" preserve="true" />
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Backend } from '../types.js';
 import type { ProviderDefinition } from './definition.js';
