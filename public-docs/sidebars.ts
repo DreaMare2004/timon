@@ -41,6 +41,7 @@ const sidebars: SidebarsConfig = {
         "usage/browser-recording",
         "usage/browser-annotations",
         "usage/computer-use",
+        "usage/edit-message",
         "usage/computer-use-remote",
         "usage/html-cards",
         "usage/kanban",

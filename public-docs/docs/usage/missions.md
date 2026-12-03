@@ -215,7 +215,7 @@ Hover a message to show its buttons; each one says what it does when you point a
 - **Reply** answers that message.
 - **Read aloud** reads it with your system's voice.
 
-Under your own messages, **Copy** and **Reply** are there too.
+Under your own messages, **Copy** and **Reply** are there too. **Edit** changes the message and sends it again, dropping what followed it: see [Editing a message](./edit-message.md).
 
 ### Replying to a message
 
