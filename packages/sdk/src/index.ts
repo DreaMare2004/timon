@@ -409,7 +409,8 @@ export type {
 /** Integration contracts and facades, available from apiVersion 3. */
 export type {
   PluginBusinessEvents, PluginWorkflows, PluginTransports, PluginConnections, PluginBusinessEvent,
-  PluginBusinessEventDefinition, PluginBusinessEventInput, PluginConnection, PluginConnectionInput,
+  PluginBusinessEventDefinition, PluginBusinessEventHandler, PluginBusinessEventInput,
+  PluginReceivedBusinessEvent, PluginConnection, PluginConnectionInput,
   PluginConnectionPatch, PluginInboundMessage, PluginIntegrationCallContext,
   PluginIntegrationDefinition, PluginIntegrationDisposer, PluginIntegrationIdentity,
   PluginIntegrationSchema, PluginJsonObject, PluginJsonValue, PluginMessagingConnection,
