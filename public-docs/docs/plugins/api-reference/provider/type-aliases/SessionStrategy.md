@@ -41,6 +41,36 @@ Does a new process find the thread again? Cf. `Backend.sessionResumable`.
 
 ***
 
+### rewind?
+
+> `readonly` `optional` **rewind?**: (`ctx`) => `Promise`\<\{ `resume`: `string` \| `null`; `resumeAt?`: `string`; \}\>
+
+#### Parameters
+
+##### ctx
+
+###### events
+
+readonly `object`[]
+
+###### missionId
+
+`string`
+
+###### scratch
+
+`string` \| `null`
+
+###### sessionId
+
+`string`
+
+#### Returns
+
+`Promise`\<\{ `resume`: `string` \| `null`; `resumeAt?`: `string`; \}\>
+
+***
+
 ### store
 
 > `readonly` **store**: [`SessionStore`](SessionStore.md)

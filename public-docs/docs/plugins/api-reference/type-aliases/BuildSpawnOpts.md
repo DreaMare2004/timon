@@ -102,6 +102,12 @@ This mission must run no shell command and read or write no file (the
 
 ***
 
+### resumeAt?
+
+> `optional` **resumeAt?**: `string`
+
+***
+
 ### resumeSession
 
 > **resumeSession**: `string` \| `null`
