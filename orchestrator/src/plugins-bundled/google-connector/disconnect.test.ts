@@ -26,7 +26,7 @@ import { getMcp, putGoogleMcpServer, upsertMcp } from '../../mcp.js';
 import { loadConfig, patchAgentConfig, upsertAgent } from '../../agent.js';
 import {
   GOOGLE_CONTENT_EXPIRED, googleTouches, markGoogleToolResults, noteGoogleToolUses, noteGoogleTouch,
-  registerGoogleAccountResolver, resetGoogleContentForTests,
+  registerGoogleAccountList, registerGoogleAccountResolver, resetGoogleContentForTests,
 } from '../../google-content.js';
 import {
   accountId, clearGoogleAccountsForTests, GOOGLE_ACCOUNTS_STORE, listGoogleAccounts, saveGoogleConsent,
@@ -140,7 +140,9 @@ function eventPayloads(mission: string): string {
 function reset(): void {
   clearGoogleAccountsForTests();
   resetGoogleContentForTests();
+  // As the module registers them.
   registerGoogleAccountResolver((prefix) => listGoogleAccounts().find((a) => a.id.startsWith(prefix))?.id ?? null);
+  registerGoogleAccountList(() => listGoogleAccounts().map((a) => a.id));
   db.prepare(`DELETE FROM google_touches`).run();
   for (const row of dbApi.pluginKvList(GOOGLE_ACCOUNTS_STORE, '@settings/revocations/')) dbApi.pluginKvDelete(GOOGLE_ACCOUNTS_STORE, row.key);
   revoked.length = 0;

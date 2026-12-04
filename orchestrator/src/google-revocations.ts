@@ -9,7 +9,12 @@ import { isSealed } from './secrets/box.js';
 import { vaultEnabled } from './secrets/availability.js';
 import { openWithVault, pluginKvIdentity, sealWithVault } from './secrets/store.js';
 import { createNotification } from './notifications.js';
-import { GOOGLE_ACCOUNTS_STORE } from './plugins-bundled/google-connector/accounts.js';
+
+/**
+ * The connector's store (`plugin_kv`): its accounts, and the revocations owed
+ * after a disconnect, which the core retries even with the connector off.
+ */
+export const GOOGLE_ACCOUNTS_STORE = '@timon/google-accounts';
 
 export const GOOGLE_REVOKE_ENDPOINT = 'https://oauth2.googleapis.com/revoke';
 const REVOKE_TIMEOUT_MS = 10_000;

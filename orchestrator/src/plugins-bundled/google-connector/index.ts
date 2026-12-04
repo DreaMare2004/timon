@@ -21,10 +21,9 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
 import { registerGoogleMcpCredentials } from '../../mcp-google.js';
 import { registerOAuthFlowCompletion } from '../../oauth.js';
-import { registerGoogleAccountResolver } from '../../google-content.js';
+import { registerGoogleAccountList, registerGoogleAccountResolver } from '../../google-content.js';
 import { listGoogleAccounts } from './accounts.js';
 import { completeGoogleConsent } from './flow.js';
-import { startGoogleRetention } from '../../google-retention.js';
 import { registerGoogleRoutes } from './routes.js';
 import { googleMcpProvider, syncGoogleMcpServers } from './servers.js';
 
@@ -42,7 +41,8 @@ export function apply(ctx: Context): void {
   ctx.effect(() => registerOAuthFlowCompletion('google', completeGoogleConsent));
   // A Google tool result names its account by the 8-hex prefix in its server's key.
   ctx.effect(() => registerGoogleAccountResolver((prefix) => listGoogleAccounts().find((a) => a.id.startsWith(prefix))?.id ?? null));
-  ctx.effect(() => startGoogleRetention());
+  // The retention sweep is the core's (`google-retention.ts`): it runs with this module off.
+  ctx.effect(() => registerGoogleAccountList(() => listGoogleAccounts().map((a) => a.id)));
   ctx.effect(() => registerGoogleMcpCredentials(googleMcpProvider));
   // The accounts may have changed while the module was off (a client switch, a level lowered by hand).
   try {

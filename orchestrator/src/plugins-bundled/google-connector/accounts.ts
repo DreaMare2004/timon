@@ -31,6 +31,7 @@ import { vaultEnabled } from '../../secrets/availability.js';
 import { openWithVault, pluginKvIdentity, sealWithVault } from '../../secrets/store.js';
 import { createNotification, resolveAnchor } from '../../notifications.js';
 import { OAuthRefreshError, refreshTokens, type OAuthTokens } from '../../oauth.js';
+import { GOOGLE_ACCOUNTS_STORE } from '../../google-revocations.js';
 import { clientIdHash, googleAgentClient, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
 import {
   GOOGLE_LEVELS, GOOGLE_SERVICES, grantedLevels, minLevel, parseGrantedScopes,
@@ -38,7 +39,7 @@ import {
 } from './scopes.js';
 import type { GoogleIdentity } from './id-token.js';
 
-export const GOOGLE_ACCOUNTS_STORE = '@timon/google-accounts';
+export { GOOGLE_ACCOUNTS_STORE };
 const PREFIX = '@settings/accounts/';
 
 export type GoogleAccountState = 'connected' | 'reconnect_required';
