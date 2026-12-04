@@ -19,11 +19,11 @@ import { trustedReturnOrigin } from '../agents/routes.js';
 import { googleAgentClient } from './client.js';
 import {
   getGoogleAccount, googleAccountIdentity, GoogleAccountError, googleAccountsStorable, listGoogleAccounts,
-  setGoogleAccountLevels, type GoogleAccountErrorCode,
+  setGoogleAccountLevels, type GoogleAccountErrorCode, type GoogleAccountView,
 } from './accounts.js';
 import { startGoogleConsent } from './flow.js';
-import { syncGoogleMcpServers } from './servers.js';
-import { anyService, completeLevels, levelsCovered, levelsSchema } from './scopes.js';
+import { googleAccountServers, syncGoogleMcpServers } from './servers.js';
+import { anyService, completeLevels, levelsCovered, levelsSchema, type GoogleService } from './scopes.js';
 
 const returnPathSchema = z.enum(OAUTH_RETURN_PATHS).optional();
 
@@ -101,6 +101,11 @@ function connector(): { available: boolean; testing: boolean; vault: boolean; re
   return { available: client !== null, testing: client?.testing ?? false, vault: googleAccountsStorable(), redirect_host: '127.0.0.1' };
 }
 
+/** An account as the routes show it: with the MCP servers agents are given it through. */
+function withServers(account: GoogleAccountView): GoogleAccountView & { servers: Partial<Record<GoogleService, string>> } {
+  return { ...account, servers: googleAccountServers(account.id) };
+}
+
 function connectedBy(req: Request): string | null {
   return req.auth?.user?.id ?? null;
 }
@@ -108,7 +113,7 @@ function connectedBy(req: Request): string | null {
 export function registerGoogleRoutes(router: Router): void {
   router.get('/api/google/accounts', (req, res) => {
     if (refuse(req, res)) return;
-    res.json({ connector: connector(), accounts: listGoogleAccounts() });
+    res.json({ connector: connector(), accounts: listGoogleAccounts().map(withServers) });
   });
 
   router.get('/api/google/accounts/:id', (req, res) => {
@@ -116,7 +121,7 @@ export function registerGoogleRoutes(router: Router): void {
     const id = req.params.id ?? '';
     const account = ACCOUNT_ID.test(id) ? getGoogleAccount(id) : null;
     if (!account) { res.status(404).json(apiError('google_not_connected', 'This Google account is not connected.')); return; }
-    res.json({ connector: connector(), account });
+    res.json({ connector: connector(), account: withServers(account) });
   });
 
   // Starts the consent of a new account (or of one already connected: Google says which).
@@ -162,7 +167,7 @@ export function registerGoogleRoutes(router: Router): void {
       if (account.state === 'connected' && levelsCovered(levels, account.granted_scopes)) {
         const updated = setGoogleAccountLevels(id, levels);
         syncGoogleMcpServers();
-        res.json({ authorize_url: null, account: updated });
+        res.json({ authorize_url: null, account: withServers(updated) });
         return;
       }
       const started = startGoogleConsent({
