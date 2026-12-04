@@ -60,6 +60,8 @@ import { AgentAvatar, agentIdentity, avatarModeOf, lookOfAgent, type AgentAvatar
 import { defaultLookFor, type AgentLook } from '@/components/mascot/agent-look';
 import { AvatarTab, shownAvatarMode } from '@/components/agent-editor/avatar-tab';
 import { OrchestrationSection, type OrchestrationAgent } from '@/components/agent-editor/orchestration-section';
+import { ReportingLine } from '@/components/agent-editor/reporting-line';
+import { dropsReportsTo, type HierarchyWorkspace } from '@/lib/hierarchy';
 import { AgentFoldersSection } from '@/components/agent-folders/agent-folders-section';
 import {
   useBackendCatalog,
@@ -408,6 +410,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const [roles, setRoles] = useState<RoleSpec[]>([]);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [teams, setTeams] = useState<{ id: string; name: string; color: string | null }[]>([]);
+  // The poles, for the default manager the Orchestration tab names.
+  const [poles, setPoles] = useState<HierarchyWorkspace[]>([]);
   // Creation must accept input even while the supporting catalogs are pending.
   const [selected, setSelected] = useState<AgentSummary | null>(() => wantsNew ? BLANK_AGENT : null);
   const [draft, setDraft] = useState<Draft | null>(() => wantsNew ? toDraft(BLANK_AGENT) : null);
@@ -469,7 +473,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
 
   const fetchAll = useCallback(async () => {
     try {
-      const [ar, sr, mr, rr, pr, tr] = await Promise.all([
+      const [ar, sr, mr, rr, pr, tr, wr] = await Promise.all([
         fetch('/api/ui/agents', { cache: 'no-store' }).then((r) =>
           r.ok ? r.json() : { agents: [] },
         ),
@@ -488,6 +492,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
         fetch('/api/ui/teams', { cache: 'no-store' }).then((r) =>
           r.ok ? r.json() : { teams: [] },
         ),
+        fetch('/api/ui/workspaces', { cache: 'no-store' }).then((r) =>
+          r.ok ? r.json() : { workspaces: [] },
+        ),
       ]);
       const list: AgentSummary[] = ar.agents || [];
       setAgents(list);
@@ -496,6 +503,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
       setRoles(rr.roles || []);
       setProjects((pr.projects || []) as ProjectSummary[]);
       setTeams(tr.teams || []);
+      setPoles((wr.workspaces || []) as HierarchyWorkspace[]);
       return list;
     } catch {
       return [];
@@ -921,6 +929,15 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     // its identifier anyway, and keeps doing so when the identifier changes.
     const repeatsIdentifier = shown.value === name || (!selected?.display_name && shown.value === selected?.name);
     const displayName = repeatsIdentifier ? null : shown.value;
+    // A new project, or the orchestrator role, puts the agent under (or at the
+    // head of) its project: a manager set by hand outside it is dropped, as the
+    // canvas does when an agent joins a project.
+    const stored = selected?.name ? agents.find((a) => a.name === selected.name) ?? selected : null;
+    const dropsManager = !!stored && dropsReportsTo(
+      stored,
+      { ...stored, project: draft.project.trim() || null, role: draft.role || 'coder' },
+      agents,
+    );
     setSaving(true);
     try {
       const body = {
@@ -968,6 +985,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           computer_use_all_apps: draft.computerUseAllApps,
           // null while the list is the default one: the agent keeps following the product's defaults.
           computer_use_excluded_apps: excludedAppsToSave(draft.computerUseExcludedApps),
+          // Left out otherwise: the daemon keeps the line drawn on the canvas.
+          ...(dropsManager ? { reports_to: null } : {}),
         },
       };
       // Rename: if the name changed, RENAME the agent (moves the folder +
@@ -1703,6 +1722,21 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             </TabPanel>
 
             <TabPanel active={tab === 'orchestration'}>
+              {selected?.name && (
+                <ReportingLine
+                  agent={selected.name}
+                  roster={agents}
+                  poles={poles}
+                  projects={projects}
+                  onChanged={() => {
+                    announceAgentsChanged();
+                    void fetchAll().then((list) => {
+                      const row = list.find((a) => a.name === selected.name);
+                      if (row) setSelected((prev) => (prev ? { ...prev, reports_to: row.reports_to ?? null } : prev));
+                    });
+                  }}
+                />
+              )}
               <OrchestrationSection
                 key={orchestrationEpoch}
                 onDirtyChange={setOrchestrationDirty}

@@ -2209,7 +2209,21 @@
     "saved": "Orchestration updated",
     "denied": "The daemon refused the change: {reason}",
     "failed": "Could not update the list: {reason}",
-    "reasonUnknown": "no reason given"
+    "reasonUnknown": "no reason given",
+    "reportsTo": {
+      "label": "Reports to",
+      "default": "Default: {name}",
+      "defaultPole": "Default: pole {name}",
+      "defaultTop": "Default: at the top of the chart",
+      "outside": "Attached outside its project: it shows in {name}'s group",
+      "change": "Change",
+      "reset": "Back to the default line",
+      "search": "Search an agent",
+      "noMatch": "No agent matches.",
+      "saved": "{agent} now reports to {manager}",
+      "savedDefault": "{agent} is back on its default line",
+      "failed": "Could not change the reporting line: {reason}"
+    }
   },
   "confirmDialog": {
     "confirm": "Confirm",
