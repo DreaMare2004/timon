@@ -3,7 +3,7 @@ import test from 'node:test';
 import { ComputerCommandError, parseComputerCommand, type AllowedApp } from './computer-use-protocol.js';
 import { createFakeA11yBackend } from './computer-use-a11y-fake.js';
 import { ComputerUseService, type ComputerUseDeps } from './computer-use-service.js';
-import type { SystemCommand } from './computer-use-input.js';
+import { parseBundleId, type SystemCommand } from './computer-use-input.js';
 
 const display = { width: 1440, height: 900, scaleFactor: 2 };
 
@@ -460,4 +460,35 @@ test('"All applications": an unlisted application is driven in the default mode,
   await assert.rejects(service.handle('agent', click, [{ app: 'TextEdit', mode: 'foreground' }], 'foreground', { mode: 'foreground', excluded: ['com.apple.textedit'] }),
     (e: ComputerCommandError) => e.code === 'computer_app_excluded' && e.statusCode === 403 && /TextEdit/.test(e.message), 'an exclusion wins over an explicit entry');
   await service.handle('human', click, [], 'foreground', { mode: 'foreground', excluded: ['TextEdit'] });
+});
+
+test('reset_permission is reserved to people and runs tccutil with the app\'s own bundle id, without a shell', async () => {
+  const asked: Array<[string, boolean | undefined]> = [];
+  const { run, calls } = setup({
+    bundleId: () => 'com.timon.desktop',
+    requestPermission: async (reason, force) => { asked.push([reason, force]); },
+  });
+  await assert.rejects(run('reset_permission', { kind: 'accessibility' }), (e: ComputerCommandError) => e.statusCode === 403 && e.code === 'forbidden');
+  assert.equal(calls.length, 0);
+  const answer = await run('reset_permission', { kind: 'accessibility' }, 'human') as { reset: string; checks: unknown };
+  assert.equal(answer.reset, 'accessibility');
+  assert.deepEqual(calls.find((call) => call.file === 'tccutil'), { file: 'tccutil', args: ['reset', 'Accessibility', 'com.timon.desktop'] });
+  await run('reset_permission', { kind: 'screen' }, 'human');
+  assert.deepEqual(calls.filter((call) => call.file === 'tccutil').at(-1)?.args, ['reset', 'ScreenCapture', 'com.timon.desktop']);
+  assert.deepEqual(asked, [['permission-accessibility', true], ['permission-screen', true]]);
+});
+
+test('reset_permission refuses a bad kind, an unreadable bundle id, another system and a failing tccutil', async () => {
+  assert.throws(() => parseComputerCommand('reset_permission', { kind: 'camera' }), ComputerCommandError);
+  assert.throws(() => parseComputerCommand('reset_permission', {}), ComputerCommandError);
+  await assert.rejects(setup().run('reset_permission', { kind: 'screen' }, 'human'), (e: ComputerCommandError) => e.code === 'reset_unavailable');
+  await assert.rejects(setup({ bundleId: () => 'x; rm -rf' }).run('reset_permission', { kind: 'screen' }, 'human'), (e: ComputerCommandError) => e.code === 'reset_unavailable');
+  await assert.rejects(setup({ platform: 'linux', bundleId: () => 'com.timon.desktop' }).run('reset_permission', { kind: 'screen' }, 'human'), (e: ComputerCommandError) => e.statusCode === 501 && e.code === 'unsupported');
+  const failing = setup({ bundleId: () => 'com.timon.desktop', exec: async (command) => { if (command.file === 'tccutil') throw new Error('boom'); return { stdout: 'true' }; } });
+  await assert.rejects(failing.run('reset_permission', { kind: 'screen' }, 'human'), (e: ComputerCommandError) => e.code === 'reset_failed');
+});
+
+test('parseBundleId reads the identifier of an Info.plist', () => {
+  assert.equal(parseBundleId('<dict><key>CFBundleIdentifier</key>\n  <string>com.timon.desktop</string></dict>'), 'com.timon.desktop');
+  assert.equal(parseBundleId('<dict></dict>'), null);
 });
