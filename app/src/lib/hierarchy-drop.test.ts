@@ -49,6 +49,9 @@ test('an agent dropped on a project joins it, the lead of another project except
   assert.deepEqual(plan('blog.coder', projectDropId('shop')), { kind: 'joinProject', agent: 'blog.coder', project: 'shop', clearReportsTo: false });
   assert.deepEqual(planDrop('free', projectDropId('shop'), [...agents.slice(0, -1), { name: 'free', reports_to: 'pilot' }], poles, h),
     { kind: 'joinProject', agent: 'free', project: 'shop', clearReportsTo: true });
+  // A manager inside the joined project is kept: the agent already hangs there.
+  assert.deepEqual(planDrop('free', projectDropId('shop'), [...agents.slice(0, -1), { name: 'free', reports_to: 'shop.main' }], poles, h),
+    { kind: 'joinProject', agent: 'free', project: 'shop', clearReportsTo: false });
   assert.deepEqual(plan('blog.coder', projectDropId('Blog')), { kind: 'none', reason: 'unchanged' });
   assert.deepEqual(plan('shop.main', projectDropId('blog')), { kind: 'none', reason: 'leads-project' });
   assert.deepEqual(plan('workspace:lab', projectDropId('blog')), { kind: 'none', reason: 'pole-source' });
