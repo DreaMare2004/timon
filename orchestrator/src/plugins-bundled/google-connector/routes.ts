@@ -22,6 +22,7 @@ import {
   setGoogleAccountLevels, type GoogleAccountErrorCode,
 } from './accounts.js';
 import { startGoogleConsent } from './flow.js';
+import { syncGoogleMcpServers } from './servers.js';
 import { anyService, completeLevels, levelsCovered, levelsSchema } from './scopes.js';
 
 const returnPathSchema = z.enum(OAUTH_RETURN_PATHS).optional();
@@ -159,7 +160,9 @@ export function registerGoogleRoutes(router: Router): void {
     }
     try {
       if (account.state === 'connected' && levelsCovered(levels, account.granted_scopes)) {
-        res.json({ authorize_url: null, account: setGoogleAccountLevels(id, levels) });
+        const updated = setGoogleAccountLevels(id, levels);
+        syncGoogleMcpServers();
+        res.json({ authorize_url: null, account: updated });
         return;
       }
       const started = startGoogleConsent({

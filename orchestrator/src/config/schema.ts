@@ -415,6 +415,7 @@ export const GoogleSchema = z.object({
     clientSecret: z.string().min(1).describe("Client secret of that client, sent only to Google's token endpoint."),
     testing: z.boolean().default(false).describe("Whether the client's consent screen is still in Testing, where Google asks to reconnect every 7 days."),
   }).optional().describe("Google OAuth client used to connect Gmail, Calendar and Drive for agents; official builds carry their own."),
+  confirmedActions: z.boolean().default(false).describe("Let missions someone is watching use Google's tools that ask a confirmation first (sending mail, deleting an event, sharing a file); needs an agent provider that relays MCP confirmations. Unattended missions never get them."),
 });
 
 export const TimonConfigSchema = z.object({
