@@ -24,7 +24,9 @@
  * checks, the request is handed in process to the plugin's own router
  * (`plugins/plugin-route-dispatch.ts`) at its path, with the identity a request
  * bearing the mission's OWN api token gets (`missionRequestAuth`), built from
- * the token's row: that token is never read, sent or written, and the relay
+ * the token's row, which may also use THAT plugin when the mission's account
+ * may (`relayedPluginRouteAuth`, the one exception to the mission token's cap,
+ * for this dispatch only): that token is never read, sent or written, and the relay
  * token, the CLI's `Authorization` and its cookies are removed before the
  * plugin sees the request. A plugin not loaded, or that the mission's account
  * may not use, answers the JSON-RPC error of a server not connected.
@@ -47,7 +49,7 @@ import { MCP_RELAY_HEADER, isMcpRelayAgent, isMcpRelayRoute, mcpRelayKey, verify
 import { assertMcpLiteralAllowed, mcpPinnedLookup } from './mcp-url-guard.js';
 import { DestinationRefusedError, guardedFetch, type DestinationPolicy } from './plugins/net-guard.js';
 import { pluginRouteDispatcher, type PluginRouteDispatcher } from './plugins/plugin-route-dispatch.js';
-import { missionRequestAuth } from './plugins-bundled/http/auth.js';
+import { relayedPluginRouteAuth } from './plugins-bundled/http/auth.js';
 import { createRequestObserver } from './kernel/request-observer.js';
 import { createBodyParser } from './kernel/body-parser.js';
 import { createBetaGate } from './license/beta-gate.js';
@@ -95,8 +97,12 @@ export type McpRelayDeps = {
   bridge: (missionId: string, agent: string, serverId: string) => Promise<StdioBridge | null>;
   /** The plugin route a `plugin` server leads to; `null` for any other server. */
   pluginRoute: (serverId: string) => { pluginId: string; path: string } | null;
-  /** The identity of a request bearing the mission's own api token; `null` when that token would be refused. */
-  missionAuth: (missionId: string) => RequestAuth | null;
+  /**
+   * The identity of a request bearing the mission's own api token, plus the use
+   * of THIS plugin when the mission's account holds it (`relayedPluginRouteAuth`);
+   * `null` when that token would be refused.
+   */
+  missionAuth: (missionId: string, pluginId: string) => RequestAuth | null;
   /** The plugin's own routers, `null` while it is not loaded. */
   pluginRouter: (pluginId: string) => PluginRouteDispatcher | null;
   /** Whether this identity may use the plugin: the rule of a plain request to its routes. */
@@ -114,7 +120,7 @@ const DEFAULT_DEPS: McpRelayDeps = {
   bridged: isBridgedStdioMcp,
   bridge: stdioBridgeFor,
   pluginRoute: mcpPluginRoute,
-  missionAuth: missionRequestAuth,
+  missionAuth: relayedPluginRouteAuth,
   pluginRouter: pluginRouteDispatcher,
   pluginUsable: (auth, pluginId) => thirdPartyPluginVisible(viewerFromRequest({ auth }), pluginId),
   beforePluginRoute: () => [createRequestObserver(), createBetaGate(), createBodyParser()],
@@ -405,7 +411,7 @@ async function toPluginRoute(
 ): Promise<void> {
   hideCredentials(req);
   // Read again at every request: the account losing the plugin, or the plugin unloaded, closes the route at once.
-  const auth = deps.missionAuth(caller.missionId);
+  const auth = deps.missionAuth(caller.missionId, target.pluginId);
   const router = deps.pluginRouter(target.pluginId);
   if (!auth || !router || !deps.pluginUsable(auth, target.pluginId)) {
     const body = method === 'GET' || method === 'HEAD' ? undefined : await readBody(req);

@@ -16,11 +16,24 @@
  *  5. a foreign `Host` or a forwarded request is refused as for any relay route;
  *  6. an account that may no longer use the plugin, or a plugin unloaded, gets
  *     the JSON-RPC error of a server not connected (never a 401) at the next call.
+ *
+ * The mission token's cap holds no `plugin:<id>`: the relay alone adds the use
+ * of THAT server's plugin, when the mission's account may itself use it
+ * (`relayedPluginRouteAuth`). Proved below as "GRANT n":
+ *  1. an ordinary account allowed the plugin: the relay works, a plain request
+ *     with the mission's token stays refused;
+ *  2. a superadmin that is not a developer account: the same;
+ *  3. an account not allowed the plugin: refused through the relay;
+ *  4. the grant is for the dispatched plugin only, never another one attached
+ *     to the same agent;
+ *  5. the plugin taken away, the account disabled, the token revoked: refused
+ *     at the next call;
+ *  6. a human-only route still refuses the relayed mission.
  * The declaration rules (4) are in `plugins/mcp-servers-facade.test.ts`.
  */
 import { admin, as } from '../tests/helpers/facade-kit.js';
 import { paidTestLicense } from '../tests/helpers/paid-license.js';
-import { createTestAccount } from '../tests/helpers/accounts.js';
+import { createTestAccount, grantTestPermissions } from '../tests/helpers/accounts.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -45,6 +58,9 @@ const { issueMissionApiToken } = await import('./users/api-tokens.js');
 const { setLicenseState } = await import('./license/runtime.js');
 const { resolveMasterKey } = await import('./secrets/key.js');
 const { pluginServesRoutes } = await import('./plugins/plugin-route-dispatch.js');
+const { viewerFromRequest } = await import('./users/identity.js');
+const { thirdPartyPluginVisible } = await import('./users/surfaces.js');
+const { MISSION_TOKEN_PERMISSIONS } = await import('./users/permissions.js');
 
 resolveMasterKey({ keyring: null });
 
@@ -76,6 +92,7 @@ const alice = mission('alice', owner.id);
 const alice2 = mission('alice', owner.id);
 const bob = mission('bob', owner.id);
 const carol = mission('carol', ordinary.id);
+const dave = mission('dave', ordinary.id);
 
 // The daemon as it is stacked: relay, auth, body parser, then the plugin routers.
 const DAEMON_TOKEN = 'daemon-token-0123456789abcdef0123456789';
@@ -100,6 +117,7 @@ const plugin = createPluginContext(fiber, { manifest: manifest.manifest, version
 type Received = {
   path: string; headers: IncomingHttpHeaders; rawHeaders: string[]; body: unknown;
   caller: string | undefined; userId: string | undefined; callerMission: string | undefined; authKind: string | undefined;
+  permissions: readonly string[] | undefined; seesOther: boolean;
 };
 const received: Received[] = [];
 const router = plugin.router();
@@ -113,6 +131,8 @@ router.post('/mcp', (req, res) => {
     userId: plugin.user()?.id,
     callerMission: currentPluginCallerMission(),
     authKind: req.auth?.kind,
+    permissions: req.auth?.permissions,
+    seesOther: thirdPartyPluginVisible(viewerFromRequest(req), 'acme-cal'),
   });
   const id = (req.body as { id?: unknown } | undefined)?.id ?? null;
   res.json({ jsonrpc: '2.0', id, result: { mission: req.auth?.missionId ?? null } });
@@ -130,6 +150,19 @@ const port = (server.address() as AddressInfo).port;
 await as(admin, () => plugin.mcpServers.put('acme-mail-mcp', { name: 'acme_mail', transport: { type: 'plugin', path: '/mcp' } }));
 await as(admin, () => plugin.mcpServers.put('acme-mail-human', { transport: { type: 'plugin', path: '/human' } }));
 await as(admin, () => plugin.mcpServers.put('acme-mail-missing', { transport: { type: 'plugin', path: '/nothing-here' } }));
+
+// A second plugin, whose server an agent may have attached next to the first one's.
+let otherFiber!: Context;
+await root.plugin({ name: 'acme-cal-holder', apply(ctx: Context) { otherFiber = ctx; } });
+const otherManifest = readManifest({ timon: { id: 'acme-cal', apiVersion: PLUGIN_API_VERSION, permissions: ['mcp-servers:read', 'mcp-servers:write'] } });
+if (!otherManifest.ok) throw new Error('the second manifest is valid');
+const otherPlugin = createPluginContext(otherFiber, { manifest: otherManifest.manifest, version: '1.0.0' }, daemonHost(root));
+const otherReceived: Array<{ permissions: readonly string[] | undefined; seesFirst: boolean }> = [];
+otherPlugin.router().post('/mcp', (req, res) => {
+  otherReceived.push({ permissions: req.auth?.permissions, seesFirst: thirdPartyPluginVisible(viewerFromRequest(req), 'acme-mail') });
+  res.json({ jsonrpc: '2.0', id: (req.body as { id?: unknown } | undefined)?.id ?? null, result: { plugin: 'acme-cal' } });
+});
+await as(admin, () => otherPlugin.mcpServers.put('acme-cal-mcp', { transport: { type: 'plugin', path: '/mcp' } }));
 
 function relayTarget(id: string, agent: string, missionId: string) {
   const stored = getMcp(id);
@@ -290,39 +323,146 @@ test('a path the plugin does not serve answers as a server not connected', async
   assertNotConnected(await call(t.url, { headers: t.headers, body: RPC }), 'no such route');
 });
 
-test('REQ 6: the same rule as a plain request: an account that may not use the plugin is refused, never with a 401', async () => {
-  // An ordinary account's mission token is capped (`MISSION_TOKEN_PERMISSIONS`): the plugin is hidden from it.
-  const plain = await call(`http://127.0.0.1:${port}/api/plugins/acme-mail/mcp`, { headers: { authorization: `Bearer ${carol.token}` }, body: RPC });
+const plainUrl = (pluginId: string) => `http://127.0.0.1:${port}/api/plugins/${pluginId}/mcp`;
+
+/** Runs `fn` under a paid licence that is not a developer one: a superadmin's missions keep the cap. */
+async function asPlainLicense(fn: () => Promise<void>): Promise<void> {
+  setLicenseState(paidTestLicense());
+  try { await fn(); } finally { setLicenseState(developerLicense()); }
+}
+
+test('the mission token cap itself is unchanged: it holds no plugin use', () => {
+  assert.ok(!MISSION_TOKEN_PERMISSIONS.some((p) => p.startsWith('plugin:') || p === '*'));
+});
+
+test('GRANT 3 / REQ 6: an account not allowed the plugin is refused, through the relay and plainly, never with a 401', async () => {
+  grantTestPermissions(dbApi, ordinary.id, []);
+  const plain = await call(plainUrl('acme-mail'), { headers: { authorization: `Bearer ${carol.token}` }, body: RPC });
   assert.equal(plain.status, 404, 'a plain request with the mission\'s own token');
   const t = relayTarget('acme-mail-mcp', 'carol', carol.id);
   received.length = 0;
   assertNotConnected(await call(t.url, { headers: t.headers, body: RPC }), 'through the relay');
+  // Allowed another plugin only: still not this one.
+  grantTestPermissions(dbApi, ordinary.id, ['plugin:acme-cal']);
+  assertNotConnected(await call(t.url, { headers: t.headers, body: RPC }), 'another plugin\'s grant');
   assert.equal(received.length, 0);
+  grantTestPermissions(dbApi, ordinary.id, []);
 });
 
-test('REQ 6: the account losing the plugin, or its access, is refused at the next call with the same token', async () => {
-  const t = relayTarget('acme-mail-mcp', 'alice', alice.id);
-  assert.equal(JSON.parse((await call(t.url, { headers: t.headers, body: RPC })).body).result.mission, alice.id);
-  // No longer a developer account: the mission's token is capped, the plugin hidden.
-  setLicenseState(paidTestLicense());
+test('GRANT 1: an ordinary account allowed the plugin: the relay works, a plain request with the mission token stays refused', async () => {
+  grantTestPermissions(dbApi, ordinary.id, ['plugin:acme-mail']);
   try {
-    assertNotConnected(await call(t.url, { headers: t.headers, body: RPC }), 'plugin no longer visible');
+    const plain = await call(plainUrl('acme-mail'), { headers: { authorization: `Bearer ${carol.token}` }, body: RPC });
+    assert.equal(plain.status, 404, 'the token itself keeps the cap');
+    const t = relayTarget('acme-mail-mcp', 'carol', carol.id);
+    received.length = 0;
+    const reply = await call(t.url, { headers: t.headers, body: RPC });
+    assert.equal(reply.status, 200, reply.body);
+    assert.equal(JSON.parse(reply.body).result.mission, carol.id);
+    const hit = received.at(-1)!;
+    assert.equal(hit.authKind, 'api-token');
+    assert.equal(hit.caller, 'mission');
+    assert.equal(hit.callerMission, carol.id);
+    assert.equal(hit.userId, ordinary.id);
+    assert.ok(hit.permissions?.includes('plugin:acme-mail'));
+    // Still refused plainly after the relayed call: the grant was stored nowhere.
+    const after = await call(plainUrl('acme-mail'), { headers: { authorization: `Bearer ${carol.token}` }, body: RPC });
+    assert.equal(after.status, 404, 'the grant did not outlive the relayed request');
   } finally {
-    setLicenseState(developerLicense());
+    grantTestPermissions(dbApi, ordinary.id, []);
   }
+});
+
+test('GRANT 2: a superadmin that is not a developer account: the relay works, a plain request stays refused', async () => {
+  await asPlainLicense(async () => {
+    const plain = await call(plainUrl('acme-mail'), { headers: { authorization: `Bearer ${alice.token}` }, body: RPC });
+    assert.equal(plain.status, 404, 'a superadmin\'s mission token keeps the cap');
+    const t = relayTarget('acme-mail-mcp', 'alice', alice.id);
+    received.length = 0;
+    const reply = await call(t.url, { headers: t.headers, body: RPC });
+    assert.equal(reply.status, 200, reply.body);
+    assert.equal(JSON.parse(reply.body).result.mission, alice.id);
+    const hit = received.at(-1)!;
+    assert.equal(hit.authKind, 'api-token');
+    assert.equal(hit.caller, 'mission');
+    assert.ok(hit.permissions?.includes('plugin:acme-mail'));
+    assert.ok(!hit.permissions?.includes('*'), 'the cap plus one plugin, not the account\'s full authority');
+    const after = await call(plainUrl('acme-mail'), { headers: { authorization: `Bearer ${alice.token}` }, body: RPC });
+    assert.equal(after.status, 404, 'the grant did not outlive the relayed request');
+  });
+});
+
+test('GRANT 4: the dispatch to one plugin never carries another one, even attached to the same agent', async () => {
+  grantTestPermissions(dbApi, ordinary.id, ['plugin:acme-mail', 'plugin:acme-cal']);
+  try {
+    const mail = relayTarget('acme-mail-mcp', 'dave', dave.id);
+    const cal = relayTarget('acme-cal-mcp', 'dave', dave.id);
+    received.length = 0;
+    otherReceived.length = 0;
+    assert.equal((await call(mail.url, { headers: mail.headers, body: RPC })).status, 200);
+    const inMail = received.at(-1)!;
+    assert.ok(inMail.permissions?.includes('plugin:acme-mail'));
+    assert.ok(!inMail.permissions?.some((p) => p === 'plugin:acme-cal' || p === 'plugin:*' || p === '*'), 'no grant of the other plugin');
+    assert.equal(inMail.seesOther, false, 'the other plugin is hidden from this identity');
+    assert.equal(otherReceived.length, 0, 'the other plugin received nothing');
+    assert.equal(JSON.parse((await call(cal.url, { headers: cal.headers, body: RPC })).body).result.plugin, 'acme-cal');
+    const inCal = otherReceived.at(-1)!;
+    assert.ok(inCal.permissions?.includes('plugin:acme-cal'));
+    assert.ok(!inCal.permissions?.includes('plugin:acme-mail'));
+    assert.equal(inCal.seesFirst, false);
+    // The other plugin's routes stay out of reach of the mission's token itself.
+    const plain = await call(plainUrl('acme-cal'), { headers: { authorization: `Bearer ${dave.token}` }, body: RPC });
+    assert.equal(plain.status, 404);
+  } finally {
+    grantTestPermissions(dbApi, ordinary.id, []);
+  }
+});
+
+test('GRANT 6: a human-only route of the plugin still refuses a relayed mission the grant let in', async () => {
+  grantTestPermissions(dbApi, ordinary.id, ['plugin:acme-mail']);
+  try {
+    const t = relayTarget('acme-mail-human', 'carol', carol.id);
+    const reply = await call(t.url, { headers: t.headers, body: RPC });
+    assert.equal(reply.status, 403);
+    assert.deepEqual(JSON.parse(reply.body), { error: 'people only' });
+  } finally {
+    grantTestPermissions(dbApi, ordinary.id, []);
+  }
+});
+
+test('GRANT 5 / REQ 6: the account losing the plugin, or its access, is refused at the next call with the same token', async () => {
+  // The account's rights are read again at every call.
+  grantTestPermissions(dbApi, ordinary.id, ['plugin:acme-mail']);
+  const t = relayTarget('acme-mail-mcp', 'carol', carol.id);
+  assert.equal(JSON.parse((await call(t.url, { headers: t.headers, body: RPC })).body).result.mission, carol.id);
+  grantTestPermissions(dbApi, ordinary.id, []);
+  assertNotConnected(await call(t.url, { headers: t.headers, body: RPC }), 'plugin taken from the account');
+  grantTestPermissions(dbApi, ordinary.id, ['plugin:acme-mail']);
   assert.equal((await call(t.url, { headers: t.headers, body: RPC })).status, 200);
-  dbApi.setUserStatus(owner.id, 'disabled');
+  dbApi.setUserStatus(ordinary.id, 'disabled');
   try {
-    assertNotConnected(await call(t.url, { headers: t.headers, body: RPC }), 'account disabled');
+    assertNotConnected(await call(t.url, { headers: t.headers, body: RPC }), 'ordinary account disabled');
   } finally {
-    dbApi.setUserStatus(owner.id, 'active');
+    dbApi.setUserStatus(ordinary.id, 'active');
   }
-  // The mission ended: its token is dead, and so is the relay's identity.
-  const ended = mission('alice', owner.id);
-  const e = relayTarget('acme-mail-mcp', 'alice', ended.id);
+  // The mission's token revoked: so is the relay's identity.
+  const ended = mission('carol', ordinary.id);
+  const e = relayTarget('acme-mail-mcp', 'carol', ended.id);
   assert.equal((await call(e.url, { headers: e.headers, body: RPC })).status, 200);
   dbApi.revokeApiTokensForMission(ended.id);
   assertNotConnected(await call(e.url, { headers: e.headers, body: RPC }), 'no live token');
+  grantTestPermissions(dbApi, ordinary.id, []);
+  // A superadmin's account disabled, under a plain licence.
+  const a = relayTarget('acme-mail-mcp', 'alice', alice.id);
+  await asPlainLicense(async () => {
+    assert.equal((await call(a.url, { headers: a.headers, body: RPC })).status, 200);
+    dbApi.setUserStatus(owner.id, 'disabled');
+    try {
+      assertNotConnected(await call(a.url, { headers: a.headers, body: RPC }), 'superadmin account disabled');
+    } finally {
+      dbApi.setUserStatus(owner.id, 'active');
+    }
+  });
 });
 
 test('a plugin unloaded: left out of launches, the relay answers not connected', async () => {
@@ -341,7 +481,7 @@ test('a plugin unloaded: left out of launches, the relay answers not connected',
 
 test('REQ 1: neither a mission api token nor a relay token was ever logged', () => {
   const all = logged.join('\n');
-  for (const secret of [alice.token, alice2.token, bob.token, carol.token, DAEMON_TOKEN]) {
+  for (const secret of [alice.token, alice2.token, bob.token, carol.token, dave.token, DAEMON_TOKEN]) {
     assert.ok(!all.includes(secret), 'a token reached the logs');
   }
   assert.ok(!/m-[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}/.test(all), 'a relay token reached the logs');
@@ -349,5 +489,6 @@ test('REQ 1: neither a mission api token nor a relay token was ever logged', () 
 
 test.after(async () => {
   server.close();
+  await otherFiber.fiber.dispose();
   await root.fiber.dispose();
 });
