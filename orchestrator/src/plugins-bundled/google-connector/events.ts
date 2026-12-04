@@ -8,7 +8,8 @@
  */
 export type GoogleAccountChange = 'connected' | 'scopes_changed' | 'reconnect_required' | 'removed';
 
-export type GoogleAccountChangedEvent = { account: string; change: GoogleAccountChange };
+/** `account` is the opaque id (16 hex), never the `sub`; `email` is for display. */
+export type GoogleAccountChangedEvent = { account: string; email?: string; change: GoogleAccountChange };
 /** Content read from `account` before `cutoff` (Unix ms) must be gone. */
 export type GoogleRetentionDueEvent = { account: string; cutoff: number };
 

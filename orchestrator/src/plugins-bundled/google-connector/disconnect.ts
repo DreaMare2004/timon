@@ -225,7 +225,7 @@ export async function disconnectGoogleAccount(id: string, deps: GooglePurgeDeps 
 
   const { servers, agents } = removeServers(id);
   const purge = purgeAccountContent(id, deps);
-  emitGoogleAccountChanged({ account: id, change: 'removed' });
+  emitGoogleAccountChanged({ account: id, email: removed.email, change: 'removed' });
   return {
     account: id,
     email: removed.email,

@@ -193,7 +193,7 @@ test('a disconnect revokes at Google, removes the account and its servers, and e
   assert.equal(out.purge.results, 1);
 
   // Plugins are told; the ledger forgets the account.
-  assert.deepEqual(changed, [{ account: id, change: 'removed' }]);
+  assert.deepEqual(changed, [{ account: id, email: 'sub-rom@example.com', change: 'removed' }]);
   assert.equal(googleTouches(id).length, 0);
   assert.equal(logged.some((l) => l.includes('rt-sub-rom') || l.includes('at-sub-rom')), false, 'no token in a log');
 });
