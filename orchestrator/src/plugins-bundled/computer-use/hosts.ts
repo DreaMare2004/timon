@@ -35,6 +35,9 @@ export type HostCommand = {
   command: string;
   args: Record<string, unknown>;
   allowedApps: ComputerUseApp[];
+  /** The agent is in "All applications": the host's person confirms it on their side. */
+  allApps?: true;
+  excludedApps?: string[];
 };
 
 type Pending = {
@@ -51,6 +54,8 @@ type Host = {
   platform: string;
   /** The desktop's own `status` answer, opaque to this daemon. */
   status: unknown;
+  /** The agents of this daemon whose request the host's person has not answered yet (announced by the host). */
+  pendingAgents: string[];
   lastSeen: number;
   queue: Pending[];
   inflight: Pending | null;
@@ -59,12 +64,12 @@ type Host = {
 
 const hosts = new Map<string, Host>();
 
-export type HostView = { id: string; name: string; platform: string; status: unknown; online: boolean; lastSeen: number };
+export type HostView = { id: string; name: string; platform: string; status: unknown; pendingAgents: string[]; online: boolean; lastSeen: number };
 
 function isOnline(host: Host, now: number): boolean { return now - host.lastSeen <= timing.offlineMs; }
 
 /** The host announces itself: registers it, or refreshes its name, platform and status. */
-export function announceHost(input: { id: string; ownerUserId: string | null; name: string; platform: string; status: unknown }, now = Date.now()): HostView | null {
+export function announceHost(input: { id: string; ownerUserId: string | null; name: string; platform: string; status: unknown; pending?: string[] }, now = Date.now()): HostView | null {
   let host = hosts.get(input.id);
   if (!host) {
     if (hosts.size >= HOSTS_MAX) {
@@ -73,19 +78,20 @@ export function announceHost(input: { id: string; ownerUserId: string | null; na
       if (!stale) return null;
       hosts.delete(stale.id);
     }
-    host = { id: input.id, ownerUserId: input.ownerUserId, name: input.name, platform: input.platform, status: input.status, lastSeen: now, queue: [], inflight: null, waiter: null };
+    host = { id: input.id, ownerUserId: input.ownerUserId, name: input.name, platform: input.platform, status: input.status, pendingAgents: [], lastSeen: now, queue: [], inflight: null, waiter: null };
     hosts.set(input.id, host);
   }
   host.ownerUserId = input.ownerUserId;
   host.name = input.name;
   host.platform = input.platform;
   host.status = input.status;
+  host.pendingAgents = input.pending ?? [];
   host.lastSeen = now;
   return view(host, now);
 }
 
 function view(host: Host, now: number): HostView {
-  return { id: host.id, name: host.name, platform: host.platform, status: host.status, online: isOnline(host, now), lastSeen: host.lastSeen };
+  return { id: host.id, name: host.name, platform: host.platform, status: host.status, pendingAgents: host.pendingAgents, online: isOnline(host, now), lastSeen: host.lastSeen };
 }
 
 /** What a person sees: their own hosts (every host for a superadmin). */

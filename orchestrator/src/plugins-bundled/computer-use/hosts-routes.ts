@@ -10,6 +10,8 @@ const helloSchema = z.object({
   platform: z.string().trim().min(1).max(32),
   // The desktop's own `status` answer, kept as it came; only its size is bounded.
   status: z.record(z.string(), z.unknown()).refine((value) => JSON.stringify(value).length <= 8192, 'status is too large'),
+  // The agents whose request waits for the host's person; a host that predates it sends none.
+  pending: z.array(z.string().max(200)).max(50).optional(),
 }).strict();
 
 const resultSchema = z.discriminatedUnion('ok', [

@@ -226,6 +226,8 @@ const policyAgentSchema = z.object({
     app: z.string().trim().min(1).max(200),
     mode: z.enum(['foreground', 'background']),
   }).strict()).max(200),
+  /** The person let this agent drive every application of this computer but the ones Timon itself shows. Absent = the list only. */
+  allApps: z.literal(true).optional(),
 }).strict();
 export const computerHostPolicySchema = z.object({
   share: z.boolean(),

@@ -31,7 +31,7 @@ import { dbApi } from '../db.js';
 import { callNativeComputer, computerErrorBody, NativeComputerError } from '../native-computer-provider.js';
 import { isComputerCommand, journalArgs, SCHEMAS } from '../plugins-bundled/computer-use/routes.js';
 import { machineRequest, type MachineResolver } from './client.js';
-import { recordConsentRequest } from './computer-consent.js';
+import { pendingConsentAgents, recordConsentRequest } from './computer-consent.js';
 import {
   getMachineById, listSharedMachines, machineComputerPolicy, machineToken, recordMachineStatus,
   type ComputerHostPolicy, type MachineRow,
@@ -68,6 +68,9 @@ const commandSchema = z.object({
   command: z.string().min(1).max(64),
   args: z.record(z.string(), z.unknown()).optional(),
   allowedApps: z.array(z.object({ app: z.string().max(200), mode: z.enum(['foreground', 'background']) })).max(200).optional(),
+  /** The agent is in "All applications" on its daemon; its exclusions travel with it. */
+  allApps: z.literal(true).optional(),
+  excludedApps: z.array(z.string().max(200)).max(200).optional(),
 }).passthrough();
 type HostCommand = z.infer<typeof commandSchema>;
 
@@ -124,8 +127,9 @@ export async function executeHostCommand(
     const entry = policy.agents.find((candidate) => candidate.agent === cmd.agent);
     // A refusal leaves a request for the person of this computer (their decision, in Settings › Machines).
     const asked = (cmd.allowedApps ?? []).filter((wanted) => !entry?.apps.some((have) => have.app.trim().toLowerCase() === wanted.app.trim().toLowerCase()));
-    if ((!entry || asked.length > 0) && machine.id && machine.owner_user_id) {
-      recordConsentRequest({ id: machine.id, name: machine.name, owner_user_id: machine.owner_user_id }, cmd.agent, asked);
+    const wantsAll = cmd.allApps === true && entry?.allApps !== true;
+    if ((!entry || asked.length > 0 || wantsAll) && machine.id && machine.owner_user_id) {
+      recordConsentRequest({ id: machine.id, name: machine.name, owner_user_id: machine.owner_user_id }, cmd.agent, asked, Date.now(), wantsAll);
     }
     if (!entry) {
       const denied = apiError('computer_remote_not_allowed',
@@ -139,9 +143,12 @@ export async function executeHostCommand(
     }
     const apps = intersectApps(cmd.allowedApps ?? [], entry.apps);
     const mode: Mode = apps.length > 0 && apps.every((a) => a.mode === 'background') ? 'background' : 'foreground';
-    // "All applications" is not relayed: the host's policy is a list of applications, so the agent works on
-    // the listed ones it holds here. The desktop still refuses Timon's own windows and judges the
-    // window under a click against that list.
+    // "All applications" is relayed only when the person of this computer confirmed it for this agent (a policy
+    // entry with allApps): otherwise the agent works on the listed applications it holds here. The desktop still
+    // refuses Timon's own windows and judges the window under a click against the list and the exclusions.
+    if (cmd.allApps === true && entry.allApps === true) {
+      return { ok: true, result: await call(cmd.command, args, 'agent', { allowedApps: apps, mode, agent: cmd.agent, allApps: true, excludedApps: cmd.excludedApps ?? [] }) };
+    }
     return { ok: true, result: await call(cmd.command, args, 'agent', { allowedApps: apps, mode, agent: cmd.agent }) };
   } catch (error) {
     const body = computerErrorBody(error);
@@ -225,7 +232,7 @@ class HostLink {
     try {
       const answer = await machineRequest(row.url, {
         method: 'POST', path: '/api/computer/hosts/hello', token, resolver: this.opts.resolver,
-        body: { name: this.opts.hostName, platform: process.platform, status },
+        body: { name: this.opts.hostName, platform: process.platform, status, pending: pendingConsentAgents(row.id) },
       });
       if (answer.status === 401) this.dead();
     } catch { /* the poll loop owns the backoff */ }
