@@ -4,22 +4,26 @@
  * A workspace's section in the Projects view of /agents: its header (what the
  * Workspaces view's card used to show), its projects as cards, its sleeping
  * projects folded into chips, and a drop zone that moves a dragged project
- * into it. The "Resting workspaces" block lists the workspaces whose projects
- * all sleep, one compact row each, a click unfolding the section.
+ * into it. The caret at the end of the header folds the whole section to its
+ * header (`sectionFolded` in `project-sections.ts` decides): a resting
+ * workspace, all its projects asleep, comes folded and dimmed at the end of
+ * the page, and shows its projects as cards once unfolded.
  *
  * In the list layout a section shows every project as a row, the sleeping ones
  * included: a list is read top to bottom, there is nothing to fold.
  *
- * A section is a sunken surface, rounded, with no border: the workspaces read
- * apart from each other, and the cards stand raised on it in both themes.
+ * A section is a light block one step above the page, rounded, with no
+ * border; its cards and chips stand one step above it, their hover one more:
+ * every level goes the same way, lighter in dark, a deeper warm grey in light.
  */
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { useId, useState, type DragEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Archive, ChevronDown, MoreHorizontal, Pencil, Trash2, Waypoints } from 'lucide-react';
+import { Archive, ChevronDown, ChevronUp, MoreHorizontal, Pencil, Trash2, Waypoints } from 'lucide-react';
 import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
 import { defaultLookFor } from '@/components/mascot/agent-look';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { accentVars } from '@/lib/accent-color';
 import { agentLabel } from '@/lib/agent-label';
 import { t } from '@/lib/i18n';
@@ -112,7 +116,35 @@ export function WorkspaceDot({ workspace }: { workspace: PoleRecord | null }) {
   );
 }
 
-function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage, onEdit, onDelete }: {
+/** Folds or unfolds the whole section; absent while a search or the bar's pick shows it unfolded anyway. */
+type FoldControl = { folded: boolean; onToggle: () => void; controls: string };
+
+function FoldCaret({ fold }: { fold: FoldControl }) {
+  const label = fold.folded ? t('projectSections.expand') : t('projectSections.collapse');
+  return (
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={label}
+            aria-expanded={!fold.folded}
+            aria-controls={fold.folded ? undefined : fold.controls}
+            onClick={fold.onToggle}
+            className="size-8 text-muted-foreground hover:text-foreground"
+          >
+            {fold.folded ? <ChevronDown aria-hidden className="size-4" /> : <ChevronUp aria-hidden className="size-4" />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage, onEdit, onDelete, fold }: {
   section: ProjectSection<SectionGroup>;
   stats: SectionStats;
   projectCount: number;
@@ -120,6 +152,7 @@ function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage
   canManage: boolean;
   onEdit: (workspace: PoleRecord) => void;
   onDelete: (workspace: PoleRecord) => void;
+  fold: FoldControl | null;
 }) {
   const workspace = section.workspace as PoleRecord | null;
   const name = workspace?.name ?? t('projectSections.unsorted');
@@ -132,6 +165,7 @@ function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage
         <h2 className="min-w-0 truncate text-[15px] font-semibold leading-tight">{name}</h2>
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:hidden">
           <HeaderActions workspace={workspace} name={name} href={href} canManage={canManage} onEdit={onEdit} onDelete={onDelete} />
+          {fold && <FoldCaret fold={fold} />}
         </div>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px] tabular-nums text-muted-foreground">
@@ -165,6 +199,7 @@ function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage
         <MissionCurve perDay={stats.missionsPerDay} />
         <div className="hidden items-center gap-1 sm:flex">
           <HeaderActions workspace={workspace} name={name} href={href} canManage={canManage} onEdit={onEdit} onDelete={onDelete} />
+          {fold && <FoldCaret fold={fold} />}
         </div>
       </div>
     </header>
@@ -223,12 +258,16 @@ function HeaderActions({ workspace, name, href, canManage, onEdit, onDelete }: {
   </>;
 }
 
-export function WorkspaceSection({ section, stats, projectsBySlug, canManage, onEdit, onDelete, onDropProject, renderCard, initiallyUnfolded = false, layout = 'cards' }: {
+export function WorkspaceSection({ section, stats, projectsBySlug, canManage, onEdit, onDelete, onDropProject, renderCard, resting = false, folded = false, onToggleFold, layout = 'cards' }: {
   section: ProjectSection<SectionGroup>;
   /** `list`: one row per project, sleeping ones included. */
   layout?: 'cards' | 'list';
-  /** Its sleeping projects start as cards: a resting workspace opened from its row. */
-  initiallyUnfolded?: boolean;
+  /** Every project of it sleeps: dimmed while folded, its sleeping projects shown as cards once unfolded. */
+  resting?: boolean;
+  /** Only the header shows. */
+  folded?: boolean;
+  /** The caret's gesture; without it the header has no caret (a search, or the workspace shown alone). */
+  onToggleFold?: () => void;
   stats: SectionStats;
   projectsBySlug: ReadonlyMap<string, Project>;
   canManage: boolean;
@@ -239,12 +278,15 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
   /** The project's card, already wrapped to be dragged. */
   renderCard: (group: SectionGroup) => ReactNode;
 }) {
-  const [unfolded, setUnfolded] = useState(initiallyUnfolded);
+  // A resting workspace has nothing awake: once unfolded, its sleepers are its cards.
+  const [unfolded, setUnfolded] = useState(resting);
   const [over, setOver] = useState(false);
+  const bodyId = useId();
   const projectCount = section.awake.length + section.sleeping.length;
   const name = section.workspace?.name ?? t('projectSections.unsorted');
   const list = layout === 'list';
   const cards = unfolded || list ? [...section.awake, ...section.sleeping] : section.awake;
+  const fold = onToggleFold ? { folded, onToggle: onToggleFold, controls: bodyId } : null;
 
   const accept = (event: DragEvent) => {
     if (!canManage || !draggedProject(event)) return;
@@ -271,10 +313,12 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
         const slug = event.dataTransfer.getData(PROJECT_DRAG_TYPE);
         if (slug) onDropProject(slug, section);
       }}
-      // A sunken well, a step below the page in both themes, holding raised
-      // cards: each workspace reads as one block, with no border.
+      // The page's first step, its cards the second (`--timon-step-*`): one
+      // way in both themes, each workspace one block, with no border.
       className={cn(
-        'flex flex-col gap-3 rounded-2xl bg-[hsl(var(--surface-sunken))] p-3 transition-shadow motion-reduce:transition-none',
+        'flex flex-col gap-3 rounded-2xl bg-[var(--timon-step-1)] p-3 transition-[box-shadow,opacity] motion-reduce:transition-none',
+        // Folded at the end of the page, a resting workspace steps back until pointed at.
+        resting && folded && 'opacity-70 focus-within:opacity-100 hover:opacity-100',
         over && 'ring-2 ring-primary/50',
       )}
     >
@@ -286,108 +330,54 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
         canManage={canManage}
         onEdit={onEdit}
         onDelete={onDelete}
+        fold={fold}
       />
 
-      {cards.length > 0 && (
-        <div className={list ? 'flex flex-col gap-1.5' : 'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))]'}>
-          {cards.map((g) => renderCard(g))}
-        </div>
-      )}
+      {!folded && (
+        <div id={bodyId} className="flex flex-col gap-3">
+          {cards.length > 0 && (
+            <div className={list ? 'flex flex-col gap-1.5' : 'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))]'}>
+              {cards.map((g) => renderCard(g))}
+            </div>
+          )}
 
-      {projectCount === 0 && (
-        <p className="rounded-xl bg-card/60 px-4 py-5 text-center text-[12.5px] text-muted-foreground">
-          {canManage ? t('projectSections.emptyDrop') : t('projectSections.empty')}
-        </p>
-      )}
+          {projectCount === 0 && (
+            <p className="rounded-xl bg-[var(--timon-step-2)] px-4 py-5 text-center text-[12.5px] text-muted-foreground">
+              {canManage ? t('projectSections.emptyDrop') : t('projectSections.empty')}
+            </p>
+          )}
 
-      {section.sleeping.length > 0 && !list && (
-        <div className="flex flex-wrap items-center gap-1.5 px-1">
-          {!unfolded && section.sleeping.map((g) => (
-            <button
-              key={g.project.slug}
-              type="button"
-              draggable={canManage}
-              onDragStart={(event) => startProjectDrag(event, g.project.slug)}
-              onClick={() => setUnfolded(true)}
-              title={t('projectSections.asleepSince')}
-              className="inline-flex max-w-[14rem] items-center gap-1.5 rounded-full bg-card py-1 pl-1 pr-3 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <MiniProjectFace project={g.project} />
-              <span className="min-w-0 truncate">{g.project.name || g.project.slug}</span>
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-expanded={unfolded}
-            onClick={() => setUnfolded((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronDown aria-hidden className={cn('size-3.5 transition-transform motion-reduce:transition-none', unfolded && 'rotate-180')} />
-            {unfolded
-              ? t('projectSections.fold', { count: section.sleeping.length })
-              : t('projectSections.show', { count: section.sleeping.length })}
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** The workspaces whose projects all sleep: one line each, a click unfolds the section under it. */
-export function RestingWorkspaces({ sections, renderSection, allOpen = false }: {
-  sections: ProjectSection<SectionGroup>[];
-  renderSection: (section: ProjectSection<SectionGroup>) => ReactNode;
-  /** The list layout: every resting section shown in full, no row to click. */
-  allOpen?: boolean;
-}) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  if (sections.length === 0) return null;
-  if (allOpen) {
-    return (
-      <section aria-labelledby="resting-workspaces" className="flex flex-col gap-2 pt-4">
-        <h2 id="resting-workspaces" className="px-3 text-[12px] font-medium text-muted-foreground">
-          {t('projectSections.resting')}
-        </h2>
-        {sections.map((section) => <div key={section.key}>{renderSection(section)}</div>)}
-      </section>
-    );
-  }
-  const toggle = (key: string) => setOpen((prev) => {
-    const next = new Set(prev);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    return next;
-  });
-  return (
-    <section aria-labelledby="resting-workspaces" className="flex flex-col gap-2 pt-4">
-      <h2 id="resting-workspaces" className="px-3 text-[12px] font-medium text-muted-foreground">
-        {t('projectSections.resting')}
-      </h2>
-      <ul className="flex flex-col gap-1.5">
-        {sections.map((section) => {
-          const workspace = section.workspace as PoleRecord | null;
-          const name = workspace?.name ?? t('projectSections.unsorted');
-          const expanded = open.has(section.key);
-          return (
-            <li key={section.key} className="flex flex-col gap-1.5">
+          {section.sleeping.length > 0 && !list && (
+            <div className="flex flex-wrap items-center gap-1.5 px-1">
+              {!unfolded && section.sleeping.map((g) => (
+                <button
+                  key={g.project.slug}
+                  type="button"
+                  draggable={canManage}
+                  onDragStart={(event) => startProjectDrag(event, g.project.slug)}
+                  onClick={() => setUnfolded(true)}
+                  title={t('projectSections.asleepSince')}
+                  className="inline-flex max-w-[14rem] items-center gap-1.5 rounded-full bg-[var(--timon-step-2)] py-1 pl-1 pr-3 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--timon-step-3)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <MiniProjectFace project={g.project} />
+                  <span className="min-w-0 truncate">{g.project.name || g.project.slug}</span>
+                </button>
+              ))}
               <button
                 type="button"
-                aria-expanded={expanded}
-                onClick={() => toggle(section.key)}
-                className="flex min-w-0 items-center gap-2.5 rounded-xl bg-card px-3 py-2.5 text-left text-[13px] transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-expanded={unfolded}
+                onClick={() => setUnfolded((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <WorkspaceDot workspace={workspace} />
-                <span className="min-w-0 truncate font-medium">{name}</span>
-                <span className="ml-auto shrink-0 text-[12px] tabular-nums opacity-70">
-                  {t('projectSections.restingCount', { count: section.sleeping.length })}
-                </span>
-                <ChevronDown aria-hidden className={cn('size-4 shrink-0 transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} />
+                <ChevronDown aria-hidden className={cn('size-3.5 transition-transform motion-reduce:transition-none', unfolded && 'rotate-180')} />
+                {unfolded
+                  ? t('projectSections.fold', { count: section.sleeping.length })
+                  : t('projectSections.show', { count: section.sleeping.length })}
               </button>
-              {expanded && renderSection(section)}
-            </li>
-          );
-        })}
-      </ul>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

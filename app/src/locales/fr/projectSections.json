@@ -12,7 +12,7 @@
     "asleepSince": "Aucune activité depuis plus de 30 jours",
     "show": "Afficher {count, plural, one {# projet endormi} other {# projets endormis}}",
     "fold": "Replier {count, plural, one {# projet endormi} other {# projets endormis}}",
-    "resting": "Workspaces au repos",
-    "restingCount": "{count, plural, one {# projet endormi} other {# projets endormis}}"
+    "collapse": "Replier",
+    "expand": "Déplier"
   }
 }

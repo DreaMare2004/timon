@@ -25,8 +25,8 @@ import type { WorkspaceBarEntry } from './workspace-filter';
 import { draggedProject, PROJECT_DRAG_TYPE, WorkspaceDot, type SectionGroup } from './workspace-section';
 
 const ENTRY = 'flex min-w-0 shrink-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring lg:shrink';
-/** Off: legible over the page's background in the row, no surface at all in the column. */
-const ENTRY_OFF = 'bg-card/70 text-muted-foreground backdrop-blur hover:bg-foreground/[0.06] hover:text-foreground lg:bg-transparent lg:backdrop-blur-none';
+/** Off: the page's first step in the row, no surface at all in the column. */
+const ENTRY_OFF = 'bg-[var(--timon-step-1)] text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground lg:bg-transparent';
 const ENTRY_ON = 'bg-foreground/[0.08] font-medium text-foreground';
 
 function Entry({ label, count, on, dimmed = false, onSelect, onDropProject, children }: {

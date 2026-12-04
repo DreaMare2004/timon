@@ -2,8 +2,8 @@
 
 /**
  * Project card of the Projects view of `/agents`: a project at a glance, in
- * the language of the redesigned Agents page (a `bg-card` surface, rounded,
- * no border, no shadow, a steady height).
+ * the language of the redesigned Agents page (a surface one step above its
+ * section, rounded, no border, no shadow, a steady height).
  *
  * Top to bottom: the avatar (a ring moves while an agent of the project is in
  * a mission), the name and the last activity, the agents of the project (a
@@ -103,11 +103,17 @@ const ONE_MARK = cn(
 );
 
 /**
- * The card's hover: a veil laid over its own surface, never in place of it.
- * Its section is a sunken well; a translucent background would let the well
- * through and the hovered card would melt into it, in dark above all.
+ * The card's surface, one step above its section, and one more on hover
+ * (`--timon-step-*`, globals.css): page, section, card and hovered card go
+ * one way in both themes. Opaque, so a hovered or dragged card never lets the
+ * section through. A hidden project shown again sits flat on its section:
+ * set aside, not faded out.
  */
-const CARD_HOVER = 'hover:[background-image:linear-gradient(hsl(var(--foreground)/0.035),hsl(var(--foreground)/0.035))]';
+function cardSurface(hidden: boolean): string {
+  return hidden
+    ? 'bg-[var(--timon-step-1)] hover:bg-[var(--timon-step-2)]'
+    : 'bg-[var(--timon-step-2)] hover:bg-[var(--timon-step-3)]';
+}
 
 const ICON_BUTTON = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -428,8 +434,7 @@ export function ProjectCard({
           data-project-signals-shown={signals}
           onClick={onCardClick}
           className={cn(
-            'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-card px-3 py-2 text-card-foreground transition-colors', CARD_HOVER,
-            hidden && 'bg-card/60',
+            'group relative flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-card-foreground transition-colors', cardSurface(hidden),
           )}
         >
           {avatar}
@@ -453,10 +458,8 @@ export function ProjectCard({
         data-project-signals-shown={signals}
         onClick={onCardClick}
         className={cn(
-          'group relative flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl bg-card p-3.5 text-card-foreground transition-colors', CARD_HOVER,
+          'group relative flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl p-3.5 text-card-foreground transition-colors', cardSurface(hidden),
           shown && 'min-h-[9.5rem]',
-          // A hidden project shown again reads as set aside, not as faded out.
-          hidden && 'bg-card/60',
         )}
       >
         <div className="flex items-start gap-3">

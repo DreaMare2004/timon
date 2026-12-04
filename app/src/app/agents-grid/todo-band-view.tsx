@@ -58,7 +58,8 @@ export function TodoBand({ boxes, active, onToggle }: {
               onClick={() => onToggle(box)}
               className={cn(
                 'flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-2 text-left outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring',
-                on ? 'bg-foreground/[0.07] ring-2 ring-ring/60' : 'bg-card hover:bg-foreground/[0.035]',
+                // On the page like a section: its first step, the next on hover and pressed.
+                on ? 'bg-[var(--timon-step-2)] ring-2 ring-ring/60' : 'bg-[var(--timon-step-1)] hover:bg-[var(--timon-step-2)]',
               )}
             >
               <span
@@ -123,7 +124,7 @@ export function FilterBar({ box, shown, pending, progress, nameOf, onRun, onClea
   const succeeded = finished ? finished.done - finished.failures.length : 0;
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl bg-card px-3 py-2" data-todo-filter={box?.key ?? ''} role="region" aria-label={t('agentsGrid.band.filterBar')}>
+    <div className="flex flex-col gap-1.5 rounded-xl bg-[var(--timon-step-1)] px-3 py-2" data-todo-filter={box?.key ?? ''} role="region" aria-label={t('agentsGrid.band.filterBar')}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-[12.5px]">
           {t('agentsGrid.band.showing', { count: shown })}
@@ -163,7 +164,7 @@ function Segments<K extends string>({ label, options, value, onChange }: {
   onChange: (key: K) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-0.5 rounded-lg bg-card/70 p-0.5 backdrop-blur">
+    <div role="group" aria-label={label} className="flex items-center gap-0.5 rounded-lg bg-[var(--timon-step-1)] p-0.5">
       {options.map((option) => {
         const on = option.key === value;
         const button = (
@@ -216,7 +217,7 @@ const SORT_LABEL: Record<SortMode, () => string> = {
 export function SortMenu({ value, onChange }: { value: SortMode; onChange: (mode: SortMode) => void }) {
   const current = t('agentsGrid.band.sort.current', { mode: SORT_LABEL[value]() });
   return (
-    <div className="flex items-center rounded-lg bg-card/70 p-0.5 backdrop-blur">
+    <div className="flex items-center rounded-lg bg-[var(--timon-step-1)] p-0.5">
       {/* Not modal: it opens nothing, and a modal menu would lock the page's scroll under it. */}
       <DropdownMenu modal={false}>
         <Tip label={current}>
@@ -262,7 +263,7 @@ export function SignalsToggle({ value, onChange }: { value: SignalsMode; onChang
   const shown = value === 'shown';
   const label = shown ? t('agentsGrid.band.signals.hide') : t('agentsGrid.band.signals.show');
   return (
-    <div className="flex items-center rounded-lg bg-card/70 p-0.5 backdrop-blur">
+    <div className="flex items-center rounded-lg bg-[var(--timon-step-1)] p-0.5">
       <Tip label={label}>
         <button
           type="button"
