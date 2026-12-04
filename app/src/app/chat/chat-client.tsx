@@ -10,6 +10,7 @@ import { parseHistoryPurgedDays, purgeNotice } from '@/lib/mission-history-purge
 import {
   chatCacheEpoch, forgetChatMission, getCachedChatMission, historyDeltaUrl, newestEventId, parseHistoryDelta, putCachedChatMission,
 } from '@/lib/chat-mission-cache';
+import { GOOGLE_CONTENT_FIELD, googleContentGone, holdsGoogleContent, readGoogleContentMark, type GoogleContentMark } from '@/lib/google-content';
 import { openChat } from '@/lib/chat-navigation';
 import { sharedGet } from '@/lib/shared-read';
 import { markConversationShown, useAfterConversation } from '@/lib/load-priority';
@@ -390,6 +391,9 @@ type ToolUse = {
    *  cut, restarted. Client-side only, set where a turn ends
    *  (`interruptUnfinishedTools`); a result that arrives later wins. */
   interrupted?: boolean;
+  /** The result was read from a Google account (`timon_google` on its
+   *  block): shown in the Google block, never past its date. */
+  google?: GoogleContentMark;
 };
 
 /** A call over without an answer: shown cut short, never as running. */
@@ -2888,6 +2892,9 @@ export function ChatClient({
     const shown = committedChat.current;
     const id = activeMissionId.current;
     if (!shown || !id || shown.missionId !== id || lastEventId.current === null) return;
+    // Google content is read again from the daemon, never from this cache: a
+    // disconnect or the 30-day retention erases it there, not here.
+    if (holdsGoogleContent(shown.state.messages)) { forgetChatMission(id); return; }
     putCachedChatMission<ChatCacheState>(id, {
       lastEventId: lastEventId.current,
       bytes: cacheBytes.current,
@@ -4354,7 +4361,7 @@ export function ChatClient({
         return;
       }
       let html = '';
-      const toolResults: Array<{ id: string; content: unknown; isError: boolean }> = [];
+      const toolResults: Array<{ id: string; content: unknown; isError: boolean; google: GoogleContentMark | null }> = [];
       // Browser annotations posted from the bubble: their thumbnails belong to the card.
       const attachment = readAnnotationAttachment(payload.origin);
       const annotations = attachment ? annotationCardView(attachment, userEventImages(raw)) : undefined;
@@ -4385,6 +4392,7 @@ export function ChatClient({
               id: b.tool_use_id,
               content: b.content,
               isError: b.is_error === true,
+              google: readGoogleContentMark(b[GOOGLE_CONTENT_FIELD]),
             });
           }
         }
@@ -4398,9 +4406,13 @@ export function ChatClient({
               const tr = toolResults.find((x) => x.id === t.id);
               if (!tr || t.result) return t;
               touched = true;
+              // Google content past its date is not even kept: the block
+              // shows the expiry marker, whatever the daemon still stored.
+              const gone = googleContentGone(tr.google, Date.now());
               return {
                 ...t,
-                result: { text: toolResultText(tr.content), isError: tr.isError },
+                result: { text: gone ? '' : toolResultText(tr.content), isError: tr.isError },
+                ...(tr.google ? { google: tr.google } : {}),
               };
             });
             return touched ? { ...msg, tools } : msg;
