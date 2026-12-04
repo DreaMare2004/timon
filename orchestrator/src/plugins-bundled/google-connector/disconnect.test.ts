@@ -33,9 +33,11 @@ import {
 } from './accounts.js';
 import { resetGoogleAgentClientForTests } from './client.js';
 import { disconnectGoogleAccount } from './disconnect.js';
-import { GOOGLE_REVOKE_ENDPOINT, retryGoogleRevocations } from '../../google-revocations.js';
+import {
+  GOOGLE_REVOKE_ENDPOINT, resetGoogleRevocationsForTests, retryGoogleRevocations, sealGoogleRevocation,
+} from '../../google-revocations.js';
 import { onGoogleAccountChanged, onGoogleRetentionDue, type GoogleAccountChangedEvent, type GoogleRetentionDueEvent } from '../../google-events.js';
-import { finishPendingGooglePurges, runGoogleRetention } from '../../google-retention.js';
+import { finishPendingGooglePurges, runGoogleRetention, runGoogleSweep } from '../../google-retention.js';
 import type { GooglePurgeDeps } from '../../google-purge.js';
 
 resolveMasterKey({ keyring: null });
@@ -149,6 +151,7 @@ function reset(): void {
   changed.length = 0;
   due.length = 0;
   running.clear();
+  resetGoogleRevocationsForTests();
   revokeAnswer = () => new Response('', { status: 200 });
 }
 
@@ -237,6 +240,58 @@ test('Google unreachable: the local purge still happens, the revocation is kept 
   assert.deepEqual(await retryGoogleRevocations(Date.now() + DAY), { revoked: 1, left: 0 });
   assert.equal(revoked[0]?.body.get('token'), 'rt-sub-offline');
   assert.equal(dbApi.pluginKvList(GOOGLE_ACCOUNTS_STORE, '@settings/revocations/').length, 0);
+});
+
+test('a daemon stopping while Google is asked: the sealed revocation is sent after the restart', async () => {
+  reset();
+  const id = connect('sub-crash');
+  const { agent, server } = agentWith(id);
+  seedMission(agent, server);
+  const owed = (): string[] => dbApi.pluginKvList(GOOGLE_ACCOUNTS_STORE, '@settings/revocations/').map((r) => r.value);
+
+  // Google never answers: the daemon stops right there, with the request out.
+  let seenAtCall: { accounts: number; owed: number } | null = null;
+  let answer: (res: Response) => void = () => undefined;
+  revokeAnswer = () => {
+    seenAtCall = { accounts: listGoogleAccounts().length, owed: owed().length };
+    return new Promise<Response>((resolve) => { answer = resolve; });
+  };
+  const interrupted = disconnectGoogleAccount(id, deps);
+  await new Promise((r) => setImmediate(r));
+
+  // What the stopped daemon left: the tokens gone from the account, owed in a sealed entry.
+  assert.deepEqual(seenAtCall, { accounts: 0, owed: 1 }, 'sealed BEFORE the network call');
+  assert.equal(owed().length, 1);
+  assert.equal(isSealed(owed()[0]!), true);
+  assert.equal(owed()[0]!.includes('rt-sub-crash'), false);
+
+  // The restart: a new process, whose sweep's first tick sends what is owed.
+  resetGoogleRevocationsForTests();
+  revoked.length = 0;
+  revokeAnswer = () => new Response('', { status: 200 });
+  await runGoogleSweep({ lastRetentionDay: '' }, Date.now(), deps);
+  assert.deepEqual(revoked.map((r) => r.body.get('token')), ['rt-sub-crash']);
+  assert.equal(owed().length, 0, 'revoked: the entry goes');
+
+  // Let the request of the "stopped" process end, so the test leaves nothing behind.
+  answer(new Response('', { status: 200 }));
+  await interrupted;
+  assert.equal(owed().length, 0);
+});
+
+test('a second disconnect of the same account keeps the tokens still owed from the first', async () => {
+  reset();
+  const id = connect('sub-again');
+  sealGoogleRevocation({ account: id, email: 'sub-again@example.com', connected_by: null, tokens: ['rt-earlier'] });
+  revokeAnswer = () => { throw new TypeError('fetch failed'); };
+  const out = await disconnectGoogleAccount(id, deps);
+  assert.equal(out.revocation.retrying, true);
+  assert.deepEqual(revoked.map((r) => r.body.get('token')).sort(), ['rt-earlier', 'rt-sub-again']);
+
+  revoked.length = 0;
+  revokeAnswer = () => new Response('', { status: 200 });
+  assert.deepEqual(await retryGoogleRevocations(Date.now() + DAY), { revoked: 1, left: 0 });
+  assert.deepEqual(revoked.map((r) => r.body.get('token')).sort(), ['rt-earlier', 'rt-sub-again']);
 });
 
 test('Google answering that the token is already invalid counts as revoked; a 5xx does not', async () => {
