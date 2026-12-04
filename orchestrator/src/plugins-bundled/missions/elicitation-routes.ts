@@ -65,8 +65,8 @@ export function registerElicitationRoutes(app: express.IRouter): void {
     }
     const result = answerElicitation(view.id, body, { kind: 'user', id: viewer?.id ?? null });
     if (!result.ok) {
-      const status = result.code === 'not_found' ? 404 : 400;
-      res.status(status).json(apiError(result.code === 'not_found' ? 'elicitation_gone' : 'elicitation_content_invalid', result.message));
+      if (result.code === 'not_found') res.status(404).json(apiError('elicitation_gone', result.message));
+      else res.status(400).json(apiError('elicitation_content_invalid', result.message));
       return;
     }
     res.json({ ok: true, action: body.action });
