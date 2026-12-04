@@ -2213,7 +2213,7 @@
     "reportsTo": {
       "label": "Reports to",
       "default": "Default: {name}",
-      "defaultPole": "Default: pole {name}",
+      "defaultPole": "Default: workspace {name}",
       "defaultTop": "Default: at the top of the chart",
       "outside": "Attached outside its project: it shows in {name}'s group",
       "change": "Change",

@@ -2213,7 +2213,7 @@
     "reportsTo": {
       "label": "Rapporte à",
       "default": "Par défaut : {name}",
-      "defaultPole": "Par défaut : pôle {name}",
+      "defaultPole": "Par défaut : workspace {name}",
       "defaultTop": "Par défaut : en tête de l'organigramme",
       "outside": "Rattaché hors de son projet : il s'affiche dans le groupe de {name}",
       "change": "Changer",
