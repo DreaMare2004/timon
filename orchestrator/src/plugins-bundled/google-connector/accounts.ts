@@ -370,6 +370,33 @@ export function servedServices(view: GoogleAccountView): GoogleService[] {
   return GOOGLE_SERVICES.filter((s) => view.effective[s] !== 'none');
 }
 
+/** What a removed account leaves to revoke at Google. */
+export type RemovedGoogleAccount = { email: string; connectedBy: string | null; tokens: string[] };
+
+/**
+ * Deletes every row of an account, this client's and another client's alike,
+ * and returns the tokens Google must revoke (the refresh token when there is
+ * one: revoking it revokes the access tokens it issued). From now on the
+ * account answers `not_connected` everywhere; a refresh still in flight finds
+ * no row to write back to. Null when no row is this account's.
+ */
+export function removeGoogleAccount(id: string): RemovedGoogleAccount | null {
+  if (!vaultEnabled()) throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
+  const rows = allRows().filter((r) => accountId(r.account.sub) === id);
+  const first = rows[0];
+  if (!first) return null;
+  const tokens = new Set<string>();
+  for (const row of rows) {
+    const token = row.account.tokens.refresh_token ?? row.account.tokens.access_token;
+    if (token) tokens.add(token);
+    const key = keyOf(row.hash, row.account.sub);
+    dbApi.pluginKvDelete(GOOGLE_ACCOUNTS_STORE, key);
+    refreshing.delete(key);
+  }
+  resolveAnchor(reconnectAnchor(first.account.sub));
+  return { email: first.account.email, connectedBy: first.account.connected_by, tokens: [...tokens] };
+}
+
 /** Tests: the raw rows, to prove they are sealed. */
 export function googleAccountRowsForTests(): { key: string; value: string }[] {
   return dbApi.pluginKvList(GOOGLE_ACCOUNTS_STORE, PREFIX).map(({ key, value }) => ({ key, value }));

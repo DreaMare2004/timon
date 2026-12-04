@@ -1,6 +1,6 @@
 /**
  * The Google connector's routes: list the accounts, read one, connect one,
- * change what one may do.
+ * change what one may do, disconnect one.
  *
  * Authentication, every route: a person's session or the CLI's daemon token
  * (`requireAuth`, 401 otherwise), holding `mcp:manage` (the accounts feed MCP
@@ -22,6 +22,7 @@ import {
   setGoogleAccountLevels, type GoogleAccountErrorCode,
 } from './accounts.js';
 import { startGoogleConsent } from './flow.js';
+import { disconnectGoogleAccount } from './disconnect.js';
 import { anyService, completeLevels, levelsCovered, levelsSchema } from './scopes.js';
 
 const returnPathSchema = z.enum(OAUTH_RETURN_PATHS).optional();
@@ -167,6 +168,23 @@ export function registerGoogleRoutes(router: Router): void {
         returnPath: oauthReturnPath(parsed.data.return_path),
       });
       res.json({ authorize_url: started.authorize_url, remote: browsingRemotely(req), account });
+    } catch (err) {
+      sendAccountError(res, err);
+    }
+  });
+
+  /**
+   * Disconnects an account: Google revokes the grant, the account, its
+   * servers and what agents read from it go (`disconnect.ts`). A revocation
+   * Google could not be reached for does not hold the local purge back: the
+   * answer says so (`revocation.ok: false, retrying: true`).
+   */
+  router.delete('/api/google/accounts/:id', async (req, res) => {
+    if (refuse(req, res)) return;
+    const id = req.params.id ?? '';
+    if (!ACCOUNT_ID.test(id)) { res.status(404).json(apiError('google_not_connected', 'This Google account is not connected.')); return; }
+    try {
+      res.json(await disconnectGoogleAccount(id));
     } catch (err) {
       sendAccountError(res, err);
     }
