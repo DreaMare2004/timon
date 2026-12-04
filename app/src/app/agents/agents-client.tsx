@@ -26,7 +26,7 @@ import { circleRingOf, isArrangement, type CircleRing } from './canvas-arrangeme
 import { canvasDensity, captionRoom, DESKTOP_DENSITY, nodeGeometry } from './canvas-density';
 import { drawsElbowLinks, holdsNodesStill } from './canvas-arrangement-styles';
 import { circleRingLayer } from './canvas-circle-ring';
-import { BEAM_CSS, beamLayer, delegationsUnderWay, type DelegatedMission } from './canvas-beams';
+import { BEAM_CSS, beamLayer, delegationsUnderWay, resolveShownNode, type DelegatedMission } from './canvas-beams';
 import { LINK_TONE_CSS, WORKSPACE_HALO_CSS, workspaceHaloLayer } from './canvas-workspace-halo';
 import { amplifiedWorkspace, linkTone, type HaloLanding } from '@/lib/workspace-halo';
 import { onNodeKey } from './canvas-node-keys';
@@ -1389,14 +1389,13 @@ export function AgentsClient() {
     let viewById = new Map<string, Node>();
     const beams = beamLayer(viewport.select<SVGGElement>('#beams').node()!, {
       links: () => viewLinks,
-      shownAs: (agent) => {
-        const shown = hiddenOwnerRef.current.get(agent) ?? agent;
-        return viewById.has(shown) ? shown : null;
-      },
+      shownAs: (agent) => resolveShownNode(agent, viewById, hiddenOwnerRef.current, mainName),
       centre: (id) => {
         const n = viewById.get(id);
         return n?.x != null && n.y != null ? [n.x, n.y] : null;
       },
+      radius: (id) => nodeGeometry(!!viewById.get(id)?.isMain, densityNow().node).ring,
+      zoom: () => committed.k,
       linkPoints: renderer.linkPoints,
       linkTint: renderer.linkTint,
       linkElement: renderer.linkElement,

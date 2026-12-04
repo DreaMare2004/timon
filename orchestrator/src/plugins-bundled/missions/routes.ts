@@ -866,6 +866,10 @@ export function registerRoutes(
         // The mission that launched this one (mission_spawn, or the series
         // orchestrator for a Kanban task): the chat rail groups by it.
         parent_mission_id: m.parent_mission_id ?? null,
+        // The agent that launched it: the Agents canvas draws the delegation
+        // between the two while it runs. The launcher's mission may be off
+        // the page, its agent's name is what the canvas needs.
+        parent_agent: m.parent_agent ?? null,
         // The conversation this one was forked from, and its name when the
         // viewer sees it: the row shows the link.
         forked_from: m.forked_from ?? null,
