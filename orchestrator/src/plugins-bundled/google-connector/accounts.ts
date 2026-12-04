@@ -37,6 +37,7 @@ import {
   type GoogleLevels, type GoogleService,
 } from './scopes.js';
 import type { GoogleIdentity } from './id-token.js';
+import { emitGoogleAccountChanged } from './events.js';
 
 export const GOOGLE_ACCOUNTS_STORE = '@timon/google-accounts';
 const PREFIX = '@settings/accounts/';
@@ -214,6 +215,18 @@ export function googleAccountIdentity(id: string): GoogleIdentity | null {
   return null;
 }
 
+/**
+ * Who connected an account: `null` when nobody signed in did (a machine with
+ * no account yet), `undefined` when the account is unknown. A plugin acting
+ * for a person only reaches the accounts that person connected.
+ */
+export function googleAccountConnectedBy(id: string): string | null | undefined {
+  for (const row of allRows()) {
+    if (accountId(row.account.sub) === id) return row.account.connected_by;
+  }
+  return undefined;
+}
+
 function reconnectAnchor(sub: string): string {
   return `google-account:${accountId(sub)}`;
 }
@@ -292,6 +305,7 @@ export function markGoogleReconnectRequired(id: string, reason: Exclude<Reconnec
   }
   if (row.account.state === 'reconnect_required') return;
   write(row.hash, { ...row.account, state: 'reconnect_required', reconnect_reason: reason, updated_at: Date.now() });
+  emitGoogleAccountChanged({ account: id, change: 'reconnect_required' });
   const client = googleAgentClient();
   createNotification({
     type: 'action_required',
@@ -361,6 +375,7 @@ async function refreshAccount(id: string, row: Row): Promise<string> {
   if (current.tokens.refresh_token !== refreshToken) return current.tokens.access_token;
   const granted = next.scope ? parseGrantedScopes(next.scope) : current.granted_scopes;
   write(row.hash, { ...current, tokens: next, granted_scopes: granted, updated_at: Date.now() });
+  if ([...granted].sort().join(' ') !== [...current.granted_scopes].sort().join(' ')) emitGoogleAccountChanged({ account: id, change: 'scopes_changed' });
   return next.access_token;
 }
 
