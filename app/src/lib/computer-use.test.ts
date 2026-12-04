@@ -46,7 +46,7 @@ test('status and controls go through the UI proxy; failures read as idle / refus
 test('the UI proxy only relays status, stop and resume, and refuses the agent commands', async () => {
   const { uiComputerPath } = await import('./computer-use');
   assert.equal(uiComputerPath('GET', 'status'), '/api/computer/status');
-  for (const command of ['status', 'stop', 'resume', 'request_permissions', 'restart_app']) {
+  for (const command of ['status', 'stop', 'resume', 'request_permissions', 'reset_permission', 'restart_app']) {
     assert.equal(uiComputerPath('POST', command), `/api/computer/${command}`);
   }
   for (const command of ['click', 'type', 'key', 'screenshot', 'move', 'drag', 'scroll', 'wait', '..%2Fstatus', '']) {
@@ -58,12 +58,13 @@ test('the UI proxy only relays status, stop and resume, and refuses the agent co
   // Setup commands change the machine: never a GET (a link or a prefetch could fire them).
   assert.equal(uiComputerPath('GET', 'request_permissions'), null);
   assert.equal(uiComputerPath('GET', 'restart_app'), null);
+  assert.equal(uiComputerPath('GET', 'reset_permission'), null);
 });
 
 test('the UI status poll (GET) is relayed upstream as POST /api/computer/status, the only route the daemon has', async () => {
   const { uiComputerUpstream } = await import('./computer-use');
   assert.deepEqual(uiComputerUpstream('GET', 'status'), { method: 'POST', path: '/api/computer/status' });
-  for (const command of ['status', 'stop', 'resume', 'request_permissions', 'restart_app']) {
+  for (const command of ['status', 'stop', 'resume', 'request_permissions', 'reset_permission', 'restart_app']) {
     assert.deepEqual(uiComputerUpstream('POST', command), { method: 'POST', path: `/api/computer/${command}` });
   }
   assert.equal(uiComputerUpstream('GET', 'stop'), null);
@@ -180,4 +181,11 @@ test('excluded applications: the defaults when absent, null on save while unchan
   assert.deepEqual(excludedAppsToSave(['Slack']), ['Slack']);
   assert.deepEqual(excludedAppsToSave([]), []);
   assert.notEqual(excludedAppsToSave(DEFAULT_EXCLUDED_APPS.slice(1)), null, 'one entry removed is an edit');
+});
+
+test('the UI proxy forwards only a fixed kind for reset_permission', async () => {
+  const { uiComputerBody } = await import('./computer-use');
+  assert.deepEqual(uiComputerBody('reset_permission', { kind: 'screen', bundle: 'x' }), { kind: 'screen' });
+  assert.deepEqual(uiComputerBody('reset_permission', { kind: 'accessibility' }), { kind: 'accessibility' });
+  for (const raw of [null, {}, { kind: 'camera' }, { kind: ['screen'] }, 'screen']) assert.equal(uiComputerBody('reset_permission', raw), null);
 });

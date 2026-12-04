@@ -11,7 +11,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { t } from '@/lib/i18n';
 import {
-  appsAfter, COMPUTER_USE_PROPOSAL_KIND, enabledAfter, openAppName, parseComputerUseProposal, type ComputerUseProposal,
+  appsAfter, COMPUTER_USE_PROPOSAL_KIND, enabledAfter, machineAfter, openAppName, parseComputerUseProposal, type ComputerUseProposal, type ProposalMachine,
 } from '@/lib/computer-use-proposals';
 import { fetchComputerWindows, type AllowedApp } from '@/lib/computer-use';
 import type { ApplyResult, ProposalKindRenderer } from './layout-proposal-kinds';
@@ -28,15 +28,19 @@ export function computerUseTitle(payload: unknown): string | null {
   const p = parseComputerUseProposal(payload);
   if (!p) return null;
   if (p.addApps.length) return t('computerProposal.titleApps', { target: p.agent, apps: withModes(p.addApps) });
+  if (p.machine) return t('computerProposal.titleMachine', { target: p.agent, machine: machineLabel(p.machine) });
   if (p.enable === true) return t('computerProposal.titleEnable', { target: p.agent });
   return t('computerProposal.titleChange', { target: p.agent });
 }
 
-function State({ label, enabled, apps, removed = [] }: { label: string; enabled: boolean; apps: readonly AllowedApp[]; removed?: readonly string[] }): ReactElement {
+const machineLabel = (machine: ProposalMachine): string => machine.name ?? t('computerProposal.machineOwn');
+
+function State({ label, enabled, apps, machine, removed = [] }: { label: string; enabled: boolean; apps: readonly AllowedApp[]; machine?: ProposalMachine; removed?: readonly string[] }): ReactElement {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-[11.5px] font-medium text-muted-foreground">{label}</span>
       <span>{enabled ? t('computerProposal.on') : t('computerProposal.off')}</span>
+      {machine && <span data-computer-proposal-machine>{t('computerProposal.machine', { machine: machineLabel(machine) })}</span>}
       <span className="text-muted-foreground [overflow-wrap:anywhere]">
         {t('computerProposal.apps', { apps: list(apps) })}
         {removed.length > 0 && ` · ${t('computerProposal.removed', { apps: removed.join(', ') })}`}
@@ -64,8 +68,8 @@ function ComputerUsePreview({ payload }: { payload: unknown; titleOf: (id: strin
   return (
     <div className="flex flex-col gap-2 text-[13px]">
       <div className="grid gap-3 sm:grid-cols-2">
-        <State label={t('computerProposal.now')} enabled={proposal.before.enabled} apps={proposal.before.apps} />
-        <State label={t('computerProposal.after')} enabled={enabledAfter(proposal)} apps={appsAfter(proposal)} removed={proposal.removeApps} />
+        <State label={t('computerProposal.now')} enabled={proposal.before.enabled} apps={proposal.before.apps} machine={proposal.machine ? (proposal.before.machine ?? { id: null, name: null }) : undefined} />
+        <State label={t('computerProposal.after')} enabled={enabledAfter(proposal)} apps={appsAfter(proposal)} machine={proposal.machine ? machineAfter(proposal) : undefined} removed={proposal.removeApps} />
       </div>
       {hints.map((hint) => <p key={hint} className="text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{hint}</p>)}
       <p className="text-[11.5px] text-muted-foreground">{t('computerProposal.reminder')}</p>

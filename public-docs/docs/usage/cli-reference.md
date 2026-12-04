@@ -427,7 +427,7 @@ Widget arrangement of the user's screen (an agent's mission owner):
                                              current arrangement → Layouts menu
 
 Computer use (an agent's mission, the user decides):
-  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
                                              a card the user allows or refuses; nothing changes by itself
 
 Island workspace of the user's screen (an agent's mission owner):
@@ -1173,7 +1173,7 @@ usage: timon docs search <words...> [--limit N] [--json]
 ### timon computer propose agent [--add APP]... [--remove APP]... [--enable|--disable] …
 
 ```text
-usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
 ```
 
 ### timon widgets preset-save name [--view PATH] [--project SLUG] [--replace]

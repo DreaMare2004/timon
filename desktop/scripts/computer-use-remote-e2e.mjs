@@ -16,6 +16,8 @@
  *   4. through `/api/computer/:command` with that token: status, type, the accessibility tree,
  *      set_value, press, then the refusals of the host's policy (agent not allowed, application not
  *      shared), and what the host journaled. The real values are read back from the page.
+ *      Also "All applications" on the host: no application listed there, the command is accepted, and
+ *      an application the host excludes is refused again.
  *   5. the stop shortcut on the host is seen by the agent as a clean refusal.
  *
  * It types and clicks on the real screen, so it only runs on CI or when TIMON_COMPUTER_USE_E2E=1.
@@ -366,6 +368,19 @@ async function main() {
   await agent('type', { text: '!' }, 'type (policy restored)');
   await expectEventually(textarea, `${before}!`, 'the host applies a changed policy at once');
 
+  log('the host policy: "All applications" on the host');
+  // No application is listed on the host: the agent's own list is the only filter, and it is accepted.
+  await policyOf([{ agent: AGENT, apps: [], allApps: true, excludedApps: ['definitely-not-this-app'] }]);
+  await js('document.getElementById("t").focus()');
+  await agent('type', { text: '?' }, 'type (host: all applications)');
+  await expectEventually(textarea, `${before}!?`, 'an application the host never listed is driven through "All applications"');
+  // An exclusion of the host always wins, even for an application the agent lists.
+  await policyOf([{ agent: AGENT, apps: [], allApps: true, excludedApps: ALLOWED }]);
+  const excluded = await send('type', { text: 'LEAK' }, 'type (host excludes the application)');
+  await expectRefusal(excluded, 403, 'computer_app_not_allowed', 'application excluded by the host');
+  if ((await textarea()) !== `${before}!?`) throw fail('A command refused by a host exclusion changed the page.');
+  await policyOf([{ agent: AGENT, apps: asApps('foreground') }]);
+
   log('journal: the host keeps who asked, never what was typed');
   const journal = await call(hostBase, 'GET', `/api/computer/journal?agent=${AGENT}&limit=50`, { cookie: hostPerson.cookie });
   const entries = journal.json?.entries ?? [];
@@ -393,7 +408,7 @@ async function main() {
   log('  ✓ stopped on the host');
   const afterStop = await send('type', { text: 'LEAK' }, 'type (after stop)');
   await expectRefusal(afterStop, 409, 'computer_stopped', 'the agent is refused once the host is stopped');
-  await expectEventually(textarea, `${before}!`, 'nothing changed after stop');
+  await expectEventually(textarea, `${before}!?`, 'nothing changed after stop');
 
   const slowest = timings.reduce((a, b) => (b.ms > a.ms ? b : a));
   log(`slowest remote command: ${slowest.label} ${slowest.ms} ms; total ${timings.reduce((sum, t) => sum + t.ms, 0)} ms over ${timings.length} commands`);

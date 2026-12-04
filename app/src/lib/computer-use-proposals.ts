@@ -9,15 +9,25 @@ import { normalizeAllowedApps, type AllowedApp } from './computer-use';
 
 export const COMPUTER_USE_PROPOSAL_KIND = 'computer-use';
 
+export type ProposalMachine = { id: string | null; name: string | null };
+
 export type ComputerUseProposal = {
   agent: string;
   /** Each with the mode it will get (a card drawn before the modes existed holds bare names: the foreground). */
   addApps: AllowedApp[];
   removeApps: string[];
   enable?: boolean;
-  before: { enabled: boolean; apps: AllowedApp[]; defaultMode: AllowedApp['mode'] };
+  /** The computer asked for, settled by the daemon; `name` null = the machine the agent runs on. Absent: no change. */
+  machine?: ProposalMachine;
+  before: { enabled: boolean; apps: AllowedApp[]; defaultMode: AllowedApp['mode']; machine?: ProposalMachine };
   expiresAt: number;
 };
+
+function parseMachine(value: unknown): ProposalMachine | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const m = value as Record<string, unknown>;
+  return { id: typeof m.id === 'string' ? m.id : null, name: typeof m.name === 'string' ? m.name : null };
+}
 
 const strings = (value: unknown): string[] | null => (
   Array.isArray(value) && value.every((v) => typeof v === 'string') ? value as string[] : null
@@ -33,8 +43,9 @@ export function parseComputerUseProposal(payload: unknown): ComputerUseProposal 
   const defaultMode = before.defaultMode === 'background' ? 'background' : 'foreground';
   return {
     agent: p.agent, addApps: normalizeAllowedApps(p.addApps, defaultMode), removeApps,
-    before: { enabled: before.enabled, apps: normalizeAllowedApps(before.apps, defaultMode), defaultMode },
+    before: { enabled: before.enabled, apps: normalizeAllowedApps(before.apps, defaultMode), defaultMode, ...(parseMachine(before.machine) ? { machine: parseMachine(before.machine)! } : {}) },
     ...(typeof p.enable === 'boolean' ? { enable: p.enable } : {}),
+    ...(parseMachine(p.machine) ? { machine: parseMachine(p.machine)! } : {}),
     expiresAt: typeof p.expiresAt === 'number' ? p.expiresAt : 0,
   };
 }
@@ -72,4 +83,9 @@ export function openAppName(typed: string, windows: readonly { app: string }[]):
   const exact = names.filter((n) => n.toLowerCase().replace(/\.exe$/, '') === wanted);
   const found = exact.length ? exact : names.filter((n) => n.toLowerCase().includes(wanted));
   return found.length === 1 && found[0] !== typed.trim() ? found[0]! : null;
+}
+
+/** The computer driven once applied: the asked one, else the unchanged one (null name = the agent's own machine). */
+export function machineAfter(proposal: ComputerUseProposal): ProposalMachine | undefined {
+  return proposal.machine ?? proposal.before.machine;
 }

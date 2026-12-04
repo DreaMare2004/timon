@@ -72,6 +72,34 @@ test('macOS: a line per grant, Allow, the Settings path, and Restart once requir
   });
 });
 
+test('a missing macOS grant explains the stale entry; the reset button is local only', async () => {
+  await withDom(async ({ React, root, doc }) => {
+    const { ComputerUseSetupView } = await import('./computer-use-setup');
+    const resets: string[] = [];
+    const setup = mac({ desktop: 'ok', accessibility: 'missing', screen: 'missing', inputTool: 'ok' });
+    const render = (remoteName?: string) => React.act(async () => {
+      root.render(React.createElement(ComputerUseSetupView, {
+        setup, busy: false, onAllow: () => {}, onRestart: () => {}, onReset: (kind: string) => resets.push(kind), ...(remoteName ? { remoteName } : {}),
+      }));
+    });
+    await render();
+    assert.equal(doc.querySelectorAll('[data-computer-stale-hint]').length, 2);
+    assert.match(doc.body.textContent ?? '', /remove Timon with −, then add it again/);
+    await React.act(async () => { (doc.querySelector('[data-computer-use-reset="accessibility"]') as HTMLElement).click(); });
+    await React.act(async () => { (doc.querySelector('[data-computer-use-reset="screen"]') as HTMLElement).click(); });
+    assert.deepEqual(resets, ['accessibility', 'screen']);
+    // The agent's side of a remote computer reads the hint but has no button: only a person there can reset.
+    await render('MacBook');
+    assert.equal(doc.querySelectorAll('[data-computer-stale-hint]').length, 2);
+    assert.ok(!doc.querySelector('[data-computer-use-reset]'));
+    // Granted: no hint.
+    await React.act(async () => {
+      root.render(React.createElement(ComputerUseSetupView, { setup: mac({ desktop: 'ok', accessibility: 'ok', screen: 'ok', inputTool: 'ok' }), busy: false, onAllow: () => {}, onRestart: () => {}, onReset: () => {} }));
+    });
+    assert.ok(!doc.querySelector('[data-computer-stale-hint]'));
+  });
+});
+
 test('Linux: install commands without xdotool, X11 message under Wayland, no Allow button', async () => {
   await withDom(async ({ React, root, doc }) => {
     const { ComputerUseSetupView } = await import('./computer-use-setup');
