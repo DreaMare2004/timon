@@ -12,8 +12,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import {
-  COMPUTER_CHECK_KEYS, COMPUTER_UNREACHABLE, fetchComputerJournal, fetchComputerSetup, requestComputerPermissions, restartComputerApp,
-  type ComputerCheck, type ComputerCheckKey, type ComputerJournalEntry, type ComputerSetup,
+  COMPUTER_CHECK_KEYS, COMPUTER_UNREACHABLE, fetchComputerJournal, fetchComputerSetup, requestComputerPermissions, resetComputerPermission, restartComputerApp,
+  type ComputerCheck, type ComputerCheckKey, type ComputerPermissionKind, type ComputerJournalEntry, type ComputerSetup,
 } from '@/lib/computer-use';
 import { formatTime } from '@/lib/intl';
 
@@ -48,12 +48,14 @@ function Line({ label, state, children }: { label: string; state: ComputerCheck;
 }
 
 export function ComputerUseSetupView({
-  setup, busy, onAllow, onRestart, remoteName,
+  setup, busy, onAllow, onRestart, onReset, remoteName,
 }: {
   setup: ComputerSetup;
   busy: boolean;
   onAllow: () => void;
   onRestart: () => void;
+  /** Clears the stale macOS entry of the missing grant. Absent on a remote card: only the person at that computer can. */
+  onReset?: (kind: ComputerPermissionKind) => void;
   /** The setup is another computer's: its grants are given there, so no button acts on this one. */
   remoteName?: string;
 }): React.ReactElement {
@@ -73,6 +75,15 @@ export function ComputerUseSetupView({
             <Line key={key} label={label} state={state}>
               {key === 'desktop' && <p className="text-[11.5px] text-muted-foreground">{t(setup.reachable ? 'computerSetup.desktopNoScreen' : remoteName ? 'computerSetup.desktopHintRemote' : 'computerSetup.desktopHint')}</p>}
               {path && <p className="text-[11.5px] text-muted-foreground">{t('computerSetup.pathLead')} {t(path)}</p>}
+              {path && (key === 'accessibility' || key === 'screen') && (
+                // Seen by the agent's side too: the hint explains why a ticked entry can still be refused.
+                <p className="text-[11.5px] text-muted-foreground" data-computer-stale-hint={key}>{t('computerSetup.staleHint')}</p>
+              )}
+              {path && (key === 'accessibility' || key === 'screen') && !remoteName && onReset && (
+                <div className="mt-1">
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => onReset(key)} data-computer-use-reset={key}>{t('computerSetup.reset')}</Button>
+                </div>
+              )}
               {key === 'inputTool' && !mac && (
                 <div className="text-[11.5px] text-muted-foreground">
                   <p>{t('computerSetup.installXdotool')}</p>
@@ -193,6 +204,14 @@ export function ComputerUseSetup(): React.ReactElement {
     setSetup(await fetchComputerSetup());
   }, []);
 
+  const reset = useCallback(async (kind: ComputerPermissionKind) => {
+    setBusy(true);
+    const ok = await resetComputerPermission(kind);
+    setBusy(false);
+    if (!ok) { toast.error(t('computerSetup.resetFailed')); return; }
+    setSetup(await fetchComputerSetup());
+  }, []);
+
   const restart = useCallback(async () => {
     setBusy(true);
     const ok = await restartComputerApp();
@@ -200,5 +219,5 @@ export function ComputerUseSetup(): React.ReactElement {
     if (!ok) toast.error(t('computerSetup.restartFailed'));
   }, []);
 
-  return <ComputerUseSetupView setup={setup} busy={busy} onAllow={() => void allow()} onRestart={() => void restart()} />;
+  return <ComputerUseSetupView setup={setup} busy={busy} onAllow={() => void allow()} onRestart={() => void restart()} onReset={(kind) => void reset(kind)} />;
 }

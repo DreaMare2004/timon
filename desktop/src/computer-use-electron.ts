@@ -3,8 +3,11 @@
  * and the agent's ghost pointer.
  * What can be decided without Electron lives in `computer-use-service.ts`; this file only wires it.
  */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { BrowserWindow, app, desktopCapturer, globalShortcut, screen, shell, systemPreferences } from 'electron';
 import { ComputerUseService } from './computer-use-service.js';
+import { parseBundleId } from './computer-use-input.js';
 import { startComputerServer } from './computer-use-server.js';
 import { createSystemExecutor } from './computer-use-exec.js';
 import type { DisplayInfo, ImageSize, Region } from './computer-use-geometry.js';
@@ -118,7 +121,7 @@ const SETTINGS_PANES = {
 /** The Accessibility prompt shows once per launch; a second ask opens the pane instead. */
 let accessibilityPrompted = false;
 
-async function requestMacPermission(reason: 'permission-screen' | 'permission-accessibility'): Promise<void> {
+async function requestMacPermission(reason: 'permission-screen' | 'permission-accessibility', force = false): Promise<void> {
   if (process.platform !== 'darwin') return;
   if (reason === 'permission-screen') {
     if (systemPreferences.getMediaAccessStatus('screen') === 'not-determined') {
@@ -126,13 +129,19 @@ async function requestMacPermission(reason: 'permission-screen' | 'permission-ac
       await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } });
       return;
     }
-  } else if (!systemPreferences.isTrustedAccessibilityClient(false) && !accessibilityPrompted) {
+  } else if (!systemPreferences.isTrustedAccessibilityClient(false) && (force || !accessibilityPrompted)) {
     // `true` shows the Accessibility prompt, which itself offers to open Settings.
     accessibilityPrompted = true;
     systemPreferences.isTrustedAccessibilityClient(true);
     return;
   }
   await shell.openExternal(SETTINGS_PANES[reason]);
+}
+
+/** The bundle identifier in the app's own Info.plist (`<exe>/../Info.plist`); null outside a macOS bundle. */
+function readOwnBundleId(): string | null {
+  if (process.platform !== 'darwin') return null;
+  try { return parseBundleId(readFileSync(join(dirname(process.execPath), '..', 'Info.plist'), 'utf8')); } catch { return null; }
 }
 
 export interface ComputerUseDesktop { close: () => Promise<void>; service: ComputerUseService }
@@ -160,6 +169,7 @@ export async function startComputerUse(home: string, t: ShellText, restart?: () 
       return status === 'granted' || status === 'not-determined' || status === 'unknown' ? status : 'denied';
     },
     requestPermission: requestMacPermission,
+    bundleId: readOwnBundleId,
     restart,
     onState: ({ active }) => {
       if (active) { indicator?.show(); return; }
