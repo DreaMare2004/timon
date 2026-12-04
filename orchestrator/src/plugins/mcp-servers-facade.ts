@@ -29,7 +29,7 @@
  */
 import { z } from 'zod';
 import {
-  deleteMcp, getMcp, listMcp, missionTransport, redactMcpServer, upsertMcp, type McpHttpConfig,
+  deleteMcp, getMcp, isGoogleMcpServer, listMcp, McpManagedServerError, missionTransport, redactMcpServer, upsertMcp, type McpHttpConfig,
   type McpServer, type McpStdioConfig, type McpStoredServer,
 } from '../mcp.js';
 import { mcpDeclarationRefusal } from '../users/skills-mcp-guard.js';
@@ -182,6 +182,7 @@ export function mcpServersFor(scope: McpServerCallerScope): ScopedMcpServers {
       if (!existing) return false;
       if (scope.job && !mine(existing)) throw new PluginMcpServerError('not_found', `MCP server not found: ${serverId}`);
       await assertMayWrite(serverId, existing);
+      if (isGoogleMcpServer(serverId)) throw new PluginMcpServerError('forbidden', new McpManagedServerError(serverId).message);
       return deleteMcp(serverId);
     },
   };
