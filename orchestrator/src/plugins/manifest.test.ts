@@ -820,6 +820,23 @@ test('business events between plugins need API 22: a released host 21 refuses th
   assert.ok(readManifest(pkg({ apiVersion: 3, permissions: ['events:register', 'events:publish'] })).ok);
 });
 
+test('ctx.google needs API 22, the sensitive google:use permission and a google block, together', () => {
+  // A host 21 has no `ctx.google`: the plugin would load there and find the member missing.
+  const google = { scopes: ['gmail.readonly', 'gmail.compose'], why: 'Prepares replies.' };
+  assert.match(refusal(pkg({ apiVersion: 21, permissions: ['google:use'], google })),
+    /`ctx\.google` .* needs `apiVersion: 22` or later/);
+  assert.match(refusal(pkg({ apiVersion: 22, google })), /`google` requires permission `google:use`/);
+  assert.match(refusal(pkg({ apiVersion: 22, permissions: ['google:use'] })),
+    /permission `google:use` requires a `google` block/);
+  // Timon never asks Google for full mail, settings or full Drive: they cannot be declared.
+  for (const scopes of [['mail.google.com/'], ['drive'], [], ['gmail.readonly', 'gmail.readonly']]) {
+    assert.equal(readManifest(pkg({ apiVersion: 22, permissions: ['google:use'], google: { scopes } })).ok, false, scopes.join(','));
+  }
+  const res = readManifest(pkg({ apiVersion: 22, permissions: ['google:use'], google }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes('google:use'));
+});
+
 test('the job and Publish on GitHub dialogs join wave 19', () => {
   // Their hooks are missing from a host 18: a manifest naming either slot must
   // declare 19, or its browser half would die there on a missing import.

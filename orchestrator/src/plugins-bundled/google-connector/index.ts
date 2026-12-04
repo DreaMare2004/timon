@@ -7,8 +7,9 @@
  * levels and scopes (`scopes.ts`), the consent (`flow.ts`), the sealed tokens
  * and their refresh (`accounts.ts`), the disconnect and the 30-day retention
  * of what agents read (`disconnect.ts`; the core `google-retention.ts`,
- * `google-purge.ts`), and
- * the routes. The consent comes back
+ * `google-purge.ts`), the routes; and `ctx.google`, the
+ * plugin API (`plugin-api.ts`, `plugin-grants.ts`, `mcp-call.ts`,
+ * `elicitations.ts`, `tools.ts`). The consent comes back
  * on the shared OAuth callback of `@timon/agents`, which hands Google's flows
  * to the completion registered here: switching the module off leaves a
  * pending consent with an explicit refusal, and stored accounts untouched.
@@ -23,7 +24,9 @@ import { registerGoogleMcpCredentials } from '../../mcp-google.js';
 import { registerOAuthFlowCompletion } from '../../oauth.js';
 import { registerGoogleAccountList, registerGoogleAccountResolver } from '../../google-content.js';
 import { listGoogleAccounts } from './accounts.js';
+import { registerGooglePluginApi } from '../../plugins/google-facade.js';
 import { completeGoogleConsent } from './flow.js';
+import { googlePluginApi, relayGoogleEventsToPlugins } from './plugin-api.js';
 import { registerGoogleRoutes } from './routes.js';
 import { googleMcpProvider, syncGoogleMcpServers } from './servers.js';
 
@@ -50,4 +53,7 @@ export function apply(ctx: Context): void {
   } catch (err) {
     console.warn(`[google-connector] MCP servers not synchronised at start (${(err as Error).name})`);
   }
+  // `ctx.google` for third-party plugins: off with this module, every member answers `unavailable`.
+  ctx.effect(() => registerGooglePluginApi(googlePluginApi));
+  ctx.effect(() => relayGoogleEventsToPlugins());
 }

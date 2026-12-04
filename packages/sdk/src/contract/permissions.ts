@@ -111,4 +111,5 @@ export type PluginPermission =
   | 'dictation:engine'
   | 'forge:read'
   | 'forge:propose'
-  | 'http:public-images';
+  | 'http:public-images'
+  | 'google:use';

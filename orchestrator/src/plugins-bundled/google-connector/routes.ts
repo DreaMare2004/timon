@@ -1,6 +1,6 @@
 /**
  * The Google connector's routes: list the accounts, read one, connect one,
- * change what one may do, disconnect one.
+ * change what one may do, disconnect one, list and withdraw what plugins it is granted to.
  *
  * Authentication, every route: a person's session or the CLI's daemon token
  * (`requireAuth`, 401 otherwise), holding `mcp:manage` (the accounts feed MCP
@@ -12,7 +12,7 @@ import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError } from '../../api-error.js';
 import { oauthReturnPath, OAUTH_RETURN_PATHS } from '../../oauth.js';
-import { rejectIfDenied, requireAuth } from '../../users/identity.js';
+import { isPersonAuth, rejectIfDenied, requireAuth } from '../../users/identity.js';
 import { isMissionToken } from '../../users/conversion-mission.js';
 import { isLoopbackHost } from '../../users/setup-token.js';
 import { trustedReturnOrigin } from '../agents/routes.js';
@@ -24,6 +24,10 @@ import {
 import { startGoogleConsent } from './flow.js';
 import { disconnectGoogleAccount } from './disconnect.js';
 import { syncGoogleMcpServers } from './servers.js';
+import { listGooglePluginGrants } from './plugin-grants.js';
+import { approveGooglePluginConsent, withdrawGooglePluginGrant } from './plugin-api.js';
+import { closeGooglePluginConsent, getGooglePluginConsent, type GooglePluginConsentRequest } from './plugin-consents.js';
+import { shortScope } from './tools.js';
 import { anyService, completeLevels, levelsCovered, levelsSchema } from './scopes.js';
 
 const returnPathSchema = z.enum(OAUTH_RETURN_PATHS).optional();
@@ -33,6 +37,8 @@ const connectBody = z.object({
   return_path: returnPathSchema,
 }).strict();
 
+const approveBody = z.object({ return_path: returnPathSchema }).strict();
+
 const scopesBody = z.object({
   /** Omitted: the account's current levels, i.e. a reconnect. */
   levels: levelsSchema.optional(),
@@ -40,6 +46,7 @@ const scopesBody = z.object({
 }).strict();
 
 const ACCOUNT_ID = /^[0-9a-f]{16}$/;
+const PLUGIN_ID = /^[a-z0-9-]{3,40}$/;
 
 const ERROR_STATUS: Record<GoogleAccountErrorCode, number> = {
   unavailable: 409,
@@ -57,6 +64,29 @@ function refuse(req: Request, res: Response): boolean {
     return true;
   }
   return rejectIfDenied(req, res, 'mcp:manage');
+}
+
+/**
+ * The routes of a plugin's consent page: a person at a screen (a session or a
+ * paired device) holding `mcp:manage`, never a token — the click is what
+ * grants the plugin an account.
+ */
+function refuseUnlessPerson(req: Request, res: Response): boolean {
+  if (refuse(req, res)) return true;
+  if (isPersonAuth(req.auth)) return false;
+  const reason = 'Only a person signed in to Timon can grant a Google account to a plugin.';
+  res.status(403).json({ ...apiError('person_required', reason), reason });
+  return true;
+}
+
+/** A live request this person may answer: the plugin acted for them, or acted alone. */
+function consentFor(req: Request, res: Response): GooglePluginConsentRequest | null {
+  const request = getGooglePluginConsent(String(req.params.id ?? ''));
+  if (!request || (request.owner_user_id !== null && request.owner_user_id !== (req.auth?.user?.id ?? null))) {
+    res.status(404).json(apiError('google_consent_not_found', 'This request is unknown, expired or already answered.'));
+    return null;
+  }
+  return request;
 }
 
 function invalid(res: Response, error: z.ZodError): void {
@@ -141,6 +171,84 @@ export function registerGoogleRoutes(router: Router): void {
     }
   });
 
+  /** A plugin's request, as Timon's consent page shows it: the plugin, the account, the scopes. */
+  router.get('/api/google/consents/:id', (req, res) => {
+    if (refuseUnlessPerson(req, res)) return;
+    const request = consentFor(req, res);
+    if (!request) return;
+    const lower = request.email?.toLowerCase();
+    const account = lower ? listGoogleAccounts().find((a) => a.email.toLowerCase() === lower) ?? null : null;
+    res.json({
+      plugin: { id: request.plugin, name: request.plugin_label },
+      email: request.email,
+      account: account ? account.id : null,
+      scopes: request.scopes.map((s) => shortScope(s) ?? s),
+      expires_at: request.expires_at,
+      remote: browsingRemotely(req),
+    });
+  });
+
+  /**
+   * The person's "Allow": the account is granted at once when Google already
+   * granted every scope (`authorize_url: null`), otherwise Google's consent
+   * opens and the grant follows it. Single use.
+   */
+  router.post('/api/google/consents/:id', (req, res) => {
+    if (refuseUnlessPerson(req, res)) return;
+    const parsed = approveBody.safeParse(req.body ?? {});
+    if (!parsed.success) { invalid(res, parsed.error); return; }
+    const request = consentFor(req, res);
+    if (!request) return;
+    try {
+      const returnTo = returnOrigin(req);
+      const out = approveGooglePluginConsent(request, {
+        connectedBy: connectedBy(req),
+        ...(returnTo ? { returnTo } : {}),
+        returnPath: oauthReturnPath(parsed.data.return_path),
+      });
+      res.json({ authorize_url: out.authorize_url, remote: browsingRemotely(req) });
+    } catch (err) {
+      sendAccountError(res, err);
+    }
+  });
+
+  /** The person's "Deny": the request is dropped, nothing is granted. */
+  router.delete('/api/google/consents/:id', (req, res) => {
+    if (refuseUnlessPerson(req, res)) return;
+    const request = consentFor(req, res);
+    if (!request) return;
+    closeGooglePluginConsent(request.id);
+    res.json({ ok: true });
+  });
+
+  /** The plugins an account is granted to, and for which scopes (short form). */
+  router.get('/api/google/accounts/:id/plugins', (req, res) => {
+    if (refuse(req, res)) return;
+    const id = req.params.id ?? '';
+    if (!ACCOUNT_ID.test(id) || !getGoogleAccount(id)) {
+      res.status(404).json(apiError('google_not_connected', 'This Google account is not connected.'));
+      return;
+    }
+    const plugins = listGooglePluginGrants(id).map((g) => ({
+      plugin: g.plugin,
+      scopes: g.scopes.map((s) => shortScope(s) ?? s),
+      granted_at: g.granted_at,
+    }));
+    res.json({ plugins });
+  });
+
+  /** Withdraws an account from a plugin: it no longer sees it, and hears `removed`. */
+  router.delete('/api/google/accounts/:id/plugins/:plugin', (req, res) => {
+    if (refuse(req, res)) return;
+    const id = req.params.id ?? '';
+    const plugin = req.params.plugin ?? '';
+    if (!ACCOUNT_ID.test(id) || !PLUGIN_ID.test(plugin) || !withdrawGooglePluginGrant(id, plugin)) {
+      res.status(404).json(apiError('google_grant_not_found', 'This plugin was not granted this Google account.'));
+      return;
+    }
+    res.json({ ok: true });
+  });
+
   /**
    * Changes what an account may do. Levels Google already granted are applied
    * at once (`authorize_url: null`); more asks a new consent for the whole
@@ -167,7 +275,7 @@ export function registerGoogleRoutes(router: Router): void {
         return;
       }
       const started = startGoogleConsent({
-        levels, loginHint: identity.email, connectedBy: connectedBy(req), returnTo: returnOrigin(req),
+        levels, loginHint: identity.email, accountId: id, connectedBy: connectedBy(req), returnTo: returnOrigin(req),
         returnPath: oauthReturnPath(parsed.data.return_path),
       });
       res.json({ authorize_url: started.authorize_url, remote: browsingRemotely(req), account });
