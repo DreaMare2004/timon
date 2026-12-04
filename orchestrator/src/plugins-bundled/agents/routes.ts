@@ -39,7 +39,7 @@ import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
 import { chooseMainAgent, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
 import { missionLiveness, type MissionLiveness } from '../../mission-liveness.js';
-import { checkReportsTo } from '../../reports-to.js';
+import { checkReportsTo, patchDropsReportsTo } from '../../reports-to.js';
 import { orchestratesSchema, mayDelegate } from '../../agent-orchestration.js';
 import { delegatingAgent, effectiveOrchestration, UNKNOWN_CALLER } from '../../delegation-guard.js';
 import { auditActor, auditRequest } from '../../users/audit-actor.js';
@@ -1420,6 +1420,13 @@ export function registerRoutes(app: express.IRouter): void {
         patch.reports_to = checkReportsTo(req.params.name, patch.reports_to);
         const refusal = reparentRefusal(req, req.params.name, patch.reports_to as string | null);
         if (refusal) { rejectOverride(req, res, 'agent.reparent_denied', `agent:${req.params.name}`, refusal); return; }
+      } else if (patchDropsReportsTo(req.params.name, patch)) {
+        // A new project or the orchestrator role drops a manager outside the
+        // project, as the canvas and the editor do. Dropping it is a change of
+        // reporting line: the same guard applies to an agent's token.
+        const refusal = reparentRefusal(req, req.params.name, null);
+        if (refusal) { rejectOverride(req, res, 'agent.reparent_denied', `agent:${req.params.name}`, refusal); return; }
+        patch.reports_to = null;
       }
       if ('icon_url' in patch) {
         const icon = agentIconUrlSchema.safeParse(patch.icon_url);
