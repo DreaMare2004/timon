@@ -5,7 +5,6 @@
     "working": "{count, number} au travail",
     "lead": "Agent principal : {name}",
     "curve": "{count, plural, one {# mission} other {# missions}} sur les 7 derniers jours",
-    "openInCanvas": "Ouvrir {name} dans le canvas",
     "edit": "Modifier",
     "empty": "Aucun projet pour l’instant.",
     "emptyDrop": "Aucun projet pour l’instant. Déposez ici la carte d’un projet pour le ranger dans ce workspace.",

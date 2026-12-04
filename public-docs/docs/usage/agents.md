@@ -52,7 +52,7 @@ Select **?**, above the magnifier over **+** (on a phone, **Help** in the menu o
 
 ## Browse workspaces
 
-The **Projects** view shows one section per workspace (see [Projects grouped by workspace](projects.md#projects-grouped-by-workspace)). The canvas button of a section's header opens the Canvas focused on that workspace; the button of the **To sort** section opens it on the projects and agents outside a workspace.
+The **Projects** view shows one section per workspace (see [Projects grouped by workspace](projects.md#projects-grouped-by-workspace)).
 
 If you can manage projects, use **Create workspace** in the page's **+** menu to add one. The **…** menu of a section's header lets you edit the workspace (its name, colour and lead) or delete it after confirmation. Deleting a workspace keeps its projects and agents available: its projects move to **To sort**.
 
@@ -88,7 +88,7 @@ The round arrow above the wheel, in the accent colour, lowers the cards until on
 
 Three buttons at the top right of the canvas (on a phone, entries of the bottom bar's view menu) move the camera and the folds without changing the workspace in force: **Fold every project's sub-agents** folds every agent that has sub-agents, or **Unfold** opens them all once they are all folded; **Show all workspaces** fits every workspace on screen; **Recentre on the current workspace** frames the workspace in force again, and is unavailable while **All workspaces** is chosen.
 
-Timon remembers the workspace you chose in this browser. The canvas button of a workspace's section in **Projects** opens the canvas on its workspace with an address that names it (`/agents?view=canvas&workspace=…`); from there the address follows the wheel.
+Timon remembers the workspace you chose in this browser. The address names the workspace in force (`/agents?view=canvas&workspace=…`) and follows the wheel, so a link to it opens the canvas on that workspace.
 
 A plugin can replace the wheel with a selector of its own (see [Slots](../plugins/slots.md#special-surfaces)).
 
