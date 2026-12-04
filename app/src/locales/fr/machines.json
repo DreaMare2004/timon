@@ -138,6 +138,7 @@
       "modeForeground": "premier plan",
       "modeBackground": "arrière-plan",
       "request": "{agent} sur {machine} demande à contrôler {apps}",
+      "requestAllApps": "toutes les applications (sauf celles qu'il exclut de son côté)",
       "requestNoApp": "cet ordinateur",
       "requestHint": "Autoriser l'ajoute à la liste ci-dessous, avec ces applications et ces modes. Vous pourrez le modifier ou le retirer plus tard.",
       "requestBadge": "Demande de computer-use",

@@ -6,9 +6,10 @@
  */
 import { normalizeAllowedApps, type AllowedApp } from '../computer-use';
 
-export type SharingAgent = { agent: string; apps: AllowedApp[] };
+/** `allApps`: the person confirmed that this agent drives every application of this computer (its exclusions apply). */
+export type SharingAgent = { agent: string; apps: AllowedApp[]; allApps?: true };
 export type SharingPolicy = { share: boolean; agents: SharingAgent[] };
-export type ConsentRequest = { id: string; agent: string; apps: AllowedApp[]; at: number };
+export type ConsentRequest = { id: string; agent: string; apps: AllowedApp[]; allApps?: true; at: number };
 
 export const NO_SHARING: SharingPolicy = { share: false, agents: [] };
 
@@ -23,7 +24,7 @@ export function parseSharingPolicy(raw: unknown): SharingPolicy {
       if (!item || typeof item !== 'object') continue;
       const entry = item as Record<string, unknown>;
       if (typeof entry.agent !== 'string' || !entry.agent.trim()) continue;
-      agents.push({ agent: entry.agent, apps: normalizeAllowedApps(entry.apps, 'foreground') });
+      agents.push({ agent: entry.agent, apps: normalizeAllowedApps(entry.apps, 'foreground'), ...(entry.allApps === true ? { allApps: true as const } : {}) });
     }
   }
   return { share: policy.share === true, agents };
@@ -37,7 +38,7 @@ export function parseConsentRequests(raw: unknown): ConsentRequest[] {
     if (!item || typeof item !== 'object') continue;
     const r = item as Record<string, unknown>;
     if (typeof r.id !== 'string' || typeof r.agent !== 'string') continue;
-    out.push({ id: r.id, agent: r.agent, apps: normalizeAllowedApps(r.apps, 'foreground'), at: typeof r.at === 'number' ? r.at : 0 });
+    out.push({ id: r.id, agent: r.agent, apps: normalizeAllowedApps(r.apps, 'foreground'), ...(r.allApps === true ? { allApps: true as const } : {}), at: typeof r.at === 'number' ? r.at : 0 });
   }
   return out;
 }
@@ -90,7 +91,7 @@ export async function answerConsentRequest(machineId: string, requestId: string,
 /** The policy once an agent is added (or its list replaced) / removed: pure, so the screen and the tests agree. */
 export function withAgentApps(policy: SharingPolicy, agent: string, apps: AllowedApp[]): SharingPolicy {
   const has = policy.agents.some((entry) => entry.agent === agent);
-  const agents = has ? policy.agents.map((entry) => (entry.agent === agent ? { agent, apps } : entry)) : [...policy.agents, { agent, apps }];
+  const agents = has ? policy.agents.map((entry) => (entry.agent === agent ? { ...entry, apps } : entry)) : [...policy.agents, { agent, apps }];
   return { ...policy, agents };
 }
 
