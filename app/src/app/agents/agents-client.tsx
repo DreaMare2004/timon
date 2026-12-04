@@ -164,7 +164,6 @@ export function AgentsClient() {
   const shieldRef = useRef<SVGPathElement>(null);
   /** The card of a node (`agents.node.card`), driven by the D3 node gestures. */
   const cardRef = useRef<NodeCardController | null>(null);
-  const readoutRef = useRef<HTMLDivElement>(null);
   /** Bridge between the workspace effect (which reacts to the switch) and
    *  the big D3 effect (which holds render/sim/layoutStar in closure). The
    *  big effect publishes its re-filter function here; the workspace effect
@@ -2186,12 +2185,6 @@ export function AgentsClient() {
           cost: state.totalCost,
         };
         setStats((prev) => (prev.active === next.active && prev.events === next.events && prev.cost === next.cost ? prev : next));
-        if (readoutRef.current) {
-          // Counts = what's actually displayed (filtered view), not the
-          // master, so the readout follows the selected workspace.
-          const subs = Math.max(0, viewNodes.length - 1);
-          readoutRef.current.textContent = i18n('agentsPage.graph.readout', { nodes: viewNodes.length, edges: viewLinks.length, subagents: subs });
-        }
         const names = state.nodes.map((n) => n.id);
         setAgentNames((prev) => (prev.length === names.length && prev.every((n, i) => n === names[i]) ? prev : names));
       } catch {}
@@ -2357,14 +2350,6 @@ export function AgentsClient() {
             <LocateFixed className="size-4" />
           </CanvasControl>
         </>}
-      </div>
-
-      <div
-        ref={readoutRef}
-        // Under the top bar, where the workspace chips used to be: the bottom centre is the workspace selector's. A phone has no room for it.
-        className={cn('pointer-events-none fixed left-1/2 top-[calc(var(--timon-topbar-h)+14px)] z-[4] max-w-[min(24rem,calc(100%-var(--timon-nav-w)-11rem))] -translate-x-1/2 truncate rounded-md bg-card/70 px-2.5 py-1 text-center text-[10.5px] text-muted-foreground tabular-nums backdrop-blur', mobileBar && 'hidden')}
-      >
-        {i18n('agentsPage.graph.readoutIdle')}
       </div>
 
       <OrgTree
