@@ -32,10 +32,11 @@ import {
   accountId, clearGoogleAccountsForTests, GOOGLE_ACCOUNTS_STORE, listGoogleAccounts, saveGoogleConsent,
 } from './accounts.js';
 import { resetGoogleAgentClientForTests } from './client.js';
-import { disconnectGoogleAccount, GOOGLE_REVOKE_ENDPOINT, retryGoogleRevocations } from './disconnect.js';
-import { onGoogleAccountChanged, onGoogleRetentionDue, type GoogleAccountChangedEvent, type GoogleRetentionDueEvent } from './events.js';
-import { finishPendingGooglePurges, runGoogleRetention } from './retention.js';
-import type { GooglePurgeDeps } from './purge.js';
+import { disconnectGoogleAccount } from './disconnect.js';
+import { GOOGLE_REVOKE_ENDPOINT, retryGoogleRevocations } from '../../google-revocations.js';
+import { onGoogleAccountChanged, onGoogleRetentionDue, type GoogleAccountChangedEvent, type GoogleRetentionDueEvent } from '../../google-events.js';
+import { finishPendingGooglePurges, runGoogleRetention } from '../../google-retention.js';
+import type { GooglePurgeDeps } from '../../google-purge.js';
 
 resolveMasterKey({ keyring: null });
 process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = 'dev-client.apps.googleusercontent.com';

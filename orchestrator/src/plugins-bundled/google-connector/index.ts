@@ -6,7 +6,8 @@
  * This part owns the accounts: the OAuth client of the build (`client.ts`),
  * levels and scopes (`scopes.ts`), the consent (`flow.ts`), the sealed tokens
  * and their refresh (`accounts.ts`), the disconnect and the 30-day retention
- * of what agents read (`disconnect.ts`, `retention.ts`, `purge.ts`), and
+ * of what agents read (`disconnect.ts`; the core `google-retention.ts`,
+ * `google-purge.ts`), and
  * the routes. The consent comes back
  * on the shared OAuth callback of `@timon/agents`, which hands Google's flows
  * to the completion registered here: switching the module off leaves a
@@ -23,7 +24,7 @@ import { registerOAuthFlowCompletion } from '../../oauth.js';
 import { registerGoogleAccountResolver } from '../../google-content.js';
 import { listGoogleAccounts } from './accounts.js';
 import { completeGoogleConsent } from './flow.js';
-import { startGoogleRetention } from './retention.js';
+import { startGoogleRetention } from '../../google-retention.js';
 import { registerGoogleRoutes } from './routes.js';
 import { googleMcpProvider, syncGoogleMcpServers } from './servers.js';
 

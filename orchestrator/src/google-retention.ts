@@ -3,7 +3,7 @@
  * that finishes what a disconnect or a retention pass had to leave for later
  * (docs/ADR-GOOGLE-AGENTS-CONNECTOR.md §6).
  *
- *  - Daily: every Google result whose mark expired is erased (`purge.ts`), in
+ *  - Daily: every Google result whose mark expired is erased (`google-purge.ts`), in
  *    the missions of the touch ledger that read an account long enough ago for
  *    one to have expired; a ledger row with nothing left to expire goes.
  *    Plugins get `google.retention.due` per account with the cutoff, and drop
@@ -15,11 +15,17 @@
  * A running mission's content is erased in the database like any other's:
  * only its files wait.
  */
-import { googleRetentionMs, googleTouches, deleteGoogleTouch, setGoogleTouchPurgePending } from '../../google-content.js';
-import { listGoogleAccounts } from './accounts.js';
-import { emitGoogleRetentionDue } from './events.js';
-import { addPurgeCounts, emptyPurgeCounts, purgeGoogleContent, purgeMissionFiles, type GooglePurgeCounts, type GooglePurgeDeps } from './purge.js';
-import { defaultPurgeDeps, retryGoogleRevocations } from './disconnect.js';
+import { googleRetentionMs, googleTouches, deleteGoogleTouch, setGoogleTouchPurgePending } from './google-content.js';
+import { listGoogleAccounts } from './plugins-bundled/google-connector/accounts.js';
+import { isRunning } from './agent.js';
+import { emitGoogleRetentionDue } from './google-events.js';
+import {
+  addPurgeCounts, defaultSessionRoots, emptyPurgeCounts, purgeGoogleContent, purgeMissionFiles,
+  type GooglePurgeCounts, type GooglePurgeDeps,
+} from './google-purge.js';
+import { retryGoogleRevocations } from './google-revocations.js';
+
+export const defaultPurgeDeps: GooglePurgeDeps = { isRunning, sessionRoots: defaultSessionRoots };
 
 export type GoogleRetentionOutcome = { counts: GooglePurgeCounts; ledger_dropped: number; accounts: number };
 

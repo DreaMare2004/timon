@@ -32,14 +32,14 @@
  */
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { db, eventsArchiveAttached } from '../../db.js';
+import { db, eventsArchiveAttached } from './db.js';
 import {
   eraseGoogleResultsIn, googleCallsIn, GOOGLE_CONTENT_EXPIRED, GOOGLE_CONTENT_FIELD, type GoogleEraseFilter,
-} from '../../google-content.js';
-import { AGENT_ARCHIVE_FILES, agentDir, agentMemoryFile, TIMON_HOME } from '../../paths.js';
-import { disposeProviderScratch } from '../../backends/provider-scratch.js';
-import { missionTmpDir } from '../../host/isolation.js';
-import { cliSessionRoots, findCliSessionFiles } from '../../host/cli-session-files.js';
+} from './google-content.js';
+import { AGENT_ARCHIVE_FILES, agentDir, agentMemoryFile, TIMON_HOME } from './paths.js';
+import { disposeProviderScratch } from './backends/provider-scratch.js';
+import { missionTmpDir } from './host/isolation.js';
+import { cliSessionRoots, findCliSessionFiles } from './host/cli-session-files.js';
 
 export type GooglePurgeCounts = {
   missions: number;
