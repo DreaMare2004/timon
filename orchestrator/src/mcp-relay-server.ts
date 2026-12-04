@@ -18,6 +18,10 @@
  * redirects are followed (3 at most); a 401 refreshes an OAuth token once and
  * replays (a key nothing can renew is not replayed). A server with no usable connection answers a JSON-RPC error with a
  * 200, never a 401 — a 401 would have the CLI start an OAuth flow of its own.
+ * A Google server (`mcp-google.ts`) says why in that error: the account must
+ * be reconnected, the service was not granted, the connector is off.
+ * It reaches only an agent whose own configuration lists it: a mission's
+ * extra or replacement servers never bring one (`missionHasServer`).
  * The relay token, the bearer and the stored headers are never logged.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -31,7 +35,9 @@ import { applyMissionMcpServers } from './mission-mcp-servers.js';
 import { agentConfig } from './paths.js';
 import { isConversionSource } from './users/conversion-mission.js';
 import { isLoopbackPeer, proxyHeaderOf } from './http-peer.js';
-import { isBridgedStdioMcp, mcpRelayServerForRoute, mcpRelayUpstream, type McpRelayUpstream } from './mcp.js';
+import {
+  isBridgedStdioMcp, isGoogleMcpServer, mcpRelayServerForRoute, mcpRelayUpstream, type McpRelayRefusal, type McpRelayUpstream,
+} from './mcp.js';
 import type { StdioBridge } from './mcp-stdio-bridge.js';
 import { stdioBridgeFor } from './mcp-stdio-bridges.js';
 import { MCP_RELAY_HEADER, isMcpRelayAgent, isMcpRelayRoute, mcpRelayKey, verifyMcpRelayToken } from './mcp-relay.js';
@@ -72,7 +78,7 @@ export type McpRelayDeps = {
   serverForRoute: (route: string) => string | null;
   /** Whether the server is, right now, among the servers this agent's mission runs with. */
   attached: (missionId: string, agent: string, serverId: string) => boolean;
-  upstream: (id: string, rejected?: string) => Promise<McpRelayUpstream | null>;
+  upstream: (id: string, rejected: string | undefined, caller: { missionId: string; agent: string }) => Promise<McpRelayUpstream | McpRelayRefusal | null>;
   /** Whether the server is a stdio one the daemon runs itself (`mcp-stdio-bridge.ts`). */
   bridged: (serverId: string) => boolean;
   /** Its running bridge for this mission, started when none runs; `null` when it cannot start. */
@@ -100,12 +106,15 @@ export function missionHasServer(missionId: string, agent: string, serverId: str
   if (!mission || mission.agent_name !== agent) return false;
   if (isConversionSource(mission.source_meta)) return false;
   if (!existsSync(agentConfig(canonicalAgentName(agent)))) return false;
-  let servers: { mcp_servers?: string[] };
+  let own: string[] | undefined;
   try {
-    servers = { mcp_servers: loadConfig(agent).mcp_servers };
+    own = loadConfig(agent).mcp_servers;
   } catch {
     return false;
   }
+  // A Google account's server is granted to an agent by a person, on the agent itself.
+  if (isGoogleMcpServer(serverId) && !(own ?? []).includes(serverId)) return false;
+  const servers: { mcp_servers?: string[] } = { mcp_servers: own };
   applyMissionMcpServers(servers, mission);
   return Array.isArray(servers.mcp_servers) && servers.mcp_servers.includes(serverId);
 }
@@ -160,8 +169,12 @@ function rpcIdOf(body: Buffer | undefined): string | number | null {
   }
 }
 
+function isRefusal(value: McpRelayUpstream | McpRelayRefusal | null): value is McpRelayRefusal {
+  return value !== null && 'refusal' in value;
+}
+
 /** No usable connection: an error the model can read, in a shape that starts no OAuth flow. */
-function notConnected(res: ServerResponse, method: string, body: Buffer | undefined, serverId: string): void {
+function notConnected(res: ServerResponse, method: string, body: Buffer | undefined, serverId: string, why?: string): void {
   if (res.headersSent) { res.destroy(); return; }
   // A GET opens the optional event stream: 405 is the spec's "none here", which a client accepts quietly.
   if (method === 'GET') {
@@ -175,7 +188,7 @@ function notConnected(res: ServerResponse, method: string, body: Buffer | undefi
     id: rpcIdOf(body),
     error: {
       code: -32001,
-      message: `MCP server ${serverId} is not connected, or refused its credentials: check it on Timon's MCP servers page.`,
+      message: why ?? `MCP server ${serverId} is not connected, or refused its credentials: check it on Timon's MCP servers page.`,
     },
   }));
 }
@@ -249,11 +262,13 @@ async function relay(req: Request, res: ExpressResponse, deps: McpRelayDeps): Pr
     await toBridge(req, res, deps, { missionId, agent, serverId }, method, body);
     return;
   }
-  let upstream = await deps.upstream(serverId);
-  if (!upstream) {
-    notConnected(res, method, body, serverId);
+  const caller = { missionId, agent };
+  const first = await deps.upstream(serverId, undefined, caller);
+  if (!first || isRefusal(first)) {
+    notConnected(res, method, body, serverId, first?.refusal);
     return;
   }
+  let upstream: McpRelayUpstream = first;
   const abort = new AbortController();
   res.on('close', () => abort.abort());
   let response: Response;
@@ -261,14 +276,16 @@ async function relay(req: Request, res: ExpressResponse, deps: McpRelayDeps): Pr
     response = await forward(req, upstream, body, abort.signal);
     if (response.status === 401) {
       await response.body?.cancel().catch(() => undefined);
-      upstream = await deps.upstream(serverId, upstream.headers.Authorization ?? upstream.headers.authorization ?? '');
-      if (!upstream) {
-        notConnected(res, method, body, serverId);
+      const next = await deps.upstream(serverId, upstream.headers.Authorization ?? upstream.headers.authorization ?? '', caller);
+      if (!next || isRefusal(next)) {
+        notConnected(res, method, body, serverId, next?.refusal);
         return;
       }
+      upstream = next;
       response = await forward(req, upstream, body, abort.signal);
       if (response.status === 401) {
         await response.body?.cancel().catch(() => undefined);
+        upstream.onUnauthorized?.();
         notConnected(res, method, body, serverId);
         return;
       }

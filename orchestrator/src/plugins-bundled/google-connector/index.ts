@@ -11,15 +11,21 @@
  * on the shared OAuth callback of `@timon/agents`, which hands Google's flows
  * to the completion registered here: switching the module off leaves a
  * pending consent with an explicit refusal, and stored accounts untouched.
+ *
+ * It also declares one MCP server per account and granted service
+ * (`servers.ts`) and hands the relay their bearer; switched off, those servers
+ * are left out of launches and their routes say the connector is off.
  */
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
+import { registerGoogleMcpCredentials } from '../../mcp-google.js';
 import { registerOAuthFlowCompletion } from '../../oauth.js';
 import { registerGoogleAccountResolver } from '../../google-content.js';
 import { listGoogleAccounts } from './accounts.js';
 import { completeGoogleConsent } from './flow.js';
 import { startGoogleRetention } from './retention.js';
 import { registerGoogleRoutes } from './routes.js';
+import { googleMcpProvider, syncGoogleMcpServers } from './servers.js';
 
 export const manifest: ModuleManifest = {
   name: '@timon/google-connector',
@@ -36,4 +42,11 @@ export function apply(ctx: Context): void {
   // A Google tool result names its account by the 8-hex prefix in its server's key.
   ctx.effect(() => registerGoogleAccountResolver((prefix) => listGoogleAccounts().find((a) => a.id.startsWith(prefix))?.id ?? null));
   ctx.effect(() => startGoogleRetention());
+  ctx.effect(() => registerGoogleMcpCredentials(googleMcpProvider));
+  // The accounts may have changed while the module was off (a client switch, a level lowered by hand).
+  try {
+    syncGoogleMcpServers();
+  } catch (err) {
+    console.warn(`[google-connector] MCP servers not synchronised at start (${(err as Error).name})`);
+  }
 }
