@@ -328,7 +328,7 @@ export function registerOAuthRoutes(app: Router): void {
     if (!parsed.success) { res.status(400).json(apiError('invalid_request', 'malformed authorization decision')); return; }
     const check = checkAuthorize(parsed.data);
     if (!check.ok) {
-      res.status(400).json({ ...apiError('authorize_refused', check.description), ...(check.redirect ? { redirect: check.redirect } : {}) });
+      res.status(400).json({ ...apiError('authorize_refused', check.description), oauth_error: check.error, ...(check.redirect ? { redirect: check.redirect } : {}) });
       return;
     }
     if (!parsed.data.approve) {
