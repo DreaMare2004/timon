@@ -33,14 +33,14 @@ test('two agents the tree does not join get a direct beam, not none', () => {
 });
 
 test('a message names an agent: its node, its fold, its name in another case, or the main agent', () => {
-  const shown = new Map([['timon.main', 1], ['TIMON.librarian', 1], ['telos.main', 1]]);
+  const shown = new Map([['timon.main', 1], ['TIMON.librarian', 1], ['hq.main', 1]]);
   const hidden = new Map([['timon.coder', 'timon.main']]);
-  assert.equal(resolveShownNode('TIMON.librarian', shown, hidden, 'telos.main'), 'TIMON.librarian');
-  assert.equal(resolveShownNode('timon.librarian', shown, hidden, 'telos.main'), 'TIMON.librarian');
-  assert.equal(resolveShownNode('timon.coder', shown, hidden, 'telos.main'), 'timon.main', 'a folded agent lands on its fold');
-  assert.equal(resolveShownNode('Timon.Coder', shown, hidden, 'telos.main'), 'timon.main');
-  assert.equal(resolveShownNode('_main', shown, hidden, 'telos.main'), 'telos.main');
-  assert.equal(resolveShownNode('orchestrator-wake', shown, hidden, 'telos.main'), null, 'a system sender is no node');
+  assert.equal(resolveShownNode('TIMON.librarian', shown, hidden, 'hq.main'), 'TIMON.librarian');
+  assert.equal(resolveShownNode('timon.librarian', shown, hidden, 'hq.main'), 'TIMON.librarian');
+  assert.equal(resolveShownNode('timon.coder', shown, hidden, 'hq.main'), 'timon.main', 'a folded agent lands on its fold');
+  assert.equal(resolveShownNode('Timon.Coder', shown, hidden, 'hq.main'), 'timon.main');
+  assert.equal(resolveShownNode('_main', shown, hidden, 'hq.main'), 'hq.main');
+  assert.equal(resolveShownNode('orchestrator-wake', shown, hidden, 'hq.main'), null, 'a system sender is no node');
   assert.equal(resolveShownNode('_main', shown, hidden, null), null);
 });
 
