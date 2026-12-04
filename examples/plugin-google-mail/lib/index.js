@@ -71,7 +71,7 @@ export function apply(ctx) {
       account, server: 'gmail', tool: 'search_threads', args: { query: 'is:unread', pageSize: 10 },
     })
     const text = asUntrusted(result)
-    cache.set(account, { text, expires_at: Date.parse(result.expires_at) })
+    cache.set(account, { text, expires_at: result.expires_at })
     return { threads: text, cached: false }
   }))
 

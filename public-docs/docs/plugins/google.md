@@ -70,7 +70,7 @@ const result = await ctx.google.callTool({
 ```
 
 - **The result** is what Google's MCP server answered (`CallToolResult`). A failure of the tool itself comes back with `isError: true`. It is not thrown.
-- **Google content**: every result carries `source: 'google'`, `account` and `expires_at` (30 days at most). Drop what you derive from it by `expires_at`, on `google.retention.due`, and at once on `removed`. Google's terms for AI tools require it.
+- **Google content**: every result carries `source: 'google'`, `account` and `expires_at` (milliseconds since the epoch, 30 days at most). Drop what you derive from it by `expires_at`, on `google.retention.due`, and at once on `removed`. Google's terms for AI tools require it.
 - **Scopes per tool**: a tool needs every scope of its level for its service. For Gmail, reading needs `gmail.readonly`, drafting adds `gmail.compose`, labelling and archiving add `gmail.modify`. Calendar's writes need `calendar.events` on top of its read scopes. Drive's writes need `drive.file` on top of `drive.readonly`. A tool Timon does not know needs the service's highest level.
 - **Never served**: `create_filter` and Drive's comment tools. No scope Timon asks for allows them.
 
