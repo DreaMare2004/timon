@@ -97,7 +97,7 @@ test('each project is a tile with its last activity, no agent faces, and a tile 
       // The counts stay; the row of agent faces and its "+N" are gone.
       assert.match(host.textContent ?? '', /2 projects/);
       assert.match(host.textContent ?? '', /9 agents/);
-      assert.equal(host.querySelector('[data-agent-avatar], .sr-only'), null);
+      assert.ok(!host.querySelector('[data-agent-avatar], .sr-only'));
       assert.doesNotMatch(host.textContent ?? '', /\+\d/);
 
       // The header still chooses the workspace; a tile opens the project instead.

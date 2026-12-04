@@ -104,7 +104,7 @@ test('without a fold, the header has no pointer and a click does nothing', async
 
 test('the header no longer links to the canvas', async () => {
   await mount(true, async (host) => {
-    assert.equal(host.querySelector('header a'), null);
+    assert.ok(!host.querySelector('header a'));
   });
 });
 
