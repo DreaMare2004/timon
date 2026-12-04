@@ -30,9 +30,13 @@ To create a project, use **New project**: the same form opens, empty, on the nam
 Use **Browse…** beside the working directory when creating or editing a
 project to choose a folder on the machine running Timon. In the desktop app on
 this computer it opens your system's folder picker; connected to another
-machine, or in a web browser, it lists the folders of that machine instead
-(**Hidden folders** shows the ones starting with a dot). Cancelling keeps the
-current path. You can always type the path directly.
+machine, or in a web browser, it lists the folders of that machine instead:
+the path at the top opens any folder above (the first part lists the drives on
+Windows), a click opens a folder, and **Choose this folder** takes the one on
+screen. The keyboard works too: the arrows move, Enter opens, Backspace goes up
+and Escape cancels. **Hidden folders** shows the ones starting with a dot, and
+the field under the path takes a pasted path (press Enter). Cancelling keeps
+the current path. You can always type the path directly.
 
 If Timon cannot use the working directory, the git and index lines of the project card are marked and their tooltip says why instead of "no working directory": **folder not found** (the path does not exist on the computer running Timon), **access denied** with the system error code (on macOS, check System Settings › Privacy & Security for folders such as Documents or Desktop), or **not a folder**. The registered path is shown next to the reason. As the owner you may still save a path that does not exist yet; Timon warns you when you do.
 
