@@ -10,7 +10,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
-import { apiError } from '../../api-error.js';
+import { apiError, type ApiErrorBody } from '../../api-error.js';
 import { oauthReturnPath, OAUTH_RETURN_PATHS } from '../../oauth.js';
 import { isPersonAuth, rejectIfDenied, requireAuth } from '../../users/identity.js';
 import { isMissionToken } from '../../users/conversion-mission.js';
@@ -48,11 +48,12 @@ const scopesBody = z.object({
 const ACCOUNT_ID = /^[0-9a-f]{16}$/;
 const PLUGIN_ID = /^[a-z0-9-]{3,40}$/;
 
-const ERROR_STATUS: Record<GoogleAccountErrorCode, number> = {
-  unavailable: 409,
-  not_connected: 404,
-  reconnect_required: 409,
-  upstream: 502,
+// Literal codes on purpose: the webview's message check only reads a literal.
+const ACCOUNT_ERRORS: Record<GoogleAccountErrorCode, { status: number; body: (message: string) => ApiErrorBody }> = {
+  unavailable: { status: 409, body: (message) => apiError('google_unavailable', message) },
+  not_connected: { status: 404, body: (message) => apiError('google_not_connected', message) },
+  reconnect_required: { status: 409, body: (message) => apiError('google_reconnect_required', message) },
+  upstream: { status: 502, body: (message) => apiError('google_upstream', message) },
 };
 
 /** Answers and returns true unless the caller is a person (or the CLI) holding `mcp:manage`. */
@@ -96,7 +97,8 @@ function invalid(res: Response, error: z.ZodError): void {
 
 function sendAccountError(res: Response, err: unknown): void {
   if (err instanceof GoogleAccountError) {
-    res.status(ERROR_STATUS[err.code]).json(apiError(`google_${err.code}`, err.message));
+    const answer = ACCOUNT_ERRORS[err.code];
+    res.status(answer.status).json(answer.body(err.message));
     return;
   }
   // Anything else may quote what it failed on: a generic word, the name in the log.

@@ -171,6 +171,7 @@
     "paste_not_offered": "Cette demande ne propose pas de coller une commande.",
     "already_dismissed": "Introuvable, ou déjà écarté.",
     "mcp_not_found": "Serveur MCP introuvable.",
+    "mcp_managed": "Ce serveur MCP est géré par le connecteur Google : modifiez ou retirez le compte Google depuis sa page.",
     "mcp_fields_required": "Un serveur MCP a besoin d'un identifiant et d'un transport.",
     "mcp_refused": "Cette demande sur le serveur MCP a été refusée : {detail}",
     "mcp_oauth_http_only": "La connexion ne s'applique qu'à un serveur MCP joint en HTTP.",
