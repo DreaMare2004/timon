@@ -3,8 +3,13 @@
  * agents talk — one has delegated a mission or a task to the other, or one
  * has just sent the other a message. A beam leaves the sender, follows the
  * tree (up to the two agents' common manager, then down), crosses the nodes
- * in between under their discs, and flares on the receiver. The branch it
- * runs along brightens as it passes.
+ * in between under their discs, and flares around the receiver's disc. The
+ * branch it runs along brightens as it passes. Two agents the tree does not
+ * join (two roots, a manager off the canvas) get a direct beam, light only,
+ * with no track drawn; two agents folded into the same node make it flare.
+ *
+ * A beam keeps a readable size on screen however far the canvas is zoomed
+ * out: drawn in graph units alone, it shrank to a pixel on a whole fleet.
  *
  * One `requestAnimationFrame` loop drives every beam, capped near 60 frames a
  * second, and stops when nothing is in flight, when the tab is hidden and
@@ -25,6 +30,10 @@ export type BeamGraph = {
   shownAs(agent: string): string | null;
   /** Centre of a node on screen. */
   centre(id: string): Point | null;
+  /** Radius of a node's disc, in graph units. */
+  radius(id: string): number;
+  /** The canvas's zoom factor now (1 = graph units are pixels). */
+  zoom(): number;
   linkPoints(link: GraphLink): Point[];
   linkTint(link: GraphLink): string;
   linkElement(link: GraphLink): SVGPathElement | undefined;
@@ -66,12 +75,68 @@ export function treeRoute(from: string, to: string, links: readonly GraphLink[])
   return steps;
 }
 
+/**
+ * How a beam goes from one node to another: along the tree when it joins
+ * them, straight across when it does not, or nowhere when both agents stand
+ * behind the same node (a fold): that node flares instead.
+ */
+export type BeamRoute =
+  | { kind: 'tree'; steps: RouteStep[] }
+  | { kind: 'direct' }
+  | { kind: 'here' };
+
+export function beamRoute(from: string, to: string, links: readonly GraphLink[]): BeamRoute {
+  if (from === to) return { kind: 'here' };
+  const steps = treeRoute(from, to, links);
+  return steps?.length ? { kind: 'tree', steps } : { kind: 'direct' };
+}
+
+/**
+ * The node on screen that stands for an agent named by a message or a
+ * mission: the agent itself, or the fold hiding it. Names are matched
+ * exactly first, then without regard to case (an agent addressed as
+ * `timon.coder` while it is listed as `TIMON.coder`); the `_main` literal
+ * some senders still use is the main agent, whatever it was renamed to.
+ */
+export function resolveShownNode(
+  agent: string,
+  shown: { has(id: string): boolean; keys(): Iterable<string> },
+  hiddenOwner: ReadonlyMap<string, string>,
+  mainName: string | null,
+): string | null {
+  const at = (name: string) => {
+    const id = hiddenOwner.get(name) ?? name;
+    return shown.has(id) ? id : null;
+  };
+  const exact = at(agent);
+  if (exact) return exact;
+  if (agent === '_main' && mainName) return at(mainName);
+  const lower = agent.toLowerCase();
+  for (const names of [shown.keys(), hiddenOwner.keys()]) {
+    for (const name of names) if (name.toLowerCase() === lower) return at(name);
+  }
+  return null;
+}
+
+/**
+ * How much bigger than its graph size a beam is drawn at a zoom factor: none
+ * at a readable zoom, up to four times on a canvas zoomed out over a fleet,
+ * so the light stays a few pixels wide on screen.
+ */
+export function beamReach(zoom: number): number {
+  if (!Number.isFinite(zoom) || zoom <= 0) return 1;
+  return Math.min(4, Math.max(1, 0.9 / zoom));
+}
+
 /** What a row of `GET /api/ui/missions` tells about a delegation. */
 export type DelegatedMission = {
+  id?: string | null;
   agent_name?: string | null;
   status?: string | null;
   /** The agent whose mission spawned this one, or created the Kanban task it runs. */
   parent_agent?: string | null;
+  /** The mission that launched this one: its agent stands in for `parent_agent` when a daemon does not send it. */
+  parent_mission_id?: string | null;
   turn_active?: boolean | null;
   liveness?: string | null;
 };
@@ -82,9 +147,11 @@ export type DelegatedMission = {
  * A live process between two turns is not an exchange.
  */
 export function delegationsUnderWay(missions: readonly DelegatedMission[]): { from: string; to: string }[] {
+  const agentOf = new Map<string, string>();
+  for (const m of missions) if (m.id && m.agent_name) agentOf.set(m.id, m.agent_name);
   const out = new Map<string, { from: string; to: string }>();
   for (const m of missions) {
-    const from = m.parent_agent;
+    const from = m.parent_agent || (m.parent_mission_id ? agentOf.get(m.parent_mission_id) : undefined);
     const to = m.agent_name;
     if (m.status !== 'running' || !from || !to || from === to) continue;
     if (!m.turn_active && m.liveness !== 'working') continue;
@@ -126,6 +193,45 @@ function layLine(steps: readonly RouteStep[], graph: BeamGraph): Line | null {
   return length > 1 ? { pts, dist, leg, length } : null;
 }
 
+/** Points a direct beam's curve is drawn through. */
+const DIRECT_SAMPLES = 24;
+
+/**
+ * A direct beam between two nodes the tree does not join: a light bow from
+ * one disc's rim to the other's, always bent to the same side of its way so
+ * the two directions of a pair do not run on top of each other.
+ */
+export function directLine(a: Point, b: Point, startGap: number, endGap: number): Point[] {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const length = Math.hypot(dx, dy);
+  if (length <= startGap + endGap + 1) return [];
+  const ux = dx / length;
+  const uy = dy / length;
+  const p0: Point = [a[0] + ux * startGap, a[1] + uy * startGap];
+  const p2: Point = [b[0] - ux * endGap, b[1] - uy * endGap];
+  const bow = Math.min(length * 0.16, 140);
+  const c: Point = [(p0[0] + p2[0]) / 2 - uy * bow, (p0[1] + p2[1]) / 2 + ux * bow];
+  const out: Point[] = [];
+  for (let i = 0; i <= DIRECT_SAMPLES; i++) {
+    const t = i / DIRECT_SAMPLES;
+    const u = 1 - t;
+    out.push([u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]]);
+  }
+  return out;
+}
+
+function layDirect(from: string, to: string, graph: BeamGraph): Line | null {
+  const a = graph.centre(from);
+  const b = graph.centre(to);
+  if (!a || !b) return null;
+  const pts = directLine(a, b, graph.radius(from) + 3, graph.radius(to) + 3);
+  if (pts.length < 2) return null;
+  const dist = [0];
+  for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+  return { pts, dist, leg: pts.map(() => 0), length: dist.at(-1)! };
+}
+
 /** The point at `s` along the line, with the leg it is on. */
 function pointAt(line: Line, s: number): { x: number; y: number; leg: number } {
   const at = Math.min(Math.max(s, 0), line.length);
@@ -143,24 +249,33 @@ function pointAt(line: Line, s: number): { x: number; y: number; leg: number } {
   return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, leg: line.leg[hi]! };
 }
 
-/* Graph units: the canvas zoom scales them like the rest of the drawing. */
+/* Graph units: the canvas zoom scales them like the rest of the drawing, and `beamReach` makes up for a far zoom. */
 const SPEED_MIN = 250;
 const SPEED_MAX = 400;
 /** Beams in flight at once on one pair, and on the whole canvas. */
-const PER_PAIR = 3;
-const MAX_BEAMS = 36;
-/** Pause between two beams of a pair, drawn at random so the stream never ticks like a clock. */
+const PER_PAIR = 4;
+const MAX_BEAMS = 40;
+/** Pause between two beams of a delegation, drawn at random so the stream never ticks like a clock. */
 const GAP_MIN_MS = 380;
 const GAP_MAX_MS = 1300;
-/** How long a pair keeps sending after a message. */
+/** A message sends a short volley of beams, close together. */
+const MESSAGE_BEAMS = 4;
+const VOLLEY_GAP_MIN_MS = 170;
+const VOLLEY_GAP_MAX_MS = 320;
+/** How long, for those who ask for less motion, a message keeps its branches lit. */
 const MESSAGE_HOLD_MS = 3200;
+/** Two agents folded into one node: how often that node flares while they talk. */
+const HERE_GAP_MS = 1500;
 /** How long a branch stays lit after a beam has left it. */
-const LIT_LINGER_MS = 280;
-const FLARE_MS = 620;
+const LIT_LINGER_MS = 420;
+const FLARE_MS = 900;
 /** Points the comet's tail is drawn through. */
 const TAIL_SAMPLES = 9;
 const FRAME_MS = 1000 / 62;
 const SVG = 'http://www.w3.org/2000/svg';
+/** Standard deviations of the glow's two blurs, in graph units at a readable zoom. */
+const WIDE_BLUR = 4;
+const TIGHT_BLUR = 1.4;
 
 type Beam = {
   s: number;
@@ -179,21 +294,43 @@ type Beam = {
 type Pair = {
   from: string;
   to: string;
-  steps: RouteStep[];
+  /** The nodes on screen that stand for the two agents, when both are shown. */
+  fromNode: string | null;
+  toNode: string | null;
+  route: BeamRoute | null;
   key: string;
   tints: string[];
   line: Line | null;
   beams: Beam[];
   delegated: boolean;
+  /** Beams of a message still to send. */
+  volley: number;
+  /** Reduced motion: until when a message keeps the branches lit. */
   messageUntil: number;
   nextAt: number;
 };
 
-type Flare = { x: number; y: number; born: number; el: SVGGElement; ring: SVGCircleElement; star: SVGGElement; core: SVGCircleElement };
+type Flare = {
+  /** Where the beam arrived, at the rim of the disc. */
+  x: number;
+  y: number;
+  /** The receiver's disc. */
+  cx: number;
+  cy: number;
+  r: number;
+  reach: number;
+  born: number;
+  el: SVGGElement;
+  bloom: SVGCircleElement;
+  ring: SVGCircleElement;
+  star: SVGGElement;
+  core: SVGCircleElement;
+};
 
 const between = (min: number, max: number) => min + Math.random() * (max - min);
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const fmt = (n: number) => Math.round(n * 100) / 100;
+const PRIMARY = 'hsl(var(--primary))';
 
 export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
   const doc = layer.ownerDocument;
@@ -212,11 +349,11 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
   filter.setAttribute('color-interpolation-filters', 'sRGB');
   const wide = make('feGaussianBlur', filter);
   wide.setAttribute('in', 'SourceGraphic');
-  wide.setAttribute('stdDeviation', '4');
+  wide.setAttribute('stdDeviation', String(WIDE_BLUR));
   wide.setAttribute('result', 'wide');
   const tight = make('feGaussianBlur', filter);
   tight.setAttribute('in', 'SourceGraphic');
-  tight.setAttribute('stdDeviation', '1.4');
+  tight.setAttribute('stdDeviation', String(TIGHT_BLUR));
   tight.setAttribute('result', 'tight');
   const merge = make('feMerge', filter);
   for (const input of ['wide', 'wide', 'tight', 'SourceGraphic']) make('feMergeNode', merge).setAttribute('in', input);
@@ -233,6 +370,7 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
   let raf = 0;
   let last = 0;
   let lastPaint = 0;
+  let blurReach = 1;
   let staticTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
 
@@ -242,30 +380,35 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
   function routePair(pair: Pair) {
     const from = graph.shownAs(pair.from);
     const to = graph.shownAs(pair.to);
-    const steps = from && to ? treeRoute(from, to, graph.links()) ?? [] : [];
-    const key = routeKey(steps);
+    const route = from && to ? beamRoute(from, to, graph.links()) : null;
+    const key = !route ? '' : route.kind === 'tree' ? routeKey(route.steps) : `${route.kind}:${from}>${to}`;
     if (key !== pair.key) {
       // The tree changed under the beams: they would jump, so they go.
       for (const beam of pair.beams) dropBeam(beam);
       pair.beams = [];
     }
-    pair.steps = steps;
+    pair.fromNode = from;
+    pair.toNode = to;
+    pair.route = route;
     pair.key = key;
-    pair.tints = steps.map((s) => graph.linkTint(s.link));
+    pair.tints = route?.kind === 'tree' ? route.steps.map((s) => graph.linkTint(s.link)) : [PRIMARY];
   }
 
   function pairOf(from: string, to: string): Pair {
     const key = `${from}→${to}`;
     let pair = pairs.get(key);
     if (!pair) {
-      pair = { from, to, steps: [], key: '', tints: [], line: null, beams: [], delegated: false, messageUntil: 0, nextAt: 0 };
+      pair = {
+        from, to, fromNode: null, toNode: null, route: null, key: '', tints: [], line: null, beams: [],
+        delegated: false, volley: 0, messageUntil: 0, nextAt: 0,
+      };
       routePair(pair);
       pairs.set(key, pair);
     }
     return pair;
   }
 
-  const sending = (pair: Pair, now: number) => pair.steps.length > 0 && (pair.delegated || now < pair.messageUntil);
+  const sending = (pair: Pair) => pair.route !== null && (pair.delegated || pair.volley > 0);
 
   function spawn(pair: Pair) {
     const el = make('g', glowGroup, 'beam');
@@ -279,7 +422,7 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
     trail.setAttribute('fill', `url(#${gradient.id})`);
     const glow = make('circle', el, 'beam-glow');
     const core = make('circle', el, 'beam-core');
-    const tint = pair.tints[0] ?? 'hsl(var(--primary))';
+    const tint = pair.tints[0] ?? PRIMARY;
     el.style.setProperty('--beam', tint);
     pair.beams.push({ s: 0, speed: between(SPEED_MIN, SPEED_MAX), phase: Math.random() * Math.PI * 2, leg: 0, tint, el, gradient, trail, glow, core });
     beamCount += 1;
@@ -290,9 +433,15 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
     beamCount -= 1;
   }
 
-  function flare(x: number, y: number, tint: string, now: number) {
+  /** A beam arrived at `at`, on the rim of `node`'s disc: the disc flares. */
+  function flare(at: Point, node: string | null, tint: string, now: number, reach: number) {
+    const centre = node ? graph.centre(node) : null;
+    const [cx, cy] = centre ?? at;
+    const r = centre && node ? graph.radius(node) : 4;
     const el = make('g', glowGroup, 'beam-flare');
     el.style.setProperty('--beam', tint);
+    // Under the node's disc (the layer is): what shows is a halo around it.
+    const bloom = make('circle', el, 'beam-flare-bloom');
     const ring = make('circle', el, 'beam-flare-ring');
     const star = make('g', el, 'beam-flare-star');
     make('ellipse', star).setAttribute('rx', '13');
@@ -301,26 +450,26 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
     cross.setAttribute('transform', 'rotate(90)');
     for (const e of Array.from(star.children)) e.setAttribute('ry', '1.1');
     const core = make('circle', el, 'beam-flare-core');
-    flares.push({ x, y, born: now, el, ring, star, core });
+    flares.push({ x: at[0], y: at[1], cx, cy, r, reach, born: now, el, bloom, ring, star, core });
   }
 
   /** Draws one beam where it stands: a breathing hot head and a tapered comet tail behind it. */
-  function paintBeam(beam: Beam, line: Line, now: number, box: number[]) {
+  function paintBeam(beam: Beam, line: Line, now: number, box: number[], reach: number) {
     const head = pointAt(line, beam.s);
     // Simulated depth: the beam swells and brightens as if it came closer, then recedes.
     const depth = 0.5 + 0.5 * Math.sin(beam.phase + now / 420);
-    const scale = 0.78 + 0.45 * depth;
+    const scale = (0.85 + 0.4 * depth) * reach;
     beam.glow.setAttribute('cx', String(fmt(head.x)));
     beam.glow.setAttribute('cy', String(fmt(head.y)));
-    beam.glow.setAttribute('r', String(fmt(6.2 * scale)));
-    beam.glow.style.opacity = String(fmt(0.55 + 0.4 * depth));
+    beam.glow.setAttribute('r', String(fmt(7.5 * scale)));
+    beam.glow.style.opacity = String(fmt(0.6 + 0.35 * depth));
     beam.core.setAttribute('cx', String(fmt(head.x)));
     beam.core.setAttribute('cy', String(fmt(head.y)));
-    beam.core.setAttribute('r', String(fmt(2.5 * scale)));
-    const tailLength = Math.min(beam.s, beam.speed * 0.24 * (0.85 + 0.3 * depth));
+    beam.core.setAttribute('r', String(fmt(3 * scale)));
+    const tailLength = Math.min(beam.s, beam.speed * 0.3 * (0.85 + 0.3 * depth) * Math.sqrt(reach));
     const samples: { x: number; y: number }[] = [];
     for (let i = 0; i <= TAIL_SAMPLES; i++) samples.push(pointAt(line, beam.s - (tailLength * i) / TAIL_SAMPLES));
-    const width = 3.6 * scale;
+    const width = 4.4 * scale;
     const left: string[] = [];
     const right: string[] = [];
     samples.forEach((p, i) => {
@@ -352,20 +501,27 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
     const p = (now - f.born) / FLARE_MS;
     if (p >= 1) { f.el.remove(); return false; }
     const out = easeOut(p);
-    f.ring.setAttribute('cx', String(fmt(f.x)));
-    f.ring.setAttribute('cy', String(fmt(f.y)));
-    f.ring.setAttribute('r', String(fmt(4 + 20 * out)));
-    f.ring.style.strokeWidth = String(fmt(1.8 * (1 - p)));
+    const reach = f.reach;
+    // A soft light swells around the disc, then a ring leaves it and fades.
+    f.bloom.setAttribute('cx', String(fmt(f.cx)));
+    f.bloom.setAttribute('cy', String(fmt(f.cy)));
+    f.bloom.setAttribute('r', String(fmt(f.r + (3 + 8 * out) * reach)));
+    f.bloom.style.opacity = String(fmt(0.4 * (1 - p) * Math.min(1, p * 6)));
+    f.ring.setAttribute('cx', String(fmt(f.cx)));
+    f.ring.setAttribute('cy', String(fmt(f.cy)));
+    f.ring.setAttribute('r', String(fmt(f.r + (2 + 26 * out) * reach)));
+    f.ring.style.strokeWidth = String(fmt(2.4 * reach * (1 - p)));
     f.ring.style.opacity = String(fmt(1 - p));
-    f.star.setAttribute('transform', `translate(${fmt(f.x)} ${fmt(f.y)}) rotate(${fmt(45 * out)}) scale(${fmt(0.4 + 1.1 * out)})`);
+    f.star.setAttribute('transform', `translate(${fmt(f.x)} ${fmt(f.y)}) rotate(${fmt(45 * out)}) scale(${fmt((0.5 + 1.1 * out) * reach)})`);
     f.star.style.opacity = String(fmt(1 - p * p));
     f.core.setAttribute('cx', String(fmt(f.x)));
     f.core.setAttribute('cy', String(fmt(f.y)));
-    f.core.setAttribute('r', String(fmt(4.6 * (1 - out))));
-    box[0] = Math.min(box[0]!, f.x - 26);
-    box[1] = Math.min(box[1]!, f.y - 26);
-    box[2] = Math.max(box[2]!, f.x + 26);
-    box[3] = Math.max(box[3]!, f.y + 26);
+    f.core.setAttribute('r', String(fmt(5 * reach * (1 - out))));
+    const pad = f.r + 32 * reach;
+    box[0] = Math.min(box[0]!, f.cx - pad, f.x - 20 * reach);
+    box[1] = Math.min(box[1]!, f.cy - pad, f.y - 20 * reach);
+    box[2] = Math.max(box[2]!, f.cx + pad, f.x + 20 * reach);
+    box[3] = Math.max(box[3]!, f.cy + pad, f.y + 20 * reach);
     return true;
   }
 
@@ -376,38 +532,69 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
     for (const el of next) lit.add(el);
   }
 
+  function layPair(pair: Pair): Line | null {
+    const route = pair.route;
+    if (!route || route.kind === 'here') return null;
+    if (route.kind === 'tree') return layLine(route.steps, graph);
+    return pair.fromNode && pair.toNode ? layDirect(pair.fromNode, pair.toNode, graph) : null;
+  }
+
   function step(now: number) {
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
+    const reach = beamReach(graph.zoom());
+    if (Math.abs(reach - blurReach) > 0.05) {
+      blurReach = reach;
+      wide.setAttribute('stdDeviation', String(fmt(WIDE_BLUR * reach)));
+      tight.setAttribute('stdDeviation', String(fmt(TIGHT_BLUR * reach)));
+    }
     const box = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [key, pair] of pairs) {
-      pair.line = pair.steps.length ? layLine(pair.steps, graph) : null;
-      const line = pair.line;
-      if (line && sending(pair, now) && now >= pair.nextAt && pair.beams.length < PER_PAIR && beamCount < MAX_BEAMS) {
-        spawn(pair);
-        // Now and then two beams close together, as a burst of exchange.
-        pair.nextAt = now + (Math.random() < 0.2 ? between(120, 220) : between(GAP_MIN_MS, GAP_MAX_MS));
+      if (pair.route?.kind === 'here') {
+        // Both agents behind one node: no way to travel, the node flares.
+        if (sending(pair) && now >= pair.nextAt && pair.toNode) {
+          const centre = graph.centre(pair.toNode);
+          if (centre) flare([centre[0], centre[1] - graph.radius(pair.toNode)], pair.toNode, pair.tints[0] ?? PRIMARY, now, reach);
+          if (pair.volley > 0) pair.volley = 0;
+          pair.nextAt = now + HERE_GAP_MS;
+        }
+        if (!sending(pair)) pairs.delete(key);
+        continue;
       }
+      pair.line = layPair(pair);
+      const line = pair.line;
+      if (line && sending(pair) && now >= pair.nextAt && pair.beams.length < PER_PAIR && beamCount < MAX_BEAMS) {
+        spawn(pair);
+        if (pair.volley > 0) {
+          pair.volley -= 1;
+          pair.nextAt = now + between(VOLLEY_GAP_MIN_MS, VOLLEY_GAP_MAX_MS);
+        } else {
+          // Now and then two beams close together, as a burst of exchange.
+          pair.nextAt = now + (Math.random() < 0.2 ? between(120, 220) : between(GAP_MIN_MS, GAP_MAX_MS));
+        }
+      }
+      // A message whose agents are not on the canvas is not kept waiting for them.
+      if (!line && !pair.delegated) pair.volley = 0;
+      const route = pair.route;
       pair.beams = pair.beams.filter((beam) => {
         if (!line) { dropBeam(beam); return false; }
         beam.s += beam.speed * dt;
         if (beam.s >= line.length) {
-          const end = line.pts.at(-1)!;
-          flare(end[0], end[1], beam.tint, now);
+          flare(line.pts.at(-1)!, pair.toNode, beam.tint, now, reach);
           dropBeam(beam);
           return false;
         }
-        const head = paintBeam(beam, line, now, box);
+        const head = paintBeam(beam, line, now, box, reach);
         if (head.leg !== beam.leg) {
           beam.leg = head.leg;
           const tint = pair.tints[head.leg] ?? beam.tint;
           if (tint !== beam.tint) { beam.tint = tint; beam.el.style.setProperty('--beam', tint); }
         }
-        const link = pair.steps[head.leg]?.link;
+        const link = route?.kind === 'tree' ? route.steps[head.leg]?.link : undefined;
         if (link) litUntil.set(link, now + LIT_LINGER_MS);
         return true;
       });
-      if (!pair.beams.length && !sending(pair, now) && !pair.delegated) pairs.delete(key);
+      if (!pair.beams.length && !sending(pair)) pairs.delete(key);
     }
     for (let i = flares.length - 1; i >= 0; i--) if (!paintFlare(flares[i]!, now, box)) flares.splice(i, 1);
     const next = new Set<SVGPathElement>();
@@ -418,7 +605,7 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
     }
     setLit(next);
     if (box[0]! <= box[2]!) {
-      const pad = 26;
+      const pad = 26 * reach;
       filter.setAttribute('x', String(fmt(box[0]! - pad)));
       filter.setAttribute('y', String(fmt(box[1]! - pad)));
       filter.setAttribute('width', String(fmt(box[2]! - box[0]! + pad * 2)));
@@ -428,7 +615,7 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
 
   /** Something moves or fades: a pair that cannot be routed (an agent off the canvas) waits without a loop. */
   const busy = () => flares.length > 0 || litUntil.size > 0
-    || [...pairs.values()].some((pair) => pair.beams.length > 0 || (pair.steps.length > 0 && (pair.delegated || performance.now() < pair.messageUntil)));
+    || [...pairs.values()].some((pair) => pair.beams.length > 0 || sending(pair));
 
   function frame(now: number) {
     raf = 0;
@@ -461,9 +648,11 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
     let wakeAt = Infinity;
     for (const [key, pair] of pairs) {
       pair.beams = [];
-      if (!sending(pair, now)) { pairs.delete(key); continue; }
+      pair.volley = 0;
+      if (!pair.route || !(pair.delegated || now < pair.messageUntil)) { pairs.delete(key); continue; }
       if (!pair.delegated) wakeAt = Math.min(wakeAt, pair.messageUntil);
-      for (const s of pair.steps) {
+      if (pair.route.kind !== 'tree') continue;
+      for (const s of pair.route.steps) {
         const el = graph.linkElement(s.link);
         if (el) next.add(el);
       }
@@ -486,11 +675,19 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
     wake();
   }
 
-  /** A message just went from one agent to another: a few beams follow it at once. */
+  /** A message just went from one agent to another: a short volley of beams follows it at once. */
   function message(from: string, to: string) {
     if (!from || !to || from === to) return;
     const now = performance.now();
     const pair = pairOf(from, to);
+    // The pair may have been laid out before the agents were on the canvas.
+    if (!pair.route) routePair(pair);
+    // An agent off the canvas (a system sender, another account's agent): nothing to draw, nothing kept.
+    if (!pair.route) {
+      if (!pair.delegated) pairs.delete(`${from}→${to}`);
+      return;
+    }
+    pair.volley = Math.min(PER_PAIR * 2, pair.volley + MESSAGE_BEAMS);
     pair.messageUntil = Math.max(pair.messageUntil, now + MESSAGE_HOLD_MS);
     pair.nextAt = Math.min(pair.nextAt, now);
     wake();
@@ -532,9 +729,11 @@ export function beamLayer(layer: SVGGElement, graph: BeamGraph) {
 
 /**
  * The beams' look. The colour of a beam is its branch's (`--beam`), pulled
- * light enough to glow on a dark page and dark enough to read on a light one;
- * the head is white hot. On a dark page the layer adds its light to what is
- * under it, as light does.
+ * light enough to glow on a dark page and dark enough to read on a light one.
+ * On a dark page the head is white hot and the layer adds its light to what
+ * is under it, as light does; on a light page white would vanish into the
+ * page, so the head is a white bead rimmed with the beam's colour and the
+ * tail ends in that colour.
  */
 export const BEAM_CSS = `
   #beams { pointer-events: none; }
@@ -546,11 +745,14 @@ export const BEAM_CSS = `
     :root:not(.dark) :is(.beam, .beam-flare) { --beam-hot: oklch(from var(--beam, hsl(var(--primary))) clamp(.48, l, .62) c h); }
   }
   .beam-stop-tail { stop-color: var(--beam-hot); stop-opacity: 0; }
-  .beam-stop-mid { stop-color: var(--beam-hot); stop-opacity: .55; }
+  .beam-stop-mid { stop-color: var(--beam-hot); stop-opacity: .6; }
   .beam-stop-head { stop-color: #fff; stop-opacity: .95; }
   .beam-glow { fill: var(--beam-hot); }
   .beam-core { fill: #fff; }
+  .beam-flare-bloom { fill: var(--beam-hot); }
   .beam-flare-ring { fill: none; stroke: var(--beam-hot); }
   .beam-flare-star ellipse { fill: var(--beam-hot); }
   .beam-flare-core { fill: #fff; }
+  :root:not(.dark) .beam-stop-head { stop-color: var(--beam-hot); }
+  :root:not(.dark) :is(.beam-core, .beam-flare-core) { stroke: var(--beam-hot); stroke-width: 1.4px; }
 `;
