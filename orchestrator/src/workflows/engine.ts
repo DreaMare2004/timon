@@ -140,15 +140,18 @@ function versionForRun(workflowId: string, draft: boolean | undefined, ownerUser
   return { workflow, version };
 }
 
-export function createRun(workflowId: string, opts: { trigger: unknown; input?: unknown; draft?: boolean; ownerUserId?: string | null; queued?: boolean; supervised?: boolean }) {
+export function createRun(workflowId: string, opts: { trigger: unknown; input?: unknown; draft?: boolean; ownerUserId?: string | null; queued?: boolean; supervised?: boolean; reservedRunId?: string }) {
   const { workflow, version } = versionForRun(workflowId, opts.draft, opts.ownerUserId, opts.supervised);
   const definition = parseWorkflowDefinition(parseJson(version.definition));
   if (opts.supervised) provisionInlineWorkflowAgents(workflow.slug, definition);
-  const id = randomUUID(); const startedAt = Date.now();
+  const id = opts.reservedRunId ?? randomUUID(); const startedAt = Date.now();
   const context: RunContext = { supervised: opts.supervised, input: opts.input ?? {}, vars: Object.fromEntries(definition.variables.map((variable) => [variable.name, variable.default])), trigger: opts.trigger, nodes: {}, run: { id, started_at: startedAt } };
-  dbApi.insertWorkflowRun({ id, workflow_id: workflow.id, version: version.version, status: opts.queued ? 'pending' : 'running', trigger: JSON.stringify(opts.trigger), input: JSON.stringify(opts.input ?? {}), context: JSON.stringify(context), error: null, started_at: startedAt, ended_at: null, owner_user_id: opts.ownerUserId ?? workflow.owner_user_id, tokens_in: null, tokens_out: null, cost_usd: null });
-  for (const node of definition.nodes) dbApi.insertWorkflowRunNode({ run_id: id, node_id: node.id, attempt: 1, status: 'pending', mission_id: null, input: null, output: null, error: null, taken_port: null, started_at: null, ended_at: null, tokens_in: null, tokens_out: null });
-  dbApi.upsertSpans([{ op: 'open', id: `workflow:${id}`, trace_id: id, mission_id: systemMissionId(), workflow_run_id: id, seq: startedAt, kind: 'workflow', name: workflow.slug, started_at: startedAt }]);
+  const systemMission = systemMissionId();
+  db.transaction(() => {
+    dbApi.insertWorkflowRun({ id, workflow_id: workflow.id, version: version.version, status: opts.queued ? 'pending' : 'running', trigger: JSON.stringify(opts.trigger), input: JSON.stringify(opts.input ?? {}), context: JSON.stringify(context), error: null, started_at: startedAt, ended_at: null, owner_user_id: opts.ownerUserId ?? workflow.owner_user_id, tokens_in: null, tokens_out: null, cost_usd: null });
+    for (const node of definition.nodes) dbApi.insertWorkflowRunNode({ run_id: id, node_id: node.id, attempt: 1, status: 'pending', mission_id: null, input: null, output: null, error: null, taken_port: null, started_at: null, ended_at: null, tokens_in: null, tokens_out: null });
+    dbApi.upsertSpans([{ op: 'open', id: `workflow:${id}`, trace_id: id, mission_id: systemMission, workflow_run_id: id, seq: startedAt, kind: 'workflow', name: workflow.slug, started_at: startedAt }]);
+  })();
   publish(id, undefined, opts.queued ? 'pending' : 'running');
   if (!opts.queued) void advance(id);
   return dbApi.getWorkflowRun(id)!;
