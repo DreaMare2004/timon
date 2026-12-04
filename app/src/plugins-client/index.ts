@@ -23,6 +23,7 @@ import { triggersClient } from './triggers';
 import { memoryClient } from './memory';
 import { dreamsClient } from './dreams';
 import { mcpAppsClient } from './mcp-apps';
+import { googleConnectorClient } from './google-connector';
 import { agentChatClient } from './agent-chat';
 import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
@@ -63,6 +64,7 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   memoryClient,
   dreamsClient,
   mcpAppsClient,
+  googleConnectorClient,
   agentChatClient,
   coreSettingsClient,
   coreSecretsClient,

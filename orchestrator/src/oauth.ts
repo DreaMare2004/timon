@@ -53,8 +53,12 @@ export type PendingAuth = {
   payload?: unknown;
 };
 
-/** Where a finished authorization may send the browser back: a closed list, never a caller's path. */
-export const OAUTH_RETURN_PATHS = ['/mcp', '/apps'] as const;
+/**
+ * Where a finished authorization may send the browser back: a closed list,
+ * never a caller's path. `/connectors/google` is the Google connector's page,
+ * which starts its own consents and reads their outcome itself.
+ */
+export const OAUTH_RETURN_PATHS = ['/mcp', '/apps', '/connectors/google'] as const;
 export type OAuthReturnPath = typeof OAUTH_RETURN_PATHS[number];
 
 export function oauthReturnPath(value: unknown): OAuthReturnPath | undefined {

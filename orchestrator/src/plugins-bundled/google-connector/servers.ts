@@ -77,6 +77,18 @@ export function syncGoogleMcpServers(): { declared: string[]; removed: string[] 
   return { declared, removed };
 }
 
+/**
+ * The servers one account has now, by service: what the connector page lists
+ * agents against. A service without a server (level `none`, not granted) is absent.
+ */
+export function googleAccountServers(accountId: string): Partial<Record<GoogleService, string>> {
+  const out: Partial<Record<GoogleService, string>> = {};
+  for (const { id, binding } of listGoogleMcpServers()) {
+    if (binding.account === accountId) out[binding.service] = id;
+  }
+  return out;
+}
+
 /** The servers of one account, removed: what a disconnect does first. Returns their ids. */
 export function removeGoogleAccountServers(accountId: string): string[] {
   const removed: string[] = [];

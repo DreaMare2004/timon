@@ -177,12 +177,14 @@ test('a whole consent: loopback redirect, offline access, granted scopes stored,
   assert.equal(createHash('sha256').update(verifier).digest('base64url'), url.searchParams.get('code_challenge'));
 
   const list = await call('admin', 'GET', '/api/google/accounts');
-  const accounts = list.json.accounts as { id: string; email: string; state: string; levels: unknown; granted: unknown; effective: unknown }[];
+  const accounts = list.json.accounts as { id: string; email: string; state: string; levels: unknown; granted: unknown; effective: unknown; servers: unknown }[];
   assert.equal(accounts.length, 1);
   assert.equal(accounts[0]!.email, 'rom@example.com');
   assert.equal(accounts[0]!.state, 'connected');
   assert.deepEqual(accounts[0]!.levels, { gmail: 'draft', calendar: 'read', drive: 'none' });
   assert.deepEqual(accounts[0]!.effective, { gmail: 'draft', calendar: 'none', drive: 'none' });
+  // The page lists agents against the servers a usable service has: Calendar was not granted, so none.
+  assert.deepEqual(accounts[0]!.servers, { gmail: `google-gmail-${accounts[0]!.id.slice(0, 8)}` });
   assert.equal(JSON.stringify(list.json).includes('rt-g'), false, 'no token in an answer');
   assert.equal(JSON.stringify(list.json).includes('sub-1'), false, 'no sub either');
   assert.equal(googleAccountRowsForTests()[0]!.value.includes('rt-g'), false);
@@ -196,6 +198,7 @@ test('a whole consent: loopback redirect, offline access, granted scopes stored,
   assert.equal(lower.status, 200);
   assert.equal(lower.json.authorize_url, null);
   assert.deepEqual((lower.json.account as { levels: unknown }).levels, { gmail: 'read', calendar: 'none', drive: 'none' });
+  assert.deepEqual((lower.json.account as { servers: unknown }).servers, { gmail: `google-gmail-${accounts[0]!.id.slice(0, 8)}` });
 
   // Higher: a new consent for the whole set, the account preselected.
   const higher = await call('admin', 'POST', `/api/google/accounts/${accounts[0]!.id}/scopes`, { levels: { gmail: 'organize', drive: 'read' } },
