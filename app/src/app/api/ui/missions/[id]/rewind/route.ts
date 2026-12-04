@@ -7,8 +7,8 @@ export const dynamic = 'force-dynamic';
  *  daemon checks the body and that the session's user owns the chat. */
 export async function POST(
   req: Request,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const body = await req.json().catch(() => ({}));
-  return proxyJson('POST', `/api/missions/${encodeURIComponent(params.id)}/rewind`, body);
+  return proxyJson('POST', `/api/missions/${encodeURIComponent((await params).id)}/rewind`, body);
 }
