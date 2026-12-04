@@ -11190,6 +11190,21 @@ export const dbApi = {
     return { token, user: null, actorId, isSuperadmin: false };
   },
 
+  /**
+   * The identity the mission's OWN api token (`issueMissionApiToken`, the
+   * process's `TIMON_API_TOKEN`) resolves to right now, found by mission
+   * rather than by secret: what the MCP relay acts as when it hands a request
+   * to a plugin route in process. `undefined` exactly when that token would
+   * not authenticate (none issued, expired, mission ended, owner gone).
+   */
+  getLiveMissionApiToken(missionId: string, now: number = Date.now()): LiveApiToken | undefined {
+    const row = db.prepare(
+      `SELECT token_hash FROM api_tokens WHERE mission_id = ? AND label = ? AND scope != ?
+       ORDER BY created_at DESC LIMIT 1`,
+    ).get(missionId, `mission:${missionId}`, EGRESS_PROXY_TOKEN_SCOPE) as { token_hash: string } | undefined;
+    return row ? this.getLiveApiToken(row.token_hash, now) : undefined;
+  },
+
   touchApiToken(tokenHash: string, at: number = Date.now()): void {
     db.prepare(`UPDATE api_tokens SET last_used_at = ? WHERE token_hash = ?`).run(at, tokenHash);
   },
