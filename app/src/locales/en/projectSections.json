@@ -12,7 +12,7 @@
     "asleepSince": "No activity for more than 30 days",
     "show": "Show {count, plural, one {# sleeping project} other {# sleeping projects}}",
     "fold": "Fold {count, plural, one {# sleeping project} other {# sleeping projects}}",
-    "resting": "Resting workspaces",
-    "restingCount": "{count, plural, one {# sleeping project} other {# sleeping projects}}"
+    "collapse": "Collapse",
+    "expand": "Expand"
   }
 }

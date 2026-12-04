@@ -16,7 +16,9 @@
  * The projects stand in one section per workspace, in the workspaces' order,
  * the projects no workspace holds last (`project-sections.ts`). A section's
  * header says what the former Workspaces view's card said; a project card
- * dragged onto another section moves the project into that workspace.
+ * dragged onto another section moves the project into that workspace. Its
+ * caret folds the section to its header, a choice remembered per workspace;
+ * a workspace whose projects all sleep comes last, folded until unfolded.
  *
  * This is the Projects view of /agents (`?view=projects`), an occupant of the
  * `agents.view` slot picked in the page's view selector; /projects and
@@ -70,13 +72,13 @@ import { setProjectPole } from '@/app/agents/hierarchy-actions';
 import { PoleDialog } from '@/app/agents/pole-dialog';
 import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/app/agents/view-search-shortcut';
 import { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
-import { buildProjectSections, type ProjectSection } from './project-sections';
+import {
+  buildProjectSections, FOLD_STORAGE_KEY, parseFoldChoices, sectionFolded, withFoldChoice,
+  type FoldChoices, type ProjectSection,
+} from './project-sections';
 import { WorkspaceBar } from './workspace-bar';
 import { chosenSection, inWorkspace, resolveWorkspaceChoice, workspaceBarEntries, WORKSPACE_STORAGE_KEY } from './workspace-filter';
-import {
-  RestingWorkspaces, WorkspaceSection, startProjectDrag,
-  type SectionGroup, type SectionStats,
-} from './workspace-section';
+import { WorkspaceSection, startProjectDrag, type SectionGroup, type SectionStats } from './workspace-section';
 
 const CORE_POLL_MS = 15_000;
 /** Display order of the secondary roles: the pipeline in reading order (code,
@@ -181,6 +183,8 @@ export function AgentsGridClient() {
   const [signals, setSignals] = useState<SignalsMode>('shown');
   /** The workspace the page shows, as stored; resolved against the workspaces once they load. */
   const [workspaceChoice, setWorkspaceChoice] = useState<string | null>(null);
+  /** The sections folded or unfolded by hand, per workspace. */
+  const [folds, setFolds] = useState<FoldChoices>({});
   const [focus, setFocus] = useState<Focus | null>(null);
   const [bulk, setBulk] = useState<{ key: string; progress: BulkProgress } | null>(null);
   const focusRef = useRef<Focus | null>(null);
@@ -204,6 +208,14 @@ export function AgentsGridClient() {
     setLayout(parseLayout(readStored(LAYOUT_STORAGE_KEY)));
     setSignals(parseSignals(readStored(SIGNALS_STORAGE_KEY)));
     setWorkspaceChoice(readStored(WORKSPACE_STORAGE_KEY) || null);
+    setFolds(parseFoldChoices(readStored(FOLD_STORAGE_KEY)));
+  }, []);
+  const chooseFold = useCallback((key: string, folded: boolean) => {
+    setFolds((prev) => {
+      const next = withFoldChoice(prev, key, folded);
+      writeStored(FOLD_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
   }, []);
   const chooseSort = useCallback((mode: SortMode) => {
     setSortMode(mode);
@@ -566,21 +578,27 @@ export function AgentsGridClient() {
     </div>
   );
 
-  const renderSection = (section: ProjectSection<SectionGroup>, initiallyUnfolded = false) => (
-    <WorkspaceSection
-      key={section.key}
-      section={section}
-      stats={statsOf(section)}
-      projectsBySlug={projectsBySlug}
-      canManage={canManage}
-      onEdit={setPoleDialog}
-      onDelete={(pole) => void removeWorkspace(pole)}
-      onDropProject={(slug, target) => void moveProject(slug, target)}
-      renderCard={renderCard}
-      initiallyUnfolded={initiallyUnfolded}
-      layout={layout}
-    />
-  );
+  const renderSection = (section: ProjectSection<SectionGroup>, { resting = false, alone = false } = {}) => {
+    const folded = sectionFolded({ key: section.key, resting, searching, alone, choices: folds });
+    return (
+      <WorkspaceSection
+        key={section.key}
+        section={section}
+        stats={statsOf(section)}
+        projectsBySlug={projectsBySlug}
+        canManage={canManage}
+        onEdit={setPoleDialog}
+        onDelete={(pole) => void removeWorkspace(pole)}
+        onDropProject={(slug, target) => void moveProject(slug, target)}
+        renderCard={renderCard}
+        resting={resting}
+        folded={folded}
+        // A search or the bar's pick shows the section unfolded whatever the caret: no caret then.
+        onToggleFold={searching || alone ? undefined : () => chooseFold(section.key, !folded)}
+        layout={layout}
+      />
+    );
+  };
 
   return (
     // `h-full`: the route's height, the viewport's alone, an island's in the workspace (§1).
@@ -674,11 +692,11 @@ export function AgentsGridClient() {
                 {loading ? t('agentsGrid.loading') : t('agentsGrid.noMatchingProject')}
               </p>
             ) : chosen ? (
-              <div className="flex flex-col gap-4">{renderSection(chosen.section, chosen.resting)}</div>
+              <div className="flex flex-col gap-4">{renderSection(chosen.section, { resting: chosen.resting, alone: true })}</div>
             ) : (
               <div className="flex flex-col gap-4">
                 {sections.map((section) => renderSection(section))}
-                <RestingWorkspaces sections={resting} renderSection={(section) => renderSection(section, true)} allOpen={layout === 'list'} />
+                {resting.map((section) => renderSection(section, { resting: true }))}
               </div>
             )}
             </div>
