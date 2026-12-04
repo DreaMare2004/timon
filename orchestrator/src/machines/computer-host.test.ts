@@ -104,6 +104,7 @@ test('an agent the policy does not list is refused, and the desktop is never cal
   const answer = results.find((r) => r.id === 'c2')!;
   assert.equal(answer.ok, false);
   assert.equal(answer.code, 'computer_remote_not_allowed');
+  assert.match((answer as { message: string }).message, /A request to allow it has appeared on the shared computer/);
   assert.equal(answer.status, 403);
   assert.equal(acted(), before);
   assert.equal(dbApi.listComputerJournal('intruder')[0]!.result, 'computer_remote_not_allowed');

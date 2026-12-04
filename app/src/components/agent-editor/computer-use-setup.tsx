@@ -177,7 +177,12 @@ export function ComputerJournal({ agent }: { agent: string }): React.ReactElemen
   return <ComputerJournalView entries={entries} onRefresh={() => void load()} />;
 }
 
-export function ComputerUseSetup(): React.ReactElement {
+export function ComputerUseSetup({ load = fetchComputerSetup, onSetup }: {
+  /** Injected by tests. */
+  load?: typeof fetchComputerSetup;
+  /** Told each answer, so the card around this one can tell whether this machine has a desktop. */
+  onSetup?: (setup: ComputerSetup) => void;
+} = {}): React.ReactElement {
   const [setup, setSetup] = useState<ComputerSetup>(COMPUTER_UNREACHABLE);
   const [busy, setBusy] = useState(false);
 
@@ -186,15 +191,16 @@ export function ComputerUseSetup(): React.ReactElement {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       // A hidden window needs no refresh; skip the call, not the schedule.
-      const next = document.visibilityState === 'hidden' ? null : await fetchComputerSetup();
+      const next = document.visibilityState === 'hidden' ? null : await load();
       if (cancelled) return;
-      if (next) setSetup(next);
+      if (next) { setSetup(next); onSetup?.(next); }
       // Light polling only while something is missing; a complete setup stops asking.
       if (!next || setupIncomplete(next)) timer = setTimeout(tick, POLL_MS);
     };
     void tick();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `onSetup` only reports: a new one must not restart the polling
+  }, [load]);
 
   const allow = useCallback(async () => {
     setBusy(true);

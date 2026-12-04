@@ -9,7 +9,7 @@ import { isPersonAuth, requireAuth, viewerFromRequest } from '../../users/identi
 import { proposeComputerUse, registerComputerUseProposalKind } from './proposals.js';
 import { callNativeComputer, computerErrorBody, isDesktopMissing, NativeComputerError, type ComputerActor } from '../../native-computer-provider.js';
 import { getDevice } from '../../users/devices.js';
-import { dispatchToHost, getHost } from './hosts.js';
+import { dispatchToHost, getHost, listHosts } from './hosts.js';
 import { registerComputerHostRoutes } from './hosts-routes.js';
 
 // Logical points of the screenshot's frame: bounded so a bad value never reaches the desktop's input driver.
@@ -166,6 +166,20 @@ async function callHost(
   }
 }
 
+/**
+ * What a local agent reads when this machine has no Timon screen. It names the two settings that make a computer
+ * controllable (sharing, set on the OTHER computer, and the agent's target machine) and sends the agent to the user:
+ * it never suggests installing anything elsewhere, because the screen to drive is the one Timon Desktop already runs on.
+ */
+export function noScreenMessage(reason: string, here: string, hosts: readonly string[]): string {
+  const known = hosts.length > 0
+    ? `Computers that already share with this machine: ${hosts.join(', ')}.`
+    : 'No other computer shares with this machine yet.';
+  return `${reason} This agent runs on ${here}, which has no Timon screen. ${known} Two settings are needed to control another computer: `
+    + `on that computer, turn on sharing with ${here} in the Machines settings; then set it as this agent's target machine in the agent's settings. `
+    + 'Ask the user to do both, or use computer_use_propose to raise the request in the conversation. Do not try to install a daemon on another computer.';
+}
+
 /** `call` is injected in HTTP tests; production never accepts a caller-selected endpoint. */
 export function registerComputerRoutes(app: Router, deps: { call?: typeof callNativeComputer } = {}): void {
   const call = deps.call ?? callNativeComputer;
@@ -225,10 +239,10 @@ export function registerComputerRoutes(app: Router, deps: { call?: typeof callNa
       try {
         res.json({ ok: true, result: await call(command, args, actor, scope ? { ...scope, ...(agent ? { agent } : {}) } : {}) });
       } catch (error) {
-        // An agent with no desktop to reach is told where it runs, and that it can aim at another computer.
+        // An agent with no desktop to reach is told where it runs, which computers already share, and the two settings that aim it at one.
         if (actor === 'agent' && isDesktopMissing(error)) {
-          const here = hostname();
-          throw new NativeComputerError(apiError('computer_unavailable', `${(error as NativeComputerError).body.error} This agent runs on ${here}; to control another computer, set its target machine.`), 503);
+          const known = listHosts({ userId: req.auth?.user?.id ?? null, isSuperadmin: req.auth?.isSuperadmin === true }).map((host) => `${host.name} (${host.online ? 'online' : 'offline'})`);
+          throw new NativeComputerError(apiError('computer_unavailable', noScreenMessage((error as NativeComputerError).body.error, hostname(), known)), 503);
         }
         throw error;
       }
