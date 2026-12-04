@@ -50,9 +50,9 @@ export type RemoteMcpUserGrant = {
   expiresAt: number;
 };
 
-export type OAuthClient = { id: string; name: string; redirectUris: string[]; createdAt: number };
+export type OAuthServerClient = { id: string; name: string; redirectUris: string[]; createdAt: number };
 
-export type OAuthTokens = {
+export type IssuedOAuthTokens = {
   access_token: string;
   token_type: 'Bearer';
   expires_in: number;
@@ -92,7 +92,7 @@ function secret(prefix: string): string {
   return prefix + randomBytes(32).toString('base64url');
 }
 
-function toClient(row: ClientRow): OAuthClient {
+function toClient(row: ClientRow): OAuthServerClient {
   return { id: row.id, name: row.name, redirectUris: JSON.parse(row.redirect_uris) as string[], createdAt: row.created_at };
 }
 
@@ -124,7 +124,7 @@ export function validRedirectUri(raw: unknown): raw is string {
  * Whether `uri` is one the client registered. Exact match, except the port of
  * a loopback http URI, which a native app picks at random each run (RFC 8252 §7.3).
  */
-export function redirectUriRegistered(client: OAuthClient, uri: string): boolean {
+export function redirectUriRegistered(client: OAuthServerClient, uri: string): boolean {
   if (client.redirectUris.includes(uri)) return true;
   let asked: URL;
   try { asked = new URL(uri); } catch { return false; }
@@ -148,7 +148,7 @@ function purgeExpired(now: number): void {
 }
 
 /** RFC 7591: anyone reaching the endpoint may register a public client. */
-export function registerOAuthClient(input: { name?: unknown; redirectUris?: unknown }, now: number = Date.now()): OAuthClient {
+export function registerOAuthClient(input: { name?: unknown; redirectUris?: unknown }, now: number = Date.now()): OAuthServerClient {
   const uris = Array.isArray(input.redirectUris) ? [...new Set(input.redirectUris)] : [];
   if (uris.length === 0 || uris.length > OAUTH_MAX_REDIRECT_URIS) {
     throw new OAuthError('invalid_redirect_uri', `redirect_uris must list between 1 and ${OAUTH_MAX_REDIRECT_URIS} addresses`);
@@ -172,7 +172,7 @@ export function registerOAuthClient(input: { name?: unknown; redirectUris?: unkn
   return { id, name, redirectUris: uris as string[], createdAt: now };
 }
 
-export function getOAuthClient(id: unknown): OAuthClient | undefined {
+export function getOAuthClient(id: unknown): OAuthServerClient | undefined {
   if (typeof id !== 'string' || !id.startsWith(CLIENT_PREFIX)) return undefined;
   const row = db.prepare(`SELECT * FROM oauth_clients WHERE id = ?`).get(id) as ClientRow | undefined;
   return row ? toClient(row) : undefined;
@@ -222,7 +222,7 @@ function mintTokens(): { access: string; refresh: string } {
   return { access: secret(OAUTH_ACCESS_PREFIX), refresh: secret(OAUTH_REFRESH_PREFIX) };
 }
 
-function tokensOut(access: string, refresh: string, scope: string): OAuthTokens {
+function tokensOut(access: string, refresh: string, scope: string): IssuedOAuthTokens {
   return {
     access_token: access,
     token_type: 'Bearer',
@@ -245,7 +245,7 @@ export function exchangeAuthorizationCode(input: {
   redirectUri: unknown;
   codeVerifier: unknown;
   now?: number;
-}): OAuthTokens {
+}): IssuedOAuthTokens {
   const now = input.now ?? Date.now();
   if (typeof input.code !== 'string' || typeof input.clientId !== 'string') throw new OAuthError('invalid_request', 'code and client_id are required');
   const row = db.prepare(`DELETE FROM oauth_codes WHERE code_hash = ? RETURNING *`).get(hashSessionToken(input.code)) as {
@@ -273,7 +273,7 @@ export function exchangeAuthorizationCode(input: {
  * and so is the access token. A replaced refresh token presented again means
  * two parties hold it: the grant is revoked for both.
  */
-export function refreshOAuthGrant(input: { refreshToken: unknown; clientId: unknown; now?: number }): OAuthTokens {
+export function refreshOAuthGrant(input: { refreshToken: unknown; clientId: unknown; now?: number }): IssuedOAuthTokens {
   const now = input.now ?? Date.now();
   if (typeof input.refreshToken !== 'string' || typeof input.clientId !== 'string') {
     throw new OAuthError('invalid_request', 'refresh_token and client_id are required');
@@ -281,7 +281,7 @@ export function refreshOAuthGrant(input: { refreshToken: unknown; clientId: unkn
   const hash = hashSessionToken(input.refreshToken);
   // The revocation on a replay must commit: decided inside the transaction,
   // thrown after it.
-  const out = db.transaction((): OAuthTokens | null => {
+  const out = db.transaction((): IssuedOAuthTokens | null => {
     const reused = db.prepare(`SELECT id FROM oauth_grants WHERE previous_refresh_hash = ?`).get(hash) as { id: string } | undefined;
     if (reused) {
       db.prepare(`DELETE FROM oauth_grants WHERE id = ?`).run(reused.id);
@@ -385,6 +385,6 @@ export function revokeOAuthGrant(id: string, userId: string): boolean {
   return db.prepare(`DELETE FROM oauth_grants WHERE id = ? AND user_id = ?`).run(id, userId).changes > 0;
 }
 
-export function redirectHost(client: OAuthClient): string | null {
+export function redirectHost(client: OAuthServerClient): string | null {
   return redirectHostOf(client.redirectUris);
 }

@@ -31,7 +31,7 @@ import { MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, REMOTE_MCP_PATH } from './a
 import {
   exchangeAuthorizationCode, getOAuthClient, issueAuthorizationCode, listOAuthGrants, normalizeScope,
   OAUTH_SCOPE, OAuthError, redirectHost, redirectUriRegistered, refreshOAuthGrant, registerOAuthClient,
-  revokeOAuthGrant, revokeOAuthToken, validCodeChallenge, type OAuthClient,
+  revokeOAuthGrant, revokeOAuthToken, validCodeChallenge, type OAuthServerClient,
 } from './oauth-store.js';
 import { requestOrigin } from './origin.js';
 
@@ -141,7 +141,7 @@ const AuthorizeParams = z.object({
 type AuthorizeParams = z.infer<typeof AuthorizeParams>;
 
 type AuthorizeCheck =
-  | { ok: true; client: OAuthClient; redirectUri: string; codeChallenge: string; scope: string; state: string | undefined }
+  | { ok: true; client: OAuthServerClient; redirectUri: string; codeChallenge: string; scope: string; state: string | undefined }
   /** `redirect`: where the error goes back to the client; absent when the client or its address is not trusted. */
   | { ok: false; error: string; description: string; redirect?: string };
 
