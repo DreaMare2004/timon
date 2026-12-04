@@ -5,7 +5,6 @@
     "working": "{count, number} at work",
     "lead": "Lead: {name}",
     "curve": "{count, plural, one {# mission} other {# missions}} over the last 7 days",
-    "openInCanvas": "Open {name} in the canvas",
     "edit": "Edit",
     "empty": "No project yet.",
     "emptyDrop": "No project yet. Drop a project card here to move it into this workspace.",

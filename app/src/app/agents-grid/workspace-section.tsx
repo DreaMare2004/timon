@@ -5,7 +5,8 @@
  * Workspaces view's card used to show), its projects as cards, its sleeping
  * projects folded into chips, and a drop zone that moves a dragged project
  * into it. The caret at the end of the header folds the whole section to its
- * header (`sectionFolded` in `project-sections.ts` decides): a resting
+ * header, and a click anywhere else on the header does the same with the
+ * mouse (`sectionFolded` in `project-sections.ts` decides): a resting
  * workspace, all its projects asleep, comes folded and dimmed at the end of
  * the page, and shows its projects as cards once unfolded.
  *
@@ -16,9 +17,8 @@
  * border; its cards and chips stand one step above it, their hover one more:
  * every level goes the same way, lighter in dark, a deeper warm grey in light.
  */
-import { useId, useState, type DragEvent, type ReactNode } from 'react';
-import Link from 'next/link';
-import { Archive, ChevronDown, ChevronUp, MoreHorizontal, Pencil, Trash2, Waypoints } from 'lucide-react';
+import { useId, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { Archive, ChevronDown, ChevronUp, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
 import { defaultLookFor } from '@/components/mascot/agent-look';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,6 @@ import { autoColor, isIconUrl } from '@/lib/project-visual';
 import { cn } from '@/lib/utils';
 import type { PoleRecord } from '@/app/agents/agents-client';
 import { WorkspaceMenuSlot } from '@/app/agents/workspace-menu';
-import { NO_WORKSPACE, workspaceCanvasHref } from '@/app/agents/workspace-selection';
 import type { ProjectSection, SectionMember } from './project-sections';
 import type { Agent, Project } from './types';
 
@@ -144,6 +143,21 @@ function FoldCaret({ fold }: { fold: FoldControl }) {
   );
 }
 
+/** What a click on the header leaves alone: a control of its own, or anything a portal paints. */
+const HEADER_CONTROLS = 'button, a, input, select, textarea, label, [role="menuitem"], [role="menu"], [role="dialog"]';
+
+/**
+ * Whether a click on the header folds the section. React bubbles a portal's
+ * events through its owner, so a choice in the "…" menu or in a dialog a
+ * plugin's entry opens reaches the header too: only a click that lands in the
+ * header's own DOM counts. A drag over the name to copy it is no click either.
+ */
+export function headerClickFolds(header: Element, target: EventTarget | null, selection: string): boolean {
+  if (!(target instanceof Element) || !header.contains(target)) return false;
+  if (target.closest(HEADER_CONTROLS)) return false;
+  return selection.length === 0;
+}
+
 function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage, onEdit, onDelete, fold }: {
   section: ProjectSection<SectionGroup>;
   stats: SectionStats;
@@ -156,15 +170,28 @@ function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage
 }) {
   const workspace = section.workspace as PoleRecord | null;
   const name = workspace?.name ?? t('projectSections.unsorted');
-  const href = workspaceCanvasHref(workspace?.slug ?? NO_WORKSPACE);
   const lead = stats.lead;
+  // A mouse shortcut only: the caret stays the control a keyboard and a screen reader use.
+  const onClick = fold
+    ? (event: MouseEvent<HTMLElement>) => {
+      if (headerClickFolds(event.currentTarget, event.target, window.getSelection()?.toString() ?? '')) fold.onToggle();
+    }
+    : undefined;
   return (
-    <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1">
+    // The negative margins keep the header where it was; the padding gives its hover room.
+    <header
+      data-section-header=""
+      onClick={onClick}
+      className={cn(
+        '-mx-1.5 -my-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-2.5 py-1',
+        fold && 'cursor-pointer transition-colors hover:bg-[var(--timon-step-2)] motion-reduce:transition-none',
+      )}
+    >
       <div className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
         <WorkspaceDot workspace={workspace} />
         <h2 className="min-w-0 truncate text-[15px] font-semibold leading-tight">{name}</h2>
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:hidden">
-          <HeaderActions workspace={workspace} name={name} href={href} canManage={canManage} onEdit={onEdit} onDelete={onDelete} />
+          <HeaderActions workspace={workspace} name={name} canManage={canManage} onEdit={onEdit} onDelete={onDelete} />
           {fold && <FoldCaret fold={fold} />}
         </div>
       </div>
@@ -198,7 +225,7 @@ function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <MissionCurve perDay={stats.missionsPerDay} />
         <div className="hidden items-center gap-1 sm:flex">
-          <HeaderActions workspace={workspace} name={name} href={href} canManage={canManage} onEdit={onEdit} onDelete={onDelete} />
+          <HeaderActions workspace={workspace} name={name} canManage={canManage} onEdit={onEdit} onDelete={onDelete} />
           {fold && <FoldCaret fold={fold} />}
         </div>
       </div>
@@ -206,56 +233,39 @@ function SectionHeader({ section, stats, projectCount, projectsBySlug, canManage
   );
 }
 
-function HeaderActions({ workspace, name, href, canManage, onEdit, onDelete }: {
+function HeaderActions({ workspace, name, canManage, onEdit, onDelete }: {
   workspace: PoleRecord | null;
   name: string;
-  href: string;
   canManage: boolean;
   onEdit: (workspace: PoleRecord) => void;
   onDelete: (workspace: PoleRecord) => void;
 }) {
-  return <>
-    <Button asChild variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
-      <Link
-        href={href}
-        prefetch={false}
-        // The canvas is a view of the same route: the address changes without a server round trip.
-        onNavigate={(event) => {
-          event.preventDefault();
-          window.history.pushState(null, '', href);
-        }}
-        title={t('projectSections.openInCanvas', { name })}
-        aria-label={t('projectSections.openInCanvas', { name })}
-      >
-        <Waypoints aria-hidden className="size-4" />
-      </Link>
-    </Button>
-    {workspace && canManage && (
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            title={t('agentsViews.workspaceActions', { name })}
-            aria-label={t('agentsViews.workspaceActions', { name })}
-            className="size-8 text-muted-foreground hover:text-foreground"
-          >
-            <MoreHorizontal aria-hidden className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => onEdit(workspace)}>
-            <Pencil aria-hidden />{t('projectSections.edit')}
-          </DropdownMenuItem>
-          <WorkspaceMenuSlot pole={workspace} focused={false} canManage={canManage} />
-          <DropdownMenuItem variant="destructive" onSelect={() => onDelete(workspace)}>
-            <Trash2 aria-hidden />{t('confirmDialog.delete')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    )}
-  </>;
+  if (!workspace || !canManage) return null;
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          title={t('agentsViews.workspaceActions', { name })}
+          aria-label={t('agentsViews.workspaceActions', { name })}
+          className="size-8 text-muted-foreground hover:text-foreground"
+        >
+          <MoreHorizontal aria-hidden className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => onEdit(workspace)}>
+          <Pencil aria-hidden />{t('projectSections.edit')}
+        </DropdownMenuItem>
+        <WorkspaceMenuSlot pole={workspace} focused={false} canManage={canManage} />
+        <DropdownMenuItem variant="destructive" onSelect={() => onDelete(workspace)}>
+          <Trash2 aria-hidden />{t('confirmDialog.delete')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 export function WorkspaceSection({ section, stats, projectsBySlug, canManage, onEdit, onDelete, onDropProject, renderCard, resting = false, folded = false, onToggleFold, layout = 'cards' }: {
