@@ -1172,13 +1172,13 @@ export function apply(ctx) {
 
 Source: `examples/plugin-agents-view`. Manifest ID: `example-agents-view`. Minimum API: **22**.
 
-API 22. One registration in the keyed agents.view slot adds a view to the Agents page, listed in the view selector at its bottom left beside Canvas and Projects. The key is the view's name in the address (/agents?view=orbit); view says how the selector lists it: its name, its picto (an SVG painted as a mask) and its place. The component receives no props and is mounted only while its view is on screen; it fills the body of the page and keeps clear of the bars that float over it. useAgentsView() reads the page: the view on screen, the list of views, and select(key) to show another one. The same package adds an entry to a workspace's menu on the canvas through the list slot agents.workspace.menu: it is registered once and painted, after Timon's entries, for whichever workspace the menu opened on, which useAgentsWorkspaceMenu() names; MenuActionItem makes it one of the menu's items. Remove the plugin and its button leaves the selector and its entry the menu.
+API 22. One registration in the keyed agents.view slot adds a view to the Agents page, listed in the view selector at the top of the page beside Canvas and Projects. The key is the view's name in the address (/agents?view=orbit); view says how the selector lists it: its name, its picto (an SVG painted as a mask) and its place. The component receives no props and is mounted only while its view is on screen; it fills the body of the page and keeps clear of the bars that float over it. useAgentsView() reads the page: the view on screen, the list of views, and select(key) to show another one. The same package adds an entry to a workspace's menu on the canvas through the list slot agents.workspace.menu: it is registered once and painted, after Timon's entries, for whichever workspace the menu opened on, which useAgentsWorkspaceMenu() names; MenuActionItem makes it one of the menu's items. Remove the plugin and its button leaves the selector and its entry the menu.
 
 Permissions: none. Read the [related guide](slots.md).
 
 `timon plugin add ./examples/plugin-agents-view` installs this package on the target instance.
 
-From `examples/plugin-agents-view/lib/client.js`, line 45 (excerpt):
+From `examples/plugin-agents-view/lib/client.js`, line 46 (excerpt):
 
 ```js
 function OrbitView() {
@@ -1196,7 +1196,7 @@ function OrbitView() {
       justifyContent: 'center',
       gap: 12,
       textAlign: 'center',
-      padding: 'calc(var(--timon-topbar-h, 56px) + 16px) 16px 96px calc(var(--timon-nav-w, 56px) + 16px)',
+      padding: 'calc(var(--timon-topbar-h, 56px) + 16px + var(--timon-agents-switch-h, 0px)) 16px 96px calc(var(--timon-nav-w, 56px) + 16px)',
     },
   },
   React.createElement('h1', { style: { fontSize: 18, fontWeight: 600 } }, t('title')),

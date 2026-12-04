@@ -5,7 +5,7 @@ sidebar_position: 5
 
 A project associates a working directory with its agents and default roles. Use it to keep work aimed at the right repository and to give coding, review and coordination tasks suitable workers.
 
-Your projects are the **Projects** view of the **Agents** page: open **Agents** in the side menu and select **Projects** in the selector at the bottom left (see [The views of the Agents page](agents.md#the-views-of-the-agents-page)).
+Your projects are the **Projects** view of the **Agents** page: open **Agents** in the side menu and select **Projects** in the selector at the top of the page (see [The views of the Agents page](agents.md#the-views-of-the-agents-page)).
 
 1. Register the project from the project controls and choose its existing directory.
 2. Associate agents with it, using paths on the **daemon host**.
