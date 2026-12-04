@@ -3652,6 +3652,7 @@
         "permissionTool": "string | null",
         "preApprovedTools": "readonly string[]",
         "excludedServers?": "readonly string[] | undefined",
+        "allAccountConnectorsExcluded?": "boolean | undefined",
         "commandPolicy": "Readonly<{ denyPrograms: readonly string[]; denyCommands: readonly string[]; denyTimonCommands: readonly string[]; timonCliCommands: readonly string[]; }>"
       }
     },
