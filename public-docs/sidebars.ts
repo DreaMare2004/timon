@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
         "usage/import-agents",
         "usage/agent-tools",
         "usage/connectors",
+        "usage/google",
         "usage/missions",
         "usage/browser-recording",
         "usage/browser-annotations",

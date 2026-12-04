@@ -153,6 +153,7 @@ Everything below stays in the Timon folder (`~/.timon`, or `%USERPROFILE%\.timon
 | The list of missions, with their first message, title and summary | the database | as long as the Timon folder |
 | A provider's own conversation files (for example Codex's), which let a conversation resume | `provider-runs/` | 30 days after the mission ends (**Provider sessions kept after a mission ends**) |
 | Files attached in chat | the Timon folder | 30 days after the mission ends (**Chat attachments kept after a mission ends**) |
+| What agents read from a connected Google account (Gmail, Calendar, Drive): the content of each Google tool result, wherever the rows above keep it | the same places | 30 days at most, and erased at once when you disconnect the account, see [Google for agents](google.md#what-timon-keeps-and-for-how-long) |
 | Mission timelines | the database | 90 days (`TIMON_TRACE_SPANS_RETENTION_DAYS`) |
 | Logs and copies of the prompts sent to agents | `tmp/` | 14 days (`TIMON_LOG_RETENTION_DAYS`) |
 | Backups | `backups/` | see [Backups and the agent trash](settings.md#backups-and-the-agent-trash-system) |
