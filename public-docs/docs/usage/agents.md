@@ -165,7 +165,7 @@ Open an agent's editor by selecting its avatar or name in the chat, or from the 
 |---|---|
 | **Avatar** | The face the agent shows everywhere: an emoji, an image, or its mascot (see [Change an agent's avatar](#change-an-agents-avatar)). |
 | **Identity** | Name, technical identifier, colour, role, and the agent's identity docs. |
-| **Orchestration** | Which agents it may hand work to. |
+| **Orchestration** | Who it reports to, and which agents it may hand work to. |
 | **LLM** | Backend and model, in the [model picker](missions.md#choosing-a-model), and **Thinking level**. |
 | **Workspace** | Working folder, «Project tasks» and «Global context». |
 | **Permissions** | Permission mode, allowed and denied tools, and the tools you always allowed from a permission card. |
@@ -288,6 +288,7 @@ Imported agents are named `timon.<name>`, or `import.<name>` when agents that th
 - **Arrange.** Dragging an agent carries its sub-agents with it. A group you drag by its top agent stays where you drop it, even after a reload; right-click it and choose **Reset position** to put it back.
 - **Keyboard.** Press Tab to reach a node, Enter to open its chat, and Shift+F10 or the menu key to open its menu. Its card opens after a moment: Tab moves into it, Escape closes it.
 - **Node menu.** Right-click a node to open its chat, configure it, duplicate it, change who it reports to, move its project to another workspace, edit the workspace or delete the agent.
+- **Reporting line in the editor.** The **Orchestration** tab of the agent editor opens on **Reports to**: the agent it reports to, or **Default:** followed by where it hangs without one (its project's lead, its workspace, or the top of the chart). **Change** picks another agent or **Back to the default line**. When the agent reports to an agent outside its project, the tab warns that it shows in that agent's group instead of its project's. Moving an agent to another project, or making it an orchestrator, drops a reporting line that points outside its new project, whether you do it from the canvas, the editor, the CLI or an agent's tools.
 
 ## See what an agent is given at start
 
