@@ -9,6 +9,8 @@ They open the **Connectors** tab of **Capabilities**, above the MCP servers you 
 
 The section is provided by the **Official connectors** plugin, on by default (**Settings → Plugins**).
 
+Gmail, Calendar and Drive have a connector of their own, **Google for agents**, at the top of the same tab: one Google account feeds all three, with an access level per service. See [Google for agents](google.md).
+
 ## Connect a connector
 
 Each connector connects in one of three ways:
