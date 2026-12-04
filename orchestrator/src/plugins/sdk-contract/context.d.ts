@@ -17,6 +17,7 @@ import type { PluginEdition } from './edition.js';
 import type { PluginAsyncEffectHandle, PluginEffect, PluginEffectHandle, PluginSyncEffect } from './effects.js';
 import type { PluginEventKind } from './events.js';
 import type { PluginForgeChecks, PluginForgeIssue, PluginForgeIssueDetails, PluginForgeProposal, PluginForgeProposalInput, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository } from './forge.js';
+import type { PluginGoogle, PluginGoogleEventKind, PluginGoogleEventMap } from './google.js';
 import type { Router } from './http.js';
 import type { PluginPublicImage, PluginPublicImageOptions } from './public-images.js';
 import type { ScopedChat, ScopedLayout } from './layout.js';
@@ -500,6 +501,34 @@ export type PluginContext = {
         };
     };
     /**
+     * Gmail, Calendar and Drive of the Google accounts connected to Timon
+     * (API 22), `google:use` (sensitive) and the manifest's `google.scopes`.
+     * Every call goes through Google's remote MCP servers with the account's
+     * token, which stays in the daemon: there is no member that hands it out.
+     *
+     * A plugin sees only the accounts the person granted to it. The grant comes
+     * with a consent: `requestScopes` (or the `consentUrl` of a `scope_missing`
+     * error) returns Google's consent page, and once the person agrees, the
+     * account is granted to this plugin for the scopes asked. A plugin may ask
+     * for all its scopes at once. The person withdraws a grant in Timon's Google
+     * connector page.
+     *
+     * `callTool` picks Google's endpoint per call: `v1self` (default) or `v1`,
+     * whose sensitive tools (sending a mail…) ask the person to confirm during
+     * the call. `v1` needs a person: a call in a request a signed-in person made,
+     * or for an attended mission; a job, an unattended mission or a Timon
+     * without confirmations get `elicitation_unavailable`. A confirmation goes
+     * to `onElicitation`, which shows it; only the person's session accepts it
+     * (`answerElicitation`), and with nobody to ask it is declined at once.
+     *
+     * Every result is marked `{ source: 'google', account, expires_at }`: what
+     * the plugin derives from it is dropped by `expires_at` (30 days at most),
+     * on `google.retention.due`, and at once on `google.account.changed` with
+     * `change: 'removed'`. In a request, only the accounts the caller connected.
+     * Errors carry a `code` (`PluginGoogleErrorCode`) and `details`.
+     */
+    google: PluginGoogle;
+    /**
      * The inbox of the agents this plugin created (API 10), `messages:send` /
      * `messages:read` — sensitive: other agents' words. In a request the
      * account's own rules apply (`agents:communicate`); a job reaches only its
@@ -740,6 +769,11 @@ export type PluginContext = {
          * `origin` of the write; delivered inside the annotation owner's identity.
          */
         on<K extends PluginBrowserAnnotationEventKind>(kind: K, handler: (ev: PluginBrowserAnnotationEventMap[K]) => void | Promise<void>): () => void;
+        /**
+         * API 22: `google.account.changed`, `google.retention.due` also need `google:use`;
+         * only for the accounts granted to this plugin. They run as the plugin itself.
+         */
+        on<K extends PluginGoogleEventKind>(kind: K, handler: (ev: PluginGoogleEventMap[K]) => void | Promise<void>): () => void;
         on(kind: PluginEventKind, handler: (ev: unknown) => void): () => void;
     };
     /** Durable, ordered, optionally signed outgoing calls. */
