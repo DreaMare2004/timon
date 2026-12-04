@@ -68,7 +68,8 @@ export function WorkspaceDock({ selector, aside }: { selector: AgentsWorkspaceSe
     function measure() {
       // `fixed` resolves against the page's island in a split workspace: the probe is that box's bottom edge.
       const box = el!.getBoundingClientRect();
-      const views = scope.querySelector('[data-agents-view-selector]');
+      // What stands at the bottom left of the canvas (its style buttons), the view selector being at the top.
+      const views = scope.querySelector('[data-agents-bottom-left]');
       const actions = scope.querySelector('[data-agents-actions-trigger]');
       watch(views);
       const viewsBox = views?.getBoundingClientRect();
@@ -102,7 +103,7 @@ export function WorkspaceDock({ selector, aside }: { selector: AgentsWorkspaceSe
     watch(el);
     // Narrowed or widened, the dock moves the cards' edge with it.
     watch(dock.current);
-    // The view selector is painted once the plugins are in, and leaves with its last second view.
+    // What stands at the bottom left is painted once the canvas's styles are in.
     const mutations = typeof MutationObserver === 'undefined' || !(scope instanceof Element) ? null : new MutationObserver(() => measure());
     if (scope instanceof Element) mutations?.observe(scope, { childList: true });
     // The occupant paints its cards once it has read its stored state: the edge to measure appears then.

@@ -35,7 +35,7 @@ const BAR = '[data-agents-mobile-bar]';
 const DESKTOP: readonly CornerSpec[] = [
   { corner: 'top-left', selectors: ['[data-agents-rail-toggle="left"]'], fallback: { x: 120, y: 40 }, strength: 0.55 },
   { corner: 'top-right', selectors: ['[data-agents-canvas-controls]', '[data-agents-rail-toggle="right"]'], fallback: { x: 180, y: 48 }, strength: 1 },
-  { corner: 'bottom-left', selectors: ['[data-agents-view-selector]'], fallback: { x: 240, y: 56 }, strength: 1 },
+  { corner: 'bottom-left', selectors: ['[data-agents-bottom-left]'], fallback: { x: 240, y: 56 }, strength: 1 },
   {
     corner: 'bottom-right',
     selectors: ['[data-agents-actions-trigger]', '[data-agents-search-trigger]', '[data-agents-help-trigger]'],

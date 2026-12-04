@@ -2,22 +2,32 @@
 
 /**
  * The view selector of `/agents`: one button per view of the `agents.view`
- * slot, a picto and a name each, at the bottom left of the page.
+ * slot, a picto and a name each, at the top of the page, in the middle of
+ * the canvas's width, on a computer and on a phone. Every view holds it in
+ * the same place, so it does not move when the view changes: it floats over
+ * the canvas, and the other views leave a band for it at their top
+ * (`AGENTS_SWITCH_HEIGHT_VAR`).
  *
  * It lists what the slot holds and nothing else: a view a plugin registers
  * gets its button here without the page knowing it, and a single view leaves
  * no choice to offer, so nothing is painted.
- *
- * The product's notice cards share this corner of the window: while the
- * selector is under them, they stack above it.
  */
 
-import { useLayoutEffect, useRef, type MouseEvent, type ReactElement } from 'react';
+import { useLayoutEffect, type MouseEvent, type ReactElement } from 'react';
 import { Shapes } from 'lucide-react';
 import { Picto } from '@/components/picto';
 import { agentsViewHref, type AgentsViewEntry } from '@/lib/agents-views';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+/**
+ * Set on the page while the selector is painted: the room it takes under the
+ * top bar, its gap included. A view whose content starts at the top leaves
+ * that much more, and the canvas keeps its fitted nodes below it.
+ */
+export const AGENTS_SWITCH_HEIGHT_VAR = '--timon-agents-switch-h';
+/** 36 px of selector and 8 px of gap: added to the 16 px the views keep under the top bar, 12 px clear below it. */
+export const AGENTS_SWITCH_HEIGHT = 44;
 
 /** Read by `NoticesHost`: how far from the bottom of the window the notice cards start. */
 export const NOTICES_BOTTOM_VAR = '--timon-notices-bottom';
@@ -85,21 +95,18 @@ export function AgentsViewSelector({ views, active, onSelect }: {
   active: string;
   onSelect: (key: string) => void;
 }): ReactElement | null {
-  const nav = useRef<HTMLElement | null>(null);
-  const painted = views.length >= 2;
-  useNoticesAbove(nav, painted);
-  if (!painted) return null;
+  if (views.length < 2) return null;
   const follow = (event: MouseEvent<HTMLAnchorElement>, key: string) => {
     // A modified click keeps its meaning (new tab, new window): the entries are real links.
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (key !== active) onSelect(key);
   };
+  // Centred on the canvas, the menu rail left out, as the workspace wheel is; clear of the rail buttons in the top corners of a phone.
   return <nav
-    ref={nav}
     aria-label={t('agentsViews.selector')}
     data-agents-view-selector
-    className="fixed bottom-4 left-[calc(var(--timon-nav-w)+16px)] z-[5] flex max-w-[calc(58%-var(--timon-nav-w)-1.5rem)] items-center gap-0.5 overflow-x-auto rounded-xl bg-card/90 p-1 shadow-elev-2 backdrop-blur scrollbar-none lg:max-w-[calc(50%-var(--timon-nav-w)-7rem)]"
+    className="fixed left-[calc(var(--timon-nav-w)+(100%-var(--timon-nav-w))/2)] top-[calc(var(--timon-topbar-h)+12px)] z-[5] flex max-w-[calc(100%-var(--timon-nav-w)-6rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-card/90 p-1 shadow-elev-2 backdrop-blur scrollbar-none"
   >
     {views.map((view) => {
       const on = view.key === active;
@@ -116,7 +123,8 @@ export function AgentsViewSelector({ views, active, onSelect }: {
         )}
       >
         <ViewPicto view={view} />
-        <span className="max-w-[9rem] truncate">{view.label}</span>
+        {/* Between the two widget rails of a narrow computer the canvas's top-right buttons come near: the pictos alone, named by their title. */}
+        <span className="max-w-[9rem] truncate lg:max-xl:sr-only">{view.label}</span>
       </a>;
     })}
   </nav>;

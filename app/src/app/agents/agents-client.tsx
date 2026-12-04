@@ -83,6 +83,7 @@ import { workspaceCardOrder, workspaceChoices, type AgentsWorkspaceSelector } fr
 import { WorkspaceDock } from './workspace-dock';
 import { useSelectorMask } from './canvas-selector-mask';
 import { useAgentsTopRightInset } from './agents-widget-rails';
+import { AGENTS_SWITCH_HEIGHT_VAR } from './agents-view-selector';
 import { dragsAtOnce, touchPress, zoomTakes } from './canvas-touch-press';
 
 import { AGENTS_STRUCTURE_CHANGED_EVENT, AgentsOrganizationContext } from '@/lib/agents-actions';
@@ -689,7 +690,8 @@ export function AgentsClient() {
     // agents row makes it vary, so a fixed number regularly underestimated
     // the occupied space and let fitNodes() wedge nodes under the header
     // (e.g. a .main agent's avatar clipped at the top of the screen).
-    const topInset = () => chromeVar('--timon-topbar-h', 72) + 16;
+    // The view selector floats under it, at the top of the canvas: its room is published with it.
+    const topInset = () => chromeVar('--timon-topbar-h', 72) + 16 + chromeVar(AGENTS_SWITCH_HEIGHT_VAR, 0);
     // How high something painted over the foot of the stage stands above its bottom edge: 0 when it is not painted.
     const riseOf = (selector: string) => {
       // The page's own buttons stand beside the canvas, in the page's box: the whole page is looked through.
@@ -700,10 +702,10 @@ export function AgentsClient() {
     };
     // How high the workspace selector stands above the bottom of the stage: read live, it is lowered and raised, and climbs above the bottom row.
     const selectorRise = () => riseOf('[data-agents-workspace-dock]');
-    // The view selector and the page's buttons, as they stand now: they stack on a narrow page.
+    // What stands at the bottom left and the page's buttons, as they stand now: they stack on a narrow page.
     const bottomRowRise = () => Math.max(
       riseOf('[data-agents-mobile-bar]'),
-      riseOf('[data-agents-view-selector]'),
+      riseOf('[data-agents-bottom-left]'),
       riseOf('[data-agents-actions-trigger]'),
       riseOf('[data-agents-help-trigger]'),
     );
