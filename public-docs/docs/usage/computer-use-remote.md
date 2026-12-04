@@ -21,6 +21,16 @@ The host opens the connection, never the agent's daemon. You pair the agent's da
 
 A command goes through only if the application is on **both** lists. When the two lists give different modes, the stricter one wins: if either side says **background**, the agent works in the background. Neither side can widen what the other allows. Only a person can change either list: an agent cannot, whatever its account holds.
 
+### All applications, on either side
+
+Both sides can also use [All applications](computer-use.md#allow-every-application) instead of a list. On the host, switch on **All applications** for an agent in that machine's **Computer sharing** settings: the agent may then drive every application of this computer except the ones in the exclusion list, which starts with password managers, terminals and Timon itself. The two sides combine like this:
+
+- **Both on**: every application except the exclusions of both sides together.
+- **Only the agent's side on**: the applications listed on the host, minus the agent's exclusions.
+- **Only the host's side on**: the applications on the agent's list, minus the host's exclusions.
+
+An exclusion always wins, the stricter mode still applies, and an application reached through an "All applications" side takes the agent's default mode. Turn it on only for an agent you trust: it can reach whatever is open on this computer, including windows you forgot about. Timon's own windows stay off limits whatever the lists say.
+
 The [stop switch](computer-use.md#stop-it-at-any-time), the banner and the action journal work on the host as they do for a local agent.
 
 ## Set it up
