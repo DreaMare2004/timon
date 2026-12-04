@@ -250,7 +250,7 @@ function FieldControl({ field, value, error, disabled, onChange, onBlur }: Field
                 data-option={option}
                 className={cn(
                   'flex max-w-full items-center gap-1 rounded-md px-2.5 py-1 text-[12px] transition-colors [overflow-wrap:anywhere] disabled:opacity-60',
-                  on ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-accent hover:text-accent-foreground',
+                  on ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-accent hover:text-accent-foreground dark:bg-background dark:hover:bg-accent',
                 )}
               >
                 {on && control === 'multi' ? <Check className="size-3 shrink-0" aria-hidden /> : null}
@@ -360,7 +360,7 @@ export function ElicitationCard(): ReactElement | null {
           target="_blank"
           rel="noopener noreferrer"
           title={request.url}
-          className="flex w-fit max-w-full items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-[12.5px] text-foreground hover:bg-accent hover:text-accent-foreground"
+          className="flex w-fit max-w-full items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-[12.5px] text-foreground hover:bg-accent hover:text-accent-foreground dark:bg-background dark:hover:bg-accent"
           data-elicitation-link
         >
           <ExternalLink className="size-3.5 shrink-0" aria-hidden />
