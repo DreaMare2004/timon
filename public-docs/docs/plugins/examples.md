@@ -1346,7 +1346,7 @@ function CiLine() {
     }] : [])
   }, [report, slug, state])
 
-  if (!signal || !state) return null
+  if (!signal || !slug || !state) return null
   return h(ProjectSignalLine, {
     icon: picto(CI_ICON),
     label: t('line'),
