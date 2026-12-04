@@ -45,6 +45,16 @@
        not left at 0px before the first paint. */
     --timon-topbar-h: 68px;
     --timon-chrome-fill: hsl(var(--chrome));
+    /* Steps above the page that always go one way: a little of the text
+       colour mixed into the page's. Lighter at each step in dark, a warmer,
+       deeper grey at each step in light, never back towards the page's own
+       white. The theme's surface scale cannot serve: in light its odd steps
+       (cards, menus) go whiter than the canvas, so a card on a tinted block
+       zigzags. Opaque, so a dragged or hovered card never lets its block
+       through. Used by nested blocks: block, tile on it, tile hovered. */
+    --timon-step-1: color-mix(in oklab, hsl(var(--foreground)) 3.5%, hsl(var(--background)));
+    --timon-step-2: color-mix(in oklab, hsl(var(--foreground)) 6.5%, hsl(var(--background)));
+    --timon-step-3: color-mix(in oklab, hsl(var(--foreground)) 9%, hsl(var(--background)));
     /* Islands: every zone of a split screen is a rounded panel and the
        backdrop (the chrome colour) is the only separator between them. The
        radius matches the corners painted by components/chrome-corners.tsx. */

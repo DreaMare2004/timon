@@ -605,7 +605,7 @@ export function AgentsGridClient() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('agentsGrid.filterProject')}
                 aria-label={t('agentsGrid.filterProject')}
-                className="h-8 border-border/60 bg-card/70 pl-8 text-[12.5px] backdrop-blur"
+                className="h-8 border-border/60 bg-[var(--timon-step-1)] pl-8 text-[12.5px]"
               />
             </div>
             <SortMenu value={sortMode} onChange={chooseSort} />
@@ -624,7 +624,7 @@ export function AgentsGridClient() {
                   'inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-[10px] transition-colors',
                   showHidden
                     ? 'border-primary/60 bg-primary/10 text-primary'
-                    : 'border-border/60 bg-card/60 text-muted-foreground backdrop-blur hover:text-foreground',
+                    : 'border-border/60 bg-[var(--timon-step-1)] text-muted-foreground hover:text-foreground',
                 )}
               >
                 <EyeOff className="size-3.5" />
@@ -670,7 +670,7 @@ export function AgentsGridClient() {
                 auto-fill bounded by the container width → 3 columns on a large
                 screen, 2 then 1 when the rails eat the room. */}
             {nothingShown ? (
-              <p className="rounded-xl bg-card/60 p-10 text-center text-[12.5px] text-muted-foreground">
+              <p className="rounded-xl bg-[var(--timon-step-1)] p-10 text-center text-[12.5px] text-muted-foreground">
                 {loading ? t('agentsGrid.loading') : t('agentsGrid.noMatchingProject')}
               </p>
             ) : chosen ? (

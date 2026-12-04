@@ -10,8 +10,9 @@
  * In the list layout a section shows every project as a row, the sleeping ones
  * included: a list is read top to bottom, there is nothing to fold.
  *
- * A section is a sunken surface, rounded, with no border: the workspaces read
- * apart from each other, and the cards stand raised on it in both themes.
+ * A section is a light block one step above the page, rounded, with no
+ * border; its cards and chips stand one step above it, their hover one more:
+ * every level goes the same way, lighter in dark, a deeper warm grey in light.
  */
 import { useState, type DragEvent, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -271,10 +272,10 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
         const slug = event.dataTransfer.getData(PROJECT_DRAG_TYPE);
         if (slug) onDropProject(slug, section);
       }}
-      // A sunken well, a step below the page in both themes, holding raised
-      // cards: each workspace reads as one block, with no border.
+      // The page's first step, its cards the second (`--timon-step-*`): one
+      // way in both themes, each workspace one block, with no border.
       className={cn(
-        'flex flex-col gap-3 rounded-2xl bg-[hsl(var(--surface-sunken))] p-3 transition-shadow motion-reduce:transition-none',
+        'flex flex-col gap-3 rounded-2xl bg-[var(--timon-step-1)] p-3 transition-shadow motion-reduce:transition-none',
         over && 'ring-2 ring-primary/50',
       )}
     >
@@ -295,7 +296,7 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
       )}
 
       {projectCount === 0 && (
-        <p className="rounded-xl bg-card/60 px-4 py-5 text-center text-[12.5px] text-muted-foreground">
+        <p className="rounded-xl bg-[var(--timon-step-2)] px-4 py-5 text-center text-[12.5px] text-muted-foreground">
           {canManage ? t('projectSections.emptyDrop') : t('projectSections.empty')}
         </p>
       )}
@@ -310,7 +311,7 @@ export function WorkspaceSection({ section, stats, projectsBySlug, canManage, on
               onDragStart={(event) => startProjectDrag(event, g.project.slug)}
               onClick={() => setUnfolded(true)}
               title={t('projectSections.asleepSince')}
-              className="inline-flex max-w-[14rem] items-center gap-1.5 rounded-full bg-card py-1 pl-1 pr-3 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex max-w-[14rem] items-center gap-1.5 rounded-full bg-[var(--timon-step-2)] py-1 pl-1 pr-3 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--timon-step-3)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <MiniProjectFace project={g.project} />
               <span className="min-w-0 truncate">{g.project.name || g.project.slug}</span>
