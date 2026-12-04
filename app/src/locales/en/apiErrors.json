@@ -788,6 +788,14 @@
     "remote_requires_https": "A Chrome on another computer can only pair over HTTPS.",
     "remote_origin_required": "A Chrome that pairs through the app's address must say which HTTPS address it uses.",
     "local_only_route": "This route is for the Chrome of the computer Timon runs on.",
-    "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address."
+    "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address.",
+    "google_unavailable": "Google is not available in this build.",
+    "google_not_connected": "This Google account is not connected.",
+    "google_reconnect_required": "This Google account must be reconnected.",
+    "google_upstream": "Google could not be reached. Try again.",
+    "google_no_service": "Choose at least one service.",
+    "google_failed": "The Google connector could not complete the request.",
+    "google_grant_not_found": "This plugin was not granted this Google account.",
+    "google_consent_not_found": "This request has expired or was already answered."
   }
 }
