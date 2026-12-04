@@ -54,6 +54,15 @@ export function parseProjectsActivity(raw: unknown): ProjectsActivity {
   return { activity, inMission, days, workspaces };
 }
 
+/**
+ * When a project was last active: the activity route's reading, else the
+ * project record's `last_activity` (only moved when a mission ends, but there
+ * before the route answers). `null` when neither knows of any.
+ */
+export function projectLastActivity(activity: ProjectsActivity | null, project: { slug: string; last_activity?: number | null }): number | null {
+  return Math.max(activity?.activity[project.slug.toLowerCase()] ?? 0, project.last_activity ?? 0) || null;
+}
+
 /** Agents in a mission on a project, slug compared without case. */
 export function agentsInMission(activity: ProjectsActivity, slug: string): string[] {
   return activity.inMission[slug.toLowerCase()] ?? [];

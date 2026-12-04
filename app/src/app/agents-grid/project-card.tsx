@@ -58,7 +58,7 @@ import { STATE_VISUALS, type ActiveState } from '@/lib/agent-state';
 import { openTerminalWindow } from '@/lib/terminal-web';
 import { agentLabel } from '@/lib/agent-label';
 import { resolveRole } from '@/lib/roles';
-import { humanAge, type Agent, type Project } from './types';
+import { lastSeenLabel, type Agent, type Project } from './types';
 import { cardPrimary, commandsProblem, HOST_SOURCE, readProject } from './project-health';
 import { ProjectDisc } from './project-disc';
 
@@ -310,7 +310,7 @@ export function ProjectCard({
   }
 
   const row = layout === 'row';
-  const lastSeen = lastActivity ? t('agentsGrid.card.activeAgo', { age: humanAge(Math.max(0, now - lastActivity)) }) : t('agentsGrid.card.noActivity');
+  const lastSeen = lastSeenLabel(lastActivity, now);
 
   const avatar = (
     <ProjectDisc project={project} color={color} small={row}>

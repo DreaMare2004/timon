@@ -65,7 +65,7 @@ import { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { useCan } from '@/hooks/use-me';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { agentsInMission, EMPTY_PROJECTS_ACTIVITY, useProjectsActivity } from '@/lib/projects-activity';
+import { agentsInMission, EMPTY_PROJECTS_ACTIVITY, projectLastActivity, useProjectsActivity } from '@/lib/projects-activity';
 import type { PoleRecord } from '@/app/agents/agents-client';
 import { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
 import { setProjectPole } from '@/app/agents/hierarchy-actions';
@@ -300,7 +300,6 @@ export function AgentsGridClient() {
   }, [loadCore]);
 
   /* ── Grouping: project → agents ───────────────────────────────────────── */
-  const activity = projectsActivity?.activity;
   const groups = useMemo(() => {
     const bySlug = new Map<string, Project>();
     for (const p of projects) bySlug.set(p.slug.toLowerCase(), p);
@@ -335,12 +334,12 @@ export function AgentsGridClient() {
         main,
         secondaries,
         rank,
-        at: Math.max(activity?.[slug] ?? 0, project.last_activity ?? 0),
+        at: projectLastActivity(projectsActivity, project) ?? 0,
       });
     }
 
     return built;
-  }, [projects, agents, activity, stateByAgent]);
+  }, [projects, agents, projectsActivity, stateByAgent]);
 
   /* ── Every project's reading: the band, the urgency sort ──────────────── */
   // What the project's lines report (`project.signal`), every project of the

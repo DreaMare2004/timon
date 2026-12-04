@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agentsInMission, parseProjectsActivity } from './projects-activity';
+import { agentsInMission, parseProjectsActivity, projectLastActivity } from './projects-activity';
 
 const days = ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'];
 
@@ -26,4 +26,12 @@ test('an older daemon sends the activity alone; a malformed curve is dropped', (
   const short = parseProjectsActivity({ activity: {}, in_mission: {}, days, workspaces: { w: { missions_per_day: [1, 2] } } });
   assert.deepEqual(short.workspaces, {});
   assert.deepEqual(parseProjectsActivity(null).days, []);
+});
+
+test('a project\'s last activity takes the later of the route and the record, slug without case', () => {
+  const activity = parseProjectsActivity({ activity: { shop: 500 } });
+  assert.equal(projectLastActivity(activity, { slug: 'Shop', last_activity: 300 }), 500);
+  assert.equal(projectLastActivity(activity, { slug: 'shop', last_activity: 900 }), 900);
+  assert.equal(projectLastActivity(null, { slug: 'blog', last_activity: 200 }), 200);
+  assert.equal(projectLastActivity(activity, { slug: 'blog' }), null);
 });
