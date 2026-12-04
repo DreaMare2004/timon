@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * The canvas's arrangement buttons, beside the workspace wheel: Free
+ * The canvas's arrangement buttons, at its bottom left: Free
  * constellation, Circle, Line, Org chart. Free constellation is the slot's
  * fallback, the reporting graph with its forces: the way out of an
  * arrangement, which is remembered across reloads. The pressed arrangement,
  * selected again, goes back there too. On a phone the same four are entries
  * of the bottom bar's menu, under the views.
  */
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Check, Orbit } from 'lucide-react';
 import { MenuActionItem } from '@/components/ui/menu-action-item';
 import type { AgentsViewEntry } from '@/lib/agents-views';
@@ -16,6 +16,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { ARRANGEMENTS } from './canvas-arrangements';
 import { StyleIcon } from './canvas-style-menu';
+import { useNoticesAbove } from './agents-view-selector';
 
 type Choice = { key: string; label: string; icon: ReactNode; on: boolean; title: string; target: string };
 
@@ -44,6 +45,25 @@ function arrangementChoices(styles: readonly AgentsViewEntry[], active: string |
       target: back ? back.key : style.key,
     };
   })];
+}
+
+/**
+ * The bottom left corner of the canvas on a computer, where its style
+ * buttons stand (the arrangements, and a plugin's styles): the view selector
+ * is at the top of the page. The workspace dock and the canvas's fit measure
+ * it by its marker; the notice cards stack above it while it is painted.
+ */
+export function CanvasStyleCorner({ children }: { children: ReactNode }) {
+  const corner = useRef<HTMLDivElement>(null);
+  // Measured, so an empty corner (no arrangement, one style) lifts nothing: it has no box.
+  useNoticesAbove(corner, true, 'canvas-styles');
+  return <div
+    ref={corner}
+    data-agents-bottom-left
+    className="fixed bottom-4 left-[calc(var(--timon-nav-w)+16px)] z-[5] flex items-center gap-2 empty:hidden"
+  >
+    {children}
+  </div>;
 }
 
 export function CanvasArrangementBar({ styles, active, select }: {

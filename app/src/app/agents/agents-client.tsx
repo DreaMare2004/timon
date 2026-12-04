@@ -14,7 +14,7 @@ import {
   type CanvasPoint,
 } from '@/lib/agents-canvas-style';
 import { CanvasStyleMenu } from './canvas-style-menu';
-import { CanvasArrangementBar, CanvasArrangementMenuItems } from './canvas-arrangement-bar';
+import { CanvasArrangementBar, CanvasArrangementMenuItems, CanvasStyleCorner } from './canvas-arrangement-bar';
 import { useAgentsMobileBar } from './agents-mobile-bar';
 import { useAgentsReveal } from './agents-reveal';
 import { WorkspaceSheetChip } from './workspace-sheet';
@@ -2313,10 +2313,14 @@ export function AgentsClient() {
             {workspace !== ALL_WORKSPACES && <MenuActionItem icon={<LocateFixed />} onClick={() => controlsRef.current?.recenter()}>{i18n('agentsPage.recenterWorkspace')}</MenuActionItem>}
           </>, mobileBar.menu)}
         </>
-        : <WorkspaceDock
-          selector={workspaceSelector}
-          aside={<CanvasArrangementBar styles={styles} active={selectedStyle?.key ?? null} select={selectStyle} />}
-        />}
+        : <>
+          {/* The style buttons at the bottom left, before the wheel in the page as on screen. */}
+          <CanvasStyleCorner>
+            <CanvasArrangementBar styles={styles} active={selectedStyle?.key ?? null} select={selectStyle} />
+            {selectedStyle && <CanvasStyleMenu styles={styles} active={selectedStyle} select={selectStyle} corner="bottom-left" />}
+          </CanvasStyleCorner>
+          <WorkspaceDock selector={workspaceSelector} />
+        </>}
 
       <NodeCardHost controller={cardRef} stageRef={stageRef} describe={describeNode} reload={reload} />
 
@@ -2326,7 +2330,8 @@ export function AgentsClient() {
 
       {/* Marked for the corner fade, which measures it (cf. canvas-corner-fade). */}
       <div data-agents-canvas-controls className={cn('fixed top-[calc(var(--timon-topbar-h)+12px)] z-[5] flex gap-2', topRightInset)}>
-        {selectedStyle && <CanvasStyleMenu
+        {/* On a computer the style menu stands with the arrangements, at the bottom left. */}
+        {mobileBar && selectedStyle && <CanvasStyleMenu
           styles={styles}
           active={selectedStyle}
           select={selectStyle}

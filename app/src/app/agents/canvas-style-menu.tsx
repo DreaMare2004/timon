@@ -18,13 +18,16 @@ export function StyleIcon({ style }: { style: AgentsViewEntry }) {
 
 /**
  * Lists the styles of the `agents.canvas.style` slot, but the arrangements,
- * which have their buttons beside the workspace wheel. One style left leaves
- * no choice to offer: nothing is painted until a plugin adds another.
+ * which have their own buttons. One style left leaves no choice to offer:
+ * nothing is painted until a plugin adds another. On a computer it stands
+ * beside the arrangements at the bottom left and opens upward; on a phone,
+ * with the canvas's top-right controls.
  */
-export function CanvasStyleMenu({ styles, active, select }: {
+export function CanvasStyleMenu({ styles, active, select, corner = 'top-right' }: {
   styles: readonly AgentsViewEntry[];
   active: AgentsViewEntry;
   select: (key: string) => void;
+  corner?: 'top-right' | 'bottom-left';
 }) {
   const offered = styles.filter((style) => !isArrangement(style.key));
   if (offered.length < 2) return null;
@@ -39,7 +42,7 @@ export function CanvasStyleMenu({ styles, active, select }: {
     >
       <StyleIcon style={shown} />
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" aria-label={label}>
+    <DropdownMenuContent align={corner === 'bottom-left' ? 'start' : 'end'} side={corner === 'bottom-left' ? 'top' : 'bottom'} aria-label={label}>
       <DropdownMenuRadioGroup value={active.key} onValueChange={select}>
         {offered.map((style) => <DropdownMenuRadioItem key={style.key} value={style.key} className="gap-2">
           <StyleIcon style={style} />

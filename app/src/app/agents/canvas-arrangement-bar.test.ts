@@ -1,8 +1,8 @@
 /**
- * The arrangement buttons beside the workspace wheel: Free constellation and
- * the three arrangements, named, the one on screen pressed, Free
- * constellation and the pressed arrangement taking the canvas back to the
- * reporting graph.
+ * The arrangement buttons at the bottom left of the canvas: Free
+ * constellation and the three arrangements, named, the one on screen
+ * pressed, Free constellation and the pressed arrangement taking the canvas
+ * back to the reporting graph.
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
@@ -20,7 +20,7 @@ const STYLES = [
   entry('rows', 'Rows'),
 ];
 
-async function mount(ctx: TestContext, styles: readonly AgentsViewEntry[], first: string) {
+async function mount(ctx: TestContext, styles: readonly AgentsViewEntry[], first: string, cornered = false) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/agents', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -36,14 +36,15 @@ async function mount(ctx: TestContext, styles: readonly AgentsViewEntry[], first
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
-  const { CanvasArrangementBar } = await import('./canvas-arrangement-bar');
+  const { CanvasArrangementBar, CanvasStyleCorner } = await import('./canvas-arrangement-bar');
   const host = dom.window.document.getElementById('root')!;
   const root = createRoot(host);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   const picked: string[] = [];
   function Canvas() {
     const [active, setActive] = React.useState(first);
-    return React.createElement(CanvasArrangementBar, { styles, active, select: (key: string) => { picked.push(key); setActive(key); } });
+    const bar = React.createElement(CanvasArrangementBar, { styles, active, select: (key: string) => { picked.push(key); setActive(key); } });
+    return cornered ? React.createElement(CanvasStyleCorner, null, bar) : bar;
   }
   ctx.after(async () => {
     await act(() => root.unmount());
@@ -95,4 +96,22 @@ test('a plugin\'s style on screen presses no button, and a missing arrangement l
 test('without any arrangement nothing is painted', async (t) => {
   const bar = await mount(t, [STYLES[0]!], 'constellation');
   assert.equal(bar.host.innerHTML, '');
+});
+
+test('on a computer the buttons stand in the bottom left corner, which the wheel and the fit measure', async (t) => {
+  const bar = await mount(t, STYLES, 'constellation', true);
+  const corner = bar.host.querySelector<HTMLElement>('[data-agents-bottom-left]')!;
+  assert.ok(corner, 'marked for the workspace dock, the fit and the corner fade');
+  assert.match(corner.className, /\bfixed\b/);
+  assert.match(corner.className, /\bbottom-4\b/);
+  assert.match(corner.className, /\bleft-\[calc\(var\(--timon-nav-w\)\+16px\)\]/, 'beside the menu rail, at the left');
+  assert.doesNotMatch(corner.className, /\bborder\b/, 'an island, no border');
+  assert.ok(corner.querySelector('[data-agents-arrangements]'));
+});
+
+test('a corner with no arrangement stays empty, hidden', async (t) => {
+  const bar = await mount(t, [STYLES[0]!], 'constellation', true);
+  const corner = bar.host.querySelector<HTMLElement>('[data-agents-bottom-left]')!;
+  assert.equal(corner.childElementCount, 0);
+  assert.match(corner.className, /\bempty:hidden\b/);
 });
