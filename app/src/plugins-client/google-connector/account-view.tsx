@@ -12,6 +12,7 @@ import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/
 import { TonePill } from '@/components/provider-page/provider-status-pill';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { t } from '@/lib/i18n';
+import { refreshGoogleAccountNames } from '@/components/chat/google-content-block';
 import { AgentsDialog } from './agents-dialog';
 import { GoogleCallError, googleApi, openConsent } from './api';
 import {
@@ -128,6 +129,8 @@ export function AccountView({ account, refresh, onGone }: {
       if (done.revocation && !done.revocation.ok) toast.warning(t('googleConnector.toast.revocationPending', { email: account.email }));
       else toast.success(t('googleConnector.toast.disconnected', { email: account.email }));
       await refresh();
+      // Open conversations hide this account's Google content without waiting for their next read.
+      refreshGoogleAccountNames();
       onGone();
     } catch (err) {
       toast.error((err as Error).message);
