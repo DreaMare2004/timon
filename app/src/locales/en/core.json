@@ -43,8 +43,6 @@
     "workspacesFailed": "Could not load workspaces.",
     "unassigned": "No workspace",
     "agentCount": "{count, plural, one {# agent} other {# agents}}",
-    "moreCount": "+{count, number}",
-    "moreAgents": "{count, plural, one {# more agent} other {# more agents}}",
     "workspaceActions": "Actions for {name}",
     "createWorkspace": "Create a workspace",
     "rename": "Rename",

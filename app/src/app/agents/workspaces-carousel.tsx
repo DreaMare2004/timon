@@ -10,8 +10,8 @@
  * card's own scroll when its content overflows.
  *
  * The cards are `workspace-card.tsx`, with their link (which
- * chooses the workspace and closes the drawer), their menu and the creation
- * of a workspace last. The motion lives outside React: a frame writes
+ * chooses the workspace and closes the drawer), their menu, their projects
+ * (a tile opens the project's window) and the creation of a workspace last. The motion lives outside React: a frame writes
  * transforms and opacities only.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
@@ -19,6 +19,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { usePrefersReducedMotion } from '@/components/mascot/agent-mascot';
 import { announceAgentsChanged } from '@/lib/agents-changed';
+import { useProjectsActivity } from '@/lib/projects-activity';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { PoleRecord } from './agents-client';
@@ -77,6 +78,8 @@ export function WorkspacesCarousel({ active, onOpen }: {
 }) {
   const { canManage, data, failed, reload, directory, dialog, setDialog, deleting, remove } = useWorkspaceDirectory({ onChanged: announceAgentsChanged });
   const reduced = usePrefersReducedMotion();
+  // Read once for every card: each would otherwise poll the route on its own.
+  const activity = useProjectsActivity();
   const pages = useMemo<Page[]>(() => !data ? [] : [
     ...data.workspaces.map((workspace) => ({ key: workspace.slug, workspace })),
     { key: NO_WORKSPACE },
@@ -312,7 +315,7 @@ export function WorkspacesCarousel({ active, onOpen }: {
             : <WorkspaceCard
               workspace={page.workspace}
               members={directory.byWorkspace.get(page.key) ?? { projects: [], agents: [] }}
-              projectsBySlug={directory.projectsBySlug}
+              activity={activity}
               onEdit={page.workspace && canManage ? setDialog : undefined}
               onDelete={page.workspace && canManage ? remove : undefined}
               deleting={deleting}

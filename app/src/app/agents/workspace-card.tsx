@@ -1,26 +1,26 @@
 'use client';
 
 /**
- * A workspace's card, as the Workspaces view shows it: its name and colour,
- * its counts, its projects and the heads of its agents, a link to the canvas
- * filtered on it, and its menu.
+ * A workspace's card, as the canvas's drawer shows it on a phone: its name
+ * and colour, its counts, a link to the canvas filtered on it and its menu,
+ * then its projects as tiles, the most recently active first. The header
+ * stays put; the tiles scroll under it. A tile opens the project's window.
  */
-import { useId } from 'react';
+import { useId, useState, type SyntheticEvent } from 'react';
 import Link from 'next/link';
 import { Archive, ArrowUpRight, Layers, MoreHorizontal, Palette, Pencil, Trash2 } from 'lucide-react';
-import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
-import { defaultLookFor } from '@/components/mascot/agent-look';
-import { ProjectLogo } from '@/components/project-badge';
+import { ProjectEditDialog } from '@/components/project-edit-dialog';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { announceAgentsChanged } from '@/lib/agents-changed';
 import { t } from '@/lib/i18n';
+import { autoColor } from '@/lib/project-visual';
+import { projectLastActivity, type ProjectsActivity } from '@/lib/projects-activity';
 import { cn } from '@/lib/utils';
-import type { Agent, Project } from '../agents-grid/types';
+import { ProjectDisc } from '../agents-grid/project-disc';
+import { lastSeenLabel, type Agent, type Project } from '../agents-grid/types';
 import type { PoleRecord } from './agents-client';
 import { NO_WORKSPACE, workspaceCanvasHref } from './workspace-selection';
-import { agentLabel } from '@/lib/agent-label';
-
-const PREVIEW_LIMIT = 4;
 
 export type WorkspaceData = { workspaces: PoleRecord[]; projects: Project[]; agents: Agent[] };
 export type WorkspaceMembers = { projects: Project[]; agents: Agent[] };
@@ -28,10 +28,31 @@ export type WorkspaceDialog =
   | { mode: 'create-workspace'; pole?: undefined }
   | { mode: 'rename-workspace' | 'color-workspace'; pole: PoleRecord };
 
-export function WorkspaceCard({ workspace, members, projectsBySlug, onEdit, onDelete, deleting, onOpen, fill = false }: {
+type DatedProject = { project: Project; at: number | null };
+
+/**
+ * The projects, the most recently active first, as the Projects view sorts
+ * them; those never active last, by name. Pure: a test can pin it.
+ */
+export function projectsByActivity(projects: readonly Project[], activity: ProjectsActivity | null): DatedProject[] {
+  const name = (project: Project) => (project.name || project.slug).toLowerCase();
+  return projects
+    .map((project) => ({ project, at: projectLastActivity(activity, project) }))
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || name(a.project).localeCompare(name(b.project)));
+}
+
+/**
+ * The project's window is portalled out of the drawer, but React still
+ * bubbles its presses through the card: a drag or a scroll there must not
+ * pull the drawer or turn the carousel.
+ */
+const keepInside = (event: SyntheticEvent) => event.stopPropagation();
+
+export function WorkspaceCard({ workspace, members, activity, onEdit, onDelete, deleting, onOpen, fill = false }: {
   workspace?: PoleRecord;
   members: WorkspaceMembers;
-  projectsBySlug: ReadonlyMap<string, Project>;
+  /** The projects' activity (`useProjectsActivity`), read once by the carousel for every card; `null` until it answers. */
+  activity: ProjectsActivity | null;
   onEdit?: (dialog: WorkspaceDialog) => void;
   onDelete?: (workspace: PoleRecord) => void;
   deleting: boolean;
@@ -44,10 +65,13 @@ export function WorkspaceCard({ workspace, members, projectsBySlug, onEdit, onDe
   const name = workspace?.name ?? t('agentsViews.unassigned');
   const color = workspace?.color;
   const href = workspaceCanvasHref(workspace?.slug ?? NO_WORKSPACE);
-  const moreAgents = members.agents.length - PREVIEW_LIMIT;
+  const [opened, setOpened] = useState<string | null>(null);
+  const projects = projectsByActivity(members.projects, activity);
+  // Read at each render: the activity's poll renders the card again, and "active … ago" follows.
+  const now = Date.now();
 
   return (
-    <article className={cn('group relative flex min-w-0 rounded-xl bg-card text-card-foreground', fill && 'h-full shadow-elev-2')}>
+    <article className={cn('group relative flex min-w-0 flex-col rounded-xl bg-card text-card-foreground', fill && 'h-full shadow-elev-2')}>
       <Link
         href={href}
         prefetch={false}
@@ -57,11 +81,7 @@ export function WorkspaceCard({ workspace, members, projectsBySlug, onEdit, onDe
           else window.history.pushState(null, '', href);
         }}
         aria-labelledby={titleId}
-        data-card-scroll={fill ? '' : undefined}
-        className={cn(
-          'flex min-w-0 flex-1 flex-col gap-4 rounded-xl p-4 outline-none transition-colors hover:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-          fill && 'min-h-0 overflow-y-auto overscroll-y-contain scrollbar-thin',
-        )}
+        className="group/head flex shrink-0 flex-col gap-3 rounded-xl p-4 outline-none transition-colors hover:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <div className={cn('flex items-start gap-2.5 pr-7', onEdit && 'pr-14')}>
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-foreground/[0.06] text-muted-foreground" aria-hidden>
@@ -70,51 +90,43 @@ export function WorkspaceCard({ workspace, members, projectsBySlug, onEdit, onDe
           </span>
           <h2 id={titleId} className="min-w-0 self-center text-base font-semibold leading-tight [overflow-wrap:anywhere]">{name}</h2>
         </div>
-        <ArrowUpRight aria-hidden className={cn('absolute right-5 top-6 size-4 text-muted-foreground group-hover:text-foreground', onEdit && 'right-14')} />
+        <ArrowUpRight aria-hidden className={cn('absolute right-5 top-6 size-4 text-muted-foreground group-hover/head:text-foreground', onEdit && 'right-14')} />
 
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground">
           <span>{t('agentsPage.poleProjects', { count: members.projects.length })}</span>
           <span>{t('agentsViews.agentCount', { count: members.agents.length })}</span>
         </div>
-
-        {members.projects.length > 0 && (
-          <ul className="flex flex-col gap-2 text-sm" aria-label={t('agentsViews.projects')}>
-            {members.projects.map((project) => (
-              <li key={project.slug} className="flex min-w-0 items-start gap-2">
-                <span className="grid h-5 w-5 shrink-0 place-items-center text-muted-foreground" aria-hidden>
-                  <ProjectLogo icon={project.icon} size="md" />
-                </span>
-                <span className="min-w-0 [overflow-wrap:anywhere]">{project.name || project.slug}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {members.agents.length > 0 && (
-          <ul className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
-            {members.agents.slice(0, PREVIEW_LIMIT).map((agent) => (
-              <li key={agent.name} title={agentLabel(agent)}>
-                <AgentAvatar
-                  identity={agentIdentity(
-                    { ...agent, look: agent.look ?? defaultLookFor(agent.role ?? '') },
-                    projectsBySlug.get(agent.project?.toLowerCase() ?? ''),
-                  )}
-                  size="md"
-                  live={false}
-                  roleBadge={false}
-                />
-                <span className="sr-only">{agentLabel(agent)}</span>
-              </li>
-            ))}
-            {moreAgents > 0 && (
-              <li className="grid size-[34px] shrink-0 place-items-center rounded-full bg-foreground/[0.06] text-xs font-medium tabular-nums text-muted-foreground">
-                <span aria-hidden>{t('agentsViews.moreCount', { count: moreAgents })}</span>
-                <span className="sr-only">{t('agentsViews.moreAgents', { count: moreAgents })}</span>
-              </li>
-            )}
-          </ul>
-        )}
       </Link>
+
+      {projects.length > 0 && (
+        <ul
+          data-card-scroll={fill ? '' : undefined}
+          aria-label={t('agentsViews.projects')}
+          className={cn('flex flex-col gap-2 px-3 pb-3', fill && 'min-h-0 flex-1 overflow-y-auto overscroll-y-contain scrollbar-thin')}
+        >
+          {projects.map(({ project, at }) => {
+            const projectName = project.name || project.slug;
+            return (
+              <li key={project.slug}>
+                {/* One step above the card, one more on hover (`--timon-step-*`), as the Projects view's cards. */}
+                <button
+                  type="button"
+                  data-workspace-project={project.slug}
+                  onClick={() => setOpened(project.slug)}
+                  aria-label={t('agentsGrid.card.open', { name: projectName })}
+                  className="flex w-full min-w-0 items-center gap-3 rounded-lg bg-[var(--timon-step-2)] px-3 py-2.5 text-left outline-none transition-colors hover:bg-[var(--timon-step-3)] focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                >
+                  <ProjectDisc project={project} color={project.color || autoColor(projectName)} small />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-[15px] font-semibold leading-tight">{projectName}</span>
+                    <span className="truncate text-[12.5px] tabular-nums text-muted-foreground">{lastSeenLabel(at, now)}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {workspace && onEdit && onDelete && (
         <DropdownMenu>
@@ -143,6 +155,19 @@ export function WorkspaceCard({ workspace, members, projectsBySlug, onEdit, onDe
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      )}
+      {opened && (
+        <div
+          className="contents"
+          onPointerDown={keepInside}
+          onPointerMove={keepInside}
+          onPointerUp={keepInside}
+          onPointerCancel={keepInside}
+          onClick={keepInside}
+          onKeyDown={keepInside}
+        >
+          <ProjectEditDialog slug={opened} onSaved={announceAgentsChanged} onClose={() => setOpened(null)} />
+        </div>
       )}
     </article>
   );
