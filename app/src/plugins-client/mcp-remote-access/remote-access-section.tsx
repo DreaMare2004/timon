@@ -27,7 +27,8 @@ import {
 
 export const REMOTE_ACCESS_DOCS_URL = `https://docs.${BRAND.domain}/usage/connect-ai-tools`;
 
-const HOW_TO_TABS = ['claude', 'chatgpt', 'other'] as const;
+// Named after how each app adds a server, so no provider name is spelled in code: the tab labels come from the locales.
+const HOW_TO_TABS = ['customConnector', 'developerMode', 'other'] as const;
 
 async function copy(text: string): Promise<void> {
   if (await copyToClipboard(text)) toast.success(t('remoteAccess.copied'));
@@ -118,7 +119,7 @@ function HowTo(): ReactElement {
         {t('remoteAccess.howTo.toggle')}
       </Button>
       {open ? (
-        <Tabs defaultValue="claude" className="mt-1">
+        <Tabs defaultValue={HOW_TO_TABS[0]} className="mt-1">
           <TabsList>
             {HOW_TO_TABS.map((tab) => <TabsTrigger key={tab} value={tab}>{t(`remoteAccess.howTo.tabs.${tab}`)}</TabsTrigger>)}
           </TabsList>

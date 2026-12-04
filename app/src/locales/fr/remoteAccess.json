@@ -20,13 +20,13 @@
     "howTo": {
       "toggle": "Comment l'ajouter",
       "tabs": {
-        "claude": "Claude",
-        "chatgpt": "ChatGPT",
+        "customConnector": "Claude",
+        "developerMode": "ChatGPT",
         "other": "Autres apps"
       },
       "steps": {
-        "claude": "Réglages → Connecteurs → Ajouter un connecteur personnalisé : collez l'adresse, puis connectez-vous à Timon et autorisez.",
-        "chatgpt": "Réglages → Apps et connecteurs → Créer (mode développeur) : collez l'adresse, choisissez OAuth, puis connectez-vous à Timon et autorisez.",
+        "customConnector": "Dans les réglages de Claude, ouvrez Connecteurs et choisissez Ajouter un connecteur personnalisé : collez l'adresse, puis connectez-vous à Timon et autorisez.",
+        "developerMode": "Dans les réglages de ChatGPT, ouvrez Apps et connecteurs et choisissez Créer (mode développeur) : collez l'adresse, choisissez OAuth, puis connectez-vous à Timon et autorisez.",
         "other": "Ajoutez un serveur MCP distant (Streamable HTTP) avec cette adresse : l'app ouvre d'elle-même la connexion à Timon."
       }
     },
