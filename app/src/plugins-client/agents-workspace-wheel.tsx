@@ -20,12 +20,12 @@ import { AgentAvatar, agentIdentity, pseudoIdentity, useAgentIdentities, type Ag
 import { defaultLookFor } from '@/components/mascot/agent-look';
 import { usePrefersReducedMotion } from '@/components/mascot/agent-mascot';
 import { useProjectMeta } from '@/hooks/use-project-meta';
-import { WORKSPACE_SELECTOR_EXTENT_ATTR, WORKSPACE_SELECTOR_SHAPE_ATTR, useAgentsWorkspaceSelector, type AgentsWorkspaceChoice, type AgentsWorkspaceSelector } from '@/lib/agents-workspace-selector';
+import { WORKSPACE_SELECTOR_SHAPE_ATTR, useAgentsWorkspaceSelector, type AgentsWorkspaceChoice, type AgentsWorkspaceSelector } from '@/lib/agents-workspace-selector';
 import { t } from '@/lib/i18n';
 import { machineLocalStorage } from '@/lib/machines/machine-storage';
 import { cn } from '@/lib/utils';
 import {
-  CARD_HEIGHT, CARD_SPACING, CARD_WIDTH, cardOfSlot, chase, directTarget, fanDrop, fanExtent, fanPose, fanReach, fanSlots, ringOffset, ringSize,
+  CARD_HEIGHT, CARD_SPACING, CARD_WIDTH, cardOfSlot, chase, directTarget, fanDrop, fanPose, fanReach, fanSlots, ringOffset, ringSize,
   snapTarget, targetFor, wheelCards, wheelKey, wrapIndex,
 } from '@/lib/workspace-wheel';
 
@@ -379,8 +379,6 @@ function WorkspaceWheel({ selector }: { selector: AgentsWorkspaceSelector }) {
 
   const slots = fanSlots(centre, size, reach);
   const Chevron = folded ? ChevronUp : ChevronDown;
-  /** Half the width the fan takes at rest, lowered or not: its edge cards, the box beyond them stays empty. */
-  const extent = Math.ceil(fanExtent(reach, size));
   return <div
     ref={root}
     data-workspace-wheel
@@ -397,13 +395,6 @@ function WorkspaceWheel({ selector }: { selector: AgentsWorkspaceSelector }) {
       event.stopPropagation();
     }}
   >
-    {/* The dock places what stands beside the wheel from the fan's edge, not from the box's. */}
-    {!sheet && <div
-      aria-hidden
-      {...{ [WORKSPACE_SELECTOR_EXTENT_ATTR]: '' }}
-      className="pointer-events-none invisible absolute bottom-0 left-1/2 h-0"
-      style={{ width: extent * 2, marginLeft: -extent }}
-    />}
     {!sheet && <button
       type="button"
       data-workspace-wheel-toggle

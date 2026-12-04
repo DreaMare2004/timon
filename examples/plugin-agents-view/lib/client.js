@@ -28,14 +28,15 @@ const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
  *
  * `agents.view` is a KEYED slot: the key is the view's name in the address
  * (`/agents?view=orbit`), and the page lists every entry of the slot in its
- * view selector, at the bottom left. The component receives no props and is
+ * view selector, at the top of the page. The component receives no props and is
  * mounted only while its view is the one on screen.
  *
  * The page keeps its chrome around the view: the top bar, the side menu, the
- * widget rails on both sides, the selector and the action bar at the bottom.
- * They float over the body, so the view fills it (`position: absolute;
- * inset: 0`) and keeps its own content clear of them: `--timon-topbar-h` and
- * `--timon-nav-w` are the sizes of the top bar and of the menu, and the
+ * widget rails on both sides, the view selector under the top bar and the
+ * action bar at the bottom. They float over the body, so the view fills it
+ * (`position: absolute; inset: 0`) and keeps its own content clear of them:
+ * `--timon-topbar-h` and `--timon-nav-w` are the sizes of the top bar and of
+ * the menu, `--timon-agents-switch-h` the band of the view selector, and the
  * bottom 80 px belong to the page's bars.
  *
  * `useAgentsView()` reads the page: `active` (the key on screen), `views`
@@ -57,7 +58,7 @@ function OrbitView() {
       justifyContent: 'center',
       gap: 12,
       textAlign: 'center',
-      padding: 'calc(var(--timon-topbar-h, 56px) + 16px) 16px 96px calc(var(--timon-nav-w, 56px) + 16px)',
+      padding: 'calc(var(--timon-topbar-h, 56px) + 16px + var(--timon-agents-switch-h, 0px)) 16px 96px calc(var(--timon-nav-w, 56px) + 16px)',
     },
   },
   React.createElement('h1', { style: { fontSize: 18, fontWeight: 600 } }, t('title')),

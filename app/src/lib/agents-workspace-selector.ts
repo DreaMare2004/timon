@@ -16,13 +16,6 @@ export const ALL_WORKSPACES_KEY = '*';
 export const NO_WORKSPACE_KEY = '-';
 
 /**
- * Marks the box an occupant's choices actually take, when that is narrower
- * than the dock it is given (a fan of a few cards): what stands beside the
- * selector is centred from that box's right edge, not from the dock's.
- */
-export const WORKSPACE_SELECTOR_EXTENT_ATTR = 'data-workspace-selector-extent';
-
-/**
  * Marks each box that makes the selector's silhouette (the wheel's cards):
  * the canvas fades out under them and a little above, as under a drop
  * shadow, so nothing of the graph reads through or between them. A selector

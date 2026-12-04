@@ -5,7 +5,7 @@
  *
  * The page keeps its chassis whatever it shows: the TopBar (which carries the
  * vertical nav), the Notifications and Tasks rails, the view selector at the
- * bottom left, and the "+" and "?" buttons at the bottom right. Only the middle changes, and the middle is an occupant of
+ * top, in the middle, and the "+" and "?" buttons at the bottom right. Only the middle changes, and the middle is an occupant of
  * the `agents.view` slot: the canvas (the view the page opens on), the
  * Projects view, and any view a plugin registers. The address names the
  * view (`?view=<key>`), the bare route being the default one.
@@ -14,15 +14,15 @@
  * here. `?view=grid`, the first name of the Projects view, and
  * `?view=workspaces`, the view its sections replaced, are rewritten to it.
  *
- * On a phone the selector, the "?", the search and the "+" gather in one bar
- * at the foot of the screen (`agents-mobile-bar.tsx`), where the view puts its
- * own controls through `useAgentsMobileBar()`.
+ * On a phone the view selector stays at the top; the "?", the search and the
+ * "+" gather in one bar at the foot of the screen (`agents-mobile-bar.tsx`),
+ * where the view puts its own controls through `useAgentsMobileBar()`.
  *
  * The search (`agents-search.tsx`) shows its agent on the canvas: from another
  * view, it opens the canvas first (`agents-reveal.ts`).
  */
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Waypoints } from 'lucide-react';
@@ -40,7 +40,7 @@ import {
 } from '@/lib/agents-views';
 import { t } from '@/lib/i18n';
 import { useMobile } from '@/hooks/use-mobile';
-import { AgentsViewSelector } from './agents-view-selector';
+import { AGENTS_SWITCH_HEIGHT, AGENTS_SWITCH_HEIGHT_VAR, AgentsViewSelector } from './agents-view-selector';
 import { AgentsMobileBarContext, AgentsMobileBarView, type AgentsMobileBar } from './agents-mobile-bar';
 import { AgentsWidgetRails } from './agents-widget-rails';
 import { AgentsActionMenuHost } from './agents-action-menu';
@@ -123,7 +123,9 @@ export function AgentsRoute() {
   const View = active?.Component ?? null;
   // The TopBar stays out of the workspace; the view and the rails are the
   // route's island, their `fixed` surfaces confined to it.
-  return <div className="relative z-[1] h-[100dvh] overflow-hidden">
+  // The views leave the selector its band at their top: none while it is not painted.
+  const switchRoom = { [AGENTS_SWITCH_HEIGHT_VAR]: `${views.length >= 2 ? AGENTS_SWITCH_HEIGHT : 0}px` } as CSSProperties;
+  return <div className="relative z-[1] h-[100dvh] overflow-hidden" style={switchRoom}>
     <div className="fixed inset-x-0 top-0 z-[6]"><TopBar /></div>
     <PageIslandHost>
       <AgentsViewContext.Provider value={page}>
@@ -141,20 +143,16 @@ export function AgentsRoute() {
               </AgentsRevealContext.Provider>
             </AgentsOrganizationContext.Provider>
             <AgentsWidgetRails />
+            <AgentsViewSelector views={views} active={activeKey} onSelect={select} />
             {narrow
               ? <AgentsMobileBarView
-                views={views}
                 active={activeKey}
-                onSelect={select}
                 holdCenter={setBarCenter}
                 holdMenu={setBarMenu}
                 holdSearch={setBarSearch}
                 holdActions={setBarActions}
               />
-              : <>
-                <AgentsViewSelector views={views} active={activeKey} onSelect={select} />
-                <AgentsHelp view={activeKey} />
-              </>}
+              : <AgentsHelp view={activeKey} />}
             {/* It finds agents on the canvas: without the canvas, nothing to show them on. */}
             {canOpenOrganization && <AgentsSearch
               host={narrow ? barSearch : undefined}

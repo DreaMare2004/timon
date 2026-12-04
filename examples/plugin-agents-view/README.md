@@ -1,7 +1,7 @@
 # plugin-agents-view
 
 Adds a view to the **Agents** page (slot `agents.view`), listed in its view
-selector at the bottom left, beside Canvas and Projects. It is the
+selector at the top of the page, beside Canvas and Projects. It is the
 starting point of a view of your own: a 3D scene, a table, a timeline. It
 also adds an entry that opens the view to each workspace's menu on the canvas
 (slot `agents.workspace.menu`).

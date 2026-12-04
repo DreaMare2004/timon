@@ -14,7 +14,7 @@ import {
   type CanvasPoint,
 } from '@/lib/agents-canvas-style';
 import { CanvasStyleMenu } from './canvas-style-menu';
-import { CanvasArrangementBar, CanvasArrangementMenuItems } from './canvas-arrangement-bar';
+import { CanvasArrangementBar, CanvasArrangementMenuItems, CanvasStyleCorner } from './canvas-arrangement-bar';
 import { useAgentsMobileBar } from './agents-mobile-bar';
 import { useAgentsReveal } from './agents-reveal';
 import { WorkspaceSheetChip } from './workspace-sheet';
@@ -35,7 +35,8 @@ import { createPortal } from 'react-dom';
 import * as d3 from 'd3';
 import { graphNodeFace } from '@/lib/graph-face';
 import { LiveAgentMascot } from '@/components/mascot/live-agent-mascot';
-import { ChevronsDownUp, ChevronsUpDown, LocateFixed, Maximize2 } from 'lucide-react';
+import { Focus, ListCollapse, ListTree, Scan } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { onAgentStateEvent } from '@/lib/active-agents';
@@ -83,6 +84,7 @@ import { workspaceCardOrder, workspaceChoices, type AgentsWorkspaceSelector } fr
 import { WorkspaceDock } from './workspace-dock';
 import { useSelectorMask } from './canvas-selector-mask';
 import { useAgentsTopRightInset } from './agents-widget-rails';
+import { AGENTS_SWITCH_HEIGHT_VAR } from './agents-view-selector';
 import { dragsAtOnce, touchPress, zoomTakes } from './canvas-touch-press';
 
 import { AGENTS_STRUCTURE_CHANGED_EVENT, AgentsOrganizationContext } from '@/lib/agents-actions';
@@ -137,20 +139,25 @@ function CanvasControl({ label, disabledReason = null, onClick, children }: {
   children: React.ReactNode;
 }) {
   const off = disabledReason != null;
+  // `aria-disabled`, not `disabled`: a disabled button takes no hover, and its tooltip says why it is off.
   return (
-    <button
-      type="button"
-      onClick={off ? undefined : onClick}
-      title={disabledReason ?? label}
-      aria-label={label}
-      aria-disabled={off || undefined}
-      className={cn(
-        'flex size-9 items-center justify-center rounded-lg bg-card/90 text-muted-foreground shadow-elev-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        off ? 'cursor-not-allowed opacity-50' : 'hover:bg-card hover:text-foreground',
-      )}
-    >
-      {children}
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={off ? undefined : onClick}
+          aria-label={label}
+          aria-disabled={off || undefined}
+          className={cn(
+            'flex size-9 items-center justify-center rounded-lg bg-card/90 text-muted-foreground shadow-elev-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            off ? 'cursor-not-allowed opacity-50' : 'hover:bg-card hover:text-foreground',
+          )}
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>{disabledReason ?? label}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -163,7 +170,6 @@ export function AgentsClient() {
   const shieldRef = useRef<SVGPathElement>(null);
   /** The card of a node (`agents.node.card`), driven by the D3 node gestures. */
   const cardRef = useRef<NodeCardController | null>(null);
-  const readoutRef = useRef<HTMLDivElement>(null);
   /** Bridge between the workspace effect (which reacts to the switch) and
    *  the big D3 effect (which holds render/sim/layoutStar in closure). The
    *  big effect publishes its re-filter function here; the workspace effect
@@ -689,7 +695,8 @@ export function AgentsClient() {
     // agents row makes it vary, so a fixed number regularly underestimated
     // the occupied space and let fitNodes() wedge nodes under the header
     // (e.g. a .main agent's avatar clipped at the top of the screen).
-    const topInset = () => chromeVar('--timon-topbar-h', 72) + 16;
+    // The view selector floats under it, at the top of the canvas: its room is published with it.
+    const topInset = () => chromeVar('--timon-topbar-h', 72) + 16 + chromeVar(AGENTS_SWITCH_HEIGHT_VAR, 0);
     // How high something painted over the foot of the stage stands above its bottom edge: 0 when it is not painted.
     const riseOf = (selector: string) => {
       // The page's own buttons stand beside the canvas, in the page's box: the whole page is looked through.
@@ -700,10 +707,10 @@ export function AgentsClient() {
     };
     // How high the workspace selector stands above the bottom of the stage: read live, it is lowered and raised, and climbs above the bottom row.
     const selectorRise = () => riseOf('[data-agents-workspace-dock]');
-    // The view selector and the page's buttons, as they stand now: they stack on a narrow page.
+    // What stands at the bottom left and the page's buttons, as they stand now: they stack on a narrow page.
     const bottomRowRise = () => Math.max(
       riseOf('[data-agents-mobile-bar]'),
-      riseOf('[data-agents-view-selector]'),
+      riseOf('[data-agents-bottom-left]'),
       riseOf('[data-agents-actions-trigger]'),
       riseOf('[data-agents-help-trigger]'),
     );
@@ -2183,12 +2190,6 @@ export function AgentsClient() {
           cost: state.totalCost,
         };
         setStats((prev) => (prev.active === next.active && prev.events === next.events && prev.cost === next.cost ? prev : next));
-        if (readoutRef.current) {
-          // Counts = what's actually displayed (filtered view), not the
-          // master, so the readout follows the selected workspace.
-          const subs = Math.max(0, viewNodes.length - 1);
-          readoutRef.current.textContent = i18n('agentsPage.graph.readout', { nodes: viewNodes.length, edges: viewLinks.length, subagents: subs });
-        }
         const names = state.nodes.map((n) => n.id);
         setAgentNames((prev) => (prev.length === names.length && prev.every((n, i) => n === names[i]) ? prev : names));
       } catch {}
@@ -2312,15 +2313,19 @@ export function AgentsClient() {
           {mobileBar.center && createPortal(<WorkspaceSheetChip selector={workspaceSelector} />, mobileBar.center)}
           {mobileBar.menu && createPortal(<>
             <CanvasArrangementMenuItems styles={styles} active={selectedStyle?.key ?? null} select={selectStyle} />
-            {foldAllAction && <MenuActionItem icon={foldAllAction === 'fold' ? <ChevronsDownUp /> : <ChevronsUpDown />} onClick={() => controlsRef.current?.foldAll()}>{i18n(foldAllAction === 'fold' ? 'agentsPage.foldAllAgents' : 'agentsPage.unfoldAllAgents')}</MenuActionItem>}
-            <MenuActionItem data-agents-fit icon={<Maximize2 />} onClick={() => controlsRef.current?.showAll()}>{i18n('agentsPage.showAllWorkspaces')}</MenuActionItem>
-            {workspace !== ALL_WORKSPACES && <MenuActionItem icon={<LocateFixed />} onClick={() => controlsRef.current?.recenter()}>{i18n('agentsPage.recenterWorkspace')}</MenuActionItem>}
+            {foldAllAction && <MenuActionItem icon={foldAllAction === 'fold' ? <ListCollapse /> : <ListTree />} onClick={() => controlsRef.current?.foldAll()}>{i18n(foldAllAction === 'fold' ? 'agentsPage.foldAllAgents' : 'agentsPage.unfoldAllAgents')}</MenuActionItem>}
+            <MenuActionItem data-agents-fit icon={<Scan />} onClick={() => controlsRef.current?.showAll()}>{i18n('agentsPage.showAllWorkspaces')}</MenuActionItem>
+            {workspace !== ALL_WORKSPACES && <MenuActionItem icon={<Focus />} onClick={() => controlsRef.current?.recenter()}>{i18n('agentsPage.recenterWorkspace')}</MenuActionItem>}
           </>, mobileBar.menu)}
         </>
-        : <WorkspaceDock
-          selector={workspaceSelector}
-          aside={<CanvasArrangementBar styles={styles} active={selectedStyle?.key ?? null} select={selectStyle} />}
-        />}
+        : <>
+          {/* The style buttons at the bottom left, before the wheel in the page as on screen. */}
+          <CanvasStyleCorner>
+            <CanvasArrangementBar styles={styles} active={selectedStyle?.key ?? null} select={selectStyle} />
+            {selectedStyle && <CanvasStyleMenu styles={styles} active={selectedStyle} select={selectStyle} corner="bottom-left" />}
+          </CanvasStyleCorner>
+          <WorkspaceDock selector={workspaceSelector} />
+        </>}
 
       <NodeCardHost controller={cardRef} stageRef={stageRef} describe={describeNode} reload={reload} />
 
@@ -2330,38 +2335,34 @@ export function AgentsClient() {
 
       {/* Marked for the corner fade, which measures it (cf. canvas-corner-fade). */}
       <div data-agents-canvas-controls className={cn('fixed top-[calc(var(--timon-topbar-h)+12px)] z-[5] flex gap-2', topRightInset)}>
-        {selectedStyle && <CanvasStyleMenu
+        {/* On a computer the style menu stands with the arrangements, at the bottom left. */}
+        {mobileBar && selectedStyle && <CanvasStyleMenu
           styles={styles}
           active={selectedStyle}
           select={selectStyle}
         />}
         {/* On a phone these controls are entries of the bottom bar's "⋯" menu. */}
-        {!mobileBar && <>
+        {!mobileBar && <TooltipProvider delayDuration={300} skipDelayDuration={300}>
           {foldAllAction && <CanvasControl
             label={i18n(foldAllAction === 'fold' ? 'agentsPage.foldAllAgents' : 'agentsPage.unfoldAllAgents')}
             onClick={() => controlsRef.current?.foldAll()}
           >
-            {foldAllAction === 'fold' ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
+            {/* A list folding into its first rows, or opening on its branches: the hierarchy, not a sort. */}
+            {foldAllAction === 'fold' ? <ListCollapse className="size-4" /> : <ListTree className="size-4" />}
           </CanvasControl>}
           <CanvasControl label={i18n('agentsPage.showAllWorkspaces')} onClick={() => controlsRef.current?.showAll()}>
-            <Maximize2 className="size-4" />
+            {/* An empty frame: everything fitted into view, not the window going full screen. */}
+            <Scan className="size-4" />
           </CanvasControl>
           <CanvasControl
             label={i18n('agentsPage.recenterWorkspace')}
             disabledReason={workspace === ALL_WORKSPACES ? i18n('agentsPage.recenterNeedsWorkspace') : null}
             onClick={() => controlsRef.current?.recenter()}
           >
-            <LocateFixed className="size-4" />
+            {/* The same frame on one point: the workspace in force. */}
+            <Focus className="size-4" />
           </CanvasControl>
-        </>}
-      </div>
-
-      <div
-        ref={readoutRef}
-        // Under the top bar, where the workspace chips used to be: the bottom centre is the workspace selector's. A phone has no room for it.
-        className={cn('pointer-events-none fixed left-1/2 top-[calc(var(--timon-topbar-h)+14px)] z-[4] max-w-[min(24rem,calc(100%-var(--timon-nav-w)-11rem))] -translate-x-1/2 truncate rounded-md bg-card/70 px-2.5 py-1 text-center text-[10.5px] text-muted-foreground tabular-nums backdrop-blur', mobileBar && 'hidden')}
-      >
-        {i18n('agentsPage.graph.readoutIdle')}
+        </TooltipProvider>}
       </div>
 
       <OrgTree

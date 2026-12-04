@@ -2,12 +2,12 @@
 
 /**
  * The Agents page on a phone (under the `md` breakpoint): one bar across the
- * foot of the screen, in the thumb's reach, instead of the view selector, the
- * floating "?" and "+" buttons and the canvas's own controls.
+ * foot of the screen, in the thumb's reach, instead of the floating "?" and
+ * "+" buttons and the canvas's own controls. The view selector stays at the
+ * top of the page, as on a computer.
  *
- * - On the left, one round button with the picto of the view on screen: it
- *   opens upward on one menu, every view of `agents.view` first, then the
- *   help and what the view on screen adds (the canvas's arrangements, its
+ * - On the left, one round button: it opens upward on one menu, the help
+ *   first, then what the view on screen adds (the canvas's arrangements, its
  *   folding and its fit).
  * - In the middle, whatever the view on screen puts there: the canvas places
  *   its workspace chip, which takes the room left and opens its workspaces in
@@ -25,10 +25,8 @@
  */
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactElement, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, CircleHelp, Shapes } from 'lucide-react';
-import { Picto } from '@/components/picto';
+import { CircleHelp, SlidersHorizontal } from 'lucide-react';
 import { MenuActionItem } from '@/components/ui/menu-action-item';
-import type { AgentsViewEntry } from '@/lib/agents-views';
 import { NativeViewCover } from '@/lib/native-view-cover';
 import { placePopover, type PopoverAlign } from '@/lib/popover-placement';
 import { t } from '@/lib/i18n';
@@ -41,7 +39,7 @@ import { PageFrameProbe, usePageFrame } from './page-frame';
 export type AgentsMobileBar = {
   /** The middle of the bar. */
   center: HTMLElement | null;
-  /** A group of the bar's menu, under the views and the help: items are `MenuActionItem`s. */
+  /** A group of the bar's menu, under the help: items are `MenuActionItem`s. */
   menu: HTMLElement | null;
 };
 
@@ -52,19 +50,12 @@ export function useAgentsMobileBar(): AgentsMobileBar | null {
   return useContext(AgentsMobileBarContext);
 }
 
-function ViewPicto({ view }: { view: AgentsViewEntry }): ReactElement {
-  if (view.Icon) return <view.Icon className="size-5 shrink-0" />;
-  if (view.icon) return <Picto icon={view.icon} className="size-5" />;
-  return <Shapes className="size-5 shrink-0" />;
-}
-
 /** The round buttons of the bar: one shape for their rest, hover, open and focus states. */
 const BAR_BUTTON = 'grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-accent-foreground';
 
-export function AgentsMobileBarView({ views, active, onSelect, holdCenter, holdMenu, holdSearch, holdActions }: {
-  views: readonly AgentsViewEntry[];
+export function AgentsMobileBarView({ active, holdCenter, holdMenu, holdSearch, holdActions }: {
+  /** Key of the view on screen: the help speaks of it. */
   active: string;
-  onSelect: (key: string) => void;
   /** Callback refs: the page keeps the boxes the view fills and those the search and "+" buttons are painted in. */
   holdCenter: (el: HTMLElement | null) => void;
   holdMenu: (el: HTMLElement | null) => void;
@@ -74,7 +65,7 @@ export function AgentsMobileBarView({ views, active, onSelect, holdCenter, holdM
   const bar = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLSpanElement>(null);
   const search = useRef<HTMLDivElement | null>(null);
-  // The notice cards stack above the bar, as they do above the view selector, and above the search floating over it.
+  // The notice cards stack above the bar, and above the search floating over it.
   useNoticesAbove(bar, true, 'views', Number.POSITIVE_INFINITY);
   useNoticesAbove(search, true, 'views-search', Number.POSITIVE_INFINITY);
   // Stable: a new callback ref at each render would hand the page `null` then the box again, and render it once more.
@@ -89,7 +80,7 @@ export function AgentsMobileBarView({ views, active, onSelect, holdCenter, holdM
   >
     <PageFrameProbe ref={frame} />
     <div className="flex h-14 items-center gap-1 rounded-full bg-card/95 px-1.5 shadow-elev-2">
-      <ViewMenu views={views} active={active} onSelect={onSelect} holdMenu={holdMenu} frame={frame} bar={bar} />
+      <OptionsMenu active={active} holdMenu={holdMenu} frame={frame} bar={bar} />
       <div ref={holdCenter} data-agents-mobile-bar-center className="flex min-w-0 flex-1" />
       <div className="relative flex shrink-0">
         {/*
@@ -154,9 +145,7 @@ function useBarMenu(frame: RefObject<HTMLElement | null>, align: PopoverAlign, w
   useLayoutEffect(() => {
     const el = panel.current;
     if (!open || !el) return;
-    // The entry on screen takes the focus when the menu marks one (the view picker), the first entry otherwise.
-    const choices = items();
-    (choices.find((item) => item.getAttribute('aria-current') === 'page') ?? choices[0] ?? el).focus({ preventScroll: true });
+    (items()[0] ?? el).focus({ preventScroll: true });
     const onOutside = (event: PointerEvent) => {
       if (!(event.target instanceof Node) || el.contains(event.target) || button.current?.contains(event.target)) return;
       closeRef.current(false);
@@ -230,15 +219,12 @@ function useBarMenu(frame: RefObject<HTMLElement | null>, align: PopoverAlign, w
 }
 
 /**
- * The bar's one menu, behind a round button with the picto of the view on
- * screen: every view of `agents.view` first, a plugin's included, then the
- * help and the entries the view on screen portals in (`holdMenu`), each part
- * a group set apart by spacing alone.
+ * The bar's one menu, behind a round button: the help, then the entries the
+ * view on screen portals in (`holdMenu`), each part a group set apart by
+ * spacing alone. The views themselves are chosen at the top of the page.
  */
-function ViewMenu({ views, active, onSelect, holdMenu, frame, bar }: {
-  views: readonly AgentsViewEntry[];
+function OptionsMenu({ active, holdMenu, frame, bar }: {
   active: string;
-  onSelect: (key: string) => void;
   holdMenu: (el: HTMLElement | null) => void;
   /** The page's frame probe, and the bar the help card stands above. */
   frame: RefObject<HTMLElement | null>;
@@ -246,44 +232,26 @@ function ViewMenu({ views, active, onSelect, holdMenu, frame, bar }: {
 }): ReactElement {
   const menu = useBarMenu(frame, 'start', 248);
   const [helpOpen, setHelpOpen] = useState(false);
-  const current = views.find((view) => view.key === active) ?? views[0] ?? null;
-  const label = current ? t('agentsMobile.view', { name: current.label }) : t('agentsMobile.menu');
+  const label = t('agentsMobile.menu');
   return <>
     <button
       {...menu.trigger}
-      data-agents-view-trigger
+      data-agents-options-trigger
       aria-label={label}
       title={label}
       className={cn(BAR_BUTTON, 'text-primary')}
     >
-      {current ? <ViewPicto view={current} /> : <Shapes aria-hidden className="size-5 shrink-0" />}
+      <SlidersHorizontal aria-hidden className="size-5 shrink-0" />
     </button>
     {menu.mounted && createPortal(
       <div
         {...menu.surface}
-        aria-label={t('agentsMobile.menu')}
-        data-agents-view-menu
-        // Every entry is a thumb's 44 px, a view's own included; the groups stand apart by spacing, never a line.
+        aria-label={label}
+        data-agents-options-menu
+        // Every entry is a thumb's 44 px; the groups stand apart by spacing, never a line.
         className={cn(menu.surface.className, 'space-y-3 [&_[role^="menuitem"]]:min-h-11')}
       >
         {menu.open && <NativeViewCover />}
-        {views.length > 0 && <div role="group" aria-label={t('agentsViews.selector')} data-agents-view-group>
-          <p aria-hidden className="px-2.5 pb-0.5 pt-1 text-[11px] font-medium text-muted-foreground">{t('agentsMobile.views')}</p>
-          {views.map((entry) => {
-            const on = entry.key === active;
-            return <MenuActionItem
-              key={entry.key}
-              data-agents-view={entry.key}
-              icon={<ViewPicto view={entry} />}
-              aria-current={on ? 'page' : undefined}
-              className={cn(on && 'font-medium')}
-              onClick={() => { if (!on) onSelect(entry.key); }}
-            >
-              <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-              {on && <Check aria-hidden className="size-4 shrink-0" />}
-            </MenuActionItem>;
-          })}
-        </div>}
         <div role="group">
           <MenuActionItem data-agents-help-item icon={<CircleHelp />} aria-haspopup="dialog" onClick={() => setHelpOpen(true)}>
             {t('agentsMobile.help')}

@@ -1,8 +1,8 @@
 /**
  * The Agents page on a phone, as a user drives it: one bar at the foot of the
- * screen with one button for the views, the workspace chip and "+", the
- * magnifier floating over the "+"; the view button's menu holding the views,
- * then the help, the canvas's arrangements and its fit; the chip
+ * screen with the options button, the workspace chip and "+", the magnifier
+ * floating over the "+"; the options menu holding the help, the canvas's
+ * arrangements and its fit, never the views (chosen at the top); the chip
  * raising the workspace wheel in a drawer that a choice, Escape, a tap
  * outside, its close button or a swipe down closes, the focus back on the
  * chip each time; the magnifier raising the agent search in the same drawer.
@@ -17,7 +17,6 @@ const entry = (key: string, label: string, extra: Partial<AgentsViewEntry> = {})
   key, pluginId: 'product', label, icon: null, Icon: null, isDefault: false, Component: (() => null) as ComponentType, ...extra,
 });
 
-const VIEWS = [entry('canvas', 'Canvas', { isDefault: true }), entry('projects', 'Projects'), entry('company', 'Company'), entry('orbit', 'Orbit', { pluginId: 'orbit' })];
 const STYLES = [entry('constellation', 'Constellation', { isDefault: true }), entry('circle', 'Circle'), entry('line', 'Line'), entry('orgchart', 'Org chart')];
 
 const choice = (key: string, name: string, extra: Partial<AgentsWorkspaceChoice> = {}): AgentsWorkspaceChoice => ({
@@ -117,7 +116,7 @@ async function mount(ctx: TestContext) {
         children: [
           h(Canvas, { key: 'canvas' }),
           h(AgentsMobileBarView, {
-            key: 'bar', views: VIEWS, active: 'canvas', onSelect: (key: string) => { seen.push(`view ${key}`); },
+            key: 'bar', active: 'canvas',
             holdCenter, holdMenu, holdSearch, holdActions,
           }),
           h(AgentsSearch, { key: 'search', host: search, onChoose: (name: string) => { seen.push(`find ${name}`); } }),
@@ -162,16 +161,16 @@ async function mount(ctx: TestContext) {
   return { doc, $, click, key, pointer, rest, seen, type };
 }
 
-test('one bar at the foot: the view button, the workspace chip, then "+" with the magnifier floating over it', async (t) => {
+test('one bar at the foot: the options button, the workspace chip, then "+" with the magnifier floating over it', async (t) => {
   const { $, doc } = await mount(t);
   const bar = $('[data-agents-mobile-bar]')!;
   assert.ok(bar, 'the bar is painted');
-  assert.equal(bar.querySelectorAll('[data-agents-view]').length, 0, 'no picto per view: one button holds them');
-  const views = bar.querySelector<HTMLButtonElement>('[data-agents-view-trigger]')!;
-  assert.ok(views, 'one button for the views');
-  assert.equal(views.getAttribute('aria-label'), 'View: Canvas. Views and options');
-  assert.equal(views.getAttribute('aria-label'), views.title);
-  assert.equal(views.getAttribute('aria-haspopup'), 'menu');
+  assert.equal(doc.querySelectorAll('[data-agents-view]').length, 0, 'the views are chosen at the top of the page, not here');
+  const options = bar.querySelector<HTMLButtonElement>('[data-agents-options-trigger]')!;
+  assert.ok(options, 'one button for the options');
+  assert.equal(options.getAttribute('aria-label'), 'Options');
+  assert.equal(options.getAttribute('aria-label'), options.title);
+  assert.equal(options.getAttribute('aria-haspopup'), 'menu');
 
   const chip = bar.querySelector<HTMLButtonElement>('[data-agents-workspace-chip]')!;
   assert.ok(chip, 'the canvas put its chip in the middle');
@@ -179,10 +178,10 @@ test('one bar at the foot: the view button, the workspace chip, then "+" with th
   assert.equal(chip.getAttribute('aria-haspopup'), 'dialog');
   assert.equal(chip.getAttribute('aria-expanded'), 'false');
 
-  const order = Array.from(bar.querySelectorAll('[data-agents-view-trigger], [data-agents-workspace-chip], [data-agents-search-trigger], [data-agents-actions-trigger]'))
-    .map((el) => (el.hasAttribute('data-agents-view-trigger') ? 'views' : el.hasAttribute('data-agents-workspace-chip') ? 'chip' : el.hasAttribute('data-agents-search-trigger') ? 'search' : 'plus'));
-  assert.deepEqual(order, ['views', 'chip', 'search', 'plus']);
-  assert.ok(!bar.querySelector('[data-agents-more-trigger]'), 'no "⋯" button: its entries live in the view button\'s menu');
+  const order = Array.from(bar.querySelectorAll('[data-agents-options-trigger], [data-agents-workspace-chip], [data-agents-search-trigger], [data-agents-actions-trigger]'))
+    .map((el) => (el.hasAttribute('data-agents-options-trigger') ? 'options' : el.hasAttribute('data-agents-workspace-chip') ? 'chip' : el.hasAttribute('data-agents-search-trigger') ? 'search' : 'plus'));
+  assert.deepEqual(order, ['options', 'chip', 'search', 'plus']);
+  assert.ok(!bar.querySelector('[data-agents-more-trigger]'), 'no "⋯" button: its entries live in the options menu');
   const floating = bar.querySelector<HTMLElement>('[data-agents-mobile-bar-search]')!;
   assert.match(floating.className, /\babsolute\b/, 'the magnifier floats, out of the bar\'s row');
   assert.ok(floating.parentElement?.contains(bar.querySelector('[data-agents-actions-trigger]')), 'over the "+", on its axis');
@@ -192,18 +191,18 @@ test('one bar at the foot: the view button, the workspace chip, then "+" with th
   assert.ok(!doc.querySelector('[data-workspace-wheel]'), 'the wheel waits in its drawer');
 });
 
-test('the view button opens upward on every view first, the one on screen focused; a pick or Escape closes it and gives the focus back', async (t) => {
-  const { $, doc, click, key, seen } = await mount(t);
-  const trigger = $('[data-agents-view-trigger]')!;
-  const menu = $('[data-agents-view-menu]')!;
+test('the options button opens upward, the help focused; Escape closes it and gives the focus back', async (t) => {
+  const { $, doc, click, key } = await mount(t);
+  const trigger = $('[data-agents-options-trigger]')!;
+  const menu = $('[data-agents-options-menu]')!;
   assert.equal(menu.hidden, true);
   await click(trigger);
   assert.equal(menu.hidden, false);
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
   const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
-  assert.deepEqual(items().slice(0, 4).map((item) => item.dataset.agentsView), ['canvas', 'projects', 'company', 'orbit'], 'the views first, a plugin\'s too');
-  assert.equal(items()[0]!.getAttribute('aria-current'), 'page');
-  assert.equal(doc.activeElement, items()[0], 'the view on screen takes the focus');
+  assert.ok(!menu.querySelector('[data-agents-view]'), 'no view in the menu');
+  assert.equal(doc.activeElement, items()[0], 'the first entry takes the focus');
+  assert.ok(items()[0]!.hasAttribute('data-agents-help-item'));
   await key(doc.activeElement, 'ArrowDown');
   assert.equal(doc.activeElement, items()[1]);
   await key(doc.activeElement, 'ArrowUp');
@@ -212,28 +211,22 @@ test('the view button opens upward on every view first, the one on screen focuse
   await key(doc.activeElement, 'Escape');
   assert.equal(menu.hidden, true);
   assert.equal(doc.activeElement, trigger, 'Escape gives the focus back to the button');
-
-  await click(trigger);
-  await click(menu.querySelector('[data-agents-view="orbit"]'));
-  assert.deepEqual(seen.slice(-1), ['view orbit']);
-  assert.equal(menu.hidden, true, 'a pick closes the menu');
-  assert.equal(doc.activeElement, trigger);
 });
 
-test('under the views, the menu holds the help, the arrangements and the fit; a pick closes it and gives the focus back', async (t) => {
+test('the menu holds the help, the arrangements and the fit; a pick closes it and gives the focus back', async (t) => {
   const { $, doc, click, key, seen } = await mount(t);
-  const more = $('[data-agents-view-trigger]')!;
-  const menu = $('[data-agents-view-menu]')!;
+  const more = $('[data-agents-options-trigger]')!;
+  const menu = $('[data-agents-options-menu]')!;
   assert.equal(menu.hidden, true);
   await click(more);
   assert.equal(menu.hidden, false);
   assert.equal(more.getAttribute('aria-expanded'), 'true');
 
   const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
-  assert.deepEqual(items().map((item) => item.textContent), ['Canvas', 'Projects', 'Company', 'Orbit', 'Help', 'Free constellation', 'Circle', 'Line', 'Org chart', 'Auto-fit view']);
-  assert.equal(doc.activeElement, items()[0], 'the view on screen takes the focus');
+  assert.deepEqual(items().map((item) => item.textContent), ['Help', 'Free constellation', 'Circle', 'Line', 'Org chart', 'Auto-fit view']);
+  assert.equal(doc.activeElement, items()[0], 'the help takes the focus');
   // The arrows run across the menu's own entries and the canvas's, portalled into it.
-  for (let i = 0; i < 5; i += 1) await key(doc.activeElement, 'ArrowDown');
+  await key(doc.activeElement, 'ArrowDown');
   assert.equal(doc.activeElement?.textContent, 'Free constellation');
   await key(doc.activeElement, 'End');
   assert.equal(doc.activeElement?.textContent, 'Auto-fit view');
@@ -244,7 +237,7 @@ test('under the views, the menu holds the help, the arrangements and the fit; a 
   await click(line);
   assert.deepEqual(seen, ['style line']);
   assert.equal(menu.hidden, true, 'a pick closes the menu');
-  assert.equal(doc.activeElement, more, 'and gives the focus back to the view button');
+  assert.equal(doc.activeElement, more, 'and gives the focus back to the options button');
 
   // The arrangement on screen is checked; picked again, it goes back to the reporting graph.
   await click(more);
@@ -271,9 +264,9 @@ test('under the views, the menu holds the help, the arrangements and the fit; a 
   assert.equal(doc.activeElement, more);
 });
 
-test('the help opens from the view button\'s menu as a card above the bar, and gives the focus back to the button', async (t) => {
+test('the help opens from the options menu as a card above the bar, and gives the focus back to the button', async (t) => {
   const { $, doc, click, key } = await mount(t);
-  const more = $('[data-agents-view-trigger]')!;
+  const more = $('[data-agents-options-trigger]')!;
   await click(more);
   await click($('[data-agents-help-item]'));
   const card = $('[data-agents-help-card]')!;
@@ -281,7 +274,7 @@ test('the help opens from the view button\'s menu as a card above the bar, and g
   assert.equal(card.getAttribute('role'), 'dialog');
   assert.ok(card.style.width && card.style.bottom && card.style.maxHeight, 'placed from the page\'s frame');
   assert.equal(doc.activeElement, card);
-  assert.equal($('[data-agents-view-menu]')!.hidden, true, 'the menu closed behind it');
+  assert.equal($('[data-agents-options-menu]')!.hidden, true, 'the menu closed behind it');
   await key(card, 'Escape');
   assert.ok(!$('[data-agents-help-card]'), 'Escape closes it');
   assert.equal(doc.activeElement, more);
@@ -374,7 +367,7 @@ test('split, the help card, the bar\'s menu and the drawer keep to the island, s
     // Every probe of the page covers the island: the bar's, and the chip's.
     if (this.matches('[data-page-frame-probe]')) return rect({ left: ISLAND.left, top: ISLAND.top, right: ISLAND.left + ISLAND.width, bottom: ISLAND.top + ISLAND.height });
     if (this.matches('[data-agents-mobile-bar]')) return rect(BAR);
-    if (this.matches('[data-agents-view-trigger]')) return rect(VIEW);
+    if (this.matches('[data-agents-options-trigger]')) return rect(VIEW);
     return original.call(this);
   };
   t.after(() => { win.HTMLElement.prototype.getBoundingClientRect = original; });
@@ -396,8 +389,8 @@ test('split, the help card, the bar\'s menu and the drawer keep to the island, s
     assert.ok(box.top >= ISLAND.top && box.bottom <= ISLAND.top + ISLAND.height, `${what} keeps to the island's height: ${JSON.stringify(box)}`);
   };
 
-  await click($('[data-agents-view-trigger]'));
-  inIsland(reach($('[data-agents-view-menu]')!), 'the bar\'s menu');
+  await click($('[data-agents-options-trigger]'));
+  inIsland(reach($('[data-agents-options-menu]')!), 'the bar\'s menu');
 
   await click($('[data-agents-help-item]'));
   const card = $('[data-agents-help-card]')!;

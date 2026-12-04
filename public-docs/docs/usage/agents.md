@@ -5,7 +5,7 @@ sidebar_position: 2
 
 ## The views of the Agents page
 
-**Agents** is one page with several views of the same agents. The selector at the bottom left of the page lists them, each with its picto and its name; select one to switch.
+**Agents** is one page with several views of the same agents. The selector at the top of the page, in the middle, lists them, each with its picto and its name; select one to switch. It stays in the same place in every view, on a computer and on a phone.
 
 | View | What it shows |
 |---|---|
@@ -22,17 +22,15 @@ What you had arranged on the former **Projects** page follows you once: if you h
 
 The **Projects** view can be switched off on its own in **Plugins**; a plugin can add a view of its own to the selector (see [Slots](../plugins/slots.md#special-surfaces)).
 
-A notice card at the bottom left stacks above the view selector.
+A notice card at the bottom left stacks above the canvas's arrangement buttons.
 
 ### On a phone
 
 On a narrow screen (under 768 px), the page keeps its controls in one bar at the bottom of the screen, within reach of your thumb:
 
-- on the left, the picto of the view on screen. Tap it to open one menu: every view first, including those plugins add, to choose another; then **Help**; then, on the **Canvas**, the arrangements (**Free constellation**, **Circle**, **Line**, **Org chart**, the one on screen checked; **Free constellation** goes back to the reporting graph) and the canvas controls described in [Choose a workspace](#choose-a-workspace);
+- on the left, the options button. Tap it to open one menu: **Help** first; then, on the **Canvas**, the arrangements (**Free constellation**, **Circle**, **Line**, **Org chart**, the one on screen checked; **Free constellation** goes back to the reporting graph) and the canvas controls described in [Choose a workspace](#choose-a-workspace);
 - in the middle, on the **Canvas**, the workspace in force, with its colour, its name shortened to the room left. Tap it, or swipe up from it, to open the wheel of cards in a drawer from the bottom of the screen: it works as on a computer, and choosing a card filters the canvas and closes the drawer. Swipe the drawer up, or tap its handle, to open it over the whole page: it then shows one workspace card at a time, its neighbours turned back on each side; swipe sideways to go from one to the next, and use a card's arrow, its **⋯** menu or the last card to open, manage or create a workspace. Under its name and counts, a card lists the workspace's projects, the most recently active first with when each was last active (those never active come last, by name); the list scrolls when it is long, and selecting a project opens its panel. Swipe down to come back one step; tap outside the drawer, select its close button or press **Escape** (one step at a time) to close it without choosing;
 - on the right, **+**, the page's actions menu, with the magnifier floating just above it: it opens [Find an agent](#find-an-agent) in a drawer across the screen.
-
-The node counter at the top of the canvas is not shown on a phone.
 
 On a phone the canvas draws smaller nodes and keeps its branches as long as on a computer, so the names of neighbouring agents stay apart and a long name is shortened to the room it has. The graph is then wider than the screen: drag to move around it. **Show all workspaces** keeps a zoom where the names stay readable, centred on the main agent, rather than shrinking everything to fit.
 
@@ -48,7 +46,7 @@ Select the magnifier above **+** (on a phone, floating above the bottom bar's **
 
 ## Page help
 
-Select **?**, above the magnifier over **+** (on a phone, **Help** in the menu of the bottom bar's view button), for a short reminder of how the page works: a sketch of a workspace with its projects, their agents and a free agent, and one line each on workspaces, lead agents, project orchestrators, free agents and the main orchestrator. On the **Canvas** it also recalls the gestures: dragging an agent onto another node, right-clicking a node, the background or a workspace, and choosing a workspace from the cards at the bottom (turning them or clicking one) or folding them with their arrow. Press **Escape** or click outside to close it. Installed plugins can add their own lines.
+Select **?**, above the magnifier over **+** (on a phone, **Help** in the menu of the bottom bar's options button), for a short reminder of how the page works: a sketch of a workspace with its projects, their agents and a free agent, and one line each on workspaces, lead agents, project orchestrators, free agents and the main orchestrator. On the **Canvas** it also recalls the gestures: dragging an agent onto another node, right-clicking a node, the background or a workspace, and choosing a workspace from the cards at the bottom (turning them or clicking one) or folding them with their arrow. Press **Escape** or click outside to close it. Installed plugins can add their own lines.
 
 ## Browse workspaces
 
@@ -84,9 +82,9 @@ The card in the middle is the workspace in force: the canvas frames it, and the 
 
 If you can manage projects, the pencil at the bottom right of a card, beside its counters, opens the workspace (name, colour, lead, deletion after confirmation), and the **+** card creates a workspace.
 
-The round arrow above the wheel, in the accent colour, lowers the cards until only their tops show at the bottom of the canvas, like tabs, with the workspace in force in the middle; select the arrow again to raise them; the canvas fades out behind the tops only. Lowered, the cards still turn and can still be selected; raise them to reach a card's pencil. On a touch screen, swipe down on the wheel to lower it and up to raise it; a sideways swipe turns it as before. Timon remembers whether the wheel is lowered in this browser. On a phone the wheel opens in a drawer instead (see [On a phone](#on-a-phone)). On a narrow page the wheel moves above the view selector. If your system asks for reduced motion, the wheel moves card by card, without gliding.
+The round arrow above the wheel, in the accent colour, lowers the cards until only their tops show at the bottom of the canvas, like tabs, with the workspace in force in the middle; select the arrow again to raise them; the canvas fades out behind the tops only. Lowered, the cards still turn and can still be selected; raise them to reach a card's pencil. On a touch screen, swipe down on the wheel to lower it and up to raise it; a sideways swipe turns it as before. Timon remembers whether the wheel is lowered in this browser. On a phone the wheel opens in a drawer instead (see [On a phone](#on-a-phone)). On a narrow page the wheel moves above the arrangement buttons. If your system asks for reduced motion, the wheel moves card by card, without gliding.
 
-Three buttons at the top right of the canvas (on a phone, entries of the bottom bar's view menu) move the camera and the folds without changing the workspace in force: **Fold every project's sub-agents** folds every agent that has sub-agents, or **Unfold** opens them all once they are all folded; **Show all workspaces** fits every workspace on screen; **Recentre on the current workspace** frames the workspace in force again, and is unavailable while **All workspaces** is chosen.
+Three buttons at the top right of the canvas (on a phone, entries of the bottom bar's options menu) move the camera and the folds without changing the workspace in force: **Fold every project's sub-agents** (a folding list) folds every agent that has sub-agents, or **Unfold** (a branching list) opens them all once they are all folded; **Show all workspaces** (an empty frame) fits every workspace on screen; **Recentre on the current workspace** (a frame around a point) frames the workspace in force again, and is unavailable while **All workspaces** is chosen. Rest the pointer on a button to read its name.
 
 Timon remembers the workspace you chose in this browser. The address names the workspace in force (`/agents?view=canvas&workspace=…`) and follows the wheel, so a link to it opens the canvas on that workspace.
 
@@ -94,14 +92,14 @@ A plugin can replace the wheel with a selector of its own (see [Slots](../plugin
 
 ### Arrange the canvas
 
-Buttons on the right of the wheel (on a phone, entries of the bottom bar's view menu) lay the workspaces out another way. Each workspace keeps its own agents around it, as on the reporting graph:
+Buttons at the bottom left of the canvas (on a phone, entries of the bottom bar's options menu) lay the workspaces out another way. Each workspace keeps its own agents around it, as on the reporting graph:
 
 - **Free constellation** is the reporting graph itself, where the agents move freely. It is the canvas you start on, and the way back from any other arrangement.
 - **Circle** sets the workspaces on a ring, in the order of the wheel's cards, the first one at the top. The main agent stands in the middle with the agents that belong to no workspace; if the main agent belongs to a workspace, it stays with it and the agents without a workspace take the last place on the ring. The ring, a halo of fine, sharp threads of light in the theme's colour that moves slowly (still when your system asks for less motion), is drawn under the agents, and they stay fixed on it: you can open, click and right-click an agent, but not drag it. When you unfold agents and the room runs out, the ring grows and the view follows.
 - **Line** sets the workspaces side by side on one line, from left to right in the order of the wheel's cards. The main agent comes first when it belongs to no workspace; the agents without a workspace come last otherwise.
 - **Org chart** sets the agents from top to bottom, one level per rank: whoever reports to nobody on the first level, each agent one level below the one it reports to, the workspaces side by side in the order of the wheel's cards. Its lines are drawn at right angles, like a company's chart: down from under the manager's name, across on one bar shared by all its reports, down onto each report; a report right under its manager gets a single vertical line. The turns are slightly rounded, and a stretch several reports share is drawn once, at the same weight as the branches; it takes their workspace's colour when they share one, a neutral colour otherwise, and stays visible while one of them is in focus. Reports you drag beside, above or into one column keep this rule: the lines that leave their manager the same way share their common stretch, drawn once. It adds no link: a workspace that reports to nobody is not drawn under the main agent.
 
-The button of the arrangement on screen is highlighted. Select **Free constellation**, or the highlighted button again, to go back to the reporting graph. Timon remembers the arrangement in this browser for your account and the active machine. The wheel, the workspace you focus, folding, the agent card and drag and drop (except on the **Circle**) work the same in every arrangement, and the canvas fits the view again when you change arrangement. A node you move in an arrangement stays where you put it until you change arrangement; it does not move the positions you set on the reporting graph. When the page is too narrow to hold the buttons beside the wheel, they move above it, on its right.
+The button of the arrangement on screen is highlighted. Select **Free constellation**, or the highlighted button again, to go back to the reporting graph. Timon remembers the arrangement in this browser for your account and the active machine. The wheel, the workspace you focus, folding, the agent card and drag and drop (except on the **Circle**) work the same in every arrangement, and the canvas fits the view again when you change arrangement. A node you move in an arrangement stays where you put it until you change arrangement; it does not move the positions you set on the reporting graph.
 
 ### An agent's card
 
@@ -123,7 +121,7 @@ Right-click a workspace to open its menu. A workspace led by an agent has no nod
 
 A workspace with no agent is drawn as a small greyed globe that turns slowly, instead of a disc. You can still drop a project's lead on it. If your system asks for reduced motion, the globe stays still.
 
-Installed plugins may supply other styles for the canvas. When one does, a **Canvas style** menu appears beside the canvas controls at the top right to switch between the reporting graph and the styles the plugins bring; the three arrangements keep their buttons beside the wheel. Timon remembers the choice in this browser for your account and the active machine. If the chosen style is no longer available, the canvas goes back to the reporting graph.
+Installed plugins may supply other styles for the canvas. When one does, a **Canvas style** menu appears beside the arrangement buttons at the bottom left (on a phone, beside the canvas controls at the top right) to switch between the reporting graph and the styles the plugins bring. Timon remembers the choice in this browser for your account and the active machine. If the chosen style is no longer available, the canvas goes back to the reporting graph.
 
 ### Attach an agent by drag and drop
 

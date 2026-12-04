@@ -28,7 +28,8 @@ function useIslandTooNarrow(): boolean {
 export function useAgentsContentClass() {
   const { widgetsOf, editing } = useWidgetHost();
   const folded = useIslandTooNarrow();
-  return cn('px-3 pl-[calc(var(--timon-nav-w)+12px)] pt-[calc(var(--timon-topbar-h)+16px)]',
+  // The view selector stands at the top of every view: the content starts under it.
+  return cn('px-3 pl-[calc(var(--timon-nav-w)+12px)] pt-[calc(var(--timon-topbar-h)+16px+var(--timon-agents-switch-h,0px))]',
     !folded && (editing || widgetsOf(AGENTS_LEFT_ZONE).length > 0) && 'lg:pl-[calc(var(--timon-nav-w)+312px)] xl:pl-[calc(var(--timon-nav-w)+332px)]',
     !folded && (editing || widgetsOf(AGENTS_RIGHT_ZONE).length > 0) && 'lg:pr-[312px] xl:pr-[332px]');
 }

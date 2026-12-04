@@ -1,7 +1,7 @@
 /**
  * The view selector of `/agents`: one link per view of the slot, a picto and
- * a name each, the view on screen marked, and nothing at all while there is
- * no choice to offer.
+ * a name each, the view on screen marked, at the top of the page in every
+ * view, and nothing at all while there is no choice to offer.
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
@@ -84,33 +84,20 @@ test('a click picks the view; a modified click and the view on screen are left a
   assert.deepEqual(picked, ['projects', 'company']);
 });
 
-test('the notice cards stack above the selector while it sits in their corner', async (t) => {
+test('the selector stands at the top, in the middle of the canvas, whatever the view on screen', async (t) => {
   const { host, render } = await mount(t);
-  const root = document.documentElement;
-  const lift = () => root.style.getPropertyValue('--timon-notices-bottom');
-  // jsdom lays nothing out: the selector's place is given, the window is 768 px tall.
-  const rects: Record<string, number> = { left: 72, top: 660, bottom: 696, width: 286 };
-  // Held here: the page's globals are gone by the time this test's own cleanup runs.
-  const proto = window.HTMLElement.prototype;
-  const original = proto.getBoundingClientRect;
-  proto.getBoundingClientRect = function getRect() {
-    return { ...rects, right: rects.left! + rects.width!, height: rects.bottom! - rects.top!, x: rects.left!, y: rects.top!, toJSON: () => ({}) } as DOMRect;
-  };
-  t.after(() => { proto.getBoundingClientRect = original; });
   const two = [view('canvas', { isDefault: true }), view('projects')];
+  const place = () => host.querySelector('[data-agents-view-selector]')!.className;
   await render(two, 'canvas');
-  assert.ok(host.querySelector('[data-agents-view-selector]'));
-  assert.equal(lift(), `${window.innerHeight - 660 + 10}px`, 'from the bottom of the window to the top of the selector, plus a gap');
-  // In a split workspace the page's island may be elsewhere: the cards keep their corner.
-  rects.left = 900;
-  window.dispatchEvent(new window.Event('resize'));
-  assert.equal(lift(), '');
-  rects.left = 72;
-  window.dispatchEvent(new window.Event('resize'));
-  assert.notEqual(lift(), '');
-  // No selector, no lift: the property leaves with it.
-  await render([view('canvas', { isDefault: true })], 'canvas');
-  assert.equal(lift(), '');
+  const onCanvas = place();
+  assert.match(onCanvas, /\bfixed\b/);
+  assert.match(onCanvas, /\btop-\[calc\(var\(--timon-topbar-h\)/, 'under the top bar');
+  assert.match(onCanvas, /-translate-x-1\/2/, 'centred on its left edge');
+  assert.doesNotMatch(onCanvas, /\bbottom-/, 'no longer at the foot');
+  await render(two, 'projects');
+  assert.equal(place(), onCanvas, 'it does not move with the view');
+  // It no longer stands in the notice cards' corner: they keep their own place.
+  assert.equal(document.documentElement.style.getPropertyValue('--timon-notices-bottom'), '');
 });
 
 test('a single view leaves no choice to offer: nothing is painted', async (t) => {
