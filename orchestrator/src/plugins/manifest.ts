@@ -161,6 +161,9 @@ import { parseIntegrationId } from './integration-primitives.js';
  * `events:publish:users` permission. API 21 shipped in 0.1.13 knowing none of
  * them, and such a host refuses these permissions as unknown, which hides the
  * cause: a manifest using any of them must declare 22 so the refusal names it.
+ * Also the `plugin` transport of `ctx.mcpServers.put`: an MCP server that is a
+ * route of the plugin's own, reached by agents with their mission's identity.
+ * Not a manifest field: `put` refuses it for a plugin declaring less.
  */
 export const PLUGIN_API_VERSION = 22;
 
@@ -169,6 +172,9 @@ export const PUBLIC_IMAGES_API_VERSION = 20;
 
 /** First contract that knows `ctx.businessEvents.on`, `listens` and `events:publish:users`. */
 export const EVENTS_LISTEN_API_VERSION = 22;
+
+/** First contract whose `ctx.mcpServers.put` takes a `plugin` transport (a route of the plugin's own). */
+export const MCP_PLUGIN_ROUTE_API_VERSION = 22;
 
 /** First contract that knows the `team` kind and the `timon.team` block. */
 export const TEAM_API_VERSION = 21;

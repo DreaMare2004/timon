@@ -19,7 +19,8 @@ import { DAEMON_TOKEN_FILE } from '../../paths.js';
 import { dbApi } from '../../db.js';
 import { hashSessionToken, readCookie, renewedExpiry, serializeSessionCookie, SESSION_COOKIE } from '../../users/session.js';
 import { config } from '../../config/load.js';
-import '../../users/identity.js';
+import { viewerFromRequest, type RequestAuth } from '../../users/identity.js';
+import { thirdPartyPluginVisible } from '../../users/surfaces.js';
 import { freeAccountAllowed, FREE_ACCOUNT_RESTRICTED_MESSAGE } from '../../users/free-access.js';
 import { EGRESS_PROXY_TOKEN_SCOPE } from '../../users/permissions.js';
 import { INTEGRATION_INBOUND_PATH } from '../../plugins/integration-http-path.js';
@@ -237,6 +238,71 @@ export function isCrossSiteMutation(req: Request): boolean {
   }
 }
 
+type LiveApiToken = NonNullable<ReturnType<typeof dbApi.getLiveApiToken>>;
+
+/** The identity a live api token gives its request: one builder, so every path that acts as a token acts alike. */
+function apiTokenAuth(live: LiveApiToken): RequestAuth {
+  return {
+    kind: 'api-token',
+    user: live.user,
+    isSuperadmin: live.isSuperadmin,
+    actorId: live.actorId,
+    permissions: live.permissions,
+    missionId: live.token.mission_id,
+  };
+}
+
+/**
+ * What a request bearing the mission's own api token would be stamped with,
+ * built without that token: the MCP relay hands a plugin route a request in
+ * process (`mcp-relay-server.ts`) and the token never travels. `null` when the
+ * token would be refused (not live, a free account kept out), so the relay
+ * refuses too.
+ */
+export function missionRequestAuth(missionId: string): RequestAuth | null {
+  const live = dbApi.getLiveMissionApiToken(missionId);
+  if (!live) return null;
+  if (live.user && !freeAccountAllowed(live.user.id)) return null;
+  dbApi.touchApiToken(live.token.token_hash);
+  return apiTokenAuth(live);
+}
+
+/**
+ * The identity the MCP relay hands a `plugin` MCP server's route
+ * (`mcp-relay-server.ts`, after all its checks): the mission's own
+ * (`missionRequestAuth`), plus `plugin:<pluginId>` for THAT server's plugin
+ * when the mission's account may itself use it.
+ *
+ * The one, narrow exception to the mission token's cap
+ * (`MISSION_TOKEN_PERMISSIONS`, unchanged): the cap holds no `plugin:<id>`, so
+ * without it an ordinary account's agent could never reach a plugin's MCP
+ * route. It cannot widen:
+ * - it adds one grant, for the plugin whose router the relay dispatches to,
+ *   and only one the account already holds — the same rule a session of that
+ *   account gets (`thirdPartyPluginVisible` on the account's own rights);
+ * - it is built for one request and stored nowhere: the token's row and a
+ *   plain request bearing that token keep the cap;
+ * - the identity stays a mission's (`kind: 'api-token'`, its mission id),
+ *   so a route kept for a person still refuses it;
+ * - the mission's token being refused (revoked, account disabled, free account
+ *   kept out) refuses this too, and the account's rights are read again at
+ *   every call.
+ */
+export function relayedPluginRouteAuth(missionId: string, pluginId: string): RequestAuth | null {
+  const auth = missionRequestAuth(missionId);
+  if (!auth) return null;
+  if (thirdPartyPluginVisible(viewerFromRequest({ auth }), pluginId)) return auth;
+  // A mission with no account (an unattributed one) has no rights of its own to lend.
+  if (!auth.user || auth.permissions === undefined) return auth;
+  const account = {
+    id: auth.user.id,
+    isSuperadmin: auth.user.is_superadmin,
+    permissions: dbApi.listPermissionsForUser(auth.user.id),
+  };
+  if (!thirdPartyPluginVisible(account, pluginId)) return auth;
+  return { ...auth, permissions: [...auth.permissions, `plugin:${pluginId}`] };
+}
+
 export function createDaemonAuthMiddleware(opts: {
   token: string;
   required: boolean;
@@ -274,14 +340,7 @@ export function createDaemonAuthMiddleware(opts: {
           res.status(403).json(apiError('free_account_restricted', FREE_ACCOUNT_RESTRICTED_MESSAGE));
           return;
         }
-        req.auth = {
-          kind: 'api-token',
-          user: live.user,
-          isSuperadmin: live.isSuperadmin,
-          actorId: live.actorId,
-          permissions: live.permissions,
-          missionId: live.token.mission_id,
-        };
+        req.auth = apiTokenAuth(live);
         dbApi.touchApiToken(live.token.token_hash);
         // Before any route: the token of a conversion mission reaches a closed list (#467).
         if (rejectConversionRoute(req, res)) return;
