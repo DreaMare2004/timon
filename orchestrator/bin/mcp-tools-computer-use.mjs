@@ -19,6 +19,7 @@ export const tools = [
       + 'applications it may click and type in, or remove some. Usually it changes nothing by itself: it shows a card in THIS '
       + 'conversation with the agent\'s current state and the state after, and only the user\'s click on Allow applies it '
       + '(the proposal expires after 24 hours). Their decision comes back to you as a message; the answer is then {status: "pending"}. '
+      + 'When a computer_ call says this machine has no Timon screen, use it, or ask the user: the other computer must share its screen with this machine (Machines settings, on that computer) and be set as the agent\'s target machine (agent settings). '
       + 'When this mission runs in bypassPermissions (no guardrails) and its account may allow computer use, it is applied at once, '
       + 'with no card: the answer is {status: "applied"} and its message says what is in place. Either way, never propose the same '
       + 'change twice. `agent` is the exact name from agent_list. Name an application as the user '

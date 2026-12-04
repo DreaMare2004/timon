@@ -129,7 +129,7 @@ export async function executeHostCommand(
     }
     if (!entry) {
       const denied = apiError('computer_remote_not_allowed',
-        `This computer does not let the agent ${cmd.agent} from ${machine.name} control it. Allow it in Settings › Machines on this computer.`,
+        `This computer does not let the agent ${cmd.agent} from ${machine.name} control it. A request to allow it has appeared on the shared computer: the person there approves it in the Machines settings, then the agent can retry.`,
         { agent: cmd.agent, machine: machine.name });
       return { ok: false, status: 403, code: denied.code, message: denied.error, params: denied.params as Record<string, string | number> };
     }

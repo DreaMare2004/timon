@@ -1,5 +1,6 @@
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
+import { hostname } from 'node:os';
 import { API_ERROR_CODE, apiError } from '../../api-error.js';
 import { isPersonAuth, requireAuth } from '../../users/identity.js';
 import { announceHost, completeCommand, HOST_POLL_MAX_S, listHosts, nextCommand } from './hosts.js';
@@ -77,6 +78,7 @@ export function registerComputerHostRoutes(app: Router): void {
     if (!requireAuth(req, res)) return;
     res.setHeader('Cache-Control', 'no-store');
     if (!isPersonAuth(req.auth)) { res.status(403).json(apiError('computer_hosts_people_only', 'The list of hosts is reserved to people.')); return; }
-    res.json({ ok: true, hosts: listHosts({ userId: req.auth.user?.id ?? null, isSuperadmin: req.auth.isSuperadmin }) });
+    // `thisMachine` lets the interface say which computer the daemon runs on when its desktop is absent.
+    res.json({ ok: true, thisMachine: hostname(), hosts: listHosts({ userId: req.auth.user?.id ?? null, isSuperadmin: req.auth.isSuperadmin }) });
   });
 }

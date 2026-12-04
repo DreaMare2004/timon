@@ -100,6 +100,7 @@ test('hello validates its body and registers the host; the list is for people an
   const list = await call('GET', '/hosts', 'user');
   assert.equal(list.status, 200);
   assert.deepEqual(list.json.hosts.map((h: any) => [h.id, h.name, h.platform, h.online]), [[mac.id, 'Alice Mac', 'darwin', true]]);
+  assert.equal(list.json.thisMachine, (await import('node:os')).hostname());
   assert.equal((await call('GET', '/hosts', 'anonymous')).status, 401);
   assert.equal((await call('GET', '/hosts', 'remote')).status, 403);
   assert.equal((await call('GET', '/hosts', 'daemon')).status, 403);
@@ -225,7 +226,13 @@ test('a local agent whose desktop is absent is told where it runs and how to aim
     const json = await res.json() as { code: string; error: string };
     assert.equal(res.status, 503);
     assert.equal(json.code, 'computer_unavailable');
-    assert.match(json.error, /This agent runs on .+; to control another computer, set its target machine\./);
+    assert.match(json.error, /This agent runs on .+, which has no Timon screen\./);
+    // The one host known to this person is named, with the two settings and the way to ask the user.
+    assert.match(json.error, /Computers that already share with this machine: Alice Mac \((online|offline)\)\./);
+    assert.match(json.error, /turn on sharing with .+ in the Machines settings/);
+    assert.match(json.error, /target machine in the agent's settings/);
+    assert.match(json.error, /computer_use_propose/);
+    assert.match(json.error, /Do not try to install a daemon on another computer\./);
   } finally { realServer.close(); }
 });
 
