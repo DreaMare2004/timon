@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SLEEP_AFTER_MS, UNSORTED_SECTION, buildProjectSections, isAsleep, workspaceOfProjects, type SectionWorkspace } from './project-sections';
+import {
+  SLEEP_AFTER_MS, UNSORTED_SECTION, buildProjectSections, isAsleep, parseFoldChoices, sectionFolded, withFoldChoice, workspaceOfProjects,
+  type SectionWorkspace,
+} from './project-sections';
 
 const NOW = Date.UTC(2026, 11, 2, 12);
 const DAY = 24 * 60 * 60 * 1000;
@@ -62,4 +65,34 @@ test('while searching nothing is folded, nothing rests, and a section without a 
   assert.deepEqual(slugs(sections[0]!.awake), ['archive']);
   assert.deepEqual(sections[0]!.sleeping, []);
   assert.deepEqual(resting, []);
+});
+
+test('a resting workspace is folded by default, any other unfolded', () => {
+  assert.equal(sectionFolded({ key: 'attic', resting: true, searching: false, alone: false, choices: {} }), true);
+  assert.equal(sectionFolded({ key: 'studio', resting: false, searching: false, alone: false, choices: {} }), false);
+});
+
+test('a choice made by hand wins over the default, both ways, and stays per workspace', () => {
+  let choices = withFoldChoice({}, 'attic', false);
+  choices = withFoldChoice(choices, 'studio', true);
+  assert.equal(sectionFolded({ key: 'attic', resting: true, searching: false, alone: false, choices }), false);
+  assert.equal(sectionFolded({ key: 'studio', resting: false, searching: false, alone: false, choices }), true);
+  assert.equal(sectionFolded({ key: 'lab', resting: true, searching: false, alone: false, choices }), true, 'another workspace keeps its default');
+  const restored = parseFoldChoices(JSON.stringify(choices));
+  assert.deepEqual(restored, { attic: false, studio: true });
+});
+
+test('a search unfolds every section it shows, and a section shown alone is unfolded, choices kept', () => {
+  const choices = withFoldChoice({}, 'studio', true);
+  assert.equal(sectionFolded({ key: 'studio', resting: false, searching: true, alone: false, choices }), false);
+  assert.equal(sectionFolded({ key: 'attic', resting: true, searching: true, alone: false, choices }), false);
+  assert.equal(sectionFolded({ key: 'attic', resting: true, searching: false, alone: true, choices }), false);
+  assert.equal(sectionFolded({ key: 'studio', resting: false, searching: false, alone: false, choices }), true, 'the choice survives the search');
+});
+
+test('stored choices that do not read are no choices', () => {
+  assert.deepEqual(parseFoldChoices(null), {});
+  assert.deepEqual(parseFoldChoices('not json'), {});
+  assert.deepEqual(parseFoldChoices('[true]'), {});
+  assert.deepEqual(parseFoldChoices('{"a":true,"b":"yes","c":false}'), { a: true, c: false });
 });

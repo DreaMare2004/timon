@@ -5,8 +5,11 @@
  *
  * - A project with no activity for more than `SLEEP_AFTER_MS` (or never) is
  *   asleep: its section folds it into a chip at its foot.
- * - A workspace whose projects all sleep rests: it leaves the sections for the
- *   "Resting workspaces" block at the end of the page.
+ * - A workspace whose projects all sleep rests: its section goes to the end
+ *   of the page, dimmed and folded to its header until it is unfolded.
+ * - Every section folds and unfolds from its header's caret; the choice is
+ *   remembered per workspace and wins over the resting default
+ *   (`sectionFolded`).
  * - While a search runs nothing is folded: every match shows as a card, and a
  *   section without a match is left out.
  */
@@ -46,9 +49,56 @@ export type ProjectSection<G extends SectionMember> = {
 
 export type ProjectSections<G extends SectionMember> = {
   sections: ProjectSection<G>[];
-  /** Workspaces whose projects all sleep, in the workspaces' order. */
+  /** Workspaces whose projects all sleep, in the workspaces' order: shown after `sections`, folded by default. */
   resting: ProjectSection<G>[];
 };
+
+/** Where the view remembers which sections were folded or unfolded by hand. */
+export const FOLD_STORAGE_KEY = 'timon.agents-grid.folded';
+
+/** Section key → folded (`true`) or unfolded (`false`), only for the sections folded or unfolded by hand. */
+export type FoldChoices = Readonly<Record<string, boolean>>;
+
+/** The stored choices; anything unreadable is no choice at all. */
+export function parseFoldChoices(raw: string | null | undefined): FoldChoices {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const choices: Record<string, boolean> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'boolean') choices[key] = value;
+    }
+    return choices;
+  } catch {
+    return {};
+  }
+}
+
+/** The choices with this section's, made by hand, recorded. */
+export function withFoldChoice(choices: FoldChoices, key: string, folded: boolean): FoldChoices {
+  return { ...choices, [key]: folded };
+}
+
+/**
+ * Whether a section shows only its header.
+ *
+ * - A search unfolds every section it shows, without touching the choices.
+ * - A section shown alone (picked in the workspace bar) is unfolded: folded,
+ *   the page would show nothing but a header.
+ * - Otherwise the choice made by hand wins; without one, a resting workspace
+ *   is folded and any other is not.
+ */
+export function sectionFolded({ key, resting, searching, alone, choices }: {
+  key: string;
+  resting: boolean;
+  searching: boolean;
+  alone: boolean;
+  choices: FoldChoices;
+}): boolean {
+  if (searching || alone) return false;
+  return choices[key] ?? resting;
+}
 
 export function isAsleep(at: number, now: number): boolean {
   return !(at > 0) || now - at > SLEEP_AFTER_MS;
