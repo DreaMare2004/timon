@@ -1,26 +1,26 @@
 'use client';
 
 /**
- * The project's overview: its description, what waits for a person (one row
- * per problem its state lines report, its gesture as an icon), the lines
- * themselves (`project.signal`: git, the containers, a plugin's CI…, each
- * with its gestures), then the missions its agents run.
+ * The project's work: what waits for a person (one row per problem its state
+ * lines report, its gesture as an icon), then the missions its agents run.
+ * Each part shows only when it holds something: "nothing waits" and "no
+ * mission" were rows saying nothing. The description lives in the form, the
+ * state lines in the Git and Services sections.
  *
  * A problem's glyph carries its colour (attention or broken); its gesture
  * stays neutral, so a row is never painted twice.
  */
 
 import type { ReactElement } from 'react';
-import { CheckCircle2, CircleAlert, MessageSquare, SquareTerminal } from 'lucide-react';
+import { CircleAlert, MessageSquare, SquareTerminal } from 'lucide-react';
 import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
-import { ProjectSignalSlot } from '@/components/project-signal/project-signal';
 import { STATE_VISUALS } from '@/lib/agent-state';
 import { chatHref } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import { humanAge } from '@/app/agents-grid/types';
-import { isAsleep, type ProjectProblem } from '@/app/agents-grid/project-health';
+import type { ProjectProblem } from '@/app/agents-grid/project-health';
 import { ChatAction, IconAction, LinkAction, PanelRow, PanelSection, RowGlyph } from './panel-rows';
-import type { ProjectTabProps } from './project-tabs';
+import type { ProjectSectionProps } from './project-tabs';
 
 /** The commands waiting are decided in the conversation of the mission that asked: the project's lead holds it. */
 function commandsAction(lead: string | null, onClose: () => void): ReactElement | null {
@@ -31,9 +31,8 @@ function commandsAction(lead: string | null, onClose: () => void): ReactElement 
   ) : null;
 }
 
-export function OverviewTab({ slug, project, data, lead, onClose }: ProjectTabProps): ReactElement {
-  const speech = project?.speech.trim() ?? '';
-  const asleep = isAsleep(data.lastActivity || null, Date.now());
+export function WorkSection({ project, data, lead, onClose }: ProjectSectionProps): ReactElement | null {
+  if (!data.problems.length && !data.missions.length) return null;
 
   function action(problem: ProjectProblem): ReactElement | null {
     if (problem.key === 'timon:commands') return commandsAction(lead, onClose);
@@ -56,57 +55,45 @@ export function OverviewTab({ slug, project, data, lead, onClose }: ProjectTabPr
   }
 
   return (
-    <div className="flex flex-col gap-5" data-project-panel-overview="">
-      <p className={speech ? 'm-0 whitespace-pre-line text-[13px] leading-relaxed text-foreground/90' : 'm-0 text-[13px] text-muted-foreground'}>
-        {speech || t('projectPanel.noDescription')}
-      </p>
-
-      <PanelSection title={t('projectPanel.todo')}>
-        {data.problems.length ? data.problems.map((problem) => (
-          <PanelRow
-            key={problem.key}
-            data-project-problem={problem.key}
-            leading={<RowGlyph tone={problem.tone === 'broken' ? 'alert' : 'warn'}>{problem.key === 'timon:commands' ? <SquareTerminal /> : problem.icon ?? <CircleAlert />}</RowGlyph>}
-            title={<span className="truncate">{problem.label}</span>}
-            action={action(problem)}
-          />
-        )) : (
-          <PanelRow
-            leading={<RowGlyph tone="ok"><CheckCircle2 /></RowGlyph>}
-            title={t('projectPanel.nothingToDo')}
-            status={t('projectPanel.nothingToDoStatus')}
-          />
-        )}
-      </PanelSection>
-
-      <PanelSection title={t('projectPanel.status')}>
-        <ProjectSignalSlot project={slug} mode="panel" asleep={asleep} />
-      </PanelSection>
-
-      <PanelSection title={t('projectPanel.missions')}>
-        {data.missions.length ? data.missions.map((mission) => {
-          const agent = data.agents.find((a) => a.name === mission.name) ?? { name: mission.name, emoji: mission.emoji, color: mission.color, icon_url: mission.icon_url };
-          const identity = agentIdentity(agent, project ? { color: project.color || null, icon: project.icon || null } : null);
-          const state = t(STATE_VISUALS[mission.state].labelKey);
-          const since = mission.started_at ?? mission.at;
-          return (
+    <div className="flex flex-col gap-6" data-project-panel-work="">
+      {data.problems.length > 0 && (
+        <PanelSection title={t('projectPanel.todo')}>
+          {data.problems.map((problem) => (
             <PanelRow
-              key={mission.mission_id}
-              data-project-mission={mission.mission_id}
-              leading={<AgentAvatar identity={identity} size="sm" roleBadge={false} live={false} />}
-              title={<span className="truncate">{identity.label}</span>}
-              status={since ? t('projectPanel.missionSince', { state, age: humanAge(Math.max(0, Date.now() - since)) }) : state}
-              action={(
-                <ChatAction href={chatHref(mission.name, mission.mission_id)} label={t('projectPanel.openChat', { name: identity.label })} onOpen={onClose}>
-                  <MessageSquare aria-hidden />
-                </ChatAction>
-              )}
+              key={problem.key}
+              data-project-problem={problem.key}
+              leading={<RowGlyph tone={problem.tone === 'broken' ? 'alert' : 'warn'}>{problem.key === 'timon:commands' ? <SquareTerminal /> : problem.icon ?? <CircleAlert />}</RowGlyph>}
+              title={<span className="truncate">{problem.label}</span>}
+              action={action(problem)}
             />
-          );
-        }) : (
-          <PanelRow title={<span className="font-normal text-muted-foreground">{t('projectPanel.noMission')}</span>} />
-        )}
-      </PanelSection>
+          ))}
+        </PanelSection>
+      )}
+
+      {data.missions.length > 0 && (
+        <PanelSection title={t('projectPanel.missions')}>
+          {data.missions.map((mission) => {
+            const agent = data.agents.find((a) => a.name === mission.name) ?? { name: mission.name, emoji: mission.emoji, color: mission.color, icon_url: mission.icon_url };
+            const identity = agentIdentity(agent, project ? { color: project.color || null, icon: project.icon || null } : null);
+            const state = t(STATE_VISUALS[mission.state].labelKey);
+            const since = mission.started_at ?? mission.at;
+            return (
+              <PanelRow
+                key={mission.mission_id}
+                data-project-mission={mission.mission_id}
+                leading={<AgentAvatar identity={identity} size="sm" roleBadge={false} live={false} />}
+                title={<span className="truncate">{identity.label}</span>}
+                status={since ? t('projectPanel.missionSince', { state, age: humanAge(Math.max(0, Date.now() - since)) }) : state}
+                action={(
+                  <ChatAction href={chatHref(mission.name, mission.mission_id)} label={t('projectPanel.openChat', { name: identity.label })} onOpen={onClose}>
+                    <MessageSquare aria-hidden />
+                  </ChatAction>
+                )}
+              />
+            );
+          })}
+        </PanelSection>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The grammar of the project's panel, shared by its tabs: sections of rows on
+ * The grammar of the project's panel, shared by its sections: sections of rows on
  * a raised card (the provider page's, so every settings surface reads alike),
  * each row a title and one status line at the left, one icon action at the
  * right, the rest in its "…" menu. The panel is narrow: an action is an icon
@@ -17,6 +17,25 @@ import { cn } from '@/lib/utils';
 export { ProviderSection as PanelSection, ProviderSettingRow as PanelRow } from '@/components/provider-page/provider-section';
 
 const ICON_ACTION = 'size-8 shrink-0 text-muted-foreground hover:text-foreground';
+
+/**
+ * A section whose content brings its own surface (the project's form): the
+ * same short label as `PanelSection`'s, then the content as it is.
+ */
+export function PanelBlock({ title, children, ...data }: {
+  title: string;
+  children: ReactNode;
+  [data: `data-${string}`]: string | undefined;
+}): ReactElement {
+  return (
+    <section className="space-y-2" aria-label={title} {...data}>
+      <h4 className="m-0 flex min-h-7 items-center text-[13px] font-medium text-muted-foreground">
+        <span className="truncate">{title}</span>
+      </h4>
+      {children}
+    </section>
+  );
+}
 
 /** Shown on the gesture, the same as a state line's (`signal-line.tsx`). */
 const TIP = 'max-w-72 rounded-md bg-popover px-2 py-1 text-[11.5px] font-medium text-popover-foreground shadow-elev-2';

@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The project's form: the panel's first tab, Project, and the whole of a
- * creation. Every field is open at once under a short label (name, slug,
+ * The project's form: the panel's first section, Project, and the whole of
+ * a creation. Every field is open at once under a short label (name, slug,
  * colour and auto, logo, workspace, working directory, description): the
  * maintainer found a field that only opened on a click, then saved on a
  * button, far too heavy for a panel opened to change one thing.
@@ -27,13 +27,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { reportDirectoryPick, useDirectoryPicker } from '@/components/directory-browser';
 import { LogoField } from '@/components/logo-field';
-import { ProjectSettingsSlot } from '@/components/project-settings-slot';
 import { useProjectEditDialog, type ProjectEditFields, type ProjectWriteResult } from '@/components/project-edit-dialog-context';
 import { t } from '@/lib/i18n';
 import { autoColor, isIconUrl } from '@/lib/project-visual';
 import { cn } from '@/lib/utils';
-import { BROKEN_TEXT, IconAction } from './panel-rows';
-import type { ProjectTabProps } from './project-tabs';
+import { BROKEN_TEXT, IconAction, PanelBlock } from './panel-rows';
+import type { ProjectSectionProps } from './project-tabs';
 import type { ProjectWorkspace } from './use-project-panel-data';
 
 export type ProjectField = keyof ProjectEditFields;
@@ -224,15 +223,15 @@ function useFieldSaver(record: ProjectEditFields | null, update: ((patch: Partia
   return { values, errors, commit, type, choose, restore };
 }
 
-/** The Project tab: the form, saving each field, then the rows plugins add (`project.settings`). */
-export function ProjectTab({ slug, project, data }: ProjectTabProps): ReactElement {
+/** The Project section: the form, saving each field. */
+export function ProjectFormSection({ project, data }: ProjectSectionProps): ReactElement {
   const host = useProjectEditDialog();
   const saver = useFieldSaver(project, host?.update ?? null);
   const unread = project === null;
   const { values, errors } = saver;
 
   return (
-    <div className="flex flex-col gap-5">
+    <PanelBlock title={t('projectPanel.section.project')}>
       <ProjectForm
         values={values}
         errors={errors}
@@ -247,8 +246,7 @@ export function ProjectTab({ slug, project, data }: ProjectTabProps): ReactEleme
         }}
         onChoose={(field, value) => { if (field !== 'slug') saver.choose(field, value); }}
       />
-      <ProjectSettingsSlot project={slug} />
-    </div>
+    </PanelBlock>
   );
 }
 

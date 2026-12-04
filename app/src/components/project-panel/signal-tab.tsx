@@ -1,22 +1,21 @@
 'use client';
 
 /**
- * A tab of the project's panel made of some of its state lines
+ * A section of the project's panel made of some of its state lines
  * (`project.signal`, mode `panel`): the lines and their gestures, as their
- * plugins paint them, on the panel's card.
+ * plugins paint them, on the section's card.
  *
  * The panel cannot know whether a line has something to say (a folder that
  * is not a repository, a project without containers, a CI with no build):
- * only the line does, by painting or not. So the tab stays mounted, hidden
- * while another one is shown, and says whether any of its lines painted;
- * the panel hides the tab's name while none did.
+ * only the line does, by painting or not. So the lines stay mounted, and say
+ * whether any of them painted; the panel hides the section while none did.
  */
 
 import { useEffect, useRef, type ReactElement } from 'react';
 import { ProjectSignalSlot } from '@/components/project-signal/project-signal';
 import type { SlotEntry } from '@/lib/plugin-host/slots';
 
-export function SignalTab({ slug, lines, asleep, onPainted }: {
+export function SignalLines({ slug, lines, asleep, onPainted }: {
   slug: string;
   lines: (entry: SlotEntry) => boolean;
   asleep: boolean;
@@ -39,14 +38,8 @@ export function SignalTab({ slug, lines, asleep, onPainted }: {
   }, []);
 
   return (
-    <div ref={box} data-project-signal-tab="">
-      <ProjectSignalSlot
-        project={slug}
-        mode="panel"
-        asleep={asleep}
-        only={lines}
-        className="gap-0.5 rounded-xl bg-muted p-1"
-      />
+    <div ref={box} data-project-signal-lines="">
+      <ProjectSignalSlot project={slug} mode="panel" asleep={asleep} only={lines} />
     </div>
   );
 }
