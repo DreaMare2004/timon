@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { apiError } from '../../api-error.js';
 import { NativeComputerError } from '../../native-computer-provider.js';
 import type { ComputerUseApp } from '../../agent-config.js';
-import { getDevice } from '../../users/devices.js';
+import { getDevice, listDevices } from '../../users/devices.js';
 
 /** A host is offline once it has not announced itself for this long (it does every 15 s). */
 export const HOST_OFFLINE_MS = 45_000;
@@ -201,4 +201,25 @@ export function computerMachineOwnerRefusal(
     return { code: 'computer_machine_not_yours', message: 'This computer is not one of your paired devices: pick a machine of your own account.' };
   }
   return null;
+}
+
+/** The name a person knows a machine by: what its host announced, else its device's name, else the id. */
+export function machineDisplayName(machineId: string): string {
+  return getHost(machineId)?.name ?? getDevice(machineId)?.name ?? machineId;
+}
+
+/**
+ * A machine as an agent names it: the current name or the id of a device of THIS person (a host announces
+ * itself under its device id). Null when none of their active devices matches, whether it exists or not:
+ * the answer does not tell whose a device is.
+ */
+export function resolveOwnMachine(ownerUserId: string, asked: string): { id: string; name: string } | null {
+  const wanted = asked.trim().toLowerCase();
+  if (!wanted) return null;
+  const own = listDevices(ownerUserId).filter((device) => device.revoked_at === null);
+  const byId = own.find((device) => device.id.toLowerCase() === wanted);
+  const byName = own.filter((device) => (getHost(device.id)?.name ?? device.name).trim().toLowerCase() === wanted || device.name.trim().toLowerCase() === wanted);
+  // A name shared by two devices names none of them: the id decides.
+  const device = byId ?? (byName.length === 1 ? byName[0] : undefined);
+  return device ? { id: device.id, name: machineDisplayName(device.id) } : null;
 }

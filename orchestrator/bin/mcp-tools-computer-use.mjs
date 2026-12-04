@@ -40,6 +40,7 @@ export const tools = [
         },
         removeApps: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'Applications to stop allowing.' },
         enable: { type: 'boolean', description: 'true turns computer use on for the agent, false turns it off.' },
+        machine: { type: ['string', 'null'], description: 'The computer the agent drives: the current name (or device id) of a machine of the user\'s own account that shares its screen with this daemon, e.g. their laptop when you run on a server with no screen. null or "" = the machine the agent runs on. The card shows the target before and after; a proposal that names a machine always goes through a card, even without guardrails.' },
         note: { type: 'string', description: 'Plain text shown on the card: why (max 300 characters).' },
       },
       required: ['agent'],
@@ -52,7 +53,7 @@ export const handlers = {
   async computer_use_propose(args, { call, env }) {
     if (!env.missionId) throw new Error('computer_use_propose only works inside a mission (TIMON_MISSION_ID is not set)');
     const body = {};
-    for (const key of ['agent', 'addApps', 'removeApps', 'enable', 'note']) {
+    for (const key of ['agent', 'addApps', 'removeApps', 'enable', 'machine', 'note']) {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const r = await call('POST', '/api/computer/proposals', body);
