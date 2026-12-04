@@ -24,6 +24,7 @@ import {
 import { googleAgentClient, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
 import { GoogleAccountError, googleAccountsStorable, saveGoogleConsent } from './accounts.js';
 import { identityFromIdToken } from './id-token.js';
+import { syncGoogleMcpServers } from './servers.js';
 import { GOOGLE_LEVELS, GOOGLE_SERVICES, scopesForLevels, type GoogleLevels, type GoogleService } from './scopes.js';
 
 /**
@@ -111,6 +112,7 @@ export async function completeGoogleConsent(flow: PendingAuth, code: string): Pr
     if (err instanceof GoogleAccountError) throw new OAuthFlowError(`${err.message} Start again from Timon.`);
     throw err;
   }
+  syncGoogleMcpServers();
   const short = GOOGLE_SERVICES.filter((s) => payload.levels[s] !== 'none' && view.effective[s] !== payload.levels[s]);
   if (short.length === 0) return { message: `Google account ${view.email} connected. You can close this tab.` };
   return {
