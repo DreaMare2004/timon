@@ -25,7 +25,7 @@ import { apiPort } from '../../api-url.js';
 import { OAUTH_CALLBACK_PATH, registerOAuthFlowCompletion, resetOAuthFlowsForTests } from '../../oauth.js';
 import { registerGoogleRoutes } from './routes.js';
 import { completeGoogleConsent } from './flow.js';
-import { clearGoogleAccountsForTests, googleAccountRowsForTests } from './accounts.js';
+import { clearGoogleAccountsForTests, googleAccountRowsForTests, listGoogleAccounts, saveGoogleConsent } from './accounts.js';
 import { resetGoogleAgentClientForTests } from './client.js';
 
 resolveMasterKey({ keyring: null });
@@ -46,6 +46,7 @@ const missionToken = issueMissionApiToken(missionId);
 
 /** Google's token endpoint: it records the exchanges and answers what the test set. */
 const exchanges: URLSearchParams[] = [];
+const revocations: URLSearchParams[] = [];
 let tokenAnswer: () => Response = () => Response.json({});
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -53,6 +54,10 @@ globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => 
   if (url === 'https://oauth2.googleapis.com/token') {
     exchanges.push(new URLSearchParams(String(init?.body ?? '')));
     return tokenAnswer();
+  }
+  if (url === 'https://oauth2.googleapis.com/revoke') {
+    revocations.push(new URLSearchParams(String(init?.body ?? '')));
+    return new Response('', { status: 200 });
   }
   return realFetch(input, init);
 };
@@ -93,6 +98,7 @@ const ROUTES: [string, string, unknown?][] = [
   ['GET', '/api/google/accounts/0123456789abcdef'],
   ['POST', '/api/google/accounts', { levels: { gmail: 'read' } }],
   ['POST', '/api/google/accounts/0123456789abcdef/scopes', {}],
+  ['DELETE', '/api/google/accounts/0123456789abcdef'],
 ];
 
 test('an anonymous caller is refused everywhere', async () => {
@@ -215,4 +221,32 @@ test('an id_token for another client is refused, and nothing is stored', async (
   assert.equal(cb.status, 500);
   assert.match(await cb.text(), /did not come from Google/);
   assert.equal(googleAccountRowsForTests().length, 0);
+});
+
+test('the owner disconnects an account: revoked at Google, gone from the list', async () => {
+  withClient();
+  clearGoogleAccountsForTests();
+  const view = saveGoogleConsent({
+    identity: { sub: 'sub-bye', email: 'bye@example.com' },
+    tokens: { access_token: 'at-bye', refresh_token: 'rt-bye', expires_at: Date.now() + 3_600_000, scope: `openid ${A}gmail.readonly` },
+    levels: { gmail: 'read', calendar: 'none', drive: 'none' },
+    requestedScopes: [],
+    connectedBy: admin.id,
+  });
+  // Neither a mission nor a person without mcp:manage may do it.
+  assert.equal((await call('mission', 'DELETE', `/api/google/accounts/${view.id}`)).status, 403);
+  assert.equal((await call('viewer', 'DELETE', `/api/google/accounts/${view.id}`)).status, 403);
+  assert.equal(listGoogleAccounts().length, 1);
+
+  revocations.length = 0;
+  const r = await call('admin', 'DELETE', `/api/google/accounts/${view.id}`);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.revocation, { ok: true, error: null, retrying: false });
+  assert.equal(JSON.stringify(r.json).includes('rt-bye'), false, 'no token in the answer');
+  assert.equal(revocations[0]?.get('token'), 'rt-bye');
+  assert.equal(listGoogleAccounts().length, 0);
+  const again = await call('admin', 'DELETE', `/api/google/accounts/${view.id}`);
+  assert.equal(again.status, 404);
+  assert.equal(again.json.code, 'google_not_connected');
+  assert.equal((await call('admin', 'DELETE', '/api/google/accounts/not-an-id')).status, 404);
 });
