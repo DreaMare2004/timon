@@ -9,11 +9,12 @@
  *  - any other agent onto a pole → refused: a pole groups projects, and only
  *    the project's lead carries the project with it;
  *  - an agent onto a project (a project card with no lead to take the drop)
- *    → the agent joins that project, its hand-set manager dropped so it
- *    hangs under the project; a project's lead is refused, it carries its
+ *    → the agent joins that project, its hand-set manager dropped when it
+ *    sits outside that project (`dropsReportsTo`), so it hangs under the
+ *    project; a project's lead is refused, it carries its
  *    own project, and so is the main agent, which belongs to none.
  */
-import { workspaceNodeId, type Hierarchy, type HierarchyAgent } from './hierarchy';
+import { dropsReportsTo, workspaceNodeId, type Hierarchy, type HierarchyAgent } from './hierarchy';
 
 export type DropPole = { slug: string; name: string };
 
@@ -51,7 +52,7 @@ export function planDrop(
     if (leadsProject) return { kind: 'none', reason: 'leads-project' };
     // The daemon would accept it: only the confirmation stood in the way.
     if (agent.name === hierarchy.main) return { kind: 'none', reason: 'main' };
-    return { kind: 'joinProject', agent: agent.name, project: joined, clearReportsTo: !!agent.reports_to };
+    return { kind: 'joinProject', agent: agent.name, project: joined, clearReportsTo: dropsReportsTo(agent, { ...agent, project: joined }, agents) };
   }
 
   const targetPole = target.startsWith(POLE_PREFIX)

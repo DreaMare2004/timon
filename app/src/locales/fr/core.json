@@ -2209,7 +2209,21 @@
     "saved": "Orchestration mise à jour",
     "denied": "Le daemon a refusé la modification : {reason}",
     "failed": "Impossible de mettre à jour la liste : {reason}",
-    "reasonUnknown": "aucune raison donnée"
+    "reasonUnknown": "aucune raison donnée",
+    "reportsTo": {
+      "label": "Rapporte à",
+      "default": "Par défaut : {name}",
+      "defaultPole": "Par défaut : workspace {name}",
+      "defaultTop": "Par défaut : en tête de l'organigramme",
+      "outside": "Rattaché hors de son projet : il s'affiche dans le groupe de {name}",
+      "change": "Changer",
+      "reset": "Revenir au rattachement par défaut",
+      "search": "Chercher un agent",
+      "noMatch": "Aucun agent ne correspond.",
+      "saved": "{agent} rapporte désormais à {manager}",
+      "savedDefault": "{agent} revient à son rattachement par défaut",
+      "failed": "Impossible de changer le rattachement : {reason}"
+    }
   },
   "confirmDialog": {
     "confirm": "Confirmer",
