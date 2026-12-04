@@ -13,7 +13,6 @@ import { useCan } from '@/hooks/use-me';
 import { AGENTS_CHANGED_EVENT } from '@/lib/agents-changed';
 import { resolveHierarchy } from '@/lib/hierarchy';
 import { t } from '@/lib/i18n';
-import type { Project } from '../agents-grid/types';
 import type { PoleRecord } from './agents-client';
 import { deletePole } from './hierarchy-actions';
 import type { WorkspaceData, WorkspaceDialog, WorkspaceMembers } from './workspace-card';
@@ -72,17 +71,15 @@ export function useWorkspaceDirectory({ onChanged }: { onChanged?: () => void } 
       [NO_WORKSPACE, ...data.workspaces.map((workspace) => workspace.slug)]
         .map((slug) => [slug, { projects: [], agents: [] }]),
     );
-    const projectsBySlug = new Map<string, Project>();
     for (const project of data.projects) {
       const slug = project.slug.toLowerCase();
-      projectsBySlug.set(slug, project);
       byWorkspace.get(workspaceOfProject.get(slug) ?? NO_WORKSPACE)?.projects.push(project);
     }
     for (const agent of data.agents) {
       const slug = workspaceOfLead.get(agent.name) ?? workspaceOfProject.get(agent.project?.toLowerCase() ?? '') ?? NO_WORKSPACE;
       byWorkspace.get(slug)?.agents.push(agent);
     }
-    return { byWorkspace, projectsBySlug };
+    return { byWorkspace };
   }, [data]);
 
   const remove = async (workspace: PoleRecord) => {

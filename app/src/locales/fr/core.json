@@ -43,8 +43,6 @@
     "workspacesFailed": "Impossible de charger les workspaces.",
     "unassigned": "Sans workspace",
     "agentCount": "{count, plural, one {# agent} other {# agents}}",
-    "moreCount": "+{count, number}",
-    "moreAgents": "{count, plural, one {# agent de plus} other {# agents de plus}}",
     "workspaceActions": "Actions pour {name}",
     "createWorkspace": "Créer un workspace",
     "rename": "Renommer",

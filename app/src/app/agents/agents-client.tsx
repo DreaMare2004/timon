@@ -220,6 +220,8 @@ export function AgentsClient() {
   const [graphAgents, setGraphAgents] = useState<LiveAgent[]>([]);
   /** Lower-cased slugs of the daemon's projects, for the counts of the workspace selector. */
   const [graphProjects, setGraphProjects] = useState<string[]>([]);
+  // When each project was last active, from the projects already loaded: the wheel's faces follow it.
+  const [graphActivity, setGraphActivity] = useState<ReadonlyMap<string, number>>(() => new Map());
   const [mainAgent, setMainAgent] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [poleDialog, setPoleDialog] = useState<{ pole: PoleRecord | null; mode?: 'create-workspace' | 'rename-workspace' | 'color-workspace' } | null>(null);
@@ -295,9 +297,9 @@ export function AgentsClient() {
 
   // What the workspace selector offers: every workspace, each one, and what belongs to none.
   const workspaceChoiceList = useMemo(() => workspaceChoices({
-    agents: graphAgents, workspaces: poles, projects: graphProjects, hierarchy,
+    agents: graphAgents, workspaces: poles, projects: graphProjects, lastActivity: graphActivity, hierarchy,
     labels: { all: i18n('agentsWheel.all'), unassigned: i18n('agentsViews.unassigned') },
-  }), [graphAgents, poles, graphProjects, hierarchy]);
+  }), [graphAgents, poles, graphProjects, graphActivity, hierarchy]);
   // A remembered or linked filter that names nothing on offer any more shows everything.
   const workspace = polesLoaded && !workspaceChoiceList.some((choice) => choice.key === selection) ? ALL_WORKSPACES : selection;
 
@@ -1972,13 +1974,16 @@ export function AgentsClient() {
         const wj = polesRes.ok ? await polesRes.json() : { workspaces: [] };
         if (disposed || version !== loadVersion) return;
         const metaBySlug = new Map<string, { name?: string; color?: string; icon?: string }>();
-        for (const p of (pj.projects ?? []) as Array<{ slug: string; name?: string; color?: string; icon?: string }>) {
+        const activityBySlug = new Map<string, number>();
+        for (const p of (pj.projects ?? []) as Array<{ slug: string; name?: string; color?: string; icon?: string; last_activity?: number | null }>) {
           metaBySlug.set(p.slug.toLowerCase(), p);
+          if (typeof p.last_activity === 'number') activityBySlug.set(p.slug.toLowerCase(), p.last_activity);
         }
         const poles = (wj.workspaces ?? []) as PoleRecord[];
         const live = (j.agents || []) as LiveAgent[];
         setPoles(poles);
         setGraphProjects([...metaBySlug.keys()]);
+        setGraphActivity(activityBySlug);
         if (polesRes.ok) setPolesLoaded(true);
 
         // Who sits at the centre: the agent the daemon flags as main. An empty

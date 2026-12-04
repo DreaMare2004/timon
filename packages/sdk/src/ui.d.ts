@@ -458,6 +458,12 @@ declare module '@timon/ui' {
     agents: number;
     /** Names of the choice's agents, its lead first. */
     members: readonly string[];
+    /**
+     * The faces a card shows: the lead of each of the choice's projects, the
+     * most recently active first, one per project; the members when no
+     * project has a lead. May be absent: then read `members`.
+     */
+    faces?: readonly string[];
   };
   /**
    * For `agents.workspace.selector` (single): the workspace selector at the

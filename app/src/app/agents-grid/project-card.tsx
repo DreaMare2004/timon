@@ -53,14 +53,14 @@ import { ATTENTION_TEXT, BROKEN_TEXT, GestureLink, Tip } from '@/components/proj
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { chatHref } from '@/lib/chat-island-params';
-import { autoColor, isIconUrl } from '@/lib/project-visual';
-import { accentVars } from '@/lib/accent-color';
+import { autoColor } from '@/lib/project-visual';
 import { STATE_VISUALS, type ActiveState } from '@/lib/agent-state';
 import { openTerminalWindow } from '@/lib/terminal-web';
 import { agentLabel } from '@/lib/agent-label';
 import { resolveRole } from '@/lib/roles';
-import { humanAge, type Agent, type Project } from './types';
+import { lastSeenLabel, type Agent, type Project } from './types';
 import { cardPrimary, commandsProblem, HOST_SOURCE, readProject } from './project-health';
+import { ProjectDisc } from './project-disc';
 
 /** Whether the card shows the project's state lines; the view's switch flips it for every card. */
 export type ProjectCardSignals = 'shown' | 'hidden';
@@ -116,21 +116,6 @@ function cardSurface(hidden: boolean): string {
 }
 
 const ICON_BUTTON = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
-
-function ProjectAvatar({ project, small = false }: { project: Project; small?: boolean }) {
-  if (isIconUrl(project.icon)) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={project.icon as string} alt="" className="size-full rounded-full object-cover" />
-    );
-  }
-  if (project.icon) return <span className={cn('leading-none', small ? 'text-[16px]' : 'text-[20px]')}>{project.icon}</span>;
-  return (
-    <span className={cn('font-semibold uppercase text-[var(--accent)] dark:text-[var(--accent-dark)]', small ? 'text-[11px]' : 'text-[13px]')}>
-      {(project.name || project.slug).slice(0, 2)}
-    </span>
-  );
-}
 
 /**
  * An agent's face in the strip: its own picture, mascot or emoji when it has
@@ -325,20 +310,10 @@ export function ProjectCard({
   }
 
   const row = layout === 'row';
-  const lastSeen = lastActivity ? t('agentsGrid.card.activeAgo', { age: humanAge(Math.max(0, now - lastActivity)) }) : t('agentsGrid.card.noActivity');
+  const lastSeen = lastSeenLabel(lastActivity, now);
 
   const avatar = (
-    <span
-      className={cn(
-        'relative grid shrink-0 place-items-center overflow-visible rounded-full bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent-border)] dark:bg-[var(--accent-soft-dark)] dark:shadow-[0_0_0_1.5px_var(--accent-border-dark)]',
-        row ? 'size-8' : 'size-10',
-      )}
-      style={accentVars(color)}
-      aria-hidden
-    >
-      <span className="grid size-full place-items-center overflow-hidden rounded-full">
-        <ProjectAvatar project={project} small={row} />
-      </span>
+    <ProjectDisc project={project} color={color} small={row}>
       {ringState && (
         <span
           data-project-ring={ringState}
@@ -346,7 +321,7 @@ export function ProjectCard({
           style={{ border: `1.5px solid ${STATE_VISUALS[ringState].colorVar}` }}
         />
       )}
-    </span>
+    </ProjectDisc>
   );
 
   const identity = (

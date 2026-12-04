@@ -506,7 +506,7 @@ const WheelCardFace = memo(function WheelCardFace({ card, slot, centred, reachab
   const { choice } = card;
   const projects = t('agentsWheel.projects', { count: choice.projects });
   const agents = t('agentsWheel.agents', { count: choice.agents });
-  const faces = choice.members.slice(0, FACES);
+  const faces = (choice.faces ?? choice.members).slice(0, FACES);
   const Emblem = choice.kind === 'unassigned' ? Archive : Layers;
   return <>
     <button

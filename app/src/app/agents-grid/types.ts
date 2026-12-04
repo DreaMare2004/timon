@@ -54,3 +54,8 @@ export function humanAge(ms: number): string {
   if (h < 48) return t('agentsGrid.age.hours', { n: h });
   return t('agentsGrid.age.days', { n: Math.round(h / 24) });
 }
+
+/** A project's last activity as its card says it: "active 11 h ago", or that there was none. */
+export function lastSeenLabel(lastActivity: number | null, now: number): string {
+  return lastActivity ? t('agentsGrid.card.activeAgo', { age: humanAge(Math.max(0, now - lastActivity)) }) : t('agentsGrid.card.noActivity');
+}
