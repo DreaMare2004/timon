@@ -35,7 +35,8 @@ import { createPortal } from 'react-dom';
 import * as d3 from 'd3';
 import { graphNodeFace } from '@/lib/graph-face';
 import { LiveAgentMascot } from '@/components/mascot/live-agent-mascot';
-import { ChevronsDownUp, ChevronsUpDown, LocateFixed, Maximize2 } from 'lucide-react';
+import { Focus, ListCollapse, ListTree, Scan } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { onAgentStateEvent } from '@/lib/active-agents';
@@ -138,20 +139,25 @@ function CanvasControl({ label, disabledReason = null, onClick, children }: {
   children: React.ReactNode;
 }) {
   const off = disabledReason != null;
+  // `aria-disabled`, not `disabled`: a disabled button takes no hover, and its tooltip says why it is off.
   return (
-    <button
-      type="button"
-      onClick={off ? undefined : onClick}
-      title={disabledReason ?? label}
-      aria-label={label}
-      aria-disabled={off || undefined}
-      className={cn(
-        'flex size-9 items-center justify-center rounded-lg bg-card/90 text-muted-foreground shadow-elev-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        off ? 'cursor-not-allowed opacity-50' : 'hover:bg-card hover:text-foreground',
-      )}
-    >
-      {children}
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={off ? undefined : onClick}
+          aria-label={label}
+          aria-disabled={off || undefined}
+          className={cn(
+            'flex size-9 items-center justify-center rounded-lg bg-card/90 text-muted-foreground shadow-elev-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            off ? 'cursor-not-allowed opacity-50' : 'hover:bg-card hover:text-foreground',
+          )}
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>{disabledReason ?? label}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -2308,9 +2314,9 @@ export function AgentsClient() {
           {mobileBar.center && createPortal(<WorkspaceSheetChip selector={workspaceSelector} />, mobileBar.center)}
           {mobileBar.menu && createPortal(<>
             <CanvasArrangementMenuItems styles={styles} active={selectedStyle?.key ?? null} select={selectStyle} />
-            {foldAllAction && <MenuActionItem icon={foldAllAction === 'fold' ? <ChevronsDownUp /> : <ChevronsUpDown />} onClick={() => controlsRef.current?.foldAll()}>{i18n(foldAllAction === 'fold' ? 'agentsPage.foldAllAgents' : 'agentsPage.unfoldAllAgents')}</MenuActionItem>}
-            <MenuActionItem data-agents-fit icon={<Maximize2 />} onClick={() => controlsRef.current?.showAll()}>{i18n('agentsPage.showAllWorkspaces')}</MenuActionItem>
-            {workspace !== ALL_WORKSPACES && <MenuActionItem icon={<LocateFixed />} onClick={() => controlsRef.current?.recenter()}>{i18n('agentsPage.recenterWorkspace')}</MenuActionItem>}
+            {foldAllAction && <MenuActionItem icon={foldAllAction === 'fold' ? <ListCollapse /> : <ListTree />} onClick={() => controlsRef.current?.foldAll()}>{i18n(foldAllAction === 'fold' ? 'agentsPage.foldAllAgents' : 'agentsPage.unfoldAllAgents')}</MenuActionItem>}
+            <MenuActionItem data-agents-fit icon={<Scan />} onClick={() => controlsRef.current?.showAll()}>{i18n('agentsPage.showAllWorkspaces')}</MenuActionItem>
+            {workspace !== ALL_WORKSPACES && <MenuActionItem icon={<Focus />} onClick={() => controlsRef.current?.recenter()}>{i18n('agentsPage.recenterWorkspace')}</MenuActionItem>}
           </>, mobileBar.menu)}
         </>
         : <>
@@ -2337,24 +2343,27 @@ export function AgentsClient() {
           select={selectStyle}
         />}
         {/* On a phone these controls are entries of the bottom bar's "⋯" menu. */}
-        {!mobileBar && <>
+        {!mobileBar && <TooltipProvider delayDuration={300} skipDelayDuration={300}>
           {foldAllAction && <CanvasControl
             label={i18n(foldAllAction === 'fold' ? 'agentsPage.foldAllAgents' : 'agentsPage.unfoldAllAgents')}
             onClick={() => controlsRef.current?.foldAll()}
           >
-            {foldAllAction === 'fold' ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
+            {/* A list folding into its first rows, or opening on its branches: the hierarchy, not a sort. */}
+            {foldAllAction === 'fold' ? <ListCollapse className="size-4" /> : <ListTree className="size-4" />}
           </CanvasControl>}
           <CanvasControl label={i18n('agentsPage.showAllWorkspaces')} onClick={() => controlsRef.current?.showAll()}>
-            <Maximize2 className="size-4" />
+            {/* An empty frame: everything fitted into view, not the window going full screen. */}
+            <Scan className="size-4" />
           </CanvasControl>
           <CanvasControl
             label={i18n('agentsPage.recenterWorkspace')}
             disabledReason={workspace === ALL_WORKSPACES ? i18n('agentsPage.recenterNeedsWorkspace') : null}
             onClick={() => controlsRef.current?.recenter()}
           >
-            <LocateFixed className="size-4" />
+            {/* The same frame on one point: the workspace in force. */}
+            <Focus className="size-4" />
           </CanvasControl>
-        </>}
+        </TooltipProvider>}
       </div>
 
       <OrgTree
