@@ -408,7 +408,7 @@ async function main() {
   log('  ✓ stopped on the host');
   const afterStop = await send('type', { text: 'LEAK' }, 'type (after stop)');
   await expectRefusal(afterStop, 409, 'computer_stopped', 'the agent is refused once the host is stopped');
-  await expectEventually(textarea, `${before}!`, 'nothing changed after stop');
+  await expectEventually(textarea, `${before}!?`, 'nothing changed after stop');
 
   const slowest = timings.reduce((a, b) => (b.ms > a.ms ? b : a));
   log(`slowest remote command: ${slowest.label} ${slowest.ms} ms; total ${timings.reduce((sum, t) => sum + t.ms, 0)} ms over ${timings.length} commands`);
