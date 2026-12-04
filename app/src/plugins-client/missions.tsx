@@ -20,7 +20,8 @@ import { CHAT_ISLAND_KEY, parseChatIslandParams } from '@/lib/chat-island-params
 import { CHAT_COLUMNS_EXCLUSIVE } from '@/components/chat/chat-island-host';
 import { ChatMediaCard } from '@/components/chat/media-block';
 import { FenceGrantCard } from '@/components/chat/fence-grant-card';
-import { CHAT_FENCE_GRANT_SLOT, CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
+import { ElicitationCard } from '@/components/chat/elicitation-card';
+import { CHAT_ELICITATION_SLOT, CHAT_FENCE_GRANT_SLOT, CHAT_MEDIA_SLOT } from '@/lib/plugin-host/slots';
 import { EGRESS_ISLAND_KEY, parseEgressIslandParams } from '@/lib/egress';
 
 // Loaded on demand (docs/BUNDLE-SIZE.md): statically imported, every page of the app paid for it.
@@ -46,6 +47,9 @@ export const coreMissionsClient: BundledClientPlugin = {
     // The "Allow for this agent" card of a path the mission fence refused (TODO #1162),
     // the default occupant of its boot slot, like the media card.
     ctx.register({ slot: CHAT_FENCE_GRANT_SLOT, fallback: true }, FenceGrantCard);
+    // An MCP server's request for the person's confirmation (elicitation), the
+    // default occupant of its boot slot; the loader keeps third parties out of it.
+    ctx.register({ slot: CHAT_ELICITATION_SLOT, fallback: true }, ElicitationCard);
     registerWidget(ctx, { key: 'recent', widget: { title: t('widgetCatalog.recentMissions.title'), icon: widgetPicto('recentMissions'), description: t('widgetCatalog.recentMissions.description'), zone: 'gauche', height: 300, minHeight: 150 }, Component: RecentMissions });
     // Delegated missions still owed a return. Registered like any other card
     // (`cockpit.widget`), so it is movable into the chat rails as well as the
