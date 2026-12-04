@@ -735,6 +735,9 @@
     "remote_requires_https": "Un Chrome sur un autre ordinateur ne peut s’appairer qu’en HTTPS.",
     "remote_origin_required": "Un Chrome qui s'appaire par l'adresse de l'application doit indiquer l'adresse HTTPS qu'il utilise.",
     "local_only_route": "Cette route est réservée au Chrome de l'ordinateur où tourne Timon.",
-    "relay_requires_remote_pairing": "Cette extension a été appairée sur l'ordinateur où tourne Timon : appairez-la de nouveau par cette adresse."
+    "relay_requires_remote_pairing": "Cette extension a été appairée sur l'ordinateur où tourne Timon : appairez-la de nouveau par cette adresse.",
+    "elicitation_answer_invalid": "Cette réponse n'est pas valide : choisissez accepter, refuser ou annuler.",
+    "elicitation_content_invalid": "Cette réponse ne correspond pas à ce que le connecteur a demandé. Vérifiez les champs et réessayez.",
+    "elicitation_gone": "Cette demande n'attend plus de réponse : elle a déjà reçu une réponse ou elle a expiré."
   }
 }
