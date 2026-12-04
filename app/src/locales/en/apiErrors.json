@@ -171,6 +171,7 @@
     "paste_not_offered": "This request does not offer to paste a command.",
     "already_dismissed": "Not found, or already dismissed.",
     "mcp_not_found": "MCP server not found.",
+    "mcp_managed": "This MCP server is managed by the Google connector: change or remove the Google account from its page instead.",
     "mcp_fields_required": "An MCP server needs an id and a transport.",
     "mcp_refused": "This MCP server request was refused: {detail}",
     "mcp_oauth_http_only": "Sign-in only applies to an MCP server reached over HTTP.",

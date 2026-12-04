@@ -235,7 +235,7 @@ test('an account: more access opens a new consent, agents are chosen per service
     assert.match(m.text(), /Read only, Draft was not granted|Not granted by Google/);
     assert.equal(document.querySelector('[data-access-service="drive"]')?.textContent?.includes('Not granted by Google'), true);
     assert.equal(document.querySelector('[data-agents-service="gmail"]')?.textContent?.includes('zeus'), true);
-    assert.equal(document.querySelector('[data-agents-service="drive"] [data-choose-agents]'), null, 'no server, no agent to choose');
+    assert.ok(!document.querySelector('[data-agents-service="drive"] [data-choose-agents]'), 'no server, no agent to choose');
 
     // Gmail up to organize: Google must consent to the whole set again.
     await m.openMenu(document.querySelector('[data-level-menu="gmail"]'));
@@ -283,7 +283,7 @@ test('a daemon without plugin grants: the Plugins section is not shown', async (
     await m.render('account=0123456789abcdef');
     await m.until(() => document.querySelector('[data-google-disconnect]') !== null && m.calls.some((c) => c.url.endsWith('/plugins')), 'the account view');
     await m.until(() => true, 'the plugins answer');
-    assert.equal(document.querySelector('section[aria-label="Plugins"]'), null);
+    assert.ok(!document.querySelector('section[aria-label="Plugins"]'));
   } finally {
     await m.unmount();
   }
