@@ -42,6 +42,13 @@ export type AgentsWorkspaceChoice = {
   agents: number;
   /** Names of the choice's agents, its lead first. */
   members: readonly string[];
+  /**
+   * The faces a card shows: the lead of each of the choice's projects, the
+   * most recently active project first, one per project (the main agent first
+   * on "all"). When no project has a lead, the members. Optional for a
+   * selector built before it: absent, read `members`.
+   */
+  faces?: readonly string[];
 };
 
 export type AgentsWorkspaceSelector = {
@@ -89,10 +96,12 @@ export function workspaceChoices(input: {
   workspaces: readonly ChoiceWorkspace[];
   /** Lower-cased keys of every project. */
   projects: readonly string[];
+  /** Last known activity of each project, epoch ms, keyed like `projects`; a project absent has none. */
+  lastActivity?: ReadonlyMap<string, number>;
   hierarchy: Hierarchy;
   labels: { all: string; unassigned: string };
 }): AgentsWorkspaceChoice[] {
-  const { agents, workspaces, projects, hierarchy, labels } = input;
+  const { agents, workspaces, projects, lastActivity, hierarchy, labels } = input;
   const projectOf = new Map(agents.map((agent) => [agent.name, agent.project?.toLowerCase() ?? null]));
   const resolved = new Map<string, string | null>();
   const workspaceOf = (name: string): string | null => {
@@ -127,16 +136,44 @@ export function workspaceChoices(input: {
     projectCount.set(key, (projectCount.get(key) ?? 0) + 1);
   }
 
+  // Every project a lead can come from, the most recently active first; the
+  // ones never active keep the list's order (a stable sort).
+  const allProjects = new Set(projects);
+  for (const project of hierarchy.workspaceOfProject.keys()) allProjects.add(project);
+  for (const project of projectOf.values()) if (project) allProjects.add(project);
+  const byActivity = [...allProjects].sort((a, b) => (lastActivity?.get(b) ?? 0) - (lastActivity?.get(a) ?? 0));
+  const leadsBySlot = new Map<string, string[]>();
+  for (const project of byActivity) {
+    const lead = hierarchy.leadOfProject.get(project);
+    if (!lead || lead === hierarchy.main) continue;
+    const slug = hierarchy.workspaceOfProject.get(project) ?? NO_WORKSPACE_KEY;
+    const key = members.has(slug) ? slug : NO_WORKSPACE_KEY;
+    const leads = leadsBySlot.get(key);
+    if (leads) leads.push(lead);
+    else leadsBySlot.set(key, [lead]);
+  }
+  // A lead counted in another workspace (it leads that one) is not this card's face.
+  const facesOf = (list: readonly string[], leads: readonly string[], first: readonly string[] = []): string[] => {
+    const own = new Set(list);
+    const faces = [...new Set([...first, ...leads.filter((lead) => own.has(lead))])];
+    return faces.length > first.length ? faces : [...list];
+  };
+
+  const mainFirst = hierarchy.main && projectOf.has(hierarchy.main) ? [hierarchy.main] : [];
+  const allMembers = [...mainFirst, ...agents.map((a) => a.name).filter((name) => name !== hierarchy.main)];
+  const allLeads = byActivity.map((project) => hierarchy.leadOfProject.get(project)).filter((lead): lead is string => !!lead && lead !== hierarchy.main);
   const choices: AgentsWorkspaceChoice[] = [{
     key: ALL_WORKSPACES_KEY, kind: 'all', name: labels.all, color: null,
     projects: new Set(projects).size, agents: agents.length,
-    members: [...(hierarchy.main && projectOf.has(hierarchy.main) ? [hierarchy.main] : []), ...agents.map((a) => a.name).filter((name) => name !== hierarchy.main)],
+    members: allMembers,
+    faces: facesOf(allMembers, allLeads, mainFirst),
   }];
   for (const workspace of workspaces) {
     const list = members.get(workspace.slug)!;
     choices.push({
       key: workspace.slug, kind: 'workspace', name: workspace.name, color: workspace.color,
       projects: projectCount.get(workspace.slug) ?? 0, agents: list.length, members: list,
+      faces: facesOf(list, leadsBySlot.get(workspace.slug) ?? []),
     });
   }
   const loose = members.get(NO_WORKSPACE_KEY)!;
@@ -145,6 +182,7 @@ export function workspaceChoices(input: {
     choices.push({
       key: NO_WORKSPACE_KEY, kind: 'unassigned', name: labels.unassigned, color: null,
       projects: looseProjects, agents: loose.length, members: loose,
+      faces: facesOf(loose, leadsBySlot.get(NO_WORKSPACE_KEY) ?? []),
     });
   }
   return choices;

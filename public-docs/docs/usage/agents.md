@@ -74,7 +74,7 @@ The node menu lets you fold a group or reset a pinned position.
 
 ### Choose a workspace
 
-A wheel of cards sits at the bottom of the canvas, in the middle, fanned like a hand of cards. The canvas fades out behind it, a little above the cards and down to the foot of the page, so an agent that drifts there neither shows through the cards nor can be selected between them. The canvas also fades out in each corner of the page, behind the buttons that stand there; an agent under a corner can still be clicked wherever no button covers it. Each card is a workspace: its colour, its name, its number of projects and agents, and a few of its agents. **All workspaces** shows everything, and **No workspace** appears when a project or an agent belongs to none.
+A wheel of cards sits at the bottom of the canvas, in the middle, fanned like a hand of cards. The canvas fades out behind it, a little above the cards and down to the foot of the page, so an agent that drifts there neither shows through the cards nor can be selected between them. The canvas also fades out in each corner of the page, behind the buttons that stand there; an agent under a corner can still be clicked wherever no button covers it. Each card is a workspace: its colour, its name, its number of projects and agents, and the lead agents of its projects, one per project, the most recently active project first (**All workspaces** starts with the main agent; a workspace whose projects have no lead shows a few of its agents). **All workspaces** shows everything, and **No workspace** appears when a project or an agent belongs to none.
 
 The card in the middle is the workspace in force: the canvas frames it, and the other workspaces stay as visible and as clickable as before. To choose another:
 
