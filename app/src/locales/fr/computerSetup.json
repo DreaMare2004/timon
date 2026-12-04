@@ -52,6 +52,10 @@
     "none": "Aucun autre ordinateur ne partage encore son écran avec cette machine. Sur cet ordinateur, ajoutez cette machine dans ses réglages Machines et activez le partage.",
     "offlineHint": "L'ordinateur {name} n'est pas connecté : ouvrez Timon dessus et activez le partage avec cette machine.",
     "unknownHint": "Cet ordinateur ne s'est pas annoncé à cette machine depuis son démarrage. Ouvrez Timon dessus et activez le partage avec cette machine.",
-    "stopped": "Le contrôle de {name} est arrêté sur cet ordinateur : l'agent est refusé jusqu'à ce que la personne sur place le reprenne."
+    "stopped": "Le contrôle de {name} est arrêté sur cet ordinateur : l'agent est refusé jusqu'à ce que la personne sur place le reprenne.",
+    "thisMachine": "cette machine",
+    "noScreen": "Cette machine ({here}) n'a pas d'écran Timon. Pour piloter un autre ordinateur : sur cet ordinateur, ouvrez les réglages Machines et activez le partage avec {here}, puis choisissez-le ci-dessus.",
+    "control": "Contrôler {name}",
+    "alreadySharing": "{name} partage déjà son écran avec cette machine."
   }
 }

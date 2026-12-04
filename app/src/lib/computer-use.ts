@@ -354,3 +354,19 @@ export async function fetchComputerHosts(): Promise<ComputerHost[] | null> {
     return null;
   }
 }
+
+/** The name of the machine the daemon runs on, as the hosts list gives it; null when absent. */
+export function parseThisMachine(raw: unknown): string | null {
+  const name = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).thisMachine : undefined;
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
+}
+
+/** The name of the machine the daemon runs on, or null when the list cannot be read. */
+export async function fetchThisMachine(): Promise<string | null> {
+  try {
+    const r = await fetch('/api/ui/computer/hosts', { cache: 'no-store' });
+    return r.ok ? parseThisMachine(await r.json()) : null;
+  } catch {
+    return null;
+  }
+}
