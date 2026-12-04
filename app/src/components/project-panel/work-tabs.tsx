@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * The Agents tab of a project's panel: its agents, one row each. A click on
- * an agent opens its conversation (the mission it runs, else its chat), and
- * so does the chat icon at the end of its row. Git and Services are the
- * project's state lines (`signal-tab.tsx`).
+ * The Agents section of a project's panel: its agents, one row each. A click
+ * on an agent opens its conversation (the mission it runs, else its chat),
+ * and so does the chat icon at the end of its row. A project without agents
+ * shows no section at all.
  */
 
 import type { ReactElement } from 'react';
@@ -16,14 +16,15 @@ import { chatHref } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import { resolveRole } from '@/lib/roles';
 import { cn } from '@/lib/utils';
-import { ATTENTION_DOT, ChatAction, PanelRow, PanelSection } from './panel-rows';
-import type { ProjectTabProps } from './project-tabs';
+import { ATTENTION_DOT, ChatAction, PanelSection } from './panel-rows';
+import type { ProjectSectionProps } from './project-tabs';
 
-export function AgentsTab({ project, data, onClose }: ProjectTabProps): ReactElement {
+export function AgentsSection({ project, data, onClose }: ProjectSectionProps): ReactElement | null {
+  if (!data.agents.length) return null;
   const missions = new Map(data.missions.map((m) => [m.name, m]));
   return (
-    <PanelSection title={t('projectPanel.agents')}>
-      {data.agents.length ? data.agents.map((agent) => {
+    <PanelSection title={t('projectPanel.section.agents')}>
+      {data.agents.map((agent) => {
         const identity = agentIdentity(agent, project ? { color: project.color || null, icon: project.icon || null } : null);
         const lead = agent.role === 'orchestrator' || agent.orchestrator === true;
         const role = lead ? t('projectPanel.orchestrator') : resolveRole(agent.role)?.label ?? t('projectPanel.noRole');
@@ -56,9 +57,7 @@ export function AgentsTab({ project, data, onClose }: ProjectTabProps): ReactEle
             </ChatAction>
           </div>
         );
-      }) : (
-        <PanelRow title={<span className="font-normal text-muted-foreground">{t('projectPanel.noAgent')}</span>} />
-      )}
+      })}
     </PanelSection>
   );
 }

@@ -1,14 +1,17 @@
 /**
- * The tabs of a project's panel, in their order, and what each one reads.
+ * The sections of a project's panel, in their order, and what each one reads.
  *
- * A list rather than five branches in the panel: the slot `project.panel.tab`
- * planned for plugins will append its occupants after the product's tabs
- * here, each with an id, a label and a component reading these same props,
- * without the panel learning about any of them.
+ * The panel is one scroll, no tabs (the maintainer, 04/12/2026: the tabs
+ * complicated a panel this small). A list rather than six branches in the
+ * panel: the slot `project.panel.tab` planned for plugins will append its
+ * occupants after the product's sections here, each with an id and a
+ * component reading these same props, without the panel learning about any
+ * of them.
  *
- * A tab is either a component, or some of the project's state lines
- * (`project.signal`): those the panel paints itself, and hides while none of
- * them has anything to say about the project.
+ * A section is either a component, which paints its own label and nothing at
+ * all when it has nothing to show, or some of the project's state lines
+ * (`project.signal`): those the panel paints itself under the section's
+ * label, and hides while none of them has anything to say about the project.
  */
 
 import type { ComponentType } from 'react';
@@ -16,7 +19,7 @@ import type { ProjectEditFields } from '@/components/project-edit-dialog-context
 import type { SlotEntry } from '@/lib/plugin-host/slots';
 import type { ProjectPanelData } from './use-project-panel-data';
 
-export type ProjectTabProps = {
+export type ProjectSectionProps = {
   slug: string;
   /** The record as the host read it, `null` while it is read. */
   project: ProjectEditFields | null;
@@ -27,13 +30,7 @@ export type ProjectTabProps = {
   onClose: () => void;
 };
 
-type TabBase = {
-  id: string;
-  /** Its label, read when painted: the language can change while the panel is open. */
-  label: () => string;
-};
-
-export type ProjectTab =
-  | TabBase & { Panel: ComponentType<ProjectTabProps>; lines?: never }
-  /** The `project.signal` lines it keeps, painted in the panel's mode. */
-  | TabBase & { lines: (entry: SlotEntry) => boolean; Panel?: never };
+export type ProjectSection =
+  | { id: string; Panel: ComponentType<ProjectSectionProps>; lines?: never; label?: never }
+  /** The `project.signal` lines it keeps, painted in the panel's mode under its label, read when painted. */
+  | { id: string; lines: (entry: SlotEntry) => boolean; label: () => string; Panel?: never };

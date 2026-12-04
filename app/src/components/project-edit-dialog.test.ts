@@ -53,7 +53,11 @@ async function mount(slug: string | null, opts: {
   proto.hasPointerCapture = () => false;
   proto.setPointerCapture = () => {};
   proto.releasePointerCapture = () => {};
-  proto.scrollIntoView = () => {};
+  // Records the sections the panel scrolls to: a section asked by the opener, nothing for the form.
+  const scrolled: string[] = [];
+  proto.scrollIntoView = function scrollIntoView(this: Element) {
+    scrolled.push(this.getAttribute('data-project-section') ?? this.tagName);
+  };
 
   const calls: Call[] = [];
   let agentsLeft = opts.agentsLeft ?? [];
@@ -142,6 +146,10 @@ async function mount(slug: string | null, opts: {
   };
   const field = (name: string) => dom.window.document.querySelector<HTMLInputElement>(`#project-field-${name}-input`);
   const puts = () => calls.filter((c) => c.method === 'PUT');
+  /** The sections shown, in their order: neither hidden nor left empty by a section with nothing to show. */
+  const sections = () => Array.from(dom.window.document.querySelectorAll<HTMLElement>('[data-project-section]'))
+    .filter((section) => !section.hidden && section.childElementCount > 0)
+    .map((section) => section.getAttribute('data-project-section'));
   /** Opens the workspace menu and picks the option of `value`. */
   const pickWorkspace = async (value: string) => {
     await press(dom.window.document.querySelector('[data-project-workspace-select]'));
@@ -171,7 +179,7 @@ async function mount(slug: string | null, opts: {
       else delete (globalThis as Record<string, unknown>)[k];
     }
   };
-  return { document: dom.window.document, calls, events, byText, click, named, press, type, leave, field, puts, pickWorkspace, options, settle, unmount };
+  return { document: dom.window.document, calls, events, byText, click, named, press, type, leave, field, puts, sections, scrolled, pickWorkspace, options, settle, unmount };
 }
 
 test('project.edit.dialog is reserved, not declared: no plugin claims it before its client API', async () => {
@@ -184,15 +192,17 @@ test('project.edit.dialog is reserved, not declared: no plugin claims it before 
   assert.throws(() => plugin.slots.register({ slot: PROJECT_EDIT_DIALOG_SLOT }, () => null), /not declared/);
 });
 
-test('the panel opens on its Project tab, every field open with the stored record', async () => {
+test('the panel is one scroll of sections, no tabs, the form first with every field open', async () => {
   const view = await mount('acme');
   try {
     assert.ok(view.document.querySelector('[data-project-panel]'), 'the side panel, not a centred popup');
     assert.equal(view.document.querySelector('[data-project-panel] h2')?.textContent, 'Acme', 'the name, from the record the host read');
     assert.equal(view.document.querySelector('[data-project-panel-workspace]')?.textContent, 'work');
-    const tabs = Array.from(view.document.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent);
-    assert.deepEqual(tabs, ['Project', 'Overview', 'Agents'], 'no state line paints: no Git, no Services; no Settings tab');
-    assert.equal(view.document.querySelector('[data-project-tab="project"]')?.getAttribute('data-state'), 'active');
+    assert.equal(view.document.querySelectorAll('[role="tab"], [role="tablist"]').length, 0, 'no tabs');
+    assert.deepEqual(view.sections(), ['project'], 'no agent, nothing waiting, no state line, no integration: the form alone');
+    assert.equal(view.document.querySelector('[data-project-section="project"] h4')?.textContent, 'Project', 'under its short label');
+    assert.ok(view.document.querySelector('[data-project-section="project"] [data-project-form="edit"]'));
+    assert.ok(!view.document.querySelector('[data-project-panel-work]'), 'no "nothing waits" row, no "no mission" row');
     assert.equal(view.field('name')?.value, 'Acme');
     assert.equal(view.field('slug')?.value, 'acme');
     assert.ok(view.field('slug')?.readOnly, 'the slug is the project\'s for good: the daemon has no rename');
@@ -205,17 +215,18 @@ test('the panel opens on its Project tab, every field open with the stored recor
   }
 });
 
-test('"Project settings…" still asks for `settings`: the panel opens on Project', async () => {
+test('"Project settings…" still asks for `settings`: the panel opens on its form, at the top', async () => {
   const view = await mount('acme', { tab: 'settings' });
   try {
-    assert.equal(view.document.querySelector('[data-project-tab="project"]')?.getAttribute('data-state'), 'active');
-    assert.ok(!view.document.querySelector('[data-project-tab="settings"]'));
+    assert.ok(view.document.querySelector('[data-project-section="project"] [data-project-form="edit"]'));
+    assert.ok(!view.document.querySelector('[data-project-section="settings"]'));
+    assert.deepEqual(view.scrolled, [], 'the form is at the top already: nothing scrolls');
   } finally {
     await view.unmount();
   }
 });
 
-test('Git and Services are the project\'s state lines, and a tab none of its lines paints is hidden', async () => {
+test('Git and Services are the project\'s state lines, and a section none of its lines paints is hidden', async () => {
   const { clientContext } = await import('@/lib/plugin-host/loader');
   const { useProjectSignal } = await import('./project-signal/project-signal');
   const React = await import('react');
@@ -231,10 +242,9 @@ test('Git and Services are the project\'s state lines, and a tab none of its lin
   ];
   const view = await mount('acme');
   try {
-    const tabs = Array.from(view.document.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent);
-    assert.deepEqual(tabs, ['Project', 'Overview', 'Agents', 'Services'], 'Git hidden, Services shown');
-    await view.press(view.document.querySelector('[data-project-tab="services"]'));
-    const services = view.document.querySelector('[role="tabpanel"][data-state="active"]');
+    assert.deepEqual(view.sections(), ['project', 'services'], 'Git hidden, Services shown after the form');
+    const services = view.document.querySelector('[data-project-section="services"]');
+    assert.equal(services?.querySelector('h4')?.textContent, 'Services');
     assert.ok(services?.querySelector('[data-ci-line="acme:panel"]'), 'the plugin\'s line, in the panel\'s mode');
     assert.ok(!(services?.textContent ?? '').includes('Containers'), 'no container row of the panel\'s own');
   } finally {
@@ -243,10 +253,33 @@ test('Git and Services are the project\'s state lines, and a tab none of its lin
   }
 });
 
+test('an opener asking for a section scrolls to it once its lines paint; a section that never shows scrolls nothing', async () => {
+  const { clientContext } = await import('@/lib/plugin-host/loader');
+  const React = await import('react');
+  const ci = () => React.createElement('div', { 'data-ci-line': '' }, 'CI passed');
+  const dispose = clientContext('acme-ci', ['project.signal']).slots.register({ slot: 'project.signal', order: 40 }, ci);
+  try {
+    const services = await mount('acme', { tab: 'services' });
+    try {
+      assert.deepEqual(services.scrolled, ['services']);
+    } finally {
+      await services.unmount();
+    }
+    const git = await mount('acme', { tab: 'git' });
+    try {
+      assert.deepEqual(git.scrolled, [], 'no git line paints: the panel stays on its form');
+    } finally {
+      await git.unmount();
+    }
+  } finally {
+    dispose();
+  }
+});
+
 test('a click on an agent opens its conversation, and its chat icon names the gesture in a tooltip', async () => {
   const view = await mount('acme', { agents: [{ name: 'acme.coder', project: 'acme', role: 'coder' }, { name: 'other.coder', project: 'beta' }] });
   try {
-    await view.press(view.document.querySelector('[data-project-tab="agents"]'));
+    assert.deepEqual(view.sections(), ['project', 'agents'], 'the agents, second');
     const rows = Array.from(view.document.querySelectorAll('[data-project-agent]')).map((row) => row.getAttribute('data-project-agent'));
     assert.deepEqual(rows, ['acme.coder'], 'the project\'s agents only');
     const open = view.document.querySelector('[data-project-agent="acme.coder"] [data-project-agent-open]');
@@ -386,8 +419,7 @@ test('creation: the same form, empty, written by Create; then each field saves b
     const post = view.calls.filter((c) => c.method === 'POST' && c.url === '/api/ui/projects');
     assert.deepEqual(post.map((c) => c.body), [{ slug: 'acme-labs', name: 'Acme Labs', workspace: 'work' }]);
     assert.deepEqual(view.events, ['saved'], 'the panel stays open');
-    assert.equal(view.document.querySelector('[data-project-tab="project"]')?.getAttribute('data-state'), 'active', 'on the new project\'s form');
-    assert.ok(view.document.querySelector('[data-project-form="edit"]'));
+    assert.ok(view.document.querySelector('[data-project-section="project"] [data-project-form="edit"]'), 'on the new project\'s form');
     assert.equal(view.field('name')?.value, 'Acme Labs', 'what was written, without a blank beat');
     await view.type(view.field('speech'), 'Labs');
     await view.leave(view.field('speech'));

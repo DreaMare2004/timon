@@ -12,10 +12,11 @@
  *
  * - Editing: the project's head (logo, name and how its last write went,
  *   workspace, last activity, its "…" menu with the deletion), then its
- *   tabs, Project (its form, saving each field by itself), Overview, Agents,
- *   Git and Services (`project-tabs.ts`). Git and Services are the project's
- *   state lines (`project.signal`), hidden while none of their lines has
- *   anything to say about the project.
+ *   sections in one scroll, no tabs (`project-tabs.ts`): Project (its form,
+ *   saving each field by itself), Agents, what waits and the missions, Git,
+ *   Services, Integrations. A section with nothing to show is not there: Git
+ *   and Services are the project's state lines (`project.signal`), hidden
+ *   while none of their lines has anything to say about the project.
  * - Creation: the same form, empty, then Create. Once created, the panel
  *   stays open on the new project's form, which saves each field from then on.
  */
@@ -26,8 +27,8 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { MoreHorizontal, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useProjectEditDialog, type ProjectEditFields } from '@/components/project-edit-dialog-context';
+import { ProjectSettingsSlot } from '@/components/project-settings-slot';
 import { MOBILE_MQ } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
@@ -35,28 +36,37 @@ import { isAsleep } from '@/app/agents-grid/project-health';
 import { humanAge } from '@/app/agents-grid/types';
 import { BottomSheet } from '@/app/agents/bottom-sheet';
 import { PageFrameProbe } from '@/app/agents/page-frame';
-import { ActionTip, IconAction } from './panel-rows';
-import { OverviewTab } from './overview-tab';
-import type { ProjectTab } from './project-tabs';
-import { EMPTY_FIELDS, ProjectCreateForm, ProjectMark, ProjectTab as ProjectFormTab, workspaceOfTag } from './project-tab';
-import { SignalTab } from './signal-tab';
+import { ActionTip, IconAction, PanelSection } from './panel-rows';
+import { WorkSection } from './overview-tab';
+import type { ProjectSection, ProjectSectionProps } from './project-tabs';
+import { EMPTY_FIELDS, ProjectCreateForm, ProjectFormSection, ProjectMark, workspaceOfTag } from './project-tab';
+import { SignalLines } from './signal-tab';
 import { useProjectPanelData, type ProjectPanelData } from './use-project-panel-data';
-import { AgentsTab } from './work-tabs';
+import { AgentsSection } from './work-tabs';
 
-/** The module whose line the Git tab holds; every other line is a service of the project. */
+/** The module whose line the Git section holds; every other line is a service of the project. */
 const GIT_MODULE = '@timon/git';
 
-/** The product's tabs, in their order. Plugin tabs (`project.panel.tab`, to come) go after them. */
-export const PROJECT_PANEL_TABS: readonly ProjectTab[] = [
-  { id: 'project', label: () => t('projectPanel.tabs.project'), Panel: ProjectFormTab },
-  { id: 'overview', label: () => t('projectPanel.tabs.overview'), Panel: OverviewTab },
-  { id: 'agents', label: () => t('projectPanel.tabs.agents'), Panel: AgentsTab },
-  { id: 'git', label: () => t('projectPanel.tabs.git'), lines: (entry) => entry.pluginId === GIT_MODULE },
-  { id: 'services', label: () => t('projectPanel.tabs.services'), lines: (entry) => entry.pluginId !== GIT_MODULE },
+/** The rows plugins add to the project (`project.settings`), under their own label; nothing while none paints. */
+function IntegrationsSection({ slug }: ProjectSectionProps): ReactElement | null {
+  return <ProjectSettingsSlot project={slug} />;
+}
+
+/** The product's sections, in their order. Plugin sections (`project.panel.tab`, to come) go after them. */
+export const PROJECT_PANEL_SECTIONS: readonly ProjectSection[] = [
+  { id: 'project', Panel: ProjectFormSection },
+  { id: 'agents', Panel: AgentsSection },
+  { id: 'work', Panel: WorkSection },
+  { id: 'git', label: () => t('projectPanel.section.git'), lines: (entry) => entry.pluginId === GIT_MODULE },
+  { id: 'services', label: () => t('projectPanel.section.services'), lines: (entry) => entry.pluginId !== GIT_MODULE },
+  { id: 'integrations', Panel: IntegrationsSection },
 ];
 
-/** The tabs asked by their former name: "Project settings…" of the chat's project menu still says `settings`. */
-const TAB_ALIASES: Readonly<Record<string, string>> = { settings: 'project' };
+/**
+ * The sections asked by a former tab's name: "Project settings…" of the chat's
+ * project menu still says `settings`, and the work was the Overview tab.
+ */
+const SECTION_ALIASES: Readonly<Record<string, string>> = { settings: 'project', overview: 'work' };
 
 /** What a creation focuses on opening: its name. An edition focuses nothing, a keyboard would cover a phone. */
 const CREATION_FOCUS = '[data-project-form="create"] #project-field-name-input';
@@ -81,10 +91,9 @@ export function ProductProjectPanel(): ReactElement | null {
   const phone = usePhone();
   const slug = host?.slug ?? null;
   const asked = host?.initialTab ?? 'project';
-  const initialTab = TAB_ALIASES[asked] ?? asked;
+  const target = SECTION_ALIASES[asked] ?? asked;
   const data = useProjectPanelData(slug);
-  const [tab, setTab] = useState(initialTab);
-  // The line tabs that have something to show, as they say once mounted.
+  // The line sections that have something to show, as they say once mounted.
   const [painted, setPainted] = useState<ReadonlySet<string>>(() => new Set());
   const paint = useCallback((id: string, on: boolean) => {
     setPainted((was) => {
@@ -98,18 +107,21 @@ export function ProductProjectPanel(): ReactElement | null {
   // A creation's draft, held here for the head that paints it.
   const [draft, setDraft] = useState<ProjectEditFields>(EMPTY_FIELDS);
 
-  // A creation that succeeds lands on the new project's form (the host drops the opener's tab then).
+  // The section the opener asked for, scrolled to once it shows: Git and
+  // Services paint only once their lines are read. The form is at the top
+  // already; a scroll of the person's own cancels the wait.
+  const scroller = useRef<HTMLDivElement>(null);
+  const pending = useRef<string | null>(null);
   useEffect(() => {
-    setTab(initialTab);
-  }, [slug, initialTab]);
-
-  // A line tab whose lines all went quiet (the containers removed) hands over to the overview.
-  const shown = (entry: ProjectTab) => !entry.lines || painted.has(entry.id) || entry.id === initialTab;
-  const current = PROJECT_PANEL_TABS.find((entry) => entry.id === tab);
-  const lost = current?.lines !== undefined && !painted.has(current.id) && current.id !== initialTab;
+    pending.current = target === 'project' ? null : target;
+  }, [slug, target]);
   useEffect(() => {
-    if (lost) setTab('project');
-  }, [lost]);
+    const id = pending.current;
+    const section = id ? scroller.current?.querySelector<HTMLElement>(`[data-project-section="${id}"]`) : null;
+    if (!section || section.hidden || !section.childElementCount) return;
+    pending.current = null;
+    section.scrollIntoView({ block: 'start' });
+  });
 
   if (!host) return null;
   const creating = slug === null;
@@ -163,36 +175,30 @@ export function ProductProjectPanel(): ReactElement | null {
       footer={<Button type="button" variant="ghost" onClick={close} disabled={busy}>{t('common.cancel')}</Button>}
     />
   ) : (
-    <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-      <TabsList aria-label={t('projectPanel.sections')} className="mx-4 flex h-auto shrink-0 justify-start gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
-        {PROJECT_PANEL_TABS.filter(shown).map((entry) => (
-          <TabsTrigger key={entry.id} value={entry.id} data-project-tab={entry.id} className="rounded-lg px-2.5 py-1 text-[13px]">
-            {entry.label()}
-          </TabsTrigger>
+    <div
+      ref={scroller}
+      className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-1"
+      data-project-sections=""
+      onWheel={() => { pending.current = null; }}
+      onTouchMove={() => { pending.current = null; }}
+    >
+      <div className="flex flex-col gap-6">
+        {PROJECT_PANEL_SECTIONS.map((entry) => entry.lines ? (
+          // Mounted while hidden: only its lines know whether they have anything to show.
+          <div key={entry.id} data-project-section={entry.id} hidden={!painted.has(entry.id)}>
+            <PanelSection title={entry.label()}>
+              <SignalLines slug={slug ?? ''} lines={entry.lines} asleep={asleep} onPainted={(on) => paint(entry.id, on)} />
+            </PanelSection>
+          </div>
+        ) : (
+          // A section with nothing to show paints nothing, or an empty card (a
+          // slot whose rows all stay blank): no gap is left for either.
+          <div key={entry.id} data-project-section={entry.id} className="empty:hidden has-[>section>div:empty]:hidden">
+            <entry.Panel slug={slug ?? ''} project={host.project} data={data} lead={lead} onClose={close} />
+          </div>
         ))}
-      </TabsList>
-      {PROJECT_PANEL_TABS.map((entry) => (
-        <TabsContent
-          key={entry.id}
-          value={entry.id}
-          // A line tab stays mounted, hidden, to know whether its lines have anything to show.
-          forceMount={entry.lines ? true : undefined}
-          className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4 focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=inactive]:hidden"
-        >
-          {entry.lines ? (
-            <SignalTab slug={slug ?? ''} lines={entry.lines} asleep={asleep} onPainted={(on) => paint(entry.id, on)} />
-          ) : (
-            <entry.Panel
-              slug={slug ?? ''}
-              project={host.project}
-              data={data}
-              lead={lead}
-              onClose={close}
-            />
-          )}
-        </TabsContent>
-      ))}
-    </Tabs>
+      </div>
+    </div>
   );
 
   return (
