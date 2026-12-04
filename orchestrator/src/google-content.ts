@@ -24,6 +24,9 @@
  * The core names no account store: the connector module registers how an
  * 8-hex prefix resolves to an account id (`registerGoogleAccountResolver`);
  * without it the prefix itself is recorded, which the purge still matches.
+ * It also registers which accounts are connected (`registerGoogleAccountList`),
+ * which the retention sweep reads; the sweep itself runs in the core, the
+ * connector switched off or not.
  */
 import { db } from './db.js';
 
@@ -92,6 +95,28 @@ let resolver: AccountResolver | null = null;
 export function registerGoogleAccountResolver(next: AccountResolver): () => void {
   resolver = next;
   return () => { if (resolver === next) resolver = null; };
+}
+
+type AccountList = () => string[];
+let accountList: AccountList | null = null;
+
+/** The connector says which accounts are connected; the returned function takes it back. */
+export function registerGoogleAccountList(next: AccountList): () => void {
+  accountList = next;
+  return () => { if (accountList === next) accountList = null; };
+}
+
+/**
+ * The connected accounts' ids, or null when nobody can tell (the connector is
+ * off): a caller then keeps what it would only drop for a gone account.
+ */
+export function connectedGoogleAccounts(): string[] | null {
+  if (!accountList) return null;
+  try {
+    return accountList();
+  } catch {
+    return null;
+  }
 }
 
 function resolveAccount(prefix: string): string {
@@ -304,4 +329,5 @@ export function googleCallsIn(payload: unknown, at: number): Map<string, { prefi
 export function resetGoogleContentForTests(): void {
   pendingCalls.clear();
   resolver = null;
+  accountList = null;
 }

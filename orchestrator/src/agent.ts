@@ -7122,7 +7122,7 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // on: the 30-day retention and a disconnect erase them by that mark.
   if (type === 'assistant') noteGoogleToolUses(agent.missionId, payload);
   else if (type === 'user') stored = markGoogleToolResults(agent.missionId, stored);
-  const row =type === 'assistant' || type === 'result' ? db.transaction(() => {
+  const row = type === 'assistant' || type === 'result' ? db.transaction(() => {
     // Keep the journal and the mission total together if the daemon stops mid-write.
     const event = dbApi.insertEvent(agent.missionId, type, stored);
     if (type === 'assistant') {

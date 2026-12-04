@@ -6,14 +6,17 @@
  *  1. Every Google consent still waiting is cancelled: one started for this
  *     account would reconnect it right after its removal.
  *  2. The account's rows go, tokens with them: from now on the relay and the
- *     plugin API answer "not connected", running missions included.
- *  3. Google revokes the grant (`POST /revoke`, the token in the body). A
- *     failure (network, 5xx) never holds the local purge back: the tokens are
- *     kept sealed, alone, and the revocation is retried by the sweep, and
- *     the person is told. Google answering that the token is already invalid
- *     counts as revoked.
+ *     plugin API answer "not connected", running missions included. In the
+ *     same transaction, the tokens to revoke are sealed alone
+ *     (`sealGoogleRevocation`): a daemon stopping before Google answered
+ *     leaves them owed, never lost.
+ *  3. Google revokes the grant (`POST /revoke`, the token in the body); the
+ *     sealed entry goes once every token is revoked. A failure (network,
+ *     5xx) never holds the local purge back: the entry stays, the core sweep
+ *     retries it, and the person is told. Google answering that the token is
+ *     already invalid counts as revoked.
  *  4. Its MCP servers are detached from every agent and deleted.
- *  5. The content agents read from it is erased (`purge.ts`) in every
+ *  5. The content agents read from it is erased (`google-purge.ts`) in every
  *     mission of the touch ledger, and the ledger rows go.
  *  6. `google.account.changed` (`removed`) tells the plugins to drop what
  *     they derived.
@@ -22,140 +25,22 @@
  * app's whole grant for the account, the fresh token included. The old
  * refresh token is only forgotten locally (`saveGoogleConsent`).
  */
-import { z } from 'zod';
-import { dbApi } from '../../db.js';
-import { isSealed } from '../../secrets/box.js';
-import { vaultEnabled } from '../../secrets/availability.js';
-import { openWithVault, pluginKvIdentity, sealWithVault } from '../../secrets/store.js';
-import { createNotification } from '../../notifications.js';
+import { db } from '../../db.js';
 import { forgetOAuthFlows } from '../../oauth.js';
 import { listGoogleMcpServers } from '../../mcp.js';
 import { loadConfig } from '../../agent-config.js';
-import { isRunning, listAgents, patchAgentConfig } from '../../agent.js';
+import { listAgents, patchAgentConfig } from '../../agent.js';
+import { createNotification } from '../../notifications.js';
 import { deleteGoogleTouch, googleTouches, setGoogleTouchPurgePending } from '../../google-content.js';
-import { GOOGLE_ACCOUNTS_STORE, GoogleAccountError, removeGoogleAccount } from './accounts.js';
-import { emitGoogleAccountChanged } from './events.js';
+import { emitGoogleAccountChanged } from '../../google-events.js';
+import { purgeGoogleContent, type GooglePurgeCounts, type GooglePurgeDeps } from '../../google-purge.js';
+import { defaultPurgeDeps } from '../../google-retention.js';
+import {
+  revocationAnchor, revokeSealedGoogleTokens, sealGoogleRevocation, type RevocationError,
+} from '../../google-revocations.js';
+import { GoogleAccountError, removeGoogleAccount } from './accounts.js';
 import { GOOGLE_FLOW_ID } from './flow.js';
 import { removeGoogleAccountServers } from './servers.js';
-import { defaultSessionRoots, purgeGoogleContent, type GooglePurgeCounts, type GooglePurgeDeps } from './purge.js';
-
-export const GOOGLE_REVOKE_ENDPOINT = 'https://oauth2.googleapis.com/revoke';
-const REVOKE_TIMEOUT_MS = 10_000;
-const REVOCATIONS = '@settings/revocations/';
-/** Past this, a token Google could never be reached for is left to the person (their Google account page). */
-const REVOCATION_GIVE_UP_MS = 30 * 86_400_000;
-const RETRY_BASE_MS = 5 * 60_000;
-const RETRY_MAX_MS = 6 * 3_600_000;
-
-export type RevocationError = 'network' | `http_${number}`;
-export type RevokeOutcome = { ok: true } | { ok: false; error: RevocationError };
-
-/**
- * Asks Google to revoke a token. `invalid_token` means it is already dead
- * (revoked by the person, expired): nothing is left to revoke. Never logs
- * nor returns the token or Google's body.
- */
-export async function revokeGoogleToken(token: string): Promise<RevokeOutcome> {
-  let res: Response;
-  try {
-    res = await fetch(GOOGLE_REVOKE_ENDPOINT, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ token }).toString(),
-      signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
-    });
-  } catch {
-    return { ok: false, error: 'network' };
-  }
-  if (res.ok) {
-    await res.body?.cancel().catch(() => undefined);
-    return { ok: true };
-  }
-  let code = '';
-  try { code = String(((await res.json()) as { error?: unknown }).error ?? ''); } catch { /* not JSON */ }
-  if (res.status === 400 && code === 'invalid_token') return { ok: true };
-  return { ok: false, error: `http_${res.status}` };
-}
-
-/* ── Revocations Google could not be reached for ───────────────────────── */
-
-const pendingSchema = z.object({
-  account: z.string(),
-  email: z.string(),
-  connected_by: z.string().nullable(),
-  tokens: z.array(z.string()),
-  attempts: z.number(),
-  created_at: z.number(),
-  next_at: z.number(),
-});
-type PendingRevocation = z.infer<typeof pendingSchema>;
-
-function saveRevocation(p: PendingRevocation): void {
-  const key = `${REVOCATIONS}${p.account}`;
-  dbApi.pluginKvSet(GOOGLE_ACCOUNTS_STORE, key, sealWithVault(JSON.stringify(p), pluginKvIdentity(GOOGLE_ACCOUNTS_STORE, key)));
-}
-
-function pendingRevocations(): PendingRevocation[] {
-  if (!vaultEnabled()) return [];
-  const out: PendingRevocation[] = [];
-  for (const row of dbApi.pluginKvList(GOOGLE_ACCOUNTS_STORE, REVOCATIONS)) {
-    if (!isSealed(row.value)) continue;
-    try {
-      const parsed = pendingSchema.safeParse(JSON.parse(openWithVault(row.value, pluginKvIdentity(GOOGLE_ACCOUNTS_STORE, row.key))));
-      if (parsed.success) out.push(parsed.data);
-    } catch { /* an unopenable row waits for its key */ }
-  }
-  return out;
-}
-
-function dropRevocation(account: string): void {
-  dbApi.pluginKvDelete(GOOGLE_ACCOUNTS_STORE, `${REVOCATIONS}${account}`);
-}
-
-function revocationAnchor(account: string): string {
-  return `google-revocation:${account}`;
-}
-
-/** Revokes each token; returns those Google could not be reached for, and the last error. */
-async function revokeAll(tokens: readonly string[]): Promise<{ left: string[]; error: RevocationError | null }> {
-  const left: string[] = [];
-  let error: RevocationError | null = null;
-  for (const token of tokens) {
-    const outcome = await revokeGoogleToken(token);
-    if (!outcome.ok) { left.push(token); error = outcome.error; }
-  }
-  return { left, error };
-}
-
-/** Retries the revocations still owed. Run by the sweep; never throws. */
-export async function retryGoogleRevocations(now: number = Date.now()): Promise<{ revoked: number; left: number }> {
-  let revoked = 0;
-  let left = 0;
-  for (const p of pendingRevocations()) {
-    if (p.next_at > now) { left++; continue; }
-    const result = await revokeAll(p.tokens);
-    if (!result.left.length) {
-      dropRevocation(p.account);
-      revoked++;
-      continue;
-    }
-    if (now - p.created_at > REVOCATION_GIVE_UP_MS) {
-      dropRevocation(p.account);
-      createNotification({
-        type: 'action_required',
-        title: `Remove Timon's access in your Google account (${p.email})`,
-        body: 'Google could not be reached for a month to revoke the access of a disconnected account. Remove "Timon" from the third-party apps of your Google account.',
-        anchor: revocationAnchor(p.account),
-        ownerUserId: p.connected_by,
-      });
-      continue;
-    }
-    const attempts = p.attempts + 1;
-    saveRevocation({ ...p, tokens: result.left, attempts, next_at: now + Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** attempts) });
-    left++;
-  }
-  return { revoked, left };
-}
 
 /* ── MCP servers of the account ────────────────────────────────────────── */
 
@@ -194,8 +79,6 @@ export type GoogleDisconnectOutcome = {
   purge: GooglePurgeCounts;
 };
 
-export const defaultPurgeDeps: GooglePurgeDeps = { isRunning, sessionRoots: defaultSessionRoots };
-
 /**
  * Disconnects an account: see the header for the order. Throws
  * `GoogleAccountError` `not_connected` for an unknown account and
@@ -203,16 +86,18 @@ export const defaultPurgeDeps: GooglePurgeDeps = { isRunning, sessionRoots: defa
  */
 export async function disconnectGoogleAccount(id: string, deps: GooglePurgeDeps = defaultPurgeDeps): Promise<GoogleDisconnectOutcome> {
   forgetOAuthFlows(GOOGLE_FLOW_ID);
-  const removed = removeGoogleAccount(id);
+  // One transaction: the tokens leave the account only to land in the entry that owes their revocation.
+  const removed = db.transaction(() => {
+    const account = removeGoogleAccount(id);
+    if (account?.tokens.length) {
+      sealGoogleRevocation({ account: id, email: account.email, connected_by: account.connectedBy, tokens: account.tokens });
+    }
+    return account;
+  })();
   if (!removed) throw new GoogleAccountError('not_connected', 'This Google account is not connected.');
 
-  const { left, error } = await revokeAll(removed.tokens);
+  const { left, error } = await revokeSealedGoogleTokens(id);
   if (left.length) {
-    const now = Date.now();
-    saveRevocation({
-      account: id, email: removed.email, connected_by: removed.connectedBy, tokens: left,
-      attempts: 0, created_at: now, next_at: now + RETRY_BASE_MS,
-    });
     createNotification({
       type: 'alert',
       title: `Google could not be reached to revoke ${removed.email}`,
