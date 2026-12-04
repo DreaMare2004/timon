@@ -500,6 +500,35 @@
       "arity": 1,
       "since": 19
     },
+    "google": {
+      "type": "object",
+      "since": 22
+    },
+    "google.account": {
+      "type": "function",
+      "arity": 1,
+      "since": 22
+    },
+    "google.accounts": {
+      "type": "function",
+      "arity": 0,
+      "since": 22
+    },
+    "google.answerElicitation": {
+      "type": "function",
+      "arity": 2,
+      "since": 22
+    },
+    "google.callTool": {
+      "type": "function",
+      "arity": 1,
+      "since": 22
+    },
+    "google.requestScopes": {
+      "type": "function",
+      "arity": 1,
+      "since": 22
+    },
     "host": {
       "type": "object",
       "since": 1

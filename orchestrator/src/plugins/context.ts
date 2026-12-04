@@ -178,6 +178,10 @@ import {
 } from './worktrees-facade.js';
 import { fetchPublicImage, type PluginPublicImageOptions } from './public-image.js';
 import { forgeFor, type ForgeCallerScope, type PluginForgeProposalInput, type ScopedForge } from './forge-facade.js';
+import {
+  googleFor, isPluginGoogleEventKind, PLUGIN_GOOGLE_EVENT_KINDS, subscribePluginGoogleEvent, type PluginGoogle, type PluginGoogleElicitationAnswer,
+  type PluginGoogleEventKind, type PluginGoogleEventMap, type PluginGoogleScopeRequest, type PluginGoogleToolCall,
+} from './google-facade.js';
 import { agentDocsFor, type PluginAgentDoc, type ScopedAgentDocs } from './agent-docs-facade.js';
 import { agentExportFor, type PluginAgentExport, type ScopedAgentExport } from './agent-export-facade.js';
 import {
@@ -351,6 +355,13 @@ export type {
   PluginForgeProposalInput, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository,
 } from './forge-facade.js';
 export { PluginForgeError } from './forge-facade.js';
+export type {
+  PluginGoogle, PluginGoogleAccount, PluginGoogleAccountChange, PluginGoogleAccountChangedEvent, PluginGoogleConsent,
+  PluginGoogleElicitation, PluginGoogleElicitationAnswer, PluginGoogleEndpoint, PluginGoogleErrorCode,
+  PluginGoogleErrorDetails, PluginGoogleEventKind, PluginGoogleEventMap, PluginGoogleRetentionDueEvent,
+  PluginGoogleScope, PluginGoogleScopeRequest, PluginGoogleService, PluginGoogleToolCall, PluginGoogleToolResult,
+} from './google-facade.js';
+export { PluginGoogleError } from './google-facade.js';
 export { PluginPublicImageError } from './public-image.js';
 export type { PluginAgentDoc } from './agent-docs-facade.js';
 export type {
@@ -962,6 +973,23 @@ export function createPluginContext(
     if (!job && !pluginCallerAllows(currentPluginViewer(id), 'projects:manage')) throw new PluginCallerError(id, permission);
     if (!host.forge) throw new Error('Forge host unavailable');
     return host.forge.open({ pluginId: id, mayPropose: job || pluginCallUnattended() || pluginCallByPerson() });
+  };
+  // `ctx.google`: an anonymous request is refused; a request acts for its
+  // account (the accounts it connected), a job for the plugin (every account
+  // granted to it). Whether a person made the request decides who may accept
+  // a confirmation and whether `v1` has someone to ask.
+  const google = (): PluginGoogle => {
+    assert('google:use');
+    const owner = currentPluginOwnerUserId(id);
+    if (!owner) throw new PluginCallerError(id, 'google:use');
+    const job = owner === `plugin:${id}`;
+    return googleFor({
+      pluginId: id,
+      pluginLabel: spec.manifest.label ?? id,
+      declared: spec.manifest.google?.scopes ?? [],
+      ownerUserId: job ? null : owner,
+      person: !job && pluginCallByPerson(),
+    });
   };
   /**
    * Who acts, for the facades of API 10: the permission is declared, an
@@ -1637,6 +1665,15 @@ export function createPluginContext(
         async get(project: string, proposalId: string) { return forge('forge:propose').proposals.get(project, proposalId); },
       },
     },
+    google: {
+      async accounts() { return google().accounts(); },
+      async account(email: string) { return google().account(email); },
+      async requestScopes(request?: PluginGoogleScopeRequest) { return google().requestScopes(request); },
+      async callTool(call: PluginGoogleToolCall) { return google().callTool(call); },
+      async answerElicitation(elicitationId: string, answer: PluginGoogleElicitationAnswer) {
+        return google().answerElicitation(elicitationId, answer);
+      },
+    },
     worktrees: {
       async info(taskId: string) { return worktrees(false).info(taskId); },
       async create(taskId: string, opts?: { base?: string }) { return worktrees(true).create(taskId, opts); },
@@ -1704,8 +1741,14 @@ export function createPluginContext(
       },
     },
     events: {
-      on(kind: PluginEventKind | PluginTaskEventKind | PluginTodoEventKind | PluginUiDocumentEventKind | PluginQuestionEventKind | PluginMissionEventKind | PluginMemoryEventKind | PluginProjectEventKind | PluginAgentEventKind | PluginAutomationEventKind | PluginBrowserRecordingEventKind | PluginBrowserAnnotationEventKind, handler: (ev: never) => void | Promise<void>): () => void {
+      on(kind: PluginEventKind | PluginTaskEventKind | PluginTodoEventKind | PluginUiDocumentEventKind | PluginQuestionEventKind | PluginMissionEventKind | PluginMemoryEventKind | PluginProjectEventKind | PluginAgentEventKind | PluginAutomationEventKind | PluginBrowserRecordingEventKind | PluginBrowserAnnotationEventKind | PluginGoogleEventKind, handler: (ev: never) => void | Promise<void>): () => void {
         assert('events:subscribe');
+        if (isPluginGoogleEventKind(kind)) {
+          // The event names an account granted to the plugin: receiving it is using Google.
+          assert('google:use');
+          // Delivered deferred and serially, a throw logged: the hub guards the handler itself.
+          return ctx.effect(() => subscribePluginGoogleEvent<PluginGoogleEventKind>(id, kind, handler as (ev: PluginGoogleEventMap[PluginGoogleEventKind]) => void | Promise<void>));
+        }
         if (isPluginBrowserAnnotationEventKind(kind)) {
           // The event carries the annotation's metadata: receiving it is reading annotations.
           if (!can('browser:annotations:write')) assert('browser:annotations:read');
@@ -1789,7 +1832,7 @@ export function createPluginContext(
         if (!(PLUGIN_EVENT_KINDS as readonly string[]).includes(kind)) {
           throw new Error(
             `plugin \`${id}\`: event \`${kind}\` is not exposed to plugins `
-            + `(allowed: ${[...PLUGIN_EVENT_KINDS, ...PLUGIN_TASK_EVENT_KINDS, ...PLUGIN_TODO_EVENT_KINDS, ...PLUGIN_UI_DOCUMENT_EVENT_KINDS, ...PLUGIN_QUESTION_EVENT_KINDS, ...PLUGIN_MISSION_EVENT_KINDS, ...PLUGIN_MEMORY_EVENT_KINDS, ...PLUGIN_PROJECT_EVENT_KINDS, ...PLUGIN_AGENT_EVENT_KINDS, ...PLUGIN_AUTOMATION_EVENT_KINDS, ...PLUGIN_BROWSER_RECORDING_EVENT_KINDS, ...PLUGIN_BROWSER_ANNOTATION_EVENT_KINDS].join(', ')})`,
+            + `(allowed: ${[...PLUGIN_EVENT_KINDS, ...PLUGIN_TASK_EVENT_KINDS, ...PLUGIN_TODO_EVENT_KINDS, ...PLUGIN_UI_DOCUMENT_EVENT_KINDS, ...PLUGIN_QUESTION_EVENT_KINDS, ...PLUGIN_MISSION_EVENT_KINDS, ...PLUGIN_MEMORY_EVENT_KINDS, ...PLUGIN_PROJECT_EVENT_KINDS, ...PLUGIN_AGENT_EVENT_KINDS, ...PLUGIN_AUTOMATION_EVENT_KINDS, ...PLUGIN_BROWSER_RECORDING_EVENT_KINDS, ...PLUGIN_BROWSER_ANNOTATION_EVENT_KINDS, ...PLUGIN_GOOGLE_EVENT_KINDS].join(', ')})`,
           );
         }
         // Use `effect` rather than returning a bare `off`: a plugin that forgets

@@ -2,6 +2,7 @@
 // of the manifest, which validates it: deriving it (`z.infer`) would put zod and the
 // daemon's manifest checks in every plugin's types. A compile-time guard in the daemon
 // proves that both say the same thing.
+import type { PluginGoogleDecl } from './google.js';
 import type { PluginPermission } from './permissions.js';
 
 // Kept equal to the daemon's own constant by a compile-time guard: bump both together.
@@ -189,6 +190,8 @@ export type PluginManifest = {
   migrations?: string | undefined;
   /** API 22 — business events of other plugins listened to (`ctx.businessEvents.on`), full names `<plugin>:<name>@<version>`. Requires `events:listen`. */
   listens?: string[] | undefined;
+  /** API 22 — the Google scopes `ctx.google` may ask for, and why. Requires `google:use`. */
+  google?: PluginGoogleDecl | undefined;
   /** API 15 — routes reachable without a session, under the plugin prefix. Requires `http:public`. */
   routes?: PluginRoutesDecl | undefined;
   license: {

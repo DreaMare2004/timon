@@ -36,6 +36,7 @@ import {
 } from './browser-profiles.js';
 import { projectOfTask, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
 import { noteToolCalls, noteToolResults, type WriteScope } from './cross-project-writes.js';
+import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
@@ -7117,6 +7118,10 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     if (steered) stored = { ...(payload as Record<string, unknown>), timon_steered: true };
     agent.providerRetries = undefined;
   }
+  // Google's tool results carry their origin and deadline from the first write
+  // on: the 30-day retention and a disconnect erase them by that mark.
+  if (type === 'assistant') noteGoogleToolUses(agent.missionId, payload);
+  else if (type === 'user') stored = markGoogleToolResults(agent.missionId, stored);
   const row = type === 'assistant' || type === 'result' ? db.transaction(() => {
     // Keep the journal and the mission total together if the daemon stops mid-write.
     const event = dbApi.insertEvent(agent.missionId, type, stored);

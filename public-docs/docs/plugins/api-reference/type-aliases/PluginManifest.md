@@ -76,6 +76,14 @@ package omits it.
 
 ***
 
+### google?
+
+> `optional` **google?**: [`PluginGoogleDecl`](PluginGoogleDecl.md)
+
+API 22 — the Google scopes `ctx.google` may ask for, and why. Requires `google:use`.
+
+***
+
 ### http?
 
 > `optional` **http?**: [`PluginHttpDecl`](PluginHttpDecl.md)

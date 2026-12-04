@@ -31,14 +31,16 @@ import { vaultEnabled } from '../../secrets/availability.js';
 import { openWithVault, pluginKvIdentity, sealWithVault } from '../../secrets/store.js';
 import { createNotification, resolveAnchor } from '../../notifications.js';
 import { OAuthRefreshError, refreshTokens, type OAuthTokens } from '../../oauth.js';
+import { GOOGLE_ACCOUNTS_STORE } from '../../google-revocations.js';
 import { clientIdHash, googleAgentClient, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
 import {
   GOOGLE_LEVELS, GOOGLE_SERVICES, grantedLevels, minLevel, parseGrantedScopes,
   type GoogleLevels, type GoogleService,
 } from './scopes.js';
 import type { GoogleIdentity } from './id-token.js';
+import { emitGoogleAccountChanged } from './events.js';
 
-export const GOOGLE_ACCOUNTS_STORE = '@timon/google-accounts';
+export { GOOGLE_ACCOUNTS_STORE };
 const PREFIX = '@settings/accounts/';
 
 export type GoogleAccountState = 'connected' | 'reconnect_required';
@@ -214,6 +216,18 @@ export function googleAccountIdentity(id: string): GoogleIdentity | null {
   return null;
 }
 
+/**
+ * Who connected an account: `null` when nobody signed in did (a machine with
+ * no account yet), `undefined` when the account is unknown. A plugin acting
+ * for a person only reaches the accounts that person connected.
+ */
+export function googleAccountConnectedBy(id: string): string | null | undefined {
+  for (const row of allRows()) {
+    if (accountId(row.account.sub) === id) return row.account.connected_by;
+  }
+  return undefined;
+}
+
 function reconnectAnchor(sub: string): string {
   return `google-account:${accountId(sub)}`;
 }
@@ -292,6 +306,7 @@ export function markGoogleReconnectRequired(id: string, reason: Exclude<Reconnec
   }
   if (row.account.state === 'reconnect_required') return;
   write(row.hash, { ...row.account, state: 'reconnect_required', reconnect_reason: reason, updated_at: Date.now() });
+  emitGoogleAccountChanged({ account: id, change: 'reconnect_required' });
   const client = googleAgentClient();
   createNotification({
     type: 'action_required',
@@ -361,6 +376,7 @@ async function refreshAccount(id: string, row: Row): Promise<string> {
   if (current.tokens.refresh_token !== refreshToken) return current.tokens.access_token;
   const granted = next.scope ? parseGrantedScopes(next.scope) : current.granted_scopes;
   write(row.hash, { ...current, tokens: next, granted_scopes: granted, updated_at: Date.now() });
+  if ([...granted].sort().join(' ') !== [...current.granted_scopes].sort().join(' ')) emitGoogleAccountChanged({ account: id, change: 'scopes_changed' });
   return next.access_token;
 }
 
@@ -368,6 +384,33 @@ async function refreshAccount(id: string, row: Row): Promise<string> {
 export function servedServices(view: GoogleAccountView): GoogleService[] {
   if (view.state !== 'connected') return [];
   return GOOGLE_SERVICES.filter((s) => view.effective[s] !== 'none');
+}
+
+/** What a removed account leaves to revoke at Google. */
+export type RemovedGoogleAccount = { email: string; connectedBy: string | null; tokens: string[] };
+
+/**
+ * Deletes every row of an account, this client's and another client's alike,
+ * and returns the tokens Google must revoke (the refresh token when there is
+ * one: revoking it revokes the access tokens it issued). From now on the
+ * account answers `not_connected` everywhere; a refresh still in flight finds
+ * no row to write back to. Null when no row is this account's.
+ */
+export function removeGoogleAccount(id: string): RemovedGoogleAccount | null {
+  if (!vaultEnabled()) throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
+  const rows = allRows().filter((r) => accountId(r.account.sub) === id);
+  const first = rows[0];
+  if (!first) return null;
+  const tokens = new Set<string>();
+  for (const row of rows) {
+    const token = row.account.tokens.refresh_token ?? row.account.tokens.access_token;
+    if (token) tokens.add(token);
+    const key = keyOf(row.hash, row.account.sub);
+    dbApi.pluginKvDelete(GOOGLE_ACCOUNTS_STORE, key);
+    refreshing.delete(key);
+  }
+  resolveAnchor(reconnectAnchor(first.account.sub));
+  return { email: first.account.email, connectedBy: first.account.connected_by, tokens: [...tokens] };
 }
 
 /** Tests: the raw rows, to prove they are sealed. */

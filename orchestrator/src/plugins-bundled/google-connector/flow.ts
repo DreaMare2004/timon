@@ -22,10 +22,13 @@ import {
   type OAuthReturnPath, type PendingAuth,
 } from '../../oauth.js';
 import { googleAgentClient, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
-import { GoogleAccountError, googleAccountsStorable, saveGoogleConsent } from './accounts.js';
+import { accountId, getGoogleAccount, GoogleAccountError, googleAccountsStorable, saveGoogleConsent } from './accounts.js';
+import { emitGoogleAccountChanged } from './events.js';
+import { addGooglePluginGrant, getGooglePluginGrant, googlePluginScopesInUse } from './plugin-grants.js';
 import { identityFromIdToken } from './id-token.js';
 import { syncGoogleMcpServers } from './servers.js';
 import { GOOGLE_LEVELS, GOOGLE_SERVICES, scopesForLevels, type GoogleLevels, type GoogleService } from './scopes.js';
+import type { GoogleAccountView } from './accounts.js';
 
 /**
  * The label of a Google flow among the pending ones. Not an MCP server id
@@ -41,6 +44,8 @@ const payloadSchema = z.object({
   levels: z.object({ gmail: levelSchema, calendar: levelSchema, drive: levelSchema }),
   scopes: z.array(z.string()),
   connected_by: z.string().nullable(),
+  /** A plugin opened this consent (`ctx.google.requestScopes`): the account is granted to it for these scopes. */
+  plugin_grant: z.object({ plugin: z.string(), scopes: z.array(z.string()) }).optional(),
 });
 type GooglePayload = z.infer<typeof payloadSchema>;
 
@@ -48,6 +53,14 @@ export type StartConsent = {
   levels: GoogleLevels;
   /** The email of the account being reconnected or extended: Google preselects it. */
   loginHint?: string;
+  /**
+   * The account being reconnected or extended: the consent also asks every
+   * scope a plugin granted on it relies on, since Google replaces the refresh
+   * token and one without them would cut that plugin off.
+   */
+  accountId?: string;
+  /** A plugin opened this consent: once it comes back, the account is granted to it for these scopes (full URLs). */
+  pluginGrant?: { pluginId: string; scopes: readonly string[] };
   connectedBy: string | null;
   returnTo?: string;
   returnPath?: OAuthReturnPath;
@@ -61,10 +74,17 @@ export function startGoogleConsent(input: StartConsent): { authorize_url: string
     throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
   }
   const redirectUri = loopbackRedirectUri(apiPort());
-  const scopes = scopesForLevels(input.levels);
+  const scopes = [...new Set([
+    ...scopesForLevels(input.levels),
+    ...(input.accountId ? googlePluginScopesInUse(input.accountId) : []),
+    ...(input.pluginGrant?.scopes ?? []),
+  ])];
   const { verifier, challenge } = pkcePair();
   const state = oauthState(GOOGLE_FLOW_ID);
-  const payload: GooglePayload = { levels: { ...input.levels }, scopes, connected_by: input.connectedBy };
+  const payload: GooglePayload = {
+    levels: { ...input.levels }, scopes, connected_by: input.connectedBy,
+    ...(input.pluginGrant ? { plugin_grant: { plugin: input.pluginGrant.pluginId, scopes: [...input.pluginGrant.scopes] } } : {}),
+  };
   putPending(state, {
     mcp_id: GOOGLE_FLOW_ID,
     code_verifier: verifier,
@@ -105,6 +125,7 @@ export async function completeGoogleConsent(flow: PendingAuth, code: string): Pr
     GOOGLE_OAUTH_METADATA, oauthClientOf(client), flow.redirect_uri, code, flow.code_verifier,
   );
   const identity = identityFromIdToken(id_token, client.clientId);
+  const before = getGoogleAccount(accountId(identity.sub));
   let view;
   try {
     view = saveGoogleConsent({ identity, tokens, levels: payload.levels, requestedScopes: payload.scopes, connectedBy: payload.connected_by });
@@ -113,10 +134,32 @@ export async function completeGoogleConsent(flow: PendingAuth, code: string): Pr
     throw err;
   }
   syncGoogleMcpServers();
+  announceConsent(before, view, payload);
   const short = GOOGLE_SERVICES.filter((s) => payload.levels[s] !== 'none' && view.effective[s] !== payload.levels[s]);
   if (short.length === 0) return { message: `Google account ${view.email} connected. You can close this tab.` };
   return {
     message: `Google account ${view.email} connected, without part of the access asked for `
       + `(${short.map((s) => SERVICE_NAMES[s]).join(', ')}): Google did not grant it. You can close this tab.`,
   };
+}
+
+/**
+ * After a consent: the plugin that opened it is granted the account, then the
+ * plugins granted it hear of the change (`connected` for an account that was
+ * absent or had to be reconnected, `scopes_changed` when the scopes or a
+ * plugin's grant moved).
+ */
+function announceConsent(before: GoogleAccountView | null, view: GoogleAccountView, payload: GooglePayload): void {
+  let grantMoved = false;
+  if (payload.plugin_grant) {
+    const previous = getGooglePluginGrant(view.id, payload.plugin_grant.plugin);
+    const after = addGooglePluginGrant(view.id, payload.plugin_grant.plugin, payload.plugin_grant.scopes, payload.connected_by);
+    grantMoved = previous === null || previous.scopes.join(' ') !== after.scopes.join(' ');
+  }
+  if (view.state !== 'connected') return;
+  if (!before || before.state !== 'connected') {
+    emitGoogleAccountChanged({ account: view.id, change: 'connected' });
+  } else if (grantMoved || before.granted_scopes.join(' ') !== view.granted_scopes.join(' ')) {
+    emitGoogleAccountChanged({ account: view.id, change: 'scopes_changed' });
+  }
 }
