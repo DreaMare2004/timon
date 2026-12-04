@@ -69,6 +69,8 @@ import type { ProviderPluginContext } from '../backends/provider-plugin-context.
 import { providerServicesFor } from './provider-facade.js';
 import { thirdPartyPluginVisible } from '../users/surfaces.js';
 import { DICTATION_DAEMON_BODY_LIMIT, registerRouteBodyLimit } from './route-body-limit.js';
+import { registerPluginRouteHandler } from './plugin-route-dispatch.js';
+import { routeErrorHandler } from '../kernel/async-routes.js';
 import {
   currentPluginOwnerUserId,
   currentPluginCallerMission,
@@ -1016,7 +1018,8 @@ export function createPluginContext(
   const mcpServers = (write: boolean): ScopedMcpServers => {
     const who = write ? caller('mcp-servers:write', ['mcp:manage']) : caller('mcp-servers:read');
     if (!host.mcpServers) throw new Error('MCP servers host unavailable');
-    return host.mcpServers.open(who);
+    // The contract decides what `put` takes (a `plugin` transport is API 22).
+    return host.mcpServers.open({ ...who, apiVersion: spec.manifest.apiVersion });
   };
   const backendCatalog = (): ScopedBackendCatalog => {
     const who = caller('backends:read');
@@ -1215,6 +1218,15 @@ export function createPluginContext(
       });
       const remove = host.mountRouter(prefix, router, `plugin:${id}`);
       ctx.effect(() => remove);
+      // The MCP relay reaches a `plugin` MCP server through this same router,
+      // in process (`plugin-route-dispatch.ts`); a legacy prefix is no plugin route.
+      if (prefix === `${PLUGIN_ROUTE_PREFIX}/${id}`) {
+        const owner = `plugin:${id}`;
+        const unregister = registerPluginRouteHandler(id, prefix, (req, res, next) => {
+          router(req, res, routeErrorHandler(owner, req, res, next));
+        });
+        ctx.effect(() => unregister);
+      }
       // Audio blocks of a daemon dictation engine: the parser must refuse an
       // oversized one before reading it, the plugin can only check it after.
       // A caller who may not see the plugin keeps the general limit, so a 413

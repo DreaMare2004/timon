@@ -531,9 +531,10 @@ export type PluginContext = {
   skills: PluginSkills;
   /**
    * MCP server declarations (API 10), `mcp-servers:read` / `mcp-servers:write`
-   * — sensitive. `http` only unless a superadmin is the caller; only the
-   * servers this plugin declared; secrets always read back masked. Errors carry
-   * a `code` (`PluginMcpServerErrorCode`).
+   * — sensitive. `http` only unless a superadmin is the caller, or `plugin`
+   * (API 22) for a route of this plugin's own, which agents reach with their
+   * mission's identity; only the servers this plugin declared; secrets always
+   * read back masked. Errors carry a `code` (`PluginMcpServerErrorCode`).
    */
   mcpServers: PluginMcpServers;
   /**
