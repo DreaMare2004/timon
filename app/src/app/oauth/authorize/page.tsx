@@ -78,7 +78,7 @@ export default function AuthorizePage(): ReactElement {
   };
 
   if (view.kind === 'loading') {
-    return <Shell><p className="m-0 text-sm text-muted-foreground">{t('route.loading')}</p></Shell>;
+    return <Shell><p className="m-0 text-sm text-muted-foreground">{t('common.loading')}</p></Shell>;
   }
   if (view.kind === 'error') {
     return (
