@@ -1404,7 +1404,6 @@ export function AgentsClient() {
       radius: (id) => nodeGeometry(!!viewById.get(id)?.isMain, densityNow().node).ring,
       zoom: () => committed.k,
       linkPoints: renderer.linkPoints,
-      linkTint: renderer.linkTint,
       linkElement: renderer.linkElement,
       gesturing: () => svgEl.classList.contains('gesturing'),
     });
@@ -2498,9 +2497,6 @@ export function AgentsClient() {
         :root:not(.dark) #g-main stop:last-child { stop-color: #37302d; }
         :is(.link, .link-shared) { stroke: hsl(var(--primary) / 0.4); stroke-width: 1.5; transition: stroke .2s ease, stroke-opacity .2s ease, stroke-width .3s ease; fill: none; }
         ${LINK_TONE_CSS}
-        /* Lit by a beam passing along it (canvas-beams.ts): brighter, a touch wider, in its own colour. */
-        :is(.link, .link-shared).active { stroke-opacity: 1; stroke-width: 2.1; }
-        :is(.link, .link-shared).active:not([data-tone='workspace']) { stroke: hsl(var(--primary) / 0.9); }
         ${BEAM_CSS}
         :is(.link-flow, .link-flow-shared) { stroke: hsl(var(--primary)); stroke-width: 1.3; stroke-dasharray: 4 8; fill: none; opacity: 0; }
         :is(.link-flow, .link-flow-shared).on { opacity: .85; animation: flow 1.1s linear infinite; }
