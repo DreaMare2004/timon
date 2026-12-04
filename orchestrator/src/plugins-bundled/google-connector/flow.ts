@@ -1,0 +1,120 @@
+/**
+ * Connecting a Google account: the consent in the browser, then the code
+ * exchanged on the daemon's own callback (docs/ADR-GOOGLE-AGENTS-CONNECTOR.md §2, §4).
+ *
+ *  - The redirect is the daemon's loopback callback on `127.0.0.1`, whatever
+ *    public address it has: Google refuses anything but a loopback host for a
+ *    desktop client. The consent therefore happens in a browser on the
+ *    machine that runs the daemon.
+ *  - Every consent asks for the whole set the person wants now (the union of
+ *    the levels plus the identity), `access_type=offline` and
+ *    `prompt=consent` so Google always issues a refresh token.
+ *    `include_granted_scopes` is sent as a hint; nothing relies on it, since
+ *    Google documents incremental authorization as unsupported for
+ *    installed apps.
+ *  - The shared callback route (`@timon/agents`) checks the state and replays,
+ *    then hands the code here (`completeGoogleConsent`).
+ */
+import { z } from 'zod';
+import { apiPort } from '../../api-url.js';
+import {
+  buildAuthorizeUrl, exchangeCodeWithIdToken, loopbackRedirectUri, OAuthFlowError, oauthState, pkcePair, putPending,
+  type OAuthReturnPath, type PendingAuth,
+} from '../../oauth.js';
+import { googleAgentClient, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
+import { GoogleAccountError, googleAccountsStorable, saveGoogleConsent } from './accounts.js';
+import { identityFromIdToken } from './id-token.js';
+import { GOOGLE_LEVELS, GOOGLE_SERVICES, scopesForLevels, type GoogleLevels, type GoogleService } from './scopes.js';
+
+/**
+ * The label of a Google flow among the pending ones. Not an MCP server id
+ * (`:` is not allowed in one), so deleting a server never forgets it.
+ */
+export const GOOGLE_FLOW_ID = 'google:connector';
+
+/** Where the browser goes back after the consent, unless the caller names another known page. */
+const DEFAULT_RETURN_PATH: OAuthReturnPath = '/apps';
+
+const levelSchema = z.enum(GOOGLE_LEVELS);
+const payloadSchema = z.object({
+  levels: z.object({ gmail: levelSchema, calendar: levelSchema, drive: levelSchema }),
+  scopes: z.array(z.string()),
+  connected_by: z.string().nullable(),
+});
+type GooglePayload = z.infer<typeof payloadSchema>;
+
+export type StartConsent = {
+  levels: GoogleLevels;
+  /** The email of the account being reconnected or extended: Google preselects it. */
+  loginHint?: string;
+  connectedBy: string | null;
+  returnTo?: string;
+  returnPath?: OAuthReturnPath;
+};
+
+/** Starts a consent and returns the URL the browser opens. */
+export function startGoogleConsent(input: StartConsent): { authorize_url: string; redirect_uri: string } {
+  const client = googleAgentClient();
+  if (!client) throw new GoogleAccountError('unavailable', 'Google is not available in this build: it has no Google client.');
+  if (!googleAccountsStorable()) {
+    throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
+  }
+  const redirectUri = loopbackRedirectUri(apiPort());
+  const scopes = scopesForLevels(input.levels);
+  const { verifier, challenge } = pkcePair();
+  const state = oauthState(GOOGLE_FLOW_ID);
+  const payload: GooglePayload = { levels: { ...input.levels }, scopes, connected_by: input.connectedBy };
+  putPending(state, {
+    mcp_id: GOOGLE_FLOW_ID,
+    code_verifier: verifier,
+    redirect_uri: redirectUri,
+    metadata: GOOGLE_OAUTH_METADATA,
+    // The id only: the secret is read again at the exchange, never kept with the flow.
+    client: { client_id: client.clientId },
+    created_at: Date.now(),
+    ...(input.returnTo ? { return_to: input.returnTo } : {}),
+    return_path: input.returnPath ?? DEFAULT_RETURN_PATH,
+    kind: 'google',
+    payload,
+  });
+  const extra: Record<string, string> = {
+    access_type: 'offline',
+    prompt: 'consent',
+    include_granted_scopes: 'true',
+    ...(input.loginHint ? { login_hint: input.loginHint } : {}),
+  };
+  const authorize_url = buildAuthorizeUrl(
+    GOOGLE_OAUTH_METADATA, { client_id: client.clientId }, redirectUri, state, challenge, scopes.join(' '), extra,
+  );
+  return { authorize_url, redirect_uri: redirectUri };
+}
+
+const SERVICE_NAMES: Record<GoogleService, string> = { gmail: 'Gmail', calendar: 'Calendar', drive: 'Drive' };
+
+/** Finishes a consent once Google sent the code back: exchange, identity, storage. */
+export async function completeGoogleConsent(flow: PendingAuth, code: string): Promise<{ message: string }> {
+  const parsed = payloadSchema.safeParse(flow.payload);
+  if (!parsed.success) throw new OAuthFlowError('This authorization is unreadable. Start it again from Timon.');
+  const payload = parsed.data;
+  const client = googleAgentClient();
+  if (!client || client.clientId !== flow.client.client_id) {
+    throw new OAuthFlowError('The Google client of this Timon changed since the authorization began. Start it again from Timon.');
+  }
+  const { tokens, id_token } = await exchangeCodeWithIdToken(
+    GOOGLE_OAUTH_METADATA, oauthClientOf(client), flow.redirect_uri, code, flow.code_verifier,
+  );
+  const identity = identityFromIdToken(id_token, client.clientId);
+  let view;
+  try {
+    view = saveGoogleConsent({ identity, tokens, levels: payload.levels, requestedScopes: payload.scopes, connectedBy: payload.connected_by });
+  } catch (err) {
+    if (err instanceof GoogleAccountError) throw new OAuthFlowError(`${err.message} Start again from Timon.`);
+    throw err;
+  }
+  const short = GOOGLE_SERVICES.filter((s) => payload.levels[s] !== 'none' && view.effective[s] !== payload.levels[s]);
+  if (short.length === 0) return { message: `Google account ${view.email} connected. You can close this tab.` };
+  return {
+    message: `Google account ${view.email} connected, without part of the access asked for `
+      + `(${short.map((s) => SERVICE_NAMES[s]).join(', ')}): Google did not grant it. You can close this tab.`,
+  };
+}
