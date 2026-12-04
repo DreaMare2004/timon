@@ -22,7 +22,7 @@ import { resolveMasterKey } from '../../secrets/key.js';
 import { isSealed } from '../../secrets/box.js';
 import { TIMON_HOME, agentLog } from '../../paths.js';
 import { missionTmpDir } from '../../host/isolation.js';
-import { getMcp, upsertMcp } from '../../mcp.js';
+import { getMcp, putGoogleMcpServer, upsertMcp } from '../../mcp.js';
 import { loadConfig, patchAgentConfig, upsertAgent } from '../../agent.js';
 import {
   GOOGLE_CONTENT_EXPIRED, googleTouches, markGoogleToolResults, noteGoogleToolUses, noteGoogleTouch,
@@ -89,7 +89,7 @@ function agentWith(account: string): { agent: string; server: string } {
   const agent = `google-agent-${++agentCount}`;
   const server = `google-gmail-${account.slice(0, 8)}`;
   upsertAgent({ name: agent, system_prompt: '# x\n', config: { memory_scope: 'NONE' } });
-  upsertMcp({ id: server, name: 'Gmail (rom@example.com)', transport: { type: 'http', url: 'https://gmailmcp.googleapis.com/mcp/v1' } });
+  putGoogleMcpServer({ id: server, name: 'Gmail (rom@example.com)', description: 'Gmail', binding: { account, service: 'gmail' } });
   upsertMcp({ id: 'unrelated-server', transport: { type: 'http', url: 'https://mcp.example.test/x' } });
   patchAgentConfig(agent, { mcp_servers: [server, 'unrelated-server'] });
   return { agent, server };

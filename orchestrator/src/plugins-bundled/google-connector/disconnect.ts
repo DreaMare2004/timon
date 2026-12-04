@@ -29,13 +29,14 @@ import { vaultEnabled } from '../../secrets/availability.js';
 import { openWithVault, pluginKvIdentity, sealWithVault } from '../../secrets/store.js';
 import { createNotification } from '../../notifications.js';
 import { forgetOAuthFlows } from '../../oauth.js';
-import { deleteMcp, getMcp, listMcp } from '../../mcp.js';
+import { listGoogleMcpServers } from '../../mcp.js';
 import { loadConfig } from '../../agent-config.js';
 import { isRunning, listAgents, patchAgentConfig } from '../../agent.js';
 import { deleteGoogleTouch, googleTouches, setGoogleTouchPurgePending } from '../../google-content.js';
 import { GOOGLE_ACCOUNTS_STORE, GoogleAccountError, removeGoogleAccount } from './accounts.js';
 import { emitGoogleAccountChanged } from './events.js';
 import { GOOGLE_FLOW_ID } from './flow.js';
+import { removeGoogleAccountServers } from './servers.js';
 import { defaultSessionRoots, purgeGoogleContent, type GooglePurgeCounts, type GooglePurgeDeps } from './purge.js';
 
 export const GOOGLE_REVOKE_ENDPOINT = 'https://oauth2.googleapis.com/revoke';
@@ -158,39 +159,28 @@ export async function retryGoogleRevocations(now: number = Date.now()): Promise<
 
 /* ── MCP servers of the account ────────────────────────────────────────── */
 
-/** The connector's servers of an account: their file binds them to it, or their id carries its prefix. */
-export function googleServerIdsOf(account: string): string[] {
-  const byId = new RegExp(`^google-(gmail|calendar|drive)-${account.slice(0, 8)}$`);
-  return listMcp().map((s) => s.id).filter((id) => {
-    if (byId.test(id)) return true;
-    const transport = getMcp(id)?.transport as { google?: { account?: unknown } } | undefined;
-    return transport?.google?.account === account;
-  });
-}
-
-/** Detaches the servers from every agent, then deletes them. Returns how many went. */
-function removeServers(ids: readonly string[]): { servers: number; agents: number } {
-  if (!ids.length) return { servers: 0, agents: 0 };
-  const gone = new Set(ids);
+/**
+ * Detaches the account's servers from every agent, then deletes them
+ * (`removeGoogleAccountServers`, the relay's own). A link left in an agent's
+ * list would name a server that no longer exists.
+ */
+function removeServers(account: string): { servers: number; agents: number } {
+  const gone = new Set(listGoogleMcpServers().filter((s) => s.binding.account === account).map((s) => s.id));
   let agents = 0;
-  for (const { name } of listAgents()) {
-    let servers: string[] | undefined;
-    try { servers = loadConfig(name).mcp_servers; } catch { continue; }
-    if (!servers?.some((id) => gone.has(id))) continue;
-    try {
-      patchAgentConfig(name, { mcp_servers: servers.filter((id) => !gone.has(id)) });
-      agents++;
-    } catch (err) {
-      console.warn(`[google-connector] agent ${name} kept a Google server: ${(err as Error).message}`);
+  if (gone.size) {
+    for (const { name } of listAgents()) {
+      let servers: string[] | undefined;
+      try { servers = loadConfig(name).mcp_servers; } catch { continue; }
+      if (!servers?.some((id) => gone.has(id))) continue;
+      try {
+        patchAgentConfig(name, { mcp_servers: servers.filter((id) => !gone.has(id)) });
+        agents++;
+      } catch (err) {
+        console.warn(`[google-connector] agent ${name} kept a Google server: ${(err as Error).message}`);
+      }
     }
   }
-  let servers = 0;
-  for (const id of ids) {
-    try { if (deleteMcp(id)) servers++; } catch (err) {
-      console.warn(`[google-connector] server ${id} could not be deleted: ${(err as Error).message}`);
-    }
-  }
-  return { servers, agents };
+  return { servers: removeGoogleAccountServers(account).length, agents };
 }
 
 /* ── Disconnect ────────────────────────────────────────────────────────── */
@@ -233,7 +223,7 @@ export async function disconnectGoogleAccount(id: string, deps: GooglePurgeDeps 
     console.warn(`[google-connector] revocation of account ${id} failed (${error ?? 'unknown'}): retried later`);
   }
 
-  const { servers, agents } = removeServers(googleServerIdsOf(id));
+  const { servers, agents } = removeServers(id);
   const purge = purgeAccountContent(id, deps);
   emitGoogleAccountChanged({ account: id, change: 'removed' });
   return {
