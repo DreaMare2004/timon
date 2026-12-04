@@ -84,6 +84,7 @@ test('the host says hello, then runs a command against its policy, intersected',
   assert.equal(hellos[0]!.name, 'the-mac');
   assert.equal(hellos[0]!.platform, process.platform);
   assert.deepEqual(hellos[0]!.status, { available: true, checks: [], stopped: false });
+  assert.deepEqual(hellos[0]!.pending, [], 'nobody waits for this computer\'s person yet');
   queue.push(cmd('c1'));
   await until(() => results.some((r) => r.id === 'c1'), 'result c1');
   const run = calls.find((c) => c.command === 'click')!;

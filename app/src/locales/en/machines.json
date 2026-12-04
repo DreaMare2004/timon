@@ -138,6 +138,7 @@
       "modeForeground": "foreground",
       "modeBackground": "background",
       "request": "{agent} on {machine} asks to control {apps}",
+      "requestAllApps": "all applications (except the ones you exclude on its side)",
       "requestNoApp": "this computer",
       "requestHint": "Allowing adds it to the list below, with these applications and modes. You can change or remove it later.",
       "requestBadge": "Computer-use request",

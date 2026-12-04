@@ -29,7 +29,8 @@ const INPUT = 'h-7 min-w-0 flex-1 rounded-md border border-border bg-background 
 const modeLabel = (mode: ComputerAppMode): string => t(mode === 'background' ? 'machines.sharing.modeBackground' : 'machines.sharing.modeForeground');
 
 /** "Notes (foreground), Mail (background)", or the plain "this computer" when it only asked to be let in. */
-export function requestTarget(apps: readonly AllowedApp[]): string {
+export function requestTarget(apps: readonly AllowedApp[], allApps = false): string {
+  if (allApps) return t('machines.sharing.requestAllApps');
   return apps.length ? apps.map((entry) => `${entry.app} (${modeLabel(entry.mode)})`).join(', ') : t('machines.sharing.requestNoApp');
 }
 
@@ -150,7 +151,7 @@ export function ComputerSharingView({
 
       {requests.map((request) => (
         <div key={request.id} data-computer-request role="group" aria-label={t('machines.sharing.requestBadge')} className="space-y-1.5 rounded-md bg-primary/10 px-3 py-2">
-          <p className="text-[12.5px] leading-snug">{t('machines.sharing.request', { agent: request.agent, machine: machineName, apps: requestTarget(request.apps) })}</p>
+          <p className="text-[12.5px] leading-snug">{t('machines.sharing.request', { agent: request.agent, machine: machineName, apps: requestTarget(request.apps, request.allApps === true) })}</p>
           <p className="text-[11.5px] text-muted-foreground">{t('machines.sharing.requestHint')}</p>
           <div className="flex gap-2">
             <Button type="button" size="sm" className="h-7 text-[12px]" disabled={busy} onClick={() => onAnswer(request, 'allow')} data-computer-request-allow>{t('machines.sharing.allow')}</Button>

@@ -1201,7 +1201,7 @@ Widget arrangement of the user's screen (an agent's mission owner):
                                              current arrangement → Layouts menu
 
 Computer use (an agent's mission, the user decides):
-  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
                                              a card the user allows or refuses; nothing changes by itself
 
 Island workspace of the user's screen (an agent's mission owner):
@@ -4188,7 +4188,7 @@ function printBackupStatus(s) {
 async function cmdComputer(argv) {
   const [sub, ...rest] = argv;
   if (sub !== 'propose') {
-    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]\n');
+    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]\n');
     process.exit(64);
   }
   const all = (name) => {
@@ -4199,10 +4199,11 @@ async function cmdComputer(argv) {
   const addApps = all('add');
   const removeApps = all('remove');
   const note = takeFlag(rest, 'note');
+  const machine = takeFlag(rest, 'machine');
   const enable = rest.includes('--enable') ? true : rest.includes('--disable') ? false : undefined;
   const agent = rest.find((a) => !a.startsWith('--'));
   if (!agent) {
-    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]\n');
+    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]\n');
     process.exit(64);
   }
   const body = {
@@ -4210,6 +4211,7 @@ async function cmdComputer(argv) {
     ...(addApps.length ? { addApps } : {}),
     ...(removeApps.length ? { removeApps } : {}),
     ...(enable !== undefined ? { enable } : {}),
+    ...(machine !== undefined ? { machine } : {}),
     ...(note !== undefined ? { note } : {}),
   };
   const j = await http('POST', '/api/computer/proposals', body);

@@ -131,6 +131,10 @@ An agent that runs on another Timon machine, a server for example, can control t
 
 Both sides filter. The agent needs the application in its own **Allowed applications** and your computer must allow that agent and that application; when the two modes differ, the stricter one applies (a background application stays in the background). An agent you did not list is refused. It leaves a card in **Settings › Machines** on your computer (and a notification): "*agent* on *machine* asks to control *application*", with **Allow** and **Refuse**. Allow adds it to the list, which you can change at any time; a refused agent is not asked about again for an hour.
 
+The card carries what the agent asked for, so you type no name: **Allow** adds the agent with those applications. An agent in **All applications** on its own computer asks for "all applications" instead, and only your **Allow** lets it drive every application of this computer (its exclusions still apply, and Timon's own windows stay off limits). The agent is told that its request is waiting for you, and the card is still there if you open Timon later.
+
+An agent that runs on a server with no screen can ask for your computer itself: it proposes the **machine** to drive (`computer_use_propose`, or `timon computer propose <agent> --machine <name>`), and a card in its conversation shows the computer driven before and after. Only a machine of your own account is accepted, and this proposal always waits for your click.
+
 The banner, the stop shortcut and the action journal work on your computer as they do for a local agent, and the journal there names the machine and the agent. Stopping is allowed from either side, but only you can **resume**, on your computer. If your computer is not connected, the agent is told: "The computer *name* is not connected: open Timon on it and turn on sharing with this machine."
 
 Only a computer that belongs to your own account can be chosen as an agent's target.

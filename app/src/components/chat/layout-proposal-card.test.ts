@@ -180,3 +180,16 @@ test('a computer-use proposal shows the access now and after, and Allow writes n
   assert.equal(w.calls.filter((c) => c.url.includes('/resolve')).length, 1);
   assert.equal(w.calls.filter((c) => c.method === 'PUT').length, 0);
 });
+
+test('a computer-use proposal that names a computer shows it before and after', async (t) => {
+  const w = await mount(t);
+  await w.render(proposal({
+    id: 'p-machine', kind: 'computer-use', agent: 'timon.main',
+    payload: {
+      agent: 'vps.tim', addApps: [], removeApps: [], enable: true, machine: { id: 'dev-1', name: 'MacBook de Flash' },
+      before: { enabled: true, apps: [], defaultMode: 'foreground', machine: { id: null, name: null } }, expiresAt: Date.now() + 60_000,
+    },
+  }));
+  const shown = Array.from(document.querySelectorAll('[data-computer-proposal-machine]'), (node) => node.textContent);
+  assert.deepEqual(shown, ['Computer driven: the computer it runs on', 'Computer driven: MacBook de Flash']);
+});

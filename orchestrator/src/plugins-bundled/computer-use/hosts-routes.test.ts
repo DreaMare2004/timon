@@ -19,7 +19,7 @@ import { issuePairingCode, redeemPairingCode } from '../../users/devices.js';
 import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
 import { createDaemonAuthMiddleware } from '../http/auth.js';
 import { registerComputerRoutes } from './routes.js';
-import { resetHostsForTests, setHostTimingForTests } from './hosts.js';
+import { getHost, resetHostsForTests, setHostTimingForTests } from './hosts.js';
 
 const alice = createTestAccount(dbApi, { email: 'hosts-alice@example.test', name: 'Alice', passwordHash: 'unused' });
 const bob = createTestAccount(dbApi, { email: 'hosts-bob@example.test', name: 'Bob', passwordHash: 'unused' });
@@ -129,7 +129,7 @@ test('an agent aimed at a host sends its command through the host\'s queue and g
   assert.ok(commandId);
   assert.deepEqual(rest, {
     agent: 'remote-agent', missionId: next.json.missionId, command: 'click', args: { x: 3, y: 4 },
-    allowedApps: [{ app: 'Notes', mode: 'background' }, { app: 'Discord', mode: 'foreground' }],
+    allowedApps: [{ app: 'Notes', mode: 'background' }, { app: 'Discord', mode: 'foreground' }], mode: 'background',
   });
   assert.deepEqual((await call('POST', '/hosts/result', 'mac', { id: next.json.id, ok: true, result: { clicked: true } })).json, { ok: true });
   const done = await sent;
@@ -245,4 +245,13 @@ test('the agent-side journal names the target machine and never the typed text',
   assert.ok(entry);
   assert.deepEqual(entry.args, { length: 14, machine: 'Alice Mac' });
   assert.doesNotMatch(JSON.stringify(entry), /journal-secret/);
+});
+
+test('a host announces the agents whose request waits for its person; a malformed list is refused', async () => {
+  resetHostsForTests();
+  assert.equal((await call('POST', '/hosts/hello', 'mac', { name: 'Alice Mac', platform: 'darwin', status: {}, pending: ['bot'] })).status, 200);
+  assert.deepEqual(getHost(mac.id)?.pendingAgents, ['bot']);
+  assert.equal((await call('POST', '/hosts/hello', 'mac', { name: 'Alice Mac', platform: 'darwin', status: {}, pending: [1] })).status, 400);
+  await hello();
+  assert.deepEqual(getHost(mac.id)?.pendingAgents, []);
 });

@@ -26,11 +26,12 @@ import { existsSync } from 'node:fs';
 import type { Request } from 'express';
 import { z } from 'zod';
 import {
-  canonicalAgentName, COMPUTER_USE_APP_MAX_LENGTH, loadConfig, storedComputerUseApps, storedComputerUseMode,
+  canonicalAgentName, COMPUTER_USE_APP_MAX_LENGTH, loadConfig, storedComputerUseApps, storedComputerUseMachine, storedComputerUseMode,
   type ComputerUseApp, type ComputerUseMode,
 } from '../../agent-config.js';
 import { killRunningForAgent, patchAgentConfig, relaunchBeforeNextMessage } from '../../agent.js';
 import { agentDir } from '../../paths.js';
+import { computerMachineOwnerRefusal, machineDisplayName, resolveOwnMachine } from './hosts.js';
 import { apiError } from '../../api-error.js';
 import { recordComputerUseGranted } from '../../computer-use-granted.js';
 import type { LayoutProposalRow, LayoutProposalStatus, MissionRow } from '../../db.js';
@@ -62,6 +63,8 @@ const ProposalBody = z.object({
   addApps: z.array(AppEntry).max(COMPUTER_USE_PROPOSAL_APPS_MAX).optional(),
   removeApps: z.array(AppName).max(COMPUTER_USE_PROPOSAL_APPS_MAX).optional(),
   enable: z.boolean().optional(),
+  /** The computer to drive: a machine's current name or its device id; null or "" for the agent's own machine. */
+  machine: z.string().trim().max(200).nullable().optional(),
   note: z.string().max(300).optional(),
 }).strict();
 
@@ -72,7 +75,12 @@ const StoredProposal = z.object({
   addApps: z.array(AppEntry).max(COMPUTER_USE_PROPOSAL_APPS_MAX),
   removeApps: z.array(AppName).max(COMPUTER_USE_PROPOSAL_APPS_MAX),
   enable: z.boolean().optional(),
-  before: z.object({ enabled: z.boolean(), apps: z.array(AppEntry), defaultMode: Mode.optional() }),
+  /** The target settled when the card was drawn: `id` null = the agent's own machine. The card shows its name. */
+  machine: z.object({ id: z.string().nullable(), name: z.string().nullable() }).optional(),
+  before: z.object({
+    enabled: z.boolean(), apps: z.array(AppEntry), defaultMode: Mode.optional(),
+    machine: z.object({ id: z.string().nullable(), name: z.string().nullable() }).optional(),
+  }),
   expiresAt: z.number(),
 });
 export type ComputerUseProposal = z.infer<typeof StoredProposal>;
@@ -107,12 +115,18 @@ export function nextAllowedApps(
   return kept;
 }
 
-function currentState(agent: string): { enabled: boolean; apps: ComputerUseApp[]; defaultMode: ComputerUseMode } | null {
+type AgentState = { enabled: boolean; apps: ComputerUseApp[]; defaultMode: ComputerUseMode; machine: { id: string | null; name: string | null } };
+
+function currentState(agent: string): AgentState | null {
   try {
     // `loadConfig` answers defaults for a folder that is not an agent: the agent's folder says whether it exists.
     if (!existsSync(agentDir(agent))) return null;
     const config = loadConfig(agent);
-    return { enabled: config.computer_use === true, apps: storedComputerUseApps(config), defaultMode: storedComputerUseMode(config) };
+    const machine = storedComputerUseMachine(config);
+    return {
+      enabled: config.computer_use === true, apps: storedComputerUseApps(config), defaultMode: storedComputerUseMode(config),
+      machine: { id: machine, name: machine ? machineDisplayName(machine) : null },
+    };
   } catch {
     return null;
   }
@@ -154,15 +168,24 @@ function applyProposal(row: LayoutProposalRow, payload: unknown, req: Request) {
   const valid = stillValid(payload, Date.now());
   if ('problems' in valid) return valid;
   const { proposal } = valid;
+  // The target must still be one of the allowing person's own devices, checked when they click, not when the card was drawn.
+  if (proposal.machine?.id) {
+    const owned = computerMachineOwnerRefusal(req.auth, proposal.machine.id);
+    if (owned) return problem('computer_machine_not_yours', owned.message);
+  }
   // Applied to the config of now, not to the one the card was drawn from.
   const current = currentState(proposal.agent)!;
   const apps = nextAllowedApps(current.apps, proposal.addApps, proposal.removeApps, current.defaultMode);
   const enabled = proposal.enable ?? current.enabled;
-  patchAgentConfig(proposal.agent, { computer_use: enabled, computer_use_apps: apps });
+  patchAgentConfig(proposal.agent, {
+    computer_use: enabled, computer_use_apps: apps,
+    ...(proposal.machine ? { computer_use_machine: proposal.machine.id } : {}),
+  });
   killRunningForAgent(proposal.agent);
   const listing = apps.length ? apps.map((entry) => `${entry.app} (${entry.mode})`).join(', ') : 'none';
+  const target = proposal.machine ? `, computer driven: ${proposal.machine.name ?? 'its own machine'}` : '';
   return {
-    detail: `${proposal.agent}: computer use ${enabled ? 'on' : 'off'}, allowed applications: ${listing}`,
+    detail: `${proposal.agent}: computer use ${enabled ? 'on' : 'off'}, allowed applications: ${listing}${target}`,
     after: () => auditRequest(req, 'computer.proposal.applied', row.id),
   };
 }
@@ -205,7 +228,7 @@ type Grant = { agent: string; addApps: ComputerUseApp[]; removeApps: string[]; e
  * attached at launch: it is relaunched on its session once this turn ends,
  * and told so then.
  */
-function grantWithoutAsking(req: Request, mission: MissionRow, grant: Grant, before: { enabled: boolean; apps: ComputerUseApp[]; defaultMode: ComputerUseMode }): { status: number; body: unknown } {
+function grantWithoutAsking(req: Request, mission: MissionRow, grant: Grant, before: AgentState): { status: number; body: unknown } {
   const apps = nextAllowedApps(before.apps, grant.addApps, grant.removeApps, before.defaultMode);
   const enabled = grant.enable ?? before.enabled;
   patchAgentConfig(grant.agent, { computer_use: enabled, computer_use_apps: apps });
@@ -254,9 +277,9 @@ export function proposeComputerUse(req: Request, raw: unknown): { status: number
   if (!parsed.success) {
     return { status: 400, body: apiError('computer_proposal_invalid', 'Expected { agent, addApps?: (string | { app, mode })[<=20], removeApps?: string[<=20], enable?: boolean, note?: string }.') };
   }
-  const { agent: asked, addApps = [], removeApps = [], enable, note } = parsed.data;
-  if (!addApps.length && !removeApps.length && enable === undefined) {
-    return { status: 400, body: apiError('computer_proposal_empty', 'Nothing to change: give addApps, removeApps or enable.') };
+  const { agent: asked, addApps = [], removeApps = [], enable, machine: askedMachine, note } = parsed.data;
+  if (!addApps.length && !removeApps.length && enable === undefined && askedMachine === undefined) {
+    return { status: 400, body: apiError('computer_proposal_empty', 'Nothing to change: give addApps, removeApps, enable or machine.') };
   }
   let agent: string;
   try { agent = canonicalAgentName(asked); } catch { return { status: 404, body: apiError('agent_not_found', 'agent not found') }; }
@@ -264,14 +287,27 @@ export function proposeComputerUse(req: Request, raw: unknown): { status: number
   if (!before) return { status: 404, body: apiError('agent_not_found', 'agent not found') };
   // A bare name is settled now, so the card shows the mode it will get.
   const settled = addApps.map((entry) => withMode(entry, before.defaultMode));
-  if (runsWithoutGuardrails(req, missionId)) {
+  // The target is settled now too, so the card shows a name. Another person's device and an unknown one are refused alike.
+  let machine: { id: string | null; name: string | null } | undefined;
+  if (askedMachine !== undefined) {
+    if (askedMachine === null || askedMachine === '') machine = { id: null, name: null };
+    else {
+      const found = resolveOwnMachine(owner.id, askedMachine);
+      if (!found) {
+        return { status: 403, body: apiError('computer_machine_not_yours', 'This computer is not one of your paired devices: pick a machine of your own account.') };
+      }
+      machine = found;
+    }
+  }
+  // An agent's token never changes the computer it drives, whatever its account holds (privileged-overrides.ts): a card, always.
+  if (!machine && runsWithoutGuardrails(req, missionId)) {
     if (!requestHasPermission(req, 'agents:manage')) {
       return { status: 403, body: apiError('computer_proposal_forbidden', 'Allowing computer use needs the agents:manage permission, which this account does not hold: ask the user to turn it on from the agent\'s Permissions.') };
     }
     return grantWithoutAsking(req, mission, { agent, addApps: settled, removeApps, ...(enable !== undefined ? { enable } : {}), ...(note !== undefined ? { note } : {}) }, before);
   }
   const now = Date.now();
-  const payload: ComputerUseProposal = { agent, addApps: settled, removeApps, ...(enable !== undefined ? { enable } : {}), before, expiresAt: now + COMPUTER_USE_PROPOSAL_TTL_MS };
+  const payload: ComputerUseProposal = { agent, addApps: settled, removeApps, ...(enable !== undefined ? { enable } : {}), ...(machine ? { machine } : {}), before, expiresAt: now + COMPUTER_USE_PROPOSAL_TTL_MS };
   const row = createLayoutProposal({ id: randomUUID(), kind: COMPUTER_USE_PROPOSAL_KIND, mission, owner, payload, note: note ?? null });
   auditRequest(req, 'computer.proposal.created', row.id);
   return {

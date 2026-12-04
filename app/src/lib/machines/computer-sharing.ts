@@ -9,7 +9,7 @@ import { DEFAULT_EXCLUDED_APPS, normalizeAllowedApps, normalizeExcludedApps, typ
 /** `allApps` is set only when on: this computer's applications are then every one but `excludedApps` (the defaults when absent). */
 export type SharingAgent = { agent: string; apps: AllowedApp[]; allApps?: true; excludedApps?: string[] };
 export type SharingPolicy = { share: boolean; agents: SharingAgent[] };
-export type ConsentRequest = { id: string; agent: string; apps: AllowedApp[]; at: number };
+export type ConsentRequest = { id: string; agent: string; apps: AllowedApp[]; allApps?: true; at: number };
 
 export const NO_SHARING: SharingPolicy = { share: false, agents: [] };
 
@@ -42,7 +42,7 @@ export function parseConsentRequests(raw: unknown): ConsentRequest[] {
     if (!item || typeof item !== 'object') continue;
     const r = item as Record<string, unknown>;
     if (typeof r.id !== 'string' || typeof r.agent !== 'string') continue;
-    out.push({ id: r.id, agent: r.agent, apps: normalizeAllowedApps(r.apps, 'foreground'), at: typeof r.at === 'number' ? r.at : 0 });
+    out.push({ id: r.id, agent: r.agent, apps: normalizeAllowedApps(r.apps, 'foreground'), ...(r.allApps === true ? { allApps: true as const } : {}), at: typeof r.at === 'number' ? r.at : 0 });
   }
   return out;
 }

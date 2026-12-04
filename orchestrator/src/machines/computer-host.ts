@@ -33,7 +33,7 @@ import { DEFAULT_COMPUTER_USE_EXCLUDED_APPS } from '../agent-config.js';
 import { callNativeComputer, computerErrorBody, NativeComputerError } from '../native-computer-provider.js';
 import { isComputerCommand, journalArgs, SCHEMAS } from '../plugins-bundled/computer-use/routes.js';
 import { machineRequest, type MachineResolver } from './client.js';
-import { recordConsentRequest } from './computer-consent.js';
+import { pendingConsentAgents, recordConsentRequest } from './computer-consent.js';
 import {
   getMachineById, listSharedMachines, machineComputerPolicy, machineToken, recordMachineStatus,
   type ComputerHostPolicy, type MachineRow,
@@ -184,8 +184,9 @@ export async function executeHostCommand(
     const hostExcluded = new Set((entry?.excludedApps ?? [...DEFAULT_COMPUTER_USE_EXCLUDED_APPS]).map(norm));
     // With "All applications" on this computer, an application not excluded needs no request.
     const asked = (cmd.allowedApps ?? []).filter((wanted) => !(entry?.allApps === true && !hostExcluded.has(norm(wanted.app))) && !entry?.apps.some((have) => have.app.trim().toLowerCase() === wanted.app.trim().toLowerCase()));
-    if ((!entry || asked.length > 0) && machine.id && machine.owner_user_id) {
-      recordConsentRequest({ id: machine.id, name: machine.name, owner_user_id: machine.owner_user_id }, cmd.agent, asked);
+    const wantsAll = cmd.allApps === true && entry?.allApps !== true;
+    if ((!entry || asked.length > 0 || wantsAll) && machine.id && machine.owner_user_id) {
+      recordConsentRequest({ id: machine.id, name: machine.name, owner_user_id: machine.owner_user_id }, cmd.agent, asked, Date.now(), wantsAll);
     }
     if (!entry) {
       const denied = apiError('computer_remote_not_allowed',
@@ -289,7 +290,7 @@ class HostLink {
     try {
       const answer = await machineRequest(row.url, {
         method: 'POST', path: '/api/computer/hosts/hello', token, resolver: this.opts.resolver,
-        body: { name: this.opts.hostName, platform: process.platform, status },
+        body: { name: this.opts.hostName, platform: process.platform, status, pending: pendingConsentAgents(row.id) },
       });
       if (answer.status === 401) this.dead();
     } catch { /* the poll loop owns the backoff */ }

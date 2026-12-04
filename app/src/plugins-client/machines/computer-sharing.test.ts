@@ -122,6 +122,19 @@ test('a request card names the agent, the machine and the application; Allow and
   });
 });
 
+test('an "All applications" request says so on the card, and a confirmed agent keeps it through an edit', async () => {
+  await withDom(async ({ React, root, doc }) => {
+    await mount(React, root, { requests: [{ id: 'r2', agent: 'bot', apps: [], allApps: true, at: 1 }] });
+    assert.match(doc.querySelector('[data-computer-request]')!.textContent ?? '', /bot on VPS asks to control all applications/);
+    assert.ok(doc.querySelector('[data-computer-request-allow]'));
+  });
+  const raw = { policy: { share: true, agents: [{ agent: 'bot', apps: [], allApps: true }] } };
+  const parsed = parseSharingPolicy(raw);
+  assert.equal(parsed.agents[0]!.allApps, true);
+  assert.equal(withAgentApps(parsed, 'bot', [{ app: 'Notes', mode: 'foreground' }]).agents[0]!.allApps, true);
+  assert.equal(parseConsentRequests({ requests: [{ id: 'r', agent: 'bot', allApps: true }] })[0]!.allApps, true);
+});
+
 test('each agent has an "All applications" switch with a short warning and its exclusions, edited in a dialog', async () => {
   await withDom(async ({ React, root, doc }) => {
     const saved: SharingPolicy[] = [];

@@ -160,6 +160,10 @@ async function callHost(
   } catch (error) {
     if (!(error instanceof NativeComputerError)) throw error;
     let message = error.body.error;
+    // The host says (hello) that its person has the request: tell the agent to wait, not to look for a setting.
+    if (error.body.code === 'computer_remote_not_allowed' && getHost(machine)?.pendingAgents.includes(ctx.agent)) {
+      message = `This computer is waiting for its user to allow the agent ${ctx.agent} on ${name}: the request is on their screen. Ask them to allow it in Timon on ${name}, then try again.`;
+    }
     if (typeof args.text === 'string' && args.text) message = message.split(args.text).join('[redacted]');
     if (typeof args.value === 'string' && args.value) message = message.split(args.value).join('[redacted]');
     throw new NativeComputerError({ ...error.body, error: message }, error.status);
