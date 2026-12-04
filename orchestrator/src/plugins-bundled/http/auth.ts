@@ -27,6 +27,7 @@ import { INTEGRATION_INBOUND_PATH } from '../../plugins/integration-http-path.js
 import { TRIGGER_HOOK_PATH } from '../../triggers/hook-path.js';
 import { PLUGIN_HOOK_PATH } from '../../plugins/webhook-path.js';
 import { authenticateRemoteMcp, isRemoteMcpPath } from '../../remote-mcp/auth.js';
+import { OAUTH_PUBLIC_ENDPOINTS } from '../../remote-mcp/oauth-routes.js';
 import { setupListenerExposed } from '../../users/setup-token.js';
 import { isDeviceToken, lookupDevice } from '../../users/devices.js';
 import { rejectConversionRoute } from '../../users/conversion-mission.js';
@@ -88,6 +89,11 @@ const PUBLIC_ENDPOINTS: readonly { method: string; path: RegExp }[] = [
   // Device pairing: the one-time code in the body is the credential, checked,
   // throttled and burnt by the handler (`users/devices-http.ts`).
   { method: 'POST', path: /^\/api\/devices\/redeem$/ },
+  // An outside MCP client's own OAuth steps (`remote-mcp/oauth-routes.ts`):
+  // metadata, registration, the hop to the consent page, the token exchange
+  // and revocation. None grants anything by itself: the code comes from a
+  // person's approval on a session, and is bound to the client's PKCE secret.
+  ...OAUTH_PUBLIC_ENDPOINTS,
 ];
 
 /**
