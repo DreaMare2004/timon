@@ -16,6 +16,8 @@ const WINDOW_ID = /^[A-Za-z0-9:_.-]{1,64}$/;
 export type ComputerActor = 'agent' | 'human';
 export type ComputerUnavailableReason =
   'wayland' | 'no-input-tool' | 'permission-accessibility' | 'permission-screen' | 'no-desktop';
+/** The macOS grants a person can reset: the Accessibility list and the Screen Recording list. */
+export type PermissionKind = 'accessibility' | 'screen';
 export type MouseButton = 'left' | 'right' | 'middle';
 
 export class ComputerCommandError extends Error {
@@ -44,10 +46,11 @@ export type ComputerCommand =
   | { command: 'stop' }
   | { command: 'resume' }
   | { command: 'request_permissions' }
+  | { command: 'reset_permission'; kind: PermissionKind }
   | { command: 'restart_app' };
 
 const NAMES = new Set(['status', 'screenshot', 'cursor_position', 'move', 'click', 'double_click', 'drag',
-  'type', 'key', 'scroll', 'list_windows', 'focus_window', 'a11y_tree', 'a11y_action', 'a11y_probe_app', 'wait', 'stop', 'resume', 'request_permissions', 'restart_app']);
+  'type', 'key', 'scroll', 'list_windows', 'focus_window', 'a11y_tree', 'a11y_action', 'a11y_probe_app', 'wait', 'stop', 'resume', 'request_permissions', 'reset_permission', 'restart_app']);
 
 function coordinate(args: Record<string, unknown>, name: string): number {
   const value = args[name];
@@ -196,6 +199,11 @@ export function parseComputerCommand(name: unknown, rawArgs: unknown): ComputerC
       }
       if (typeof args.value !== 'string' || args.value.length > A11Y_MAX_VALUE) throw new ComputerCommandError(`set_value needs a "value" string of at most ${A11Y_MAX_VALUE} characters.`);
       return { command: 'a11y_action', id: args.id, action, value: args.value };
+    }
+    case 'reset_permission': {
+      // A fixed choice: the kind picks the privacy service, nothing the caller sends reaches a command line.
+      if (args.kind !== 'accessibility' && args.kind !== 'screen') throw new ComputerCommandError('"kind" must be "accessibility" or "screen".');
+      return { command: 'reset_permission', kind: args.kind };
     }
     case 'wait': {
       const ms = coordinate(args, 'ms');

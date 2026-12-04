@@ -190,6 +190,6 @@ test('a computer-use proposal that names a computer shows it before and after', 
       before: { enabled: true, apps: [], defaultMode: 'foreground', machine: { id: null, name: null } }, expiresAt: Date.now() + 60_000,
     },
   }));
-  const shown = [...document.querySelectorAll('[data-computer-proposal-machine]')].map((node) => node.textContent);
+  const shown = Array.from(document.querySelectorAll('[data-computer-proposal-machine]'), (node) => node.textContent);
   assert.deepEqual(shown, ['Computer driven: the computer it runs on', 'Computer driven: MacBook de Flash']);
 });

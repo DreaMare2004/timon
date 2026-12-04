@@ -21,6 +21,9 @@
     "pathScreen": "Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran, puis activez Timon.",
     "allow": "Autoriser",
     "allowHint": "macOS demande chaque autorisation. Si rien ne s'ouvre, suivez le chemin sous la ligne manquante.",
+    "staleHint": "Si Timon est déjà coché, macOS garde l'autorisation d'une ancienne version : retirez Timon avec −, puis ajoutez-le de nouveau.",
+    "reset": "Réinitialiser l'autorisation",
+    "resetFailed": "Impossible de réinitialiser l'autorisation. L'application Timon desktop est-elle ouverte sous macOS ?",
     "allowFailed": "Impossible de demander les autorisations. L'application Timon desktop est-elle ouverte ?",
     "restart": "Redémarrer Timon",
     "restartHint": "macOS n'applique l'Enregistrement de l'écran qu'après le redémarrage de Timon.",
@@ -52,6 +55,10 @@
     "none": "Aucun autre ordinateur ne partage encore son écran avec cette machine. Sur cet ordinateur, ajoutez cette machine dans ses réglages Machines et activez le partage.",
     "offlineHint": "L'ordinateur {name} n'est pas connecté : ouvrez Timon dessus et activez le partage avec cette machine.",
     "unknownHint": "Cet ordinateur ne s'est pas annoncé à cette machine depuis son démarrage. Ouvrez Timon dessus et activez le partage avec cette machine.",
-    "stopped": "Le contrôle de {name} est arrêté sur cet ordinateur : l'agent est refusé jusqu'à ce que la personne sur place le reprenne."
+    "stopped": "Le contrôle de {name} est arrêté sur cet ordinateur : l'agent est refusé jusqu'à ce que la personne sur place le reprenne.",
+    "thisMachine": "cette machine",
+    "noScreen": "Cette machine ({here}) n'a pas d'écran Timon. Pour piloter un autre ordinateur : sur cet ordinateur, ouvrez les réglages Machines et activez le partage avec {here}, puis choisissez-le ci-dessus.",
+    "control": "Contrôler {name}",
+    "alreadySharing": "{name} partage déjà son écran avec cette machine."
   }
 }

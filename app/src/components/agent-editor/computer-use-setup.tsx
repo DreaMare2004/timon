@@ -12,8 +12,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import {
-  COMPUTER_CHECK_KEYS, COMPUTER_UNREACHABLE, fetchComputerJournal, fetchComputerSetup, requestComputerPermissions, restartComputerApp,
-  type ComputerCheck, type ComputerCheckKey, type ComputerJournalEntry, type ComputerSetup,
+  COMPUTER_CHECK_KEYS, COMPUTER_UNREACHABLE, fetchComputerJournal, fetchComputerSetup, requestComputerPermissions, resetComputerPermission, restartComputerApp,
+  type ComputerCheck, type ComputerCheckKey, type ComputerPermissionKind, type ComputerJournalEntry, type ComputerSetup,
 } from '@/lib/computer-use';
 import { formatTime } from '@/lib/intl';
 
@@ -48,12 +48,14 @@ function Line({ label, state, children }: { label: string; state: ComputerCheck;
 }
 
 export function ComputerUseSetupView({
-  setup, busy, onAllow, onRestart, remoteName,
+  setup, busy, onAllow, onRestart, onReset, remoteName,
 }: {
   setup: ComputerSetup;
   busy: boolean;
   onAllow: () => void;
   onRestart: () => void;
+  /** Clears the stale macOS entry of the missing grant. Absent on a remote card: only the person at that computer can. */
+  onReset?: (kind: ComputerPermissionKind) => void;
   /** The setup is another computer's: its grants are given there, so no button acts on this one. */
   remoteName?: string;
 }): React.ReactElement {
@@ -73,6 +75,15 @@ export function ComputerUseSetupView({
             <Line key={key} label={label} state={state}>
               {key === 'desktop' && <p className="text-[11.5px] text-muted-foreground">{t(setup.reachable ? 'computerSetup.desktopNoScreen' : remoteName ? 'computerSetup.desktopHintRemote' : 'computerSetup.desktopHint')}</p>}
               {path && <p className="text-[11.5px] text-muted-foreground">{t('computerSetup.pathLead')} {t(path)}</p>}
+              {path && (key === 'accessibility' || key === 'screen') && (
+                // Seen by the agent's side too: the hint explains why a ticked entry can still be refused.
+                <p className="text-[11.5px] text-muted-foreground" data-computer-stale-hint={key}>{t('computerSetup.staleHint')}</p>
+              )}
+              {path && (key === 'accessibility' || key === 'screen') && !remoteName && onReset && (
+                <div className="mt-1">
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => onReset(key)} data-computer-use-reset={key}>{t('computerSetup.reset')}</Button>
+                </div>
+              )}
               {key === 'inputTool' && !mac && (
                 <div className="text-[11.5px] text-muted-foreground">
                   <p>{t('computerSetup.installXdotool')}</p>
@@ -166,7 +177,12 @@ export function ComputerJournal({ agent }: { agent: string }): React.ReactElemen
   return <ComputerJournalView entries={entries} onRefresh={() => void load()} />;
 }
 
-export function ComputerUseSetup(): React.ReactElement {
+export function ComputerUseSetup({ load = fetchComputerSetup, onSetup }: {
+  /** Injected by tests. */
+  load?: typeof fetchComputerSetup;
+  /** Told each answer, so the card around this one can tell whether this machine has a desktop. */
+  onSetup?: (setup: ComputerSetup) => void;
+} = {}): React.ReactElement {
   const [setup, setSetup] = useState<ComputerSetup>(COMPUTER_UNREACHABLE);
   const [busy, setBusy] = useState(false);
 
@@ -175,21 +191,30 @@ export function ComputerUseSetup(): React.ReactElement {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       // A hidden window needs no refresh; skip the call, not the schedule.
-      const next = document.visibilityState === 'hidden' ? null : await fetchComputerSetup();
+      const next = document.visibilityState === 'hidden' ? null : await load();
       if (cancelled) return;
-      if (next) setSetup(next);
+      if (next) { setSetup(next); onSetup?.(next); }
       // Light polling only while something is missing; a complete setup stops asking.
       if (!next || setupIncomplete(next)) timer = setTimeout(tick, POLL_MS);
     };
     void tick();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `onSetup` only reports: a new one must not restart the polling
+  }, [load]);
 
   const allow = useCallback(async () => {
     setBusy(true);
     const ok = await requestComputerPermissions();
     setBusy(false);
     if (!ok) { toast.error(t('computerSetup.allowFailed')); return; }
+    setSetup(await fetchComputerSetup());
+  }, []);
+
+  const reset = useCallback(async (kind: ComputerPermissionKind) => {
+    setBusy(true);
+    const ok = await resetComputerPermission(kind);
+    setBusy(false);
+    if (!ok) { toast.error(t('computerSetup.resetFailed')); return; }
     setSetup(await fetchComputerSetup());
   }, []);
 
@@ -200,5 +225,5 @@ export function ComputerUseSetup(): React.ReactElement {
     if (!ok) toast.error(t('computerSetup.restartFailed'));
   }, []);
 
-  return <ComputerUseSetupView setup={setup} busy={busy} onAllow={() => void allow()} onRestart={() => void restart()} />;
+  return <ComputerUseSetupView setup={setup} busy={busy} onAllow={() => void allow()} onRestart={() => void restart()} onReset={(kind) => void reset(kind)} />;
 }

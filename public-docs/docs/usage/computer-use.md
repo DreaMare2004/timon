@@ -143,7 +143,7 @@ Only a computer that belongs to your own account can be chosen as an agent's tar
 
 | System | What to do |
 |---|---|
-| macOS | Allow Timon under **Accessibility** (mouse and keyboard) and **Screen Recording** (screenshots), from the setup card or in **System Settings › Privacy & Security**. If the first agent action happens before, macOS asks then. Restart Timon after granting Screen Recording. |
+| macOS | Allow Timon under **Accessibility** (mouse and keyboard) and **Screen Recording** (screenshots), from the setup card or in **System Settings › Privacy & Security**. If the first agent action happens before, macOS asks then. Restart Timon after granting Screen Recording. After an update macOS can keep the permission of an older version, so Timon looks ticked but is refused: remove it with **−** and add it again, or press **Reset the permission** on the setup card of this computer (it clears Timon's entry and asks again). The button is only on the computer itself; an agent's computer card shows the hint but not the button. |
 | Windows | Nothing to grant. Windows does not let Timon type into an application running as administrator unless Timon runs as administrator too. |
 | Linux | An **X11** session with the `xdotool` tool installed (`sudo apt install xdotool`, `sudo dnf install xdotool` or `sudo pacman -S xdotool`). |
 

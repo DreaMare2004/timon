@@ -5,7 +5,7 @@
  * so the whole decision logic runs under test with simulated ones. This file imports no Electron.
  */
 import {
-  COMPUTER_DEFAULT_MAX_WIDTH, ComputerCommandError, FRONT_WINDOW, type AllAppsScope, type AllowedApp, type ComputerActor, type ComputerUseMode, type ComputerCommand, type ComputerUnavailableReason,
+  COMPUTER_DEFAULT_MAX_WIDTH, ComputerCommandError, FRONT_WINDOW, type AllAppsScope, type AllowedApp, type ComputerActor, type ComputerUseMode, type ComputerCommand, type PermissionKind, type ComputerUnavailableReason,
 } from './computer-use-protocol.js';
 import { clipToDisplay, imageToPoints, pointsToImage, screenshotSize, type DisplayInfo, type Frame, type ImageSize, type Region } from './computer-use-geometry.js';
 import { A11Y_DEFAULT_MAX_DEPTH, A11Y_PROBE_MAX_NODES, A11yError, buildTree, parseElementId, probeVerdict, type A11yBackend, type A11yBounds } from './computer-use-a11y.js';
@@ -45,7 +45,9 @@ export interface ComputerUseDeps {
    * Asks the system for the missing grant: the macOS prompt when it was never asked,
    * the matching Settings pane when the person already said no. Absent where nothing can be asked.
    */
-  requestPermission?: (reason: 'permission-screen' | 'permission-accessibility') => Promise<void>;
+  requestPermission?: (reason: 'permission-screen' | 'permission-accessibility', force?: boolean) => Promise<void>;
+  /** The bundle identifier of this app, read from the app itself; null when it cannot be read (development runs, tests). */
+  bundleId?: () => string | null;
   /** The accessibility backend; the one of the platform when absent. */
   a11y?: A11yBackend;
   /** Quits and starts the app again; absent where the shell cannot (tests). */
@@ -278,6 +280,25 @@ export class ComputerUseService {
     return { ...(await this.status()), requested };
   }
 
+  /**
+   * macOS keeps the grant of an older version of the app: the entry looks ticked but no longer applies.
+   * `tccutil reset` clears this app's entry so the prompt can appear again. The bundle id comes from the app,
+   * the service from the fixed kind: no argument of the caller reaches the command.
+   */
+  private async resetPermission(kind: PermissionKind): Promise<unknown> {
+    if (this.deps.platform !== 'darwin') throw new ComputerCommandError('Resetting a permission is only available on macOS.', 501, 'unsupported');
+    const bundle = this.deps.bundleId?.() ?? null;
+    if (!bundle || !/^[A-Za-z0-9.-]{1,200}$/.test(bundle)) throw new ComputerCommandError('The identifier of this app could not be read.', 501, 'reset_unavailable');
+    try {
+      await this.deps.exec({ file: 'tccutil', args: ['reset', kind === 'screen' ? 'ScreenCapture' : 'Accessibility', bundle] });
+    } catch { throw new ComputerCommandError('Resetting the permission failed.', 502, 'reset_failed'); }
+    this.probe = null;
+    // Ask again at once: the entry is gone, so the system prompt shows.
+    try { await this.deps.requestPermission?.(kind === 'screen' ? 'permission-screen' : 'permission-accessibility', true); } catch { /* the status shows what is still missing */ }
+    this.probe = null;
+    return { reset: kind, ...(await this.status()) };
+  }
+
   /** One command at a time: two inputs interleaved would be worse than a short wait. */
   handle(
     actor: ComputerActor, command: ComputerCommand, allowedApps: readonly (string | AllowedApp)[] = [], mode: ComputerUseMode = 'foreground', everything: AllAppsScope | null = null, agent?: string,
@@ -303,6 +324,10 @@ export class ComputerUseService {
       // After the answer left: the app quits right away.
       setTimeout(restart, 300).unref();
       return { restarting: true };
+    }
+    if (command.command === 'reset_permission') {
+      if (actor !== 'human') throw new ComputerCommandError('Only a person can reset a computer permission.', 403, 'forbidden');
+      return this.resetPermission(command.kind);
     }
     if (command.command === 'stop' || command.command === 'resume') {
       if (actor !== 'human') throw new ComputerCommandError('Only a person can stop or resume computer use.', 403, 'forbidden');

@@ -126,7 +126,10 @@ test('an agent in "All applications" leaves a request that says so; allowing it 
   const outcome = await executeHostCommand(fresh(), clickAll('bot'), spy);
   assert.equal(outcome.ok, true);
   assert.deepEqual((calls[0]!.opts as { allApps?: boolean; excludedApps?: string[] }).allApps, true);
-  assert.deepEqual((calls[0]!.opts as { excludedApps?: string[] }).excludedApps, ['Mail']);
+  // The agent's own exclusion plus this computer's defaults (an entry without its own list).
+  const excluded = (calls[0]!.opts as { excludedApps?: string[] }).excludedApps ?? [];
+  assert.equal(excluded[0], 'Mail');
+  assert.ok(excluded.includes('KeePassXC'));
 });
 
 test('a listed agent without the all-applications confirmation never gets it, and asks again; refusing drops the request', async () => {
