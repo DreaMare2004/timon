@@ -1,9 +1,9 @@
 /**
  * The mission's permission mode on a permission request (decisions of
- * 05/12/2026): `bypassPermissions` asks nothing; in `auto` the CLI's own judge
- * decided, and what it sends up is never allowed by the daemon (a card on a
- * conversation, a refusal at once on a mission nobody watches); `acceptEdits`
- * lets a file edit inside the project through and nothing else. Read through
+ * 05/12/2026): `bypassPermissions` asks nothing; `auto` and `acceptEdits` let a
+ * file edit inside the project through; anything else `auto`'s judge sends up
+ * is never allowed by the daemon (a card on a conversation, a refusal at once
+ * on a mission nobody watches), nor is anything else in `acceptEdits`. Read through
  * `permissionModeVerdict` and through the route claude's `timon_ask` bridge
  * calls (`POST /api/permissions/request`), its authentication included.
  */
@@ -11,7 +11,7 @@ import { createTestAccount } from '../tests/helpers/accounts.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -89,11 +89,10 @@ test('a form card is never answered by the mode, bypass included', () => {
   }
 });
 
-test('auto never allows what its judge sends up: a card on a conversation, in the project or not', () => {
+test('auto never allows what its judge sends up but a file edit in the project: a card on a conversation', () => {
   for (const [tool, input] of [
     ['Bash', inProject],
     ...doubtful.map((input) => ['Bash', input] as const),
-    ['Edit', editMotion],
     ['Edit', editSite],
     ['Bash', bashrc],
     ['mcp__timon__mission_spawn', {}],
@@ -102,6 +101,54 @@ test('auto never allows what its judge sends up: a card on a conversation, in th
   }
   assert.equal(modeEvents(CHAT_AUTO, 'permission_mode_allowed').length, 0);
 });
+
+test('auto allows a file edit inside the project with no card, watched or not', () => {
+  for (const missionId of [mission('auto', 'chat'), mission('auto', 'dispatcher')]) {
+    for (const [tool, input] of [
+      ['Edit', editMotion],
+      ['Write', { file_path: 'notes/todo.md', content: 'x' }],
+      ['MultiEdit', { file_path: join(MOTION, 'b.ts'), edits: [{ old_string: 'a', new_string: 'b' }] }],
+    ] as const) {
+      assert.deepEqual(verdict(missionId, tool, input), { decision: 'allow', mode: 'auto' }, `${tool} ${JSON.stringify(input)}`);
+    }
+    assert.equal(listPending(missionId).length, 0, 'no card');
+  }
+});
+
+test('auto, unattended: an edit into another project or outside any project is refused with its path', () => withTempElsewhere(() => {
+  const home = { file_path: join(homedir(), '.recette-auto-edit.txt'), content: 'x' };
+  const chat = mission('auto', 'chat');
+  const task = mission('auto', 'dispatcher');
+  for (const [tool, input, path] of [['Edit', editSite, editSite.file_path], ['Write', home, home.file_path]] as const) {
+    assert.deepEqual(verdict(chat, tool, input), { decision: 'ask' }, tool);
+    const refused = verdict(task, tool, input);
+    assert.equal(refused.decision, 'deny', tool);
+    assert.match(refused.decision === 'deny' ? refused.message : '', /outside this mission's project/);
+    const traced = modeEvents(task, 'permission_mode_refused').map((e) => JSON.parse(e.payload) as { paths?: string[] });
+    assert.ok(traced.some((p) => p.paths?.[0] === path), path);
+  }
+}));
+
+test('auto, in a task worktree under the Timon home: an edit in the project\'s checkout through its link goes through', () => withTempElsewhere(() => {
+  // The agent names no project and its folder carries no `…/projects/<slug>` marker: the registry says it is `motion`.
+  mkdirSync(agentDir('motion.coder'), { recursive: true });
+  writeFileSync(agentConfig('motion.coder'), JSON.stringify({ cwd: MOTION, backend: 'claude' }));
+  mkdirSync(join(MOTION, 'docs'), { recursive: true });
+  for (const channel of ['chat', 'dispatcher']) {
+    const id = randomUUID();
+    const worktree = join(TIMON_HOME_DIR, 'worktrees', id);
+    mkdirSync(worktree, { recursive: true });
+    symlinkSync(join(MOTION, 'docs'), join(worktree, 'docs'), 'dir');
+    dbApi.createMission(id, 'motion.coder', 'work', { channel }, owner.id);
+    dbApi.setMissionPermissionModeOverride(id, 'auto');
+    dbApi.setMissionCwdOverride(id, worktree);
+    const progress = { file_path: join(worktree, 'docs', 'PROGRESS.md'), old_string: 'a', new_string: 'b' };
+    assert.deepEqual(verdict(id, 'Edit', progress), { decision: 'allow', mode: 'auto' }, channel);
+    assert.deepEqual(verdict(id, 'Edit', { ...progress, file_path: 'docs/PROGRESS.md' }), { decision: 'allow', mode: 'auto' }, channel);
+    assert.equal(verdict(id, 'Edit', editSite).decision, channel === 'chat' ? 'ask' : 'deny', `${channel}: another project`);
+    assert.equal(verdict(id, 'Bash', inProject).decision, channel === 'chat' ? 'ask' : 'deny', `${channel}: a command`);
+  }
+}));
 
 test('auto refuses at once on a mission nobody watches, says why and not to get around it', () => {
   for (const input of [inProject, ...doubtful, bashrc]) {

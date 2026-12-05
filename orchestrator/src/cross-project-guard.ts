@@ -162,8 +162,9 @@ export type ModeVerdictInput = {
 
 /**
  * Modes in which the CLI runs some calls without asking anybody: `auto` (its
- * own judge decides) and `acceptEdits` (file edits in the project). What they
- * send up is never approved by the daemon itself (decision of 05/12/2026).
+ * own judge decides) and `acceptEdits` (file edits in the project). Of what
+ * they send up, the daemon itself only approves a file edit inside the
+ * mission's ground (decisions of 05/12/2026).
  */
 const UNPROMPTED_MODES: ReadonlySet<string> = new Set(['auto', 'acceptEdits']);
 
@@ -187,14 +188,17 @@ function journalMode(input: ModeVerdictInput, type: ModeEvent, mode: string, pat
  *
  *   - `bypassPermissions`: allowed, with a line in the thread. No card on any
  *     backend: whoever picked "no guard rail" meant it.
- *   - `auto`: the CLI's own judge already decided; what it sends up is what it
- *     found doubtful (a push, a deploy, data sent out), whatever the files it
- *     writes. Never allowed here: a person's card on a conversation, refused
- *     at once, with what to do instead, on a mission nobody watches.
- *   - `acceptEdits`: a file edit whose files all lie in the mission's ground
- *     (`fileEditTargets`, `outsideProjectPaths`) is allowed. Anything else, a
- *     shell command included, is the card or the same unattended refusal. An
- *     edit that names no file Timon can read is not taken for one inside.
+ *   - `auto` and `acceptEdits`: a file edit whose files all lie in the
+ *     mission's ground (`fileEditTargets`, `outsideProjectPaths`) is allowed.
+ *     An edit that names no file Timon can read is not taken for one inside.
+ *     In `auto`, claude's judge sends up an edit in the project's checkout
+ *     reached through a task worktree's link (`docs/`), which lies outside
+ *     the worktree it knows: Auto approves anything in the project anyway, its
+ *     judge is there for the dangerous gestures (decision of 05/12/2026).
+ *   - Anything else in `auto` is what its judge found doubtful (a push, a
+ *     deploy, data sent out): a person's card on a conversation, refused at
+ *     once, with what to do instead, on a mission nobody watches. In
+ *     `acceptEdits`, a shell command included, the card or the same refusal.
  *   - `plan` / `default`, or a mode it cannot read: the card, as before.
  *
  * An unattended call an "Always allow" rule covers goes on to the card's path
@@ -213,14 +217,11 @@ export function permissionModeVerdict(input: ModeVerdictInput): ModeVerdict {
     return { decision: 'allow', mode };
   }
   if (!mode || !UNPROMPTED_MODES.has(mode)) return { decision: 'ask' };
-  let outside: string[] | null = null;
-  if (mode === 'acceptEdits') {
-    const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
-    outside = scope ? editOutside(scope, input) : null;
-    if (outside && !outside.length) {
-      journalMode(input, 'permission_mode_allowed', mode);
-      return { decision: 'allow', mode };
-    }
+  const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
+  const outside = scope ? editOutside(scope, input) : null;
+  if (outside && !outside.length) {
+    journalMode(input, 'permission_mode_allowed', mode);
+    return { decision: 'allow', mode };
   }
   if (!isAutonomousMission(mission)) return { decision: 'ask' };
   if (input.timonScopes && rememberedApproval(input)) return { decision: 'ask' };
@@ -257,9 +258,8 @@ function rememberedApproval(input: ModeVerdictInput): boolean {
 
 /** What an unattended mission reads when its mode leaves the call to a person nobody is. */
 function refusalInMode(mode: string, outside: readonly string[] | null): string {
-  if (mode !== 'acceptEdits') return judgedUnattendedRefusalMessage();
-  if (!outside) return editsOnlyUnattendedRefusalMessage();
-  return outside[0] === UNREAD_WRITE_PATH ? unreadWriteRefusalMessage() : outsideProjectRefusalMessage(outside);
+  if (outside) return outside[0] === UNREAD_WRITE_PATH ? unreadWriteRefusalMessage() : outsideProjectRefusalMessage(outside);
+  return mode === 'acceptEdits' ? editsOnlyUnattendedRefusalMessage() : judgedUnattendedRefusalMessage();
 }
 
 /* ── Claude's write-guard hook ───────────────────────────────────────────── */
