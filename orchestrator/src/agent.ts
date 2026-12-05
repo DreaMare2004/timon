@@ -115,7 +115,6 @@ import {
 import { MissionSession, permissionHost, questionHost, type PermissionGate } from './mission-session.js';
 import { processHandle, remoteHandle, type MissionHandle, type RemoteMissionHandle } from './mission-handle.js';
 import { parseResumeState, serializeResumeState } from './backends/remote-session.js';
-import { developerAutoAllows } from './users/agent-permissions.js';
 import { applyMissionMcpServers } from './mission-mcp-servers.js';
 import { conversionBackendRefusal, conversionMissionById, conversionToolCardRefusal, isConversionSource } from './users/conversion-mission.js';
 import { issueMissionApiToken, ownerForSpawn, PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
@@ -6776,23 +6775,22 @@ function finalizeUnservedTask(agent: RunningAgent): void {
 }
 
 /**
- * Tool uses an ACP agent asks about become an Allow/Deny card, like the ones
- * claude's `timon_ask` MCP raises: same requests, same auto-refusal on a
- * mission nobody watches. A developer-owned mission is allowed straight away,
- * as `POST /api/permissions/request` does for the same account and is traced
- * the same way; the rule (`developerAutoAllows`) is shared, so a form card
- * opens its card on both paths. A conversion mission is the exception on both
- * paths: never auto-allowed, its shell or write tools denied before any card.
+ * Tool uses an ACP agent (or pi) asks about: the mission's permission mode
+ * answers first, as it does for claude's `timon_ask` MCP on
+ * `POST /api/permissions/request` (`permissionModeVerdict`): `bypassPermissions`
+ * allows, `auto` / `acceptEdits` allow what stays in the project. What is left
+ * becomes an Allow/Deny card, with the same auto-refusal on a mission nobody
+ * watches. A conversion mission is never allowed by its mode, and its shell or
+ * write tools are denied before any card (TODO #469).
  */
 const sessionPermissionGate: PermissionGate = async (input) => {
-  const mission = dbApi.getMission(input.mission_id);
   // A conversion mission is never auto-allowed, and its shell or write cards never open (TODO #469).
   const conversion = conversionMissionById(input.mission_id) !== null;
   const refusal = conversion ? conversionToolCardRefusal(input.tool_name) : null;
   if (refusal) return { behavior: 'deny', message: refusal };
-  // A write into another project's folder is a person's call, never an auto-allow (TODO #1239).
   if (!conversion) {
-    const { crossProjectWriteGuard } = await import('./cross-project-guard.js');
+    const { crossProjectWriteGuard, permissionModeVerdict } = await import('./cross-project-guard.js');
+    // A write into another project's folder is a person's call, outside bypass (TODO #1239).
     const verdict = await crossProjectWriteGuard({
       missionId: input.mission_id, agent: input.agent, toolName: input.tool_name, input: input.input,
       toolUseId: input.tool_use_id, ...(input.signal ? { signal: input.signal } : {}),
@@ -6800,14 +6798,11 @@ const sessionPermissionGate: PermissionGate = async (input) => {
     });
     if (verdict.decision === 'allow') return { behavior: 'allow' };
     if (verdict.decision === 'deny') return { behavior: 'deny', message: verdict.message };
-  }
-  const owner = mission?.owner_user_id ? dbApi.getUserById(mission.owner_user_id) : undefined;
-  if (!conversion && owner?.status === 'active' && developerAutoAllows(owner, input.tool_name)) {
-    dbApi.insertEvent(input.mission_id, 'permission_dev_allowed', {
-      tool_name: input.tool_name, tool_use_id: input.tool_use_id,
-      auth_kind: 'session', user_id: owner.id,
+    const byMode = permissionModeVerdict({
+      missionId: input.mission_id, toolName: input.tool_name, input: input.input, toolUseId: input.tool_use_id,
     });
-    return { behavior: 'allow' };
+    if (byMode.decision === 'allow') return { behavior: 'allow' };
+    if (byMode.decision === 'deny') return { behavior: 'deny', message: byMode.message };
   }
   // Loaded here, not at module load: `permissions.ts` imports this file.
   const { requestPermission } = await import('./permissions.js');
