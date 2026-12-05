@@ -1530,9 +1530,12 @@ applies to any provider; the sections after it are what each CLI taught.
   unverified.
 - **An agent may open its session in a mode that never asks.** Qwen Code starts
   in its own `auto` mode, or in the `yolo` mode a user's settings name, and then
-  runs tools without a `session/request_permission`. Pin the mode that asks on
-  the command line (`args`), and map only the modes that do not widen what runs
-  (`sessionModes`, such as `plan`).
+  runs tools without a `session/request_permission`. Pin the mode the mission's
+  permission mode maps to on the command line (`launchArgs`, which reads
+  `spawn.cfg.permission_mode`), and map the session modes from the same table
+  (`sessionModes`). Map **Auto** to the agent's own mode only when that mode is
+  a judge (Qwen Code's `auto` classifier), give an unknown mode the agent's
+  `plan`, and keep a daemon one-shot (`spawn.oneShot`) in `plan`.
 - **The model probe is not free.** It opens a session that stays in the agent's
   own history. It is cached, and it runs only through the program your manifest
   declares.
