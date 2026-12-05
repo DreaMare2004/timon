@@ -168,10 +168,14 @@ async function buildArgs(opts, thinkingArgs) {
  // where the fence may add its own `--settings` (merged by the core), a file on Windows, where a
  // `.cmd` shim would mangle the quotes of a JSON argument and no fence runs.
  const guard = opts.readOnlyTools ? null : writeGuardSettings(plan.servers, platform);
- if (guard && platform === 'win32') {
-   scratch.writeFile('write-guard-settings.json', JSON.stringify(guard));
+ // `--disallowedTools` hides the tools of an excluded claude.ai connector but not its server
+ // instructions, which are sent in every request (#318). Claude Code's only switch is all-or-nothing
+ // (`disableClaudeAiConnectors`, Claude Code 2.1.321), so it is set only when the agent excludes every connector.
+ const settings = { ...(guard ?? {}), ...(plan.allAccountConnectorsExcluded ? { disableClaudeAiConnectors: true } : {}) };
+ if (Object.keys(settings).length && platform === 'win32') {
+   scratch.writeFile('write-guard-settings.json', JSON.stringify(settings));
    args.push('--settings', scratch.resolve('write-guard-settings.json'));
- } else if (guard) args.push('--settings', JSON.stringify(guard));
+ } else if (Object.keys(settings).length) args.push('--settings', JSON.stringify(settings));
  // ListAgents and SendMessage reach every Claude Code session of the machine, whatever the account
  // folder: an agent would see and write into sessions that are not Timon's, past its teams and permissions.
  // RemoteTrigger (cloud agents) and PushNotification (the account's phones) leave Timon the same way:
