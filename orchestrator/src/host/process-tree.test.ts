@@ -150,6 +150,17 @@ test('a language server does not hide a real background job beside it', () => {
   assert.deepEqual(backgroundDescendants(table, cli, baseline).map((p) => p.pid).sort(), [400, 401]);
 });
 
+test('a tool shell running a dev server and a language server stays background work', () => {
+  const cli = 100;
+  const baseline = cliBaseline([proc(cli, 1), proc(101, cli, 'node')], cli);
+  const table = [
+    proc(cli, 1), proc(101, cli, 'node'),
+    withCmd(400, cli, 'bash', 'bash -c "npm run dev & gopls"'),
+    withCmd(401, 400, 'node', 'node server.js'), withCmd(402, 400, 'gopls', 'gopls serve'),
+  ];
+  assert.deepEqual(backgroundDescendants(table, cli, baseline).map((p) => p.pid).sort(), [400, 401, 402]);
+});
+
 test('isLanguageServer is narrow: a mention in an argument or a dev server is not one', () => {
   assert.equal(isLanguageServer(withCmd(1, 0, 'node', 'node /usr/lib/node_modules/typescript-language-server/lib/cli.mjs --stdio')), false, 'script is cli.mjs: by name only');
   assert.equal(isLanguageServer(withCmd(1, 0, 'typescript-language-server', '/usr/bin/node /usr/bin/typescript-language-server --stdio')), true);

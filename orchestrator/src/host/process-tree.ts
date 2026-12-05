@@ -257,9 +257,10 @@ export function isLanguageServer(e: ProcessEntry): boolean {
  * A language server is not that work: Claude Code starts one lazily, as a
  * direct child of the CLI, the first time a file of its language is touched,
  * so it is absent from the baseline yet lives as long as the CLI. A
- * direct-child subtree that runs one (with its `cmd.exe` and `conhost`
- * wrapper on Windows) is plumbing, like the baseline. Only that subtree: a
- * dev server the agent starts in a tool shell still counts.
+ * direct child that is one (or its `cmd /c <server>` wrapper on Windows, with
+ * its `conhost`) is plumbing along with its subtree, like the baseline. Only
+ * the direct child decides: a Bash-tool shell that merely has a language
+ * server somewhere below it, next to a dev server it runs, still counts.
  */
 export function backgroundDescendants(
   table: readonly ProcessEntry[],
@@ -279,6 +280,6 @@ export function backgroundDescendants(
     }
     return top;
   };
-  for (const p of all) if (!plumbing.has(topOf(p).pid) && isLanguageServer(p)) plumbing.add(topOf(p).pid);
+  for (const p of all) if (p.ppid === cliPid && isLanguageServer(p)) plumbing.add(p.pid);
   return all.filter((p) => !plumbing.has(topOf(p).pid));
 }
