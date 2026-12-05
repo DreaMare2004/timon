@@ -61,7 +61,8 @@ export function commandPolicyDenyRules(policy) {
  * a file). The classifier would let most of these through anyway; a rule spares the round trip
  * and the odd card. The shell gets no such rule: Claude Code cannot bound a `Bash` rule to a folder,
  * and a bare `Bash` allow would skip the classifier for every command. A command it finds
- * ambiguous reaches the daemon, which allows what stays in the project. An absolute POSIX path
+ * doubtful reaches the daemon, which never approves it on its own: a person's card, or a refusal
+ * on a mission nobody watches (decision of 05/12/2026). An absolute POSIX path
  * only (`//` is Claude's absolute root); a path a rule's parentheses cannot carry gets none.
  */
 export function projectEditRules(opts, platform = process.platform) {
