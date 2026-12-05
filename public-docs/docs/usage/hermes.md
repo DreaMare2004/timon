@@ -30,7 +30,7 @@ Timon does not pick a model for Hermes: the default is Hermes' own. The model pi
 
 ## What agents can do
 
-Hermes **asks before it uses a tool**. The request appears as an **Allow / Deny** card, like on the other backends: **Allow** lets that one action through, **Deny** refuses it and Hermes carries on without it. When Hermes offers it, **Allow for this session** or **Always allow** lets Hermes remember the approval on its side; nothing is allowed wider unless you click one of them. On an autonomous mission with nobody to answer, a card left open ends in a refusal after the usual delay.
+Hermes **asks before it uses a tool**. The agent's permission mode answers first: **Bypass** allows every request, **Auto** and **Accept edits** allow what stays in the project ([Permission mode of a conversation](./missions.md#permission-mode-of-a-conversation)). Any other request appears as an **Allow / Deny** card, like on the other backends: **Allow** lets that one action through, **Deny** refuses it and Hermes carries on without it. When Hermes offers it, **Allow for this session** or **Always allow** lets Hermes remember the approval on its side; nothing is allowed wider unless you click one of them. On an autonomous mission with nobody to answer, a card left open ends in a refusal after the usual delay.
 
 Replies stream into the chat, tool calls appear with their results, and Hermes' reasoning — which can be long — shows as a single collapsed **Reasoning** block. **Stop** in a chat ends the current turn and keeps the conversation. After a restart, the mission reopens its Hermes session without replaying the old messages. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio or HTTP, reach Hermes.
 
