@@ -16,7 +16,7 @@ import { isPersonAuth, rejectIfDenied, requireAuth } from '../../users/identity.
 import { isMissionToken } from '../../users/conversion-mission.js';
 import { isLoopbackHost } from '../../users/setup-token.js';
 import { trustedReturnOrigin } from '../agents/routes.js';
-import { googleAgentClient } from './client.js';
+import { googleAgentClientState } from './client.js';
 import {
   getGoogleAccount, googleAccountIdentity, GoogleAccountError, googleAccountsStorable, listGoogleAccounts,
   setGoogleAccountLevels, type GoogleAccountErrorCode, type GoogleAccountView,
@@ -130,9 +130,28 @@ function browsingRemotely(req: Request): boolean {
   }
 }
 
-function connector(): { available: boolean; testing: boolean; vault: boolean; redirect_host: '127.0.0.1' } {
-  const client = googleAgentClient();
-  return { available: client !== null, testing: client?.testing ?? false, vault: googleAccountsStorable(), redirect_host: '127.0.0.1' };
+type ConnectorAnswer = {
+  available: boolean;
+  /** `none`: no pair anywhere, the app hides the connector. `misconfigured`: a pair was set but is malformed. */
+  client: 'ready' | 'misconfigured' | 'none';
+  /** The setting at fault when `misconfigured` (a variable or config key name, never its value). */
+  misconfigured_setting: string | null;
+  testing: boolean;
+  vault: boolean;
+  redirect_host: '127.0.0.1';
+};
+
+function connector(): ConnectorAnswer {
+  const state = googleAgentClientState();
+  const client = state.kind === 'ready' ? state.client : null;
+  return {
+    available: client !== null,
+    client: state.kind,
+    misconfigured_setting: state.kind === 'misconfigured' ? state.setting : null,
+    testing: client?.testing ?? false,
+    vault: googleAccountsStorable(),
+    redirect_host: '127.0.0.1',
+  };
 }
 
 /** An account as the routes show it: with the MCP servers agents are given it through. */

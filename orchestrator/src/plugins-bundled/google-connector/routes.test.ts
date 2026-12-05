@@ -121,7 +121,11 @@ test('no client in this build: the connector says so, and refuses to connect', a
   resetGoogleAgentClientForTests();
   const list = await call('admin', 'GET', '/api/google/accounts');
   assert.equal(list.status, 200);
-  assert.equal((list.json.connector as { available: boolean }).available, false);
+  assert.deepEqual(
+    (({ available, client, misconfigured_setting }) => ({ available, client, misconfigured_setting }))(list.json.connector as Record<string, unknown>),
+    { available: false, client: 'none', misconfigured_setting: null },
+    'the app hides the connector',
+  );
   const r = await call('admin', 'POST', '/api/google/accounts', { levels: { gmail: 'read' } });
   assert.equal(r.status, 409);
   assert.equal(r.json.code, 'google_unavailable');

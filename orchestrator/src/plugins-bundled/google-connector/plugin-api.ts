@@ -18,7 +18,7 @@ import { googleContentMark, noteGoogleTouch } from '../../google-content.js';
 import { dbApi } from '../../db.js';
 import { PLUGIN_GOOGLE_SCOPES } from '../../plugins/manifest.js';
 import {
-  deliverPluginGoogleEvent, PluginGoogleError, type GoogleCallerScope, type GooglePluginApi,
+  deliverPluginGoogleEvent, googleOff, PluginGoogleError, type GoogleCallerScope, type GooglePluginApi,
 } from '../../plugins/google-facade.js';
 import type {
   PluginGoogle, PluginGoogleAccount, PluginGoogleConsent, PluginGoogleElicitationAnswer, PluginGoogleScope,
@@ -29,7 +29,7 @@ import {
   type GoogleAccountView,
 } from './accounts.js';
 import { answerPluginGoogleElicitation, openPluginGoogleElicitation } from './elicitations.js';
-import { googleAgentClient } from './client.js';
+import { googleAgentClientState } from './client.js';
 import { startGoogleConsent } from './flow.js';
 import { closeGooglePluginConsent, consentPagePath, createGooglePluginConsent, type GooglePluginConsentRequest } from './plugin-consents.js';
 import type { OAuthReturnPath } from '../../oauth.js';
@@ -134,7 +134,9 @@ function requestedScopes(scope: GoogleCallerScope, asked: readonly unknown[] | u
 function consent(
   scope: GoogleCallerScope, scopes: readonly PluginGoogleScope[], email: string | undefined, reconsent = false,
 ): PluginGoogleConsent {
-  if (!googleAgentClient()) throw new PluginGoogleError('unavailable', 'Google is not available in this build: it has no Google client.');
+  const client = googleAgentClientState();
+  if (client.kind === 'misconfigured') throw new PluginGoogleError('unavailable', `The Google client of this Timon is misconfigured: check ${client.setting}.`);
+  if (client.kind === 'none') throw new PluginGoogleError('unavailable', 'Google is not available in this build: it has no Google client.');
   if (!googleAccountsStorable()) throw new PluginGoogleError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
   const all = listGoogleAccounts();
   const lower = email?.toLowerCase();
@@ -295,6 +297,10 @@ async function callTool(scope: GoogleCallerScope, call: PluginGoogleToolCall): P
 }
 
 function open(scope: GoogleCallerScope): PluginGoogle {
+  // No Google client in this install: the connector does not exist for plugins
+  // either, exactly as when the module is off. A malformed pair stays visible
+  // and refuses at the consent instead.
+  if (googleAgentClientState().kind === 'none') return googleOff();
   return {
     async accounts() {
       return visible(scope).map((v) => viewOf(scope, v)).sort((a, b) => a.email.localeCompare(b.email));

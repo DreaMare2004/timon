@@ -12,7 +12,11 @@
  *   2. `google.agentClient` in `timon.config.json` (a fork's own client);
  *   3. `agent-client.generated.json` beside this module, which the release
  *      build writes from its secrets and git ignores;
- *   4. none: the connector says it is not available in this build.
+ *   4. none: the connector is absent (no row, no page, `ctx.google` off),
+ *      which is what a build carrying no pair shows its testers.
+ *
+ * A half pair in the environment was set on purpose: it is not hidden but
+ * reported as misconfigured, by the name of the missing variable.
  *
  * Never logged, never in an error, never in a URL, never handed to a plugin or
  * an agent; and not a vault secret either, which a mission could be granted.
@@ -36,6 +40,12 @@ export const GOOGLE_ISSUERS: readonly string[] = ['https://accounts.google.com',
 
 export type GoogleAgentClientSource = 'env' | 'config' | 'build';
 
+/** What this install has: a usable client, a pair set but malformed (named by its setting), or nothing. */
+export type GoogleAgentClientState =
+  | { kind: 'ready'; client: GoogleAgentClient }
+  | { kind: 'misconfigured'; setting: string }
+  | { kind: 'none' };
+
 export type GoogleAgentClient = {
   clientId: string;
   clientSecret: string;
@@ -56,26 +66,32 @@ function envFlag(value: string | undefined): boolean {
   return value === '1' || value?.toLowerCase() === 'true';
 }
 
-// Said once per process: a half pair stays half for every request.
-let halfPairWarned = false;
+// Said once per process and per setting: a half pair stays half for every request.
+const warned = new Set<string>();
 
-function fromEnv(): GoogleAgentClient | null {
+function misconfigured(setting: string, why: string): GoogleAgentClientState {
+  if (!warned.has(setting)) {
+    warned.add(setting);
+    console.warn(`[google-connector] ${setting} ${why}: the Google connector cannot connect an account until it is fixed`);
+  }
+  return { kind: 'misconfigured', setting };
+}
+
+const ENV_NAMES = { id: 'TIMON_GOOGLE_AGENT_CLIENT_ID', secret: 'TIMON_GOOGLE_AGENT_CLIENT_SECRET' };
+
+function fromEnv(): GoogleAgentClientState | null {
   const clientId = process.env.TIMON_GOOGLE_AGENT_CLIENT_ID?.trim() ?? '';
   const clientSecret = process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET?.trim() ?? '';
   if (!clientId && !clientSecret) return null;
-  if (!clientId || !clientSecret) {
-    if (!halfPairWarned) {
-      halfPairWarned = true;
-      console.warn('[google-connector] TIMON_GOOGLE_AGENT_CLIENT_ID and TIMON_GOOGLE_AGENT_CLIENT_SECRET go together: the one set alone is ignored');
-    }
-    return null;
-  }
-  return { clientId, clientSecret, testing: envFlag(process.env.TIMON_GOOGLE_AGENT_CLIENT_TESTING), source: 'env' };
+  if (!clientId) return misconfigured(ENV_NAMES.id, `is missing while ${ENV_NAMES.secret} is set`);
+  if (!clientSecret) return misconfigured(ENV_NAMES.secret, `is missing while ${ENV_NAMES.id} is set`);
+  return { kind: 'ready', client: { clientId, clientSecret, testing: envFlag(process.env.TIMON_GOOGLE_AGENT_CLIENT_TESTING), source: 'env' } };
 }
 
-function fromConfig(): GoogleAgentClient | null {
+function fromConfig(): GoogleAgentClientState | null {
   const pair = config().google.agentClient;
-  return pair ? { clientId: pair.clientId, clientSecret: pair.clientSecret, testing: pair.testing, source: 'config' } : null;
+  if (!pair) return null;
+  return { kind: 'ready', client: { clientId: pair.clientId, clientSecret: pair.clientSecret, testing: pair.testing, source: 'config' } };
 }
 
 let generated: { file: string; client: GoogleAgentClient | null } | null = null;
@@ -97,9 +113,18 @@ function fromBuild(): GoogleAgentClient | null {
   return client;
 }
 
-/** The agent client of this install, or null when it has none. */
+/** What this install has: the first source that holds a pair decides, malformed or not. */
+export function googleAgentClientState(): GoogleAgentClientState {
+  const set = fromEnv() ?? fromConfig();
+  if (set) return set;
+  const built = fromBuild();
+  return built ? { kind: 'ready', client: built } : { kind: 'none' };
+}
+
+/** The usable agent client of this install, or null when it has none or a malformed one. */
 export function googleAgentClient(): GoogleAgentClient | null {
-  return fromEnv() ?? fromConfig() ?? fromBuild();
+  const state = googleAgentClientState();
+  return state.kind === 'ready' ? state.client : null;
 }
 
 /** The client as `oauth.ts` sends it to Google. */
@@ -119,5 +144,5 @@ export function clientIdHash(clientId: string): string {
 /** Tests: forget the build file read so far. */
 export function resetGoogleAgentClientForTests(): void {
   generated = null;
-  halfPairWarned = false;
+  warned.clear();
 }

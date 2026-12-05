@@ -70,9 +70,11 @@ function unavailable(): never {
   throw new PluginGoogleError('unavailable', 'The Google connector is not running on this Timon.');
 }
 
-export function googleFor(scope: GoogleCallerScope): PluginGoogle {
-  const api = implementation;
-  if (api) return api.open(scope);
+/**
+ * `ctx.google` with the connector off: every member answers `unavailable`.
+ * The module hands it out too while the install has no Google client at all.
+ */
+export function googleOff(): PluginGoogle {
   return {
     accounts: async () => unavailable(),
     account: async () => unavailable(),
@@ -80,6 +82,11 @@ export function googleFor(scope: GoogleCallerScope): PluginGoogle {
     callTool: async () => unavailable(),
     answerElicitation: async () => unavailable(),
   };
+}
+
+export function googleFor(scope: GoogleCallerScope): PluginGoogle {
+  const api = implementation;
+  return api ? api.open(scope) : googleOff();
 }
 
 type GoogleEvent = PluginGoogleEventMap[PluginGoogleEventKind];

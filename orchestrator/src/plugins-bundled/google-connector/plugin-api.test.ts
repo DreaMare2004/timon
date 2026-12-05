@@ -369,3 +369,24 @@ test('account events reach the plugins granted the account only; removed drops t
   for (const o of offs) o();
   off();
 });
+
+test('no Google client in this install: ctx.google is off, as with the module switched off', async () => {
+  const id = process.env.TIMON_GOOGLE_AGENT_CLIENT_ID;
+  const secret = process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET;
+  delete process.env.TIMON_GOOGLE_AGENT_CLIENT_ID;
+  delete process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET;
+  resetGoogleAgentClientForTests();
+  try {
+    const google = googlePluginApi.open(scopeOf());
+    const off = await rejects(google.accounts(), 'unavailable');
+    assert.match(off.message, /not running on this Timon/);
+    await rejects(google.account('rom@example.com'), 'unavailable');
+    await rejects(google.requestScopes({ scopes: ['gmail.readonly'] }), 'unavailable');
+    await rejects(google.callTool({ account: 'ffffffffffffffff', server: 'gmail', endpoint: 'v1self', tool: 'search_threads' }), 'unavailable');
+    await rejects(google.answerElicitation('x', { action: 'cancel' }), 'unavailable');
+  } finally {
+    process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = id;
+    process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET = secret;
+    resetGoogleAgentClientForTests();
+  }
+});
