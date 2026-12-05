@@ -74,16 +74,15 @@ Antigravity runs in the `agy` mode that matches the agent's permission mode:
 | Permission mode | `agy` mode | What `agy` still asks about |
 |---|---|---|
 | **Bypass permissions** | `auto`, started with `--dangerously-skip-permissions` | Nothing |
-| **Auto** | `auto` | Only what its own review judges risky |
 | **Accept edits** | `accept-edits` | Commands and MCP tools; edits in the project go through |
 | **Plan** | `plan` | Every edit, command and MCP tool |
 | **Default** | `default` | Every edit, command and MCP tool |
 
-Under **Accept edits**, `agy` has no judge to lean on: each command or MCP tool it asks about gets a card, refused at once on a mission nobody watches ([Permission mode of a conversation](./missions.md#permission-mode-of-a-conversation)).
+**Auto** is not offered for Antigravity. Timon's Auto hands each action to the CLI's own judge, and `agy`'s review is too lenient to be that judge: with `agy` 1.5.25 it let through, without asking, writes outside the project (another folder, the home folder), a force-push and the deletion of a folder next to the project. An Antigravity agent set to Auto, or given no mode, runs in **Accept edits**, and new Antigravity agents start there.
 
-In **Auto**, `agy` decides each action itself with its own review, and Timon only sees what that review sends up, which then follows Timon's **Auto** rules (a card on a conversation, a refusal on a mission nobody watches). The review is lenient: with `agy` 1.5.25 it let through, without asking, writes outside the project (another folder, the home folder), a force-push and the deletion of a folder next to the project, and it only sent up a file upload to a website. Since those writes never reach Timon, it is [mission isolation](./mission-isolation.md) that keeps them out of your other folders; on a machine where missions cannot be fenced (Windows), pick **Accept edits** for an Antigravity agent whose work you want to keep in its project.
+Under **Accept edits**, each command or MCP tool `agy` asks about gets a card, refused at once on a mission nobody watches ([Permission mode of a conversation](./missions.md#permission-mode-of-a-conversation)).
 
-In every mode but **Bypass permissions**, `agy` runs its commands in its own terminal sandbox, which has no network and cannot write the repository's `.git`: `npm install` or `git commit` then fail there, and `agy` asks to run them outside it (in **Auto**, its review usually lets it do so without asking). Under **Bypass permissions**, `agy` is started with `--dangerously-skip-permissions`, so it runs its commands outside that sandbox and asks nothing.
+In every mode but **Bypass permissions**, `agy` runs its commands in its own terminal sandbox, which has no network and cannot write the repository's `.git`: `npm install` or `git commit` then fail there, and `agy` asks to run them outside it. Under **Bypass permissions**, `agy` is started with `--dangerously-skip-permissions`, so it runs its commands outside that sandbox and asks nothing.
 
 What `agy` asks about appears as an **Allow / Deny** card, or is settled by Timon's permission mode without one: **Allow** lets that one action through, **Deny** refuses it and Antigravity carries on without it. On a shell command or a file edit, **Allow for this session** and **Always allow** let Timon answer the next ones it covers without a card ([what an approval covers](./agents.md#allow-for-this-session-always-allow)). On an autonomous mission with nobody to answer, a card left open ends in a refusal after the usual delay. Rules you set in `agy` itself (commands it may always run) still apply, and what they allow does not reach a card.
 

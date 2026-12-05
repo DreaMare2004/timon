@@ -190,21 +190,31 @@ export function antigravityUsage(services, gaugeOn = () => true) {
  * `modes` and as a `mode` config option. It has no session mode that approves everything: `auto` is the most
  * permissive, and a `bypassPermissions` mission also gets the process flag that does (`antigravityLaunchArgs`).
  *
- * Timon's `auto` is the CLI's own judge, so it selects agy's `auto`: its review decides each action and only
- * sends up what it escalates (`_meta.antigravity.autoReview.decision: 'escalated'`), which the gate then
- * settles like any request of an `auto` mission. Measured on agy 1.5.25 (05/12/2026, no Timon fence): the
- * review let through on its own a write outside the workspace (a sibling folder and the home folder, through
- * its file tool), a push and a force-push to a local bare repository, `rm -rf` of a sibling folder and a GET
- * rerun outside its terminal sandbox; it escalated only a POST of a project file outside the sandbox
- * (`backends/acp/__fixtures__/antigravity-permission-auto-escalated.json`). What it lets through never reaches
- * the gate: the mission fence is what keeps such a write out of other folders.
+ * No `auto` entry, and Timon's Auto is not offered for agy (`ACP_SUPPORTED_MODES`). Timon's Auto is the CLI's
+ * own judge, and agy's review is not one Timon can stand behind: measured on agy 1.5.25 (05/12/2026, session
+ * `auto`, no Timon fence), it let through on its own a write outside the workspace (a sibling folder and the
+ * home folder, through its file tool), a push and a force-push to a local bare repository, `rm -rf` of a
+ * sibling folder and a GET rerun outside its terminal sandbox, and sent up only a POST of a project file. What
+ * it lets through never reaches the gate. An agent left on `auto` runs in `acceptEdits` (the core's
+ * `AUTO_MODE_FALLBACK`), so every such action comes to the gate again.
  */
 const ANTIGRAVITY_SESSION_MODES = Object.freeze({
   plan: 'plan',
   default: 'default',
   acceptEdits: 'accept-edits',
-  auto: 'auto',
   bypassPermissions: 'auto',
+});
+
+/**
+ * The only permission modes each agent is run in (`PermissionStrategy.supportedModes`), added to its definition
+ * by the plugin (`index.js`): an ACP row has no field for it. `auto` is listed only for an agent whose own judge
+ * Timon puts behind it, and none here has one: an agent left on `auto` runs in `acceptEdits`, an unset mode
+ * resolves the same way, and `dontAsk`, which none of them honours differently from `default`, runs in `plan`.
+ *
+ * @type {Readonly<Record<string, readonly import('@timon-ai/sdk/provider').PermissionMode[]>>}
+ */
+export const ACP_SUPPORTED_MODES = Object.freeze({
+  antigravity: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
 });
 
 /**

@@ -11,7 +11,7 @@
  * profiles themselves are in `profiles.js`. Pi has a plugin of its own (`provider-pi`).
  */
 import { join } from 'node:path'
-import { ACP_AGENTS, antigravityUsage } from './agents.js'
+import { ACP_AGENTS, ACP_SUPPORTED_MODES, antigravityUsage } from './agents.js'
 import { ANTIGRAVITY_PROFILE, HERMES_PROFILE, OPENCODE_PROFILE } from './profiles.js'
 
 export const name = 'provider-acp'
@@ -98,11 +98,24 @@ export function withAntigravityKeychain(ctx, definition) {
   }
 }
 
+/**
+ * The agent's definition with the only permission modes it is run in (`ACP_SUPPORTED_MODES`), which an ACP row
+ * cannot carry. An agent with no entry is left as defined: every mode is honoured.
+ *
+ * @template {import('@timon-ai/sdk/provider').ProviderDefinition} D
+ * @param {D} definition
+ * @returns {D}
+ */
+export function withSupportedModes(definition) {
+  const modes = Object.hasOwn(ACP_SUPPORTED_MODES, definition.id) ? ACP_SUPPORTED_MODES[definition.id] : undefined
+  return modes ? { ...definition, permission: { ...definition.permission, supportedModes: [...modes] } } : definition
+}
+
 /** @param {import('@timon-ai/sdk/provider').ProviderPluginContext} ctx */
 export function apply(ctx) {
   const { acp } = ctx.provider.runtime
   for (const agent of ACP_AGENTS) {
-    const definition = acp.defineProvider(ctx.provider, agent)
+    const definition = withSupportedModes(acp.defineProvider(ctx.provider, agent))
     // Only Antigravity reports a quota; the row has no field for it (`agents.js`).
     if (agent.id === 'antigravity') ctx.provider.registerProvider(withAntigravityKeychain(ctx, definition))
     else if (agent.id === 'opencode') ctx.provider.registerProvider(withOpencodeStateFolders(definition, ctx.provider.scratch))

@@ -458,58 +458,22 @@ async function sessionModeSelected(id: (typeof IDS)[number], mode: string, over:
 
 test('Antigravity runs the session mode of the mission\'s permission mode: bypass gets its most permissive one, not `default`', async () => {
   assert.equal(await sessionModeSelected('antigravity', 'bypassPermissions'), 'auto');
-  assert.equal(await sessionModeSelected('antigravity', 'auto'), 'auto', 'Timon\'s auto is agy\'s own review');
-  assert.equal(dialectOf('antigravity').supportedPermissionModes, undefined, 'agy has a judge of its own: every mode, Auto included, is offered');
   assert.equal(await sessionModeSelected('antigravity', 'acceptEdits'), 'accept-edits');
   assert.equal(await sessionModeSelected('antigravity', 'plan'), 'plan');
   assert.equal(await sessionModeSelected('antigravity', 'default'), null, 'the session already opens in `default`');
   assert.equal(await sessionModeSelected('antigravity', 'dontAsk'), null, 'its refusals stay the gate\'s');
 });
 
-test('Antigravity in auto: what its own review escalates reaches the gate as a command, and the gate\'s answer picks agy\'s option', async () => {
-  const { createAcpReplayPeer } = await import('../../../packages/provider-testing/src/index.js');
-  const { params } = JSON.parse(readFileSync(join(HERE, '..', 'backends', 'acp', '__fixtures__', 'antigravity-permission-auto-escalated.json'), 'utf8')) as {
-    params: { toolCall: Record<string, unknown>; options: unknown[]; _meta: unknown };
-  };
-  for (const allow of [false, true]) {
-    const sessionId = `agy-auto-${allow}`;
-    const peer = createAcpReplayPeer([
-      { on: 'initialize', reply: { protocolVersion: 1, agentCapabilities: { loadSession: true }, authMethods: [] } },
-      { on: 'session/new', reply: { sessionId, ...ANNOUNCED_MODES.antigravity } },
-      { on: 'session/set_mode', reply: {} },
-      { on: 'session/set_config_option', reply: { configOptions: [] } },
-      {
-        on: 'session/prompt',
-        send: [
-          { method: 'session/update', params: { sessionId, update: { ...params.toolCall, _meta: params._meta } } },
-          { id: 'perm-auto', method: 'session/request_permission', params: { sessionId, ...params } },
-        ],
-        reply: { stopReason: 'end_turn' },
-      },
-    ]);
-    const asked: import('../backends/types.js').PermissionRequest[] = [];
-    const spawn = opts({}, { permission_mode: 'auto' });
-    const seal = openLaunchSeal(spawn.missionId, 'antigravity', spawn, () => 'issued-token');
-    const driver = getBackend('antigravity').openSession!({
-      io: peer.io,
-      spawn,
-      host: { emit: () => undefined, requestPermission: async (request) => { asked.push(request); return { allow }; } },
-    });
-    try {
-      await driver.start();
-      await driver.prompt('post the readme');
-      assert.equal(asked.length, 1, 'the one request agy sent up');
-      assert.equal(asked[0]!.kind, 'execute');
-      assert.equal((asked[0]!.input as { CommandLine?: string }).CommandLine, (params.toolCall.rawInput as { CommandLine: string }).CommandLine);
-      assert.equal((asked[0]!.input as { BypassSandbox?: boolean }).BypassSandbox, true, 'outside agy\'s sandbox: the gate sees it');
-      const answer = peer.answer('perm-auto') as { outcome: { outcome: string; optionId?: string } };
-      assert.deepEqual(answer.outcome, { outcome: 'selected', optionId: allow ? 'allow' : 'deny' });
-    } finally {
-      driver.close();
-      peer.close();
-      closeLaunchSeal(seal);
-    }
-  }
+test('Antigravity offers no Auto: agy\'s review is not a judge Timon stands behind, so Auto runs in accept-edits', async () => {
+  const { resolvedPermissionModeFor, defaultPermissionModeFor } = await import('../backends/catalog.js');
+  assert.deepEqual(dialectOf('antigravity').supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'bypassPermissions']);
+  assert.equal(resolvedPermissionModeFor('antigravity', 'auto'), 'acceptEdits');
+  assert.equal(resolvedPermissionModeFor('antigravity', undefined), 'acceptEdits', 'an unset mode is the product default, auto');
+  assert.equal(resolvedPermissionModeFor('antigravity', 'dontAsk'), 'plan');
+  assert.equal(defaultPermissionModeFor('antigravity'), 'acceptEdits');
+  // The launch receives the resolved mode: agy is never switched to its own `auto` for an Auto agent.
+  assert.equal(await sessionModeSelected('antigravity', resolvedPermissionModeFor('antigravity', 'auto') ?? ''), 'accept-edits');
+  assert.equal(await sessionModeSelected('antigravity', 'auto'), null, 'a raw auto has no session mode any more');
 });
 
 test('Hermes gets its edit mode from the permission mode; with no plan mode of its own, `plan` keeps `default`', async () => {
