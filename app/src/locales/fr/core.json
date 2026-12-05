@@ -1335,6 +1335,8 @@
   },
   "settingsDialog": {
     "backToSettings": "Retour aux réglages",
+    "terminalAside": "Réglages fermés pour vous laisser le terminal.",
+    "terminalBehind": "Le terminal s'est ouvert derrière les réglages. Enregistrez ou abandonnez votre modification, puis fermez les réglages pour l'atteindre.",
     "navGroup": {
       "agents": "Agents",
       "machine": "Cet ordinateur"

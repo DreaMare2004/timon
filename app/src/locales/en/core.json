@@ -1335,6 +1335,8 @@
   },
   "settingsDialog": {
     "backToSettings": "Back to settings",
+    "terminalAside": "Settings closed so you can use the terminal.",
+    "terminalBehind": "The terminal opened behind Settings. Save or discard your change, then close Settings to reach it.",
     "navGroup": {
       "agents": "Agents",
       "machine": "This computer"
