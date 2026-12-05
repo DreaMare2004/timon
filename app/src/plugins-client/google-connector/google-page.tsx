@@ -112,7 +112,7 @@ function AccountsList({ answer, refresh, open }: {
         <ProviderSettingRow data-google-connect-row
           title={accounts.length === 0 ? t('googleConnector.connect.first') : t('googleConnector.connect.another')}
           status={!connector.available
-            ? t('googleConnector.connect.unavailable')
+            ? t('googleConnector.connect.misconfigured', { setting: connector.misconfigured_setting ?? 'google.agentClient' })
             : !connector.vault ? t('googleConnector.connect.vaultOff') : t('googleConnector.connect.services')}
           action={<Button type="button" size="sm" className="h-8" disabled={!canConnect || busy}
             onClick={() => void connect()} data-google-connect>{t('googleConnector.action.connect')}</Button>}

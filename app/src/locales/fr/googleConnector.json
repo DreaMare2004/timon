@@ -37,7 +37,7 @@
       }
     },
     "status": {
-      "unavailable": "Indisponible dans ce build",
+      "misconfigured": "Client Google mal configuré",
       "vaultOff": "Nécessite le coffre de secrets",
       "reconnect": "{count, plural, one {# compte à reconnecter} other {# comptes à reconnecter}}",
       "none": "Aucun compte connecté",
@@ -89,7 +89,7 @@
       "first": "Connecter un compte Google",
       "another": "Connecter un autre compte",
       "services": "Gmail, Agenda et Drive pour vos agents",
-      "unavailable": "Ce build n'a pas de client Google",
+      "misconfigured": "Vérifiez {setting} : ce n'est pas un client Google valide",
       "vaultOff": "Activez d'abord le coffre de secrets",
       "remote": "Google revient sur 127.0.0.1 : terminez sur l'ordinateur qui fait tourner Timon."
     },

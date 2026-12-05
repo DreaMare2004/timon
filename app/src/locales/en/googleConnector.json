@@ -37,7 +37,7 @@
       }
     },
     "status": {
-      "unavailable": "Not available in this build",
+      "misconfigured": "Google client misconfigured",
       "vaultOff": "Needs the secrets vault",
       "reconnect": "{count, plural, one {# account to reconnect} other {# accounts to reconnect}}",
       "none": "No account connected",
@@ -89,7 +89,7 @@
       "first": "Connect a Google account",
       "another": "Connect another account",
       "services": "Gmail, Calendar and Drive for your agents",
-      "unavailable": "This build has no Google client",
+      "misconfigured": "Check {setting}: it does not hold a valid Google client",
       "vaultOff": "Turn the secrets vault on first",
       "remote": "Google comes back to 127.0.0.1: finish on the computer that runs Timon."
     },

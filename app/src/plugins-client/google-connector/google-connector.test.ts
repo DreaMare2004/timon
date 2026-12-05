@@ -210,6 +210,22 @@ test('a build without a Google client: the page is an unknown route, and the row
   }
 });
 
+test('a malformed pair: the connector stays, says it is misconfigured, names the setting, and offers no connect', async () => {
+  const m = await mount(accountsAnswer({
+    connector: { available: false, client: 'misconfigured', misconfigured_setting: 'TIMON_GOOGLE_AGENT_CLIENT_SECRET', testing: false, vault: true },
+    accounts: [],
+  }));
+  try {
+    await m.render('');
+    await m.until(() => document.querySelector('[data-google-connect]') !== null, 'the connect row');
+    assert.match(m.text(), /Google client misconfigured/);
+    assert.match(m.text(), /Check TIMON_GOOGLE_AGENT_CLIENT_SECRET/);
+    assert.equal((document.querySelector('[data-google-connect]') as HTMLButtonElement).disabled, true);
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('an account: more access opens a new consent, agents are chosen per service, a plugin is withdrawn, the disconnect confirms first', async () => {
   let accounts = [account({ granted: { gmail: 'draft', calendar: 'organize', drive: 'none' }, levels: { gmail: 'draft', calendar: 'read', drive: 'read' } })];
   const agents = [{ name: 'zeus', mcp_servers: ['google-gmail-01234567'] }, { name: 'athena', mcp_servers: [] }];
