@@ -208,7 +208,14 @@ test('the display name of the source is fitted to the rule, follows the source, 
 
     // Renamed here by hand: the next import leaves the whole agent alone.
     patchAgentConfig(`${source}.grace`, { display_name: 'Amazing Grace' });
-    const again = await as(ada, () => engine.apply(manifestOf(source, [agent('grace', { displayName: 'Renamed again' })])));
+    // The record is marked by an `agent_updated` listener, which runs after
+    // the write: under load the next import could otherwise start before it.
+    const next = manifestOf(source, [agent('grace', { displayName: 'Renamed again' })]);
+    for (let waited = 0; (await as(ada, () => engine.preview(next))).agents[0]!.action !== 'skip'; waited += 20) {
+      assert.ok(waited < 5000, 'the hand rename never reached the import record');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const again = await as(ada, () => engine.apply(next));
     assert.equal(again.agents[0]!.status, 'skipped', JSON.stringify(again));
     assert.equal(loadConfig(`${source}.grace`)!.display_name, 'Amazing Grace');
   } finally { await dispose(); }

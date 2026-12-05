@@ -24,7 +24,7 @@ test('the manifest is a behavior with a browser half, opening the source socket'
   assert.equal(pkg.main, 'lib/index.js');
   assert.deepEqual(pkg.exports, { '.': './lib/index.js', './client': './lib/client.js', './hooks': './lib/hooks.js' });
   assert.equal(manifest.id, 'agent-import');
-  assert.equal(manifest.apiVersion, 22);
+  assert.equal(manifest.apiVersion, 23);
   assert.deepEqual(manifest.kind, ['behavior']);
   // The built-in source for other agent tools occupies the socket like any third-party adapter would.
   assert.deepEqual(manifest.client?.slots, ['settings.section', 'agents.toolbar', 'onboarding.agent', 'agentimport.source', 'bots.rail.action', 'agent.menu.item', 'agents.action']);
