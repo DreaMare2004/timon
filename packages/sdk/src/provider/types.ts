@@ -690,6 +690,10 @@ export type PermissionRequest = {
      *  exactly these next to Allow, and nothing else is accepted back. Absent =
      *  Allow / Deny only. */
     readonly scopes?: readonly ApprovalScope[];
+    /** The protocol's kind of the call (ACP: `execute`, `edit`, `read`…), when it has one. */
+    readonly kind?: string | null;
+    /** Files the call names besides its input (ACP `locations`, the paths of its diffs). */
+    readonly paths?: readonly string[];
 };
 /** How far an Allow reaches, for an agent that remembers an approval:
  *  `session` = the rest of this conversation, `always` = it never asks again
