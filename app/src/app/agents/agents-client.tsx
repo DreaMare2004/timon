@@ -619,6 +619,8 @@ export function AgentsClient() {
     const circleRing = circleRingLayer(ringCanvas, { view: () => committed, paused: () => svgEl.classList.contains('gesturing') });
     // The Circle's glide (cf. holdOnSpots), declared before anything lays the graph out.
     const GLIDE_MS = 480;
+    // After a node carried on the Circle is home: the time its sub-tree gets to catch up on the anchors.
+    const TRAIL_SETTLE_MS = 450;
     let glide: d3.Timer | null = null;
     /** Some node is held by the Circle (fx/fy set by holdOnSpots). */
     let holding = false;
@@ -1241,12 +1243,12 @@ export function AgentsClient() {
           d.fy = d.y = y;
           void (confirmDropRef.current?.(d.id, s.candidate.id) ?? Promise.resolve()).finally(() => {
             retarget(d.id);
-            backToSpots();
+            backToSpots(d);
           });
         } else {
           if (s.refused && !cancelled) refuseDropRef.current?.(d.id, s.refused);
           retarget(d.id);
-          backToSpots();
+          backToSpots(d);
         }
         return;
       }
@@ -1732,12 +1734,37 @@ export function AgentsClient() {
       });
       glide = timer;
     }
-    /** The Circle after a drag: every node glides from where it stands back to its spot, the ring unchanged. */
-    function backToSpots() {
+    /** The Circle after a drag: every node goes from where it stands back to its spot, the ring unchanged. */
+    function backToSpots(carried?: Node) {
       if (!holding) return;
-      const from = new Map<Node, CanvasPoint>();
-      for (const n of viewNodes) if (n.x != null && n.y != null) from.set(n, { x: n.x, y: n.y });
-      holdOnSpots(from, circleRing.shown);
+      const holdAll = () => {
+        const from = new Map<Node, CanvasPoint>();
+        for (const n of viewNodes) if (n.x != null && n.y != null) from.set(n, { x: n.x, y: n.y });
+        holdOnSpots(from, circleRing.shown);
+      };
+      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      if (!carried || still || carried.x == null || carried.y == null || carried.tx == null || carried.ty == null) { holdAll(); return; }
+      // The carried node glides home on its own; its sub-tree, let go, trails
+      // after it on the anchors as during the drag, so the branches bend the
+      // way it goes. Once they have caught up, everything is held again.
+      stopGlide();
+      const below = descendantsOf(carried.id, hierarchy());
+      for (const n of viewNodes) if (below.has(n.id)) { n.fx = null; n.fy = null; }
+      const a = { x: carried.x, y: carried.y };
+      const b = { x: carried.tx, y: carried.ty };
+      sim.alphaTarget(0.3).restart();
+      const timer = d3.timer((elapsed) => {
+        const k = Math.min(1, elapsed / GLIDE_MS);
+        const e = d3.easeCubicInOut(k);
+        carried.fx = carried.x = a.x + (b.x - a.x) * e;
+        carried.fy = carried.y = a.y + (b.y - a.y) * e;
+        if (elapsed < GLIDE_MS + TRAIL_SETTLE_MS) return;
+        timer.stop();
+        if (glide === timer) glide = null;
+        sim.alphaTarget(0);
+        holdAll();
+      });
+      glide = timer;
     }
     /** Lets every node go: no style but the Circle holds one. */
     function releaseHeld() {
