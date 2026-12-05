@@ -32,6 +32,13 @@ test('a mode outside the list runs as plan; a listed one, or no list, says nothi
   for (const mode of ['default', 'acceptEdits', 'auto', 'dontAsk', 'workspace-write', '', null, undefined]) {
     assert.equal(unsupportedModeRunsAs(two, mode), 'plan', String(mode));
   }
+  // An unset mode is the product default, auto: as itself, or acceptEdits without a judge.
+  for (const unset of ['', null, undefined]) {
+    assert.equal(unsupportedModeRunsAs(['plan', 'acceptEdits', 'auto'], unset), 'auto', String(unset));
+    assert.equal(unsupportedModeRunsAs(['plan', 'acceptEdits'], unset), 'acceptEdits', String(unset));
+  }
+  assert.equal(unsupportedModeRunsAs(['plan', 'acceptEdits', 'auto'], 'typo'), 'plan');
+  assert.equal(effectivePermissionMode(['plan', 'acceptEdits'], ''), 'acceptEdits');
   for (const mode of ['plan', 'bypassPermissions', 'read-only', 'danger-full-access']) {
     assert.equal(unsupportedModeRunsAs(two, mode), null, mode);
   }

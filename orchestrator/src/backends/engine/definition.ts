@@ -137,7 +137,8 @@ export type PermissionStrategy = {
    * reviewing model that decides every action and only sends up the doubtful
    * ones), and put that judge behind it at launch. A CLI without one leaves
    * `auto` out and lists `acceptEdits`: an agent set to `auto` then runs in
-   * `acceptEdits` (`AUTO_MODE_FALLBACK`), not in `plan`.
+   * `acceptEdits` (`AUTO_MODE_FALLBACK`), not in `plan`. An agent with no mode
+   * set resolves as `auto`, the product's default.
    */
   readonly supportedModes?: readonly PermissionMode[];
   /**

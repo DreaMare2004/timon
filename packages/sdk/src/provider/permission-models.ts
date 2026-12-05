@@ -55,10 +55,12 @@ export declare const AUTO_MODE_FALLBACK: PermissionMode;
  * Fail-closed: a mode in the list (or the sandbox name of one) runs as itself;
  * `auto` the list leaves out runs in `acceptEdits` when the list has it
  * (`AUTO_MODE_FALLBACK`: no judge, but no agent sent to read-only for it);
- * anything else — another mode, an unset one, a typo — runs in `plan`. A mode
- * is never raised: a provider that cannot ask for an approval does not turn
- * `default` into `bypassPermissions`. No list = the provider honours every
- * mode, and `mode` is returned untouched.
+ * any other mode — another one, a typo — runs in `plan`. An unset mode is the
+ * product's default, `auto`, and resolves as `auto` would: an agent nobody gave
+ * a mode keeps working when its provider declares its modes, instead of being
+ * sent to read-only. A mode is never raised: a provider that cannot ask for an
+ * approval does not turn `default` into `bypassPermissions`. No list = the
+ * provider honours every mode, and `mode` is returned untouched.
  */
 export declare function resolveSupportedPermissionMode(mode: string | null | undefined, supported: readonly string[] | null | undefined): string | undefined;
 /**

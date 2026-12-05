@@ -91,7 +91,8 @@ export type CatalogBackend = {
    *  Present only when true. */
   permissionModeApplied?: boolean;
   /** The only permission modes the provider honours (`PermissionStrategy.supportedModes`):
-   *  the selectors offer only these, and any other mode runs in `plan`.
+   *  the selectors offer only these, `auto` left out (or an unset mode) runs in
+ *  `acceptEdits` when listed, and any other mode runs in `plan`.
    *  Absent = every mode is honoured. */
   supportedPermissionModes?: string[];
   /** The agent is served by a remote session: Timon starts no process on this

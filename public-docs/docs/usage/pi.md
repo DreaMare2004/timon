@@ -40,7 +40,7 @@ Every tool call Pi makes goes through Timon first, and follows the agent's **per
 | Mode | What passes on its own | What asks you |
 |---|---|---|
 | `plan` | Reads, Timon's own tools and `timon` commands | Nothing: any edit or other command is refused |
-| `acceptEdits`, `auto` | Every command and edit that stays in the project: the working folder, the agent's extra folders with write access, the temporary folder | A write elsewhere, as an **Allow / Deny** card; a mission nobody watches is refused it at once |
+| `acceptEdits` | Every command and edit that stays in the project: the working folder, the agent's extra folders with write access, the temporary folder | A write elsewhere, as an **Allow / Deny** card; a mission nobody watches is refused it at once |
 | `bypassPermissions` | Everything | Nothing |
 
 Tools you allowed or disallowed for the agent are respected in every mode, and a few commands are always refused (`sudo`, shutting the machine down, restarting Timon). A refused call does not run: the agent is told why. A tool from an MCP server you added does not skip the card by describing itself as read-only.
@@ -51,4 +51,4 @@ Tools you allowed or disallowed for the agent are respected in every mode, and a
 - **Conversation titles come from another backend.** With Pi as the only backend, conversations keep their default title.
 - **No web tools in background jobs.** When Timon summarizes a conversation or runs Dreaming on Pi, Pi gets no tool at all: it answers from the text alone.
 - **No quota gauge.** Timon does not display your remaining usage.
-- **`auto` and `acceptEdits` behave the same** on Pi: both let edits inside the working folder through and ask about the rest.
+- **No Auto mode.** Auto hands each action to the CLI's own judge, and Pi has none: a Pi agent set to Auto, or given no mode, runs in **Accept edits**, and new Pi agents start there.
