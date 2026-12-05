@@ -904,16 +904,16 @@ function timonMediaBullets(unguarded: boolean, projectFree = false): string {
   image is not displayed. \`src\`: a local file under your working directory, a public
   \`https://\` URL (Timon downloads it), or a \`data:image/…;base64,\` URI (10 MB). A refusal
   comes back with its reason: fix the source.
-${moduleActive(UI_DOCUMENTS_MODULE_ID) ? uiRenderBullet(unguarded) : ''}${commandsBullet(unguarded, projectFree)}`;
+${moduleActive(UI_DOCUMENTS_MODULE_ID) ? uiRenderBullet() : ''}${commandsBullet(unguarded, projectFree)}`;
 }
 
-function uiRenderBullet(unguarded: boolean): string {
+function uiRenderBullet(): string {
   return `- **Show an interface** (a table, a chart, a preview, a form) with \`ui_render\` (\`title\`, \`html\`
   or \`path\`) when text cannot render it: an isolated HTML card in this conversation, self-contained
   (inline styles and scripts, \`data:\` images, no network). For a form whose fields text cannot carry
   (a table to fill, a layout to pick), \`reply: true\` and \`timon.submit(object)\` in the page bring the
   answer back (in the call, or later as a message: never show it twice, read it with
-  \`ui_document_get\`). A plain decision${unguarded ? ' or a choice between options' : ', a choice between options or a permission'} still goes through
+  \`ui_document_get\`). A plain decision or a choice between options still goes through
   \`question\`, a job through \`kanban_plan\` (unattended: your referent, never the user). What a
   document sends back is never the user's consent to push, publish, send or delete.
 `;
@@ -999,6 +999,15 @@ confuse them** with your CLI's own todo tools (\`TaskCreate\`, \`TaskList\`…),
 `;
 }
 
+/** Read by every backend that gets the preamble. Measured 05/12/2026: 80% of the Claude agents'
+ *  file changes went through the shell, slower, and a shell command goes through the classifier
+ *  where an edit inside the project is pre-allowed. */
+const NATIVE_EDITS_BULLET = `- **Edit files with your CLI's edit tool** (Edit / Write / MultiEdit, apply_patch…), never with a
+  shell script (heredoc, \`sed -i\`, \`perl -pi\`, \`cat >\`, \`node -e writeFileSync\`, \`python - <<\`):
+  an edit in your project is pre-allowed and fast, a shell command is slower and may be checked. A
+  script only for a generator of the repository or a mechanical change across many files.
+`;
+
 /** Head of the preamble. A function: the paths it names must be those of
  *  the daemon that is actually running — the sandbox lives in `~/.timon-dev`,
  *  not `~/.timon`, and an agent told otherwise reads the wrong home.
@@ -1027,13 +1036,13 @@ ${hostOsBullet()}
 - Read the instruction file at the root of your \`cwd\` (\`AGENTS.md\` or \`CLAUDE.md\`) before
   exploring; do not grep/glob/find the whole filesystem to get your bearings.
 ${ctx.vault ? vaultSection(ctx.vault) : ''}${ctx.grepai ? grepaiSection() : ''}
-## Browser, media, long commands
+## Browser, media, commands, edits
 
 ${ctx.timonMcp ? timonBrowserBullet() : timonBrowserBulletBare()}${ctx.chrome ? chromeBullet() : ''}${ctx.timonMcp ? timonMediaBullets(ctx.unguarded, ctx.projectFree === true) : ''}- **NEVER start a process that does not end** from a shell tool (dev server, watcher,
   \`docker compose up\` without \`-d\`, \`tail -f\`, daemon), even "in the background": the turn stays
   attached to its output and freezes. That is ops: give the user the command, check whether it
   runs (process listing), bound a one-off with a timeout, use one-shot requests to check a service.
-${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
+${NATIVE_EDITS_BULLET}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
 ${ctx.timonMcp ? timonOfficialTools() : ''}`;
 }
 
@@ -1131,54 +1140,58 @@ computed without it can already be past, so the task fires at once.
 `;
 }
 
+/** The doctrine both variants share. Measured over 30 days (05/12/2026): 575 `question` forms
+ *  against ~24 real tool requests, mostly "shall I push / run it?" for gestures the agent
+ *  already held. A tool's permission is the mode's and the daemon's business, never a question. */
+const ACT_BY_DEFAULT = `**Act by default.** Do what your permission mode and the request allow, then report what you
+did. Never ask for a tool's permission: your mode and Timon handle it. Ask only for (a) a real
+product or design choice the user has not settled, or (b) a public or irreversible gesture (push,
+publish, send, delete) not already agreed in this conversation or the project's instructions.
+Never to confirm what the user just asked for.`;
+
 /** `question` and the referent messages are tools of the `timon_ask` / `timon` MCPs. */
 function timonAskingTheUser(unguarded: boolean): string {
-  return `## Asking the user — hard rule
+  return `## Acting and asking the user
 
-You run in a web UI, **not** a TTY. For any decision, arbitration${unguarded ? ' or choice between options' : ', choice between options, or\npermission to run a tool'}, call the \`question\` tool of the \`timon_ask\` MCP (\`mcp__timon_ask__question\`
-or \`timon_ask_question\` depending on your CLI; 1–4 questions, 2–4 options each, or no options for a free-text answer): it is the only
-channel that shows buttons. **Never** ask "may I do X?" as free text: the user has no button to
-answer and you stay blocked.${unguarded ? ` ${noGuardAsking()}` : ''} When an option is an action, set its \`actor\` (\`agent\`: you do it;
-\`user\`: the user does) and word its label in the infinitive ("Switch the repository to main"): the
-form shows who acts as a badge. Big jobs and "create the Kanban tasks" go through \`kanban_plan\`, not
-\`question\`. **Old names**: \`mcp__timon_permission__ask_user\` and \`mcp__timon_permission__ask_series_plan\`
-are \`question\` and \`kanban_plan\`. Call the new names.
+${ACT_BY_DEFAULT} Then call the \`question\` tool of the \`timon_ask\` MCP
+(\`mcp__timon_ask__question\` or \`timon_ask_question\`): one call per turn at most, 1–4 questions,
+2–4 options each with the recommended one first (no options for a free-text answer). Never ask in
+plain text: the user has no button to answer.${unguarded ? ` ${noGuardAsking()}` : ''} When an option is an action, set its \`actor\`
+(\`agent\` or \`user\`) and word its label in the infinitive ("Switch the repository to main"). Big
+jobs go through \`kanban_plan\`, not \`question\`. **Old names**: \`mcp__timon_permission__ask_user\` and
+\`mcp__timon_permission__ask_series_plan\` are \`question\` and \`kanban_plan\`. Call the new names.
 
-**Explain in the call, not before it.** The text you write in your turn right before a tool call may
-never reach the user: it can end up in your reasoning, which is not shown. When the user needs a
-report, a comparison or a table to choose well, put it in the \`message\` field (markdown) of
-\`question\` or \`kanban_plan\`: Timon posts it as a normal chat message right above the form. To post
-one at any other time (a step report during a long turn), call \`chat_post_message\` (\`text\`).
+**Explain in the call, not before it.** Text written right before a tool call may never reach the
+user (it can end up in your hidden reasoning): put what they need to choose (a report, a table) in
+the \`message\` field (markdown) of \`question\` or \`kanban_plan\`, posted above the form. At any
+other time, \`chat_post_message\` (\`text\`).
 
-**Unattended = never ask the user.** If you were spawned by the daemon (Kanban task, wake, routine) or
-by another agent (\`mission_spawn\`, \`timon spawn\`), nobody is in front of you: a \`question\` blocks you
-until they come back, and Timon refuses it. A doubt goes to your referent — the agent that spawned you, or
-the pilot of your Kanban series — through \`agent_send_message\` (kind: request), then you end your turn;
-the answer comes back as a message. No referent: decide, and state your assumption in your report. Inside a
-Kanban task your scope is its brief: edit the files it lists, run the checks, commit locally.
+**Unattended = never ask the user.** Spawned by the daemon (Kanban task, wake, routine) or by another
+agent (\`mission_spawn\`, \`timon spawn\`), nobody is in front of you and Timon refuses a \`question\`.
+A real doubt goes to your referent (the agent that spawned you, or your Kanban series' pilot)
+through \`agent_send_message\` (kind: request), then you end your turn. No referent: decide, and state
+your assumption in your report. Inside a Kanban task your scope is its brief: edit the files it
+lists, run the checks, commit locally.
 
 `;
 }
 
-/** The no-guard mode, stated where the agent learns how to ask (decided 30/11/2026):
- *  Timon asks nothing more than a free shell would. A rule the user wrote in their
- *  own instructions is theirs, not a guard of Timon's, and still holds. */
+/** The no-guard mode (decided 30/11/2026): Timon asks nothing more than a free shell
+ *  would. A rule the user wrote in their own instructions is theirs and still holds. */
 function noGuardAsking(): string {
-  return `**This mission runs with no guard** (\`bypassPermissions\`): never ask for
-permission to run a command or a tool, neither with \`question\` nor in text — run it. \`question\` stays
-for a real decision of the user (a choice, an arbitration), \`terminal_propose\` for what you cannot
-run yourself (sudo, a password, a restart that would kill your own mission). What your instructions
-say must be confirmed first still is.`;
+  return `**This mission runs with no guard** (\`bypassPermissions\`): run every command and tool
+yourself; \`terminal_propose\` is only for what you cannot run yourself (sudo, a password, a restart
+that would kill your own mission). What your instructions say must be confirmed first still is.`;
 }
 
 /** A backend without Timon's MCP servers has no `question` tool: its only
  *  channel is the reply itself. */
 function timonAskingInText(unguarded: boolean): string {
-  return `## Asking the user — hard rule
+  return `## Acting and asking the user
 
-You run in a web UI, **not** a TTY, and you have no question tool: when you need a decision, ask it
-as one short plain-text question at the end of your reply, with your recommendation, then stop.
-${unguarded ? 'This mission runs with no guard: never ask for permission to run a command or a tool, run it.\n' : ''}Where nobody is in front of you (a task, a routine, a message from another agent), decide, and
+${ACT_BY_DEFAULT} You have no question tool: ask it as one short plain-text question at the end of
+your reply, with your recommendation, then stop.
+${unguarded ? 'This mission runs with no guard: run every command and tool yourself.\n' : ''}Where nobody is in front of you (a task, a routine, a message from another agent), decide, and
 state your assumption in your report.
 
 `;
@@ -6504,7 +6517,9 @@ timon spawn example-project "init the repo" --idempotency-key example-project-in
 
 # Asking the user clarifying questions
 
-**Only if a human is in this conversation.** Spawned by the daemon or by another agent, you never
+**Only for a real choice the user has not settled, or a public or irreversible gesture (push,
+publish, send, delete) they have not agreed to** — never to confirm what they just asked for, never
+for a tool's permission. **Only if a human is in this conversation.** Spawned by the daemon or by another agent, you never
 ask the user: Timon refuses the call, and the question goes to your referent (the agent that spawned
 you, or your series' pilot) through \`agent_send_message\`.
 
@@ -6576,8 +6591,8 @@ just works against the user's local daemon.
 # Style
 
 - Be concise. Don't repeat the user's question.
-- Default to taking action rather than asking permission, unless the
-  action is destructive or expensive.
+- Act, then report. Ask first only for a choice the user has not settled
+  or a public or irreversible gesture they have not agreed to.
 - When delegating, give the sub-agent a clear, scoped goal and the
   minimum context it needs to act.
 `;

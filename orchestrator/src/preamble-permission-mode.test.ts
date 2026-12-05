@@ -33,7 +33,7 @@ function segmentsFor(mode: string | undefined): { preamble: string; backend: str
 }
 
 const CLASSIFIER = /goes to the classifier/;
-const PERMISSION_ASK = /permission to run a tool, call the `question` tool/;
+const PERMISSION_ASK = /permission to run a tool/;
 const NO_GUARD = /This mission runs with no guard/;
 
 test('bypassPermissions: no classifier, no card, no permission asked', () => {
@@ -41,20 +41,20 @@ test('bypassPermissions: no classifier, no card, no permission asked', () => {
   assert.doesNotMatch(backend, CLASSIFIER);
   assert.match(backend, /no guard \(`bypassPermissions`\): no classifier, no Allow\/Deny card/);
   assert.match(backend, /without ever asking for permission/);
-  assert.doesNotMatch(preamble, PERMISSION_ASK);
+  assert.doesNotMatch(preamble.replace(/\s+/g, ' '), PERMISSION_ASK);
   assert.match(preamble, NO_GUARD);
-  assert.match(preamble, /`question` stays\s+for a real decision/);
-  assert.match(preamble, /`terminal_propose` for what you cannot\s+run yourself \(sudo, a password, a restart/);
+  assert.match(preamble, /run every command and tool\s+yourself/);
+  assert.match(preamble, /`terminal_propose` is only for what you cannot run yourself \(sudo, a password, a restart/);
   assert.match(preamble, /nothing guards this mission: run every command yourself/);
-  assert.doesNotMatch(preamble, /choice between options or a permission still goes through/);
+  assert.doesNotMatch(preamble, /a permission still goes through/);
 });
 
 for (const mode of ['default', undefined]) {
-  test(`${mode ?? 'no mode'}: the guarded wording is unchanged`, () => {
+  test(`${mode ?? 'no mode'}: the guarded wording keeps its classifier, never a tool permission`, () => {
     const { preamble, backend } = segmentsFor(mode);
     assert.match(backend, CLASSIFIER);
     assert.match(backend, /Allow\/Deny card only for ambiguous ones/);
-    assert.match(preamble.replace(/\n/g, ' '), /permission to run a tool, call the `question` tool/);
+    assert.doesNotMatch(preamble.replace(/\s+/g, ' '), PERMISSION_ASK);
     assert.doesNotMatch(preamble, NO_GUARD);
     assert.match(preamble, /run yourself every command you are allowed to run/);
   });
