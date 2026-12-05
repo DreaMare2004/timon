@@ -3985,6 +3985,11 @@ async function cmdHealth(argv) {
   if (h.dispatchHold && typeof h.dispatchHold.since === 'number') {
     out.push(`dispatch     : held for ${shortDuration(Date.now() - h.dispatchHold.since)}: ${h.dispatchHold.reason}`);
   }
+  for (const c of h.backendCooldowns ?? []) {
+    const what = c.kind === 'unavailable' ? 'unavailable' : 'usage limit reached';
+    const at = new Date(c.until).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    out.push(`backend      : ${c.backend} ${what} until ${at}${c.exact ? '' : ' (estimated)'}${c.window ? `, ${c.window}` : ''}`);
+  }
   if (h.daemon) {
     out.push(`heap         : ${h.daemon.heapUsedMb} MB used / ${h.daemon.heapLimitMb} MB limit — rss ${h.daemon.rssMb} MB`);
     out.push(`sse          : ${h.daemon.sse.clients} stream(s), ${h.daemon.sse.busEventListeners} bus listener(s)`);

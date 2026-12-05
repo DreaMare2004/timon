@@ -53,7 +53,9 @@ export function AccountStatusChip({ account }: { account: BackendAccount }): Rea
   const status = accountStatus(account);
   return (
     <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px]', STATUS_TONE[status])}>
-      {t(`backendAccounts.status.${status}`)}
+      {status === 'cooldown' && account.cooldownUntil
+        ? t('backendAccounts.status.cooldownUntil', { time: new Date(account.cooldownUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
+        : t(`backendAccounts.status.${status}`)}
     </span>
   );
 }
