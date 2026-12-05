@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { apiErrorMessage } from '@/lib/api-error';
 import { t as i18n } from '@/lib/i18n';
+import { permissionModeHint, permissionModeLabel } from '@/lib/permission-modes';
 import { cn } from '@/lib/utils';
 
 /** What the daemon says about the mission's level (`GET …/permission-mode`). */
@@ -23,18 +24,6 @@ export type PermissionModeState = {
   /** What this account may pick, lowest first. */
   choices: string[];
 };
-
-/** Levels the menu knows how to name. Anything else is shown by its raw name:
- *  a mode set by an administrator must stay legible, not vanish. */
-const KNOWN = ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions', 'dontAsk'] as const;
-
-export function permissionModeLabel(mode: string): string {
-  return (KNOWN as readonly string[]).includes(mode) ? i18n(`chatPage.permMode.label.${mode}`) : mode;
-}
-
-function permissionModeHint(mode: string): string | null {
-  return (KNOWN as readonly string[]).includes(mode) ? i18n(`chatPage.permMode.hint.${mode}`) : null;
-}
 
 export function parsePermissionModeState(raw: unknown): PermissionModeState | null {
   if (typeof raw !== 'object' || raw === null) return null;
