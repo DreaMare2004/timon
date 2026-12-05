@@ -3859,7 +3859,7 @@ const resolvedPermissionsStmt = db.prepare(
     ORDER BY id DESC`,
 );
 const listRunningMissionsStmt = db.prepare(
-  `SELECT id FROM missions WHERE status = 'running'`,
+  `SELECT id, started_at FROM missions WHERE status = 'running'`,
 );
 const listRunningMissionRowsStmt = db.prepare(
   `SELECT * FROM missions WHERE status = 'running'`,
@@ -3880,11 +3880,6 @@ const upsertPreludeFoldStmt = db.prepare(
      version = excluded.version, up_to = excluded.up_to, state = excluded.state, updated_at = excluded.updated_at`,
 );
 const getPreludeFoldStmt = db.prepare(`SELECT version, up_to, state FROM mission_prelude_fold WHERE mission_id = ?`);
-const markZombiesFailedStmt = db.prepare(
-  `UPDATE missions SET status = 'failed', ended_at = ?, exit_code = -1,
-                       interrupted_reason = COALESCE(interrupted_reason, 'crash')
-   WHERE status = 'running'`,
-);
 const markZombieFailedStmt = db.prepare(
   `UPDATE missions SET status = 'failed', ended_at = ?, exit_code = -1,
                        interrupted_reason = COALESCE(interrupted_reason, 'crash')
@@ -7725,16 +7720,20 @@ export const dbApi = {
   /** Mark failed every mission left `running` from a previous process and return,
    *  for each, its qualified death cause (see the statement's COALESCE: `crash` by
    *  default, the already-observed cause otherwise). */
-  markZombiesAsFailed(keep: ReadonlySet<string> = new Set()): Array<{ id: string; reason: InterruptionReason }> {
+  markZombiesAsFailed(
+    keep: ReadonlySet<string> = new Set(),
+    /** A mission started at or after this instant belongs to the current process, never to a dead one (#300). */
+    startedBefore: number = Number.POSITIVE_INFINITY,
+  ): Array<{ id: string; reason: InterruptionReason }> {
     // `keep`: the missions this boot reattached (a remote session still alive
     // on its server). The ids returned and the rows updated must be the same
     // set, or a reattached mission gets a `mission_complete` and returns twice.
-    const rows = (listRunningMissionsStmt.all() as { id: string }[]).filter((r) => !keep.has(r.id));
+    const rows = (listRunningMissionsStmt.all() as { id: string; started_at: number }[])
+      .filter((r) => !keep.has(r.id) && r.started_at < startedBefore);
     if (rows.length === 0) return [];
     const now = Date.now();
     db.transaction(() => {
-      if (keep.size === 0) markZombiesFailedStmt.run(now);
-      else for (const r of rows) markZombieFailedStmt.run(now, r.id);
+      for (const r of rows) markZombieFailedStmt.run(now, r.id);
       for (const r of rows) deleteRemoteResumeStmt.run(r.id);
     })();
     return rows.map((r) => {
