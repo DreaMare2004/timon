@@ -170,12 +170,55 @@ export function commandRequestView(row: CommandRequestRow, choices?: CommandDeci
   };
 }
 
+/**
+ * How long "Allow" on a command card lets the agent run that command without
+ * a second card: the agent is told at once (or as its next message), so a few
+ * minutes is enough, and an old approval never lingers.
+ */
+export const COMMAND_GRANT_TTL_MS = 5 * 60_000;
+
+type CommandGrant = { command: string; requestId: string; expiresAt: number };
+/** Pending one-shot approvals, by mission. In memory: a restart costs one more card, nothing else. */
+const GRANTS = new Map<string, CommandGrant[]>();
+
+function liveGrants(missionId: string, now: number): CommandGrant[] {
+  const kept = (GRANTS.get(missionId) ?? []).filter((g) => g.expiresAt > now);
+  if (kept.length) GRANTS.set(missionId, kept);
+  else GRANTS.delete(missionId);
+  return kept;
+}
+
+/**
+ * The owner allowed a command card: the shell call that follows, in the same
+ * mission and with the same command, must not ask them a second time.
+ */
+export function grantAllowedCommand(missionId: string, command: string, requestId: string, now: number = Date.now()): void {
+  const grants = liveGrants(missionId, now);
+  grants.push({ command: command.trim(), requestId, expiresAt: now + COMMAND_GRANT_TTL_MS });
+  GRANTS.set(missionId, grants);
+}
+
+/**
+ * Consumes the approval that covers this exact command in this mission, if one
+ * is still live, and returns the id of the card that gave it. Once only: the
+ * same command run again asks again.
+ */
+export function takeCommandGrant(missionId: string, command: string, now: number = Date.now()): string | null {
+  const grants = liveGrants(missionId, now);
+  const at = grants.findIndex((g) => g.command === command.trim());
+  if (at < 0) return null;
+  const [grant] = grants.splice(at, 1);
+  if (!grants.length) GRANTS.delete(missionId);
+  return grant!.requestId;
+}
+
 /** What the agent reads once the owner decided. */
 export function commandReply(status: CommandRequestStatus, command: string): string {
   switch (status) {
     case 'allow':
-      return `The user allowed \`${command}\`: run it yourself now with your shell tool `
-        + '(it may still raise its own permission card).';
+      return `The user allowed \`${command}\`: run it yourself now with your shell tool, exactly as written. `
+        + `Their approval covers this exact command once, for the next ${COMMAND_GRANT_TTL_MS / 60_000} minutes: `
+        + 'it raises no second card. Any other command is asked as usual.';
     case 'paste':
       return pasteReply(command);
     case 'done':
@@ -377,6 +420,8 @@ export function resolveCommandRequest(
   if (!offeredChoices(before, opts.permissionModel).includes(decision)) return { ok: false, error: 'not_offered' };
   if (!dbApi.settleCommandRequest(id, decision)) return { ok: false, error: 'already_decided' };
   const row = dbApi.getCommandRequest(id)!;
+  // Before the agent hears it: the shell call it makes next must find the approval.
+  if (decision === 'allow' && row.origin_kind === 'agent') grantAllowedCommand(row.mission_id, row.command, row.id);
   publish(row.mission_id, COMMAND_REQUEST_RESOLVED_EVENT, {
     id, status: row.status, origin, resolvedAt: row.resolved_at,
   });

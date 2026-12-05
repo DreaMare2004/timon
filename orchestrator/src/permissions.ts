@@ -54,7 +54,7 @@ import {
   MAX_HASH_BYTES, scriptPreviews, scriptsChanged, type ScriptCheck, type ScriptPreview, type ScriptPreviews,
 } from './script-preview.js';
 import type { PushFanoutResult } from './notifications.js';
-import { ownerCanPaste, pasteReply, shellCommandOf } from './plugins-bundled/terminal-web/command-requests.js';
+import { ownerCanPaste, pasteReply, shellCommandOf, takeCommandGrant } from './plugins-bundled/terminal-web/command-requests.js';
 import { emitQuestionEvent, type QuestionActor, type QuestionSnapshot } from './question-bus.js';
 import { formMessageOf, postAgentMessage, withoutFormMessage } from './chat-post.js';
 
@@ -961,14 +961,34 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
     }
   }
 
-  // 3 bis. An approval the human already widened to this session, or to every
+  const crossProject = input.crossProject?.length ? input.crossProject : null;
+
+  // 3 bis. The owner just allowed this exact command on a `terminal_propose`
+  //    card of this mission: the shell call that carries it out is that same
+  //    decision, not a new one, so it gets no second card. Once, for a few
+  //    minutes (`COMMAND_GRANT_TTL_MS`). A call that also writes another
+  //    project's files still asks: the command card never said so.
+  if (!crossProject) {
+    const line = shellCommandOfTool(input.tool_name, input.input);
+    const grantedBy = line ? takeCommandGrant(input.mission_id, line) : null;
+    if (grantedBy) {
+      const decision: PermissionDecision = { behavior: 'allow', updatedInput: input.input };
+      RESOLVED.set(key, decision);
+      dbApi.insertEvent(input.mission_id, 'permission_auto_allowed', {
+        tool_name: input.tool_name, tool_use_id: input.tool_use_id,
+        reason: 'command_request_allowed', command_request_id: grantedBy,
+      });
+      return Promise.resolve(decision);
+    }
+  }
+
+  // 3 ter. An approval the human already widened to this session, or to every
   //    mission of this agent, answers in their place. Only where Timon keeps
   //    them (`timonScopes`: claude, ACP): an agent with scopes of its own
   //    would not be asking.
   //    Nothing here reaches past the human click — the classifier's refusals
   //    never come this far (cf. `approval-rules.ts`). The scripts a command
   //    runs no longer bind it (05/12/2026): their preview is for the card.
-  const crossProject = input.crossProject?.length ? input.crossProject : null;
   const nativeScopes = !crossProject && !!input.scopes?.length;
   const call: ApprovalCall = { tool_name: input.tool_name, input: input.input, ...(input.acp ? { acp: input.acp } : {}) };
   const timonKeeps = !crossProject && input.timonScopes === true && !nativeScopes;

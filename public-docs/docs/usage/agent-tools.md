@@ -110,7 +110,9 @@ the app. Choose:
 
 - **Allow**: the agent runs it itself. Offered only while the agent can still
   act on your answer, and never on a backend that fixes its permissions when
-  the mission starts (Codex, Grok, Copilot).
+  the mission starts (Codex, Grok, Copilot). Your answer covers that exact
+  command once, for the next five minutes: running it does not show you a
+  second Allow / Deny card. Any other command is asked as usual.
 - **Paste into a terminal**: the command is typed, without Enter, in the
   terminal of the mission's project, also from a multichat cell. Read it,
   then press Enter yourself. The agent is told you run it. Nothing comes back
