@@ -609,6 +609,8 @@ export type RegisteredProfile = Omit<BackendProfile, 'envFrom' | 'requiredEnv' |
 export type DiscoveredModel = {
   slug: string;
   supportedReasoningLevels?: string[];
+  /** Context window in tokens, when the probe reports one (a positive integer; anything else is dropped). */
+  contextWindow?: number;
 };
 
 /**

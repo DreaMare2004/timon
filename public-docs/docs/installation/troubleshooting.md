@@ -120,6 +120,20 @@ role denies that permission on purpose (agent-to-agent messages, for one): only
 an administrator can lift it. A message between two agents of different teams
 is refused with `out_of_scope` and names both agents.
 
+## Windows: .NET commands fail only in missions
+
+If `dotnet restore`, `dotnet build` or `dotnet test` fails in a mission with
+NuGet's `Value cannot be null (path1)` but works in the built-in terminal,
+update Timon. Missions retain the daemon's `ProgramData`, `ProgramFiles`,
+`ProgramFiles(x86)`, `ProgramW6432`, `CommonProgramFiles`,
+`CommonProgramFiles(x86)`, `PROCESSOR_ARCHITECTURE` and `OS` variables when
+present, including differently capitalized names on Windows.
+
+Keep `secrets.inheritEnv` disabled: these system variables pass through the
+restricted environment without exposing the daemon's secrets. If the error
+persists, check that the variables are present in the daemon's OS account and
+send the diagnostic report.
+
 ## Windows: the installer ends with code -1073741819
 
 `-1073741819` is `0xC0000005` written as a signed number. A tester's Timon installer returned it when it started from an administrator session, and nothing was installed; the same command in a normal PowerShell window worked. (TIM-0160)

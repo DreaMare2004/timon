@@ -3991,7 +3991,8 @@
       "connected": "Connecté",
       "notConnected": "Non connecté",
       "reauth": "À reconnecter",
-      "cooldown": "Quota épuisé"
+      "cooldown": "Quota épuisé",
+      "cooldownUntil": "Limite d’usage atteinte jusqu’à {time}"
     },
     "form": {
       "backend": "Fournisseur",
