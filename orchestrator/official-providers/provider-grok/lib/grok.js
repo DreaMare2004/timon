@@ -95,13 +95,14 @@ function grokAuthSource() {
  * screens offer only these, the permission ceiling judges the mode an agent really runs in,
  * and any other mode (`dontAsk`, a typo) reaches `launch` already resolved to `plan`.
  *
- * `auto` stays listed although grok's native judge is not wired (see below): removing it
- * before the daemon resolves an undeclared `auto` to `acceptEdits` would drop every grok
- * agent on the default `auto` to `plan`, read-only.
+ * No `auto`: grok's own judge is unusable headless (see below), and Timon has none
+ * to put behind it. The daemon runs an agent left on `auto` in `acceptEdits`
+ * (`AUTO_MODE_FALLBACK`), so it keeps working in its project, and the screens no
+ * longer offer a judge this provider does not have.
  */
-const GROK_SUPPORTED_MODES = ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions'];
+const GROK_SUPPORTED_MODES = ['plan', 'default', 'acceptEdits', 'bypassPermissions'];
 /** Timon modes that let an agent work in its project: grok runs them in always-approve. */
-const GROK_PROJECT_MODES = new Set(['default', 'acceptEdits', 'auto']);
+const GROK_PROJECT_MODES = new Set(['default', 'acceptEdits']);
 /**
  * `agent.permission_mode` → grok's `--permission-mode`.
  *
@@ -117,40 +118,27 @@ const GROK_PROJECT_MODES = new Set(['default', 'acceptEdits', 'auto']);
  * ends on an error with no card and no resume. In `default`, a plain
  * `git push` does it.
  *
- * The CLI's own judge, `auto` ("Auto-review", a classifier), was measured again
- * on grok 1.0.77 (05/12/2026, throwaway project, gap between
- * `shell.turn.inference_done` and `shell.tool.exec_done` in
- * `<GROK_HOME>/logs/unified.jsonl`). It sits behind a gate,
- * `[auto_mode] enabled = true` in config.toml (or `GROK_AUTO_PERMISSION_MODE=1`):
- * without it, `--permission-mode auto` silently runs as `default`. With it:
+ * The CLI's own judge, `auto` ("Auto-review", a classifier), measured on grok
+ * 1.0.77 (05/12/2026, `<GROK_HOME>/logs/unified.jsonl`), is out too:
  *
- *  - read-only and local shell commands, and every file edit (outside the
- *    project included), run unreviewed in under 50 ms;
- *  - the reviewed ones wait: `curl` GET 3 s, `git push` to a local bare
- *    repository 5 s, a batch of three shell calls 6.6 s, a batch of three MCP
- *    calls 12 s (Timon's own tools are MCP calls);
- *  - what it blocks (force-push, `rm -rf .`, a token posted to an outside host)
- *    comes back to the model as a tool error with its reason, and the turn goes
- *    on: the behaviour Timon's Auto wants;
- *  - but what it routes to a prompt instead (an edit of `~/.bashrc`, through
- *    the shell or the edit tool, reaches no review at all) kills the turn as
- *    above. Grok 1.0.5 did the same on three parallel `use_tool` calls; 1.0.77
- *    lets those through.
+ *  - it sits behind `[auto_mode] enabled = true` (or `GROK_AUTO_PERMISSION_MODE=1`);
+ *    without it, `--permission-mode auto` silently runs as `default`;
+ *  - a reviewed call waits 3 to 12 s (a batch of three MCP calls, which is what
+ *    Timon's own tools are, took 12 s);
+ *  - what it routes to a prompt rather than judging (an edit of `~/.bashrc`)
+ *    kills the turn as above, as grok 1.0.5 already did.
  *
- * So no guarded mode of the CLI is usable: killed turns rule `auto` out, as they
- * did on 1.0.5. Timon's own guarded modes (`auto`,
- * `acceptEdits`, `default`) mean "work freely in the project": they run in
- * always-approve, and what keeps the agent inside its project is Timon's mission
- * fence (Landlock on Linux, Seatbelt on macOS), which lets a fenced launch write
- * only in its working directory, its git folders and the folders the agent was
- * given. Before that, they ran in `plan`, and a grok agent left on the default
- * `auto` could read but never edit nor run a command. Windows has no fence: there
- * the `--deny` rules below are the only limit, as they are on a machine where the
- * fence is switched off (the user documentation says so).
+ * So Timon's guarded modes (`acceptEdits`, `default`) mean "work freely in the
+ * project": they run in always-approve, and what keeps the agent inside its
+ * project is Timon's mission fence (Landlock on Linux, Seatbelt on macOS), which
+ * lets a fenced launch write only in its working directory, its git folders and
+ * the folders the agent was given. Windows has no fence: there the `--deny`
+ * rules below are the only limit, as they are on a machine where the fence is
+ * switched off (the user documentation says so).
  *
- * `plan` and every other name (`dontAsk`, another dialect's word, nothing) run
- * in `plan`, which runs no tool. Applied here too so the plugin keeps
- * to it on a daemon that does not resolve the mode. The `--deny` rules stay in
+ * `plan` and every other name (`auto`, which the daemon resolves to `acceptEdits`
+ * before launch, `dontAsk`, another dialect's word, nothing) run in `plan`, which
+ * runs no tool: the plugin alone never raises a mode. The `--deny` rules stay in
  * force under always-approve (deny wins over everything else).
  */
 function permissionModeForGrok(permissionMode) {

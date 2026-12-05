@@ -199,8 +199,8 @@ Cf. `Backend.sessionStore`.
 > `readonly` `optional` **supportedPermissionModes?**: readonly `string`[]
 
 The only permission modes the provider honours (`PermissionStrategy.supportedModes`):
-every other one runs in `plan` (`resolveSupportedPermissionMode`). Absent =
-every mode is honoured.
+`auto` left out runs in `acceptEdits` when listed, every other one runs in
+`plan` (`resolveSupportedPermissionMode`). Absent = every mode is honoured.
 
 ***
 
