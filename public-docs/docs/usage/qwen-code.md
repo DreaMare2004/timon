@@ -42,11 +42,10 @@ Timon does not pick a model for Qwen Code: the default is Qwen Code's own. The m
 
 Qwen Code **asks before it edits a file or runs a command**. The request appears as an **Allow / Deny** card, like on the other backends, and the agent's permission mode applies to it. Timon starts Qwen Code in its `default` approval mode, whatever its own settings say, so that its `auto` and `yolo` modes never let a tool through without that card. The **Plan** permission mode switches Qwen Code to its own plan mode, which analyses without changing anything. When Qwen Code offers it, **Always allow** lets Qwen Code remember the approval on its side.
 
-Replies stream into the chat and tool calls appear with their results. **Stop** in a chat ends the current turn and keeps the conversation; after a restart, the mission reopens its Qwen Code session. Timon's own tools (Kanban, questions, missions, memory) and the stdio MCP servers configured for the agent reach Qwen Code.
+Replies stream into the chat and tool calls appear with their results. **Stop** in a chat ends the current turn and keeps the conversation; after a restart, the mission reopens its Qwen Code session. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio and HTTP, reach Qwen Code.
 
 ## Limitations
 
 - **Not yet tried on a tester's own account.** Timon was checked against Qwen Code 0.28.4 and a scripted stand-in, not a full session on a Qwen OAuth or Coding Plan account, so a first mission may still fail. Report what you see.
-- **HTTP MCP servers are not passed on.** MCP servers you added over HTTP do not reach Qwen Code agents.
 - **No live model switch.** A model change applies from the next session.
 - **No quota gauge.** Timon does not display your remaining usage.
