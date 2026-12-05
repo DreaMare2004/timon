@@ -2141,7 +2141,9 @@ async function launchMissionProcess(
   // a fenced launch needs (`mission-fence-state.ts`). Released however the launch ends.
   const account = credentialAccountOf(backend.name);
   const project = cfg.project ?? projectFromCwd(cfg.cwd) ?? undefined;
-  const fenced = account !== null && missionFenceExpected({ agent: agentName, ...(project ? { project } : {}) });
+  const fenced = account !== null && missionFenceExpected({
+    agent: agentName, ...(project ? { project } : {}), unguarded: runsUnguarded(cfg.permission_mode),
+  });
   const prepared = prepareMissionLaunch(missionId, { account, fenced });
   try {
     return await spawnMissionProcess(backend, spawnOpts, cfg, missionId, agentName, seal, trust, confirmSpawn);
@@ -2222,10 +2224,14 @@ async function spawnMissionProcess(
   // the mission's own folders of the Timon home and nothing else. A CLI whose
   // own sandbox cannot run inside it says how to turn that sandbox off; the
   // fence then applies the level instead, and only when it does apply.
+  // `spawnTurn` resolved the level the backend really runs, mission override
+  // included: an unguarded one gets the fence that keeps only Timon's own files,
+  // and a change of level relaunches the CLI, hence its fence.
   const launch = wrapMissionLaunch(backendBin, spec.args, missionId, {
     cwd: cwd ?? undefined,
     backend: backend.name,
     timonHome: TIMON_HOME,
+    unguarded: runsUnguarded(cfg.permission_mode),
     nestedSandbox: nestedSandboxOf(backend.name),
     interpreter,
     ...missionFenceTarget({ missionId, agentName, project, backend: backend.name, cwd: cwd ?? null, mcpServers: cfg.mcp_servers ?? [] }),
@@ -4747,7 +4753,7 @@ function noteFenceSuspicionIn(agent: RunningAgent, output: string): FenceSuspici
   agent.fenceSuspected = true;
   const suspicion: FenceSuspicion = {
     missionId: agent.missionId, agent: agent.agentName, backend: agent.backend.name,
-    mechanism: fence.mechanism, stage: 'run', said, setting: FENCE_SETTING,
+    mechanism: fence.mechanism, stage: 'run', said, unguarded: fence.policy.unguarded === true, setting: FENCE_SETTING,
   };
   console.warn(`[fence] mission ${agent.missionId.slice(0, 8)}: ${fenceSuspicionMessage(suspicion)}`);
   const body = { type: 'fence_suspected', ...suspicion };

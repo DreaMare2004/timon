@@ -108,6 +108,20 @@ test('a fence that answers wraps the CLI, with the policy under the folder no mi
   assert.deepEqual(warnings, []);
 });
 
+test('an unguarded launch hands the launcher the fence that keeps only Timon\'s own files', () => {
+  const fence = fakeFence({ available: true, abi: 6 });
+  const launch = fenceMissionCommand('/usr/bin/claude', ['-p'], 'unit-u1', { ...TARGET, unguarded: true }, { mode: 'auto', fence, warn: () => {} });
+  const policy = fence.policies[0];
+  assert.equal(policy?.unguarded, true);
+  assert.equal(policy?.unixSockets, 'allow');
+  assert.ok(policy?.deny.includes(TH), 'the Timon home stays refused');
+  assert.equal(launch.fence?.state === 'fenced' && launch.fence.policy, policy, 'a refusal is checked against that very policy');
+  const guarded = fakeFence({ available: true, abi: 6 });
+  fenceMissionCommand('/usr/bin/claude', ['-p'], 'unit-u2', TARGET, { mode: 'auto', fence: guarded, warn: () => {} });
+  assert.equal(guarded.policies[0]?.unguarded, undefined);
+  assert.equal(guarded.policies[0]?.unixSockets, 'deny');
+});
+
 /* ── A CLI's own sandbox under the fence (`PermissionStrategy.nestedSandbox`) ── */
 
 const NESTED = { level: { flag: '--sandbox', off: 'danger-full-access', readOnly: ['read-only'] } } as const;
@@ -1027,6 +1041,9 @@ test('a launch is expected fenced against the keychain only with a ready fence a
   assert.equal(missionFenceExpected({ agent: 'coder' }, on(isolation('auto', { writable: ['~/'] }))), false, 'the whole home, globally');
   assert.equal(missionFenceExpected({ agent: 'coder' }, on(isolation('auto', { writable: ['~/Library/Caches'] }))), true, 'a sibling folder');
   assert.equal(missionFenceExpected({ agent: 'coder' }, { ...on(byAgent), platform: 'linux' }), true, 'no such store off macOS');
+  // An unguarded mission's fence writes the whole home: the CLI renews its entry in place.
+  assert.equal(missionFenceExpected({ agent: 'other', unguarded: true }, on(isolation('auto'))), false, 'an unguarded mission');
+  assert.equal(missionFenceExpected({ agent: 'other', unguarded: false }, on(isolation('auto'))), true);
 });
 
 test('an exception on a folder that does not exist is said once, naming the setting', async () => {

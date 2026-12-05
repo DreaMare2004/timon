@@ -28,9 +28,28 @@ Inside the fence, a mission:
 - cannot open Unix sockets: Docker, `ssh-agent` (so no `git push` over SSH from a mission), the desktop session bus and the display server are out of its reach, because each of them would run what the mission asks for outside the fence. On Linux the session bus is also the way to the system keychain, so a CLI that keeps its sign-in only there finds none in a mission: Antigravity is signed in with a command that saves its sign-in in its own folder instead ([Antigravity](antigravity.md#set-it-up)). Hermes reaches its own background process through one, so it does not answer in a fenced mission ([Hermes](hermes.md#limitations)). An exception opens them for one agent or project;
 - keeps the network: the internet, your local network and Timon's own interface, where it acts with the permissions of the account that started it.
 
+This is the fence of a mission in every permission mode but **Bypass**. A mission in full access gets a looser one, described in [Missions in full access](#missions-in-full-access).
+
 When `workspacesRoot` is not set, the agents created during setup without a project folder work in `~/.timon/workspace/home`, and the demo project lives in `~/.timon/workspace/timon-demo`. A mission never receives the `~/.timon/workspace` folder itself, which holds the other agents' folders, with one exception: an agent whose working folder is exactly that folder, as setup made it up to version 0.1.8, keeps it, for reading and writing. Its missions then also reach the other folders in it, and the daemon log says so once for each such agent. Give that agent a project folder, or a folder inside `~/.timon/workspace`, to fence it more tightly.
 
-Codex and Claude Code have sandboxes of their own, which cannot run inside another one. In a fenced mission, Timon turns them off and the fence takes over: for Codex, it applies the permission level you chose, so a read-only mission cannot write its working folder either. Full access does not open your home folder for writing.
+Codex and Claude Code have sandboxes of their own, which cannot run inside another one. In a fenced mission, Timon turns them off and the fence takes over: for Codex, it applies the permission level you chose, so a read-only mission cannot write its working folder either.
+
+## Missions in full access
+
+When a mission runs in the **Bypass** permission mode (`bypassPermissions`, or `danger-full-access` for Codex), you trust its agent with your account: the fence then only keeps **Timon's own files** from it. Such a mission:
+
+- can write everything your account can write: your home folder, your other repositories, your tools' settings and caches;
+- can open Unix sockets: Docker, `ssh-agent` (so `git push` over SSH works), the desktop session bus and, through it, the system keychain. On macOS it can also update your login keychain, so a CLI renews its own sign-in;
+- can read your SSH and GPG keys, your cloud credentials and the sign-in of the other coding CLIs, which `git push`, `gh` and the cloud CLIs need;
+- still cannot read or change Timon's data folder, except its own folders in it, as above: the operator token, the key of the secrets vault, the database and the configuration stay out of its reach. A folder you list in `host.isolation.deny` stays closed too.
+
+The mode is read when the mission's CLI starts. Changing the permission mode of a running mission restarts its CLI, which gets the fence of the new mode.
+
+On Linux, Landlock cannot keep a folder closed inside a folder it opens. A mission in full access therefore cannot create a new file or folder directly in the folders that contain Timon's data folder (usually your home folder itself, `~`): it can change the files already there, and write anywhere below them. A tool that saves a file at the top of your home folder by writing a new one and renaming it (some `git config --global` writes, a shell history) fails there.
+
+Full access widens what an agent misled by what it reads (a web page, an issue, a file of a repository) can do: it can change your shell profile, your git settings or the programs your account starts, which run later outside any fence. Keep it for agents and tasks you trust.
+
+When the fence refuses a path to such a mission, the chat names **the protection of Timon's files**, the path, and the one setting that lifts it: setting the **Mode** to **Off**, which removes the protection for every mission.
 
 ## What it does not cover
 
