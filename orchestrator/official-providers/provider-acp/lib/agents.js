@@ -170,6 +170,38 @@ export function antigravityUsage(services, gaugeOn = () => true) {
   };
 }
 
+/**
+ * The session mode each agent is switched to from the mission's permission mode (`AcpAgentSpec.sessionModes`),
+ * by the ids it announces in `session/new`. A mode left out keeps the one the agent opened the session in, and
+ * whatever the agent still asks about reaches the daemon's permission gate, which settles it by the mission's
+ * mode. `dontAsk` is never mapped: its refusals are the gate's, an agent mode would only approve more.
+ *
+ * agy 1.5.21 announces `default` (asks before edits and commands), `accept-edits` (approves edits in the
+ * workspace), `auto` (approves edits and safe commands, asks before irreversible actions) and `plan`, both as
+ * `modes` and as a `mode` config option. It has no session mode that approves everything: `auto` is the most
+ * permissive, and its remaining questions are the gate's to approve under `bypassPermissions`.
+ */
+const ANTIGRAVITY_SESSION_MODES = Object.freeze({
+  plan: 'plan',
+  default: 'default',
+  acceptEdits: 'accept-edits',
+  auto: 'accept-edits',
+  bypassPermissions: 'auto',
+});
+
+/**
+ * hermes-agent 0.22.5 announces edit modes only: `default` (asks before edits), `accept_edits` (approves
+ * edits in the workspace and the temporary folder) and `dont_ask` (approves edits anywhere for the session);
+ * sensitive paths always ask, commands are not covered. No plan mode: `plan` keeps `default`, and the gate
+ * refuses what a plan must not do.
+ */
+const HERMES_SESSION_MODES = Object.freeze({
+  default: 'default',
+  acceptEdits: 'accept_edits',
+  auto: 'accept_edits',
+  bypassPermissions: 'dont_ask',
+});
+
 /** @type {readonly AcpAgentSpec[]} */
 export const ACP_AGENTS = Object.freeze([
   {
@@ -182,6 +214,9 @@ export const ACP_AGENTS = Object.freeze([
     // A one-shot reads no file of the project: its MCP servers were started, its `.opencode/` plugins run (TODO #587).
     oneShotEnv: { OPENCODE_DISABLE_PROJECT_CONFIG: '1' },
     env: (spawn) => (spawn.oneShot ? { OPENCODE_CONFIG_CONTENT: opencodeOneShotConfig(spawn.cfg.cwd ?? process.cwd()) } : {}),
+    // No `sessionModes`. opencode 1.19.5 announces a `mode` option, `build` and `plan`, which pick one of its
+    // agents: switching would leave the agent a one-shot is confined to (a one-shot runs in `plan`), and
+    // `build` may not be the person's `default_agent`. It arbitrates its own tool uses all the same.
     modelProbe: 'session-new',
     signIn: {
       byMethod: { 'opencode-login': 'run `opencode auth login` in a terminal on this machine, then retry' },
@@ -196,6 +231,7 @@ export const ACP_AGENTS = Object.freeze([
     // `hermes-acp` speaks the protocol as launched.
     args: [],
     permissionsByAgent: false,
+    sessionModes: HERMES_SESSION_MODES,
     modelProbe: 'session-new',
     // `hermes-acp` is the stdio server Timon starts: run by hand it opens nothing and waits, which a
     // tester took for a sign-in stuck on a browser (TIM-0153). The sentence names the command that does sign in.
@@ -217,12 +253,11 @@ export const ACP_AGENTS = Object.freeze([
     // `session/new` is started and its tool called; a session is found again by `session/resume` and by
     // `session/load` after the process died.
     id: 'antigravity',
-    // A whole CLI whose `acp` subcommand speaks the protocol. No `--dangerously-skip-permissions`: the
-    // session stays in agy's `default` mode, which asks before every edit, command and MCP tool, so each
-    // one reaches Timon's card and classifier (agy's own permission rules still decide what it never asks
-    // about). `AcpAgentSpec` has no hook to pick another of agy's session modes from `permission_mode`.
+    // A whole CLI whose `acp` subcommand speaks the protocol. No `--dangerously-skip-permissions`: it is a
+    // flag of the process, fixed for every mode, while the mission's mode picks one of agy's session modes.
     args: ['acp'],
     permissionsByAgent: false,
+    sessionModes: ANTIGRAVITY_SESSION_MODES,
     env: () => ({ ...ANTIGRAVITY_ENV }),
     modelProbe: 'session-new',
     // No `authenticateWith` (`ANTIGRAVITY_AUTH_METHOD`): it would open a browser page nobody can finish.
