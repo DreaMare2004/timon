@@ -6845,23 +6845,25 @@ function finalizeUnservedTask(agent: RunningAgent): void {
  * watches. A conversion mission is never allowed by its mode, and its shell or
  * write tools are denied before any card (TODO #469).
  */
-const sessionPermissionGate: PermissionGate = async (input) => {
+export const sessionPermissionGate: PermissionGate = async (input) => {
   // A conversion mission is never auto-allowed, and its shell or write cards never open (TODO #469).
   const conversion = conversionMissionById(input.mission_id) !== null;
   const refusal = conversion ? conversionToolCardRefusal(input.tool_name) : null;
   if (refusal) return { behavior: 'deny', message: refusal };
   if (!conversion) {
     const { crossProjectWriteGuard, permissionModeVerdict } = await import('./cross-project-guard.js');
+    // An ACP request is named after its title: its kind and the files it names say what it writes.
+    const call = input.acp ?? null;
     // A write into another project's folder is a person's call, outside bypass (TODO #1239).
     const verdict = await crossProjectWriteGuard({
       missionId: input.mission_id, agent: input.agent, toolName: input.tool_name, input: input.input,
-      toolUseId: input.tool_use_id, ...(input.signal ? { signal: input.signal } : {}),
+      toolUseId: input.tool_use_id, call, ...(input.signal ? { signal: input.signal } : {}),
       ...(input.retireAtOnce ? { retireAtOnce: true } : {}),
     });
     if (verdict.decision === 'allow') return { behavior: 'allow' };
     if (verdict.decision === 'deny') return { behavior: 'deny', message: verdict.message };
     const byMode = permissionModeVerdict({
-      missionId: input.mission_id, toolName: input.tool_name, input: input.input, toolUseId: input.tool_use_id,
+      missionId: input.mission_id, toolName: input.tool_name, input: input.input, toolUseId: input.tool_use_id, call,
     });
     if (byMode.decision === 'allow') return { behavior: 'allow' };
     if (byMode.decision === 'deny') return { behavior: 'deny', message: byMode.message };

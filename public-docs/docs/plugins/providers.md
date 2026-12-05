@@ -950,6 +950,15 @@ mode Timon selected last time. Map every permission mode you can to keep it in
 step. Every permission request the agent sends still reaches the card and the
 classifier.
 
+Some agents take part of their behaviour only as a flag of the process, such as
+one that lifts their own sandbox. `launchArgs(spawn)` returns arguments added
+after `args` for one launch, and sees the launch's permission mode in
+`spawn.cfg.permission_mode`. An ACP session keeps the mode it was launched
+with, so the flag holds for the whole process. The model probe never gets
+these arguments. Antigravity's row adds `--dangerously-skip-permissions` under
+`bypassPermissions` only: there, Timon's gate already allows every request, and
+the flag also runs agy's commands outside its own terminal sandbox.
+
 Timon declares the HTTP MCP servers of a session (ACP's `McpServerHttp`) only to
 an agent that announces `mcpCapabilities.http` when it starts, because an entry
 an agent refuses fails the whole `session/new`. Some agents announce nothing yet

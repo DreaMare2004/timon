@@ -188,7 +188,7 @@ export function antigravityUsage(services, gaugeOn = () => true) {
  * agy 1.5.21 announces `default` (asks before edits and commands), `accept-edits` (approves edits in the
  * workspace), `auto` (approves edits and safe commands, asks before irreversible actions) and `plan`, both as
  * `modes` and as a `mode` config option. It has no session mode that approves everything: `auto` is the most
- * permissive, and its remaining questions are the gate's to approve under `bypassPermissions`.
+ * permissive, and a `bypassPermissions` mission also gets the process flag that does (`antigravityLaunchArgs`).
  */
 const ANTIGRAVITY_SESSION_MODES = Object.freeze({
   plan: 'plan',
@@ -197,6 +197,24 @@ const ANTIGRAVITY_SESSION_MODES = Object.freeze({
   auto: 'accept-edits',
   bypassPermissions: 'auto',
 });
+
+/**
+ * What an `agy` mission in `bypassPermissions` is launched with on top of `acp`. Its session modes all run its
+ * commands in its own terminal sandbox (agy 1.5.25, measured on 05/12/2026: in `auto`, a DNS lookup answers
+ * `EAI_AGAIN`, `git commit` meets a read-only `.git`), and the agent then retries each command with
+ * `BypassSandbox: true`. `--dangerously-skip-permissions` runs them outside it (the same lookup resolves, the
+ * `BypassSandbox` parameter disappears) and approves every tool use, which is what Timon's gate answers in
+ * bypass anyway. Never for a daemon one-shot, whose requests must all be refused, nor for any other mode:
+ * there the fence and the gate confine the mission, and agy's sandbox stays one more layer.
+ *
+ * @param {import('@timon-ai/sdk/provider').BuildSpawnOpts} spawn
+ * @returns {string[]}
+ */
+export function antigravityLaunchArgs(spawn) {
+  const mode = spawn.cfg.permission_mode;
+  const bypass = mode === 'bypassPermissions' || mode === 'danger-full-access';
+  return bypass && spawn.oneShot !== true ? ['--dangerously-skip-permissions'] : [];
+}
 
 /**
  * hermes-agent 0.22.5 announces edit modes only: `default` (asks before edits), `accept_edits` (approves
@@ -262,9 +280,10 @@ export const ACP_AGENTS = Object.freeze([
     // `session/new` is started and its tool called; a session is found again by `session/resume` and by
     // `session/load` after the process died.
     id: 'antigravity',
-    // A whole CLI whose `acp` subcommand speaks the protocol. No `--dangerously-skip-permissions`: it is a
-    // flag of the process, fixed for every mode, while the mission's mode picks one of agy's session modes.
+    // A whole CLI whose `acp` subcommand speaks the protocol. The mission's mode picks one of agy's session
+    // modes, and in bypass adds the flag that lifts its terminal sandbox (`antigravityLaunchArgs`).
     args: ['acp'],
+    launchArgs: antigravityLaunchArgs,
     permissionsByAgent: false,
     sessionModes: ANTIGRAVITY_SESSION_MODES,
     env: (spawn) => antigravityEnv(spawn.unixSocketsDenied === true),

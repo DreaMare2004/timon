@@ -71,19 +71,28 @@ export function isInside(root: string, child: string, platform: Platform = proce
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
-/** The path as the disk resolves it (symbolic links followed), or as written when it does not exist yet. */
+/**
+ * The path as the disk resolves it (symbolic links followed). A path that does
+ * not exist yet is resolved from its deepest existing folder, so a link higher
+ * up (`project/link/new/file.txt`, the link leading out of the project) still
+ * counts where it leads.
+ */
 export function realOrResolved(path: string): string {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    // A file about to be created: resolve its folder instead.
-    const parent = resolve(path, '..');
-    if (parent === path) return path;
+  const absolute = resolve(path);
+  const rest: string[] = [];
+  let at = absolute;
+  for (;;) {
+    let real: string;
     try {
-      return resolve(realpathSync.native(parent), basename(path));
+      real = realpathSync.native(at);
     } catch {
-      return resolve(path);
+      const parent = resolve(at, '..');
+      if (parent === at) return absolute;
+      rest.push(basename(at));
+      at = parent;
+      continue;
     }
+    return rest.length ? resolve(real, ...rest.reverse()) : real;
   }
 }
 
@@ -340,6 +349,85 @@ export function writeTargetsOf(toolName: string, input: unknown, cwd: string, ho
   return [...new Set(targets)];
 }
 
+/**
+ * What a session driver says of a call besides its input: ACP's `kind` and the
+ * files the request names (`locations`, the paths of its diffs). For such a
+ * call the tool name is the request's TITLE (`File ../other/x.txt`), which no
+ * name-based reading recognises as a write.
+ */
+export type SessionCall = { readonly kind: string | null; readonly paths: readonly string[] };
+
+/** ACP kinds that change files. */
+const WRITE_KINDS = new Set(['edit', 'delete', 'move']);
+/** ACP kinds that change nothing: what they name is read, never written. */
+const READ_KINDS = new Set(['read', 'search', 'think', 'fetch']);
+const COMMAND_FIELDS = ['command', 'commandline', 'cmd', 'script'];
+const WORKDIR_FIELDS = ['workdir', 'cwd', 'working_directory', 'workingdirectory'];
+
+/** A field of `input` by any of `names`, whatever its case (agy says `CommandLine`, opencode `command`). */
+function fieldOf(input: unknown, names: readonly string[]): unknown {
+  if (!isRecord(input)) return undefined;
+  for (const [key, value] of Object.entries(input)) {
+    if (names.includes(key.toLowerCase())) return value;
+  }
+  return undefined;
+}
+
+/** The command line of an `execute` call: its input's, or its title (agy titles a call with its command). */
+function sessionCommandOf(title: string, input: unknown): string | null {
+  const raw = fieldOf(input, COMMAND_FIELDS);
+  const text = typeof raw === 'string' ? raw
+    : Array.isArray(raw) && raw.every((p) => typeof p === 'string') ? raw.join(' ')
+      : title.trim();
+  return text && text.length <= MAX_INPUT_CHARS ? text : null;
+}
+
+export type CallTargets = {
+  /** Absolute paths the call may write. */
+  targets: string[];
+  /** The call writes (by its kind) yet names no path Timon can read: it cannot be placed. */
+  unread: boolean;
+};
+
+/**
+ * The paths a tool call may write, with what a session driver says of it.
+ * Without `call` (claude, codex), or for a kind that says nothing, the reading
+ * of `writeTargetsOf`. A write kind reads the files the request names, relative
+ * ones against `cwd`, and its input as an edit tool's; an `execute` reads its
+ * command with the shell reading. A write it cannot place is `unread`: the
+ * caller must not take it for a write inside the project.
+ */
+export function callWriteTargets(
+  toolName: string,
+  input: unknown,
+  cwd: string,
+  call?: SessionCall | null,
+  home: string = homedir(),
+): CallTargets {
+  const kind = call?.kind?.trim().toLowerCase() || null;
+  if (!call || !kind || !(WRITE_KINDS.has(kind) || READ_KINDS.has(kind) || kind === 'execute')) {
+    return { targets: writeTargetsOf(toolName, input, cwd, home), unread: false };
+  }
+  if (READ_KINDS.has(kind)) return { targets: [], unread: false };
+  if (kind === 'execute') {
+    const command = sessionCommandOf(toolName, input);
+    if (command === null) return { targets: [], unread: true };
+    const own = fieldOf(input, WORKDIR_FIELDS);
+    const base = typeof own === 'string' && own ? resolve(cwd, expandHome(own, home) ?? cwd) : cwd;
+    return { targets: shellWriteTargets(command, base, home), unread: false };
+  }
+  const targets: string[] = [];
+  for (const raw of call.paths.slice(0, 64)) {
+    const text = raw.trim().replace(/^file:\/\//, '');
+    const expanded = text && !text.includes('\n') ? expandHome(text, home) : null;
+    if (expanded) targets.push(resolve(cwd, expanded));
+  }
+  // Its input read as an edit tool's, whatever its title says.
+  targets.push(...writeTargetsOf('edit', input, cwd, home));
+  const unique = [...new Set(targets)];
+  return { targets: unique, unread: unique.length === 0 };
+}
+
 /* ── Projects ────────────────────────────────────────────────────────────── */
 
 export type ProjectRoot = { slug: string; root: string };
@@ -418,9 +506,9 @@ export function projectWrites(
 }
 
 /** What a tool call writes into other projects, for the mission `scope`. */
-export function toolCallProjectWrites(scope: WriteScope, toolName: string, input: unknown): ProjectWrite[] {
+export function toolCallProjectWrites(scope: WriteScope, toolName: string, input: unknown, call?: SessionCall | null): ProjectWrite[] {
   if (!scope.cwd) return [];
-  return projectWrites(scope, writeTargetsOf(toolName, input, scope.cwd));
+  return projectWrites(scope, callWriteTargets(toolName, input, scope.cwd, call).targets);
 }
 
 /**
@@ -441,7 +529,17 @@ export function outsideProjectWrites(
   home: string = homedir(),
 ): string[] {
   // No working directory to resolve against: every write is outside a ground it does not have.
-  const targets = writeTargetsOf(toolName, input, scope.cwd ?? home, home);
+  return outsideProjectPaths(scope, writeTargetsOf(toolName, input, scope.cwd ?? home, home), roots, platform, temp);
+}
+
+/** Which of `targets` (absolute paths a call writes) lie outside the mission's own ground (`outsideProjectWrites`). */
+export function outsideProjectPaths(
+  scope: WriteScope,
+  targets: readonly string[],
+  roots: readonly ProjectRoot[] = knownRoots(),
+  platform: Platform = process.platform,
+  temp: string = tmpdir(),
+): string[] {
   if (!targets.length) return [];
   const cwdProject = scope.cwd ? deepestProject(realOrResolved(scope.cwd), roots, platform)?.slug ?? null : null;
   // A folder is matched under both spellings: a file not created yet keeps the
@@ -484,6 +582,17 @@ export function outsideProjectRefusalMessage(paths: readonly string[]): string {
     + `${paths.length > 3 ? ` and ${paths.length - 3} more` : ''}. `
     + 'A mission nobody watches only writes in its own project, its extra folders and the temporary folder. '
     + 'Do not retry it another way. If the change is really needed, say so in your report (or ask the agent that sent you).';
+}
+
+/** Stands, in the paths of a refusal or of the thread, for the file of a write that names none. */
+export const UNREAD_WRITE_PATH = '(a file the request does not name)';
+
+/** The refusal an unattended mission in `auto` reads for a write Timon cannot place. */
+export function unreadWriteRefusalMessage(): string {
+  return 'Refused by Timon: this request changes files but names none Timon can read, '
+    + 'so it cannot tell whether they lie in this mission\'s project. '
+    + 'A mission nobody watches only writes where it can be checked. '
+    + 'Retry with a tool that names the file, inside the project; if the change is really needed elsewhere, say so in your report.';
 }
 
 /** The refusal a person gave, as the agent reads it. */

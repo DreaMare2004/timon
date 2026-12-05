@@ -127,6 +127,21 @@ test('buildSpawn: opencode and Antigravity are launched as `acp`, Hermes as laun
   }
 });
 
+test('Antigravity in bypass runs outside its own sandbox; every other mode, a one-shot and the other agents keep `acp` alone', async () => {
+  for (const mode of ['bypassPermissions', 'danger-full-access']) {
+    const spawn = await buildUnderSeal('antigravity', opts({}, { permission_mode: mode }));
+    assert.deepEqual(spawn.args, ['acp', '--dangerously-skip-permissions'], mode);
+  }
+  for (const mode of ['auto', 'acceptEdits', 'default', 'plan', 'dontAsk', undefined]) {
+    const spawn = await buildUnderSeal('antigravity', opts({}, { permission_mode: mode }));
+    assert.deepEqual(spawn.args, ['acp'], String(mode));
+  }
+  const oneShot = await buildUnderSeal('antigravity', opts({ oneShot: true }, { permission_mode: 'bypassPermissions' }));
+  assert.deepEqual(oneShot.args, ['acp'], 'a daemon one-shot never approves its own tools');
+  assert.deepEqual((await buildUnderSeal('opencode', opts({}, { permission_mode: 'bypassPermissions' }))).args, ['acp']);
+  assert.deepEqual((await buildUnderSeal('hermes', opts({}, { permission_mode: 'bypassPermissions' }))).args, []);
+});
+
 test('opencode keeps its cache and state in the profile\'s folder, which the fence lets its missions write', async () => {
   const { TIMON_HOME } = await import('../paths.js');
   const { resolveFence, fenceAccess } = await import('../host/isolation.js');
