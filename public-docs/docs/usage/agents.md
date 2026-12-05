@@ -317,13 +317,19 @@ These CLIs ask nothing during a turn, so they never show a permission card: the 
 | Mode | Codex | GitHub Copilot | Grok |
 |---|---|---|---|
 | `plan` | Reads only. | Reads files and uses the Timon tools. | Reads only. |
-| `auto` | Works freely in the project: writes it, runs any command, commits, uses the network. | Copilot's assisted approval: the project and a list of commands without a review, anything else judged by Copilot's safety review ([GitHub Copilot](github-copilot.md#auto-mode-and-assisted-approval)). | Not offered: an agent set to `auto` runs in `acceptEdits`. |
-| `default`, `acceptEdits` | Same as `auto`. | Writes the project, runs a fixed list of commands ([GitHub Copilot](github-copilot.md#what-agents-can-do)). | Works freely in the project: writes it and runs any command. |
+| `auto` | Works freely in the project: writes it, runs any command, commits, uses the network. What would go beyond it goes to Codex's own reviewer, which allows it or refuses it ([below](#codex-auto-review)). | Copilot's assisted approval: the project and a list of commands without a review, anything else judged by Copilot's safety review ([GitHub Copilot](github-copilot.md#auto-mode-and-assisted-approval)). | Not offered: an agent set to `auto` runs in `acceptEdits`. |
+| `default`, `acceptEdits` | Works freely in the project, like `auto`; anything beyond it is refused, with no reviewer. | Writes the project, runs a fixed list of commands ([GitHub Copilot](github-copilot.md#what-agents-can-do)). | Works freely in the project: writes it and runs any command. |
 | `bypassPermissions` | No limit from the CLI. | No limit from the CLI. | No limit from the CLI. |
 
 In every mode, a few commands stay forbidden (`sudo`, restarting the Timon service…), and [mission isolation](mission-isolation.md) keeps writes inside the project wherever it applies (Linux with Landlock, macOS). Where missions are not fenced (Windows, or isolation turned **Off**), the CLI's own options are the only limit: Codex keeps its own sandbox to the project (on Windows that sandbox refuses `git commit` outside `bypassPermissions`), Copilot its path check and, in `auto`, its safety review, but Grok in `default` or `acceptEdits` writes wherever your account can, with only the forbidden commands refused. On such a computer, keep Grok agents you do not trust in `plan`.
 
 Grok has no judge Timon can use, so **Auto** is not offered for it, and a Grok agent set to Auto runs in **Accept edits**. Grok's own **Auto-review** mode is not usable in a mission: it is switched off unless you enable it in Grok's settings, it makes each reviewed action wait several seconds, and when it wants to ask you about an action, it stops the whole turn instead of refusing that one action.
+
+#### Codex Auto-review
+
+In `auto`, a Codex mission uses Codex's own automatic reviewer (Auto-review). When the agent needs to go beyond its project, for example to write a file elsewhere or push to a repository outside it, a reviewer model reads the request and the conversation, then allows it or refuses it. It allows what the task asked for and refuses what is risky, such as sending a file that holds secrets to a website. A refused command does not run: the agent receives the reason and carries on with the rest of its task, and the chat shows the command as declined. What stays in the project is never reviewed, nor are the calls to Timon's tools. Each reviewed action takes a few more seconds (2 to 5 in our measurements).
+
+The reviewer only steps in where Codex's own sandbox runs, that is where missions are not fenced (Windows, or isolation turned **Off**). Where [mission isolation](mission-isolation.md) applies (Linux with Landlock, macOS), Codex runs without its sandbox inside the fence: the fence keeps writes in the project, and nothing goes to the reviewer. With Ollama Cloud, which runs through the Codex CLI, the reviewer runs on the mission's own Ollama model; when it cannot give a clear answer, the action is refused, never allowed.
 
 ### Agents read this documentation
 
