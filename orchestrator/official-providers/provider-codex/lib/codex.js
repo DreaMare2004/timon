@@ -35,7 +35,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { codexApiKey, codexAuthPath, inspectCodexAuth } from './auth.js';
 import { compactCodexThread } from './compact.js';
-import { codexContextSnapshot } from './context.js';
+import { codexContextSnapshot, codexPreambleNeeded } from './context.js';
 import { mapCodexEvent } from './events.js';
 import { codexAccountLevels, codexAccountModels, codexAccountSlugs } from './models-cache.js';
 import { createCodexUsage } from './usage.js';
@@ -506,10 +506,13 @@ export function createCodexProvider(services, log) {
                     ...(account ? { CODEX_API_KEY: '' } : {}),
                 },
                 // A resumed thread already holds the preamble from its first turn: sending it again
-                // appended another ~5k-token copy on every follow-up (#316). A resume that falls back
-                // to a fresh thread (rollout lost) is relaunched with resumeSession null, so it gets
-                // the full preamble again.
-                initialStdin: opts.resumeSession ? opts.message : combineSystemAndUser(opts.systemPrompt, opts.message),
+                // appended another ~5k-token copy on every follow-up (#316). Except after a
+                // compaction, which can drop that first message: the rollout says so. A resume that
+                // falls back to a fresh thread (rollout lost) is relaunched with resumeSession null,
+                // so it gets the full preamble again.
+                initialStdin: opts.resumeSession && !codexPreambleNeeded(scratch.path, opts.resumeSession)
+                    ? opts.message
+                    : combineSystemAndUser(opts.systemPrompt, opts.message),
             };
         },
         session: {
