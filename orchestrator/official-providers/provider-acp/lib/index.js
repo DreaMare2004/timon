@@ -68,13 +68,43 @@ export function quotaGaugeOn(ctx) {
   return ctx.settings.get('quotaGauge') !== false
 }
 
+/**
+ * The `systemKeychain` setting, off unless a person turned it on from the Antigravity provider page, read at
+ * each launch. On Linux only: there `agy` keeps its sign-in in the Secret Service, behind the D-Bus session
+ * bus, a Unix socket the mission fence refuses by default. macOS keeps the keychain reachable, Windows has no
+ * such bus, so nothing is opened there.
+ *
+ * @param {import('@timon-ai/sdk/provider').ProviderPluginContext} ctx
+ * @param {NodeJS.Platform} [platform]
+ */
+export function systemKeychainOpen(ctx, platform = process.platform) {
+  return platform === 'linux' && ctx.settings.get('systemKeychain') === true
+}
+
+/**
+ * Antigravity's definition: its quota reading, and the fence opening Unix sockets to its launches once a
+ * person allowed the keychain (`PermissionStrategy.fenceUnixSockets`). The core then tells the row that
+ * nothing refuses them (`BuildSpawnOpts.unixSocketsDenied` unset), and `agy` keeps the session bus.
+ *
+ * @param {import('@timon-ai/sdk/provider').ProviderPluginContext} ctx
+ * @param {import('@timon-ai/sdk/provider').ProviderDefinition} definition
+ * @returns {import('@timon-ai/sdk/provider').ProviderDefinition}
+ */
+export function withAntigravityKeychain(ctx, definition) {
+  return {
+    ...definition,
+    permission: { ...definition.permission, fenceUnixSockets: () => systemKeychainOpen(ctx) },
+    usage: antigravityUsage(ctx.provider, () => quotaGaugeOn(ctx)),
+  }
+}
+
 /** @param {import('@timon-ai/sdk/provider').ProviderPluginContext} ctx */
 export function apply(ctx) {
   const { acp } = ctx.provider.runtime
   for (const agent of ACP_AGENTS) {
     const definition = acp.defineProvider(ctx.provider, agent)
     // Only Antigravity reports a quota; the row has no field for it (`agents.js`).
-    if (agent.id === 'antigravity') ctx.provider.registerProvider({ ...definition, usage: antigravityUsage(ctx.provider, () => quotaGaugeOn(ctx)) })
+    if (agent.id === 'antigravity') ctx.provider.registerProvider(withAntigravityKeychain(ctx, definition))
     else if (agent.id === 'opencode') ctx.provider.registerProvider(withOpencodeStateFolders(definition, ctx.provider.scratch))
     else ctx.provider.registerProvider(definition)
   }

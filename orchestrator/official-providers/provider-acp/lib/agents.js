@@ -44,7 +44,9 @@ const HERMES_ACP_NOTE = 'do not start `hermes-acp` yourself: Timon starts it, an
  * bus, a Unix socket: when THIS launch's fence refuses Unix sockets (`spawn.unixSocketsDenied`), the bus is out
  * of reach, and `agy` is pointed at none (`disabled:` is no transport D-Bus knows) so that it goes straight to
  * its folder, which this provider declares (`credentialDirs`): writable by an Antigravity mission, masked from the
- * others. macOS keeps the keychain, which its fence leaves reachable; Windows has no such bus.
+ * others. The provider page's `systemKeychain` switch has the fence open Unix sockets to Antigravity's launches
+ * (`index.js`), which then keep the bus. macOS keeps the keychain, which its fence leaves reachable; Windows has
+ * no such bus.
  *
  * @param {NodeJS.Platform} platform
  * @param {boolean} unixSocketsDenied
@@ -61,12 +63,12 @@ export const ANTIGRAVITY_SIGN_IN = 'run `agy` once in a terminal on this machine
 
 /**
  * Said instead when the launch's fence refused Unix sockets on Linux: signing in again would not help, since
- * `agy` keeps the sign-in in the keychain this launch cannot reach. The settings that lift it are named as the
- * Settings dialog shows them.
+ * `agy` keeps the sign-in in the keychain this launch cannot reach. It names the switch of the provider page
+ * (`systemKeychain`) and the mode that lifts the refusal, as the screens show them.
  */
 export const ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED = 'Timon\'s file protection keeps Antigravity from reading your sign-in in the system keychain: '
-  + 'allow Unix sockets for this agent or its project (Settings → System → Security, Mission isolation, Exceptions), then retry. '
-  + 'If you never signed in, run `agy` once in a terminal on this machine first';
+  + 'turn on "Let Antigravity use the system keychain" on the Antigravity page (Settings → AI models → Providers), '
+  + 'or run the agent in Bypass permissions, then retry. If you never signed in, run `agy` once in a terminal on this machine first';
 
 /**
  * Emptied in the agent's environment, over the vault and the daemon's own (`secrets.inheritEnv`):
