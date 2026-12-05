@@ -89,8 +89,9 @@ export const HERMES_PROFILE = {
   envFrom: { HERMES_HOME: 'HERMES_HOME' },
   subscription: {
     note: 'Calls go through the account Hermes itself is signed in to '
-      + '(`hermes setup` on the host, or `hermes portal` for Nous). Hermes asks Timon before '
-      + 'it uses a tool: the request appears as an Allow / Deny card.',
+      + '(`hermes setup` on the host, or `hermes portal` for Nous). The agent\'s permission mode '
+      + 'picks Hermes\' edit mode: Bypass shows no card, Auto and Accept edits show none for what stays '
+      + 'in the project. A card appears only for a write elsewhere, or under a stricter mode.',
   },
   // No model is named: the list depends on the account (83 entries on the
   // tested install) and comes from the agent (`Dialect.discoverModels`). An
@@ -124,10 +125,9 @@ export const ANTIGRAVITY_PROFILE = {
   subscription: {
     note: 'Calls go through the personal Google account `agy` is signed in to '
       + `(\`${antigravitySignInCommand(process.platform)}\` on the host; Free, Google AI Pro or Ultra plan). `
-      + 'Antigravity asks Timon before an edit, a command or an MCP tool: the '
-      + 'request appears as an Allow / Deny card. Its own permission rules '
-      + 'decide what it never asks about, and Timon\'s permission mode does not '
-      + 'switch its modes.',
+      + 'The agent\'s permission mode picks the `agy` mode: Bypass shows no card, Auto and Accept edits '
+      + 'show none for what stays in the project. A card appears only for a write elsewhere, or under a '
+      + 'stricter mode.',
   },
   // No model is named: the list depends on the plan (six on the tested
   // account, Gemini, Claude and GPT-OSS) and comes from the agent
