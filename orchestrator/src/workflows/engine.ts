@@ -462,12 +462,13 @@ async function runNode(runId: string, nodeId: string, attempt: number, definitio
         const run = dbApi.getWorkflowRun(runId)!; const workflow = dbApi.getWorkflow(run.workflow_id)!;
         // The card is what the owner sees; the question stays answerable from the run
         // page and /messages, so a disabled notification centre does not fail the node.
+        const question = interpolateTemplate(String(node.config.question), context);
         const card = createNotification({
-          type: 'action_required', title: String(node.config.question), body: workflow.name,
+          type: 'action_required', title: question, body: workflow.name,
           ownerUserId: run.owner_user_id, source: `workflow:${workflow.slug}`, anchor: humanAnchor(runId, nodeId),
         });
-        output = { question: node.config.question, options: node.config.options ?? [], next_run_at: deadline, notification_id: card?.id ?? null };
-        notifyUser(String(node.config.question), JSON.stringify({ run_id: runId, node_id: nodeId, options: node.config.options ?? [] }), { type: 'action_required' });
+        output = { question, options: node.config.options ?? [], next_run_at: deadline, notification_id: card?.id ?? null };
+        notifyUser(question,JSON.stringify({ run_id: runId, node_id: nodeId, options: node.config.options ?? [] }), { type: 'action_required' });
         break;
       }
       case 'memory.read': {
