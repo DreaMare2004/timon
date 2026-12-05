@@ -74,7 +74,7 @@ import { apiError } from '../../api-error.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
-import { crossProjectWriteGuard, permissionModeVerdict } from '../../cross-project-guard.js';
+import { permissionModeVerdict, writeGuardHookVerdict } from '../../cross-project-guard.js';
 
 /** What claude's PreToolUse hook sends: the call, as the hook received it. */
 const WriteGuardBodySchema = z.object({
@@ -2205,7 +2205,8 @@ export function registerRoutes(
 
   // Asked by claude's PreToolUse hook (bin/write-guard-hook.mjs) before every write tool and
   // shell command (TODO #1239). Auth: a signed-in caller; a mission token only for its own
-  // mission. Answers `none` for a call that writes into no other project, which is nearly all.
+  // mission. Answers `none` for a call that writes into no other project and, in `auto` /
+  // `acceptEdits`, nowhere outside the mission's project: nearly all of them.
   app.post('/api/permissions/write-guard', async (req, res) => {
     if (!requireAuth(req, res)) return;
     const parsed = WriteGuardBodySchema.safeParse(req.body ?? {});
@@ -2229,7 +2230,7 @@ export function registerRoutes(
     const waiting = new AbortController();
     res.on('close', () => { if (!res.writableEnded) waiting.abort(); });
     try {
-      const verdict = await crossProjectWriteGuard({
+      const verdict = await writeGuardHookVerdict({
         missionId: mission.id,
         agent: mission.agent_name,
         toolName: body.tool_name,

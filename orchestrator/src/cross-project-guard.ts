@@ -13,7 +13,8 @@
  *   - `POST /api/permissions/write-guard`, called by claude's `PreToolUse`
  *     hook (`bin/write-guard-hook.mjs`) before EVERY write tool and shell
  *     command, in every permission mode: the hook asks, the guard decides
- *     from the mission's effective mode;
+ *     from the mission's effective mode (`writeGuardHookVerdict`, which also
+ *     holds `auto` to the mission's project);
  *   - the permission gate of a session driver (ACP, pi), for the calls its
  *     agent chooses to ask about.
  * A backend that asks nothing mid-turn (codex, copilot, grok: `sandbox`) is
@@ -206,4 +207,59 @@ export function permissionModeVerdict(input: ModeVerdictInput): ModeVerdict {
     return { decision: 'deny', message: outsideProjectRefusalMessage(outside) };
   }
   return { decision: 'ask' };
+}
+
+/* ── Claude's write-guard hook ───────────────────────────────────────────── */
+
+/** The person's refusal of a write outside the project, as the agent reads it. */
+function refusedOutsideByPersonMessage(paths: readonly string[]): string {
+  return `The person refused this write outside this mission's project: ${paths.slice(0, 3).join(', ')}`
+    + `${paths.length > 3 ? ` and ${paths.length - 3} more` : ''}. Do not retry it another way; ask them how to go on.`;
+}
+
+/**
+ * What claude's `PreToolUse` hook is answered (`POST /api/permissions/write-guard`).
+ *
+ * First the guard on another project's folder (`crossProjectWriteGuard`).
+ * Then, in `auto` / `acceptEdits`, the rule `permissionModeVerdict` applies on
+ * the other doors: a write outside the mission's project (`outsideProjectWrites`)
+ * is a person's card on a conversation, refused at once on a mission nobody
+ * watches. The hook must carry it itself: claude's classifier lets through what
+ * it deems safe without asking Timon, and with no fence (Windows, isolation
+ * off) nothing else stops `echo ok >> ~/file` (recipe of 05/12/2026). The card
+ * offers the remembered approvals, as the `timon_ask` bridge does, so "Always
+ * allow" spares the next one.
+ *
+ * `bypassPermissions`, `plan`, `default`, a mode it cannot read and a call that
+ * stays in the project: no opinion (`none`), claude decides as before.
+ */
+export async function writeGuardHookVerdict(input: WriteGuardInput): Promise<WriteGuardVerdict> {
+  const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
+  const foreign = await crossProjectWriteGuard({ ...input, scope });
+  if (foreign.decision !== 'none' || !scope || isFormCardTool(input.toolName)) return foreign;
+  const mission = dbApi.getMission(input.missionId);
+  if (!mission) return { decision: 'none' };
+  const mode = missionMode(input.missionId);
+  if (!mode || !PROJECT_FREE_MODES.has(mode)) return { decision: 'none' };
+  const outside = outsideProjectWrites(scope, input.toolName, input.input);
+  if (!outside.length) return { decision: 'none' };
+  if (isAutonomousMission(mission)) {
+    journalMode(input, 'permission_mode_refused', mode, outside);
+    console.log(
+      `[permissions] unattended mission ${input.missionId.slice(0, 8)} (${input.agent}) refused a write outside its project`,
+    );
+    return { decision: 'deny', message: outsideProjectRefusalMessage(outside) };
+  }
+  const decision = await requestPermission({
+    mission_id: input.missionId,
+    agent: input.agent,
+    tool_name: input.toolName,
+    input: input.input,
+    tool_use_id: input.toolUseId,
+    timonScopes: true,
+    ...(input.signal ? { signal: input.signal } : {}),
+    ...(input.retireAtOnce ? { retireAtOnce: true } : {}),
+  });
+  if (decision.behavior === 'allow') return { decision: 'allow' };
+  return { decision: 'deny', message: decision.message || refusedOutsideByPersonMessage(outside) };
 }

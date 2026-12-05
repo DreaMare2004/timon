@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +28,7 @@ const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('./plugin
 const { issueMissionApiToken } = await import('./users/api-tokens.js');
 const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
 const { listPending, resolvePermission } = await import('./permissions.js');
-const { crossProjectWriteGuard } = await import('./cross-project-guard.js');
+const { crossProjectWriteGuard, writeGuardHookVerdict } = await import('./cross-project-guard.js');
 const { forgetProjectRoots } = await import('./cross-project-writes.js');
 const { writeMeta } = await import('./projects.js');
 const { agentConfig, agentDir } = await import('./paths.js');
@@ -51,11 +51,14 @@ const NIGHT = randomUUID();
 const CHAT_BYPASS = randomUUID();
 const NIGHT_BYPASS = randomUUID();
 const TASK_AUTO = randomUUID();
+const CHAT_DEFAULT = randomUUID();
 dbApi.createMission(CHAT, 'motion.main', 'fix the hero', { channel: 'chat' }, owner.id);
 dbApi.createMission(NIGHT, 'motion.main', 'nightly fix', { channel: 'routine' }, owner.id);
 dbApi.createMission(CHAT_BYPASS, 'motion.main', 'move the old setup in', { channel: 'chat' }, owner.id);
 dbApi.createMission(NIGHT_BYPASS, 'motion.main', 'nightly move', { channel: 'routine' }, owner.id);
 dbApi.createMission(TASK_AUTO, 'motion.main', 'kanban fix', { channel: 'dispatcher' }, owner.id);
+dbApi.createMission(CHAT_DEFAULT, 'motion.main', 'ask me first', { channel: 'chat' }, owner.id);
+dbApi.setMissionPermissionModeOverride(CHAT_DEFAULT, 'default');
 dbApi.setMissionPermissionModeOverride(CHAT_BYPASS, 'bypassPermissions');
 dbApi.setMissionPermissionModeOverride(NIGHT_BYPASS, 'bypassPermissions');
 dbApi.setMissionPermissionModeOverride(CHAT, 'auto');
@@ -137,6 +140,59 @@ test('a write in the mission\'s own project, or a read of another, asks nothing'
   }
 });
 
+/* ── auto holds claude to its project (recipe of 05/12/2026) ─────────────── */
+
+const outsideCall = { command: 'echo ok >> ~/.recette-auto-claude.txt' };
+const outsidePath = join(homedir(), '.recette-auto-claude.txt');
+
+test('the hook in auto: a write outside any project is a card on a conversation, with the remembered approvals', async () => {
+  const toolUseId = `tu-${randomUUID()}`;
+  const pending = writeGuardHookVerdict({ missionId: CHAT, agent: 'motion.main', toolName: 'Bash', input: outsideCall, toolUseId });
+  const card = await waitForCard(CHAT, toolUseId);
+  assert.equal(card.cross_project, undefined, 'not another project: the plain card');
+  assert.ok(card.scopes?.length, '"Always allow" is offered');
+  assert.ok(resolvePermission(card.id, { behavior: 'allow', updatedInput: {} }, 'ui_card_allow'));
+  assert.deepEqual(await pending, { decision: 'allow' });
+
+  const refusedId = `tu-${randomUUID()}`;
+  const refused = writeGuardHookVerdict({ missionId: CHAT, agent: 'motion.main', toolName: 'Bash', input: outsideCall, toolUseId: refusedId });
+  const second = await waitForCard(CHAT, refusedId);
+  assert.ok(resolvePermission(second.id, { behavior: 'deny', message: '' }, 'ui_card_deny'));
+  const verdict = await refused;
+  assert.equal(verdict.decision, 'deny');
+  assert.match(verdict.decision === 'deny' ? verdict.message : '', /refused this write outside this mission's project/);
+});
+
+test('the hook in auto: an unattended mission is refused a write outside any project, with no card and a line in its thread', async () => {
+  const toolUseId = `tu-${randomUUID()}`;
+  const verdict = await writeGuardHookVerdict({ missionId: TASK_AUTO, agent: 'motion.main', toolName: 'Bash', input: outsideCall, toolUseId });
+  assert.equal(verdict.decision, 'deny');
+  assert.match(verdict.decision === 'deny' ? verdict.message : '', /outside this mission's project/);
+  assert.ok(!listPending(TASK_AUTO).some((p) => p.tool_use_id === toolUseId));
+  const refused = dbApi.listEvents(TASK_AUTO).filter((e) => e.type === 'permission_mode_refused');
+  assert.equal(refused.length, 1);
+  assert.deepEqual(JSON.parse(refused[0]!.payload).paths, [outsidePath]);
+});
+
+test('the hook: a write in the project or the temporary folder in auto, and any write in bypass or default, gets no opinion', async () => {
+  for (const [toolName, input] of [
+    ['Edit', { file_path: join(MOTION, 'a.css'), old_string: 'a', new_string: 'b' }],
+    ['Bash', { command: `echo x > ${join(MOTION, 'notes.md')} && echo y > ${join(tmpdir(), 'scratch.txt')}` }],
+    ['Bash', { command: 'ls ~ 2>/dev/null' }],
+  ] as const) {
+    for (const missionId of [CHAT, TASK_AUTO]) {
+      const verdict = await writeGuardHookVerdict({ missionId, agent: 'motion.main', toolName, input, toolUseId: `tu-${randomUUID()}` });
+      assert.deepEqual(verdict, { decision: 'none' }, `${toolName} ${JSON.stringify(input)}`);
+    }
+  }
+  for (const missionId of [CHAT_BYPASS, NIGHT_BYPASS, CHAT_DEFAULT]) {
+    const toolUseId = `tu-${randomUUID()}`;
+    const verdict = await writeGuardHookVerdict({ missionId, agent: 'motion.main', toolName: 'Bash', input: outsideCall, toolUseId });
+    assert.deepEqual(verdict, { decision: 'none' });
+    assert.ok(!listPending(missionId).some((p) => p.tool_use_id === toolUseId));
+  }
+});
+
 async function listen(): Promise<{ url: string; close: () => Promise<void> }> {
   const app = express();
   app.use(createDaemonAuthMiddleware({ token: daemonToken, required: false }));
@@ -187,6 +243,11 @@ test('the hook: an unattended commit in another repository is denied; an own wri
       hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: `cd ${SITE} && git commit -m x` }, tool_use_id: `tu-${randomUUID()}`,
     });
     assert.equal(unguarded, '', 'bypassPermissions: claude decides, the hook has no opinion');
+    const outside = await runHook(server.url, TASK_AUTO, issueMissionApiToken(TASK_AUTO), {
+      hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: outsideCall, tool_use_id: `tu-${randomUUID()}`,
+    });
+    assert.equal(decisionOf(outside).permissionDecision, 'deny', 'auto, unattended: a write outside any project is denied');
+    assert.match(decisionOf(outside).permissionDecisionReason, /outside this mission's project/);
   } finally {
     await server.close();
   }
