@@ -121,15 +121,16 @@ test('on a backend that declares its supported modes, the state, the choices and
     });
     return out!;
   };
-  // Nothing stored = `default`, which a sandbox backend runs as its workspace level: auto.
+  // Nothing stored = `default`, which a sandbox backend runs as its workspace
+  // level; grok has no judge, so that level is named acceptEdits, not auto.
   const state = await call('GET');
   assert.equal(state.status, 200);
-  assert.equal(state.json.mode, 'auto');
-  assert.deepEqual(state.json.choices, ['plan', 'auto'], 'the levels a sandbox backend runs, up to the caller ceiling (auto)');
+  assert.equal(state.json.mode, 'acceptEdits');
+  assert.deepEqual(state.json.choices, ['plan', 'acceptEdits'], 'the levels a sandbox backend runs, up to the caller ceiling (auto)');
   const guarded = await call('POST', { mode: 'auto' });
   assert.equal(guarded.status, 200);
-  assert.equal(guarded.json.mode, 'auto');
-  assert.equal(dbApi.getMission(grokMission)?.permission_mode_override, 'auto');
+  assert.equal(guarded.json.mode, 'acceptEdits');
+  assert.equal(dbApi.getMission(grokMission)?.permission_mode_override, 'acceptEdits');
   // bypassPermissions stays bypassPermissions, so the ceiling refuses it below its own level…
   const refused = await call('POST', { mode: 'bypassPermissions' });
   assert.equal(refused.status, 403);
@@ -137,7 +138,7 @@ test('on a backend that declares its supported modes, the state, the choices and
   // …and grants it to a caller that runs in it.
   dbApi.setMissionPermissionModeOverride(caller, 'bypassPermissions');
   try {
-    assert.deepEqual((await call('GET')).json.choices, ['plan', 'auto', 'bypassPermissions']);
+    assert.deepEqual((await call('GET')).json.choices, ['plan', 'acceptEdits', 'bypassPermissions']);
     // A mode grok does not run is judged and stored as what it runs: plan.
     const unsupported = await call('POST', { mode: 'dontAsk' });
     assert.equal(unsupported.status, 200);

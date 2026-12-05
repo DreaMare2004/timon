@@ -53,15 +53,17 @@ test('relaxed: the level never exceeds the caller\'s own', () => {
 });
 
 test('supportedModes: a backend that declares them runs every other mode in plan, and only there', () => {
-  assert.deepEqual(catalogBackend('grok')?.supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions']);
-  assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions']);
+  assert.deepEqual(catalogBackend('grok')?.supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'bypassPermissions']);
+  assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'default', 'acceptEdits', 'bypassPermissions']);
   for (const mode of ['dontAsk', 'read-only', 'typo', undefined]) {
     assert.equal(resolvedPermissionModeFor('grok', mode), 'plan', String(mode));
   }
-  for (const mode of ['default', 'acceptEdits', 'auto', 'bypassPermissions']) {
+  for (const mode of ['default', 'acceptEdits', 'bypassPermissions']) {
     assert.equal(resolvedPermissionModeFor('grok', mode), mode, mode);
   }
-  assert.equal(resolvedPermissionModeFor('grok', 'workspace-write'), 'auto');
+  // No judge behind grok: Auto, and its sandbox name, work in acceptEdits.
+  assert.equal(resolvedPermissionModeFor('grok', 'auto'), 'acceptEdits');
+  assert.equal(resolvedPermissionModeFor('grok', 'workspace-write'), 'acceptEdits');
   assert.equal(resolvedPermissionModeFor('grok', 'danger-full-access'), 'bypassPermissions');
   // Copilot declares every mode while its CLI has assisted approval (its `auto`): each runs as itself.
   assert.deepEqual(supportedPermissionModesOf('copilot'), ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions']);
@@ -135,7 +137,7 @@ test('supportedModes: an installed backend that is inactive right now is still j
     saveBackendOverlay('grok', { disabled: true });
     assert.equal(catalogBackend('grok'), undefined);
     assert.ok(inactiveProfiles().some((p) => p.id === 'grok'));
-    assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions']);
+    assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'default', 'acceptEdits', 'bypassPermissions']);
     assert.equal(resolvedPermissionModeFor('grok', 'dontAsk'), 'plan');
     assert.match(agentConfigRefusal({ backend: 'claude' }, { backend: 'grok', permission_mode: 'dontAsk' }, relaxed('auto')) ?? '', /above/);
     assert.match(agentConfigRefusal({ permission_mode: 'dontAsk' }, { backend: 'grok' }, RESTRICTED) ?? '', /dontAsk \(runs as plan on backend grok\)/);

@@ -140,8 +140,10 @@ test('permission_mode: the project modes run in always-approve under the fence, 
     // modes have no channel headless, so always-approve, and the mission fence
     // keeps writes inside the project.
     ['default', 'bypassPermissions'],
-    ['auto', 'bypassPermissions'],
     ['acceptEdits', 'bypassPermissions'],
+    // `auto` is not declared: the daemon resolves it to acceptEdits before launch
+    // (test below), so a raw `auto` reaching the plugin is not raised.
+    ['auto', 'plan'],
     // An allowlist mode the CLI cannot honour headless: never a reason to raise.
     ['dontAsk', 'plan'],
     // Another dialect's vocabulary, a typo, nothing: the daemon resolves the
@@ -162,13 +164,30 @@ test('permission_mode: the provider declares the modes it runs, and its mapping 
     permissionModeForGrok(mode: string | undefined): string;
     GROK_SUPPORTED_MODES: string[];
   };
-  const declared = ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions'];
+  // No `auto`: grok has no judge Timon can run headless.
+  const declared = ['plan', 'default', 'acceptEdits', 'bypassPermissions'];
   assert.deepEqual(provider.permission.supportedModes, declared);
   assert.deepEqual(dialect.supportedPermissionModes, declared);
   assert.deepEqual(GROK_SUPPORTED_MODES, declared);
   for (const mode of ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions', 'read-only', undefined]) {
     assert.ok(['plan', 'bypassPermissions'].includes(permissionModeForGrok(mode)), `mode ${String(mode)}`);
   }
+});
+
+test('permission_mode: a grok agent on Auto works in Accept edits, and reaches the CLI in always-approve', async () => {
+  const { resolveSupportedPermissionMode, AUTO_MODE_FALLBACK } = await import('../backends/permission-models.js');
+  const supported = provider.permission.supportedModes;
+  assert.ok(supported, 'grok declares its modes');
+  assert.equal(AUTO_MODE_FALLBACK, 'acceptEdits');
+  assert.equal(resolveSupportedPermissionMode('auto', supported), 'acceptEdits');
+  // Codex's sandbox name for Auto follows it.
+  assert.equal(resolveSupportedPermissionMode('workspace-write', supported), 'acceptEdits');
+  // The fallback never raises a mode the list leaves out, and never drops a declared one.
+  assert.equal(resolveSupportedPermissionMode('dontAsk', supported), 'plan');
+  for (const mode of supported) assert.equal(resolveSupportedPermissionMode(mode, supported), mode);
+  const runs = resolveSupportedPermissionMode('auto', supported);
+  const sp = await provider.launch(opts({ cfg: { cwd: TMP_HOME, model: 'grok-4.6', permission_mode: runs } }), PROFILE);
+  assert.equal(argAfter(sp.args, '--permission-mode'), 'bypassPermissions');
 });
 
 test('the hard guardrails go out as --deny, whatever the mode', async () => {
