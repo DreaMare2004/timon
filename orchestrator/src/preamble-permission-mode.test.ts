@@ -3,7 +3,8 @@
  * (`bypassPermissions`) the CLI runs without a permission tool, so the preamble
  * must neither describe a classifier and its cards nor send the agent to ask
  * for a permission it already holds: beta testers saw agents asking anyway.
- * Every other mode keeps the text it had.
+ * In `auto` it says the agent is free in its project (decisions of 05/12/2026).
+ * In every mode `terminal_propose` is never a way around a refusal.
  */
 import './test-home.js';
 import '../tests/helpers/paid-license.js';
@@ -48,7 +49,7 @@ test('bypassPermissions: no classifier, no card, no permission asked', () => {
   assert.doesNotMatch(preamble, /choice between options or a permission still goes through/);
 });
 
-for (const mode of ['auto', 'default', undefined]) {
+for (const mode of ['default', undefined]) {
   test(`${mode ?? 'no mode'}: the guarded wording is unchanged`, () => {
     const { preamble, backend } = segmentsFor(mode);
     assert.match(backend, CLASSIFIER);
@@ -58,6 +59,32 @@ for (const mode of ['auto', 'default', undefined]) {
     assert.match(preamble, /run yourself every command you are allowed to run/);
   });
 }
+
+test('auto: free in the project, a card only for a write outside it', () => {
+  const { preamble, backend } = segmentsFor('auto');
+  assert.match(backend, /\(`auto`\): you are free in your project/);
+  assert.match(backend, /only a write outside your project shows an Allow\/Deny card/);
+  assert.doesNotMatch(backend, /Allow\/Deny card only for ambiguous ones/);
+  assert.match(preamble, /you are free in your project: run its commands and edit its files yourself, without asking/);
+  assert.doesNotMatch(preamble, NO_GUARD);
+});
+
+for (const mode of ['bypassPermissions', 'auto', 'default']) {
+  test(`${mode}: terminal_propose is never a way around a refusal`, () => {
+    const flat = segmentsFor(mode).preamble.replace(/\s+/g, ' ');
+    assert.match(flat, /`terminal_propose` \(`command` on one line, `note`\) is only for sudo, a password, or a gesture that would kill your own mission/);
+    assert.match(flat, /NEVER use it to get around a command your sandbox, your permission mode or Timon's mission fence refused/);
+  });
+}
+
+test('a write refused with Operation not permitted is named, with its setting', () => {
+  const bypass = segmentsFor('bypassPermissions').backend.replace(/\s+/g, ' ');
+  assert.match(bypass, /`Operation not permitted`\*\* on a write: usually the protection of Timon's files/);
+  assert.match(bypass, /setting Mission isolation to Off \(Settings → System → Security\)/);
+  const auto = segmentsFor('auto').backend.replace(/\s+/g, ' ');
+  assert.match(auto, /`Operation not permitted`\*\* on a write: usually Timon's mission fence/);
+  assert.match(auto, /extra folders, or see Mission isolation \(Settings → System → Security\)/);
+});
 
 test('a mission switched to bypass shows the no-guard preamble in the injections view', () => {
   segmentsFor('auto');
