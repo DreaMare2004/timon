@@ -178,7 +178,7 @@ test('the list: one row per account, a reconnect where Google ended the access, 
     await m.until(() => !(document.querySelector('[data-google-connect]') as HTMLButtonElement).disabled, 'the reconnect to settle');
     await m.press(document.querySelector('[data-google-connect]'), 'Connect');
     await m.until(() => m.opened.length === 2, 'Google\'s consent');
-    assert.equal(document.querySelector('[role="dialog"]'), null, 'no dialog in between');
+    assert.ok(!document.querySelector('[role="dialog"]'), 'no dialog in between');
     const connect = m.calls.find((c) => c.method === 'POST' && c.url === '/api/ui/google/accounts')!;
     assert.deepEqual(connect.body, { return_path: '/connectors/google' });
     assert.equal(m.opened[1], 'https://accounts.google.com/o/oauth2/v2/auth?state=n');
@@ -204,7 +204,7 @@ test('a build without a Google client: the page is an unknown route, and the row
     await m.until(() => document.querySelector('[data-google-connector-absent]') !== null, 'the unknown route');
     assert.match(m.text(), /\/connectors\/google/);
     assert.doesNotMatch(m.text(), /Google|Gmail|build/, 'nothing says a connector exists');
-    assert.equal(document.querySelector('[data-google-connect]'), null);
+    assert.ok(!document.querySelector('[data-google-connect]'), 'no connect button');
   } finally {
     await m.unmount();
   }
