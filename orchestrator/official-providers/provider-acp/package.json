@@ -143,12 +143,7 @@
           "credentialDirs": [
             ".gemini/antigravity-cli"
           ],
-          "signInCommand": "agy acp --login",
-          "signInEnv": {
-            "linux": {
-              "DBUS_SESSION_BUS_ADDRESS": "disabled:"
-            }
-          },
+          "signInCommand": "agy",
           "setupCard": {
             "label": "Antigravity",
             "order": 8
