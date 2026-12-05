@@ -32,12 +32,12 @@ import { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants, rev
 import { NO_LEVELS } from './scopes.js';
 
 resolveMasterKey({ keyring: null });
-process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = 'dev-client.apps.googleusercontent.com';
+process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = '1234-devclient.apps.googleusercontent.com';
 process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET = 'GOCSPX-not-a-real-secret';
 resetGoogleAgentClientForTests();
 
 const A = 'https://www.googleapis.com/auth/';
-const CLIENT_ID = 'dev-client.apps.googleusercontent.com';
+const CLIENT_ID = '1234-devclient.apps.googleusercontent.com';
 
 const admin = createTestAccount(dbApi, { email: 'consent-admin@example.test', name: 'Admin', passwordHash: 'unused', isSuperadmin: true });
 const other = createTestAccount(dbApi, { email: 'consent-other@example.test', name: 'Other', passwordHash: 'unused', isSuperadmin: true });

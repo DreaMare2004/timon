@@ -21,7 +21,7 @@ import { identityFromIdToken } from './id-token.js';
 resolveMasterKey({ keyring: null });
 
 const A = 'https://www.googleapis.com/auth/';
-const CLIENT_ID = 'dev-client.apps.googleusercontent.com';
+const CLIENT_ID = '1234-devclient.apps.googleusercontent.com';
 const CLIENT_SECRET = 'GOCSPX-not-a-real-secret';
 process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = CLIENT_ID;
 process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET = CLIENT_SECRET;
@@ -132,7 +132,7 @@ test('an account consented with no refresh token must be reconnected', () => {
 test("another client's account asks to reconnect, and its token is never used", async () => {
   clearGoogleAccountsForTests();
   const view = connect('500');
-  process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = 'prod-client.apps.googleusercontent.com';
+  process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = '5678-prodclient.apps.googleusercontent.com';
   try {
     const listed = listGoogleAccounts();
     assert.equal(listed.length, 1);

@@ -48,7 +48,7 @@ const { resetGoogleAgentClientForTests } = await import('./client.js');
 const { googleMcpProvider, googleMcpVariant, googleServerId, resetGoogleMcpVariantsForTests, syncGoogleMcpServers } = await import('./servers.js');
 
 resolveMasterKey({ keyring: null });
-process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = 'dev-client.apps.googleusercontent.com';
+process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = '1234-devclient.apps.googleusercontent.com';
 process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET = 'GOCSPX-not-a-real-secret';
 resetGoogleAgentClientForTests();
 

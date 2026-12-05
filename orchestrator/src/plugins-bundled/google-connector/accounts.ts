@@ -91,7 +91,7 @@ export type GoogleAccountView = {
   updated_at: number;
 };
 
-export type GoogleAccountErrorCode = 'unavailable' | 'not_connected' | 'reconnect_required' | 'upstream';
+export type GoogleAccountErrorCode = 'unavailable' | 'misconfigured' | 'not_connected' | 'reconnect_required' | 'upstream';
 
 /** A refusal worded for a caller: a code and a sentence, never a token nor Google's body. */
 export class GoogleAccountError extends Error {

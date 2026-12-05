@@ -21,7 +21,7 @@ import {
   buildAuthorizeUrl, exchangeCodeWithIdToken, loopbackRedirectUri, OAuthFlowError, oauthState, pkcePair, putPending,
   type OAuthReturnPath, type PendingAuth,
 } from '../../oauth.js';
-import { googleAgentClient, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
+import { googleAgentClient, googleAgentClientState, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
 import { accountId, getGoogleAccount, GoogleAccountError, googleAccountsStorable, saveGoogleConsent } from './accounts.js';
 import { emitGoogleAccountChanged } from './events.js';
 import { addGooglePluginGrant, getGooglePluginGrant, googlePluginScopesInUse } from './plugin-grants.js';
@@ -72,8 +72,13 @@ export type StartConsent = {
 
 /** Starts a consent and returns the URL the browser opens. */
 export function startGoogleConsent(input: StartConsent): { authorize_url: string; redirect_uri: string } {
-  const client = googleAgentClient();
-  if (!client) throw new GoogleAccountError('unavailable', 'Google is not available in this build: it has no Google client.');
+  const found = googleAgentClientState();
+  if (found.kind === 'misconfigured') {
+    // Refused here, before Google: a malformed pair would only come back as `invalid_client`.
+    throw new GoogleAccountError('misconfigured', `The Google client of this Timon is misconfigured: check ${found.setting}.`);
+  }
+  if (found.kind === 'none') throw new GoogleAccountError('unavailable', 'Google is not available in this build: it has no Google client.');
+  const client = found.client;
   if (!googleAccountsStorable()) {
     throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
   }

@@ -791,6 +791,7 @@
     "local_only_route": "This route is for the Chrome of the computer Timon runs on.",
     "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address.",
     "google_unavailable": "Google is not available in this build.",
+    "google_client_misconfigured": "The Google client of this Timon is misconfigured: check the setting the daemon log names.",
     "google_not_connected": "This Google account is not connected.",
     "google_reconnect_required": "This Google account must be reconnected.",
     "google_upstream": "Google could not be reached. Try again.",

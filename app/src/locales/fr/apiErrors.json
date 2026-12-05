@@ -738,6 +738,7 @@
     "local_only_route": "Cette route est réservée au Chrome de l'ordinateur où tourne Timon.",
     "relay_requires_remote_pairing": "Cette extension a été appairée sur l'ordinateur où tourne Timon : appairez-la de nouveau par cette adresse.",
     "google_unavailable": "Google n'est pas disponible dans ce build.",
+    "google_client_misconfigured": "Le client Google de ce Timon est mal configuré : vérifiez le réglage nommé dans le journal du daemon.",
     "google_not_connected": "Ce compte Google n'est pas connecté.",
     "google_reconnect_required": "Ce compte Google doit être reconnecté.",
     "google_upstream": "Google est injoignable. Réessayez.",

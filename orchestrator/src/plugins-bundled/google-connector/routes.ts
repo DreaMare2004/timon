@@ -52,6 +52,7 @@ const PLUGIN_ID = /^[a-z0-9-]{3,40}$/;
 // Literal codes on purpose: the webview's message check only reads a literal.
 const ACCOUNT_ERRORS: Record<GoogleAccountErrorCode, { status: number; body: (message: string) => ApiErrorBody }> = {
   unavailable: { status: 409, body: (message) => apiError('google_unavailable', message) },
+  misconfigured: { status: 409, body: (message) => apiError('google_client_misconfigured', message) },
   not_connected: { status: 404, body: (message) => apiError('google_not_connected', message) },
   reconnect_required: { status: 409, body: (message) => apiError('google_reconnect_required', message) },
   upstream: { status: 502, body: (message) => apiError('google_upstream', message) },

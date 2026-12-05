@@ -29,6 +29,7 @@ import { completeGoogleConsent } from './flow.js';
 import { googlePluginApi, relayGoogleEventsToPlugins } from './plugin-api.js';
 import { registerGoogleRoutes } from './routes.js';
 import { googleMcpProvider, syncGoogleMcpServers } from './servers.js';
+import { googleAgentClientState } from './client.js';
 
 export const manifest: ModuleManifest = {
   name: '@timon/google-connector',
@@ -40,6 +41,8 @@ export const name = manifest.name;
 export const inject = manifest.inject;
 
 export function apply(ctx: Context): void {
+  // Read once at start: a malformed pair warns now, not at the first consent.
+  googleAgentClientState();
   registerGoogleRoutes(ctx.http.router());
   ctx.effect(() => registerOAuthFlowCompletion('google', completeGoogleConsent));
   // A Google tool result names its account by the 8-hex prefix in its server's key.

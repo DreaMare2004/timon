@@ -15,8 +15,12 @@
  *   4. none: the connector is absent (no row, no page, `ctx.google` off),
  *      which is what a build carrying no pair shows its testers.
  *
- * A half pair in the environment was set on purpose: it is not hidden but
- * reported as misconfigured, by the name of the missing variable.
+ * A pair set in the environment or the config is checked for shape first,
+ * with the rules of `desktop/scripts/google-agent-client.mjs`: one still
+ * holding a template (`<the client secret …>`) would otherwise go through
+ * the whole consent and end on Google's `invalid_client`. Such a pair is not
+ * hidden: it was set on purpose, so the connector stays visible as
+ * misconfigured, and a single warning names the setting, never its value.
  *
  * Never logged, never in an error, never in a URL, never handed to a plugin or
  * an agent; and not a vault secret either, which a mission could be granted.
@@ -62,11 +66,15 @@ const generatedSchema = z.object({
 
 const GENERATED_FILE = fileURLToPath(new URL('./agent-client.generated.json', import.meta.url));
 
+// The shapes `desktop/scripts/google-agent-client.mjs` checks before a build carries a pair.
+const CLIENT_ID_SHAPE = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
+const CLIENT_SECRET_SHAPE = /^[A-Za-z0-9_-]{16,}$/;
+
 function envFlag(value: string | undefined): boolean {
   return value === '1' || value?.toLowerCase() === 'true';
 }
 
-// Said once per process and per setting: a half pair stays half for every request.
+// Said once per process and per setting: a malformed pair stays malformed for every request.
 const warned = new Set<string>();
 
 function misconfigured(setting: string, why: string): GoogleAgentClientState {
@@ -77,7 +85,15 @@ function misconfigured(setting: string, why: string): GoogleAgentClientState {
   return { kind: 'misconfigured', setting };
 }
 
+/** The first malformed half of a pair, named by its setting; null when both have Google's shape. */
+function malformedHalf(clientId: string, clientSecret: string, names: { id: string; secret: string }): GoogleAgentClientState | null {
+  if (!CLIENT_ID_SHAPE.test(clientId)) return misconfigured(names.id, 'is not a Google OAuth client id (<number>-<id>.apps.googleusercontent.com)');
+  if (!CLIENT_SECRET_SHAPE.test(clientSecret)) return misconfigured(names.secret, 'is not a Google client secret (letters, digits, - and _ only)');
+  return null;
+}
+
 const ENV_NAMES = { id: 'TIMON_GOOGLE_AGENT_CLIENT_ID', secret: 'TIMON_GOOGLE_AGENT_CLIENT_SECRET' };
+const CONFIG_NAMES = { id: 'google.agentClient.clientId', secret: 'google.agentClient.clientSecret' };
 
 function fromEnv(): GoogleAgentClientState | null {
   const clientId = process.env.TIMON_GOOGLE_AGENT_CLIENT_ID?.trim() ?? '';
@@ -85,13 +101,17 @@ function fromEnv(): GoogleAgentClientState | null {
   if (!clientId && !clientSecret) return null;
   if (!clientId) return misconfigured(ENV_NAMES.id, `is missing while ${ENV_NAMES.secret} is set`);
   if (!clientSecret) return misconfigured(ENV_NAMES.secret, `is missing while ${ENV_NAMES.id} is set`);
-  return { kind: 'ready', client: { clientId, clientSecret, testing: envFlag(process.env.TIMON_GOOGLE_AGENT_CLIENT_TESTING), source: 'env' } };
+  return malformedHalf(clientId, clientSecret, ENV_NAMES)
+    ?? { kind: 'ready', client: { clientId, clientSecret, testing: envFlag(process.env.TIMON_GOOGLE_AGENT_CLIENT_TESTING), source: 'env' } };
 }
 
 function fromConfig(): GoogleAgentClientState | null {
   const pair = config().google.agentClient;
   if (!pair) return null;
-  return { kind: 'ready', client: { clientId: pair.clientId, clientSecret: pair.clientSecret, testing: pair.testing, source: 'config' } };
+  const clientId = pair.clientId.trim();
+  const clientSecret = pair.clientSecret.trim();
+  return malformedHalf(clientId, clientSecret, CONFIG_NAMES)
+    ?? { kind: 'ready', client: { clientId, clientSecret, testing: pair.testing, source: 'config' } };
 }
 
 let generated: { file: string; client: GoogleAgentClient | null } | null = null;

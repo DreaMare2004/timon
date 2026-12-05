@@ -40,7 +40,7 @@ import {
 resolveMasterKey({ keyring: null });
 
 const A = 'https://www.googleapis.com/auth/';
-process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = 'dev-client.apps.googleusercontent.com';
+process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = '1234-devclient.apps.googleusercontent.com';
 process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET = 'GOCSPX-not-a-real-secret';
 resetGoogleAgentClientForTests();
 

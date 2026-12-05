@@ -32,7 +32,7 @@ resolveMasterKey({ keyring: null });
 process.env.TIMON_PUBLIC_API_URL = 'https://timon.example.com';
 
 const A = 'https://www.googleapis.com/auth/';
-const CLIENT_ID = 'dev-client.apps.googleusercontent.com';
+const CLIENT_ID = '1234-devclient.apps.googleusercontent.com';
 const CLIENT_SECRET = 'GOCSPX-not-a-real-secret';
 
 const admin = createTestAccount(dbApi, { email: 'google-admin@example.test', name: 'Admin', passwordHash: 'unused', isSuperadmin: true });
@@ -129,6 +129,35 @@ test('no client in this build: the connector says so, and refuses to connect', a
   const r = await call('admin', 'POST', '/api/google/accounts', { levels: { gmail: 'read' } });
   assert.equal(r.status, 409);
   assert.equal(r.json.code, 'google_unavailable');
+});
+
+test('a malformed pair: the connector stays visible as misconfigured, and connect is refused before Google', async () => {
+  const template = '<le secret du client …>'; // french-ok: the template a secrets.env still held
+  process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = CLIENT_ID;
+  process.env.TIMON_GOOGLE_AGENT_CLIENT_SECRET = template;
+  resetGoogleAgentClientForTests();
+  const realWarn = console.warn;
+  console.warn = () => {};
+  try {
+    const list = await call('admin', 'GET', '/api/google/accounts');
+    assert.equal(list.status, 200);
+    const connector = list.json.connector as Record<string, unknown>;
+    assert.equal(connector.available, false);
+    assert.equal(connector.client, 'misconfigured');
+    assert.equal(connector.misconfigured_setting, 'TIMON_GOOGLE_AGENT_CLIENT_SECRET');
+    for (const body of [{}, { levels: { gmail: 'read' } }]) {
+      const r = await call('admin', 'POST', '/api/google/accounts', body);
+      assert.equal(r.status, 409);
+      assert.equal(r.json.code, 'google_client_misconfigured');
+      assert.match(String(r.json.error), /TIMON_GOOGLE_AGENT_CLIENT_SECRET/);
+      assert.equal(JSON.stringify(r.json).includes('secret du client'), false, 'never the value');
+      assert.equal(r.json.authorize_url, undefined, 'nothing went to Google');
+    }
+    assert.equal(JSON.stringify(list.json).includes('secret du client'), false);
+  } finally {
+    console.warn = realWarn;
+    withClient();
+  }
 });
 
 test('bodies are checked', async () => {
