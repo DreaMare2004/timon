@@ -102,9 +102,11 @@ test('it answers as soon as the first answer is known, without waiting for hangi
   assert.ok(Date.now() - started >= 250, 'waits for the higher-priority port to fail');
 });
 
-test('when nothing answers, the whole search stays under 2 s', async () => {
+test('when nothing answers, the whole search lasts one timeout, not one per port', async () => {
   const fetchImpl = (url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('timeout'))));
   const started = Date.now();
-  assert.equal(await findTimon(candidateOrigins(undefined, normalizeBaseUrl), { fetchImpl }), null);
-  assert.ok(Date.now() - started < 2000);
+  // A short timeout and a wide margin: a loaded CI runner stretched the old 1.5 s / 2 s pair past its limit. Probing the ~40
+  // ports one after the other would take 40 x 300 ms, far over the bound.
+  assert.equal(await findTimon(candidateOrigins(undefined, normalizeBaseUrl), { fetchImpl, timeoutMs: 300 }), null);
+  assert.ok(Date.now() - started < 3000);
 });
