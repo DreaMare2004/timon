@@ -6,7 +6,8 @@
  * request never lands in the shell of a project the user is not looking at.
  *
  * Its buttons are the daemon's `choices`: Allow (only while an agent can still
- * run it), Paste into a terminal, Dismiss. Pasting records the decision, then
+ * run it, and never for a command the daemon forbids to every agent: the card
+ * then says why in one line), Paste into a terminal, Dismiss. Pasting records the decision, then
  * types the command without Enter in the terminal of the request's own
  * project. The user runs it themselves, so "I ran it" (offered while pending
  * and after pasting) reports it done, with the output they may paste: the daemon
@@ -193,6 +194,11 @@ export function CommandRequestCard({
           </div>
           {shown.note && <p className="text-[12.5px] text-muted-foreground">{shown.note}</p>}
           <CommandLine command={shown.command} />
+          {pending && shown.agentForbidden && (
+            <p className="text-[12px] text-muted-foreground" data-agent-forbidden={shown.agentForbidden}>
+              {t(`terminal.request.forbidden.${shown.agentForbidden}`)}
+            </p>
+          )}
           {pending ? (
             <div className="flex flex-wrap items-center gap-2">
               {shown.choices.map((decision) => {

@@ -168,6 +168,7 @@
     "approval_scope_invalid": "Choisissez une portée : cette session, ou toujours.",
     "approval_scope_allow_only": "Une portée ne va qu'avec Autoriser.",
     "approval_scope_not_offered": "Cette demande ne propose pas la portée {scope}.",
+    "allow_not_offered": "Cette demande ne propose pas de laisser l'agent lancer la commande.",
     "paste_not_offered": "Cette demande ne propose pas de coller une commande.",
     "already_dismissed": "Introuvable, ou déjà écarté.",
     "mcp_not_found": "Serveur MCP introuvable.",
