@@ -505,7 +505,11 @@ export function createCodexProvider(services, log) {
                     // Blanked: an inherited key would override the account's sign-in.
                     ...(account ? { CODEX_API_KEY: '' } : {}),
                 },
-                initialStdin: combineSystemAndUser(opts.systemPrompt, opts.message),
+                // A resumed thread already holds the preamble from its first turn: sending it again
+                // appended another ~5k-token copy on every follow-up (#316). A resume that falls back
+                // to a fresh thread (rollout lost) is relaunched with resumeSession null, so it gets
+                // the full preamble again.
+                initialStdin: opts.resumeSession ? opts.message : combineSystemAndUser(opts.systemPrompt, opts.message),
             };
         },
         session: {

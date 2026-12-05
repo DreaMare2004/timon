@@ -44,6 +44,16 @@ const opts = (over: Partial<BuildSpawnOpts> = {}): BuildSpawnOpts => ({
   cfg: { cwd: REPO, model: 'gpt-5.5', permission_mode: 'auto' }, missionId: `mission-${Math.random().toString(36).slice(2, 10)}`, ...over,
 });
 
+test('a resumed turn sends only the user message; a fresh one sends the preamble (#316)', async () => {
+  const fresh = await provider.launch(opts(), PROFILE);
+  assert.equal(fresh.initialStdin, '# Instructions\nsp\n\n# Task\nm');
+  const resumed = await provider.launch(opts({ resumeSession: 'thread-1' }), PROFILE);
+  assert.equal(resumed.initialStdin, 'm');
+  // Thread lost: the orchestrator relaunches with resumeSession null and must get the preamble back.
+  const replayed = await provider.launch(opts({ resumeSession: null }), PROFILE);
+  assert.match(replayed.initialStdin ?? '', /^# Instructions\nsp/);
+});
+
 test('the definition is coherent, and says what the core reads about it', () => {
   assert.deepEqual(ctx.provider.runtime.check.definitionProblems(provider), []);
   assert.deepEqual(declarationProblems(provider.declares, 'codex'), []);
