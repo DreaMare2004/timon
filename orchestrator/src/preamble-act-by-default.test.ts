@@ -65,7 +65,7 @@ for (const { backend, label } of VARIANTS) {
       assert.match(text, /Never ask for a tool's permission: your mode and Timon handle it/);
       assert.match(text, /\(a\) a real product or design choice the user has not settled/);
       assert.match(text, /\(b\) a public or irreversible gesture \(push, publish, send, delete\) not already agreed/);
-      assert.match(text, /Never to confirm what the user just asked for/);
+      assert.match(text, /Never ask to confirm what the user just asked for/);
       assert.doesNotMatch(text, /permission to run a tool/);
       assert.doesNotMatch(text, /hard rule/);
       assert.equal(text.match(/\*\*Act by default\.\*\*/g)?.length, 1, 'the doctrine is said once');

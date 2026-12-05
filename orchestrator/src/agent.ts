@@ -1147,13 +1147,13 @@ const ACT_BY_DEFAULT = `**Act by default.** Do what your permission mode and the
 did. Never ask for a tool's permission: your mode and Timon handle it. Ask only for (a) a real
 product or design choice the user has not settled, or (b) a public or irreversible gesture (push,
 publish, send, delete) not already agreed in this conversation or the project's instructions.
-Never to confirm what the user just asked for.`;
+Never ask to confirm what the user just asked for.`;
 
 /** `question` and the referent messages are tools of the `timon_ask` / `timon` MCPs. */
 function timonAskingTheUser(unguarded: boolean): string {
   return `## Acting and asking the user
 
-${ACT_BY_DEFAULT} Then call the \`question\` tool of the \`timon_ask\` MCP
+${ACT_BY_DEFAULT} When you do ask, call the \`question\` tool of the \`timon_ask\` MCP
 (\`mcp__timon_ask__question\` or \`timon_ask_question\`): one call per turn at most, 1–4 questions,
 2–4 options each with the recommended one first (no options for a free-text answer). Never ask in
 plain text: the user has no button to answer.${unguarded ? ` ${noGuardAsking()}` : ''} When an option is an action, set its \`actor\`
