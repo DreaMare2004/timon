@@ -112,7 +112,14 @@ the app. Choose:
   act on your answer, and never on a backend that fixes its permissions when
   the mission starts (Codex, Grok, Copilot). Your answer covers that exact
   command once, for the next five minutes: running it does not show you a
-  second Allow / Deny card. Any other command is asked as usual.
+  second Allow / Deny card. Any other command is asked as usual. Never offered
+  for a command Timon forbids to every agent, in every permission mode:
+  restarting or stopping Timon's service (`systemctl --user restart
+  timon-orchestrator`, also at the end of a one-line rebuild), `timon service`,
+  `timon update`, `timon daemon`, `timon app restart`, `sudo`, `mkfs`,
+  `shutdown`, `reboot`, or deleting the whole disk or home folder. The agent's
+  own tools would refuse it after your click, so the card offers only to paste
+  it or dismiss it, and says in one line why the agent cannot run it.
 - **Paste into a terminal**: the command is typed, without Enter, in the
   terminal of the mission's project, also from a multichat cell. Read it,
   then press Enter yourself. The agent is told you run it. Nothing comes back
@@ -428,7 +435,7 @@ These tools were called `ask_user` and `ask_series_plan`, on a server named `tim
 
 The Allow / Deny card that appears when an agent wants to run something sensitive is raised by the backend, not chosen by the agent. How it behaves depends on the backend: see [Agents](agents.md#skills-and-tools).
 
-When the request is a one-line shell command and your account may open a terminal, the card reads like a command request: "*agent* asks to run a command", the agent's description of it, then the command alone on its line with a copy button, instead of the raw input of the call. Besides **Allow**, **Always allow** (with what it covers) and **Deny**, it offers **Paste into a terminal**, which refuses the command to the agent and types it, without Enter, in the terminal of the mission's project, for you to run.
+When the request is a one-line shell command and your account may open a terminal, the card reads like a command request: "*agent* asks to run a command", the agent's description of it, then the command alone on its line with a copy button, instead of the raw input of the call. Besides **Allow**, **Always allow** (with what it covers) and **Deny**, it offers **Paste into a terminal**, which refuses the command to the agent and types it, without Enter, in the terminal of the mission's project, for you to run. For a command Timon forbids to every agent (see the list under **Allow** above), the card offers no Allow at all; when you cannot open a terminal, the agent is refused it without a card and names the command in its report.
 
 ## The guided tour
 
