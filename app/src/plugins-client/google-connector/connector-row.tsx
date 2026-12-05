@@ -14,7 +14,7 @@ import { useMcpTab } from '@/lib/mcp-tab-context';
 import { t } from '@/lib/i18n';
 import { useGoogleAccounts } from './api';
 import { connectorStatus } from './status';
-import { GOOGLE_CONNECTOR_ROUTE } from './model';
+import { GOOGLE_CONNECTOR_ROUTE, connectorAbsent } from './model';
 import { GoogleMark } from './parts';
 
 /** Whether the tab's search names the connector: by its name or one of its services, accents and case ignored. */
@@ -31,7 +31,8 @@ export function GoogleConnectorRow(): ReactElement | null {
   const query = useMcpTab()?.query ?? '';
   const { state } = useGoogleAccounts();
   // No `mcp:manage`, or the module answers nothing: the row is not this person's.
-  if (state.kind !== 'ready' || !googleRowMatches(query)) return null;
+  // No Google client in this install either: the connector does not exist here.
+  if (state.kind !== 'ready' || connectorAbsent(state.answer.connector) || !googleRowMatches(query)) return null;
   const status = connectorStatus(state.answer);
   return (
     <section aria-labelledby="mcp-google-connector" className="mb-6" data-google-connector-row>

@@ -35,8 +35,16 @@ export type GoogleAccount = {
 };
 
 export type GoogleConnector = {
-  /** This build carries an OAuth client (or the config names one). */
+  /** This build carries a usable OAuth client (or the environment or the config sets one). */
   available: boolean;
+  /**
+   * `none`: no pair anywhere, so the connector does not exist for this install
+   * (no row, no page). `misconfigured`: a pair was set but is malformed. Absent
+   * from a daemon older than this field: read from `available`.
+   */
+  client?: 'ready' | 'misconfigured' | 'none';
+  /** The setting at fault when `misconfigured`: a variable or config key name. */
+  misconfigured_setting?: string | null;
   /** The client's consent screen is in Google's Testing mode: a reconnect every 7 days. */
   testing: boolean;
   /** The secrets vault is on: accounts can be stored. */
@@ -44,6 +52,16 @@ export type GoogleConnector = {
 };
 
 export type GoogleAccountsAnswer = { connector: GoogleConnector; accounts: GoogleAccount[] };
+
+/**
+ * Whether this install has no Google client at all: the connector is then
+ * hidden like a route nobody registered, so a build shipped without the pair
+ * shows its testers nothing. A malformed pair is not absent: it was set on
+ * purpose, and hiding it would make the mistake impossible to find.
+ */
+export function connectorAbsent(connector: GoogleConnector): boolean {
+  return connector.client === 'none' || (connector.client === undefined && !connector.available);
+}
 
 /** A plugin the person granted an account to (`GET /api/google/accounts/:id/plugins`). */
 export type GooglePluginGrant = { plugin: string; scopes: string[]; granted_at: number };

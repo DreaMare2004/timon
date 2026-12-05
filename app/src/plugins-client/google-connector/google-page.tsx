@@ -18,7 +18,7 @@ import { t } from '@/lib/i18n';
 import { AccountView, accountStatus, applyLevels } from './account-view';
 import { googleApi, openConsent, useGoogleAccounts } from './api';
 import {
-  GOOGLE_CONNECTOR_ROUTE, accountHref, accountTone, servicesAsked,
+  GOOGLE_CONNECTOR_ROUTE, accountHref, accountTone, connectorAbsent, servicesAsked,
   type GoogleAccount, type GoogleAccountsAnswer,
 } from './model';
 import { AccountInitial, GoogleBreadcrumb, GoogleHeader, GoogleMark, serviceName } from './parts';
@@ -165,6 +165,17 @@ export function GoogleConnectorView({ params, go }: {
 
   const toList = () => go(GOOGLE_CONNECTOR_ROUTE);
   const answer = state.kind === 'ready' ? state.answer : null;
+
+  // Painted like the catch-all route (`(main)/[...route]/route-view.tsx`): until
+  // the daemon has answered, then, with no Google client in this install, as a
+  // route nobody registered, so a direct link shows what an unknown path shows.
+  if (state.kind === 'loading' || (answer && connectorAbsent(answer.connector))) {
+    return (
+      <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground" data-google-connector-absent={answer ? '' : undefined}>
+        {answer ? t('route.unknown', { path: GOOGLE_CONNECTOR_ROUTE }) : t('route.loading')}
+      </main>
+    );
+  }
   const account = accountId && answer ? answer.accounts.find((a) => a.id === accountId) ?? null : null;
 
   const trail: { label: string; onClick?: () => void }[] = [
@@ -179,8 +190,7 @@ export function GoogleConnectorView({ params, go }: {
       <div className="mx-auto max-w-3xl space-y-6">
         <GoogleBreadcrumb trail={trail} />
         {consentId ? <PluginConsentView key={consentId} requestId={consentId} onDone={toList} />
-          : state.kind === 'loading' ? <p className="m-0 text-[13px] text-muted-foreground">{t('common.loading')}</p>
-            : state.kind === 'failed' ? <p role="alert" className="m-0 text-[13px] text-destructive">{state.message}</p>
+          : state.kind === 'failed' ? <p role="alert" className="m-0 text-[13px] text-destructive">{state.message}</p>
               : accountId
                 ? account
                   ? <AccountView account={account} refresh={refresh} onGone={() => go(GOOGLE_CONNECTOR_ROUTE, false)} />

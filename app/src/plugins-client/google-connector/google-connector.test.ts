@@ -191,13 +191,20 @@ test('the list: one row per account, a reconnect where Google ended the access, 
   }
 });
 
-test('a build without a Google client says so and offers nothing to click', async () => {
-  const m = await mount(accountsAnswer({ connector: { available: false, testing: false, vault: true }, accounts: [] }));
+test('a build without a Google client: the page is an unknown route, and the row is not there', async () => {
+  const { connectorAbsent } = await import('./model');
+  assert.equal(connectorAbsent({ available: false, client: 'none', testing: false, vault: true }), true);
+  assert.equal(connectorAbsent({ available: false, testing: false, vault: true }), true, 'a daemon older than `client`');
+  assert.equal(connectorAbsent({ available: false, client: 'misconfigured', misconfigured_setting: 'TIMON_GOOGLE_AGENT_CLIENT_SECRET', testing: false, vault: true }), false);
+  assert.equal(connectorAbsent(READY), false);
+
+  const m = await mount(accountsAnswer({ connector: { available: false, client: 'none', testing: false, vault: true }, accounts: [] }));
   try {
     await m.render('');
-    await m.until(() => document.querySelector('[data-google-connect]') !== null, 'the connect row');
-    assert.match(m.text(), /Not available in this build/);
-    assert.equal((document.querySelector('[data-google-connect]') as HTMLButtonElement).disabled, true);
+    await m.until(() => document.querySelector('[data-google-connector-absent]') !== null, 'the unknown route');
+    assert.match(m.text(), /\/connectors\/google/);
+    assert.doesNotMatch(m.text(), /Google|Gmail|build/, 'nothing says a connector exists');
+    assert.equal(document.querySelector('[data-google-connect]'), null);
   } finally {
     await m.unmount();
   }
