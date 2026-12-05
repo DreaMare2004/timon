@@ -29,7 +29,8 @@ const { listPending } = await import('./permissions.js');
 const { permissionModeVerdict } = await import('./cross-project-guard.js');
 const { forgetProjectRoots, outsideProjectWrites } = await import('./cross-project-writes.js');
 const { writeMeta } = await import('./projects.js');
-const { agentConfig, agentDir } = await import('./paths.js');
+const { agentConfig, agentDir, TIMON_HOME: TIMON_HOME_DIR } = await import('./paths.js');
+const settingsModule = await import('./settings.js');
 
 const WORK = realpathSync(mkdtempSync(join(tmpdir(), 'timon-mode-gate-')));
 const MOTION = join(WORK, 'motion');
@@ -123,6 +124,53 @@ test('the project is the working directory, the projects\' folders and the write
   // A call that writes nothing it can read (a read, a test run) writes nothing outside.
   assert.deepEqual(outsideProjectWrites(scope('read'), 'Bash', { command: 'npm test' }, roots, process.platform, temp), []);
 });
+
+/** Runs `fn` with the system's temporary folder moved aside: the fixtures below all live in the real one, which `auto` allows anyway. */
+function withTempElsewhere(fn: () => void): void {
+  const keys = ['TMPDIR', 'TEMP', 'TMP'] as const;
+  const saved = keys.map((k) => process.env[k]);
+  const aside = join(WORK, 'scratch');
+  mkdirSync(aside, { recursive: true });
+  for (const k of keys) process.env[k] = aside;
+  try {
+    fn();
+  } finally {
+    keys.forEach((k, i) => {
+      const value = saved[i];
+      if (value === undefined) delete process.env[k];
+      else process.env[k] = value;
+    });
+  }
+}
+
+test('auto lets every mission write in the configured vault, unless the setting is off', () => withTempElsewhere(() => {
+  const { invalidateSettingsCache } = settingsModule;
+  const vault = join(WORK, 'vault');
+  mkdirSync(vault, { recursive: true });
+  const note = { file_path: join(vault, 'wiki', 'decision.md'), content: 'x' };
+  try {
+    process.env.TIMON_BRAIN_VAULT = vault;
+    invalidateSettingsCache();
+    assert.equal(verdict(CHAT_AUTO, 'Write', note).decision, 'allow');
+    assert.equal(verdict(TASK_AUTO, 'Write', note).decision, 'allow');
+    process.env.TIMON_VAULT_AGENT_WRITE = '0';
+    invalidateSettingsCache();
+    assert.deepEqual(verdict(CHAT_AUTO, 'Write', note), { decision: 'ask' });
+    assert.equal(verdict(TASK_AUTO, 'Write', note).decision, 'deny');
+  } finally {
+    delete process.env.TIMON_BRAIN_VAULT;
+    delete process.env.TIMON_VAULT_AGENT_WRITE;
+    invalidateSettingsCache();
+  }
+}));
+
+test('auto lets a pilot write in the worktree `timon pr branch` gave its series, not in another series\'', () => withTempElsewhere(() => {
+  const series = join(TIMON_HOME_DIR, 'series-worktrees');
+  const own = { file_path: join(series, CHAT_AUTO, 'checkout', 'src', 'a.ts'), content: 'x' };
+  const other = { file_path: join(series, 'someone-else', 'checkout', 'src', 'a.ts'), content: 'x' };
+  assert.equal(verdict(CHAT_AUTO, 'Write', own).decision, 'allow');
+  assert.deepEqual(verdict(CHAT_AUTO, 'Write', other), { decision: 'ask' });
+}));
 
 /* ── The route of claude's `timon_ask` bridge ───────────────────────────── */
 
