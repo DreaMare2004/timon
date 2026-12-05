@@ -1516,8 +1516,12 @@ applies to any provider; the sections after it are what each CLI taught.
   approval nobody can answer kills the turn), with explicit deny rules and
   Timon's fence keeping writes in the project; it declares those modes in
   `permission.supportedModes`, so `dontAsk` reaches it as plan. Copilot takes
-  allow and deny lists of tools, and `--allow-all-tools` without
-  `--allow-all-paths` in `auto`.
+  allow and deny lists of tools, plus its own judge in `auto`
+  (`--assisted-approval` over the workspace allowlist). It reads the CLI's
+  version with `ctx.provider.binary.version` and, on a CLI older than 1.0.104,
+  replaces its definition (`ctx.provider.replaceProvider`) with
+  `permission.supportedModes` without `auto`: a provider whose modes depend on
+  the installed CLI can declare them that way.
 - Copilot's model list and quota come from the CLI's own protocol server, started
   on demand: use `ctx.provider.binary.converse` or `serve`, which stop the process
   and its children.
