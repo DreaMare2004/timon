@@ -180,6 +180,18 @@ export function isModuleOn(caps: Capabilities | null, name: string): boolean {
 }
 
 /**
+ * Whether the capabilities say `name` runs, with no benefit of the doubt.
+ *
+ * For a module that is not part of the product's own face (a dev tool, an
+ * off-by-default module): showing it on a guess, while the capabilities load
+ * or when they are silent about it, would flash its surface in on every
+ * install where it is off.
+ */
+export function isModuleExplicitlyOn(caps: Capabilities | null, name: string): boolean {
+  return caps?.modules.find((x) => x.id === name)?.active === true;
+}
+
+/**
  * Options of a module, as the config sets them.
  *
  * Deliberately untyped here: the kernel forwards them without knowing them,
