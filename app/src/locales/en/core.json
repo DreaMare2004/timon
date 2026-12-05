@@ -3990,7 +3990,8 @@
       "connected": "Signed in",
       "notConnected": "Not signed in",
       "reauth": "Sign in again",
-      "cooldown": "Out of quota"
+      "cooldown": "Out of quota",
+      "cooldownUntil": "Usage limit reached until {time}"
     },
     "form": {
       "backend": "Provider",
