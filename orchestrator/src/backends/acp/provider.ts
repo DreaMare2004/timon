@@ -76,6 +76,13 @@ export type AcpAgentSpec = {
    */
   env?(spawn: BuildSpawnOpts): Record<string, string>;
   /**
+   * Arguments added after `args` for this launch, from what `spawn` says of it (its permission mode in
+   * `spawn.cfg.permission_mode`, whether it is a one-shot…): a flag the agent only takes at start, such as
+   * one that lifts its own sandbox under `bypassPermissions`. Never given to the model probe. A session's
+   * permission mode is fixed at launch, so the flag holds for the whole process.
+   */
+  launchArgs?(spawn: BuildSpawnOpts): readonly string[];
+  /**
    * Environment that confines the agent in a daemon one-shot (`BuildSpawnOpts.oneShot`: summary,
    * title, memory pass), on top of `env`. It is the only lever on an agent that decides its tool
    * uses alone (`permissionsByAgent`): the one-shot refuses every permission request, and such an
@@ -188,6 +195,16 @@ function sessionModeFor(table: Readonly<Partial<Record<PermissionMode, string>>>
   return entry?.trim() || null;
 }
 
+/** The provider's extra arguments for this launch; anything but a list of strings fails the launch, named. */
+function launchArgsOf(spec: AcpAgentSpec, spawn: BuildSpawnOpts): string[] {
+  if (!spec.launchArgs) return [];
+  const extra: unknown = spec.launchArgs(spawn);
+  if (!Array.isArray(extra) || !extra.every((a) => typeof a === 'string')) {
+    throw new Error(`provider \`${spec.id}\`: \`launchArgs\` must return a list of strings`);
+  }
+  return [...extra];
+}
+
 function checkedMcpHttp(spec: AcpAgentSpec): 'announced' | 'always' {
   const value: unknown = spec.mcpHttp;
   if (value === undefined || value === 'announced') return 'announced';
@@ -254,7 +271,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     }, !mcpHttpAlways),
     launch: async (spawn, profile) => ({
       cmd: profile.cmd,
-      args: [...spec.args],
+      args: [...spec.args, ...launchArgsOf(spec, spawn)],
       cwd: spawn.cfg.cwd,
       env: { ...profile.env, ...(spec.env?.(spawn) ?? {}), ...(spawn.oneShot ? spec.oneShotEnv : undefined) },
       // The driver writes the handshake; the system prompt and the first message travel through the session.

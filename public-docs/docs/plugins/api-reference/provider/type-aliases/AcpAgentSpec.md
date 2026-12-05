@@ -154,3 +154,24 @@ is a one-shot, whether its fence refuses Unix sockets (`unixSocketsDenied`), and
 #### Returns
 
 `Record`\<`string`, `string`\>
+
+***
+
+### launchArgs()?
+
+> `optional` **launchArgs**(`spawn`): readonly `string`[]
+
+Arguments added after `args` for this launch, from what `spawn` says of it (its permission mode in
+`spawn.cfg.permission_mode`, whether it is a one-shot…): a flag the agent only takes at start, such as
+one that lifts its own sandbox under `bypassPermissions`. Never given to the model probe. A session's
+permission mode is fixed at launch, so the flag holds for the whole process.
+
+#### Parameters
+
+##### spawn
+
+[`BuildSpawnOpts`](BuildSpawnOpts.md)
+
+#### Returns
+
+readonly `string`[]
