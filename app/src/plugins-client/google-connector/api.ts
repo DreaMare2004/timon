@@ -50,7 +50,8 @@ export type ConsentStart = { authorize_url: string | null; remote?: boolean; acc
 
 export const googleApi = {
   accounts: () => call<GoogleAccountsAnswer>('GET', ACCOUNTS),
-  connect: (levels: GoogleLevels) => call<ConsentStart>('POST', ACCOUNTS, { levels, return_path: GOOGLE_CONNECTOR_ROUTE }),
+  /** Every service at its highest level: the account keeps what the person leaves ticked at Google. */
+  connect: () => call<ConsentStart>('POST', ACCOUNTS, { return_path: GOOGLE_CONNECTOR_ROUTE }),
   /** Without `levels`: the account's current ones, i.e. a reconnect. */
   setLevels: (id: string, levels?: GoogleLevels) => call<ConsentStart>('POST', `${accountPath(id)}/scopes`,
     levels ? { levels, return_path: GOOGLE_CONNECTOR_ROUTE } : { return_path: GOOGLE_CONNECTOR_ROUTE }),

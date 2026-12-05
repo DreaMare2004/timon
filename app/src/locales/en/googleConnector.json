@@ -86,7 +86,6 @@
       "detail": "Google revokes Timon's access. Agents lose Gmail, Calendar and Drive at once, and what they read from this account is erased from Timon. Memory written from it before cannot be traced."
     },
     "connect": {
-      "title": "Connect a Google account",
       "first": "Connect a Google account",
       "another": "Connect another account",
       "services": "Gmail, Calendar and Drive for your agents",
@@ -107,7 +106,6 @@
     },
     "action": {
       "connect": "Connect",
-      "continue": "Continue with Google",
       "reconnect": "Reconnect",
       "disconnect": "Disconnect",
       "choose": "Choose",

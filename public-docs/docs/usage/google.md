@@ -13,12 +13,11 @@ Who can use it: an account that holds the `mcp:manage` permission (administrator
 
 ## Connect a Google account
 
-1. Open **Capabilities → Connectors → Google for agents**, then **Connect a Google account** (**Connect another account** once one is connected).
-2. Choose the access for each service, then press **Continue with Google**. See [Choose what agents may do](#choose-what-agents-may-do).
-3. Google's consent screen opens in a new tab, or in your system browser in the desktop app. Sign in, check the list of permissions, and allow them.
-4. Google sends you back to Timon, which says **Google account connected**. The account appears in the list, by its email address.
+1. Open **Capabilities → Connectors → Google for agents**, then press **Connect** on **Connect a Google account** (**Connect another account** once one is connected).
+2. Google's consent screen opens in a new tab, or in your system browser in the desktop app. Timon asks for every service at its highest level: sign in, untick what agents should not have, and allow the rest. See [Choose what agents may do](#choose-what-agents-may-do).
+3. Google sends you back to Timon, which says **Google account connected**. The account appears in the list, by its email address.
 
-Google only sends the browser back to the computer that runs Timon (`127.0.0.1`). Connect the account from a browser **on that computer**. If you opened Timon from another device, the dialog warns you: the sign-in would end on that device and fail.
+Google only sends the browser back to the computer that runs Timon (`127.0.0.1`). Connect the account from a browser **on that computer**. If you opened Timon from another device, Timon warns you: the sign-in would end on that device and fail.
 
 You can connect several accounts, a personal one and a work one for example. Each has its own access and its own agents.
 
@@ -38,7 +37,7 @@ Each service has its own level. A level includes the ones before it.
 | Drive | **Read** | Search, read and download files |
 | | **Edit** | Also create files and change the files they created |
 
-**Off** gives agents nothing from that service. **Read** is chosen for each service by default.
+**Off** gives agents nothing from that service. A new account asks Google for every service at its highest level; the permissions you untick on Google's consent screen set each service's level, and a service you untick entirely stays **Off**.
 
 What agents never get:
 
@@ -50,7 +49,7 @@ What agents never get:
 
 Open the account, then change a service's level under **Access**. Raising a level takes you through Google's consent screen again, for the whole set of permissions you now want. Lowering one applies at once.
 
-On Google's consent screen you may untick a permission. Timon then keeps what Google granted and says so: the account reads **Connected, with less access than asked**, and the service shows, for example, **Read only, Draft was not granted**. Agents get the level Google allowed, never more.
+When you raise a level and untick a permission on Google's consent screen, Timon keeps what Google granted and says so: the account reads **Connected, with less access than asked**, and the service shows, for example, **Read only, Draft was not granted**. Agents get the level Google allowed, never more.
 
 ## Give the account to agents
 

@@ -128,9 +128,6 @@ export function withLevel(levels: GoogleLevels, service: GoogleService, level: G
   return { ...levels, [service]: level };
 }
 
-/** What a new account asks by default: reading, everywhere. More is a later, explicit choice. */
-export const DEFAULT_CONNECT_LEVELS: GoogleLevels = { gmail: 'read', calendar: 'read', drive: 'read' };
-
 /** Agents a person can give a server to: not the ephemeral ones a mission made for itself. */
 export function assignableAgents(agents: readonly AgentEntry[]): AgentEntry[] {
   return agents.filter((a) => !a.ephemeral).sort((a, b) => a.name.localeCompare(b.name));
@@ -185,12 +182,6 @@ export function scopesByService(scopes: readonly string[]): { service: GoogleSer
     out.set(service, [...(out.get(service) ?? []), shortScope(scope)]);
   }
   return GOOGLE_SERVICES.filter((s) => out.has(s)).map((service) => ({ service, scopes: out.get(service)! }));
-}
-
-/** Whether the page is browsed from the machine that runs Timon: Google comes back to `127.0.0.1` there only. */
-export function browsingLocally(hostname: string): boolean {
-  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
-  return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127(?:\.\d{1,3}){3}$/.test(host);
 }
 
 /** The route of the page, and the address of one account's view or of a plugin's request on it. */

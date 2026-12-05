@@ -17,10 +17,9 @@ import { TonePill } from '@/components/provider-page/provider-status-pill';
 import { t } from '@/lib/i18n';
 import { AccountView, accountStatus, applyLevels } from './account-view';
 import { googleApi, openConsent, useGoogleAccounts } from './api';
-import { ConnectDialog } from './connect-dialog';
 import {
   GOOGLE_CONNECTOR_ROUTE, accountHref, accountTone, servicesAsked,
-  type GoogleAccount, type GoogleAccountsAnswer, type GoogleLevels,
+  type GoogleAccount, type GoogleAccountsAnswer,
 } from './model';
 import { AccountInitial, GoogleBreadcrumb, GoogleHeader, GoogleMark, serviceName } from './parts';
 import { PluginConsentView } from './plugin-consent';
@@ -66,19 +65,20 @@ function AccountsList({ answer, refresh, open }: {
   refresh: () => Promise<void>;
   open: (id: string) => void;
 }): ReactElement {
-  const [connecting, setConnecting] = useState(false);
   const [busy, setBusy] = useState(false);
   const status = connectorStatus(answer);
   const { connector, accounts } = answer;
   const canConnect = connector.available && connector.vault;
 
-  const connect = async (levels: GoogleLevels) => {
+  // Straight to Google, every service asked at its highest level: the person
+  // unticks there what agents should not have (decision of 5 December 2026,
+  // docs/ADR-GOOGLE-AGENTS-CONNECTOR.md §1). The account view lowers or raises later.
+  const connect = async () => {
     setBusy(true);
     try {
-      const started = await googleApi.connect(levels);
+      const started = await googleApi.connect();
       if (started.authorize_url) openConsent(started.authorize_url);
       toast.info(started.remote ? t('googleConnector.connect.remote') : t('googleConnector.toast.consentOpened'));
-      setConnecting(false);
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -115,10 +115,9 @@ function AccountsList({ answer, refresh, open }: {
             ? t('googleConnector.connect.unavailable')
             : !connector.vault ? t('googleConnector.connect.vaultOff') : t('googleConnector.connect.services')}
           action={<Button type="button" size="sm" className="h-8" disabled={!canConnect || busy}
-            onClick={() => setConnecting(true)} data-google-connect>{t('googleConnector.action.connect')}</Button>}
+            onClick={() => void connect()} data-google-connect>{t('googleConnector.action.connect')}</Button>}
         />
       </ProviderSection>
-      <ConnectDialog open={connecting} busy={busy} onOpenChange={setConnecting} onContinue={(levels) => void connect(levels)} />
     </div>
   );
 }

@@ -58,10 +58,8 @@ test('choosing the agents of a server rewrites only the agents whose answer chan
   assert.deepEqual(serverAssignments(agents, 'google-gmail-01234567', new Set(['zeus'])), [], 'nothing changed, nothing written');
 });
 
-test('the page knows when Google cannot come back to this browser, and how to group a request\'s scopes', async () => {
-  const { browsingLocally, scopeService, scopesByService } = await import('./model');
-  for (const host of ['localhost', '127.0.0.1', '127.0.1.1', '[::1]', '::1', 'timon.localhost']) assert.equal(browsingLocally(host), true, host);
-  for (const host of ['timon.example.com', '192.168.1.5', 'localhost.evil.com']) assert.equal(browsingLocally(host), false, host);
+test('the page groups a request\'s scopes by service', async () => {
+  const { scopeService, scopesByService } = await import('./model');
   assert.equal(scopeService('https://www.googleapis.com/auth/gmail.compose'), 'gmail');
   assert.equal(scopeService('calendar.events'), 'calendar');
   assert.equal(scopeService('https://www.googleapis.com/auth/userinfo.email'), null);
@@ -176,15 +174,13 @@ test('the list: one row per account, a reconnect where Google ended the access, 
     const reconnect = m.calls.find((c) => c.url.endsWith('/scopes'))!;
     assert.deepEqual(reconnect.body, { return_path: '/connectors/google' });
 
-    // Connect: the dialog, reading everywhere by default, then Google.
+    // Connect: straight to Google, no dialog, no levels sent (the daemon asks every service at its highest level).
     await m.until(() => !(document.querySelector('[data-google-connect]') as HTMLButtonElement).disabled, 'the reconnect to settle');
     await m.press(document.querySelector('[data-google-connect]'), 'Connect');
-    await m.until(() => document.querySelector('[data-google-connect-row]') !== null && document.querySelector('[data-google-continue]') !== null, 'the dialog');
-    assert.equal(document.querySelectorAll('[data-connect-service]').length, 3);
-    await m.press(document.querySelector('[data-google-continue]'), 'Continue with Google');
     await m.until(() => m.opened.length === 2, 'Google\'s consent');
+    assert.equal(document.querySelector('[role="dialog"]'), null, 'no dialog in between');
     const connect = m.calls.find((c) => c.method === 'POST' && c.url === '/api/ui/google/accounts')!;
-    assert.deepEqual(connect.body, { levels: { gmail: 'read', calendar: 'read', drive: 'read' }, return_path: '/connectors/google' });
+    assert.deepEqual(connect.body, { return_path: '/connectors/google' });
     assert.equal(m.opened[1], 'https://accounts.google.com/o/oauth2/v2/auth?state=n');
 
     // A row opens the account's own view.

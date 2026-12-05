@@ -86,7 +86,6 @@
       "detail": "Google révoque l'accès de Timon. Les agents perdent aussitôt Gmail, Agenda et Drive, et ce qu'ils ont lu de ce compte est effacé de Timon. Les souvenirs écrits avant à partir de ce compte ne peuvent pas être retrouvés."
     },
     "connect": {
-      "title": "Connecter un compte Google",
       "first": "Connecter un compte Google",
       "another": "Connecter un autre compte",
       "services": "Gmail, Agenda et Drive pour vos agents",
@@ -107,7 +106,6 @@
     },
     "action": {
       "connect": "Connecter",
-      "continue": "Continuer avec Google",
       "reconnect": "Reconnecter",
       "disconnect": "Déconnecter",
       "choose": "Choisir",
