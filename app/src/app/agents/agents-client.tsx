@@ -1749,15 +1749,25 @@ export function AgentsClient() {
       // way it goes. Once they have caught up, everything is held again.
       stopGlide();
       const below = descendantsOf(carried.id, hierarchy());
-      for (const n of viewNodes) if (below.has(n.id)) { n.fx = null; n.fy = null; }
+      // Their spots on the ring; on the way home they aim at them offset by
+      // where the node still is, as during the drag, so the node leads and
+      // pulls them rather than racing them home.
+      const trail = viewNodes.flatMap((n) => below.has(n.id) && n.tx != null && n.ty != null ? [{ n, spot: { x: n.tx, y: n.ty } }] : []);
+      for (const { n } of trail) { n.fx = null; n.fy = null; }
       const a = { x: carried.x, y: carried.y };
       const b = { x: carried.tx, y: carried.ty };
       sim.alphaTarget(0.3).restart();
       const timer = d3.timer((elapsed) => {
         const k = Math.min(1, elapsed / GLIDE_MS);
-        const e = d3.easeCubicInOut(k);
+        const e = d3.easeCubicOut(k);
         carried.fx = carried.x = a.x + (b.x - a.x) * e;
         carried.fy = carried.y = a.y + (b.y - a.y) * e;
+        for (const { n, spot } of trail) {
+          n.tx = spot.x + (carried.x - b.x);
+          n.ty = spot.y + (carried.y - b.y);
+        }
+        // forceX/forceY read the targets once: re-aim them, as the drag does.
+        if (trail.length) reaimAnchors(sim, anchorX, anchorY);
         if (elapsed < GLIDE_MS + TRAIL_SETTLE_MS) return;
         timer.stop();
         if (glide === timer) glide = null;
