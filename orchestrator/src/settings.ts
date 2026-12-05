@@ -373,7 +373,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_FACT_CAPTURE_ENABLED', type: 'bool', default: false, group: 'Memory — capture',
     label: 'Capture facts at the end of a mission',
     description: "At the end of each mission, a small model extracts the notable facts (decisions, pitfalls, preferences). That is the source that feeds the overnight synthesis." },
-  { key: 'TIMON_FACT_CAPTURE_MODEL', type: 'string', default: 'claude-haiku-4-5-20251001', group: 'Memory — capture',
+  { key: 'TIMON_FACT_CAPTURE_MODEL', type: 'string', default: 'haiku', group: 'Memory — capture',
     label: 'Capture model',
     description: "Model that extracts facts at the end of a mission. Deliberately small and fast: the job is simple and fires on every mission." },
 
