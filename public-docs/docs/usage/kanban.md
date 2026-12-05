@@ -66,7 +66,8 @@ tab tells what it already holds:
   Markdown: **Preview** shows it as the agent's brief will read.
 - **Execution**: the agent, chosen from cards with its picture and role; the
   model, with its logo (**Project role** shows the model the task inherits);
-  the backend that goes with it; the permission mode; the fallback if the quota
+  the backend that goes with it; the permission mode, among those that backend
+  can run ([Auto](agents.md) only where its CLI has a judge); the fallback if the quota
   runs out, or **Never switch on its own**; and for a `code` task, the pipeline
   (set at creation only).
 - **Dependencies**: the tasks that must be done before this one starts, with a
