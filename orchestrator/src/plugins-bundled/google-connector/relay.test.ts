@@ -183,14 +183,15 @@ test('the relay adds the account\'s bearer on /mcp/v1self; the CLI holds none', 
   assert.equal(seen.at(-1)!.relayHeader, false, 'the relay token stays on the loopback');
 });
 
-test('confirmations on: an unattended mission stays on v1self, and so does one whose provider relays no confirmation', () => {
+test('confirmations on: an unattended mission stays on v1self, and so does one whose provider cannot carry a confirmation', () => {
   const before = config();
   setConfig({ ...before, google: { ...before.google, confirmedActions: true } });
   try {
     resetGoogleMcpVariantsForTests();
     dbApi.createMission('m-gwen-routine', 'gwen', 'nightly digest', { channel: 'routine' });
     assert.equal(googleMcpVariant('m-gwen-routine'), 'v1self', 'nobody to confirm a send');
-    // claude in this branch relays no MCP elicitation yet: v1self until a provider does.
+    // No provider is mounted here: `claude` answers no elicitation, so v1self. The positive
+    // case, with the official provider mounted, is in relay-elicitation.test.ts.
     dbApi.createMission('m-gwen-chat', 'gwen', 'reply to Paul', { channel: 'chat' });
     assert.equal(googleMcpVariant('m-gwen-chat'), 'v1self');
   } finally {
