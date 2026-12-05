@@ -135,6 +135,8 @@ export type ChoiceOption<V extends string | number> = {
   color?: string;
   /** Colours the label (a text utility), e.g. a high priority. */
   textClass?: string;
+  /** One line under the label in the list, for a choice whose name is not enough. */
+  hint?: string;
 };
 
 /**
@@ -229,7 +231,14 @@ export function ChoiceSelect<V extends string | number>({ id, label, value, opti
                 )}
               >
                 {OptionIcon && <OptionIcon className="size-3.5 flex-none" style={{ color: o.color }} />}
-                <span className={cn('min-w-0 flex-1 truncate', o.textClass ?? 'text-foreground')}>{o.label}</span>
+                {o.hint ? (
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={cn('truncate', o.textClass ?? 'text-foreground')}>{o.label}</span>
+                    <span data-choice-hint="" className="text-[11.5px] leading-snug text-muted-foreground">{o.hint}</span>
+                  </span>
+                ) : (
+                  <span className={cn('min-w-0 flex-1 truncate', o.textClass ?? 'text-foreground')}>{o.label}</span>
+                )}
                 {selected && <Check className="size-3.5 flex-none text-primary" aria-hidden />}
               </button>
             );
