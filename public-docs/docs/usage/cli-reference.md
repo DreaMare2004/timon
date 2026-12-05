@@ -179,6 +179,9 @@ Tasks (Kanban backlog):
   timon task mark-as-failed [id] --reason TEXT closes it as BLOCKED
   timon task attach <id> --series ID|current   attaches the task's chain (root, reviews, merge, doc)
                                                to a series and its pilot; current = this mission
+  timon task retry <id> [--agent NAME] [--backend B --model M]
+                                               runs a BLOCKED task again now (a quota wait is cleared), on another
+                                               agent or backend if given; its chain is kept
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
 
