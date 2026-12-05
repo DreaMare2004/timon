@@ -1898,14 +1898,14 @@
       "changed": "Permission mode: {mode}, from your next message",
       "changeFailed": "Could not change the permission mode",
       "bypassTitle": "Bypass permissions?",
-      "bypassConfirm": "The agent will run every tool without asking, with no Allow/Deny card and no classifier, until you pick another mode.",
+      "bypassConfirm": "The agent will run every tool without asking, with no Allow/Deny card and no judge, until you pick another mode.",
       "bypassCancel": "Cancel",
       "bypassAccept": "Bypass permissions",
       "label": {
         "plan": "Plan",
         "default": "Ask",
         "acceptEdits": "Accept edits",
-        "auto": "Auto",
+        "auto": "Auto (LLM judge)",
         "bypassPermissions": "Bypass",
         "dontAsk": "Don't ask"
       },
@@ -1913,7 +1913,7 @@
         "plan": "Read only: the agent plans and proposes, it changes nothing",
         "default": "Asks before every tool that is not pre-approved",
         "acceptEdits": "Edits files freely, asks for the rest",
-        "auto": "The classifier allows safe actions and asks only when in doubt",
+        "auto": "The LLM's own judge decides each action and asks you only when in doubt",
         "bypassPermissions": "Runs every tool without asking",
         "dontAsk": "Refuses every tool that is not pre-approved"
       }
@@ -2312,7 +2312,8 @@
     "permissionsSelfBadgeHint": "This agent decides tool uses itself: the sandbox its own configuration sets applies, and TIMON shows no Allow/Deny card for it.",
     "permissionModeLabel": "Permission mode",
     "permissionModeIgnored": "This mode is ignored: the backend applies its own permission configuration. For opencode, edit the permission key of its opencode.json file.",
-    "permissionModeRunsAsPlan": "This backend cannot run {mode}: the agent runs as plan (read-only). Choose one of the modes it supports."
+    "permissionModeRunsAsPlan": "This backend cannot run {mode}: the agent runs as plan (read-only). Choose one of the modes it supports.",
+    "permissionModeRunsAsAcceptEdits": "This backend has no judge of its own: the agent runs in Accept edits."
   },
   "route": {
     "unknown": "No page is registered for {path}.",
