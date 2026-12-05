@@ -147,7 +147,7 @@ export function parseLayout(raw: string | null | undefined): Layout {
 }
 
 export function parseSignals(raw: string | null | undefined): SignalsMode {
-  return (SIGNALS_MODES as readonly string[]).includes(raw ?? '') ? raw as SignalsMode : 'shown';
+  return (SIGNALS_MODES as readonly string[]).includes(raw ?? '') ? raw as SignalsMode : 'hidden';
 }
 
 /** What the sort reads of a project. */

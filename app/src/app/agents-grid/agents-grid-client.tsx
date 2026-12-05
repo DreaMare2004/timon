@@ -180,7 +180,7 @@ export function AgentsGridClient() {
   const [showHidden, setShowHidden] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('activity');
   const [layout, setLayout] = useState<Layout>('cards');
-  const [signals, setSignals] = useState<SignalsMode>('shown');
+  const [signals, setSignals] = useState<SignalsMode>('hidden');
   /** The workspace the page shows, as stored; resolved against the workspaces once they load. */
   const [workspaceChoice, setWorkspaceChoice] = useState<string | null>(null);
   /** The sections folded or unfolded by hand, per workspace. */

@@ -94,9 +94,10 @@ test('a stored sort or layout that is not known falls back on the defaults', () 
   assert.equal(parseSortMode(null), 'activity');
   assert.equal(parseLayout('list'), 'list');
   assert.equal(parseLayout('grid'), 'cards');
+  assert.equal(parseSignals('shown'), 'shown');
   assert.equal(parseSignals('hidden'), 'hidden');
-  assert.equal(parseSignals('off'), 'shown');
-  assert.equal(parseSignals(null), 'shown');
+  assert.equal(parseSignals('off'), 'hidden');
+  assert.equal(parseSignals(null), 'hidden');
 });
 
 test('the band spreads one equal column per box over the width, and wraps beyond six', () => {
