@@ -68,6 +68,7 @@ import { installDaemonShutdown, onDaemonShutdown, requestDaemonShutdown } from '
 import { inspectListenPort } from './host/listen-port.js';
 import { endRecordedMissionProcesses, missionProcessDir, sweepOpsFor } from './host/mission-processes.js';
 import { bus } from './bus.js';
+import { markHttpListening } from './http-ready.js';
 import { backendNames, onBackendsChanged, onCatalogModelsChanged, primeModelDiscovery } from './backends/index.js';
 import { onProviderSignInChanged, primeProviderSignIn, setSignInEnv } from './backends/sign-in-state.js';
 import { mainAgentAuthEnv } from './doctor.js';
@@ -367,6 +368,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
         server.on('upgrade', (req, socket, head) => ctx.http.handleUpgrade(req, socket, head));
       }
       console.log(`[timon] orchestrator (kernel) listening on http://localhost:${port}`);
+      markHttpListening();
       // The app and the browser host start beside the daemon: give them time to offer the browser.
       setTimeout(() => {
         void refreshBuiltInBrowser().then((report) => {
@@ -383,6 +385,9 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
           process.exit(1);
         });
     });
+  } else {
+    // No API is meant to answer (embedded or test boot): nothing to wait for.
+    markHttpListening();
   }
   return ctx;
 }
