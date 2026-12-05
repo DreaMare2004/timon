@@ -24,9 +24,11 @@ export function drawsElbowLinks(style: AgentsCanvasStyle | null | undefined): bo
 }
 
 /**
- * The Circle holds every node on its spot: no drag, the ring it is laid on
- * drawn under it. Clicks, hovers, cards and menus stay. Read from the style
- * object, as `drawsElbowLinks`, and product-only for the same reason.
+ * The Circle holds every node on its spot, the ring it is laid on drawn under
+ * it. A node can still be carried, to drop it on another (an agent on a
+ * project, a project on a workspace) or just to move it about: let go, it
+ * glides back to its spot, nothing is pinned. Read from the style object, as
+ * `drawsElbowLinks`, and product-only for the same reason.
  */
 export function holdsNodesStill(style: AgentsCanvasStyle | null | undefined): boolean {
   return style === circle;

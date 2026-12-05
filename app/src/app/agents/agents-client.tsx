@@ -1036,7 +1036,8 @@ export function AgentsClient() {
       };
       return {
         from, group, carried, base, regions, own, mover, bodies,
-        pushing: group.length > 0 || ownRegions.length > 0 || !!d.pole,
+        // On the Circle the others hold their spots on the ring: nothing is pushed aside.
+        pushing: !holding && (group.length > 0 || ownRegions.length > 0 || !!d.pole),
         pushes: new Map(), candidate: null, refused: null, landing,
       };
     }
@@ -1114,6 +1115,8 @@ export function AgentsClient() {
       if (!activeStyle?.precise || n.tx == null || n.ty == null) return;
       n.x = n.tx;
       n.y = n.ty;
+      // On the Circle every node is held by fx/fy: a carried one is held where it is carried.
+      if (holding) { n.fx = n.x; n.fy = n.y; }
     }
     // Back to where they stood before the drag, pins and all.
     function restorePushed(s: DragSession) {
@@ -1147,8 +1150,6 @@ export function AgentsClient() {
     const press = touchPress((clientX, clientY) => {
       const p = pressed;
       if (!p || session) { press.reset(); return; }
-      // On the Circle the press neither lifts nor carries the node; held and let go, it still opens the menu.
-      if (holdsNodesStill(activeStyle)) return;
       const [px, py] = d3.pointer({ clientX, clientY }, gNodes.node());
       const x = p.d.x ?? px;
       const y = p.d.y ?? py;
@@ -1227,6 +1228,24 @@ export function AgentsClient() {
       if (!s) return;
       d.fx = null;
       d.fy = null;
+      // The Circle keeps every node on its ring: a drop on a target asks its
+      // question, then the node glides back (a confirmed move re-lays the ring);
+      // let go anywhere else, it glides back at once. Nothing is pinned.
+      if (holding) {
+        if (s.candidate && !cancelled) {
+          d.fx = d.x = x;
+          d.fy = d.y = y;
+          void (confirmDropRef.current?.(d.id, s.candidate.id) ?? Promise.resolve()).finally(() => {
+            retarget(d.id);
+            backToSpots();
+          });
+        } else {
+          if (s.refused && !cancelled) refuseDropRef.current?.(d.id, s.refused);
+          retarget(d.id);
+          backToSpots();
+        }
+        return;
+      }
       const moved = !cancelled && Math.hypot(x - s.from.x, y - s.from.y) >= PIN_MIN_MOVE;
       if (s.candidate && !cancelled) {
         // Held where it was dropped until the question is answered,
@@ -1335,8 +1354,7 @@ export function AgentsClient() {
           d3
             .drag<SVGGElement, Node>()
             // The mouse and the pen drag at once; a finger is the press's, above.
-            // On the Circle nothing moves: the press stays a click.
-            .filter((e: Event) => dragsAtOnce(e) && !holdsNodesStill(activeStyle))
+            .filter((e: Event) => dragsAtOnce(e))
             // Stop zoom from interpreting a node drag as a canvas pan.
             .on('start', (e, d) => {
               e.sourceEvent?.stopPropagation();
@@ -1709,6 +1727,13 @@ export function AgentsClient() {
         if (t === 1) { timer.stop(); if (glide === timer) glide = null; }
       });
       glide = timer;
+    }
+    /** The Circle after a drag: every node glides from where it stands back to its spot, the ring unchanged. */
+    function backToSpots() {
+      if (!holding) return;
+      const from = new Map<Node, CanvasPoint>();
+      for (const n of viewNodes) if (n.x != null && n.y != null) from.set(n, { x: n.x, y: n.y });
+      holdOnSpots(from, circleRing.shown);
     }
     /** Lets every node go: no style but the Circle holds one. */
     function releaseHeld() {
@@ -2438,8 +2463,8 @@ export function AgentsClient() {
         @media (prefers-reduced-motion: reduce) { .attach-ring { animation: none; } }
         /* The Circle's halo reads the theme's primary colour from its own \`color\` (cf. canvas-circle-ring). */
         #circle-ring { color: hsl(var(--primary)); }
-        /* On the Circle a node is clicked, never carried. */
-        #graph.nodes-held g.node { cursor: pointer; }
+        /* On the Circle a node is carried, then glides back to its spot. */
+        #graph.nodes-held g.node { cursor: grab; }
         /* A finger lifts the node, by moving or by resting: the node says it is held,
            grown past the fingertip and trembling, still for those who ask
            the system for less motion. */
