@@ -216,6 +216,9 @@ const ANTIGRAVITY_SESSION_MODES = Object.freeze({
 export const ACP_SUPPORTED_MODES = Object.freeze({
   antigravity: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
   hermes: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
+  // opencode arbitrates its own tool uses, whatever the mode: none of them changes what it does, and Auto would
+  // promise a judge it does not have. The rest stays, as the level the ceiling judges and the default lands on.
+  opencode: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
 });
 
 /**

@@ -499,6 +499,14 @@ test('opencode is never switched off its agent: a one-shot runs in `plan` and mu
   assert.equal(await sessionModeSelected('opencode', 'plan', { oneShot: true }), null, 'one-shot');
 });
 
+test('opencode offers no Auto: it arbitrates alone, with no judge Timon could put behind it', async () => {
+  const { resolvedPermissionModeFor, defaultPermissionModeFor } = await import('../backends/catalog.js');
+  assert.deepEqual(dialectOf('opencode').supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'bypassPermissions']);
+  assert.equal(resolvedPermissionModeFor('opencode', 'auto'), 'acceptEdits');
+  assert.equal(resolvedPermissionModeFor('opencode', undefined), 'acceptEdits');
+  assert.equal(defaultPermissionModeFor('opencode'), 'acceptEdits');
+});
+
 test('the line-oriented members do nothing: the driver owns the pipes', () => {
   const dialect = dialectOf('hermes');
   assert.deepEqual(dialect.parseLine('{"jsonrpc":"2.0","method":"session/update"}'), []);
