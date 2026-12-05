@@ -91,8 +91,15 @@ match than were returned, the answer says so with `truncated`, `shown` and
 `total`, so the agent never takes a partial list for the whole board.
 
 `terminal_propose` is for a command the agent may not run itself: one that needs
-`sudo` or a password, or that would stop its own mission (restarting Timon's
-service, for instance). Everything else, the agent runs on its own. The command,
+`sudo` or a password, one that would stop its own mission (restarting Timon's
+service, for instance), or one the task needs that its sandbox, the mission
+fence or its permission mode refused. Such a refusal shows you no Allow/Deny
+card, so this card is how you decide: the agent first looks for a way to do the
+work within its scope, then proposes the command once, its note saying what
+refused it and why it needs it. A command you refused on a card, an Allow/Deny
+card included, is not proposed again. Everything else, the agent runs on its
+own. On an unattended mission (a Kanban task, a routine), the card waits for
+you and the agent names the command in its report. The command,
 on a single line, shows as a card in the mission's conversation, with the agent,
 its project and its note, and a notification leads you to it from anywhere in
 the app. Choose:

@@ -70,10 +70,16 @@ test('auto: free in the project, a card only for a write outside it', () => {
 });
 
 for (const mode of ['bypassPermissions', 'auto', 'default']) {
-  test(`${mode}: terminal_propose is never a way around a refusal`, () => {
+  test(`${mode}: a refused command goes to the user once, a person's refusal is final`, () => {
     const flat = segmentsFor(mode).preamble.replace(/\s+/g, ' ');
-    assert.match(flat, /`terminal_propose` \(`command` on one line, `note`\) is only for sudo, a password, or a gesture that would kill your own mission/);
-    assert.match(flat, /NEVER use it to get around a command your sandbox, your permission mode or Timon's mission fence refused/);
+    assert.match(flat, /`terminal_propose` \(`command` on one line, `note`\) is for sudo, a password, a gesture that would kill your own mission/);
+    assert.match(flat, /a command the task needs that your sandbox, Timon's mission fence or your permission mode refused/);
+    assert.match(flat, /look for a way to do it within your scope/);
+    assert.match(flat, /propose it ONCE, saying in `note` what refused it and why you need it/);
+    assert.match(flat, /Never propose a command you can run yourself/);
+    assert.match(flat, /A person who refused an Allow\/Deny card or this card has decided for this turn: never get around it with `terminal_propose`/);
+    assert.match(flat, /Unattended \(Kanban task, routine, delegated mission\).*your report names the refused command/);
+    assert.doesNotMatch(flat, /NEVER use it to get around a command your sandbox/);
   });
 }
 

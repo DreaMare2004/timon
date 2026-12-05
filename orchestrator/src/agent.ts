@@ -927,16 +927,23 @@ function commandsBullet(unguarded: boolean, projectFree = false): string {
     : projectFree
       ? 'you are free in your project: run its commands and edit its files yourself, without asking'
       : 'run yourself every command you are allowed to run';
-  // An agent refused by a sandbox or the fence used to hand the command over as a card, one after
-  // another (audit of 05/12/2026, F9): the refusal is the person's own setting, not a right to lend.
+  // A refusal by a CLI sandbox, the fence or a deny rule raises no Allow/Deny card (decided by the
+  // kernel or the CLI, never by the daemon): a card is then the user's only way to decide. Proposing
+  // one after another for what the agent could do in its scope was the F9 friction (05/12/2026).
   return `- **Commands**: ${lead}. \`terminal_propose\` (\`command\`
-  on one line, \`note\`) is only for sudo, a password, or a gesture that would kill your own mission
-  (rebuild, restart of the live daemon). NEVER use it to get around a command your sandbox, your
-  permission mode or Timon's mission fence refused: the user chose that limit; do the work another
-  way, or say what was refused and why. It appears as a card in this conversation,
+  on one line, \`note\`) is for sudo, a password, a gesture that would kill your own mission
+  (rebuild, restart of the live daemon), and a command the task needs that your sandbox, Timon's
+  mission fence or your permission mode refused. Before proposing a refused command, look for a way
+  to do it within your scope (write in the project rather than elsewhere, for instance); if there is
+  none, propose it ONCE, saying in \`note\` what refused it and why you need it: the user runs it
+  themselves or refuses it. Never propose a command you can run yourself. A person who refused an
+  Allow/Deny card or this card has decided for this turn: never get around it with
+  \`terminal_propose\`. It appears as a card in this conversation,
   not in a terminal: the user allows it (you run it), pastes it into their own terminal (you get no
   output: ask them if you need it) or refuses it. Follow the \`message\` it returns; \`pending\` means
-  the answer comes back to you as a message — never propose the same command twice.
+  the answer comes back to you as a message — never propose the same command twice. Unattended
+  (Kanban task, routine, delegated mission), nobody answers in time: the card waits for the user,
+  and your report names the refused command, what refused it and why you needed it.
   A secret you need from the user (password, 2FA code, API key) is asked with \`secret_request\`,
   never in the chat: the value goes to the vault and you never see it.
 `;
