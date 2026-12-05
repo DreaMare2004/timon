@@ -168,6 +168,7 @@
     "approval_scope_invalid": "Choose a scope: this session, or always.",
     "approval_scope_allow_only": "A scope only goes with Allow.",
     "approval_scope_not_offered": "This request does not offer the scope {scope}.",
+    "allow_not_offered": "This request does not offer to let the agent run the command.",
     "paste_not_offered": "This request does not offer to paste a command.",
     "already_dismissed": "Not found, or already dismissed.",
     "mcp_not_found": "MCP server not found.",
