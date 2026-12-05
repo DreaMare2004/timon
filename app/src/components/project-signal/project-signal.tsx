@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * `project.signal` (client API 23): the state lines of a project, one per
+ * `project.signal` (client API 24): the state lines of a project, one per
  * occupant (git, the containers, a code index, a plugin's CI), on the
  * project's card and in its panel.
  *

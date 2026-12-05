@@ -2,7 +2,7 @@
 
 /**
  * The problems the `project.signal` lines report about their projects
- * (client API 23), held for the card, the panel and the "To do" band.
+ * (client API 24), held for the card, the panel and the "To do" band.
  *
  * A line knows its own state (a branch to push, containers down, a CI in red)
  * and nobody else does: the host never reads git or Docker itself. So each

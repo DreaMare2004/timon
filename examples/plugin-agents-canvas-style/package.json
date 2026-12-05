@@ -6,9 +6,12 @@
   "type": "module",
   "exports": { "./client": "./lib/client.js" },
   "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.24.0"
+  },
   "timon": {
     "id": "example-agents-canvas-style",
-    "apiVersion": 22,
+    "apiVersion": 23,
     "kind": "behavior",
     "label": "Canvas rows",
     "description": "Adds a rows layout to the Agents canvas style menu.",

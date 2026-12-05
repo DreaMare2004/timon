@@ -322,31 +322,31 @@ test('the platform `react` module hands out the app\'s own React, and its React 
   assert.equal((PLATFORM_MODULES as Record<string, string>)['react/jsx-runtime'], undefined);
 });
 
-test('the views of the Agents page open wave 22 in the browser, after 0.1.13 shipped API 21', () => {
-  // A view that reads the page (`useAgentsView`) must declare 22, or a 0.1.13
-  // host would load it and its browser half would die on the missing export.
+test('the views of the Agents page open wave 23 in the browser, after main shipped API 22', () => {
+  // A view that reads the page (`useAgentsView`) must declare 23, or a host 22
+  // would load it and its browser half would die on the missing export.
   const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
-  assert.ok(snapshot.apiVersion >= 22);
+  assert.ok(snapshot.apiVersion >= 23);
   assert.equal(UI_KIT.useAgentsView, useAgentsView);
   for (const name of ['useAgentsView', 'useAgentsActionMenu', 'useAgentNodeCard', 'useAgentsWorkspaceSelector', 'useAgentsWorkspaceMenu', 'MenuActionItem']) {
     assert.ok(platformModuleExports('ui.js').includes(name), name);
-    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 22, name);
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 23, name);
   }
   assert.ok(declarations.includes('export function useAgentsView(): {'));
   assert.ok(declarations.includes('export type AgentsViewInfo = {'));
 });
 
-test('the state lines of a project open wave 23 in the browser', () => {
-  // A line that reads its project (`useProjectSignal`) must declare 23, or a
-  // host 22 would load it and its browser half would die on the missing export.
+test('the state lines of a project open wave 24 in the browser', () => {
+  // A line that reads its project (`useProjectSignal`) must declare 24, or a
+  // host 23 would load it and its browser half would die on the missing export.
   const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
-  assert.ok(snapshot.apiVersion >= 23);
+  assert.ok(snapshot.apiVersion >= 24);
   assert.equal(UI_KIT.useProjectSignal, useProjectSignal);
   assert.equal(UI_KIT.ProjectSignalLine, ProjectSignalLine);
   assert.equal(UI_KIT.ProjectSignalAction, ProjectSignalAction);
   for (const name of ['useProjectSignal', 'ProjectSignalLine', 'ProjectSignalAction']) {
     assert.ok(platformModuleExports('ui.js').includes(name), name);
-    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 23, name);
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 24, name);
   }
   assert.ok(declarations.includes('export function useProjectSignal(): ProjectSignalValue | null;'));
   assert.ok(declarations.includes('export type ProjectSignalProblem = {'));

@@ -630,7 +630,7 @@ export type IslandContentOptions = {
 
 /**
  * What a view of the Agents page says about itself to the page's view
- * selector (slots `agents.view` and `agents.canvas.style`, client API 22). All optional: a view that
+ * selector (slots `agents.view` and `agents.canvas.style`, client API 23). All optional: a view that
  * declares none is listed under its registration key, with a neutral picto,
  * after the views that give a rank.
  */
@@ -725,7 +725,7 @@ export type ClientContext = {
      *
      * In `agents.view`, `key` is the view's key, the one its address carries
      * (`/agents?view=<key>`: lowercase letters, digits, `.`, `_`, `:`, `-`),
-     * and `view` (API 22) is how the page's view selector lists it; an older
+     * and `view` (API 23) is how the page's view selector lists it; an older
      * host ignores `view` and mounts the component all the same.
      *
      * In `nav.item`, `key` is the entry's route (`'/growth'`: lowercase, from

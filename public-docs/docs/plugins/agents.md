@@ -39,7 +39,7 @@ Errors carry a `code`: `invalid`, `not_found`, `forbidden` and, for agents, `con
 
 ## The two names of an agent
 
-`name` is the agent's identifier: unique, the name of its folder, and what every call of this page takes. `displayName` (API 22) is the name people read on screen: free text of 64 characters at most, on one line, not unique, `null` when the agent only has its identifier. Show `displayName ?? name`, and never address an agent by its display name.
+`name` is the agent's identifier: unique, the name of its folder, and what every call of this page takes. `displayName` (API 23) is the name people read on screen: free text of 64 characters at most, on one line, not unique, `null` when the agent only has its identifier. Show `displayName ?? name`, and never address an agent by its display name.
 
 ```js
 await ctx.agents.update('hermes.billing', { displayName: 'Billing desk 💶' })   // null clears it

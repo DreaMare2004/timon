@@ -6,9 +6,12 @@
   "type": "module",
   "exports": { "./client": "./lib/client.js" },
   "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.24.0"
+  },
   "timon": {
     "id": "example-project-signal",
-    "apiVersion": 23,
+    "apiVersion": 24,
     "kind": "behavior",
     "label": "CI line on projects",
     "description": "Adds a CI line to every project's card and panel on the Projects view, with a re-run gesture, and reports a failed build as a problem.",

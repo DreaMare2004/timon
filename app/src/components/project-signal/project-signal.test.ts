@@ -1,5 +1,5 @@
 /**
- * `project.signal` (client API 23): the state lines of a project. Nothing is
+ * `project.signal` (client API 24): the state lines of a project. Nothing is
  * painted while no plugin holds a line; a line reads its project and its mode
  * from `useProjectSignal()`; a plugin that does not name the slot is refused.
  * What a line reports is filed under its plugin, sorted, kept while one of its

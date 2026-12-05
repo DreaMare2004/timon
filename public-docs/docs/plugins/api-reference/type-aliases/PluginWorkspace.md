@@ -5,4 +5,4 @@
 
 > **PluginWorkspace** = `Readonly`\<\{ `color`: `string` \| `null`; `leadAgent`: `string` \| `null`; `name`: `string`; `projects`: readonly `string`[]; `slug`: `string`; \}\>
 
-A pole that groups projects.
+A workspace: a named group of projects.

@@ -256,7 +256,7 @@ declare module '@timon/ui' {
    */
   export function useAgentMenuItem(): AgentMenuItem | null;
 
-  /** One view of the Agents page, as its view selector lists it (client API 22). */
+  /** One view of the Agents page, as its view selector lists it (client API 23). */
   export type AgentsViewInfo = {
     /** The registration key, also what the address carries (`/agents?view=<key>`). */
     key: string;
@@ -266,7 +266,7 @@ declare module '@timon/ui' {
     icon: string | null;
   };
   /**
-   * The Agents page an `agents.view` occupant is painted in (client API 22):
+   * The Agents page an `agents.view` occupant is painted in (client API 23):
    * `active`, the key of the view on screen; `views`, every view of the page
    * in the selector's order; `select(key)`, which shows another view and
    * writes it in the address (an unknown key does nothing). `null` outside
@@ -355,10 +355,10 @@ declare module '@timon/ui' {
     collision?(node: CanvasNode, scene: AgentsCanvasScene): CanvasCollisionShape | null;
   };
 
-  /** Use a stable style object from the component registered in agents.canvas.style. Client API 22. */
+  /** Use a stable style object from the component registered in agents.canvas.style. Client API 23. */
   export function useAgentsCanvasStyle(style: AgentsCanvasStyle): void;
 
-  /** Actions of the Agents page, available in every view (client API 22). */
+  /** Actions of the Agents page, available in every view (client API 23). */
   export type AgentsAction = 'task' | 'agent' | 'project' | 'workspace' | 'organization' | 'mainChat' | 'mobileAgents';
   /**
    * For `agents.action.menu` (single) and its `agents.action` items (list).
@@ -383,7 +383,7 @@ declare module '@timon/ui' {
    * through the agent's config route and reloads the canvas. Call
    * `keepOpen(true)` while something the card opened (a picker, a dialog) is
    * on screen, `keepOpen(false)` once it closes. `null` outside the card.
-   * Client API 22.
+   * Client API 23.
    */
   export function useAgentNodeCard(): {
     agent: {
@@ -413,7 +413,7 @@ declare module '@timon/ui' {
    * `role="menuitem"` button out of the tab order. `icon` is an icon element
    * placed before the label; it needs no colour, it is dimmed at rest and takes
    * the entry's colour when the entry is hovered or focused. Other props are
-   * those of a `<button>`. Client API 22. The same component paints an entry
+   * those of a `<button>`. Client API 23. The same component paints an entry
    * of a workspace's menu on the canvas (`agents.workspace.menu`), where it
    * takes that menu's look and keyboard navigation and closes it once chosen.
    * `h(MenuActionItem, { icon: h(OrbitIcon), onClick: open }, 'Open Orbit')`.
@@ -423,7 +423,7 @@ declare module '@timon/ui' {
   /**
    * For `agents.workspace.menu` (list): the workspace's own menu on the Agents
    * canvas, opened by a right click on the workspace's node or from its lead's
-   * menu (client API 22). An entry is registered once and painted for every
+   * menu (client API 23). An entry is registered once and painted for every
    * workspace, after the product's entries: paint a `MenuActionItem`. The menu
    * closes after the click and unmounts the entry with it, so an entry does
    * not host a dialog of its own (use `confirmAction`, or a slot that stays
@@ -444,7 +444,7 @@ declare module '@timon/ui' {
     canManage: boolean;
   } | null;
 
-  /** One choice of the Agents canvas workspace selector (client API 22). */
+  /** One choice of the Agents canvas workspace selector (client API 23). */
   export type AgentsWorkspaceChoice = {
     /** The workspace's slug, `*` for every workspace, `-` for what belongs to none. */
     key: string;
@@ -466,7 +466,7 @@ declare module '@timon/ui' {
   };
   /**
    * For `agents.workspace.selector` (single): the workspace selector at the
-   * bottom of the Agents canvas (client API 22). The canvas owns the filter
+   * bottom of the Agents canvas (client API 23). The canvas owns the filter
    * and the place: the occupant is painted in a box at the bottom centre,
    * between the view selector and the page's buttons, and fills its width.
    * `workspaces` lists the choices in order (all, each workspace, then what
@@ -2172,12 +2172,12 @@ declare module '@timon/ui' {
   /** The project of a `project.settings` row (client API 19); `null` outside the slot. */
   export function useProjectSettings(): ProjectSettingsValue | null;
 
-  /** Where a `project.signal` line is painted (client API 23): a project's card, or its panel. */
+  /** Where a `project.signal` line is painted (client API 24): a project's card, or its panel. */
   export type ProjectSignalMode = 'card' | 'panel';
-  /** A problem's weight (client API 23): `attention` can wait a little, `broken` waits for a gesture now. */
+  /** A problem's weight (client API 24): `attention` can wait a little, `broken` waits for a gesture now. */
   export type ProjectSignalTone = 'attention' | 'broken';
   /**
-   * What a line reports about its project (client API 23): it counts in the
+   * What a line reports about its project (client API 24): it counts in the
    * project's health dot, its first problem with an `action` is the card's
    * main action, and the Projects view's "To do" band adds the problems of
    * every project up, one box per `kind`.
@@ -2214,7 +2214,7 @@ declare module '@timon/ui' {
     groupLabel?: (projects: number, total: number) => string;
   };
   /**
-   * The project a `project.signal` line is painted for (client API 23). The
+   * The project a `project.signal` line is painted for (client API 24). The
    * line is registered once and painted for every project, so it reads the
    * project from here, never from props. Paint ONE line with
    * `ProjectSignalLine`, or nothing (`null`) when there is nothing to say
@@ -2237,10 +2237,10 @@ declare module '@timon/ui' {
      */
     report(problems: readonly ProjectSignalProblem[]): void;
   };
-  /** The project of a `project.signal` line (client API 23); `null` outside the slot. */
+  /** The project of a `project.signal` line (client API 24); `null` outside the slot. */
   export function useProjectSignal(): ProjectSignalValue | null;
   /**
-   * One line of a project's state (client API 23), the same on the card and
+   * One line of a project's state (client API 24), the same on the card and
    * in the panel: the picto, the line's name (a tooltip on the card, a title
    * in the panel), one line of state, then the gestures (`children`, each a
    * `ProjectSignalAction`) at the right. Props:
@@ -2249,7 +2249,7 @@ declare module '@timon/ui' {
    */
   export const ProjectSignalLine: PlatformComponent;
   /**
-   * A gesture at the end of a `ProjectSignalLine` (client API 23): an icon
+   * A gesture at the end of a `ProjectSignalLine` (client API 24): an icon
    * button named by a real tooltip. Props: `{ label, children (the picto),
    * onClick?, href?, disabled?, busy?, tone?: 'attention' | 'broken' }`; with
    * `href` it is a link (a web page, `http:` or `https:`, opens a new tab:

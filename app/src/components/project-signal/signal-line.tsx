@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The two pieces a `project.signal` line is painted with (client API 23),
+ * The two pieces a `project.signal` line is painted with (client API 24),
  * the product's lines and a plugin's alike, so the card and the panel read as
  * one whoever wrote each line.
  *

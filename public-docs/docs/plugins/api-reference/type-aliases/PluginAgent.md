@@ -35,6 +35,10 @@ The head it shows, `null` when none was picked (picture, project logo, emoji, in
 
 > **displayName**: `string` \| `null`
 
+The name people read on screen instead of the identifier (API 23): free
+text, not unique, `null` when the agent only has its identifier. Show
+`displayName ?? name`; never address an agent by it.
+
 ***
 
 ### hasSystemPrompt
@@ -68,6 +72,8 @@ Created by THIS plugin: `update` accepts it.
 ### name
 
 > **name**: `string`
+
+Its identifier: what `update`, `rename`, messages and missions address.
 
 ***
 

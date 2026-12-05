@@ -128,17 +128,17 @@ export const UI_KIT = {
   useMissionItem,
   // The agent an `agent.menu.item` occupant is rendered for (client API 15).
   useAgentMenuItem,
-  // The Agents page an `agents.view` occupant is painted in (client API 22):
+  // The Agents page an `agents.view` occupant is painted in (client API 23):
   // the view on screen, the list of views, and the way to another one.
   useAgentsView,
   useAgentsCanvasStyle,
   useAgentsActionMenu,
-  // The card of an Agents canvas node (`agents.node.card`, client API 22).
+  // The card of an Agents canvas node (`agents.node.card`, client API 23).
   useAgentNodeCard,
   // The workspace choices an `agents.workspace.selector` occupant paints, the
-  // one in force and the way to another (client API 22).
+  // one in force and the way to another (client API 23).
   useAgentsWorkspaceSelector,
-  // The workspace an `agents.workspace.menu` entry is painted for (client API 22).
+  // The workspace an `agents.workspace.menu` entry is painted for (client API 23).
   useAgentsWorkspaceMenu,
   // One entry of that menu (`agents.action`), drawn like the product's own:
   // its picto follows the hovered or focused item.
@@ -240,7 +240,7 @@ export const UI_KIT = {
   useTodoOpener,
   // The project a `project.settings` row is painted for (client API 19).
   useProjectSettings,
-  // A project's state line (client API 23, `project.signal`): the project, card or panel,
+  // A project's state line (client API 24, `project.signal`): the project, card or panel,
   // whether it sleeps, and `report` for the problems it sees; the line and its gestures.
   useProjectSignal, ProjectSignalLine, ProjectSignalAction,
   // What a widget hands its tab in a stack (client API 19): a count, a dot while something waits

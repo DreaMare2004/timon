@@ -8,7 +8,7 @@ also adds an entry that opens the view to each workspace's menu on the canvas
 
 `agents.view` is a keyed slot. The key is the view's name in the address
 (`/agents?view=orbit`: lowercase letters, digits, `.`, `_`, `:` and `-`), and
-`view` says how the selector lists it (client API 22):
+`view` says how the selector lists it (client API 23):
 
 - `label`: the name beside the picto, 40 characters at most, in your own
   translation;
@@ -28,9 +28,9 @@ screen), `views` (`key`, `label`, `icon`, in the selector's order) and
 `select(key)`, which shows another view and writes it in the address. It
 returns `null` outside the Agents page.
 
-A host older than API 22 has no selector: the view is still mounted at its
+A host older than API 23 has no selector: the view is still mounted at its
 address, and `useAgentsView` is missing there, which is why this manifest
-declares `apiVersion: 22`. A view that only registers, without the hook, can
+declares `apiVersion: 23`. A view that only registers, without the hook, can
 keep an older `apiVersion`.
 
 Details in [Slots](../../public-docs/docs/plugins/slots.md), under `agents.view`.

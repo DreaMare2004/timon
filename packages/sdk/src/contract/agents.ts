@@ -72,7 +72,7 @@ export type PluginAgent = {
   /** Its identifier: what `update`, `rename`, messages and missions address. */
   name: string;
   /**
-   * The name people read on screen instead of the identifier (API 22): free
+   * The name people read on screen instead of the identifier (API 23): free
    * text, not unique, `null` when the agent only has its identifier. Show
    * `displayName ?? name`; never address an agent by it.
    */
@@ -103,7 +103,7 @@ export type PluginAgent = {
 export type PluginAgentInput = {
   name: string;
   /**
-   * The name people read on screen (API 22): free text of 64 characters at
+   * The name people read on screen (API 23): free text of 64 characters at
    * most, on one line, without bidirectional formatting; `null` or a blank
    * text clears it. Anything else is refused with `invalid`.
    */
@@ -210,7 +210,7 @@ export type PluginAgentExport = {
    */
   id: string;
   name: string;
-  /** The name people read on screen (API 22); `null` when the agent only has its identifier. */
+  /** The name people read on screen (API 23); `null` when the agent only has its identifier. */
   displayName: string | null;
   /** It is the main agent here (`mainAgentName()`), whatever its name. */
   main: boolean;

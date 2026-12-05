@@ -48,6 +48,8 @@ The extra directives added after the role's.
 
 > **displayName**: `string` \| `null`
 
+The name people read on screen (API 23); `null` when the agent only has its identifier.
+
 ***
 
 ### docs

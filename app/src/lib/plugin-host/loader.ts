@@ -208,7 +208,7 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
           key?: string;
           widget?: WidgetOptions;
           island?: IslandContentOptions;
-          /** API 22: selector metadata for `agents.view` and `agents.canvas.style`. */
+          /** API 23: selector metadata for `agents.view` and `agents.canvas.style`. */
           view?: AgentsViewOptions;
           /** API 14: read for `dictation.engine` only, refused without `dictation:engine`. */
           dictation?: DictationEngine;

@@ -1172,9 +1172,9 @@ export function apply(ctx) {
 
 ## A view of the Agents page {#agents-view}
 
-Source: `examples/plugin-agents-view`. Manifest ID: `example-agents-view`. Minimum API: **22**.
+Source: `examples/plugin-agents-view`. Manifest ID: `example-agents-view`. Minimum API: **23**.
 
-API 22. One registration in the keyed agents.view slot adds a view to the Agents page, listed in the view selector at the top of the page beside Canvas and Projects. The key is the view's name in the address (/agents?view=orbit); view says how the selector lists it: its name, its picto (an SVG painted as a mask) and its place. The component receives no props and is mounted only while its view is on screen; it fills the body of the page and keeps clear of the bars that float over it. useAgentsView() reads the page: the view on screen, the list of views, and select(key) to show another one. The same package adds an entry to a workspace's menu on the canvas through the list slot agents.workspace.menu: it is registered once and painted, after Timon's entries, for whichever workspace the menu opened on, which useAgentsWorkspaceMenu() names; MenuActionItem makes it one of the menu's items. Remove the plugin and its button leaves the selector and its entry the menu.
+API 23. One registration in the keyed agents.view slot adds a view to the Agents page, listed in the view selector at the top of the page beside Canvas and Projects. The key is the view's name in the address (/agents?view=orbit); view says how the selector lists it: its name, its picto (an SVG painted as a mask) and its place. The component receives no props and is mounted only while its view is on screen; it fills the body of the page and keeps clear of the bars that float over it. useAgentsView() reads the page: the view on screen, the list of views, and select(key) to show another one. The same package adds an entry to a workspace's menu on the canvas through the list slot agents.workspace.menu: it is registered once and painted, after Timon's entries, for whichever workspace the menu opened on, which useAgentsWorkspaceMenu() names; MenuActionItem makes it one of the menu's items. Remove the plugin and its button leaves the selector and its entry the menu.
 
 Permissions: none. Read the [related guide](slots.md).
 
@@ -1264,9 +1264,9 @@ export function apply(ctx) {
 
 ## A style for the Agents canvas {#agents-canvas-style}
 
-Source: `examples/plugin-agents-canvas-style`. Manifest ID: `example-agents-canvas-style`. Minimum API: **22**.
+Source: `examples/plugin-agents-canvas-style`. Manifest ID: `example-agents-canvas-style`. Minimum API: **23**.
 
-Client API 22. Registers a style for the Agents canvas, beside the reporting graph Timon ships: the Canvas style menu appears with it. The selected component passes a pure rows layout to useAgentsCanvasStyle; Timon paints the agent avatars and owns their interactions.
+Client API 23. Registers a style for the Agents canvas, beside the reporting graph Timon ships: the Canvas style menu appears with it. The selected component passes a pure rows layout to useAgentsCanvasStyle; Timon paints the agent avatars and owns their interactions.
 
 Permissions: none. Read the [related guide](slots.md).
 
@@ -1317,9 +1317,9 @@ export function apply(ctx) {
 
 ## A state line on every project {#project-signal}
 
-Source: `examples/plugin-project-signal`. Manifest ID: `example-project-signal`. Minimum API: **23**.
+Source: `examples/plugin-project-signal`. Manifest ID: `example-project-signal`. Minimum API: **24**.
 
-API 23. One registration in the list slot project.signal adds a line to every project of the Projects view, on its card and in its panel, after the product's own (git, the containers, the code index): here a fake CI build, its state on one row, then a re-run and a link to the build. The component reads useProjectSignal(): the project it is painted for, the mode (card or panel), whether the project is asleep, and report(problems). It paints one ProjectSignalLine with its ProjectSignalAction gestures, each named by a tooltip, or nothing for a project it has nothing to say about. A failed build is reported as a broken problem: the project's dot turns red, the card offers the re-run as its main action, and the To do band groups the projects whose build is red, with one gesture that re-runs them one after the other. The line is painted for every project, and hidden for those off screen so that the band counts them: its state comes from one shared store, never a fetch per mount. Remove the plugin and the line goes, with its problems.
+API 24. One registration in the list slot project.signal adds a line to every project of the Projects view, on its card and in its panel, after the product's own (git, the containers, the code index): here a fake CI build, its state on one row, then a re-run and a link to the build. The component reads useProjectSignal(): the project it is painted for, the mode (card or panel), whether the project is asleep, and report(problems). It paints one ProjectSignalLine with its ProjectSignalAction gestures, each named by a tooltip, or nothing for a project it has nothing to say about. A failed build is reported as a broken problem: the project's dot turns red, the card offers the re-run as its main action, and the To do band groups the projects whose build is red, with one gesture that re-runs them one after the other. The line is painted for every project, and hidden for those off screen so that the band counts them: its state comes from one shared store, never a fetch per mount. Remove the plugin and the line goes, with its problems.
 
 Permissions: none. Read the [related guide](slots.md).
 

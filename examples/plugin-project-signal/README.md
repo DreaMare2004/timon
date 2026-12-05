@@ -13,7 +13,7 @@ one shared store, since the line is painted for every project and may be
 mounted hidden, for a project off screen, only so that its problems count.
 
 The component takes no props: it reads `useProjectSignal()` from `@timon/ui`
-(client API 23) — the `project`, the `mode` (`card` or `panel`), whether the
+(client API 24) — the `project`, the `mode` (`card` or `panel`), whether the
 project is `asleep`, and `report(problems)`, called from an effect. It paints
 one `ProjectSignalLine` with its `ProjectSignalAction`s, or `null` when it has
 nothing to say about the project.

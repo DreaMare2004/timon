@@ -217,7 +217,7 @@ export type IslandContentOptions = {
 
 /**
  * What a view of the Agents page (`agents.view`) says about itself to the
- * page's view selector (client API 22). Everything is optional: a view that
+ * page's view selector (client API 23). Everything is optional: a view that
  * declares none of it is listed under its registration key, with a neutral
  * picto, after the views that give a rank.
  *
@@ -719,7 +719,7 @@ export const PULL_REQUEST_DIALOG_SLOT = 'kanban.pull.dialog';
 export const PROJECT_SETTINGS_SLOT = 'project.settings';
 
 /**
- * Slot of the state lines of a project (client API 23): git, the containers,
+ * Slot of the state lines of a project (client API 24): git, the containers,
  * a code index, a plugin's CI, one line each on the project's card and in
  * its panel. The occupant reads the project and where it is painted from
  * `useProjectSignal()`, paints one `ProjectSignalLine` or nothing, and

@@ -6,7 +6,7 @@
 > **AgentsViewOptions** = `object`
 
 What a view of the Agents page says about itself to the page's view
-selector (slots `agents.view` and `agents.canvas.style`, client API 22). All optional: a view that
+selector (slots `agents.view` and `agents.canvas.style`, client API 23). All optional: a view that
 declares none is listed under its registration key, with a neutral picto,
 after the views that give a rank.
 

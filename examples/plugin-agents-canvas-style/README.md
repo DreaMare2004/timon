@@ -1,7 +1,7 @@
 # Agents canvas style
 
 This browser-only plugin adds a **Rows** style to the Agents canvas. It
-registers one entry in the keyed slot `agents.canvas.style` (API 22) and uses
+registers one entry in the keyed slot `agents.canvas.style` (API 23) and uses
 the same `view: { label, icon, order }` metadata as an Agents page view. Timon
 ships one style, the reporting graph: the **Canvas style** menu appears beside
 **Fit view** once this plugin adds a second one.
