@@ -926,6 +926,13 @@ session bus) can be pointed at a file of its own instead, and left alone
 otherwise. `signIn.socketsDenied` is the sentence read instead of the others
 when that refusal is why the agent asks to sign in.
 
+A provider the release ships can also ask for the sockets itself:
+`permission.fenceUnixSockets` is a function asked at each launch, and when it
+answers `true` (typically after a person turned on a switch on the provider's
+page) the isolation allows Unix sockets to that launch and `unixSocketsDenied`
+stays unset. A third-party provider's answer is ignored: the sockets reach
+programs outside the isolation, such as Docker or ssh-agent.
+
 An agent that announces session modes in `session/new` (`modes`, or a `mode`
 config option) can follow the agent's permission mode. `sessionModes` maps each
 Timon permission mode to the id of one of the agent's own modes:
