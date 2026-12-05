@@ -332,6 +332,29 @@ test('an unregistered redirect address is refused and never redirected to', asyn
   assert.equal(unknown.headers.get('location'), null);
 });
 
+test('a loopback redirect can change port only', async () => {
+  const registered = await register(['http://127.0.0.1/callback?app=desktop']);
+  assert.equal(registered.status, 201);
+  const { client_id: clientId } = await registered.json() as { client_id: string };
+  const cookie = sessionCookie(ada.id);
+  const { challenge } = pkce();
+  const callback = 'http://127.0.0.1:12345/callback?app=desktop';
+  const decideWith = (redirect_uri: string) => decide(cookie, authorizeParams(clientId, challenge, { redirect_uri }));
+  assert.equal((await decideWith(callback)).status, 200);
+  for (const uri of [
+    callback + '#fragment',
+    callback + '#',
+    callback.replace('127.0.0.1', 'user:password@127.0.0.1'),
+    callback.replace('127.0.0.1', '@127.0.0.1'),
+    callback.replace('127.0.0.1', '127.1'),
+    callback.replace('/callback', '/other/../callback'),
+  ]) {
+    const response = await decideWith(uri);
+    assert.equal(response.status, 400, uri);
+    assert.equal(((await response.json()) as { redirect?: string }).redirect, undefined);
+  }
+});
+
 test("the daemon's authorize hands a valid request to the web app's consent page", async () => {
   const clientId = await newClient();
   const params = authorizeParams(clientId, pkce().challenge);
@@ -343,20 +366,51 @@ test("the daemon's authorize hands a valid request to the web app's consent page
   assert.equal(location.searchParams.get('code_challenge'), params.code_challenge);
 });
 
-test('refresh tokens rotate, and a replayed one revokes the grant', async () => {
+test('refresh tokens rotate, and replaying the initial refresh still revokes the grant after two rotations', async () => {
   const { clientId, tokens } = await connect();
-  const r1 = await token({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId });
+  const refresh = (tokens: Tokens) => token({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId });
+  const r1 = await refresh(tokens);
   assert.equal(r1.status, 200);
   const next = await r1.json() as Tokens;
   assert.notEqual(next.refresh_token, tokens.refresh_token);
   // The replaced access token is dead, the new one works.
   assert.equal((await rpc(LIST, { authorization: `Bearer ${tokens.access_token}` })).status, 401);
   assert.equal((await rpc(LIST, { authorization: `Bearer ${next.access_token}` })).status, 200);
-  // Replay of the old refresh token: refused, and the whole grant goes.
-  const replay = await token({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId });
+  const r2 = await refresh(next);
+  assert.equal(r2.status, 200);
+  const latest = await r2.json() as Tokens;
+  assert.equal((await rpc(LIST, { authorization: `Bearer ${latest.access_token}` })).status, 200);
+  const grant = db.prepare('SELECT id FROM oauth_grants WHERE access_hash = ?')
+    .get(hashSessionToken(latest.access_token)) as { id: string };
+  const replay = await refresh(tokens);
   assert.equal(replay.status, 400);
-  assert.equal((await rpc(LIST, { authorization: `Bearer ${next.access_token}` })).status, 401);
-  assert.equal((await token({ grant_type: 'refresh_token', refresh_token: next.refresh_token, client_id: clientId })).status, 400);
+  assert.equal((await rpc(LIST, { authorization: `Bearer ${latest.access_token}` })).status, 401);
+  assert.equal((await refresh(latest)).status, 400);
+  assert.deepEqual(db.prepare('SELECT token_hash FROM oauth_spent_refresh_tokens WHERE grant_id = ?').all(grant.id), []);
+});
+
+test('revocation by either token ends the grant without requiring a client id', async () => {
+  async function revoke(raw: string, clientId?: string): Promise<Response> {
+    const body = new URLSearchParams({ token: raw });
+    if (clientId) body.set('client_id', clientId);
+    return fetch(`${base}/oauth/revoke`, { method: 'POST', body });
+  }
+  const otherClient = await newClient();
+  for (const kind of ['access_token', 'refresh_token'] as const) {
+    const { clientId, tokens } = await connect();
+    const auth = { authorization: `Bearer ${tokens.access_token}` };
+    const wrongClient = await revoke(tokens[kind], otherClient);
+    const unknownToken = await revoke('unknown-token', clientId);
+    assert.equal(wrongClient.status, 200);
+    assert.equal(unknownToken.status, 200);
+    assert.equal(await wrongClient.text(), await unknownToken.text());
+    assert.equal((await rpc(LIST, auth)).status, 200);
+    const valid = await revoke(tokens[kind]);
+    assert.equal(valid.status, 200);
+    await valid.text();
+    assert.equal((await rpc(LIST, auth)).status, 401);
+    assert.equal((await token({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId })).status, 400);
+  }
 });
 
 test('a refresh token is bound to its client', async () => {

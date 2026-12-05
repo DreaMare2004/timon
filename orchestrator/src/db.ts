@@ -1591,6 +1591,15 @@ CREATE TABLE IF NOT EXISTS oauth_grants (
 );
 CREATE INDEX IF NOT EXISTS idx_oauth_grants_user ON oauth_grants(user_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_grants_previous ON oauth_grants(previous_refresh_hash);
+CREATE TABLE IF NOT EXISTS oauth_spent_refresh_tokens (
+  token_hash TEXT PRIMARY KEY,
+  grant_id TEXT NOT NULL REFERENCES oauth_grants(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_oauth_spent_refresh_grant ON oauth_spent_refresh_tokens(grant_id);
+
+-- Earlier versions kept only the immediately preceding refresh hash.
+INSERT OR IGNORE INTO oauth_spent_refresh_tokens (token_hash, grant_id)
+  SELECT previous_refresh_hash, id FROM oauth_grants WHERE previous_refresh_hash IS NOT NULL;
 `);
 
 // Self-service profile — the avatar a user picks for themselves. Additive and
