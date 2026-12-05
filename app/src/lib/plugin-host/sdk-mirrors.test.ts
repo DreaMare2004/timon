@@ -159,7 +159,10 @@ const SLOTS = join(SRC, 'lib', 'plugin-host', 'slots.ts');
 const LOADER = join(SRC, 'lib', 'plugin-host', 'loader.ts');
 const DICTATION = join(SRC, 'lib', 'dictation', 'contract.ts');
 const BACKENDS = join(SRC, 'lib', 'backends.ts');
-const DAEMON_BACKEND_TYPES = resolve(APP, '..', 'orchestrator', 'src', 'backends', 'types.ts');
+// The SDK's copy of the daemon's `backends/types.ts`: the guard reads the
+// capabilities from it, and `orchestrator/src/backends/sdk-provider-mirror.test.ts`
+// holds it equal to the daemon (its own mutation proves a daemon rename stops there).
+const SDK_PROVIDER_TYPES = resolve(APP, '..', 'packages', 'sdk', 'src', 'provider', 'types.ts');
 
 const MUTATIONS: Array<{ name: string; edit: () => Overrides; expect: string }> = [
   {
@@ -213,8 +216,8 @@ const MUTATIONS: Array<{ name: string; edit: () => Overrides; expect: string }> 
     expect: '_CatalogModelNoPhantom',
   },
   {
-    name: 'the daemon renames a capability the app reads',
-    edit: () => withEdit(DAEMON_BACKEND_TYPES, "'worktree', 'timonMcp',", "'worktree', 'timonTools',"),
+    name: 'the SDK contract renames a capability the app reads',
+    edit: () => withEdit(SDK_PROVIDER_TYPES, "'worktree', 'timonMcp',", "'worktree', 'timonTools',"),
     expect: '_BackendCapabilityView',
   },
 ];

@@ -116,8 +116,8 @@ import {
   type OomKill,
   type ScopeSnapshot,
 } from './resources-oom.js';
-import type { ResourceHealth, CgroupStats, ProfileLimits, ResourceProfile } from './plugins/contract/system.js';
-export type { ResourceHealth, CgroupStats, ProfileLimits, ResourceProfile } from './plugins/contract/system.js';
+import type { ResourceHealth, CgroupStats, ProfileLimits, ResourceProfile } from './plugins/sdk-contract/system.js';
+export type { ResourceHealth, CgroupStats, ProfileLimits, ResourceProfile } from './plugins/sdk-contract/system.js';
 
 export { hasSystemd, systemctlCallCount };
 export {

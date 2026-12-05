@@ -52,11 +52,11 @@ import { pluginAgentOrigin } from './agent-origin.js';
 import type {
   PluginAgent, PluginAgentInput, PluginAgentPatch, PluginAgentErrorCode, PluginAgentAvatar,
   PluginAgentDeleteOptions, PluginTeam, PluginTeamInput,
-} from './contract/agents.js';
+} from './sdk-contract/agents.js';
 export type {
   PluginAgent, PluginAgentInput, PluginAgentPatch, PluginAgentErrorCode, PluginAgentAvatar,
   PluginAgentDeleteOptions, PluginTeam, PluginTeamInput,
-} from './contract/agents.js';
+} from './sdk-contract/agents.js';
 
 export class PluginAgentError extends Error {
   constructor(readonly code: PluginAgentErrorCode, message: string) {

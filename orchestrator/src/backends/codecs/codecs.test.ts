@@ -17,7 +17,7 @@ import {
 import { partialTextDelta, streamJsonUser } from './stream-json.js';
 import { rateLimitFromEvent } from '../../rate-limit.js';
 
-const kit = await import('../../../../packages/sdk/src/testing/index.js');
+const kit = await import('../../../../packages/provider-testing/src/index.js');
 const codexPlugin = await import('../../../official-providers/provider-codex/lib/index.js') as { apply(ctx: unknown): void };
 const codexCtx = kit.createProviderContext();
 codexPlugin.apply(codexCtx);

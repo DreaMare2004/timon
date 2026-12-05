@@ -21,8 +21,8 @@ import { requireMasterKey } from './key.js';
 import { isHostAllowed, parseBrokerSpec, renderInjectedHeader, type BrokerHttpSpec } from './broker-spec.js';
 import { resolveBrokerSecret } from './resolve.js';
 import { boundRequestedSecret, type BoundSecret } from './requests.js';
-import type { BrokerHttpResult } from '../plugins/contract/secrets.js';
-export type { BrokerHttpResult } from '../plugins/contract/secrets.js';
+import type { BrokerHttpResult } from '../plugins/sdk-contract/secrets.js';
+export type { BrokerHttpResult } from '../plugins/sdk-contract/secrets.js';
 
 /** Why a call was refused. Maps to an HTTP status at the route boundary. */
 export type BrokerDenialCode =

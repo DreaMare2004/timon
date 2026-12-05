@@ -818,6 +818,22 @@ test('http:public-images needs API 20 and is shown apart at install', () => {
   assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes('http:public-images'));
 });
 
+test('business events between plugins need API 22: a released host 21 refuses them as unknown permissions', () => {
+  // Without the guard a host 21 answers with an unknown-permission error that hides the cause.
+  const listens = ['acme-mail:mail.received@1'];
+  assert.match(refusal(pkg({ apiVersion: 21, permissions: ['events:listen'], listens })),
+    /permission `events:listen` .* needs `apiVersion: 22` or later/);
+  assert.match(refusal(pkg({ apiVersion: 21, listens })), /`listens` .* needs `apiVersion: 22` or later/);
+  assert.match(refusal(pkg({ apiVersion: 21, permissions: ['events:publish', 'events:publish:users'] })),
+    /permission `events:publish:users` .* needs `apiVersion: 22` or later/);
+  for (const manifest of [{ permissions: ['events:listen'], listens }, { permissions: ['events:publish', 'events:publish:users'] }]) {
+    const res = readManifest(pkg({ apiVersion: 22, ...manifest }));
+    assert.ok(res.ok, res.ok ? '' : res.message);
+  }
+  // The business events of API 3 stay open to a plugin that declared 3.
+  assert.ok(readManifest(pkg({ apiVersion: 3, permissions: ['events:register', 'events:publish'] })).ok);
+});
+
 test('the job and Publish on GitHub dialogs join wave 19', () => {
   // Their hooks are missing from a host 18: a manifest naming either slot must
   // declare 19, or its browser half would die there on a missing import.

@@ -41,6 +41,7 @@ const sidebars: SidebarsConfig = {
         "usage/browser-recording",
         "usage/browser-annotations",
         "usage/computer-use",
+        "usage/edit-message",
         "usage/computer-use-remote",
         "usage/html-cards",
         "usage/kanban",
@@ -127,7 +128,7 @@ const sidebars: SidebarsConfig = {
         "plugins/examples",
         "plugins/api-reference/index",
         "plugins/api-reference/provider/index",
-        "plugins/api-reference/testing/index"
+        "plugins/api-reference/provider-testing/index"
       ]
     }
   ]

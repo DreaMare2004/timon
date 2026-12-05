@@ -40,7 +40,7 @@ export {
   backendCatalog, primeModelDiscovery, catalogBackend, backendIdForModel,
   catalogClaimsModel, onCatalogModelsChanged, startCatalogModelsWatch,
 } from './catalog.js';
-export { backendCapabilities, canReadSkillOnDemand, nativeCompactCommand, nativeCompactOf, resolveCapabilities } from './capabilities.js';
+export { backendCapabilities, canReadSkillOnDemand, nativeCompactCommand, nativeCompactOf, nativeRewindStrategy, resolveCapabilities } from './capabilities.js';
 export { activeProfiles, getDialect, inactiveProfiles, onBackendsChanged, type ResolvedProfile } from './registry.js';
 export { ProfileEnvError } from './credentials.js';
 

@@ -13,8 +13,7 @@
  *     import { Button } from '@timon/ui'
  *     const B = Button as React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>>
  *
- * The list is frozen by `app/src/lib/plugin-host/contract-surface.json`: an
- * export may be added, never removed (see `docs/SDK-COMPAT.md`).
+ * The list of exports is frozen: an export may be added, never removed.
  */
 
 declare module '@timon/ui' {
@@ -107,7 +106,7 @@ declare module '@timon/ui' {
   export const NativeViewCover: PlatformComponent;
 
   /**
-   * The card of a Kanban item, a TO DO idea or a task (client API 15, TODO #837):
+   * The card of a Kanban item, a TO DO idea or a task (client API 15):
    * the product's own tiles are laid out with it. Presentation only — every zone
    * is a node you pass, and an absent zone paints nothing. Props: `density`
    * (`'card'`, a board tile, or `'row'`, a compact list line), `as` (`'article'`,
@@ -1027,7 +1026,7 @@ declare module '@timon/ui' {
     updatedAt: number;
     status: 'draft' | 'reviewed' | 'learned';
     learnMissionId: string | null;
-    /** The one `browser-*` skill the conversion mission created, once it has (#466). */
+    /** The one `browser-*` skill the conversion mission created, once it has. */
     learnedSkillId?: string | null;
     stepsAvailable: boolean;
     [field: string]: unknown;

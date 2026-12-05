@@ -36,6 +36,8 @@ const publish = (runId: string, nodeId: string | undefined, status: string) => {
   }
 };
 const latestNodes = (rows: WorkflowRunNodeRow[]) => rows.filter((row) => !rows.some((other) => other.node_id === row.node_id && other.attempt > row.attempt));
+const nativeExecutions = new Set<string>();
+const nativeExecutionKey = (runId: string, nodeId: string, attempt: number) => JSON.stringify([runId, nodeId, attempt]);
 
 // The run page is the anchor: a card with neither mission nor task opens it on click.
 function runPageAnchor(runId: string): string | null {
@@ -140,15 +142,18 @@ function versionForRun(workflowId: string, draft: boolean | undefined, ownerUser
   return { workflow, version };
 }
 
-export function createRun(workflowId: string, opts: { trigger: unknown; input?: unknown; draft?: boolean; ownerUserId?: string | null; queued?: boolean; supervised?: boolean }) {
+export function createRun(workflowId: string, opts: { trigger: unknown; input?: unknown; draft?: boolean; ownerUserId?: string | null; queued?: boolean; supervised?: boolean; reservedRunId?: string }) {
   const { workflow, version } = versionForRun(workflowId, opts.draft, opts.ownerUserId, opts.supervised);
   const definition = parseWorkflowDefinition(parseJson(version.definition));
   if (opts.supervised) provisionInlineWorkflowAgents(workflow.slug, definition);
-  const id = randomUUID(); const startedAt = Date.now();
+  const id = opts.reservedRunId ?? randomUUID(); const startedAt = Date.now();
   const context: RunContext = { supervised: opts.supervised, input: opts.input ?? {}, vars: Object.fromEntries(definition.variables.map((variable) => [variable.name, variable.default])), trigger: opts.trigger, nodes: {}, run: { id, started_at: startedAt } };
-  dbApi.insertWorkflowRun({ id, workflow_id: workflow.id, version: version.version, status: opts.queued ? 'pending' : 'running', trigger: JSON.stringify(opts.trigger), input: JSON.stringify(opts.input ?? {}), context: JSON.stringify(context), error: null, started_at: startedAt, ended_at: null, owner_user_id: opts.ownerUserId ?? workflow.owner_user_id, tokens_in: null, tokens_out: null, cost_usd: null });
-  for (const node of definition.nodes) dbApi.insertWorkflowRunNode({ run_id: id, node_id: node.id, attempt: 1, status: 'pending', mission_id: null, input: null, output: null, error: null, taken_port: null, started_at: null, ended_at: null, tokens_in: null, tokens_out: null });
-  dbApi.upsertSpans([{ op: 'open', id: `workflow:${id}`, trace_id: id, mission_id: systemMissionId(), workflow_run_id: id, seq: startedAt, kind: 'workflow', name: workflow.slug, started_at: startedAt }]);
+  const systemMission = systemMissionId();
+  db.transaction(() => {
+    dbApi.insertWorkflowRun({ id, workflow_id: workflow.id, version: version.version, status: opts.queued ? 'pending' : 'running', trigger: JSON.stringify(opts.trigger), input: JSON.stringify(opts.input ?? {}), context: JSON.stringify(context), error: null, started_at: startedAt, ended_at: null, owner_user_id: opts.ownerUserId ?? workflow.owner_user_id, tokens_in: null, tokens_out: null, cost_usd: null });
+    for (const node of definition.nodes) dbApi.insertWorkflowRunNode({ run_id: id, node_id: node.id, attempt: 1, status: 'pending', mission_id: null, input: null, output: null, error: null, taken_port: null, started_at: null, ended_at: null, tokens_in: null, tokens_out: null });
+    dbApi.upsertSpans([{ op: 'open', id: `workflow:${id}`, trace_id: id, mission_id: systemMission, workflow_run_id: id, seq: startedAt, kind: 'workflow', name: workflow.slug, started_at: startedAt }]);
+  })();
   publish(id, undefined, opts.queued ? 'pending' : 'running');
   if (!opts.queued) void advance(id);
   return dbApi.getWorkflowRun(id)!;
@@ -379,7 +384,7 @@ export async function advance(runId: string): Promise<void> {
   })();
   await Promise.all(candidates.map(async (row) => {
     if (!['running', 'waiting'].includes(dbApi.getWorkflowRun(runId)?.status ?? '')) return;
-    publish(runId, row.node_id, 'running'); await runNode(runId, row.node_id, definition, context);
+    publish(runId, row.node_id, 'running'); await runNode(runId, row.node_id, row.attempt, definition, context);
   }));
   if (!['running', 'waiting'].includes(dbApi.getWorkflowRun(runId)?.status ?? '')) return;
   snapshotContext(runId, context);
@@ -411,11 +416,10 @@ export async function advance(runId: string): Promise<void> {
   } else if (candidates.length || looped || relooped) void advance(runId);
 }
 
-async function runNode(runId: string, nodeId: string, definition: WorkflowDefinition, context: RunContext) {
+async function runNode(runId: string, nodeId: string, attempt: number, definition: WorkflowDefinition, context: RunContext) {
   const node = definition.nodes.find((item) => item.id === nodeId)!;
   const plugin = pluginNodeReference(node.type);
   if (plugin?.kind === 'executor') {
-    const attempt = latestNodes(dbApi.listWorkflowRunNodes(runId)).find((row) => row.node_id === nodeId)?.attempt;
     const stillRunning = () => {
       const row = latestNodes(dbApi.listWorkflowRunNodes(runId)).find((item) => item.node_id === nodeId);
       return row?.attempt === attempt && row?.status === 'running';
@@ -429,6 +433,8 @@ async function runNode(runId: string, nodeId: string, definition: WorkflowDefini
     }
     return;
   }
+  const nativeExecution = node.type === 'script' || node.type === 'http' ? nativeExecutionKey(runId, nodeId, attempt) : null;
+  if (nativeExecution) nativeExecutions.add(nativeExecution);
   let status = 'ok'; let port = 'out'; let output: unknown = {}; let error: string | null = null;
   try {
     switch (node.type) {
@@ -528,6 +534,11 @@ async function runNode(runId: string, nodeId: string, definition: WorkflowDefini
         throw new Error(`not implemented: ${node.type}`);
     }
   } catch (caught) { status = 'error'; port = 'failed'; error = String(redactDeep((caught as Error).message)); }
+  finally { if (nativeExecution) nativeExecutions.delete(nativeExecution); }
+  if (nativeExecution) {
+    const row = latestNodes(dbApi.listWorkflowRunNodes(runId)).find((item) => item.node_id === nodeId);
+    if (row?.attempt !== attempt || row.status !== 'running' || !['running', 'waiting'].includes(dbApi.getWorkflowRun(runId)?.status ?? '')) return;
+  }
   // An in-process node with `done` / `failed` ports (script, http) follows the
   // agent rule (`finishAgentNode`): success leaves by `done`, and a failure the
   // graph wired a `failed` edge for is handled, not fatal to the run.
@@ -564,11 +575,10 @@ function missionNodeId(missionId: string, runId: string): string | undefined {
 export async function reconcile() {
   for (const row of db.prepare("SELECT id FROM workflow_runs WHERE status IN ('running','waiting')").all() as Array<{ id: string }>) {
     const { definition } = load(row.id);
-    for (const node of dbApi.listWorkflowRunNodes(row.id).filter((item) => item.status === 'running')) {
-      // Live plugin calls own their deadline. Only a missing in-process call is
-      // stranded after restart; treating every mission-less node as lost would
-      // race a legitimate asynchronous executor on every reconciliation tick.
-      if (pluginExecutorActive(row.id, node.node_id)) continue;
+    for (const node of latestNodes(dbApi.listWorkflowRunNodes(row.id)).filter((item) => item.status === 'running')) {
+      // Live native and plugin calls own their deadline. A missing in-process
+      // call is stranded after restart; a live one still owns this attempt.
+      if (nativeExecutions.has(nativeExecutionKey(row.id, node.node_id, node.attempt)) || pluginExecutorActive(row.id, node.node_id)) continue;
       const spec = definition.nodes.find((item) => item.id === node.node_id);
       const timeout = Number(spec?.config.timeoutMs ?? definition.settings.timeoutMs ?? 0);
       if (timeout > 0 && node.started_at && node.started_at + timeout <= Date.now()) {

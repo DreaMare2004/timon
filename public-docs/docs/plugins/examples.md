@@ -5,7 +5,9 @@ sidebar_position: 18
 
 51 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
-Obtain the example tree with your developer distribution. There is no public repository link. Use a licensed test instance and follow [Testing](testing.md) before installing third-party code.
+The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
+
+An example whose code names the SDK lists `@timon-ai/sdk` in its development dependencies, and the provider and dictation examples also list the conformance bench, `@timon-ai/provider-testing`: `npm install` in your copy gets both from npm ([Get the SDK](overview.md#get-the-sdk-and-the-examples)). Installing an example in Timon needs neither.
 
 ## Content in a workspace tab or split {#island}
 
@@ -2494,7 +2496,7 @@ export function usageRisk(usage) {
 
 Source: `examples/plugin-dictation`. Manifest ID: `example-dictation`. Minimum API: **14**.
 
-API 14. Two stand-in engines in the dictation.engine slot, one per runtime a third party may use: example-page runs in the window and sends the voice nowhere (`egress: none`); example-daemon sends blocks of audio to the plugin's own routes through ctx.api (`egress: daemon`) and returns the text when the user stops. Neither recognises a word: each reports how much voiced audio it heard. Timon opens the microphone, picks the language and owns the draft; an engine only receives 16 kHz mono samples and reports events. The install sheet lists where each engine sends the voice, and both engines then appear under Settings › Interface › Voice dictation. `dictation-models.json` is a pack with one real model for Timon's own engine, offered under **From plugins** in the same settings. The folder also carries a conformance test built on `@timon-ai/sdk/testing`; `files` keeps it out of the package.
+API 14. Two stand-in engines in the dictation.engine slot, one per runtime a third party may use: example-page runs in the window and sends the voice nowhere (`egress: none`); example-daemon sends blocks of audio to the plugin's own routes through ctx.api (`egress: daemon`) and returns the text when the user stops. Neither recognises a word: each reports how much voiced audio it heard. Timon opens the microphone, picks the language and owns the draft; an engine only receives 16 kHz mono samples and reports events. The install sheet lists where each engine sends the voice, and both engines then appear under Settings › Interface › Voice dictation. `dictation-models.json` is a pack with one real model for Timon's own engine, offered under **From plugins** in the same settings. The folder also carries a conformance test built on `@timon-ai/provider-testing`, a test-only package; `files` keeps it out of the package.
 
 Permissions: `dictation:engine`. Read the [related guide](dictation.md).
 

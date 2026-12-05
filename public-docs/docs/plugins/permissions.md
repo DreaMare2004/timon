@@ -21,7 +21,7 @@ Declare permissions in `timon.permissions`. Request only the capabilities your e
 | `agents:export` | **Sensitive.** Read the portable definition of any agent the signed-in account may read (`ctx.agents.export`): prompt, identity documents, settings, skills, MCP servers, team, picture and routines — never a secret, log or transcript. A request only. Requires `apiVersion: 15` ([Agents, messages, skills and MCP servers](agents.md)) |
 | `messages:send`, `messages:read` | Send messages as one of your agents and read the inbox of the agents you created (`ctx.messages`); both are **sensitive**: `send` writes into an agent's inbox, `read` carries other agents' conversations. Requires `apiVersion: 10` |
 | `skills:read`, `skills:write` | Read Timon skills; write and remove the ones your plugin created, never a product skill (`ctx.skills`). `write` is **sensitive**. Requires `apiVersion: 10` |
-| `mcp-servers:read`, `mcp-servers:write` | Read MCP server declarations (secrets masked); declare, change and remove `http` servers your plugin created (`ctx.mcpServers`). `write` is **sensitive**. Requires `apiVersion: 10` |
+| `mcp-servers:read`, `mcp-servers:write` | Read MCP server declarations (secrets masked); declare, change and remove `http` servers your plugin created, and from API 22 [routes of your own](agents.md#a-route-of-your-own-api-22) (`ctx.mcpServers`). `write` is **sensitive**. Requires `apiVersion: 10` |
 | `backends:read` | List the LLM backends and models available (`ctx.backends.list`). Requires `apiVersion: 10` |
 | `routines:read`, `routines:write` | `routines:write` is **sensitive**. List, create, update and delete recurring routines (`ctx.routines`); a routine you create opens one task per tick, so writing also needs `kanban:write`. See [Automations](automations.md). Requires `apiVersion: 10` |
 | `triggers:read`, `triggers:write`, `triggers:execute` | `write` and `execute` are **sensitive**. Read triggers, create and delete the ones your plugin owns, and test them (`ctx.triggers.get/create/remove/test`); `triggers:execute` makes `test` do what it shows. In a request the caller's account needs `triggers:manage`. Requires `apiVersion: 10` |
@@ -42,6 +42,8 @@ Declare permissions in `timon.permissions`. Request only the capabilities your e
 | `usage:read`, `usage:collect` | Read usage; register usage probes |
 | `backends:register` | **Sensitive.** Register backend profiles and provider definitions (the older dialects too) |
 | `events:register`, `events:publish` | Register and publish business events |
+| `events:listen` | **Sensitive.** Needs `apiVersion: 22`. Listen to the business events another plugin publishes, listed in the manifest's `listens` ([Listening to another plugin's events](integrations.md#listening-to-another-plugins-events)) |
+| `events:publish:users` | **Sensitive.** Needs `apiVersion: 22`. Publish a business event under a named account's identity from a background job. Also requires `events:publish` |
 | `workflows:triggers:register`, `workflows:executors:register` | Workflow extension callbacks |
 | `transports:register` | **Sensitive.** Messaging transport registration |
 | `connections:read`, `connections:write` | Integration connections |
@@ -115,6 +117,8 @@ Some permissions act on other people's work, validate an action, hand out a secr
 | `secrets:broker` | Calls an API or fetches a git credential under a brokered identity. |
 | `mcp:issue` | Issues bearer tokens for the remote MCP. |
 | `connections:users:read` | Other accounts' connections and their secrets. |
+| `events:listen` | Receives the business events another plugin publishes, with their payload: reading that plugin's data. |
+| `events:publish:users` | Publishes business events under another account's identity, so that account's workflows, triggers and listeners receive them. |
 | `accounts:read` | Lists accounts. |
 | `accounts:manage` | Disables accounts, shares subscription accounts. |
 | `plugins:read` | Which plugins and modules are installed, and in what state. |
@@ -148,7 +152,7 @@ A plugin holding `dictation:engine` receives the audio of every dictation that u
 
 Declare a sensitive permission only when the plugin cannot work without it. Every other permission is ordinary. `docs:read` reads the documentation that is public on docs.timon-ai.com, and `license:read` returns only the edition.
 
-The integration families require API 3; `realtime:publish` requires API 4; `todos:*` and `webhooks:receive` require API 6; `connections:register`, `connections:users:read`, `agents:*` and `mcp:issue` require API 7; a webhook `auth` other than `standard`, and a webhook handler's reply body, require API 8; `ui-documents:*` require API 9; `memory:*`, `missions:control`, `missions:transcript`, `questions:*`, `notifications:*`, `ctx.kanban.todos.list`, `promote` and `delete`, `projects:*`, `series:*`, `worktrees:*`, `agents:docs:*`, `messages:*`, `skills:*`, `mcp-servers:*`, `backends:read`, the agent rename, delete, picture and events, `layout:*`, `chat:*`, `onboarding:read` and the automation permissions (`routines:*`, `triggers:read|write|execute`, `pipelines:*`, `workflows:read|run`) require API 10. `dictation:engine` and `kind: dictation` require API 14. `forge:read` and `forge:propose` require API 19. `http:public-images` requires API 20. See the generated SDK reference for exact method shapes.
+The integration families require API 3; `realtime:publish` requires API 4; `todos:*` and `webhooks:receive` require API 6; `connections:register`, `connections:users:read`, `agents:*` and `mcp:issue` require API 7; a webhook `auth` other than `standard`, and a webhook handler's reply body, require API 8; `ui-documents:*` require API 9; `memory:*`, `missions:control`, `missions:transcript`, `questions:*`, `notifications:*`, `ctx.kanban.todos.list`, `promote` and `delete`, `projects:*`, `series:*`, `worktrees:*`, `agents:docs:*`, `messages:*`, `skills:*`, `mcp-servers:*`, `backends:read`, the agent rename, delete, picture and events, `layout:*`, `chat:*`, `onboarding:read` and the automation permissions (`routines:*`, `triggers:read|write|execute`, `pipelines:*`, `workflows:read|run`) require API 10. `dictation:engine` and `kind: dictation` require API 14. `forge:read` and `forge:propose` require API 19. `http:public-images` requires API 20. The `plugin` transport of `ctx.mcpServers.put` requires API 22. See the generated SDK reference for exact method shapes.
 
 :::warning Operator policy is an additional ceiling
 `host:exec` and `http:outbound` are denied by default even when declared, and so is `missions:spawn` for an unsigned plugin. The operator must configure `pluginPolicy` in `timon.config.json`. A signed plugin that declares `missions:spawn` is approved by its signature and only held to the quota. An address a user registered in an approved [per-user connection](connections.md) is also reachable by `ctx.fetch`, through Timon's address checks. `http:public-images` is on by default: see [Images from public hosts](#images-from-public-hosts).

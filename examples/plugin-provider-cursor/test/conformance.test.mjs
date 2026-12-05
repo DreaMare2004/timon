@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The conformance bench of `@timon-ai/sdk/testing` on the Cursor provider, plus what only this agent adds. No
+ * The conformance bench of `@timon-ai/provider-testing` on the Cursor provider, plus what only this agent adds. No
  * `cursor-agent`, no account, no network: the agent is a scripted peer that plays `test/fixtures/*.jsonl`.
  *
  * THE FIXTURES ARE RECONSTRUCTED FROM CURSOR'S DOCUMENTATION, NOT RECORDED (see their header and README.md): green here
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import {
   acpSessionChecks, bindDialect, createAcpReplayPeer, createProviderContext, defineConformanceTests, dialectConformance,
   FAKE_TOKEN_REFERENCE, loadAcpScript, providerRuntime,
-} from '@timon-ai/sdk/testing'
+} from '@timon-ai/provider-testing'
 import { apply } from '../lib/index.js'
 import { CURSOR } from '../lib/cursor.js'
 

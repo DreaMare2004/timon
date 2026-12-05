@@ -1,6 +1,6 @@
 /**
  * The official Pi provider over RPC (`official-providers/provider-pi`), run the way a third party's
- * would be: its `apply(ctx)` against the stand-in `ctx` of `@timon-ai/sdk/testing`.
+ * would be: its `apply(ctx)` against the stand-in `ctx` of `@timon-ai/provider-testing`.
  *
  * The session tests are CONTRACT tests: `__fixtures__/pi-rpc/*.jsonl` are Pi 1.4.0's own stdout,
  * recorded on the bench of 29/10/2026 (a real Pi behind a scripted OpenAI-compatible provider), with
@@ -26,7 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(HERE, '__fixtures__', 'pi-rpc');
 const PLUGIN = join(HERE, '..', '..', 'official-providers', 'provider-pi');
 
-const kit = await import('../../../packages/sdk/src/testing/index.js');
+const kit = await import('../../../packages/provider-testing/src/index.js');
 const plugin = await import('../../official-providers/provider-pi/lib/index.js') as { apply(ctx: unknown): void };
 const { RpcSessionDriver } = await import('../../official-providers/provider-pi/lib/rpc-driver.js') as {
   RpcSessionDriver: new (opts: Record<string, unknown>) => SessionDriver;

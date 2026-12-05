@@ -9,7 +9,7 @@ import { isPersonAuth, requireAuth, viewerFromRequest } from '../../users/identi
 import { proposeComputerUse, registerComputerUseProposalKind } from './proposals.js';
 import { callNativeComputer, computerErrorBody, isDesktopMissing, NativeComputerError, type ComputerActor } from '../../native-computer-provider.js';
 import { getDevice } from '../../users/devices.js';
-import { dispatchToHost, getHost } from './hosts.js';
+import { dispatchToHost, getHost, listHosts } from './hosts.js';
 import { registerComputerHostRoutes } from './hosts-routes.js';
 
 // Logical points of the screenshot's frame: bounded so a bad value never reaches the desktop's input driver.
@@ -52,16 +52,18 @@ export const SCHEMAS = {
   stop: empty,
   resume: empty,
   request_permissions: empty,
+  // Which macOS list to clear: a fixed choice, the desktop adds the app's own bundle id.
+  reset_permission: z.object({ kind: z.enum(['accessibility', 'screen']) }).strict(),
   restart_app: empty,
 } as const;
 export type ComputerCommand = keyof typeof SCHEMAS;
 
 export const isComputerCommand = (value: string): value is ComputerCommand => Object.hasOwn(SCHEMAS, value);
 // A person's session may read the state, list the open windows (to fill the allowed applications) and use the stop switch; nothing else.
-const personCommands = new Set<ComputerCommand>(['status', 'list_windows', 'a11y_probe_app', 'stop', 'resume', 'request_permissions', 'restart_app']);
+const personCommands = new Set<ComputerCommand>(['status', 'list_windows', 'a11y_probe_app', 'stop', 'resume', 'request_permissions', 'reset_permission', 'restart_app']);
 // The user's switch: an agent never stops or resumes itself.
 // Setting up the machine (system prompts, restart) is the person's too.
-const humanOnly = new Set<ComputerCommand>(['stop', 'resume', 'request_permissions', 'restart_app', 'a11y_probe_app']);
+const humanOnly = new Set<ComputerCommand>(['stop', 'resume', 'request_permissions', 'reset_permission', 'restart_app', 'a11y_probe_app']);
 
 export const COMPUTER_COMMANDS: readonly string[] = Object.freeze(Object.keys(SCHEMAS));
 
@@ -154,14 +156,32 @@ async function callHost(
     refuse(apiError('computer_host_offline', `The computer ${name} is not connected: open Timon on it and turn on sharing with this machine.`, { machine: name }), 503);
   }
   try {
-    return await dispatchToHost(machine, { agent: ctx.agent, missionId: ctx.missionId, command, args, allowedApps: scope.allowedApps });
+    return await dispatchToHost(machine, { agent: ctx.agent, missionId: ctx.missionId, command, args, allowedApps: scope.allowedApps, mode: scope.mode, ...(scope.allApps ? { allApps: true as const, excludedApps: scope.excludedApps ?? [] } : {}) });
   } catch (error) {
     if (!(error instanceof NativeComputerError)) throw error;
     let message = error.body.error;
+    // The host says (hello) that its person has the request: tell the agent to wait, not to look for a setting.
+    if (error.body.code === 'computer_remote_not_allowed' && getHost(machine)?.pendingAgents.includes(ctx.agent)) {
+      message = `This computer is waiting for its user to allow the agent ${ctx.agent} on ${name}: the request is on their screen. Ask them to allow it in Timon on ${name}, then try again.`;
+    }
     if (typeof args.text === 'string' && args.text) message = message.split(args.text).join('[redacted]');
     if (typeof args.value === 'string' && args.value) message = message.split(args.value).join('[redacted]');
     throw new NativeComputerError({ ...error.body, error: message }, error.status);
   }
+}
+
+/**
+ * What a local agent reads when this machine has no Timon screen. It names the two settings that make a computer
+ * controllable (sharing, set on the OTHER computer, and the agent's target machine) and sends the agent to the user:
+ * it never suggests installing anything elsewhere, because the screen to drive is the one Timon Desktop already runs on.
+ */
+export function noScreenMessage(reason: string, here: string, hosts: readonly string[]): string {
+  const known = hosts.length > 0
+    ? `Computers that already share with this machine: ${hosts.join(', ')}.`
+    : 'No other computer shares with this machine yet.';
+  return `${reason} This agent runs on ${here}, which has no Timon screen. ${known} Two settings are needed to control another computer: `
+    + `on that computer, turn on sharing with ${here} in the Machines settings; then set it as this agent's target machine in the agent's settings. `
+    + 'Ask the user to do both, or use computer_use_propose to raise the request in the conversation. Do not try to install a daemon on another computer.';
 }
 
 /** `call` is injected in HTTP tests; production never accepts a caller-selected endpoint. */
@@ -223,10 +243,10 @@ export function registerComputerRoutes(app: Router, deps: { call?: typeof callNa
       try {
         res.json({ ok: true, result: await call(command, args, actor, scope ? { ...scope, ...(agent ? { agent } : {}) } : {}) });
       } catch (error) {
-        // An agent with no desktop to reach is told where it runs, and that it can aim at another computer.
+        // An agent with no desktop to reach is told where it runs, which computers already share, and the two settings that aim it at one.
         if (actor === 'agent' && isDesktopMissing(error)) {
-          const here = hostname();
-          throw new NativeComputerError(apiError('computer_unavailable', `${(error as NativeComputerError).body.error} This agent runs on ${here}; to control another computer, set its target machine.`), 503);
+          const known = listHosts({ userId: req.auth?.user?.id ?? null, isSuperadmin: req.auth?.isSuperadmin === true }).map((host) => `${host.name} (${host.online ? 'online' : 'offline'})`);
+          throw new NativeComputerError(apiError('computer_unavailable', noScreenMessage((error as NativeComputerError).body.error, hostname(), known)), 503);
         }
         throw error;
       }

@@ -21,6 +21,9 @@
     "pathScreen": "System Settings › Privacy & Security › Screen Recording, then turn Timon on.",
     "allow": "Allow",
     "allowHint": "macOS asks for each permission. If nothing opens, follow the path below the missing line.",
+    "staleHint": "If Timon is already ticked, macOS is keeping the permission of an older version: remove Timon with −, then add it again.",
+    "reset": "Reset the permission",
+    "resetFailed": "Could not reset the permission. Is the Timon desktop app running on macOS?",
     "allowFailed": "Could not ask for the permissions. Is the Timon desktop app running?",
     "restart": "Restart Timon",
     "restartHint": "macOS only applies Screen Recording after Timon restarts.",
@@ -52,6 +55,10 @@
     "none": "No other computer shares its screen with this machine yet. On that computer, add this machine in its Machines settings and turn on sharing.",
     "offlineHint": "The computer {name} is not connected: open Timon on it and turn on sharing with this machine.",
     "unknownHint": "This computer has not announced itself to this machine since it started. Open Timon on it and turn on sharing with this machine.",
-    "stopped": "Control of {name} is stopped on that computer: the agent is refused until the person there resumes it."
+    "stopped": "Control of {name} is stopped on that computer: the agent is refused until the person there resumes it.",
+    "thisMachine": "this machine",
+    "noScreen": "This machine ({here}) has no Timon screen. To control another computer: on that computer, open the Machines settings and turn on sharing with {here}, then choose it above.",
+    "control": "Control {name}",
+    "alreadySharing": "{name} already shares its screen with this machine."
   }
 }

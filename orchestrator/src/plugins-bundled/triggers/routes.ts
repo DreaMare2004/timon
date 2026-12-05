@@ -5,6 +5,9 @@
  *
  *   GET    /api/triggers[?source=]           list (own; superadmin: all)
  *   POST   /api/triggers                     create → secret shown ONCE
+ *   GET    /api/triggers/business-events     plugin business events an event trigger can name
+ *                                            (those of plugins the caller may use), with their
+ *                                            payload fields when the schema tells them
  *   GET    /api/triggers/:id                 read (never the secret)
  *   PATCH  /api/triggers/:id                 update
  *   DELETE /api/triggers/:id                 delete
@@ -58,12 +61,14 @@ import { delegatingAgent, delegationRefusal, UNKNOWN_CALLER } from '../../delega
 import { agentDir } from '../../paths.js';
 import { PLUGIN_OWNER_PREFIX } from '../../users/api-tokens.js';
 import { requestHasPermission, viewerFromRequest, forbidden } from '../../users/identity.js';
+import { thirdPartyPluginVisible } from '../../users/surfaces.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { rejectOverride, spawnWideningDenied } from '../../users/privileged-overrides.js';
 import { userAllows } from '../../users/permissions.js';
 import { routineTaskExtras } from '../../routines.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { ACTION_UNAVAILABLE, actionProvider, grantsAllow } from '../../triggers/actions.js';
+import { eventTriggerUnavailable, listBusinessEvents } from '../../triggers/business-events.js';
 import { nextScheduleAt } from '../../triggers/engine.js';
 import { webhookUrlRefusal } from '../../triggers/outbound.js';
 import {
@@ -165,6 +170,8 @@ export function publicTrigger(row: TriggerRow) {
     url: row.source === 'webhook' && row.slug ? `/api/triggers/hooks/${row.slug}` : null,
     /** `approved` | `unapproved` | `changed` for a trigger that runs a script, else null. */
     script_approval: scriptApprovalOf(row),
+    /** Why an event trigger on a plugin event cannot fire now (a code), else null. */
+    unavailable: eventTriggerUnavailable(row),
     last_run_at: row.last_run_at,
     next_run_at: row.next_run_at,
     created_at: row.created_at,
@@ -622,6 +629,14 @@ export function registerRoutes(app: Router, options: { listensOnLoopback?: () =>
     auditRequest(req, `trigger.proposal.${decision}`, row.id);
     const created = 'detail' in outcome && outcome.detail ? getTriggerRow(outcome.detail) : undefined;
     res.json({ proposal: layoutProposalView(outcome.row), ...(created ? { trigger: publicTrigger(created) } : {}) });
+  });
+
+  // Before `/api/triggers/:id`, which would take `business-events` for an id.
+  app.get('/api/triggers/business-events', (req, res) => {
+    if (!manager(req, res)) return;
+    // The plugin list's own rule: an account sees the events of the plugins it may use.
+    const viewer = viewerFromRequest(req);
+    res.json({ events: listBusinessEvents((pluginId) => thirdPartyPluginVisible(viewer, pluginId)) });
   });
 
   app.get('/api/triggers/:id', (req, res) => {

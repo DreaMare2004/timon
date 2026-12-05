@@ -133,7 +133,7 @@ export type SkillItem = {
 export type McpItem = {
   id: string;
   name?: string;
-  transport_type: 'stdio' | 'http' | 'external';
+  transport_type: 'stdio' | 'http' | 'external' | 'plugin';
   tools_count: number;
   source?: 'timon' | 'claude_ai' | 'claude_cli';
 };

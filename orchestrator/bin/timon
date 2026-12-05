@@ -1050,11 +1050,12 @@ Workflows (graphs of nodes — agents, conditions, waits — run from a publishe
                                              (reads TIMON_WORKFLOW_RUN_ID and TIMON_WORKFLOW_NODE_ID)
 
 Triggers (source → filter → actions, run unattended):
-  timon trigger list [--source schedule|webhook|event]
+  timon trigger list [--source schedule|webhook|event] (plugin events appear as <plugin-id>:<name>@<version>)
   timon trigger create --source schedule --name TEXT --cron EXPR [--tz ZONE] --action JSON ...
   timon trigger create --source webhook --name TEXT --slug NAME --auth github|gitlab|standard|generic
                        [--filter JSON] --action JSON ...   prints the secret ONCE
-  timon trigger create --source event --name TEXT --event KIND [--filter JSON] --action JSON ...
+  timon trigger create --source event --name TEXT --event EVENT [--filter JSON] --action JSON ...
+    EVENT is a built-in kind or a plugin event name: <plugin-id>:<name>@<version>.
                        shortcuts instead of --action: --todo TEXT [--project SLUG] | --notify TITLE
                        | --task-agent NAME --prompt TEXT
                        | --script BIN [--arg A ...] --cwd DIR [--env SECRET ...] [--timeout SECONDS]
@@ -1066,7 +1067,8 @@ Triggers (source → filter → actions, run unattended):
   timon trigger approve-script <id|slug>     approves its scripts' files as they are now; a run whose files
                                              changed since the last approval is refused (never from a mission)
   timon trigger test <id|slug> [--payload JSON] [--header Name:Value ...] [--execute]
-                                             dry run unless --execute
+                                             dry run unless --execute; for a plugin event
+                                             (<plugin-id>:<name>@<version>) --payload is its payload
   timon trigger remove <id|slug>
 
 Pipelines (multi-agent workflow templates → Kanban tasks):
@@ -1201,7 +1203,7 @@ Widget arrangement of the user's screen (an agent's mission owner):
                                              current arrangement → Layouts menu
 
 Computer use (an agent's mission, the user decides):
-  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
                                              a card the user allows or refuses; nothing changes by itself
 
 Island workspace of the user's screen (an agent's mission owner):
@@ -3334,9 +3336,10 @@ async function cmdTriggerList(argv) {
 
 async function cmdTriggerCreate(argv) {
   const usage = 'usage: timon trigger create --source schedule|webhook|event --name TEXT ' +
-    '[--cron EXPR [--tz ZONE] | --slug NAME --auth SCHEME | --event KIND] [--filter JSON] ' +
+    '[--cron EXPR [--tz ZONE] | --slug NAME --auth SCHEME | --event EVENT] [--filter JSON] ' +
     '(--action JSON ... | --todo TEXT [--project SLUG] | --notify TITLE | --task-agent NAME --prompt TEXT\n' +
-    '  | --script BIN [--arg A ...] --cwd DIR [--env SECRET ...] [--timeout SECONDS] [--allow-overlap] [--no-failure-alert])\n';
+    '  | --script BIN [--arg A ...] --cwd DIR [--env SECRET ...] [--timeout SECONDS] [--allow-overlap] [--no-failure-alert])\n' +
+    '  EVENT is a built-in kind or <plugin-id>:<name>@<version>.\n';
   const source = takeFlag(argv, 'source');
   const name = takeFlag(argv, 'name');
   const actions = takeAll(argv, 'action').map((raw) => parseJsonFlag('action', raw));
@@ -4191,7 +4194,7 @@ function printBackupStatus(s) {
 async function cmdComputer(argv) {
   const [sub, ...rest] = argv;
   if (sub !== 'propose') {
-    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]\n');
+    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]\n');
     process.exit(64);
   }
   const all = (name) => {
@@ -4202,10 +4205,11 @@ async function cmdComputer(argv) {
   const addApps = all('add');
   const removeApps = all('remove');
   const note = takeFlag(rest, 'note');
+  const machine = takeFlag(rest, 'machine');
   const enable = rest.includes('--enable') ? true : rest.includes('--disable') ? false : undefined;
   const agent = rest.find((a) => !a.startsWith('--'));
   if (!agent) {
-    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]\n');
+    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]\n');
     process.exit(64);
   }
   const body = {
@@ -4213,6 +4217,7 @@ async function cmdComputer(argv) {
     ...(addApps.length ? { addApps } : {}),
     ...(removeApps.length ? { removeApps } : {}),
     ...(enable !== undefined ? { enable } : {}),
+    ...(machine !== undefined ? { machine } : {}),
     ...(note !== undefined ? { note } : {}),
   };
   const j = await http('POST', '/api/computer/proposals', body);

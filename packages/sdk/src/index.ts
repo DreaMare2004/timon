@@ -15,17 +15,17 @@ export {
   type PluginSecretDecl,
   type PluginHttpDecl,
   type PluginHttpHostDecl,
-} from '../../../orchestrator/src/plugins/contract/manifest.js';
-export type { PluginPermission } from '../../../orchestrator/src/plugins/contract/permissions.js';
+} from './contract/manifest.js';
+export type { PluginPermission } from './contract/permissions.js';
 /** A route error the webview translates: `res.status(404).json(apiError('not_found', 'not found'))` (client API 15). */
 export {
   apiError,
   API_ERROR_CODE,
   type ApiErrorBody,
   type ApiErrorParams,
-} from '../../../orchestrator/src/plugins/contract/api-error.js';
+} from './contract/api-error.js';
 
-export type { PluginContext } from '../../../orchestrator/src/plugins/contract/context.js';
+export type { PluginContext } from './contract/context.js';
 export type {
   PluginExecResult,
   PluginLog,
@@ -34,7 +34,7 @@ export type {
   PluginSqlDatabase,
   PluginSqlStatement,
   PluginStorage,
-} from '../../../orchestrator/src/plugins/contract/core.js';
+} from './contract/core.js';
 export type {
   PluginAsyncEffect,
   PluginAsyncEffectHandle,
@@ -42,10 +42,10 @@ export type {
   PluginEffect,
   PluginEffectHandle,
   PluginSyncEffect,
-} from '../../../orchestrator/src/plugins/contract/effects.js';
-export type { PluginEventKind } from '../../../orchestrator/src/plugins/contract/events.js';
-export type { PluginMissionInput } from '../../../orchestrator/src/plugins/contract/missions.js';
-export type { PluginSecrets } from '../../../orchestrator/src/plugins/contract/secrets.js';
+} from './contract/effects.js';
+export type { PluginEventKind } from './contract/events.js';
+export type { PluginMissionInput } from './contract/missions.js';
+export type { PluginSecrets } from './contract/secrets.js';
 export type {
   PluginTodo,
   PluginTodoErrorCode,
@@ -61,13 +61,13 @@ export type {
   PluginTodoPatch,
   PluginTodoPromoteInput,
   PluginTodos,
-} from '../../../orchestrator/src/plugins/contract/todos.js';
+} from './contract/todos.js';
 export type {
   PluginTask, PluginTaskDoneInput, PluginTaskErrorCode, PluginTaskFilter, PluginTaskInput,
   PluginTaskLink, PluginTaskLinkInput, PluginTaskPatch,
-} from '../../../orchestrator/src/plugins/contract/tasks.js';
-export type { PluginCaller, PluginUser } from '../../../orchestrator/src/plugins/contract/core.js';
-export type { UsageCollector, UsageEntry } from '../../../orchestrator/src/plugins/contract/usage.js';
+} from './contract/tasks.js';
+export type { PluginCaller, PluginUser } from './contract/core.js';
+export type { UsageCollector, UsageEntry } from './contract/usage.js';
 
 /**
  * Kanban sync contract, API 10 (`ctx.kanban.get/ensure/done/block/delete/refs`,
@@ -79,20 +79,20 @@ export type {
   PluginTaskAssignedEvent, PluginTaskCreatedEvent, PluginTaskDeletedEvent, PluginTaskEvent,
   PluginTaskEventKind, PluginTaskEventMap, PluginTaskOrigin, PluginTaskUnblockedEvent,
   PluginTaskUpdatedEvent,
-} from '../../../orchestrator/src/plugins/contract/tasks.js';
+} from './contract/tasks.js';
 
 /**
  * TO DO connector contract, API 6: lifecycle events (`ctx.events.on`, host
  * half only), their `origin`, and the durable outbox (`ctx.outbox`).
  */
-export type { PluginOutbox } from '../../../orchestrator/src/plugins/contract/facades.js';
+export type { PluginOutbox } from './contract/facades.js';
 export type {
   PluginOutboxEntry, PluginOutboxErrorCode, PluginOutboxMethod, PluginOutboxOptions, PluginOutboxTarget,
-} from '../../../orchestrator/src/plugins/contract/outbox.js';
+} from './contract/outbox.js';
 export type {
   PluginTodoDeletedEvent, PluginTodoDoneEvent, PluginTodoEvent, PluginTodoEventKind,
   PluginTodoEventLink, PluginTodoEventMap, PluginTodoOrigin, PluginTodoResolvedEvent,
-} from '../../../orchestrator/src/plugins/contract/todos.js';
+} from './contract/todos.js';
 
 /**
  * Incoming webhooks, API 6 (`ctx.webhooks.on`, permission `webhooks:receive`):
@@ -102,7 +102,7 @@ export type {
  */
 export type {
   PluginWebhookHandler, PluginWebhookRequest, PluginWebhookOwnerRun, PluginWebhookOwnerSkip,
-} from '../../../orchestrator/src/plugins/contract/webhooks.js';
+} from './contract/webhooks.js';
 
 /**
  * Retiring the hand-made triggers a plugin supersedes, API 6
@@ -113,7 +113,7 @@ export type {
 export type {
   PluginOwnTrigger, PluginTriggerCreated, PluginTriggerInfo, PluginTriggerInput,
   PluginTriggerTestOptions, PluginTriggerTestResult,
-} from '../../../orchestrator/src/plugins/contract/automation.js';
+} from './contract/automation.js';
 
 /**
  * Automations, API 10: routines (`routines:read` / `routines:write`),
@@ -130,7 +130,7 @@ export type {
   PluginRoutineEvent, PluginRoutineInput, PluginRoutinePatch, PluginTriggerEvent, PluginWorkflow,
   PluginWorkflowDetail, PluginWorkflowRun, PluginWorkflowRunEvent, PluginWorkflowRunStatus,
   PluginWorkflowRunSummary,
-} from '../../../orchestrator/src/plugins/contract/automation.js';
+} from './contract/automation.js';
 
 /**
  * Timon agents, API 7 (`ctx.agents`, permissions `agents:read` /
@@ -139,7 +139,7 @@ export type {
  */
 export type {
   PluginAgent, PluginAgentErrorCode, PluginAgentInput, PluginAgentPatch,
-} from '../../../orchestrator/src/plugins/contract/agents.js';
+} from './contract/agents.js';
 
 /**
  * An agent's mascot look (API 15): `PluginAgent.look` on read, `look` on
@@ -151,7 +151,7 @@ export type {
 export type {
   PluginAgentLook, PluginAgentLookAccessory, PluginAgentLookColor, PluginAgentLookCustomColor, PluginAgentLookEyes,
   PluginAgentLookInput, PluginAgentLookShape, PluginAgentAvatarMode, PluginMascotPartId,
-} from '../../../orchestrator/src/plugins/contract/agents.js';
+} from './contract/agents.js';
 
 /**
  * Agents, messages, skills, MCP servers and the backend catalogue, API 10.
@@ -171,23 +171,23 @@ export type {
  */
 export type {
   PluginMcpServers, PluginMessages, PluginSkills,
-} from '../../../orchestrator/src/plugins/contract/facades.js';
+} from './contract/facades.js';
 export type {
   PluginAgentAvatar, PluginAgentCreatedEvent, PluginAgentDeleteOptions, PluginAgentDeletedEvent, PluginAgentDoc, PluginAgentEvent,
   PluginAgentEventKind, PluginAgentEventMap, PluginAgentOrigin, PluginAgentSnapshot,
   PluginAgentUpdatedEvent, PluginTeam, PluginTeamInput,
   PluginAgentExport, PluginAgentExportRoutine,
-} from '../../../orchestrator/src/plugins/contract/agents.js';
-export type { PluginBackendCatalog } from '../../../orchestrator/src/plugins/contract/backends.js';
+} from './contract/agents.js';
+export type { PluginBackendCatalog } from './contract/backends.js';
 export type {
   PluginMcpServer, PluginMcpServerErrorCode, PluginMcpServerInput, PluginMcpServerSummary,
-} from '../../../orchestrator/src/plugins/contract/mcp-servers.js';
+} from './contract/mcp-servers.js';
 export type {
   PluginMessage, PluginMessageErrorCode, PluginMessageInput, PluginMessageRecvOptions,
-} from '../../../orchestrator/src/plugins/contract/messages.js';
+} from './contract/messages.js';
 export type {
   PluginSkill, PluginSkillErrorCode, PluginSkillSummary,
-} from '../../../orchestrator/src/plugins/contract/skills.js';
+} from './contract/skills.js';
 
 /**
  * Timon's MCP tools for an agent on another machine, API 7 (`ctx.mcp`,
@@ -196,7 +196,7 @@ export type {
  */
 export type {
   PluginMcpToken, PluginMcpTokenInput,
-} from '../../../orchestrator/src/plugins/contract/missions.js';
+} from './contract/missions.js';
 
 /**
  * HTML documents in a mission's conversation, API 9 (`ctx.ui.documents`,
@@ -206,12 +206,12 @@ export type {
  * a `PluginUiDocument`, without reply; one this plugin created is a
  * `PluginOwnUiDocument`, with it.
  */
-export type { PluginUiDocuments } from '../../../orchestrator/src/plugins/contract/facades.js';
+export type { PluginUiDocuments } from './contract/facades.js';
 export type {
   PluginOwnUiDocument, PluginUiDocument, PluginUiDocumentActor, PluginUiDocumentCreatedEvent,
   PluginUiDocumentErrorCode, PluginUiDocumentEvent, PluginUiDocumentEventKind, PluginUiDocumentEventMap,
   PluginUiDocumentInput, PluginUiDocumentResolvedEvent,
-} from '../../../orchestrator/src/plugins/contract/ui-documents.js';
+} from './contract/ui-documents.js';
 
 /**
  * Questions agents wait on and the notification centre, API 10
@@ -223,16 +223,16 @@ export type {
  */
 export type {
   PluginNotifications, PluginQuestions,
-} from '../../../orchestrator/src/plugins/contract/facades.js';
+} from './contract/facades.js';
 export type {
   PluginNotification, PluginNotificationErrorCode, PluginNotificationListFilter,
-} from '../../../orchestrator/src/plugins/contract/notifications.js';
+} from './contract/notifications.js';
 export type {
   PluginQuestion, PluginQuestionActor, PluginQuestionAnswer, PluginQuestionAnswerValue,
   PluginQuestionErrorCode, PluginQuestionEvent, PluginQuestionEventKind, PluginQuestionEventMap,
   PluginQuestionItem, PluginQuestionListFilter, PluginQuestionOption, PluginQuestionOptionActor,
   PluginQuestionPendingEvent, PluginQuestionPlan, PluginQuestionResolution, PluginQuestionResolvedEvent,
-} from '../../../orchestrator/src/plugins/contract/questions.js';
+} from './contract/questions.js';
 
 /**
  * Mission control and traces, API 10. `ctx.missions` gains `send`, `kill`,
@@ -252,7 +252,7 @@ export type {
   PluginMissionStartedEvent, PluginMissionSummary, PluginMissionTranscriptDeltaEvent,
   PluginMissionTranscriptEvent, PluginMissionTurnCompleteEvent, PluginMissionTitleChangedEvent,
   PluginStopReport, PluginStopScope, PluginTraceOptions,
-} from '../../../orchestrator/src/plugins/contract/missions.js';
+} from './contract/missions.js';
 
 /**
  * Timon's memory, API 10 (`ctx.memory`, permissions `memory:read` /
@@ -269,7 +269,7 @@ export type {
   PluginMemoryRuleAddedEvent, PluginMemoryRuleFilter, PluginMemoryRuleInput,
   PluginMemoryRuleRemovedEvent, PluginMemoryRuleSnapshot, PluginMemorySearchResult,
   PluginMemoryTargetScope,
-} from '../../../orchestrator/src/plugins/contract/memory.js';
+} from './contract/memory.js';
 
 /**
  * Projects, series and task worktrees, API 10. `ctx.projects` (permissions
@@ -286,14 +286,14 @@ export type {
   PluginProjectEventKind, PluginProjectEventMap, PluginProjectInput, PluginProjectOrigin,
   PluginProjectPatch, PluginProjectRoles, PluginProjectUpdatedEvent, PluginProjectWarning,
   PluginProjectWrite, PluginRoleInput, PluginRoleSpec, PluginWorkspace,
-} from '../../../orchestrator/src/plugins/contract/projects.js';
+} from './contract/projects.js';
 export type {
   PluginSeriesErrorCode, PluginSeriesFallbackInput, PluginSeriesFallbackResult, PluginSeriesRoleInput,
   PluginSeriesRule,
-} from '../../../orchestrator/src/plugins/contract/series.js';
+} from './contract/series.js';
 export type {
   PluginWorktree, PluginWorktreeErrorCode,
-} from '../../../orchestrator/src/plugins/contract/worktrees.js';
+} from './contract/worktrees.js';
 
 /**
  * The GitHub repository of a project, API 19 — host half. `ctx.forge` reads a
@@ -306,7 +306,7 @@ export type {
   PluginForgeCheck, PluginForgeChecks, PluginForgeErrorCode, PluginForgeIssue, PluginForgeIssueDetails,
   PluginForgeIssueRef, PluginForgeLabel, PluginForgeMergeState, PluginForgeProposal, PluginForgeProposalInput,
   PluginForgeProposalState, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository,
-} from '../../../orchestrator/src/plugins/contract/forge.js';
+} from './contract/forge.js';
 
 /**
  * Images from any public host, API 20 — host half. `ctx.fetchPublicImage`
@@ -317,7 +317,7 @@ export type {
 export type {
   PluginPublicImage, PluginPublicImageError, PluginPublicImageErrorCode, PluginPublicImageOptions,
   PluginPublicImageType,
-} from '../../../orchestrator/src/plugins/contract/public-images.js';
+} from './contract/public-images.js';
 
 /**
  * The screen and the conversation, API 10 — host half. `ctx.layout`
@@ -336,7 +336,7 @@ export type {
   PluginLayoutErrorCode, PluginLayoutProposal, PluginLayoutProposalInput, PluginLayoutProposalKind,
   PluginLayoutReceipt, PluginLayoutSnapshot, PluginLayoutTarget, PluginMediaInput, PluginMediaShown,
   PluginNavProposalInput, PluginNavigateInput, PluginPresetInput, PluginWidgetsProposalInput,
-} from '../../../orchestrator/src/plugins/contract/layout.js';
+} from './contract/layout.js';
 
 /**
  * Administration and system, API 10 — every permission is sensitive:
@@ -367,22 +367,22 @@ export type {
   PluginProvisionedAccount,
   PluginSessionRequest,
   PluginSessionResponse,
-} from '../../../orchestrator/src/plugins/contract/accounts.js';
-export type { PluginAdminErrorCode } from '../../../orchestrator/src/plugins/contract/admin.js';
+} from './contract/accounts.js';
+export type { PluginAdminErrorCode } from './contract/admin.js';
 export type {
   PluginBackupArchive, PluginBackupStatus,
-} from '../../../orchestrator/src/plugins/contract/backup.js';
-export type { PluginBrowserSession } from '../../../orchestrator/src/plugins/contract/browser.js';
-export type { PluginDocHit } from '../../../orchestrator/src/plugins/contract/docs.js';
+} from './contract/backup.js';
+export type { PluginBrowserSession } from './contract/browser.js';
+export type { PluginDocHit } from './contract/docs.js';
 export type {
   PluginDoctorReport, PluginLogKind, PluginLogsOptions, PluginSystemHealth,
-} from '../../../orchestrator/src/plugins/contract/system.js';
-export type { PluginEdition } from '../../../orchestrator/src/plugins/contract/edition.js';
+} from './contract/system.js';
+export type { PluginEdition } from './contract/edition.js';
 export type {
   PluginHttpCallInput, PluginHttpCallResult, PluginSecretInfo, PluginSecretInput,
-} from '../../../orchestrator/src/plugins/contract/secrets.js';
-export type { PluginInfo } from '../../../orchestrator/src/plugins/contract/plugins.js';
-export type { PluginModuleInfo } from '../../../orchestrator/src/plugins/contract/modules.js';
+} from './contract/secrets.js';
+export type { PluginInfo } from './contract/plugins.js';
+export type { PluginModuleInfo } from './contract/modules.js';
 
 /**
  * Recordings of the built-in browser, API 13 (`browser:recordings:read` /
@@ -393,7 +393,7 @@ export type {
   PluginBrowserRecording, PluginBrowserRecordingDetail, PluginBrowserRecordingEvent,
   PluginBrowserRecordingEventKind, PluginBrowserRecordingEventMap, PluginBrowserRecordingOp,
   PluginBrowserRecordingRef, PluginBrowserRecordingStep,
-} from '../../../orchestrator/src/plugins/contract/browser-recordings.js';
+} from './contract/browser-recordings.js';
 
 /**
  * Annotations of the built-in browser, API 13 (`browser:annotations:read` /
@@ -404,42 +404,43 @@ export type {
   PluginBrowserAnnotation, PluginBrowserAnnotationDetail, PluginBrowserAnnotationEvent,
   PluginBrowserAnnotationEventKind, PluginBrowserAnnotationEventMap, PluginBrowserAnnotationFilter,
   PluginBrowserAnnotationRef, PluginBrowserAnnotationResolution,
-} from '../../../orchestrator/src/plugins/contract/browser-annotations.js';
+} from './contract/browser-annotations.js';
 
 /** Integration contracts and facades, available from apiVersion 3. */
 export type {
   PluginBusinessEvents, PluginWorkflows, PluginTransports, PluginConnections, PluginBusinessEvent,
-  PluginBusinessEventDefinition, PluginBusinessEventInput, PluginConnection, PluginConnectionInput,
+  PluginBusinessEventDefinition, PluginBusinessEventHandler, PluginBusinessEventInput,
+  PluginReceivedBusinessEvent, PluginConnection, PluginConnectionInput,
   PluginConnectionPatch, PluginInboundMessage, PluginIntegrationCallContext,
   PluginIntegrationDefinition, PluginIntegrationDisposer, PluginIntegrationIdentity,
   PluginIntegrationSchema, PluginJsonObject, PluginJsonValue, PluginMessagingConnection,
   PluginTransportContext, PluginTransportDefinition, PluginTransportDelivery, PluginTransportReply,
   PluginTransportRequest, PluginWorkflowExecutorContext, PluginWorkflowExecutorDefinition,
   PluginWorkflowExecutorResult, PluginWorkflowTriggerContext, PluginWorkflowTriggerDefinition,
-} from '../../../orchestrator/src/plugins/contract/integration.js';
+} from './contract/integration.js';
 
 /** Per-user connections of a plugin-declared type, available from apiVersion 7. */
 export type {
   PluginConnectionApproval, PluginConnectionField, PluginConnectionSecretField,
   PluginConnectionTestContext, PluginConnectionTestResult, PluginConnectionTypeDefinition,
   PluginUserConnection,
-} from '../../../orchestrator/src/plugins/contract/integration.js';
+} from './contract/integration.js';
 
 /** Read-only follow-up of a messaging connection's receipts (`ctx.connections.receipts`), available from apiVersion 14. */
 export type {
   PluginConnectionReceipts, PluginConnectionReceiptsOptions, PluginIntegrationReceipt,
   PluginIntegrationReceiptCounts, PluginIntegrationReceiptStatus,
-} from '../../../orchestrator/src/plugins/contract/integration.js';
+} from './contract/integration.js';
 
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
-export type { AccountUsage, UsageProbeOptions, UsageWindow } from '../../../orchestrator/src/plugins/contract/provider-kit.js';
+export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
 
-import type { PluginEventKind } from '../../../orchestrator/src/plugins/contract/events.js';
-import type { UsageEntry } from '../../../orchestrator/src/plugins/contract/usage.js';
-import type { UsageProbeOptions } from '../../../orchestrator/src/plugins/contract/provider-kit.js';
+import type { PluginEventKind } from './contract/events.js';
+import type { UsageEntry } from './contract/usage.js';
+import type { UsageProbeOptions } from './provider/types.js';
 
 /** Readable alias for the current API contract version. */
-export { PLUGIN_API_VERSION as apiVersion } from '../../../orchestrator/src/plugins/contract/manifest.js';
+export { PLUGIN_API_VERSION as apiVersion } from './contract/manifest.js';
 
 /** Composition strategy of a declared UI extension point. */
 export type SlotKind = 'single' | 'list' | 'keyed';
@@ -643,9 +644,9 @@ export type AgentsViewOptions = {
 };
 
 import type { DictationEngine } from './dictation.js';
-import type { MascotPart } from '../../../orchestrator/src/plugins/contract/mascot.js';
+import type { MascotPart } from './contract/mascot.js';
 
-export type { MascotHeadComponent, MascotPart, MascotPartLabel, MascotPoint } from '../../../orchestrator/src/plugins/contract/mascot.js';
+export type { MascotHeadComponent, MascotPart, MascotPartLabel, MascotPoint } from './contract/mascot.js';
 
 export type {
   DictationAvailability, DictationEngine, DictationErrorCode, DictationEvent, DictationInterim, DictationLanguages,
@@ -807,39 +808,39 @@ export type ClientPlugin = {
 /** Owner-only realtime transport, available from apiVersion 4. */
 export type {
   PluginRealtime, PluginRealtimeOptions,
-} from '../../../orchestrator/src/plugins/contract/realtime.js';
+} from './contract/realtime.js';
 
 /** Provider authoring contracts; exported by the SDK in API 4. */
-export type { RegisteredProfile } from '../../../orchestrator/src/plugins/contract/provider-kit.js';
+export type { RegisteredProfile } from './provider/types.js';
 export type {
   BackendProfile, Dialect, EnvResolver, SecretRef, BuildSpawnOpts, SpawnResult,
   ProfileRuntime, ProviderConfig, NormalizedEvent, PermissionModel,
   RateLimitReporting, SessionStore, ImageAttachment, LocalEnvPolicy, DiscoveredModel,
   NativeCompact, NativeCompactContext, NativeCompactResult,
-} from '../../../orchestrator/src/plugins/contract/provider-kit.js';
+} from './provider/types.js';
 /** Backends with no local process (`transport: 'remote'`); exported in API 7. */
 export type {
   RemoteDialect, RemoteSessionOpenArgs, RemoteSessionHost, SessionEnd, SessionDriver, SessionHost,
   SessionInfo, SessionCapabilities, TurnOutcome, PermissionRequest, PermissionDecision, PermissionWait, ApprovalScope,
   RemoteResumeState, RemoteSessionResume,
-} from '../../../orchestrator/src/plugins/contract/provider-kit.js';
+} from './provider/types.js';
 /** An agent's own blocking question, as a card (`SessionHost.ask`), API 14. */
 export type {
   SessionAnswer, SessionAskOutcome, SessionAskRequest, SessionQuestion, SessionQuestionOption,
-} from '../../../orchestrator/src/plugins/contract/provider-kit.js';
+} from './provider/types.js';
 
 /** For whom a backend's resolver and session are called (`EnvResolver`, `RemoteSessionOpenArgs.launch`), API 7. */
-export type { BackendLaunchContext } from '../../../orchestrator/src/plugins/contract/provider-kit.js';
+export type { BackendLaunchContext } from './provider/types.js';
 /** Declared backend capabilities (`Dialect.capabilities`, `BackendProfile.capabilities`), API 7. */
-export type { BackendCapabilities, BackendCapability } from '../../../orchestrator/src/plugins/contract/provider-kit.js';
-export type { CatalogModel } from '../../../orchestrator/src/plugins/contract/provider-kit.js';
+export type { BackendCapabilities, BackendCapability } from './provider/types.js';
+export type { CatalogModel } from './provider/catalog-model.js';
 export type {
   DeclaredReasoningControl, ModelReasoning, ReasoningControl,
-} from '../../../orchestrator/src/plugins/contract/provider-kit.js';
-export type { LocalBackendFile } from '../../../orchestrator/src/plugins/contract/local-backends.js';
+} from './provider/reasoning-control.js';
+export type { LocalBackendFile } from './contract/local-backends.js';
 
 /** A declarative pack reference to its own declared secret setting. */
 export type SettingRef = Extract<
-  NonNullable<import('../../../orchestrator/src/plugins/contract/local-backends.js').LocalBackendFile['env']>[string],
+  NonNullable<import('./contract/local-backends.js').LocalBackendFile['env']>[string],
   { setting: string }
 >;

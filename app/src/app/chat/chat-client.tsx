@@ -205,6 +205,8 @@ import {
   type DictationDraft,
 } from '@/lib/dictation/draft-contract';
 import { t as i18n } from '@/lib/i18n';
+import { enqueue, editText, loadQueue, moveDown, moveUp, putBack, remove as removeQueued, saveQueue, takeHead, clear as clearQueued, type QueuedTurn } from '@/lib/queued-turns';
+import { QueuedTurnsPanel } from '@/components/chat/queued-turns-panel';
 import { regionalTag } from '@/lib/intl';
 import { BRAND } from '@/lib/brand';
 import { formatMsgTime } from '@/lib/message-time';
@@ -274,7 +276,7 @@ import {
   stripTaskIdPreamble,
 } from '@/components/chat/chat-format';
 import { ChatComposerSlot } from '@/components/chat/composer';
-import { ComposerReplyProvider, MessageActionBar, mountMessageActionSlot, type ComposerReply } from '@/components/chat/message-actions';
+import { ChatEditProvider, ComposerReplyProvider, MessageActionBar, MessageEditor, RewindMarker, mountMessageActionSlot, useEditingMessage, type ChatEditApi, type ComposerReply } from '@/components/chat/message-actions';
 import { ReplyQuote } from '@/components/chat/reply-quote';
 import type { SetupAvatarRequest } from '@/components/chat/setup-avatar-card';
 import { DelegationsBar } from '@/components/chat/delegations-bar';
@@ -304,7 +306,7 @@ import type {
   SkillItem,
   SkillSource,
 } from '@/components/chat/chat-types';
-import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import { machineLocalStorage, machineScopedStorage } from '@/lib/machines/machine-storage';
 import { startChatBind } from '@/lib/chat-bind-timing';
 import { compactStore, useCompactSettled, type CompactSettled } from '@/lib/mission-compact';
 import {
@@ -597,6 +599,8 @@ type Msg = {
   /** A compaction of the conversation (role === 'notice', TODO #504): its
    *  command, the CLI's rows and the daemon's outcome fold into one line. */
   compaction?: CompactionTraceView;
+  /** Where a rewind cut the thread (role === 'notice', docs/specs/rewind.md). */
+  rewindMark?: boolean;
   /** A turn of a GPT-Live voice conversation: `user` = the user's words as
    *  transcribed (role `user`), `voice` = what GPT-Live said (role `agent`).
    *  Never merged with the agent's own bubbles. */
@@ -1401,6 +1405,9 @@ export function ChatClient({
   /** The last text the human typed, and the one Retry asks `send` to replay. */
   const lastHumanText = useRef<string | null>(null);
   const replayTurnText = useRef<string | null>(null);
+  /** An edited message `send` puts out in place of the one the thread was
+   *  rewound to: its new text, and the images the original carried. */
+  const editedTurn = useRef<{ text: string; images: Array<{ media_type: string; data: string }> } | null>(null);
   const [currentMissionId, setCurrentMissionId] = useState<string | null>(null);
   // A draft belongs to the conversation on screen: the bound mission, or the
   // pinned one while binding, else the agent's not-yet-started conversation.
@@ -1608,6 +1615,10 @@ export function ChatClient({
   // switch never shows the previous conversation's notice.
   const [historyPurge, setHistoryPurge] = useState<{ missionId: string; days: number | null } | null>(null);
   const shownOwner = missionOwner && missionOwner.missionId === currentMissionId ? missionOwner.owner : null;
+  /** The bound mission is a chat a person started (not a task, a routine or a
+   *  sub-mission): the only kind a rewind is offered on. */
+  const [interactiveMission, setInteractiveMission] = useState<string | null>(null);
+  const viewer = useMe();
   /** A POST /model is in flight: we freeze the selector to avoid stacking
    *  two contradictory requests on the same turn. */
   const [modelSwitching, setModelSwitching] = useState(false);
@@ -1867,7 +1878,38 @@ export function ChatClient({
    *  them as soon as `turn_complete` / `mission_complete` fires, in the
    *  SAME mission — instead of losing them, or worse, opening a parallel
    *  thread. */
-  const queuedTurns = useRef<Array<{ txt: string; imgs: PendingImage[]; files: PendingFile[]; reply?: ComposerReply | null }>>([]);
+  const queuedTurns = useRef<QueuedTurn[]>([]);
+  /** The same queue, for the panel above the composer. Every change goes
+   *  through `setQueue`, which also keeps the browser's copy up to date. */
+  const [queuedView, setQueuedView] = useState<QueuedTurn[]>([]);
+  const droppedWarned = useRef(0);
+  const setQueue = useCallback((next: QueuedTurn[]) => {
+    queuedTurns.current = next;
+    setQueuedView(next);
+    const mid = activeMissionId.current;
+    // A mission id names an object of one daemon: its queue is kept per machine.
+    const storage = machineLocalStorage();
+    if (!mid || !storage) return;
+    const { droppedAttachments } = saveQueue(storage, mid, next);
+    // Said once per growth: the toast must not repeat at every edit.
+    if (droppedAttachments > droppedWarned.current) toast.warning(i18n('queuedTurns.attachmentsLost'));
+    droppedWarned.current = droppedAttachments;
+  }, []);
+  /** Leaving a conversation: the view empties, the stored copy stays for the
+   *  way back. */
+  const hideQueue = useCallback(() => {
+    queuedTurns.current = [];
+    setQueuedView([]);
+    droppedWarned.current = 0;
+  }, []);
+  /** Back on a conversation: its stored queue returns. */
+  const restoreQueue = useCallback((missionId: string) => {
+    const storage = machineLocalStorage();
+    if (!storage) return;
+    const stored = loadQueue(storage, missionId);
+    queuedTurns.current = stored;
+    setQueuedView(stored);
+  }, []);
   /** The earlier message the next turn answers (Reply under a bubble). A ref
    *  beside the state: `send` and the queue read it without re-creating. */
   const [reply, setReplyState] = useState<ComposerReply | null>(null);
@@ -2874,6 +2916,10 @@ export function ChatClient({
     setMissionCwd(typeof detail.cwd_override === 'string' && detail.cwd_override ? detail.cwd_override : null);
     setMissionReasoningEffort(typeof detail.reasoning_effort === 'string' ? detail.reasoning_effort : null);
     setMissionOwner({ missionId, owner: parseMissionOwner(detail.owner) });
+    // shortcut: the daemon's list of autonomous channels is not mirrored here;
+    // a chat this misses gets a 403 toast from the route.
+    const started = (key: string) => detail[key] !== null && detail[key] !== undefined;
+    setInteractiveMission(started('task_id') || started('routine_id') || started('parent_mission_id') ? null : missionId);
     setHistoryPurge({ missionId, days: parseHistoryPurgedDays(detail) });
     return owner;
   }
@@ -2930,15 +2976,18 @@ export function ChatClient({
    * different mission in the rail.
    */
   const bindMission = useCallback(
-    async (missionId: string): Promise<boolean> => {
-      cacheShownMission();
+    async (missionId: string, fresh = false): Promise<boolean> => {
+      // `fresh`: what is on screen is stale (a rewind cut it): neither cache it
+      // nor start from a cached copy, reload the thread from the daemon.
+      if (fresh) forgetChatMission(missionId);
+      else cacheShownMission();
       cacheEpoch.current = chatCacheEpoch();
       const mine = ++bindGeneration.current;
       const clearView = () => {
         activeStream.current?.close();
         activeStream.current = null;
         activeMissionId.current = null;
-        queuedTurns.current = [];
+        hideQueue();
         liveThread.current = null;
         gptLiveStopRef.current();
         seenEvents.current = new Set();
@@ -2977,13 +3026,14 @@ export function ChatClient({
         // unanswered is in flight. Queued after the replay's own updates.
         if (!detail.turn_active) setMessages(interruptUnfinishedTools);
         activeMissionId.current = missionId;
+        restoreQueue(missionId);
         pinMissionInUrl(missionId, owner);
         freshStart.current = false;
         // A summary runs with no process registered yet: `running` is still
         // false, and the turn it leads to only reaches a stream already open.
         if (detail.running || preparing) openStream(missionId);
       };
-      const cached = getCachedChatMission<ChatCacheState>(missionId);
+      const cached = fresh ? null : getCachedChatMission<ChatCacheState>(missionId);
       if (cached) {
         restoreCachedMission(cached.state);
         lastEventId.current = cached.lastEventId;
@@ -3105,9 +3155,10 @@ export function ChatClient({
     activeStream.current?.close();
     activeStream.current = null;
     activeMissionId.current = null;
-    // Pending turns belonged to the conversation we're leaving: keeping
-    // them would send them into the next mission, out of their context.
-    queuedTurns.current = [];
+    // Pending turns belong to the conversation we're leaving: they are kept
+    // in the browser under its id and come back with it, never sent into the
+    // next mission out of their context.
+    hideQueue();
     liveThread.current = null;
     gptLiveStopRef.current();
     seenEvents.current = new Set();
@@ -3361,7 +3412,7 @@ export function ChatClient({
     const mid = activeMissionId.current;
     if (!mid || mid !== missionId) return 'failed';
     const queue = (notice: string): 'queued' => {
-      queuedTurns.current = [...queuedTurns.current, { txt: text, imgs: [], files: [] }];
+      setQueue(enqueue(queuedTurns.current, { txt: text, imgs: [], files: [] }));
       setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '', notice }]);
       return 'queued';
     };
@@ -3599,6 +3650,12 @@ export function ChatClient({
           setLiveStats((s) => ({ ...s, lastContextTokens: post }));
         }
       }
+      return;
+    }
+
+    // A rewind's marker (docs/specs/rewind.md): one row where the thread was cut.
+    if (meta.type === 'rewind' || payload.type === 'rewind') {
+      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'notice', t: fmtTimeAt(meta.timestamp), content: '', rewindMark: true }]);
       return;
     }
 
@@ -4685,9 +4742,9 @@ export function ChatClient({
    */
   async function flushQueuedTurn(): Promise<void> {
     const mid = activeMissionId.current;
-    const next = queuedTurns.current[0];
+    const { head: next, rest } = takeHead(queuedTurns.current);
     if (!mid || !next) return;
-    queuedTurns.current = queuedTurns.current.slice(1);
+    setQueue(rest);
     try {
       const body: Record<string, unknown> = {
         input: next.txt + '\n',
@@ -4703,7 +4760,7 @@ export function ChatClient({
         body: JSON.stringify(body),
       });
       if (r.status === 409) {
-        queuedTurns.current = [next, ...queuedTurns.current];
+        setQueue(putBack(queuedTurns.current, next));
         return;
       }
       // Quota exhausted: the turn stays queued, but we SAY it. The
@@ -4711,12 +4768,12 @@ export function ChatClient({
       // while no turn will go out until the window reopens.
       if (r.status === 429) {
         const j = await r.json().catch(() => ({}) as Record<string, unknown>);
-        queuedTurns.current = [next, ...queuedTurns.current];
+        setQueue(putBack(queuedTurns.current, next));
         toast.error(i18n('chatPage.quotaExhaustedTitle'), { description: quotaNotice(j) });
         return;
       }
       if (!r.ok) {
-        queuedTurns.current = [next, ...queuedTurns.current];
+        setQueue(putBack(queuedTurns.current, next));
         toast.error(i18n('chatPage.queuedMessageNotDelivered'), {
           description: i18n('chatPage.queuedMessageRetry', { status: r.status }),
         });
@@ -4727,8 +4784,55 @@ export function ChatClient({
       const sw = await r.json().catch(() => ({}) as Record<string, unknown>);
       if (sw.switched) noteBackendSwitch(sw, setMessages);
     } catch {
-      queuedTurns.current = [next, ...queuedTurns.current];
+      setQueue(putBack(queuedTurns.current, next));
     }
+  }
+
+  /**
+   * "Send now" on a queued message. Idle agent: it goes to the head and out
+   * at once. Agent at work: it redirects the running turn through the steer
+   * route, unless it carries files (a steer skips them) or the daemon
+   * refuses — then it stays queued and a toast says so.
+   */
+  async function sendQueuedNow(id: string): Promise<void> {
+    const mid = activeMissionId.current;
+    const turn = queuedTurns.current.find((q) => q.id === id);
+    if (!mid || !turn) return;
+    if (!thinking) {
+      setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
+      void flushQueuedTurn();
+      return;
+    }
+    if (turn.files.length > 0) {
+      toast.info(i18n('queuedTurns.sendNowFiles'));
+      return;
+    }
+    try {
+      const res = await fetch(`/api/ui/missions/${encodeURIComponent(mid)}/steer`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          input: turn.txt,
+          ...(turn.imgs.length ? { images: turn.imgs.map((i) => ({ media_type: i.mediaType, data: i.base64 })) } : {}),
+          ...replyField(turn.reply),
+        }),
+      });
+      if (res.ok) {
+        setQueue(removeQueued(queuedTurns.current, id));
+        return;
+      }
+      // The turn ended meanwhile: nothing left to steer, so the message goes
+      // out as the next ordinary turn instead of being refused.
+      const j = await res.json().catch(() => ({}) as Record<string, unknown>);
+      if (j.code === 'no_turn_to_steer') {
+        setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
+        void flushQueuedTurn();
+        return;
+      }
+    } catch {
+      // Falls through to the toast: the message stays queued.
+    }
+    toast.info(i18n('queuedTurns.sendNowRefused'));
   }
 
   function openStream(missionId: string) {
@@ -4929,7 +5033,10 @@ export function ChatClient({
     // draft and its attachments exactly where the user left them.
     // Retry after the provider gave up (TODO #459): the same words again, with
     // the draft and its attachments left where the user left them.
-    const replay = replayTurnText.current;
+    // An edited message goes the same way, with the original's images.
+    const edited = editedTurn.current;
+    editedTurn.current = null;
+    const replay = edited?.text ?? replayTurnText.current;
     replayTurnText.current = null;
     const spoken = replay === null ? voiceTurnText.current : null;
     voiceTurnText.current = null;
@@ -4947,7 +5054,13 @@ export function ChatClient({
     const boxed = keepDraft ? [] : listPendingAttachments(draftOwner);
     const fromBox = attachmentsForTurn((replay ?? spoken ?? input).trim(), boxed);
     const txt = fromBox.text;
-    const imgs: PendingImage[] = keepDraft ? [] : [
+    const imgs: PendingImage[] = edited ? edited.images.map((image) => ({
+      id: crypto.randomUUID(),
+      mediaType: image.media_type,
+      base64: image.data,
+      previewUrl: `data:${image.media_type};base64,${image.data}`,
+      size: Math.floor(image.data.length * 3 / 4),
+    })) : keepDraft ? [] : [
       ...pendingImages,
       ...fromBox.images.map((image) => ({
         id: image.id,
@@ -4995,7 +5108,7 @@ export function ChatClient({
     const workingMid = activeMissionId.current;
     if (mode && thinking && workingMid && replay === null && spoken === null) {
       const queueIt = (notice: string): void => {
-        queuedTurns.current = [...queuedTurns.current, { txt, imgs, files, reply: replyTo }];
+        setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
         setMessages((m) => [
           ...m,
           { id: crypto.randomUUID(), role: 'notice', t: nowTime(), content: '', notice },
@@ -5179,7 +5292,7 @@ export function ChatClient({
         // The turn is queued and will go out on its own at
         // `turn_complete`, in this same mission.
         if (res.status === 409) {
-          queuedTurns.current = [...queuedTurns.current, { txt, imgs, files, reply: replyTo }];
+          setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
           setMessages((m) => [
             ...m,
             {
@@ -5199,7 +5312,7 @@ export function ChatClient({
         // reopened.
         if (res.status === 429) {
           const j = await res.json().catch(() => ({}) as Record<string, unknown>);
-          queuedTurns.current = [...queuedTurns.current, { txt, imgs, files, reply: replyTo }];
+          setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
           setMessages((m) => [
             ...m,
             {
@@ -6015,7 +6128,66 @@ export function ChatClient({
     [agent.name, face.look, liveBubble, faceState],
   );
 
-  const body = (<ComposerReplyProvider value={replyApi}>
+  /** The user message open in its editor (docs/specs/rewind.md). Nothing is
+   *  cut while it is open: the thread is rewound only when the edit is sent. */
+  const [editingId, setEditingId] = useState<number | null>(null);
+  useEffect(() => { setEditingId(null); }, [currentMissionId]);
+  const cancelEdit = useCallback(() => setEditingId(null), []);
+  /** Rewinds the thread to the edited message (the daemon hides it and what
+   *  followed), reloads the view without them, and sends the new text in its
+   *  place, with the images the original carried. The composer's draft is left
+   *  alone. */
+  const submitEdit = useCallback(async (eventId: number, text: string): Promise<boolean> => {
+    const missionId = activeMissionId.current;
+    if (!missionId) return false;
+    const r = await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}/rewind`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ event_id: eventId }),
+    }).catch(() => null);
+    if (!r?.ok) {
+      toast.error(r?.status === 409
+        ? i18n('chatPage.editBusy', { agent: agent.name })
+        : i18n('chatPage.editFailed'));
+      return false;
+    }
+    const { restored } = await r.json() as { restored: { text: string; images: Array<{ media_type: string; data: string }> } };
+    setEditingId(null);
+    // The cached copy still holds the rewound rows, and a delta only adds.
+    await bindMission(missionId, true);
+    editedTurn.current = { text, images: restored.images };
+    void sendRef.current();
+    return true;
+  }, [agent.name, bindMission]);
+  /** Takes the rewinds back when the edited message did not go out: the
+   *  thread reloads whole. */
+  const undoRewind = useCallback(async () => {
+    const missionId = activeMissionId.current;
+    if (!missionId) return;
+    const r = await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}/rewind/undo`, { method: 'POST' }).catch(() => null);
+    if (!r?.ok) {
+      toast.error(i18n('chatPage.rewindUndoFailed'));
+      return;
+    }
+    await bindMission(missionId, true);
+  }, [bindMission]);
+  const lastMsg = messages[messages.length - 1];
+  // Not while a turn starts: the edited message is on its way, the cut is not a dead end.
+  const undoableId = !thinking && lastMsg?.role === 'notice' && lastMsg.rewindMark ? lastMsg.id : null;
+  const editApi = useMemo<ChatEditApi>(() => ({
+    allowed: Boolean(currentMissionId && interactiveMission === currentMissionId
+      && shownOwner && shownOwner.id === actingUser(viewer)?.id),
+    busy: thinking,
+    agentName: agent.name,
+    editingId,
+    startEdit: setEditingId,
+    cancelEdit,
+    submitEdit,
+    undoableId,
+    undo: undoRewind,
+  }), [currentMissionId, interactiveMission, shownOwner, viewer, thinking, agent.name, editingId, cancelEdit, submitEdit, undoableId, undoRewind]);
+
+  const body = (<ComposerReplyProvider value={replyApi}><ChatEditProvider value={editApi}>
       {/* The Working agents widget reads this chat's agent from the address
           and keeps its tab on screen. Hidden in compact mode (multichat grid
           cell), and painted by the page's chrome when there is one. */}
@@ -6459,6 +6631,16 @@ export function ChatClient({
               flight, then what the pilot still waits for (the same hook as
               the rail's card). */}
           <ComposerTrays compact={dense} wide={larg}>
+            <QueuedTurnsPanel
+              turns={queuedView}
+              compact={dense}
+              onEdit={(id, txt) => setQueue(editText(queuedTurns.current, id, txt))}
+              onRemove={(id) => setQueue(removeQueued(queuedTurns.current, id))}
+              onMoveUp={(id) => setQueue(moveUp(queuedTurns.current, id))}
+              onMoveDown={(id) => setQueue(moveDown(queuedTurns.current, id))}
+              onSendNow={(id) => void sendQueuedNow(id)}
+              onClear={() => setQueue(clearQueued())}
+            />
             <RunningToolBar tools={inlineRunning || setup ? [] : runningTools} compact={dense} />
             <DelegationsBar delegations={delegations} compact={dense} />
           </ComposerTrays>
@@ -7035,7 +7217,7 @@ export function ChatClient({
         onClose={() => setExternalLink(null)}
         onConfirm={(path) => { setExternalLink(null); void openAgentFile(agentId, path, true); }}
       />
-  </ComposerReplyProvider>);
+  </ChatEditProvider></ComposerReplyProvider>);
   if (chrome) return <BubbleFaceContext.Provider value={bubbleFace}><WithoutChatChrome>{body}</WithoutChatChrome></BubbleFaceContext.Provider>;
   return (
     <BubbleFaceContext.Provider value={bubbleFace}>
@@ -7131,6 +7313,7 @@ function MessageBody({
   // The name people read; `agentName` stays the identifier links and avatars are keyed by.
   const agentShown = useAgentLabel(agentName);
   const me = useMe();
+  const editing = useEditingMessage(msg.eventId);
   const bubbleRef = useRef<HTMLDivElement>(null);
   useGlassBubble(bubbleRef);
   // The thread holds sources; the HTML is built here, for mounted bubbles
@@ -7161,6 +7344,7 @@ function MessageBody({
   if (msg.role === 'notice' && msg.retryLine) {
     return <ProviderRetryNotice line={msg.retryLine} onRetry={onRetryTurn} />;
   }
+  if (msg.role === 'notice' && msg.rewindMark) return <RewindMarker id={msg.id} />;
   if (msg.role === 'notice' && msg.compaction) {
     return <CompactionTrace trace={msg.compaction} agentName={agentName} time={msg.t} />;
   }
@@ -7378,6 +7562,10 @@ function MessageBody({
             </span>
           )}
         </div>
+        {isUser && editing && msg.eventId != null ? (
+          // Open for editing: nothing is cut until the new text is sent.
+          <MessageEditor eventId={msg.eventId} initial={msg.typed ?? ''} />
+        ) : (<>
         <div
           ref={bubbleRef}
           // Which bubbles have a surface to frost: a danger frame stays as is,
@@ -7458,6 +7646,7 @@ function MessageBody({
             }}
           />
         )}
+        </>)}
       </div>
     </div>
   );

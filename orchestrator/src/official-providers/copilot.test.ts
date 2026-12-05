@@ -1,6 +1,6 @@
 /**
  * The official Copilot provider, run the way a third party's would be: its `apply(ctx)` against the
- * stand-in `ctx` of `@timon-ai/sdk/testing`, then the conformance bench of the SDK on what it
+ * stand-in `ctx` of `@timon-ai/provider-testing`, then the conformance bench on what it
  * registered. What the generic bench cannot see is here: the channels of the system prompt and the
  * message, the MCP file, the translation of the permission mode, the stream edge cases.
  */
@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BuildSpawnOpts, NativeProviderDefinition, ProfileRuntime } from '../backends/types.js';
 
-const kit = await import('../../../packages/sdk/src/testing/index.js');
+const kit = await import('../../../packages/provider-testing/src/index.js');
 const { providerRuntime } = await import('../backends/provider-runtime.js');
 const { COMMAND_POLICY } = await import('../backends/command-policy.js');
 const plugin = await import('../../official-providers/provider-copilot/lib/index.js') as { apply(ctx: unknown): void };
@@ -372,7 +372,7 @@ test('model ids are read from both session/new shapes', () => {
 });
 
 
-/* ── The conformance bench of the SDK, on the recorded (documented-schema) turn ────────────── */
+/* ── The conformance bench, on the recorded (documented-schema) turn ────────────── */
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '..', 'backends', '__fixtures__', 'copilot.jsonl');
 const benchScratch = await ctx.provider.scratch.mission({ ...opts(), missionId: kit.DEFAULT_MISSION_ID });

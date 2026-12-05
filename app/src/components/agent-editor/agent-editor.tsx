@@ -180,7 +180,7 @@ const EDIT_SKILL_SECTIONS: { source: SkillSource; label: string; hint: string }[
 type McpSummary = {
   id: string;
   name?: string;
-  transport_type: 'stdio' | 'http' | 'external';
+  transport_type: 'stdio' | 'http' | 'external' | 'plugin';
   tools_count: number;
   /** 'claude_ai' = imported from your Claude.ai account (Gmail, Drive,
    *   etc.); 'claude_cli' = from the user's own claude configuration. These

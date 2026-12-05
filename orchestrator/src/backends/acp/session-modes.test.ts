@@ -14,9 +14,9 @@ process.env.TIMON_HOME = TMP_HOME;
 process.on('exit', () => rmSync(TMP_HOME, { recursive: true, force: true }));
 
 const { defineProvider } = await import('./provider.js');
-const { createAcpReplayPeer } = await import('../../../../packages/sdk/src/testing/acp-checks.js');
+const { createAcpReplayPeer } = await import('../../../../packages/provider-testing/src/acp-checks.js');
 type Spec = Parameters<typeof defineProvider>[1];
-type Step = import('../../../../packages/sdk/src/testing/acp-checks.js').AcpScriptStep;
+type Step = import('../../../../packages/provider-testing/src/acp-checks.js').AcpScriptStep;
 
 const services = { mcp: async () => ({ servers: [] }) } as unknown as Parameters<typeof defineProvider>[0];
 const BASE: Spec = { id: 'acme', args: ['acp'], binary: { names: ['acme-agent'] } };
