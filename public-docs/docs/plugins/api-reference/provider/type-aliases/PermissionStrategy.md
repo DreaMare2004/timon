@@ -68,8 +68,14 @@ Absent = the CLI has no such sandbox, or none Timon ever turns on.
 > `readonly` `optional` **supportedModes?**: readonly [`PermissionMode`](PermissionMode.md)[]
 
 The only permission modes this provider can honour, `plan` among them. A CLI
-that cannot ask for an approval mid-turn may know nothing between read-only
-and run-everything (Grok: `['plan', 'bypassPermissions']`). Timon then runs
-every other mode in `plan`, never higher: the launch receives the resolved
-mode, the permission ceiling judges it, and the screens offer only these.
-Absent = every mode is honoured as such.
+that cannot ask for an approval mid-turn and has no judge of its own leaves
+`auto` out (Grok: `['plan', 'default', 'acceptEdits', 'bypassPermissions']`).
+Timon runs every other mode in `plan`, never higher, except `auto` (see
+below): the launch receives the resolved mode, the permission ceiling judges
+it, and the screens offer only these. Absent = every mode is honoured as such.
+
+List `auto` ONLY when the CLI has a judge of its own (a classifier or a
+reviewing model that decides every action and only sends up the doubtful
+ones), and put that judge behind it at launch. A CLI without one leaves
+`auto` out and lists `acceptEdits`: an agent set to `auto` then runs in
+`acceptEdits` (`AUTO_MODE_FALLBACK`), not in `plan`.
