@@ -1601,6 +1601,18 @@ CREATE INDEX IF NOT EXISTS idx_mcp_tokens_mission ON mcp_tokens(mission_id);
   }
 }
 
+// An invited person who accepted holds a session limited to confirming their
+// address (`users/email-code-gate.ts`): set when the account provider opens a
+// session for an unconfirmed address, cleared with `email_unverified`. On the
+// account, not the session, so a reload or a new sign-in keeps the limit.
+// Starts at 0: the accounts that exist already keep the access they had.
+{
+  const userCols = (db.prepare(`PRAGMA table_info(users)`).all() as { name: string }[]).map((c) => c.name);
+  if (!userCols.includes('email_code_required')) {
+    db.exec(`ALTER TABLE users ADD COLUMN email_code_required INTEGER NOT NULL DEFAULT 0`);
+  }
+}
+
 // Self-service email change. The new address is only written onto the account
 // once the owner has proved they can read it, so the request lives here in the
 // meantime. Same hashing rule as sessions and invitations: the plaintext token
@@ -11020,7 +11032,21 @@ export const dbApi = {
   },
 
   setUserEmailUnverified(id: string, unverified: boolean): void {
-    db.prepare(`UPDATE users SET email_unverified = ? WHERE id = ?`).run(unverified ? 1 : 0, id);
+    // A confirmed address ends the limit of an invited person's session too.
+    if (unverified) db.prepare(`UPDATE users SET email_unverified = 1 WHERE id = ?`).run(id);
+    else db.prepare(`UPDATE users SET email_unverified = 0, email_code_required = 0 WHERE id = ?`).run(id);
+  },
+
+  /** The account may only confirm its address until its mailed code is in (`users/email-code-gate.ts`). */
+  userEmailCodePending(id: string): boolean {
+    const row = db.prepare(`SELECT email_code_required, email_unverified FROM users WHERE id = ?`).get(id) as
+      { email_code_required: number; email_unverified: number } | undefined;
+    return row?.email_code_required === 1 && row.email_unverified === 1;
+  },
+
+  /** Limits every session of the account to confirming its address, until `setUserEmailUnverified(id, false)`. */
+  requireUserEmailCode(id: string): void {
+    db.prepare(`UPDATE users SET email_code_required = 1 WHERE id = ? AND email_unverified = 1`).run(id);
   },
 
   setUserName(id: string, name: string): UserRow {
