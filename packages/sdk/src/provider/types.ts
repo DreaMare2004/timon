@@ -161,6 +161,12 @@ export type BuildSpawnOpts = {
      *  confines it here (ACP `AcpAgentSpec.oneShotEnv`): the daemon's refusal of
      *  every permission request never reaches such an agent. Absent = a mission. */
     oneShot?: boolean;
+    /** This launch runs inside a fence that refuses Unix sockets: a store the
+     *  CLI reaches over one (a keychain behind the D-Bus session bus, an
+     *  ssh-agent) is out of its reach, and a provider may point it at another
+     *  (ACP `AcpAgentSpec.env`). Absent = nothing refuses them: no fence on this
+     *  launch, an unguarded mission, a sockets exception, a one-shot. */
+    unixSocketsDenied?: boolean;
 };
 export type SpawnResult = {
     cmd: string;
@@ -1022,6 +1028,11 @@ export interface Dialect {
      * (`PermissionStrategy.nestedSandbox`). Absent = nothing to turn off.
      */
     readonly nestedSandbox?: NestedSandboxDeclaration;
+    /**
+     * Whether the fence opens Unix sockets to the next launch
+     * (`PermissionStrategy.fenceUnixSockets`). Absent = the fence's own rule.
+     */
+    readonly fenceUnixSockets?: () => boolean;
     /**
      * Kinds of thinking control this dialect can send for a CUSTOM provider's
      * model, read from the model's resolved `reasoning`. Absent = levels only:

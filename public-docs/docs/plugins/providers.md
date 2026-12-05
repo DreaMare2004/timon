@@ -918,6 +918,21 @@ agent announced, and is never tried ahead of time because a method can open a
 browser. `modelProbe` costs an empty session in the agent's own history; Timon
 caches the answer for 12 hours.
 
+`env(spawn)` adds variables to the agent's process at each launch. `spawn` says
+what that launch is: `spawn.oneShot` for one of Timon's own short prompts, and
+`spawn.unixSocketsDenied` when the mission's isolation refuses Unix sockets, so
+that an agent which reaches its sign-in over one (a keychain behind the D-Bus
+session bus) can be pointed at a file of its own instead, and left alone
+otherwise. `signIn.socketsDenied` is the sentence read instead of the others
+when that refusal is why the agent asks to sign in.
+
+A provider the release ships can also ask for the sockets itself:
+`permission.fenceUnixSockets` is a function asked at each launch, and when it
+answers `true` (typically after a person turned on a switch on the provider's
+page) the isolation allows Unix sockets to that launch and `unixSocketsDenied`
+stays unset. A third-party provider's answer is ignored: the sockets reach
+programs outside the isolation, such as Docker or ssh-agent.
+
 An agent that announces session modes in `session/new` (`modes`, or a `mode`
 config option) can follow the agent's permission mode. `sessionModes` maps each
 Timon permission mode to the id of one of the agent's own modes:

@@ -33,9 +33,10 @@ const { openLaunchSeal, closeLaunchSeal } = await import('../backends/launch-sea
 
 const { spawnOverrideRefusal } = await import('../users/privileged-overrides.js');
 const { acpInitEvent } = await import('../backends/acp/events.js');
-const { ACP_AGENTS, antigravityKeychainEnv, antigravitySignIn, antigravitySignInCommand } = await import('../../official-providers/provider-acp/lib/agents.js');
-/** The sign-in sentence of THIS platform, as a pattern: on Linux the command switches the keychain off. */
-const AGY_SIGN_IN = new RegExp(antigravitySignIn(process.platform).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const { ACP_AGENTS, ANTIGRAVITY_SIGN_IN, ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED, antigravityKeychainEnv } = await import('../../official-providers/provider-acp/lib/agents.js');
+const literally = (text: string): RegExp => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+/** The sign-in sentence, as a pattern: the same on every system. */
+const AGY_SIGN_IN = literally(ANTIGRAVITY_SIGN_IN);
 type BuildSpawnOpts = import('../backends/types.js').BuildSpawnOpts;
 type NormalizedEvent = import('../backends/types.js').NormalizedEvent;
 type Dialect = import('../backends/types.js').Dialect;
@@ -193,22 +194,101 @@ test('Antigravity runs on the Google sign-in only: the switches to per-token bil
   }
 });
 
-test('Antigravity keeps its sign-in where a fenced mission reads it: on Linux every agy Timon starts is pointed at no D-Bus', async () => {
-  // The fence refuses Unix sockets, so the Secret Service is out of a mission's reach; agy then reads the
-  // sign-in from its own folder, which the provider declares and the fence grants (`agents.js`).
-  assert.deepEqual(antigravityKeychainEnv('linux'), { DBUS_SESSION_BUS_ADDRESS: 'disabled:' });
-  for (const platform of ['darwin', 'win32'] as const) assert.deepEqual(antigravityKeychainEnv(platform), {}, `${platform} keeps the keychain`);
-  assert.equal(antigravitySignInCommand('linux'), 'DBUS_SESSION_BUS_ADDRESS=disabled: agy acp --login');
-  assert.equal(antigravitySignInCommand('darwin'), 'agy acp --login');
-  assert.equal(antigravitySignInCommand('win32'), 'agy acp --login');
-  assert.match(antigravitySignIn('linux'), /^run `DBUS_SESSION_BUS_ADDRESS=disabled: agy acp --login` in a terminal on this machine/);
-  const expected = antigravityKeychainEnv(process.platform).DBUS_SESSION_BUS_ADDRESS;
+test('Antigravity reads the sign-in the person already has: the keychain\'s bus is switched off only when the launch\'s fence refuses Unix sockets', async () => {
+  // agy reads the keychain and its own folder (`ChainedAuth`). A fence that refuses Unix sockets keeps the
+  // Secret Service out of reach on Linux: agy then goes straight to its folder, which the provider declares.
+  assert.deepEqual(antigravityKeychainEnv('linux', true), { DBUS_SESSION_BUS_ADDRESS: 'disabled:' });
+  assert.deepEqual(antigravityKeychainEnv('linux', false), {}, 'sockets allowed: the session bus is inherited');
+  for (const platform of ['darwin', 'win32'] as const) {
+    for (const denied of [false, true]) assert.deepEqual(antigravityKeychainEnv(platform, denied), {}, `${platform} keeps the keychain`);
+  }
+  const switchedOff = process.platform === 'linux' ? 'disabled:' : undefined;
   for (const oneShot of [false, true]) {
-    const spawn = await buildUnderSeal('antigravity', opts({ oneShot }));
-    assert.equal(spawn.env?.DBUS_SESSION_BUS_ADDRESS, expected, `oneShot=${oneShot}`);
+    const denied = await buildUnderSeal('antigravity', opts({ oneShot, unixSocketsDenied: true }));
+    assert.equal(denied.env?.DBUS_SESSION_BUS_ADDRESS, switchedOff, `sockets refused, oneShot=${oneShot}`);
+    // No fence, an unguarded mission, a sockets exception: nothing is set, the mission's own bus reaches agy.
+    for (const allowed of [opts({ oneShot }), opts({ oneShot, unixSocketsDenied: false })]) {
+      const spawn = await buildUnderSeal('antigravity', allowed);
+      assert.equal(spawn.env?.DBUS_SESSION_BUS_ADDRESS, undefined, `sockets allowed, oneShot=${oneShot}`);
+      assert.equal(spawn.env?.AGY_ADC_AUTH, '', 'the billing switches stay emptied');
+    }
   }
   for (const id of ['opencode', 'hermes'] as const) {
-    assert.equal((await buildUnderSeal(id, opts())).env?.DBUS_SESSION_BUS_ADDRESS, undefined, `${id} keeps its own bus`);
+    assert.equal((await buildUnderSeal(id, opts({ unixSocketsDenied: true }))).env?.DBUS_SESSION_BUS_ADDRESS, undefined, `${id} keeps its own bus`);
+  }
+});
+
+test('the provider page switch lets a fenced, guarded Antigravity mission reach the keychain: sockets open, bus kept', { skip: process.platform !== 'linux' }, async () => {
+  const { dbApi } = await import('../db.js');
+  const { fenceUnixSocketsOf } = await import('../backends/capabilities.js');
+  const { backendTrust } = await import('../backends/registry.js');
+  const { missionUnixSocketsDenied } = await import('../resources.js');
+  const { resolveFence } = await import('../host/isolation.js');
+  const { TimonConfigSchema } = await import('../config/schema.js');
+  const cfg = TimonConfigSchema.parse({ host: { isolation: { filesystem: 'auto' } } });
+  const fence = { mechanism: 'landlock' as const, probe: () => ({ available: true as const, abi: 6 }), wrap: () => ({ cmd: 'x', args: [] }), witness: async () => ({ ok: true as const }) };
+  // What `launchMissionProcess` does: ask the provider once, tell the row, fence the launch.
+  const launch = async () => {
+    const providerUnixSockets = fenceUnixSocketsOf('antigravity', backendTrust('antigravity') !== 'third-party');
+    const denied = missionUnixSocketsDenied({ agent: 'timon.acp-test', unguarded: false, providerUnixSockets }, { cfg, fence });
+    const spawn = await buildUnderSeal('antigravity', opts(denied ? { unixSocketsDenied: true } : {}));
+    const policy = resolveFence(cfg, { timonHome: mkdtempSync(join(tmpdir(), 'agy-keychain-')), agent: 'timon.acp-test', providerUnixSockets, platform: 'linux' });
+    return { sockets: policy.unixSockets, bus: spawn.env?.DBUS_SESSION_BUS_ADDRESS };
+  };
+  dbApi.pluginKvSet('provider-acp', '@settings/systemKeychain', 'false');
+  try {
+    assert.deepEqual(await launch(), { sockets: 'deny', bus: 'disabled:' }, 'switch off: the fence refuses the bus, agy is pointed at none');
+    dbApi.pluginKvSet('provider-acp', '@settings/systemKeychain', 'true');
+    assert.deepEqual(await launch(), { sockets: 'allow', bus: undefined }, 'switch on: the bus reaches agy through the fence, and its address is inherited');
+  } finally {
+    dbApi.pluginKvSet('provider-acp', '@settings/systemKeychain', 'false');
+  }
+});
+
+test('the keychain switch is off by default, on Linux only, and only Antigravity asks the fence', async () => {
+  const { systemKeychainOpen } = await import('../../official-providers/provider-acp/lib/index.js');
+  const manifest = JSON.parse(readFileSync(join(HERE, '..', '..', 'official-providers', 'provider-acp', 'package.json'), 'utf8')) as {
+    timon: { settings: Array<{ key: string; type: string; default: unknown }> };
+  };
+  assert.deepEqual(manifest.timon.settings.find((setting) => setting.key === 'systemKeychain'), {
+    key: 'systemKeychain', type: 'boolean', label: 'Let Antigravity use the system keychain (Linux: opens Unix sockets to its fenced missions)', default: false,
+  });
+  const settings = (value: unknown) => ({ settings: { get: (key: string) => (key === 'systemKeychain' ? value : undefined) } });
+  type Ctx = Parameters<typeof systemKeychainOpen>[0];
+  assert.equal(systemKeychainOpen(settings(undefined) as unknown as Ctx, 'linux'), false, 'off unless a person turned it on');
+  assert.equal(systemKeychainOpen(settings(true) as unknown as Ctx, 'linux'), true);
+  assert.equal(systemKeychainOpen(settings(true) as unknown as Ctx, 'darwin'), false, 'macOS keeps the keychain reachable: nothing to open');
+  assert.equal(systemKeychainOpen(settings(true) as unknown as Ctx, 'win32'), false);
+  // Registered through the definition check: the dialect carries the question, asked at each launch.
+  assert.equal(typeof dialectOf('antigravity').fenceUnixSockets, 'function');
+  for (const id of ['opencode', 'hermes'] as const) assert.equal(dialectOf(id).fenceUnixSockets, undefined, `${id} asks for nothing`);
+});
+
+test('Antigravity says how to sign in without a command agy does not have, and names the fence when it switched the keychain off', async () => {
+  assert.match(ANTIGRAVITY_SIGN_IN, /^run `agy` once in a terminal on this machine/);
+  assert.doesNotMatch(ANTIGRAVITY_SIGN_IN, /--login|DBUS/, 'agy 1.5.25 has no sign-in subcommand to name');
+  const signIn = ACP_AGENTS.find((agent) => agent.id === 'antigravity')?.signIn;
+  assert.equal(signIn?.socketsDenied, process.platform === 'linux' ? ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED : undefined, 'only Linux switches the bus off');
+  assert.match(ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED, /file protection keeps Antigravity from reading your sign-in in the system keychain/);
+  assert.match(ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED, /"Let Antigravity use the system keychain" on the Antigravity page/, 'names the switch');
+  assert.match(ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED, /Bypass permissions/, 'or the mode that lifts it');
+  const { createAcpReplayPeer } = await import('../../../packages/provider-testing/src/index.js');
+  for (const unixSocketsDenied of [false, true]) {
+    const peer = createAcpReplayPeer([
+      { on: 'initialize', reply: { protocolVersion: 1, agentCapabilities: { loadSession: true }, authMethods: [{ id: 'oauth-personal', name: 'Log in with Google' }] } },
+      { on: 'session/new', error: { code: -32000, message: 'Authentication required' } },
+    ]);
+    const spawn = opts({ unixSocketsDenied });
+    const seal = openLaunchSeal(spawn.missionId, 'antigravity', spawn, () => 'issued-token');
+    const driver = getBackend('antigravity').openSession!({ io: peer.io, spawn, host: { emit: () => undefined, requestPermission: async () => ({ allow: false }) } });
+    try {
+      const expected = unixSocketsDenied && process.platform === 'linux' ? literally(ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED) : AGY_SIGN_IN;
+      await assert.rejects(driver.start(), expected, `unixSocketsDenied=${unixSocketsDenied}`);
+    } finally {
+      driver.close();
+      peer.close();
+      closeLaunchSeal(seal);
+    }
   }
 });
 

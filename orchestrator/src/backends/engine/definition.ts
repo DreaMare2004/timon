@@ -141,6 +141,14 @@ export type PermissionStrategy = {
    * Absent = the CLI has no such sandbox, or none Timon ever turns on.
    */
   readonly nestedSandbox?: NestedSandboxDeclaration;
+  /**
+   * Whether the mission fence opens Unix sockets to this provider's next launch, asked at each
+   * launch: a CLI whose sign-in sits behind one (a keychain over the D-Bus session bus) can then
+   * reach it, once a person allowed it on the provider's page. Heard from a provider the release
+   * ships only: a third-party one would open Docker or ssh-agent to its missions. A throw is a
+   * no. Absent = the fence's own rule (the setting and its exceptions).
+   */
+  readonly fenceUnixSockets?: () => boolean;
 };
 
 /** What the stream says about a usage limit. The detector stays in the core. */

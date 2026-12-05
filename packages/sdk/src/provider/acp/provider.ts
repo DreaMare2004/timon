@@ -63,7 +63,10 @@ export type AcpAgentSpec = {
      * own history — hence a 12 h cache and a start in Timon's home, not in a project.
      */
     readonly modelProbe?: 'session-new';
-    /** Environment for the agent's process, on top of the profile's. */
+    /**
+     * Environment for the agent's process, on top of the profile's. `spawn` is this launch: whether it
+     * is a one-shot, whether its fence refuses Unix sockets (`unixSocketsDenied`), and so on.
+     */
     env?(spawn: BuildSpawnOpts): Record<string, string>;
     /**
      * Environment that confines the agent in a daemon one-shot (`BuildSpawnOpts.oneShot`: summary,

@@ -142,7 +142,8 @@ What to tell a user whose agent answers `auth_required`: the command its own CLI
 
 > `optional` **env**(`spawn`): `Record`\<`string`, `string`\>
 
-Environment for the agent's process, on top of the profile's.
+Environment for the agent's process, on top of the profile's. `spawn` is this launch: whether it
+is a one-shot, whether its fence refuses Unix sockets (`unixSocketsDenied`), and so on.
 
 #### Parameters
 
