@@ -556,16 +556,19 @@ const SANDBOX_MODE_NAMES: Readonly<Record<string, string>> = {
  * (`resolveSupportedPermissionMode`): on a backend with a list, `auto` that the
  * backend does not list runs in `acceptEdits` when it lists that one (a CLI
  * with no judge of its own still edits the project without asking), and any
- * other mode outside the list runs in `plan`. Null when it runs as asked —
- * nothing to tell the person.
+ * other mode outside the list runs in `plan`. An unset mode is the product's
+ * default and resolves as `auto` would: `auto` itself when listed. Null when it
+ * runs as asked — nothing to tell the person.
  */
 export function unsupportedModeRunsAs(
   supported: readonly string[] | null,
   mode: string | null | undefined,
-): 'plan' | 'acceptEdits' | null {
+): 'plan' | 'acceptEdits' | 'auto' | null {
   if (!supported) return null;
-  const named = (mode && SANDBOX_MODE_NAMES[mode]) ?? mode;
-  if (named && supported.includes(named)) return null;
+  const unset = !mode;
+  const asked = mode || 'auto';
+  const named = SANDBOX_MODE_NAMES[asked] ?? asked;
+  if (supported.includes(named)) return unset ? 'auto' : null;
   return named === 'auto' && supported.includes('acceptEdits') ? 'acceptEdits' : 'plan';
 }
 

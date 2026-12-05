@@ -90,7 +90,7 @@ export function PermissionModeField({
           <span>{t('editPage.permissionModeIgnored')}</span>
         </p>
       )}
-      {runsAs && (
+      {runsAs && runsAs !== 'auto' && (
         <p
           role="note"
           data-permission-mode-runs-as={runsAs}
