@@ -24,7 +24,7 @@
  * (`host/isolation.ts`) is what confines a process.
  */
 import { realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, parse, relative, resolve, sep } from 'node:path';
 import type { AgentExtraDir } from './agent-extra-dirs.js';
 import { registeredProjects } from './browser-project.js';
@@ -422,6 +422,46 @@ export function toolCallProjectWrites(scope: WriteScope, toolName: string, input
   return projectWrites(scope, writeTargetsOf(toolName, input, scope.cwd));
 }
 
+/**
+ * The paths a tool call writes outside the mission's own ground: its working
+ * directory, the folders of its projects, its `write` extra folders, and the
+ * system's temporary folder (where scripts and tests make their scratch
+ * homes), save another project's folder that would live there. A call for which this is empty is what `auto` lets through with no
+ * card. Same reading as the guard, so the same limit: a call it cannot read
+ * writes nothing it knows of.
+ */
+export function outsideProjectWrites(
+  scope: WriteScope,
+  toolName: string,
+  input: unknown,
+  roots: readonly ProjectRoot[] = knownRoots(),
+  platform: Platform = process.platform,
+  temp: string = tmpdir(),
+  home: string = homedir(),
+): string[] {
+  // No working directory to resolve against: every write is outside a ground it does not have.
+  const targets = writeTargetsOf(toolName, input, scope.cwd ?? home, home);
+  if (!targets.length) return [];
+  const cwdProject = scope.cwd ? deepestProject(realOrResolved(scope.cwd), roots, platform)?.slug ?? null : null;
+  // A folder is matched under both spellings: a file not created yet keeps the
+  // spelling it was written with, while a folder like macOS's temp is a link.
+  const spellings = (dirs: readonly string[]) => dirs.flatMap((d) => [resolve(d), realOrResolved(d)]);
+  const granted = spellings([
+    ...(scope.cwd ? [scope.cwd] : []),
+    ...scope.extraDirs.filter((d) => d.mode === 'write').map((d) => d.path),
+  ]);
+  const scratch = spellings([temp]);
+  return targets.filter((raw) => {
+    // Read as the disk resolves it, so a link in the project cannot lead outside.
+    const path = realOrResolved(raw);
+    if (granted.some((g) => isInside(g, path, platform))) return false;
+    // A project's folder is its project's, even under the temporary folder.
+    const owner = deepestProject(path, roots, platform);
+    if (owner) return !(scope.projects.includes(owner.slug) || owner.slug === cwdProject);
+    return !scratch.some((t) => isInside(t, path, platform));
+  });
+}
+
 /* ── Messages ────────────────────────────────────────────────────────────── */
 
 function writesLabel(writes: readonly ProjectWrite[]): string {
@@ -435,6 +475,14 @@ export function unattendedRefusalMessage(writes: readonly ProjectWrite[]): strin
     + 'A mission nobody watches never writes into another project. Do not retry it another way. '
     + 'If the change is really needed, say so in your report (or ask the agent that sent you): '
     + 'an agent of that project should make it, or a person can add the folder to this agent\'s extra folders.';
+}
+
+/** The refusal an unattended mission in `auto` reads for a write outside its project. */
+export function outsideProjectRefusalMessage(paths: readonly string[]): string {
+  return `Refused by Timon: this would write outside this mission's project: ${paths.slice(0, 3).join(', ')}`
+    + `${paths.length > 3 ? ` and ${paths.length - 3} more` : ''}. `
+    + 'A mission nobody watches only writes in its own project, its extra folders and the temporary folder. '
+    + 'Do not retry it another way. If the change is really needed, say so in your report (or ask the agent that sent you).';
 }
 
 /** The refusal a person gave, as the agent reads it. */

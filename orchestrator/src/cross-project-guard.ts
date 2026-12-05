@@ -22,7 +22,11 @@
  */
 import { isAutonomousMission, missionWriteScope } from './agent.js';
 import { bus } from './bus.js';
-import { refusedByPersonMessage, toolCallProjectWrites, unattendedRefusalMessage, type ProjectWrite, type WriteScope } from './cross-project-writes.js';
+import { isFormCardTool } from './ask-mcp.js';
+import {
+  outsideProjectRefusalMessage, outsideProjectWrites, refusedByPersonMessage, toolCallProjectWrites,
+  unattendedRefusalMessage, type ProjectWrite, type WriteScope,
+} from './cross-project-writes.js';
 import { dbApi } from './db.js';
 import { missionPermissionState } from './mission-permission-mode.js';
 import { requestPermission } from './permissions.js';
@@ -82,17 +86,21 @@ function refuseUnattended(input: WriteGuardInput, writes: readonly ProjectWrite[
 }
 
 /**
- * Whether the mission really runs in `bypassPermissions`, as the composer shows
- * it (the authority only shapes `choices`). A mode it cannot read is a guarded
- * one: the guard never loosens on an error.
+ * The mode the mission really runs in, as the composer shows it (the authority
+ * only shapes `choices`). A mode it cannot read is null, which every caller
+ * reads as a guarded one: no gate loosens on an error.
  */
-function missionRunsInBypass(missionId: string): boolean {
+function missionMode(missionId: string): string | null {
   try {
-    return missionPermissionState(missionId, RESTRICTED)?.mode === 'bypassPermissions';
+    return missionPermissionState(missionId, RESTRICTED)?.mode ?? null;
   } catch (err) {
     console.warn(`[cross-project] permission mode of ${missionId.slice(0, 8)} unreadable: ${(err as Error).message}`);
-    return false;
+    return null;
   }
+}
+
+function missionRunsInBypass(missionId: string): boolean {
+  return missionMode(missionId) === 'bypassPermissions';
 }
 
 /**
@@ -121,4 +129,81 @@ export async function crossProjectWriteGuard(input: WriteGuardInput): Promise<Wr
   });
   if (decision.behavior === 'allow') return { decision: 'allow' };
   return { decision: 'deny', message: decision.message || refusedByPersonMessage(writes) };
+}
+
+/* ── The mission's permission mode, on a permission request ─────────────── */
+
+export type ModeVerdict =
+  /** The mode settles it: no card. */
+  | { decision: 'allow'; mode: string }
+  | { decision: 'deny'; message: string }
+  /** The mode does not settle it: the card, as before. */
+  | { decision: 'ask' };
+
+export type ModeVerdictInput = {
+  missionId: string;
+  toolName: string;
+  input: unknown;
+  toolUseId: string;
+  /** Read from the running process by default; given by tests. */
+  scope?: WriteScope | null;
+};
+
+/** Modes that leave a mission free inside its project (decision of 05/12/2026). */
+const PROJECT_FREE_MODES: ReadonlySet<string> = new Set(['auto', 'acceptEdits']);
+
+type ModeEvent = 'permission_mode_allowed' | 'permission_mode_refused';
+
+/** Leaves the mode's answer in the mission's thread: no card said it. */
+function journalMode(input: ModeVerdictInput, type: ModeEvent, mode: string, paths?: readonly string[]): void {
+  const payload = { mode, tool_name: input.toolName, tool_use_id: input.toolUseId, ...(paths ? { paths } : {}) };
+  try {
+    const row = dbApi.insertEvent(input.missionId, type, payload);
+    bus.publish({ kind: 'event', missionId: input.missionId, type, timestamp: row.timestamp, payload });
+  } catch (err) {
+    console.warn(`[permissions] ${type} of ${input.missionId.slice(0, 8)} not journaled: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * What the mission's permission mode answers to a tool use its backend asks
+ * about, before any card (decisions of 05/12/2026: the mode means the same on
+ * every backend).
+ *
+ *   - `bypassPermissions`: allowed, with a line in the thread. No card on any
+ *     backend: whoever picked "no guard rail" meant it.
+ *   - `auto` / `acceptEdits`: allowed when the call writes nothing outside the
+ *     mission's project (`outsideProjectWrites`). One that does is a person's
+ *     card on a conversation, and refused at once on a mission nobody watches.
+ *   - `plan` / `default`, or a mode it cannot read: the card, as before.
+ *
+ * A form card (`question`, `kanban_plan`) is a person's answer, never a
+ * permission: the mode never answers it. Neither does it answer for a
+ * conversion mission, which the callers keep out (TODO #469).
+ */
+export function permissionModeVerdict(input: ModeVerdictInput): ModeVerdict {
+  if (isFormCardTool(input.toolName)) return { decision: 'ask' };
+  const mission = dbApi.getMission(input.missionId);
+  if (!mission) return { decision: 'ask' };
+  const mode = missionMode(input.missionId);
+  if (mode === 'bypassPermissions') {
+    journalMode(input, 'permission_mode_allowed', mode);
+    return { decision: 'allow', mode };
+  }
+  if (!mode || !PROJECT_FREE_MODES.has(mode)) return { decision: 'ask' };
+  const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
+  if (!scope) return { decision: 'ask' };
+  const outside = outsideProjectWrites(scope, input.toolName, input.input);
+  if (!outside.length) {
+    journalMode(input, 'permission_mode_allowed', mode);
+    return { decision: 'allow', mode };
+  }
+  if (isAutonomousMission(mission)) {
+    journalMode(input, 'permission_mode_refused', mode, outside);
+    console.log(
+      `[permissions] unattended mission ${input.missionId.slice(0, 8)} (${mission.agent_name}) refused a write outside its project`,
+    );
+    return { decision: 'deny', message: outsideProjectRefusalMessage(outside) };
+  }
+  return { decision: 'ask' };
 }

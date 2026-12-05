@@ -232,8 +232,8 @@ export function permissionHost(
 /**
  * `SessionHost.ask` for one mission: the `question` card (`ask_user`), raised
  * through the same gate as a tool use, so every rule of that card holds — an
- * unattended mission is refused with the name of who to ask instead, a
- * developer account is never auto-answered (it is a form, not a tool use).
+ * unattended mission is refused with the name of who to ask instead, and the
+ * permission mode never answers it (it is a form, not a tool use).
  */
 export function questionHost(
   missionId: string,

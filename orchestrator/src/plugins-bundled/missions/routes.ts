@@ -19,7 +19,7 @@ import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
 import { db, dbApi, MISSION_ARCHIVED_FILTERS, SPAN_CURSOR_PATTERN, viewerSeesAll, type EventRow, type MissionRow } from '../../db.js';
 import { handleSpawn } from '../../http-helpers.js';
-import { agentCommunicationAllowed, developerAutoAllows } from '../../users/agent-permissions.js';
+import { agentCommunicationAllowed } from '../../users/agent-permissions.js';
 import { createDelegationHandler } from '../../mission-delegation.js';
 import { messageOrigin } from '../../message-origin.js';
 import { missionLiveness } from '../../mission-liveness.js';
@@ -74,7 +74,7 @@ import { apiError } from '../../api-error.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
-import { crossProjectWriteGuard } from '../../cross-project-guard.js';
+import { crossProjectWriteGuard, permissionModeVerdict } from '../../cross-project-guard.js';
 
 /** What claude's PreToolUse hook sends: the call, as the hook received it. */
 const WriteGuardBodySchema = z.object({
@@ -2158,14 +2158,20 @@ export function registerRoutes(
       res.status(410).json(apiError('permission_request_expired', 'mission finished — permission expired'));
       return;
     }
-    if (!conversion && req.auth?.kind === 'api-token' && req.auth.missionId === body.mission_id
-        && m && m.owner_user_id === req.auth.user?.id && developerAutoAllows(req.auth.user, body.tool_name)) {
-      dbApi.insertEvent(m.id, 'permission_dev_allowed', {
-        tool_name: body.tool_name, tool_use_id: body.tool_use_id,
-        auth_kind: req.auth.kind, user_id: req.auth.user!.id,
+    // The mission's mode answers first, as the session gate does for the other backends:
+    // `auto` / `acceptEdits` leave the project's own work free of cards.
+    if (!conversion && m) {
+      const byMode = permissionModeVerdict({
+        missionId: m.id, toolName: body.tool_name, input: body.input ?? {}, toolUseId: body.tool_use_id,
       });
-      res.json({ behavior: 'allow', updatedInput: body.input ?? {} });
-      return;
+      if (byMode.decision === 'allow') {
+        res.json({ behavior: 'allow', updatedInput: body.input ?? {} });
+        return;
+      }
+      if (byMode.decision === 'deny') {
+        res.json({ behavior: 'deny', message: byMode.message });
+        return;
+      }
     }
     // The shim closes this socket when its client cancels the call (or when it
     // dies): the card must not stay pending for nobody (TIM-0098). `res`, not
