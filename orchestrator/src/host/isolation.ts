@@ -411,6 +411,12 @@ export type FenceTarget = {
   missionId?: string | undefined;
   /** Series the daemon knows this mission pilots, or its own id before it starts a series. */
   pilotSeriesId?: string | undefined;
+  /**
+   * Series whose checkout is a worktree of one of the mission's projects'
+   * repositories (`series-ground.ts`): their folders are opened like the
+   * pilot's, the rest of the series root stays refused.
+   */
+  seriesWorktrees?: readonly string[] | undefined;
   /** Agent running the mission: its identity docs readable, its memory writable. */
   agent?: string | undefined;
   /** Project slug: its shared memory and attachments readable. */
@@ -883,6 +889,10 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
   if (pilotSeriesId) {
     // The parent survives `git worktree remove`, so the running fence also covers the next checkout.
     workspaceGrant(inTimon(SERIES_WORKTREES_ENTRY, pilotSeriesId), 'pilot-worktree');
+  }
+  for (const raw of target.seriesWorktrees ?? []) {
+    const seriesId = segment('series id', raw);
+    if (seriesId && seriesId !== pilotSeriesId) workspaceGrant(inTimon(SERIES_WORKTREES_ENTRY, seriesId), 'pilot-worktree');
   }
   // The home-wide deny protects every profile, including ones created after the
   // launch. Only the mission's own profile and its plugin's separate cache open.

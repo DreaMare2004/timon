@@ -35,7 +35,7 @@ import {
   restoreAgentBrowserProfiles, revokeAgentBrowserGrants,
 } from './browser-profiles.js';
 import { projectOfTask, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
-import { noteToolCalls, noteToolResults, type WriteScope } from './cross-project-writes.js';
+import { noteToolCalls, noteToolResults, projectSeriesIds, type WriteScope } from './cross-project-writes.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
@@ -2144,6 +2144,8 @@ export function missionFenceTarget(input: {
     agentCwd: configuredAgentCwd(input.agentName),
     project: input.project || undefined,
     pilotSeriesId: pilotSeriesOf(input.missionId),
+    // The pull-request worktrees of its projects' repositories: the write judge counts them as its ground too.
+    seriesWorktrees: missionSeriesWorktrees([input.project, projectFromCwd(input.cwd)]),
     // An account's folder, or the host's sign-in kept by Timon (`host-sign-in.ts`).
     account: credentialAccountOf(input.backend) ?? undefined,
     providerPlugin: backendOwnerPlugin(input.backend) ?? undefined,
@@ -2161,6 +2163,18 @@ export function missionFenceTarget(input: {
     // checked again at this launch.
     extraDirs: missionExtraDirs(input.agentName, input.project || null),
   };
+}
+
+/** The series of `projects` whose checkout is a worktree of their repository; never throws, it runs at a launch. */
+function missionSeriesWorktrees(projects: ReadonlyArray<string | null | undefined>): string[] {
+  const slugs = [...new Set(projects.filter((slug): slug is string => !!slug))];
+  if (!slugs.length) return [];
+  try {
+    return projectSeriesIds(slugs);
+  } catch (err) {
+    console.warn(`[agent] series worktrees not read: ${(err as Error).message}`);
+    return [];
+  }
 }
 
 /** The agent's and its project's extra folders for `BuildSpawnOpts`, each checked again; nothing when there are none. */
@@ -2694,6 +2708,7 @@ async function spawnTurn(args: {
       projects: [...new Set([projectOfTask(missionRow?.task_id ?? null), cfg.project, projectFromCwd(cfg.cwd)]
         .filter((slug): slug is string => !!slug))],
       extraDirs: spawnOpts.extraDirs ?? [],
+      seriesId: pilotSeriesOf(missionId) ?? null,
     },
   };
   running.set(missionId, agent);
@@ -4849,6 +4864,7 @@ export function missionWriteScope(missionId: string): WriteScope | null {
     cwd,
     projects: [...new Set([projectOfTask(mission.task_id), agentProject, projectFromCwd(cwd)].filter((slug): slug is string => !!slug))],
     extraDirs: missionExtraDirs(mission.agent_name, agentProject),
+    seriesId: pilotSeriesOf(missionId) ?? null,
   };
 }
 

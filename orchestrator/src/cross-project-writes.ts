@@ -25,10 +25,12 @@
  */
 import { realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, isAbsolute, parse, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import type { AgentExtraDir } from './agent-extra-dirs.js';
 import { registeredProjects } from './browser-project.js';
 import { db } from './db.js';
+import { isFenceSegment } from './host/isolation.js';
+import { seriesOfRepositories, seriesSlotRepository, seriesWorktreesRoot } from './series-ground.js';
 import type { RegisteredProject } from './task-project.js';
 
 /** What a running mission may write without asking, and which project it works for. */
@@ -37,8 +39,10 @@ export type WriteScope = {
   cwd: string | null;
   /** The projects the mission works for (its agent's, its task's); empty when it has none. */
   projects: readonly string[];
-  /** The agent's and the project's extra folders, as the launch handed them. */
+  /** The agent's and the project's extra folders, as the launch handed them (the vault included). */
   extraDirs: readonly AgentExtraDir[];
+  /** The series this mission pilots: its worktree folder (`timon pr branch`) is the mission's ground. */
+  seriesId?: string | null;
 };
 
 /** One write into another project's folder. */
@@ -505,6 +509,25 @@ export function projectWrites(
   return [...out.values()];
 }
 
+/**
+ * The series (`series-ground.ts`) whose checkout is a worktree of the
+ * repository of one of `slugs`: the fence opens them to a mission of those
+ * projects, as `outsideProjectPaths` counts them in its ground.
+ */
+export function projectSeriesIds(
+  slugs: readonly string[],
+  roots: readonly ProjectRoot[] = knownRoots(),
+  platform: Platform = process.platform,
+  seriesRoot: string = seriesWorktreesRoot(),
+): string[] {
+  const own = roots.filter((r) => slugs.includes(r.slug)).map((r) => r.root);
+  if (!own.length) return [];
+  return seriesOfRepositories((repo) => {
+    const real = realOrResolved(repo);
+    return own.some((r) => isInside(r, real, platform) || isInside(real, r, platform));
+  }, seriesRoot);
+}
+
 /** What a tool call writes into other projects, for the mission `scope`. */
 export function toolCallProjectWrites(scope: WriteScope, toolName: string, input: unknown, call?: SessionCall | null): ProjectWrite[] {
   if (!scope.cwd) return [];
@@ -513,10 +536,12 @@ export function toolCallProjectWrites(scope: WriteScope, toolName: string, input
 
 /**
  * The paths a tool call writes outside the mission's own ground: its working
- * directory, the folders of its projects, its `write` extra folders, and the
- * system's temporary folder (where scripts and tests make their scratch
- * homes), save another project's folder that would live there. A call for which this is empty is what `auto` lets through with no
- * card. Same reading as the guard, so the same limit: a call it cannot read
+ * directory, the folders of its projects, its `write` extra folders (the vault
+ * among them, `vaultWriteDirs`), the worktree of the series it pilots or of a
+ * series of its projects' repository (`series-ground.ts`), and the system's
+ * temporary folder (where scripts and tests make their scratch homes), save
+ * another project's folder that would live there. A call for which this is
+ * empty is what `auto` lets through with no card. Same reading as the guard, so the same limit: a call it cannot read
  * writes nothing it knows of.
  */
 export function outsideProjectWrites(
@@ -539,6 +564,7 @@ export function outsideProjectPaths(
   roots: readonly ProjectRoot[] = knownRoots(),
   platform: Platform = process.platform,
   temp: string = tmpdir(),
+  seriesRoot: string = seriesWorktreesRoot(),
 ): string[] {
   if (!targets.length) return [];
   const cwdProject = scope.cwd ? deepestProject(realOrResolved(scope.cwd), roots, platform)?.slug ?? null : null;
@@ -548,12 +574,30 @@ export function outsideProjectPaths(
   const granted = spellings([
     ...(scope.cwd ? [scope.cwd] : []),
     ...scope.extraDirs.filter((d) => d.mode === 'write').map((d) => d.path),
+    ...(scope.seriesId && isFenceSegment(scope.seriesId) ? [join(seriesRoot, scope.seriesId)] : []),
   ]);
   const scratch = spellings([temp]);
+  const ownRoots = roots.filter((r) => scope.projects.includes(r.slug) || r.slug === cwdProject).map((r) => r.root);
+  const series = spellings([seriesRoot]);
+  // Another series' checkout is the mission's when it is a worktree of one of its projects' repositories.
+  const ownSeries = (path: string): boolean => {
+    if (!ownRoots.length) return false;
+    for (const root of series) {
+      if (!isInside(root, path, platform)) continue;
+      const id = relative(fold(root, platform), fold(path, platform)).split(sep)[0];
+      if (!id || !isFenceSegment(id)) return false;
+      const repo = seriesSlotRepository(join(root, id));
+      if (!repo) return false;
+      const real = realOrResolved(repo);
+      return ownRoots.some((r) => isInside(r, real, platform) || isInside(real, r, platform));
+    }
+    return false;
+  };
   return targets.filter((raw) => {
     // Read as the disk resolves it, so a link in the project cannot lead outside.
     const path = realOrResolved(raw);
     if (granted.some((g) => isInside(g, path, platform))) return false;
+    if (ownSeries(path)) return false;
     // A project's folder is its project's, even under the temporary folder.
     const owner = deepestProject(path, roots, platform);
     if (owner) return !(scope.projects.includes(owner.slug) || owner.slug === cwdProject);
