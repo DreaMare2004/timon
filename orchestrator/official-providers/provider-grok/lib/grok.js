@@ -91,16 +91,17 @@ function grokAuthSource() {
 }
 
 /**
- * The only two modes this CLI can honour headless. Declared to Timon as
- * `permission.supportedModes`: the screens offer only these, the permission
- * ceiling judges the mode an agent really runs in, and any other mode reaches
- * `launch` already resolved to `plan`.
+ * The modes Timon runs this CLI in. Declared to Timon as `permission.supportedModes`: the
+ * screens offer only these, the permission ceiling judges the mode an agent really runs in,
+ * and any other mode (`dontAsk`, a typo) reaches `launch` already resolved to `plan`.
  */
-const GROK_SUPPORTED_MODES = ['plan', 'bypassPermissions'];
+const GROK_SUPPORTED_MODES = ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions'];
+/** Timon modes that let an agent work in its project: grok runs them in always-approve. */
+const GROK_PROJECT_MODES = new Set(['default', 'acceptEdits', 'auto']);
 /**
  * `agent.permission_mode` → grok's `--permission-mode`.
  *
- * ── Why only `plan` and `bypassPermissions` ("always-approve") ─────────────
+ * ── Why grok only ever runs `plan` or `bypassPermissions` ("always-approve") ──
  *
  * The CLI's other modes send every batch of tool calls through its approval
  * pipeline. Headless, that pipeline has nobody to talk to (no
@@ -120,18 +121,23 @@ const GROK_SUPPORTED_MODES = ['plan', 'bypassPermissions'];
  *     with a dummy MCP server — three parallel `use_tool` calls are enough to
  *     trigger the cancellation, a single one goes through.
  *
- * So no guarded mode is usable as such, and raising one to always-approve
- * would hand the agent more than it was given. The mapping is fail-closed, the
- * same rule the daemon applies to `supportedModes`: an explicit
- * `bypassPermissions` gets always-approve, everything else (`default`, `auto`,
- * `acceptEdits`, `dontAsk`, another dialect's word, nothing) runs in `plan`,
- * which runs no tool and so has nothing to get approved. Applied here too so
- * the plugin stays read-only on a daemon that does not resolve the mode. The
- * `--deny` rules below stay in force under always-approve (deny wins over
- * everything else).
+ * So no guarded mode of the CLI is usable. Timon's own guarded modes (`auto`,
+ * `acceptEdits`, `default`) mean "work freely in the project": they run in
+ * always-approve, and what keeps the agent inside its project is Timon's mission
+ * fence (Landlock on Linux, Seatbelt on macOS), which lets a fenced launch write
+ * only in its working directory, its git folders and the folders the agent was
+ * given. Before that, they ran in `plan`, and a grok agent left on the default
+ * `auto` could read but never edit nor run a command. Windows has no fence: there
+ * the `--deny` rules below are the only limit, as they are on a machine where the
+ * fence is switched off (the user documentation says so).
+ *
+ * `plan` and every other name (`dontAsk`, another dialect's word, nothing) run
+ * in `plan`, which runs no tool. Applied here too so the plugin keeps
+ * to it on a daemon that does not resolve the mode. The `--deny` rules stay in
+ * force under always-approve (deny wins over everything else).
  */
 function permissionModeForGrok(permissionMode) {
-    if (permissionMode === 'bypassPermissions')
+    if (permissionMode === 'bypassPermissions' || GROK_PROJECT_MODES.has(permissionMode))
         return 'bypassPermissions';
     return 'plan';
 }
@@ -532,8 +538,8 @@ export function createGrokProvider(services, log) {
         },
         // No approval round trip during the turn: rights are frozen at spawn time by
         // `--permission-mode` plus the `--deny` rules (see permissionModeForGrok and
-        // GROK_DENY_RULES). No Allow/Deny card, no classifier — exactly codex's
-        // situation, with two modes only: read-only or run-everything.
+        // GROK_DENY_RULES), and the mission fence keeps the project modes inside the
+        // project. No Allow/Deny card, no classifier — exactly codex's situation.
         permission: { model: 'sandbox', supportedModes: GROK_SUPPORTED_MODES },
         // Two shapes, and only one of them is structured. An API error travels as
         // JSON inside `errors[]` and carries its `http_status`, which `parseLine`
