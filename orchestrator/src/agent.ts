@@ -786,8 +786,8 @@ type PreambleContext = {
    *  `danger-full-access`): nothing arbitrates its tool uses, so the preamble
    *  must not send it to ask for a permission it already holds. */
   unguarded: boolean;
-  /** The mission runs in a mode that leaves it free in its project (`runsFreeInProject`). */
-  projectFree?: boolean;
+  /** What its mode lets it do without asking (`modeLatitude`). */
+  latitude?: ModeLatitude;
 };
 
 /**
@@ -830,12 +830,24 @@ export function runsUnguarded(mode: string | null | undefined): boolean {
   return typeof mode === 'string' && UNGUARDED_MODES.has(mode);
 }
 
-/** Modes that let a mission work in its project unasked (decisions of 05/12/2026), Codex's name included. */
-const PROJECT_FREE_MODES: ReadonlySet<string> = new Set(['auto', 'acceptEdits', 'workspace-write']);
+/**
+ * What the level the backend really runs lets a mission do without asking, as
+ * the preamble words it (decisions of 05/12/2026): `judged` is `auto`, where
+ * the CLI's own judge decides and what it doubts goes to a person; `edits` is
+ * `acceptEdits`, file edits in the project; `project` is Codex's
+ * `workspace-write` sandbox, free inside the project. A sandbox backend asks
+ * nobody mid-turn: its `auto` / `acceptEdits` are a privilege level, free in
+ * the project too.
+ */
+export type ModeLatitude = 'unguarded' | 'judged' | 'edits' | 'project' | 'guarded';
 
-/** Whether `mode`, the level the backend really runs, leaves the mission free in its project. */
-export function runsFreeInProject(mode: string | null | undefined): boolean {
-  return typeof mode === 'string' && PROJECT_FREE_MODES.has(mode);
+export function modeLatitude(mode: string | null | undefined, model?: PermissionModel): ModeLatitude {
+  if (runsUnguarded(mode)) return 'unguarded';
+  if (model === 'sandbox' && (mode === 'auto' || mode === 'acceptEdits')) return 'project';
+  if (mode === 'auto') return 'judged';
+  if (mode === 'acceptEdits') return 'edits';
+  if (mode === 'workspace-write') return 'project';
+  return 'guarded';
 }
 
 /** How an agent talks to the others and starts work: MCP tools of `timon`. */
@@ -899,12 +911,12 @@ function timonBrowserBulletBare(): string {
 const UI_DOCUMENTS_MODULE_ID = '@timon/ui-documents';
 
 /** Tools of the `timon` MCP: absent for a backend that declares `timonMcp: false`. */
-function timonMediaBullets(unguarded: boolean, projectFree = false): string {
+function timonMediaBullets(latitude: ModeLatitude): string {
   return `- **Show an image or video** with the \`chat_show_media\` tool (\`src\`, \`caption\`); a markdown
   image is not displayed. \`src\`: a local file under your working directory, a public
   \`https://\` URL (Timon downloads it), or a \`data:image/…;base64,\` URI (10 MB). A refusal
   comes back with its reason: fix the source.
-${moduleActive(UI_DOCUMENTS_MODULE_ID) ? uiRenderBullet() : ''}${commandsBullet(unguarded, projectFree)}`;
+${moduleActive(UI_DOCUMENTS_MODULE_ID) ? uiRenderBullet() : ''}${commandsBullet(latitude)}`;
 }
 
 function uiRenderBullet(): string {
@@ -919,14 +931,24 @@ function uiRenderBullet(): string {
 `;
 }
 
-function commandsBullet(unguarded: boolean, projectFree = false): string {
+function commandsBullet(latitude: ModeLatitude): string {
   // With no guard every command is allowed: the generic wording would leave the
   // agent wondering what "allowed" means and proposing what it can run itself.
-  const lead = unguarded
-    ? 'nothing guards this mission: run every command yourself, never propose one you can run'
-    : projectFree
-      ? 'you are free in your project: run its commands and edit its files yourself, without asking'
-      : 'run yourself every command you are allowed to run';
+  // In `auto` the daemon never approves what the CLI's judge sends up: the
+  // agent must not read the mode as a licence, nor look for a way around a refusal.
+  const leads: Record<ModeLatitude, string> = {
+    unguarded: 'nothing guards this mission: run every command yourself, never propose one you can run',
+    judged: 'your CLI\'s own permission judge decides each action: run your project\'s commands and edit its files '
+      + 'yourself, without asking first. An action it finds doubtful (a push, a deploy, data sent out, a publish) '
+      + 'waits for the user\'s approval on an Allow/Deny card, and is refused at once when nobody watches this '
+      + 'mission: report it then, never reach the same result another way',
+    edits: 'file edits inside your project go through without asking; every other command waits for the user\'s '
+      + 'approval on an Allow/Deny card, and is refused at once when nobody watches this mission: report it then, '
+      + 'never get around it',
+    project: 'you are free in your project: run its commands and edit its files yourself, without asking',
+    guarded: 'run yourself every command you are allowed to run',
+  };
+  const lead = leads[latitude];
   // A refusal by a CLI sandbox, the fence or a deny rule raises no Allow/Deny card (decided by the
   // kernel or the CLI, never by the daemon): a card is then the user's only way to decide. Proposing
   // one after another for what the agent could do in its scope was the F9 friction (05/12/2026).
@@ -1038,7 +1060,7 @@ ${hostOsBullet()}
 ${ctx.vault ? vaultSection(ctx.vault) : ''}${ctx.grepai ? grepaiSection() : ''}
 ## Browser, media, commands, edits
 
-${ctx.timonMcp ? timonBrowserBullet() : timonBrowserBulletBare()}${ctx.chrome ? chromeBullet() : ''}${ctx.timonMcp ? timonMediaBullets(ctx.unguarded, ctx.projectFree === true) : ''}- **NEVER start a process that does not end** from a shell tool (dev server, watcher,
+${ctx.timonMcp ? timonBrowserBullet() : timonBrowserBulletBare()}${ctx.chrome ? chromeBullet() : ''}${ctx.timonMcp ? timonMediaBullets(ctx.latitude ?? (ctx.unguarded ? 'unguarded' : 'guarded')) : ''}- **NEVER start a process that does not end** from a shell tool (dev server, watcher,
   \`docker compose up\` without \`-d\`, \`tail -f\`, daemon), even "in the background": the turn stays
   attached to its output and freezes. That is ops: give the user the command, check whether it
   runs (process listing), bound a one-off with a timeout, use one-shot requests to check a service.
@@ -1349,30 +1371,40 @@ export function buildMemoryBlock(agentName: string, cfg: AgentConfig, missionTex
  * capabilities the code reads (cf. `backends/types.ts`).
  */
 function backendContextBlock(backend: Backend, model: string | null, mode?: string): string {
-  const unguarded = runsUnguarded(mode);
-  const projectFree = runsFreeInProject(mode);
+  const latitude = modeLatitude(mode, backend.permissionModel);
   const vault = configuredVaultRoot();
-  const permissions: Record<PermissionModel, string> = {
+  // What the daemon does with a request it is sent, the same on every door (`permissionModeVerdict`).
+  const nobodyWatching = 'and on a mission nobody watches it is refused at once. Report a refusal; never reach the '
+    + 'same result another way.';
+  const bridge: Record<ModeLatitude, string> = {
     // In bypass the CLI is launched without the permission tool: no classifier,
     // no card. Describing them anyway made agents ask for what they could run.
-    'mcp-bridge': unguarded
-      ? "- **Permissions**: no guard (`bypassPermissions`): no classifier, no Allow/Deny card. Run every "
-        + "command and every tool yourself, without ever asking for permission."
-      : projectFree
-        ? `- **Permissions** (\`${mode}\`): you are free in your project. A tool use not pre-allowed goes to the `
-          + "classifier; Timon allows what stays in your working directory and extra folders, and only a write "
-          + "outside your project shows an Allow/Deny card (denied at once on an autonomous mission)."
-        : "- **Permissions**: a tool use not pre-allowed goes to the classifier, which decides clear cases "
-          + "and shows an Allow/Deny card only for ambiguous ones. Unanswered on an autonomous mission = denied.",
+    unguarded: "- **Permissions**: no guard (`bypassPermissions`): no classifier, no Allow/Deny card. Run every "
+      + "command and every tool yourself, without ever asking for permission.",
+    judged: "- **Permissions** (`auto`): your CLI's classifier is the judge. It runs what it deems safe (edits in your "
+      + "project are pre-allowed) and sends Timon what it finds doubtful, which Timon never approves on its own: "
+      + `the user gets an Allow/Deny card, ${nobodyWatching} A write outside your project gets the same card.`,
+    edits: "- **Permissions** (`acceptEdits`): file edits in your project go through without asking. Every other "
+      + "tool use not pre-allowed, a shell command included, shows the user an Allow/Deny card, "
+      + nobodyWatching,
+    project: '',
+    guarded: "- **Permissions**: a tool use not pre-allowed goes to the classifier, which decides clear cases "
+      + "and shows an Allow/Deny card only for ambiguous ones. Unanswered on an autonomous mission = denied.",
+  };
+  const session: Partial<Record<ModeLatitude, string>> = {
+    judged: "- **Permissions** (`auto`): your agent's own judge decides what it runs and what it asks about. Timon "
+      + `never approves what it asks on its own: the user gets an Allow/Deny card, ${nobodyWatching}`,
+    edits: "- **Permissions** (`acceptEdits`): your agent's requests to edit files inside your project are allowed. "
+      + `Any other request, a command included, shows the user an Allow/Deny card, ${nobodyWatching}`,
+  };
+  const permissions: Record<PermissionModel, string> = {
+    'mcp-bridge': bridge[latitude] || bridge.guarded,
     sandbox:
       "- **Permissions**: sandbox, no classifier. Your `permission_mode` became a fixed privilege level "
       + "at launch; what it forbids fails, nobody arbitrates, and the user cannot run it for you."
-      + (projectFree ? " Inside your project you are free: run its commands and edit its files yourself." : ''),
-    protocol: projectFree
-      ? "- **Permissions**: you are free in your project. Your agent's approval requests for what stays in "
-        + "your working directory and extra folders are allowed; a write outside your project shows an "
-        + "Allow/Deny card (denied at once on an autonomous mission)."
-      : "- **Permissions**: your agent's approval requests go to the classifier (Allow/Deny card only if "
+      + (latitude === 'project' ? " Inside your project you are free: run its commands and edit its files yourself." : ''),
+    protocol: session[latitude]
+      ?? "- **Permissions**: your agent's approval requests go to the classifier (Allow/Deny card only if "
         + "ambiguous). Tool uses it does not ask about follow its own policy and may be refused silently.",
     none:
       "- **No permission guard**: nothing arbitrates your tool uses, caution is on you.",
@@ -1392,7 +1424,7 @@ function backendContextBlock(backend: Backend, model: string | null, mode?: stri
   return `## Your LLM backend (\`${backend.name}\`)
 
 ${permissions[backend.permissionModel]}${permissionsHint}
-${fenceRefusalBullet(unguarded)}
+${fenceRefusalBullet(latitude === 'unguarded')}
 ${connectors}${identity}${browser}
 `;
 }
@@ -1650,7 +1682,7 @@ export function buildPromptSegments(
       timonMcp: backendCapabilities(backend.name).timonMcp,
       chrome: backendCapabilities(backend.name).timonMcp && anyProfilePaired(),
       unguarded,
-      projectFree: runsFreeInProject(mode),
+      latitude: modeLatitude(mode, backend.permissionModel),
     }));
     push('backend', backendContextBlock(backend, model, mode));
   }

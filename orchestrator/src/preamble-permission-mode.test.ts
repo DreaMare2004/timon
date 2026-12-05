@@ -3,7 +3,9 @@
  * (`bypassPermissions`) the CLI runs without a permission tool, so the preamble
  * must neither describe a classifier and its cards nor send the agent to ask
  * for a permission it already holds: beta testers saw agents asking anyway.
- * In `auto` it says the agent is free in its project (decisions of 05/12/2026).
+ * In `auto` it says the CLI's own judge decides and what it doubts goes to the
+ * user, or is refused when nobody watches; in `acceptEdits` that only file
+ * edits in the project pass (decisions of 05/12/2026).
  * In every mode `terminal_propose` is never a way around a refusal.
  */
 import './test-home.js';
@@ -60,13 +62,30 @@ for (const mode of ['default', undefined]) {
   });
 }
 
-test('auto: free in the project, a card only for a write outside it', () => {
+test('auto: the CLI\'s judge decides, what it doubts goes to the user or is refused unattended', () => {
   const { preamble, backend } = segmentsFor('auto');
-  assert.match(backend, /\(`auto`\): you are free in your project/);
-  assert.match(backend, /only a write outside your project shows an Allow\/Deny card/);
+  const flatBackend = backend.replace(/\s+/g, ' ');
+  assert.match(flatBackend, /\(`auto`\): your CLI's classifier is the judge/);
+  assert.match(flatBackend, /what it finds doubtful, which Timon never approves on its own: the user gets an Allow\/Deny card/);
+  assert.match(flatBackend, /on a mission nobody watches it is refused at once\. Report a refusal; never reach the same result another way/);
+  assert.doesNotMatch(backend, /free in your project/);
   assert.doesNotMatch(backend, /Allow\/Deny card only for ambiguous ones/);
-  assert.match(preamble, /you are free in your project: run its commands and edit its files yourself, without asking/);
+  const flat = preamble.replace(/\s+/g, ' ');
+  assert.match(flat, /your CLI's own permission judge decides each action/);
+  assert.match(flat, /An action it finds doubtful \(a push, a deploy, data sent out, a publish\) waits for the user's approval/);
+  assert.match(flat, /refused at once when nobody watches this mission: report it then, never reach the same result another way/);
+  assert.doesNotMatch(flat, /free in your project/);
   assert.doesNotMatch(preamble, NO_GUARD);
+});
+
+test('acceptEdits: file edits in the project pass, any other command asks or is refused unattended', () => {
+  const { preamble, backend } = segmentsFor('acceptEdits');
+  const flatBackend = backend.replace(/\s+/g, ' ');
+  assert.match(flatBackend, /\(`acceptEdits`\): file edits in your project go through without asking/);
+  assert.match(flatBackend, /a shell command included, shows the user an Allow\/Deny card, and on a mission nobody watches it is refused at once/);
+  const flat = preamble.replace(/\s+/g, ' ');
+  assert.match(flat, /file edits inside your project go through without asking; every other command waits for the user's approval/);
+  assert.doesNotMatch(flat, /free in your project/);
 });
 
 for (const mode of ['bypassPermissions', 'auto', 'default']) {
