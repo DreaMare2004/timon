@@ -686,7 +686,7 @@ Decide in this order:
 | Strategy | Required | Says |
 | --- | --- | --- |
 | `session` | yes | `store` (`global`: the CLI keeps the conversation in its own home; `per-mission`: Timon gives it a private folder), `resumable`, and optionally `notFound(stderr)` (this error means the session to resume is gone: Timon replays the turn on a new conversation and does not count it against the backend; declare it even when `resumable` is `false`, since the next turn of a mission still resumes), `maxPromptBytes`, `setModel` (switch the model of a live process) and `compact: { command }` (see below). A provider that reports no session id keeps no conversation: once a turn has ended without one, Timon starts each following turn from the user's message alone, whatever `resumable` says, and a single line in the chat tells the user. |
-| `permission` | yes | `model`: `mcp-bridge` (the CLI asks an injected tool before each tool use), `sandbox` (privileges are frozen at launch from `permission_mode`; there is no card) or `protocol` (the agent asks through its protocol and the driver forwards it). `none` is an admission that the CLI runs everything unguarded; the interface says so. `byAgent` for an agent that decides alone; `appliesMode` for a `protocol` provider that enforces the agent's permission mode itself before it asks (the agent editor then says the mode applies). `supportedModes` lists the only permission modes the CLI can honour, `plan` among them: every mode left out runs in `plan`, except `auto`, which runs in `acceptEdits` when you list it. List `auto` only when the CLI has a judge of its own (a classifier or a reviewing model that decides each action and only sends up the doubtful ones), and turn that judge on at launch when the agent's mode is `auto`. A CLI without one leaves `auto` out and lists `acceptEdits`: Timon then offers no Auto mode for it, and agents it creates on it start in `acceptEdits`. |
+| `permission` | yes | `model`: `mcp-bridge` (the CLI asks an injected tool before each tool use), `sandbox` (privileges are frozen at launch from `permission_mode`; there is no card) or `protocol` (the agent asks through its protocol and the driver forwards it). `none` is an admission that the CLI runs everything unguarded; the interface says so. `byAgent` for an agent that decides alone; `appliesMode` for a `protocol` provider that enforces the agent's permission mode itself before it asks (the agent editor then says the mode applies). `supportedModes` lists the only permission modes the CLI can honour, `plan` among them: every mode left out runs in `plan`, except `auto`, which runs in `acceptEdits` when you list it. An agent with no mode set runs as if set to `auto`. List `auto` only when the CLI has a judge of its own (a classifier or a reviewing model that decides each action and only sends up the doubtful ones), and turn that judge on at launch when the agent's mode is `auto`. A CLI without one leaves `auto` out and lists `acceptEdits`: Timon then offers no Auto mode for it, and agents it creates on it start in `acceptEdits`. |
 | `limits` | yes | `reporting`: `structured` (a typed rate-limit event), `textual` (a message to read) or `none`. It tells "no limit hit" from "we have no idea". |
 | `mcp` | yes | `timon: true` if Timon's own MCP servers can be handed to the provider. |
 | `launch(spawn, profile)` | when you own a process | Returns `cmd`, `args`, `initialStdin`, and optionally `env` and `cwd`. The daemon spawns it. |
@@ -1531,6 +1531,12 @@ applies to any provider; the sections after it are what each CLI taught.
 
 ### ACP agents (opencode, Hermes, Qwen Code, Cursor)
 
+- **An ACP row has no field for `supportedModes`.** To declare the modes an
+  agent honours, add `permission.supportedModes` to the definition
+  `ctx.provider.runtime.acp.defineProvider` returns, before you register it.
+  The official ACP plugin does so for opencode, Hermes and Antigravity, none of
+  which lists `auto`: their own approval rules are not a judge Timon can put
+  behind it.
 - **MCP servers go in `session/new`, and only stdio ones.** An agent may ignore
   them: then a mission has none of Timon's tools. Check on a real agent before
   you promise Timon's tools; the Cursor template says plainly that it is
