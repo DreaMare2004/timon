@@ -14,6 +14,10 @@ Whatever backend an agent runs on, Timon hands it its built-in MCP servers. You 
 
 They do not appear in the list of the agent editor's **MCP** tab, which only holds the servers you added: the tab shows them on a separate, read-only line. Nothing you select there, and no MCP override on a Kanban task or a mission (`extra_mcp_servers`, an empty list included), removes them. What an agent may do with some `timon` tools (creating agents or projects, declaring MCP servers) depends on the permissions of the account it acts for, set in **Settings → Users**, not on the agent's MCP servers.
 
+## When an agent asks you
+
+An agent acts by default: it does what its permission mode and your request allow, then reports. It asks you a `question` only for a product or design choice you have not settled, or before a public or irreversible gesture (a push, a publication, a message sent, a deletion) you have not already agreed to in the conversation or the project's instructions; never to confirm what you just asked for, and never for a tool's permission, which its permission mode decides. A Kanban task, a routine or a mission another agent started never asks you: its doubts go to the agent that started it.
+
 ## How the names appear
 
 An agent sees each tool under its server's name, in a shape chosen by its CLI:
