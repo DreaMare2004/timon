@@ -189,12 +189,21 @@ export function antigravityUsage(services, gaugeOn = () => true) {
  * workspace), `auto` (approves edits and safe commands, asks before irreversible actions) and `plan`, both as
  * `modes` and as a `mode` config option. It has no session mode that approves everything: `auto` is the most
  * permissive, and a `bypassPermissions` mission also gets the process flag that does (`antigravityLaunchArgs`).
+ *
+ * Timon's `auto` is the CLI's own judge, so it selects agy's `auto`: its review decides each action and only
+ * sends up what it escalates (`_meta.antigravity.autoReview.decision: 'escalated'`), which the gate then
+ * settles like any request of an `auto` mission. Measured on agy 1.5.25 (05/12/2026, no Timon fence): the
+ * review let through on its own a write outside the workspace (a sibling folder and the home folder, through
+ * its file tool), a push and a force-push to a local bare repository, `rm -rf` of a sibling folder and a GET
+ * rerun outside its terminal sandbox; it escalated only a POST of a project file outside the sandbox
+ * (`backends/acp/__fixtures__/antigravity-permission-auto-escalated.json`). What it lets through never reaches
+ * the gate: the mission fence is what keeps such a write out of other folders.
  */
 const ANTIGRAVITY_SESSION_MODES = Object.freeze({
   plan: 'plan',
   default: 'default',
   acceptEdits: 'accept-edits',
-  auto: 'accept-edits',
+  auto: 'auto',
   bypassPermissions: 'auto',
 });
 
