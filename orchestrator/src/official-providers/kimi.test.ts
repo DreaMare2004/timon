@@ -30,6 +30,11 @@ test('Kimi preserves its profile id, fallback rank, key reference and credential
   assert.deepEqual(profile.env.ANTHROPIC_AUTH_TOKEN, { secret: 'KIMI_API_KEY' });
 });
 
+test('Kimi offers no Auto: Claude Code\'s judge needs a Claude model', () => {
+  const profile = ctx.registered.productProfiles.find((p) => p.id === 'kimi')!;
+  assert.deepEqual(profile.supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'dontAsk', 'bypassPermissions']);
+});
+
 /** A launch of `profile` the way the daemon asks for one, in `mission`. */
 const spawnOf = (profile: { id: string; cmd: string; env: Record<string, string> }, mission: string, resumeSession: string | null = null) => dialect.buildSpawn({
   agentName: 'kimi.contract', systemPrompt: 'contract', message: 'ping', resumeSession, missionId: mission,
