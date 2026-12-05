@@ -41,10 +41,20 @@ export type PermissionMode = (typeof PERMISSION_MODES)[number];
 /** Where every mode a provider does not support lands: the one that runs no tool. */
 export declare const UNSUPPORTED_MODE_FALLBACK: PermissionMode;
 /**
+ * Where `auto` lands on a provider that does not list it but lists this one.
+ * `auto` is the CLI's own judge (a classifier or a reviewing model that decides
+ * every action and only sends up the doubtful ones): a provider whose CLI has
+ * none leaves it out, and its agents keep editing the project without asking
+ * instead of falling to read-only.
+ */
+export declare const AUTO_MODE_FALLBACK: PermissionMode;
+/**
  * The mode an agent really runs in on a provider that declares the only modes
  * it can honour (`PermissionStrategy.supportedModes`).
  *
- * Fail-closed: a mode in the list (or the sandbox name of one) runs as itself,
+ * Fail-closed: a mode in the list (or the sandbox name of one) runs as itself;
+ * `auto` the list leaves out runs in `acceptEdits` when the list has it
+ * (`AUTO_MODE_FALLBACK`: no judge, but no agent sent to read-only for it);
  * anything else — another mode, an unset one, a typo — runs in `plan`. A mode
  * is never raised: a provider that cannot ask for an approval does not turn
  * `default` into `bypassPermissions`. No list = the provider honours every

@@ -95,7 +95,8 @@ import {
   fallbackFor,
 } from './backend-fallback.js';
 import { backendStillDry } from './backend-recheck.js';
-import { resolvedPermissionModeFor } from './backends/catalog.js';
+import { defaultPermissionModeFor, resolvedPermissionModeFor, supportedPermissionModesOf } from './backends/catalog.js';
+import { resolveSupportedPermissionMode } from './backends/permission-models.js';
 import { reportInertShellPreallow } from './auto-mode-preallow.js';
 import { fenceUnixSocketsOf, nestedSandboxOf } from './backends/capabilities.js';
 import { settingBool, settingNum } from './settings.js';
@@ -2615,7 +2616,8 @@ async function spawnTurn(args: {
     throw new BackendExhaustedError(cfg.backend ?? 'unknown');
   }
   // The mode the backend really honours: one that declares its supported modes
-  // (`PermissionStrategy.supportedModes`) runs any other in `plan`, never higher.
+  // (`PermissionStrategy.supportedModes`) runs an `auto` it leaves out in
+  // `acceptEdits` and any other in `plan`, never higher.
   // Resolved here, where every launch path crosses, so the provider, the live
   // agent and the mode it reports all see the level the ceiling judged.
   {
@@ -5549,6 +5551,11 @@ export type AgentSummary = {
   cwd: string | null;
   model: string | null;
   permission_mode: string | null;
+  /** The mode the agent really runs in on `backend` (`resolvedPermissionModeFor`):
+   *  `auto` stored on a provider without a judge reads `acceptEdits` here. The
+   *  stored `permission_mode` is kept as written, so the choice comes back
+   *  whole the day the agent moves to a backend that honours it. */
+  effective_permission_mode: string | null;
   allowed_tools: string[];
   disallowed_tools: string[];
   skills: string[];
@@ -5608,13 +5615,15 @@ export function getAgent(name: string): AgentDetails | null {
   validName(name);
   if (!existsSync(agentDir(name))) return null;
   const cfg = loadConfig(name);
+  const backend = cfg.backend ?? defaultBackendName();
   return {
     name,
-    backend: cfg.backend ?? defaultBackendName(),
+    backend,
     cwd: cfg.cwd ?? null,
     browser_profile_id: cfg.browser_profile_id,
     model: cfg.model ?? null,
     permission_mode: cfg.permission_mode ?? null,
+    effective_permission_mode: resolvedPermissionModeFor(backend, cfg.permission_mode) ?? null,
     allowed_tools: cfg.allowed_tools ?? [],
     disallowed_tools: cfg.disallowed_tools ?? [],
     skills: ownAgentSkills(name),
@@ -6408,7 +6417,7 @@ function seedDefaultAgentLocked(): void {
     system_prompt: defaultMainPrompt(),
     // The role is written, not deduced from the name: `_main` is the seed
     // name, and onboarding lets it be renamed the same day.
-    config: { ...llmConfig, permission_mode: 'auto', role: 'orchestrator' },
+    config: { ...llmConfig, permission_mode: defaultPermissionModeFor(llm?.backend ?? implicitBackendName()), role: 'orchestrator' },
   });
 }
 
@@ -6650,6 +6659,12 @@ export function listAgents(): AgentSummary[] {
   if (!existsSync(AGENTS_DIR)) return [];
   const entries = readdirSync(AGENTS_DIR);
   const out: AgentSummary[] = [];
+  // One catalogue read per backend, not per agent: the lookup rebuilds every entry.
+  const supportedModes = new Map<string, readonly string[] | undefined>();
+  const effectiveMode = (backend: string, mode: string | undefined): string | null => {
+    if (!supportedModes.has(backend)) supportedModes.set(backend, supportedPermissionModesOf(backend));
+    return resolveSupportedPermissionMode(mode, supportedModes.get(backend)) ?? null;
+  };
   for (const name of entries) {
     // A hidden folder (`.stfolder` from a sync tool…) is not an agent, and no
     // route could act on it.
@@ -6657,13 +6672,15 @@ export function listAgents(): AgentSummary[] {
     const full = join(AGENTS_DIR, name);
     if (!statSync(full).isDirectory()) continue;
     const cfg = loadConfig(name);
+    const backend = cfg.backend ?? implicitBackendName();
     out.push({
       name,
-      backend: cfg.backend ?? implicitBackendName(),
+      backend,
       cwd: cfg.cwd ?? null,
       browser_profile_id: cfg.browser_profile_id,
       model: cfg.model ?? null,
       permission_mode: cfg.permission_mode ?? null,
+      effective_permission_mode: effectiveMode(backend, cfg.permission_mode),
       allowed_tools: cfg.allowed_tools ?? [],
       disallowed_tools: cfg.disallowed_tools ?? [],
       skills: ownAgentSkills(name),

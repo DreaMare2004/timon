@@ -306,6 +306,10 @@ In **auto** mode, a Claude Code mission edits the files of its project folder, i
 
 Agents that remember approvals themselves, such as Hermes, keep doing so on their side.
 
+### Auto mode needs the CLI's own judge
+
+**Auto** hands each action to a judge built into the agent's CLI (a classifier, or a model that reviews the action), which lets the safe ones through and only sends up the doubtful ones. Timon offers it only on providers whose CLI has such a judge. Elsewhere, an agent set to **auto**, by you or before the provider stopped offering it, runs in **acceptEdits** and shows that mode: it still edits its project without asking, and is never sent to read-only for it. Agents Timon creates on such a provider (project agents seeded for a Kanban role, the first main agent) start in **acceptEdits**. The agent keeps **auto** in its settings, so it gets it back as soon as it moves to a provider that offers it.
+
 ### Permission modes on Codex, GitHub Copilot and Grok
 
 These CLIs ask nothing during a turn, so they never show a permission card: the mode fixes their rights when the mission starts.

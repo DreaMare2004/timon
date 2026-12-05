@@ -32,7 +32,7 @@ import type { ProviderModelCache, UnverifiedSubject } from './provider-declarati
 import { BUILTIN_DECLARATIONS, signInLine } from './builtin-declarations.js';
 import { baseBackendId } from './instance-id.js';
 import { resolveCapabilities } from './capabilities.js';
-import { resolveSupportedPermissionMode } from './permission-models.js';
+import { AUTO_MODE_FALLBACK, resolveSupportedPermissionMode, type PermissionMode } from './permission-models.js';
 import { isRemoteDialect, type BackendCapabilities, type BackendProfile, type PermissionModel, type RateLimitReporting } from './types.js';
 
 export type { CatalogModel } from './catalog-model.js';
@@ -517,12 +517,23 @@ export function supportedPermissionModesOf(backend: string | null | undefined): 
 /**
  * The permission mode an agent asking for `mode` really runs in on `backend`:
  * on a provider that declares the only modes it honours
- * (`PermissionStrategy.supportedModes`), any other mode is `plan`
- * (`resolveSupportedPermissionMode`). Untouched on a backend that honours
- * every mode, and on one no installed provider knows.
+ * (`PermissionStrategy.supportedModes`), `auto` it leaves out is `acceptEdits`
+ * and any other mode is `plan` (`resolveSupportedPermissionMode`). Untouched on
+ * a backend that honours every mode, and on one no installed provider knows.
  */
 export function resolvedPermissionModeFor(backend: string | null | undefined, mode: string | null | undefined): string | undefined {
   return resolveSupportedPermissionMode(mode, supportedPermissionModesOf(backend));
+}
+
+/**
+ * The mode the daemon gives an agent it creates on `backend` without being told
+ * one: `auto` where the provider has a judge behind it (it lists `auto`, or
+ * lists nothing, as claude), else `acceptEdits`. Never `plan`: an agent seeded
+ * on a provider without a judge must still be able to work in its project.
+ */
+export function defaultPermissionModeFor(backend: string | null | undefined): PermissionMode {
+  const supported = supportedPermissionModesOf(backend);
+  return !supported || supported.includes('auto') ? 'auto' : AUTO_MODE_FALLBACK;
 }
 
 /**
