@@ -14,7 +14,9 @@
  * Permissions: Codex has no interactive approval flow in exec mode (the
  * stream is one-way). Sandboxing is hard, configured via `--sandbox`. We
  * map the agent's `permission_mode` to a sandbox mode so the agent config
- * surface stays uniform across backends.
+ * surface stays uniform across backends; `auto` adds Codex's own judge,
+ * Auto-review, which approves or refuses what the sandbox would block
+ * (`autoReviewArgs`).
  *
  * MCP: Codex reads MCP servers from `<CODEX_HOME>/config.toml`. We write a
  * per-mission CODEX_HOME with a fresh config.toml + linked auth.json
@@ -292,6 +294,30 @@ const STDIN_PROMPT = '-';
  */
 export const READ_ONLY_DISABLED_FEATURES = Object.freeze(['shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'image_generation']);
 
+/**
+ * Timon's `auto` is Codex's own judge, Auto-review: what the `workspace-write` sandbox would block (a
+ * write outside the writable roots, a command the model runs with `require_escalated`) goes to a
+ * reviewer model instead of being refused outright. It approves what the task asked for, refuses what
+ * is risky (credential exfiltration, measured), and a refused command comes back to the agent as
+ * `declined` with the reviewer's reason. Measured on codex-cli 0.169: +2 to 4.5 s per reviewed action,
+ * nothing on what the sandbox already allows. The reviewer runs on the session's own provider: on a
+ * third-party endpoint (Ollama Cloud) it is the session's model, and an answer it cannot read refuses
+ * the action ("review failure"), it never approves it.
+ *
+ * Not `--approve-for-me`, which sets the same three things: clap refuses it next to `--sandbox`, and
+ * the core finds and rewrites `--sandbox` to put a launch under the mission fence (`nestedSandbox`).
+ * Under the fence the sandbox is `danger-full-access`, nothing is ever blocked, so nothing reaches the
+ * reviewer: the fence is the only limit, as before. MCP calls are never reviewed either: every server
+ * of the per-mission config carries `default_tools_approval_mode = "approve"`. Nor is an outbound
+ * request: `sandboxToml` opens the network, which the `timon` CLI needs at every call.
+ */
+const AUTO_REVIEW_ARGS = Object.freeze(['-c', 'approval_policy="on-request"', '-c', 'approvals_reviewer="auto_review"']);
+
+/** The arguments that hand the sandbox's refusals to Auto-review: `auto` (or its sandbox name) only. */
+export function autoReviewArgs(permissionMode) {
+    return permissionMode === 'auto' || permissionMode === 'workspace-write' ? [...AUTO_REVIEW_ARGS] : [];
+}
+
 function combineSystemAndUser(systemPrompt, message) {
     // No --append-system-prompt in codex exec. We prepend the system prompt
     // to the user message under an "# Instructions" header so the model
@@ -480,6 +506,7 @@ export function createCodexProvider(services, log) {
             }
             else {
                 args.push('--sandbox', runtime.permissions.sandboxLevelForPermissionMode(opts.cfg.permission_mode));
+                args.push(...autoReviewArgs(opts.cfg.permission_mode));
             }
             if (opts.cfg.model)
                 args.push('--model', opts.cfg.model);
@@ -600,10 +627,11 @@ export function createCodexProvider(services, log) {
                 },
             },
         },
-        // `codex exec` is one-way: no approval round trip during the turn. Rights are
-        // frozen at spawn time by `--sandbox` (see sandboxLevelForPermissionMode) — no
-        // Allow/Deny card, no classifier. The `timon_ask` MCP server is still
-        // injected, but only for its forms (a question, the Kanban planner), not to
+        // `codex exec` is one-way: no approval round trip with a person during the turn. Rights
+        // are frozen at spawn time by `--sandbox` (see sandboxLevelForPermissionMode) — no
+        // Allow/Deny card, no classifier of Timon's. In `auto`, Codex's own reviewer decides what
+        // the sandbox would block (`autoReviewArgs`), inside the CLI. The `timon_ask` MCP server is
+        // still injected, but only for its forms (a question, the Kanban planner), not to
         // arbitrate a tool use.
         //
         // Codex's sandbox is bwrap on Linux and Seatbelt on macOS, and neither starts inside Timon's
@@ -615,6 +643,17 @@ export function createCodexProvider(services, log) {
         // "blocked by policy" remains. Unfenced (Windows, a fence switched off or missing), codex's
         // sandbox is the only limit: `sandboxToml` opens the network, the git folders (not on
         // Windows, see `workspaceWriteRoots`), the writable extra folders and the memory folder.
+        //
+        // Auto-review lives on the sandbox's refusals, so it only judges an unfenced `auto` mission.
+        // Fenced, `danger-full-access` refuses nothing and the reviewer is never asked (measured on
+        // codex-cli 0.169). Keeping `workspace-write` under the fence would not help: its sandbox
+        // fails on every command there (exit 101), so every command, `ls` included, would wait for
+        // the reviewer.
+        //
+        // No `supportedModes` (codex really honours plan, default, acceptEdits, auto and
+        // bypassPermissions): the core runs an UNSET mode in `plan` on a provider that declares them,
+        // and an agent with no mode has always run in `workspace-write` here. Declaring them waits
+        // for a way to say what an unset mode runs as.
         permission: {
             model: 'sandbox',
             nestedSandbox: { level: { flag: '--sandbox', off: 'danger-full-access', readOnly: ['read-only'] } },

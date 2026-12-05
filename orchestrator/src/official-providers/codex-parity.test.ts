@@ -12,6 +12,9 @@ const { timon: TIMON_MCP_PATH, forms: PERMISSION_MCP_PATH } = mcpScriptPaths(res
  *
  * `UPDATE_CODEX_GOLDEN=1` rewrites the file; it is meant to be run on a core that still owns the
  * dialect, never to absorb a difference.
+ *
+ * One deliberate difference since, written in the file by hand: `auto` hands the sandbox's refusals
+ * to Codex's Auto-review (`approval_policy` / `approvals_reviewer`, see `autoReviewArgs`).
  */
 import '../test-home.js';
 import { test } from 'node:test';
