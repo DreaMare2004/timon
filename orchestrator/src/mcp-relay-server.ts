@@ -260,6 +260,10 @@ async function forward(
     signal,
   }, {
     maxRedirects: MAX_REDIRECTS,
+    // No time limit of the relay's own: a server that asks the person to
+    // confirm (MCP elicitation) keeps its `tools/call` response open, silent,
+    // until the card is answered. The CLI closing its side aborts the request.
+    idleMs: 0,
     destination: (url) => {
       // The credential is the server's, for its origin: a hop elsewhere is refused, not stripped and followed.
       if (url.origin !== origin) throw new DestinationRefusedError('redirect to another origin refused');
