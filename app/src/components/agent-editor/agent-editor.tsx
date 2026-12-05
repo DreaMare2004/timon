@@ -79,6 +79,8 @@ import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-contex
 import { deleteAgentAfterConfirm } from '@/components/agent-editor/delete-agent';
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { RoleSvg } from '@/components/role-svg';
+import { useCapabilities } from '@/lib/capabilities';
+import { builtinMcpServers } from './builtin-mcp';
 
 type AgentSummary = {
   name: string;
@@ -402,6 +404,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
 
   // Backend/model catalog (runtime, empty on first paint).
   const catalog = useBackendCatalog();
+  // The built-in MCP servers a module brings only show while it runs.
+  const caps = useCapabilities();
   // The cwd is read by the active machine's daemon (TIM-0136).
   const directoryPicker = useDirectoryPicker();
   const [agents, setAgents] = useState<AgentSummary[]>([]);
@@ -1769,7 +1773,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   {t('editPage.mcpBuiltinTitle')}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {BUILTIN_MCP_SERVERS.map((s) => (
+                  {builtinMcpServers(caps).map((s) => (
                     <span
                       key={s.key}
                       title={t(s.hintKey)}
@@ -1858,16 +1862,6 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     </div>
   );
 }
-
-/** The servers every dialect registers by itself (`INJECTED_MCP_SERVERS`,
- *  orchestrator/src/injected-mcp.ts). `/api/ui/mcp` hides them, so without
- *  this row the tab read as if `timon` could not be granted (TIM-0102). */
-const BUILTIN_MCP_SERVERS: ReadonlyArray<{ key: string; hintKey: string }> = [
-  { key: 'timon', hintKey: 'editPage.mcpBuiltinTimon' },
-  { key: 'timon_ask', hintKey: 'editPage.mcpBuiltinAsk' },
-  { key: 'timon-browser', hintKey: 'editPage.mcpBuiltinBrowser' },
-  { key: 'grepai', hintKey: 'editPage.mcpBuiltinGrepai' },
-];
 
 /** One step of the form. Only the active one is mounted: an inactive panel
  *  kept in the DOM would still autofocus and still be tab-reachable. */
