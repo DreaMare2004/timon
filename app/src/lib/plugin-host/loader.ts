@@ -1,7 +1,7 @@
 'use client';
 
 import type { ComponentType } from 'react';
-import { register, type IslandContentOptions, type SlotChildren, type WidgetOptions } from './slots';
+import { register, type AgentsViewOptions, type IslandContentOptions, type SlotChildren, type WidgetOptions } from './slots';
 import { isSlotAdmissible, slotAdmissionError } from './slot-compat';
 import { fetchCapabilities } from '@/lib/capabilities';
 import { sharedGet } from '@/lib/shared-read';
@@ -208,6 +208,8 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
           key?: string;
           widget?: WidgetOptions;
           island?: IslandContentOptions;
+          /** API 23: selector metadata for `agents.view` and `agents.canvas.style`. */
+          view?: AgentsViewOptions;
           /** API 14: read for `dictation.engine` only, refused without `dictation:engine`. */
           dictation?: DictationEngine;
           /** API 15: read for `mascot.parts` only, a part the manifest declares (`timon.mascot`). */

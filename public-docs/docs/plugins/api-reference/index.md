@@ -19,6 +19,7 @@ contexts are distinct; import these contracts as types in plugin code.
 ## Type Aliases
 
 - [AccountUsage](type-aliases/AccountUsage.md)
+- [AgentsViewOptions](type-aliases/AgentsViewOptions.md)
 - [ApiErrorParams](type-aliases/ApiErrorParams.md)
 - [ApprovalScope](type-aliases/ApprovalScope.md)
 - [BackendCapabilities](type-aliases/BackendCapabilities.md)

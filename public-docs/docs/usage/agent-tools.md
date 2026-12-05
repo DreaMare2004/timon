@@ -111,8 +111,9 @@ the app. Choose:
 - **Refuse**: the agent is told not to run or propose it again.
 
 The card keeps its answer, also after a reload, and a project with a command
-waiting for you shows a badge on the Projects page. Pasting needs an account
-allowed to open a terminal.
+waiting for you shows a badge on the Projects page. A card you leave unanswered
+for seven days closes as dismissed, and leaves the badge. Pasting needs an
+account allowed to open a terminal.
 
 ### Rearranging your screen
 
@@ -242,6 +243,13 @@ profile picture: `shape` (`squircle`, `tri`, `gem`, `round`, `bean`, `cloud`,
 default). `look: null` removes it. A value outside these lists is refused with
 the accepted ones; `agent_list` returns each agent's `look`. From a terminal:
 `timon agent update <name> --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'`.
+
+`agent_update` and `agent_create` also take `display_name`, the name people
+read on screen instead of the identifier: free text of 64 characters at most,
+on one line (capitals, spaces, punctuation, emoji). `agent_list` returns it
+beside `name`. It is not unique and never addresses an agent: messages,
+missions and tasks keep using the identifier. An empty text or `null` clears
+it. From a terminal: `timon agent update <name> --display-name "Ada Lovelace"`.
 
 `agent_update` and `agent_create` also take `avatar`, the head the agent shows:
 `emoji`, `image` (its profile picture) or `mascot` (its `look`). `avatar: null`

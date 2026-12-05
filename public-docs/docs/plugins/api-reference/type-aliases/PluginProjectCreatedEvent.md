@@ -7,7 +7,7 @@
 
 Projects, series and task worktrees, API 10. `ctx.projects` (permissions
 `projects:read` / `projects:manage`): list, register and edit projects, their
-poles and role pins, with `project_created` / `project_updated` events (host
+workspaces and role pins, with `project_created` / `project_updated` events (host
 half only, `events:subscribe` + `projects:read`) that carry the writer's
 `origin`. `ctx.series` (`series:read` / `series:manage`): the fallback plan and
 per-role LLM choices of a task series. `ctx.worktrees` (`worktrees:read` /

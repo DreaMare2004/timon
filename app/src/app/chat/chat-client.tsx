@@ -115,6 +115,7 @@ import {
   SECRET_REQUEST_RESOLVED_EVENT,
   type SecretRequestView,
 } from '@/lib/secret-requests';
+import { useAgentLabel } from '@/lib/agent-label';
 import {
   applyProposalResolution,
   LAYOUT_PROPOSAL_EVENT,
@@ -678,6 +679,7 @@ function BubbleAvatar({ color, iconUrl, fallback, roleKey, agent }: {
   const RoleIcon = roleVisual?.icon ?? null;
   const face = useContext(BubbleFaceContext);
   const at = useContext(BubbleMessageContext);
+  const agentShown = useAgentLabel(agent ?? '');
   const look = face && agent && face.agent === agent && !isHttpUrl(iconUrl) ? face.look : null;
   // One live mascot per conversation (TODO #902): the others keep the look, still.
   const liveHere = face !== null && at !== null && at === face.live;
@@ -709,8 +711,8 @@ function BubbleAvatar({ color, iconUrl, fallback, roleKey, agent }: {
         <button
           type="button"
           onClick={() => openAgentEditor({ agent: agent! })}
-          aria-label={i18n('chatPage.editAgent', { name: agent! })}
-          title={i18n('chatPage.editAgent', { name: agent! })}
+          aria-label={i18n('chatPage.editAgent', { name: agentShown })}
+          title={i18n('chatPage.editAgent', { name: agentShown })}
           className="group block rounded-[var(--avatar-radius)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
         >
           {disc}
@@ -5430,7 +5432,8 @@ export function ChatClient({
     [bindMission],
   );
 
-  const placeholder = useMemo(() => i18n('chatPage.messagePlaceholder', { name: agent.name }), [agent.name]);
+  const agentShown = useAgentLabel(agent.name);
+  const placeholder = useMemo(() => i18n('chatPage.messagePlaceholder', { name: agentShown }), [agentShown]);
 
   const toggleDictation = useCallback(() => {
     if (recording) {
@@ -6500,7 +6503,7 @@ export function ChatClient({
                 <p className="my-12 text-center text-[12.5px] text-muted-foreground/70">
                   {freshStart.current
                     ? i18n('chatSurface.newConversationEmpty')
-                    : i18n('chatSurface.missionEmpty', { agent: agent.name })}
+                    : i18n('chatSurface.missionEmpty', { agent: agentShown })}
                 </p>
               )}
               {(threadStart > 0 || hasOlderHistory) && (
@@ -7307,6 +7310,8 @@ function MessageBody({
   // Read before the early returns: a notice, a handover card and a bubble are
   // three exits of the SAME component, and a hook may not sit behind one.
   const appearance = useChatAppearance();
+  // The name people read; `agentName` stays the identifier links and avatars are keyed by.
+  const agentShown = useAgentLabel(agentName);
   const me = useMe();
   const editing = useEditingMessage(msg.eventId);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -7500,14 +7505,14 @@ function MessageBody({
               isUser ? 'text-primary' : 'text-foreground',
             )}
           >
-            {isUser ? (human?.name.trim() || 'you') : sender ? sender.name : msg.voice === 'voice' ? 'GPT-Live' : (
+            {isUser ? (human?.name.trim() || 'you') : sender ? sender.label : msg.voice === 'voice' ? 'GPT-Live' : (
               <button
                 type="button"
                 onClick={() => openAgentEditor({ agent: agentName })}
-                title={i18n('chatPage.editAgent', { name: agentName })}
+                title={i18n('chatPage.editAgent', { name: agentShown })}
                 className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
               >
-                {agentName}
+                {agentShown}
               </button>
             )}
           </span>
@@ -7727,6 +7732,7 @@ function PermissionCard({
   // ourselves to make it obvious the click was a no-op.
   const [localState, setLocalState] = useState<PermissionState | null>(null);
   const effectiveState: PermissionState = localState ?? perm.state;
+  const agentShown = useAgentLabel(agentName);
 
   // Specialised AskUserQuestion form state: per-question selected labels.
   // Initialised to first option when single-select; empty array for
@@ -7927,7 +7933,7 @@ function PermissionCard({
       <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
-          <span className="tabular-nums text-[11.5px] font-medium text-foreground">{agentName}</span>
+          <span className="tabular-nums text-[11.5px] font-medium text-foreground">{agentShown}</span>
           {!hideToolNoise && (
             <span className="rounded border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.08)] px-1.5 py-0.5 tabular-nums text-[10px] lowercase text-[hsl(var(--warning))]">
               {i18n('chatSurface.permission')}
@@ -7968,7 +7974,7 @@ function PermissionCard({
                 {i18n('chatPage.formNotDisplayable')}
               </div>
               <div className="text-[12.5px] text-muted-foreground">
-                {i18n('chatPage.formNotDisplayableBody', { agentName })}
+                {i18n('chatPage.formNotDisplayableBody', { agentName: agentShown })}
               </div>
               {effectiveState === 'pending' ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -8266,6 +8272,7 @@ const StreamingBubble = memo(function StreamingBubble({
   const { flatBubbles } = useChatAppearance();
   const bubbleRef = useRef<HTMLDivElement>(null);
   useGlassBubble(bubbleRef);
+  const agentShown = useAgentLabel(agentName);
   return (
     <div className={cn(
       'grid grid-cols-1 items-start gap-3',
@@ -8277,7 +8284,7 @@ const StreamingBubble = memo(function StreamingBubble({
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
           <span className="tabular-nums text-[11.5px] font-medium text-foreground">
-            {agentName}
+            {agentShown}
           </span>
           <span className="text-[10.5px] tabular-nums" suppressHydrationWarning>{nowTime()}</span>
         </div>
@@ -8315,6 +8322,7 @@ const Thinking = memo(function Thinking({
   // user sees what claude is actually doing between bubbles — otherwise
   // a long stretch of "thinking" looks like a frozen UI.
   const label = hint ? `running ${toolLabel(hint)}` : 'thinking';
+  const agentShown = useAgentLabel(agentName);
   // Same skin as the agent bubbles it stands in for: a frame here while the
   // replies are flat made the indicator the only boxed thing in the thread.
   const { flatBubbles } = useChatAppearance();
@@ -8329,7 +8337,7 @@ const Thinking = memo(function Thinking({
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
           <span className="tabular-nums text-[11.5px] font-medium text-foreground">
-            {agentName}
+            {agentShown}
           </span>
           <span className="text-[10.5px] tabular-nums" suppressHydrationWarning>{nowTime()}</span>
         </div>

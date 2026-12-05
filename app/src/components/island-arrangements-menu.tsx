@@ -20,6 +20,8 @@ import { Check, ExternalLink, Pencil, Pin, PinOff, Plus, Save, SlidersHorizontal
 import { toast } from 'sonner';
 
 import { t } from '@/lib/i18n';
+import { MENU_FOLLOWS } from '@/lib/menu-colours';
+import { cn } from '@/lib/utils';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { useIslandContentTypes } from '@/components/islands/island-content';
 import {
@@ -38,7 +40,7 @@ import { captureArrangement, recallArrangement } from '@/lib/island-arrangements
 import type { IslandTree } from '@/lib/island-tree';
 import { MAX_NAME_LENGTH } from '@/lib/layout-presets';
 
-const ITEM = 'flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs outline-none focus:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
+const ITEM = 'group flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs outline-none focus:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
 const ICON_BUTTON = 'rounded p-1 text-muted-foreground/70 outline-none transition-colors hover:text-primary focus-visible:text-primary disabled:pointer-events-none disabled:opacity-50';
 const KEY = 'appearance.menu.arrangements';
 
@@ -210,7 +212,7 @@ export function IslandArrangementsSection() {
         <div key={arrangement.id} className="flex items-center">
           <Dropdown.Item disabled={busy} onSelect={() => void onRecall(arrangement)} className={`${ITEM} min-w-0 flex-1`}>
             <span className="min-w-0 flex-1 truncate" title={arrangement.name}>{arrangement.name}</span>
-            {arrangement.menu && <Pin aria-label={t(`${KEY}.inMenu`)} className="size-3 shrink-0 text-muted-foreground/70" />}
+            {arrangement.menu && <Pin aria-label={t(`${KEY}.inMenu`)} className={cn('size-3 shrink-0 text-muted-foreground/70', MENU_FOLLOWS)} />}
           </Dropdown.Item>
           <Dropdown.Item
             onSelect={() => router.push(arrangementHref(arrangement.id))}

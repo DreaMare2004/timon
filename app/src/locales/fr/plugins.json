@@ -249,7 +249,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "Vos TIMs sans projet, regroupés par équipe, avec le chat de celui que vous choisissez."
+        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       },
       "@timon/files-widget": {
         "label": "Fichiers",

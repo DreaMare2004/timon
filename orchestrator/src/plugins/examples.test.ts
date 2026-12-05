@@ -322,6 +322,39 @@ test('plugin-update-dialog: a browser-only replacement of `updates.dialog` loads
   });
 });
 
+test('plugin-agents-view: a browser-only view of the Agents page loads at API 23', async () => {
+  await withExample('plugin-agents-view', '@timon-ai/plugin-agents-view', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-agents-view'))).json() as {
+      state: string; kind: string[]; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.kind, ['behavior']);
+    // Exact admission: the view and the workspace menu's entry name their slots.
+    assert.deepEqual(gallery.client?.slots, ['agents.view', 'agents.workspace.menu']);
+  });
+});
+
+test('plugin-project-signal: a browser-only state line of a project loads at API 24', async () => {
+  await withExample('plugin-project-signal', '@timon-ai/plugin-project-signal', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-project-signal'))).json() as {
+      state: string; kind: string[]; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.kind, ['behavior']);
+    assert.deepEqual(gallery.client?.slots, ['project.signal']);
+  });
+});
+
+test('plugin-agents-canvas-style: a browser-only canvas style loads at API 23', async () => {
+  await withExample('plugin-agents-canvas-style', '@timon-ai/plugin-agents-canvas-style', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-agents-canvas-style'))).json() as {
+      state: string; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.client?.slots, ['agents.canvas.style']);
+  });
+});
+
 test('plugin-page-toc: a browser-only replacement of `page.toc` loads at API 15', async () => {
   await withExample('plugin-page-toc', '@timon-ai/plugin-page-toc', async (url) => {
     const gallery = await (await fetch(url('/api/plugins/example-page-toc'))).json() as {

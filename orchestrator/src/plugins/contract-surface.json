@@ -1,5 +1,5 @@
 {
-  "apiVersion": 22,
+  "apiVersion": 24,
   "members": {
     "accountProvider": {
       "type": "object",
@@ -2282,11 +2282,11 @@
         "cfg": "ProviderAgentConfig",
         "missionId": "string",
         "memoryDir?": "string | undefined",
+        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined",
         "timonMcp?": "boolean | undefined",
         "readOnlyTools?": "boolean | undefined",
         "agentCommand?": "boolean | undefined",
-        "oneShot?": "boolean | undefined",
-        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined"
+        "oneShot?": "boolean | undefined"
       }
     },
     "SpawnResult": {
