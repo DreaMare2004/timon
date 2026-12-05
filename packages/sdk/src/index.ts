@@ -274,7 +274,7 @@ export type {
 /**
  * Projects, series and task worktrees, API 10. `ctx.projects` (permissions
  * `projects:read` / `projects:manage`): list, register and edit projects, their
- * poles and role pins, with `project_created` / `project_updated` events (host
+ * workspaces and role pins, with `project_created` / `project_updated` events (host
  * half only, `events:subscribe` + `projects:read`) that carry the writer's
  * `origin`. `ctx.series` (`series:read` / `series:manage`): the fallback plan and
  * per-role LLM choices of a task series. `ctx.worktrees` (`worktrees:read` /
@@ -643,6 +643,21 @@ export type IslandContentOptions = {
   onClose?: (params: IslandParams, tabId: string) => void;
 };
 
+/**
+ * What a view of the Agents page says about itself to the page's view
+ * selector (slots `agents.view` and `agents.canvas.style`, client API 23). All optional: a view that
+ * declares none is listed under its registration key, with a neutral picto,
+ * after the views that give a rank.
+ */
+export type AgentsViewOptions = {
+  /** Name shown beside the picto, 40 characters at most; pass your own translated text. */
+  label?: string;
+  /** SVG markup or the URL of an SVG, same rules as `WidgetOptions.icon`: painted as a mask, only its shape counts. */
+  icon?: string;
+  /** Place in the selector, lower first. The product's views take 10 (Canvas) and 20 (Projects). */
+  order?: number;
+};
+
 import type { DictationEngine } from './dictation.js';
 import type { MascotPart } from './contract/mascot.js';
 
@@ -723,6 +738,11 @@ export type ClientContext = {
      * part's slug, which the manifest must declare (`timon.mascot`); the
      * component is not painted there and may be left out.
      *
+     * In `agents.view`, `key` is the view's key, the one its address carries
+     * (`/agents?view=<key>`: lowercase letters, digits, `.`, `_`, `:`, `-`),
+     * and `view` (API 23) is how the page's view selector lists it; an older
+     * host ignores `view` and mounts the component all the same.
+     *
      * In `nav.item`, `key` is the entry's route (`'/growth'`: lowercase, from
      * `/`). It is what the person's menu refers to: with it, the entry moves,
      * hides, and goes to the bottom of the menu like the product's, and comes
@@ -733,8 +753,8 @@ export type ClientContext = {
      */
     register(
       options: {
-        slot: string; key?: string; widget?: WidgetOptions; island?: IslandContentOptions; dictation?: DictationEngine;
-        mascotPart?: MascotPart; children?: SlotChildren;
+        slot: string; key?: string; widget?: WidgetOptions; island?: IslandContentOptions; view?: AgentsViewOptions;
+        dictation?: DictationEngine; mascotPart?: MascotPart; children?: SlotChildren;
       },
       Component?: ClientComponent,
     ): () => void;

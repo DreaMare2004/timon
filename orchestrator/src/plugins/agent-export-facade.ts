@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import { canonicalAgentName, loadConfig } from '../agent-config.js';
+import { readAgentDisplayName } from '../agent-display-name.js';
 import { dbApi } from '../db.js';
 import { mainAgentName } from '../main-agent.js';
 import { agentConfig, agentDir } from '../paths.js';
@@ -130,6 +131,7 @@ export function agentExportFor(scope: AgentCallerScope): ScopedAgentExport {
       return {
         id: ensureAgentUid(target),
         name: target,
+        displayName: readAgentDisplayName(config.display_name),
         main: mainAgentName() === target,
         role: config.role ?? null,
         backend: config.backend ?? null,

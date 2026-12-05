@@ -16,6 +16,7 @@ import { botsClient } from './bots';
 import { coreAgentsClient } from './agents';
 import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
+import { dockerSignalClient, gitSignalClient, grepaiSignalClient } from './project-signals';
 import { kanbanClient } from './kanban';
 import { todoOutcomesClient } from './todo-outcomes';
 import { routinesClient } from './routines';
@@ -57,6 +58,9 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   companyClient,
   coreMissionsClient,
   projectsClient,
+  gitSignalClient,
+  dockerSignalClient,
+  grepaiSignalClient,
   kanbanClient,
   todoOutcomesClient,
   triggersClient,

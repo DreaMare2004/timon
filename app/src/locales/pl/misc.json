@@ -184,7 +184,7 @@
     },
     "search": {
       "placeholder": "Szukaj agentów…",
-      "label": "Szukaj agentów po nazwie, projekcie, biegunie lub zespole",
+      "label": "Szukaj agentów po nazwie, projekcie, obszarze roboczym lub zespole",
       "clear": "Wyczyść wyszukiwanie",
       "ratio": "{count}/{total}",
       "count": "Pasujący agenci: {count}",

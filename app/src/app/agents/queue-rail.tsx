@@ -17,6 +17,7 @@ import { ChevronDown } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
 import { useBackendCatalog } from '@/lib/backends';
 import { taskRunAgent, taskRunView, type TaskRunBy } from '@/lib/task-runner';
+import { useAgentLabels } from '@/lib/agent-label';
 
 type Mission = {
   id: string;
@@ -60,6 +61,7 @@ export function QueueRail({ handle, className }: WidgetProps) {
   const [projects, setProjects] = useState<Projet[]>([]);
   const [choice, setChoice] = useState<string>(ALL_FILTER);
   const catalog = useBackendCatalog();
+  const labelOf = useAgentLabels();
 
   // In a chat, the conversation's project decides; elsewhere (the Agents page,
   // the cockpit) no single project is in context, so the rail lists them all
@@ -200,7 +202,7 @@ export function QueueRail({ handle, className }: WidgetProps) {
                   />
                 )}
                 <span className="truncate text-[11px] font-medium text-foreground">
-                  {m.agent_name}
+                  {labelOf(m.agent_name)}
                 </span>
               </div>
               <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-snug text-muted-foreground group-hover:text-foreground/85">
@@ -241,7 +243,7 @@ export function QueueRail({ handle, className }: WidgetProps) {
               </span>
               <div className="flex min-w-0 items-center gap-2" title={run.title} data-task-runner={run.agent}>
                 <span className="min-w-0 truncate text-[11px] font-medium text-foreground/85">
-                  {run.agent}
+                  {labelOf(run.agent)}
                 </span>
                 {task.type && (
                   <span className="shrink-0 rounded border border-border/60 bg-muted/30 px-1 text-[9px] uppercase tracking-wider text-muted-foreground">

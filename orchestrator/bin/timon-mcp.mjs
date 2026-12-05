@@ -52,7 +52,7 @@
  *                      must already exist on the host; its workspace must be
  *                      an existing one (or explicitly created).
  *   - project_update : edits a project's metadata — `PUT /api/projects/:slug/meta`.
- *   - workspace_list : lists the workspaces (poles) — `GET /api/workspaces`.
+ *   - workspace_list : lists the workspaces — `GET /api/workspaces`.
  *   - docs_search / docs_read : the Timon user documentation of the INSTALLED
  *                      version, read locally (bin/docs-local.mjs) — no daemon
  *                      call, no network.

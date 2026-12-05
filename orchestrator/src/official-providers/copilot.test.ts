@@ -355,6 +355,10 @@ test('the backend block warns the model that a Copilot refusal is final', () => 
   assert.match(dialect.permissionsHint ?? '', /nobody can approve it/);
 });
 
+test('the backend block forbids the Copilot-Session trailer in commit messages (#355)', () => {
+  assert.match(dialect.permissionsHint ?? '', /never add a `Copilot-Session:` trailer/);
+});
+
 test("a sub-agent's inner stream stays out of the transcript", () => {
   assert.deepEqual(mapCopilotEvent({
     type: 'assistant.message', agentId: 'sub-1', data: { messageId: 'm', content: 'inner' },

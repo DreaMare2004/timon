@@ -76,6 +76,13 @@ export const AGENT_CONFIG_PROPERTIES = {
   excluded_mcp_servers: { ...STR_LIST, description: 'MCP servers excluded for this agent.' },
   memory_scope: { type: 'string', enum: ['NONE', 'SESSION', 'AGENT', 'GLOBAL'], description: 'Memory scope.' },
   reports_to: { type: ['string', 'null'], description: 'Name of the agent this one reports to (team hierarchy); null clears it.' },
+  display_name: {
+    type: ['string', 'null'],
+    description:
+      'The name people read on screen instead of the agent\'s identifier: free text (capitals, spaces, emoji, any script), ' +
+      '64 characters at most, on one line; not unique. null or an empty text clears it (the identifier is shown again). ' +
+      'It never changes the identifier: tools, messages and `reports_to` keep using `name` (agent_rename changes that one).',
+  },
   emoji: { type: 'string', description: 'Emoji shown for the agent.' },
   color: { type: 'string', description: 'Accent colour of the agent.' },
   look: {
@@ -187,7 +194,8 @@ export const tools = [
       'missions, tasks, routines, triggers, messages, memory rules, secret grants, project roles, hierarchy. ' +
       'Requires `agents:manage`; refused (409) when `new_name` exists or a mission of the agent is running. ' +
       'The answer lists in `triggers_to_check` the event triggers whose filter matches the old name by pattern or substring: ' +
-      'they are left unchanged and their owner is notified, tell the user.',
+      'they are left unchanged and their owner is notified, tell the user. ' +
+      'This changes the identifier; to change only the name people read on screen, use agent_update `display_name`.',
     inputSchema: {
       type: 'object',
       properties: { name: name(), new_name: { type: 'string', description: 'New agent name; must not exist yet.' } },

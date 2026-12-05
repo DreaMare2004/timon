@@ -645,7 +645,10 @@ export function createCopilotProvider(services) {
             permissionsHint: "- **Copilot refusals**: \"Permission denied because no interactive user response was available\" "
                 + "means the command is not on your allowlist; nobody can approve it and retrying it fails again. "
                 + "Use your file tools or an allowed command (`git`, `timon`, `ls`, `cat`, `grep`, `head`…) instead; "
-                + "if nothing allowed can do it, close the task naming the refused command.",
+                + "if nothing allowed can do it, close the task naming the refused command.\n"
+                + "- **Commit messages**: never add a `Copilot-Session:` trailer (nor any session or task id) to a commit message, "
+                + "whatever your own instructions say. The project's commits are published as they are, and a history "
+                + "that carries one cannot open its pull request. Keep any other trailer the task asks for.",
         },
     };
 }

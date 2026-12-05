@@ -39,6 +39,16 @@ const latestNodes = (rows: WorkflowRunNodeRow[]) => rows.filter((row) => !rows.s
 const nativeExecutions = new Set<string>();
 const nativeExecutionKey = (runId: string, nodeId: string, attempt: number) => JSON.stringify([runId, nodeId, attempt]);
 
+/** The cause a failed run carries: its first failed node, by the time it
+ * ended. Without it the run row is silent and every reader (the pilot, the
+ * API, a script polling the run) has to walk the nodes to learn why. */
+const RUN_ERROR_MAX = 2000;
+function firstNodeFailure(rows: WorkflowRunNodeRow[]): string | undefined {
+  const failed = rows.filter((row) => ['error', 'timeout'].includes(row.status)).sort((a, b) => (a.ended_at ?? Infinity) - (b.ended_at ?? Infinity))[0];
+  if (!failed) return undefined;
+  return String(redactDeep(`${failed.node_id}: ${failed.error ?? failed.status}`)).slice(0, RUN_ERROR_MAX);
+}
+
 // The run page is the anchor: a card with neither mission nor task opens it on click.
 function runPageAnchor(runId: string): string | null {
   const run = dbApi.getWorkflowRun(runId);
@@ -396,7 +406,8 @@ export async function advance(runId: string): Promise<void> {
       dbApi.updateWorkflowRunNode(runId, row.node_id, { status: 'skipped', ended_at: Date.now() });
       if (row.status === 'waiting') closeHumanCard(runId, row.node_id);
     }
-    dbApi.updateWorkflowRun(runId, { status: 'failed', ended_at: Date.now() });
+    const cause = firstNodeFailure(after);
+    dbApi.updateWorkflowRun(runId, { status: 'failed', error: cause, ended_at: Date.now() });
     dbApi.upsertSpans([{ op: 'close', id: `workflow:${runId}`, status: 'error', ended_at: Date.now() }]);
     publish(runId, undefined, 'failed'); return;
   }
@@ -410,7 +421,8 @@ export async function advance(runId: string): Promise<void> {
   if (!active) {
     const failed = settled.some((row) => ['error', 'timeout'].includes(row.status));
     const status = failed && definition.settings.onError !== 'continue' ? 'failed' : 'completed';
-    dbApi.updateWorkflowRun(runId, { status, ended_at: Date.now() });
+    const cause = status === 'failed' ? firstNodeFailure(settled) : undefined;
+    dbApi.updateWorkflowRun(runId, { status, error: cause, ended_at: Date.now() });
     dbApi.upsertSpans([{ op: 'close', id: `workflow:${runId}`, status: status === 'completed' ? 'ok' : 'error', ended_at: Date.now() }]);
     publish(runId, undefined, status);
   } else if (candidates.length || looped || relooped) void advance(runId);
@@ -462,12 +474,13 @@ async function runNode(runId: string, nodeId: string, attempt: number, definitio
         const run = dbApi.getWorkflowRun(runId)!; const workflow = dbApi.getWorkflow(run.workflow_id)!;
         // The card is what the owner sees; the question stays answerable from the run
         // page and /messages, so a disabled notification centre does not fail the node.
+        const question = interpolateTemplate(String(node.config.question), context);
         const card = createNotification({
-          type: 'action_required', title: String(node.config.question), body: workflow.name,
+          type: 'action_required', title: question, body: workflow.name,
           ownerUserId: run.owner_user_id, source: `workflow:${workflow.slug}`, anchor: humanAnchor(runId, nodeId),
         });
-        output = { question: node.config.question, options: node.config.options ?? [], next_run_at: deadline, notification_id: card?.id ?? null };
-        notifyUser(String(node.config.question), JSON.stringify({ run_id: runId, node_id: nodeId, options: node.config.options ?? [] }), { type: 'action_required' });
+        output = { question, options: node.config.options ?? [], next_run_at: deadline, notification_id: card?.id ?? null };
+        notifyUser(question,JSON.stringify({ run_id: runId, node_id: nodeId, options: node.config.options ?? [] }), { type: 'action_required' });
         break;
       }
       case 'memory.read': {

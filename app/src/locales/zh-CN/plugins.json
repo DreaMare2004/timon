@@ -237,7 +237,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "按团队显示未归属项目的 TIMs，并打开所选 TIM 的聊天。"
+        "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
       },
       "@timon/files-widget": {
         "label": "文件",

@@ -228,6 +228,8 @@ Hover a message to show its buttons; each one says what it does when you point a
 
 Under your own messages, **Copy** and **Reply** are there too. **Edit** changes the message and sends it again, dropping what followed it: see [Editing a message](./edit-message.md).
 
+To ask about a specific passage, select text in an agent's message and click **Quote in chat**. Timon adds the selection above any text already in the message box, keeping supported formatting such as emphasis, lists and code. You can also select text using your browser's caret navigation and press **Alt+Shift+C**. Timon announces that the quote was added and focuses the message box. Add your question and send it when ready.
+
 ### Replying to a message
 
 **Reply** puts a strip above the message box with the start of the message you answer; type and send as usual. Click the strip to go back to that message, and its cross (or Escape) to cancel. Your message then shows the quote at its top; click it to scroll back to the message it answers. A reply works the same way while the agent works: it steers the turn or waits in the queue with the rest of your message.
@@ -352,7 +354,7 @@ On a phone, or in a window too narrow for the columns to sit beside the conversa
 
 Multichat shows a grid of chats on a desktop screen. Pick a grid size from the grid menu at the top of the left side bar, then drag agents from the side bar anywhere onto a cell — an occupied cell is replaced, and dragging an agent by its cell header moves it or swaps it with another cell. Double-clicking an agent, or pressing `Enter` on it, puts it in the first empty cell. Each cell asks which conversation to continue, or starts a new one.
 
-The side bar groups agents by pole, project and team; groups start folded and remember whether you opened them. Type in the search field (or press `/` from anywhere on the page) to find an agent by name, role, project, pole or team — accents and case do not matter. `Enter` adds the first match to the first empty cell, `Esc` clears the search. `Ctrl+B` (`⌘B` on macOS) folds the side bar into a thin rail of avatars that you can still drag from.
+The side bar groups agents by workspace, project and team; groups start folded and remember whether you opened them. Type in the search field (or press `/` from anywhere on the page) to find an agent by name, role, project, workspace or team — accents and case do not matter. `Enter` adds the first match to the first empty cell, `Esc` clears the search. `Ctrl+B` (`⌘B` on macOS) folds the side bar into a thin rail of avatars that you can still drag from.
 
 To avoid rebuilding the same grid every time, save it as a template: open **Templates** at the top of the side bar and choose **Save current setup…**. A template keeps the grid size and which agent sits in each cell, not the conversations. Selecting a template later brings that setup back in one click; an agent already on screen keeps its current conversation, and an agent deleted since then leaves its cell empty. **Manage** renames a template, replaces it with the grid on screen, or deletes it. Templates belong to your account and follow you from the browser to the desktop app.
 

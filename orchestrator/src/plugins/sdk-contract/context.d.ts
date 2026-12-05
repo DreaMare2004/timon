@@ -397,13 +397,13 @@ export type PluginContext = {
         show(scope: PluginMemoryTargetScope, id: string, file: string): Promise<PluginMemoryFile>;
     };
     /**
-     * Projects and their poles, `projects:read` (list, get, workspaces, roles) /
+     * Projects and their workspaces, `projects:read` (list, get, workspaces, roles) /
      * `projects:manage` (create, update, setRole; sensitive) — API 10. Reading is
      * open to every authenticated caller, as the project list is; the working
      * directory is shown only with `projects:manage`. A plugin edits (metadata,
      * role pins) only the projects it registered, unless the caller is a
      * superadmin; a path the daemon cannot use is refused for anyone else. A
-     * pole named in a write must exist unless `createWorkspace` is passed.
+     * workspace named in a write must exist unless `createWorkspace` is passed.
      * Errors carry a `code` (`PluginProjectErrorCode`). Writes emit
      * `project_created` / `project_updated`.
      */

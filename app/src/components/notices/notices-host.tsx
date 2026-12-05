@@ -154,9 +154,12 @@ export function NoticesHost(): ReactElement {
         </div>
       )}
       {notices.length > 0 && (
+        // `--timon-notices-bottom`: a page that paints a bar of its own in this
+        // corner (the view selector of `/agents`) sets it, so the cards stack
+        // above the bar instead of covering it.
         <section
           aria-label={t('notices.region')}
-          className="pointer-events-none fixed bottom-3 left-[calc(var(--timon-nav-w)+0.75rem)] z-40 flex w-[380px] max-w-[calc(100vw-var(--timon-nav-w)-1.5rem)] flex-col gap-2.5"
+          className="pointer-events-none fixed bottom-[var(--timon-notices-bottom,0.75rem)] left-[calc(var(--timon-nav-w)+0.75rem)] z-40 flex w-[380px] max-w-[calc(100vw-var(--timon-nav-w)-1.5rem)] flex-col gap-2.5"
           data-notices=""
         >
           {notices.map((notice) => (

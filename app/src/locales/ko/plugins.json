@@ -227,7 +227,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "프로젝트 없는 TIM을 팀별로 묶고, 고른 TIM의 채팅을 보여 줍니다."
+        "description": "TIM과 프로젝트 에이전트를 팀별, 프로젝트별로 묶고, 고른 에이전트의 채팅을 보여 줍니다."
       },
       "@timon/files-widget": {
         "label": "파일",
