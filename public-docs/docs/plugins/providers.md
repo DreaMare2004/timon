@@ -631,6 +631,17 @@ What to expect:
 - **Fallback.** Give a profile a `fallbackRank` only if you want Timon to pick it
   automatically when a quota runs out; leave it out for a provider of unknown
   quality.
+- **Permission modes.** A profile inherits the modes its provider honours. When
+  your models cannot run one of them, list the modes the profile honours in
+  `supportedPermissionModes`, with the same rules as the provider's
+  `permission.supportedModes`: known modes, each once, `plan` among them. Timon
+  reads the profile's list first, and only keeps the modes the provider also
+  honours: a profile can narrow its provider's modes, never add one. Claude
+  Code's Auto needs a Claude model, so a profile on the `claude` dialect that
+  serves other models leaves `auto` out, as Kimi and GLM (Z.ai) do:
+  `['plan', 'default', 'acceptEdits', 'dontAsk', 'bypassPermissions']`. Its
+  agents set to Auto, or given no mode, then run in `acceptEdits`. A list that
+  breaks these rules is refused when the profile registers.
 
 When the protocol is genuinely different from Claude's or Codex's, write a
 provider of your own, below. Do not copy a shipped provider: describe yours, and

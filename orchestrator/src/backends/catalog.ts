@@ -451,7 +451,7 @@ function staticCatalogEntries(): CatalogBackend[] {
     accountUsage: !!dialect.accountUsage && !profile.custom,
     ...(dialect.permissionsByAgent?.(profile.id) ? { selfManagedPermissions: true } : {}),
     ...(dialect.appliesPermissionMode ? { permissionModeApplied: true } : {}),
-    ...(dialect.supportedPermissionModes ? { supportedPermissionModes: [...dialect.supportedPermissionModes] } : {}),
+    ...withSupportedModes(profileSupportedModes(profile, dialect)),
     ...(isRemoteDialect(dialect) ? { remote: true } : {}),
     ...(profile.custom && dialect.thinkingControls ? { thinkingControls: [...dialect.thinkingControls] } : {}),
     ...(profile.vendor ? { vendor: profile.vendor } : {}),
@@ -499,10 +499,11 @@ export function catalogBackend(id: string | null | undefined): CatalogBackend | 
 }
 
 /**
- * The only permission modes `backend` honours (`PermissionStrategy.supportedModes`),
+ * The only permission modes `backend` honours (its profile's
+ * `supportedPermissionModes`, else its dialect's `PermissionStrategy.supportedModes`),
  * or undefined when it honours every one. The catalogue lists active profiles
  * only, so an installed profile that is inactive right now (its CLI not found,
- * disabled in settings, no credentials) is read from its dialect: the guards
+ * disabled in settings, no credentials) is read from its declarations: the guards
  * judge an agent stored on it by what it runs there once it is back, and the
  * declaration belongs to the provider, not to the binary being on this machine.
  */
@@ -512,7 +513,27 @@ export function supportedPermissionModesOf(backend: string | null | undefined): 
   if (entry) return entry.supportedPermissionModes;
   const base = baseBackendId(backend);
   const profile = installedProfiles().find((p) => p.id === base);
-  return profile ? getDialect(profile.dialect)?.supportedPermissionModes : undefined;
+  return profile ? profileSupportedModes(profile, getDialect(profile.dialect)) : undefined;
+}
+
+/**
+ * The modes `profile` honours: its own list (`BackendProfile.supportedPermissionModes`)
+ * before its dialect's, and never wider. A mode the dialect leaves out stays out,
+ * so a profile cannot hand its agents a mode the CLI behind it does not run.
+ * Undefined when neither declares one: every mode is honoured.
+ */
+function profileSupportedModes(
+  profile: Pick<BackendProfile, 'supportedPermissionModes'>,
+  dialect: { readonly supportedPermissionModes?: readonly string[] } | undefined,
+): readonly string[] | undefined {
+  const own = profile.supportedPermissionModes;
+  const inherited = dialect?.supportedPermissionModes;
+  if (!own) return inherited;
+  return inherited ? own.filter((mode) => inherited.includes(mode)) : own;
+}
+
+function withSupportedModes(modes: readonly string[] | undefined): Pick<CatalogBackend, 'supportedPermissionModes'> {
+  return modes ? { supportedPermissionModes: [...modes] } : {};
 }
 
 /**

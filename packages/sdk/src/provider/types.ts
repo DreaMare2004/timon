@@ -28,7 +28,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import type { ProviderAgentConfig } from './provider-agent-config.js';
 import type { ReasoningControl } from './reasoning-control.js';
-import type { NestedSandboxDeclaration } from './permission-models.js';
+import type { NestedSandboxDeclaration, PermissionMode } from './permission-models.js';
 /**
  * Name of an LLM backend. Deliberately open (`string`): the source of truth
  * is the REGISTRY in `./index.js`, not the type system. Adding a backend
@@ -432,6 +432,16 @@ export type BackendProfile = {
     /** Cf. `BackendCapabilities`. Narrows the dialect's: a `false` here wins, a
      *  `true` cannot give back what the dialect declared it cannot do. */
     capabilities?: Partial<BackendCapabilities>;
+    /**
+     * The only permission modes THIS profile honours, for a profile whose models
+     * cannot run every mode its dialect offers (`kimi` on the claude CLI: Claude
+     * Code's `auto` needs a Claude model). Read before the dialect's
+     * `supportedPermissionModes` and narrows it: a mode the dialect leaves out
+     * stays out. Same rules as `PermissionStrategy.supportedModes`: known modes,
+     * each once, `plan` included; `auto` left out (or an unset mode) runs in
+     * `acceptEdits` when listed. Absent = the dialect's list.
+     */
+    supportedPermissionModes?: readonly PermissionMode[];
     /**
      * Oldest CLI version known to accept this profile's model list. Checked
      * once per daemon lifetime before the first spawn (`--version`): an older
