@@ -301,7 +301,20 @@ An agent's **allowed tools** (`timon agent update <name> --allowed-tools …`) r
 
 In **auto** mode, Claude Code ignores a rule that pre-allows every shell command (`Bash`, `Bash(*)`, `PowerShell`) and lets its classifier judge each command instead. A command the classifier cannot judge then waits for an approval, and an unattended mission is denied once the card's delay runs out. To keep such a rule, run the agent in **acceptEdits**, and its project role too if that role sets a mode: a Kanban task runs in its role's mode, not in the agent's. Narrow patterns such as `Bash(git:*)` keep working in auto mode. An agent that sets no permission mode starts in the default mode of Claude Code's own settings (`permissions.defaultMode` in its `settings.json`): where that is auto, the same rule is ignored, so give such an agent an explicit mode. A Kanban task can also run on another agent than the one it names (a role pinned to an agent, or a task the agent created for itself goes to the project's agent for that role): it then has that agent's allowed tools, not the named one's. Timon warns you when you save such an agent, on the **Permissions** tab of the agent editor (and in the answer of `timon agent create|update`), and once per agent in the notifications when one of its missions starts in auto mode or when its task runs on an agent without the rule.
 
-Codex has no permission cards: its rights are fixed by its sandbox when the mission starts. Agents that remember approvals themselves, such as Hermes, keep doing so on their side.
+Agents that remember approvals themselves, such as Hermes, keep doing so on their side.
+
+### Permission modes on Codex, GitHub Copilot and Grok
+
+These CLIs ask nothing during a turn, so they never show a permission card: the mode fixes their rights when the mission starts.
+
+| Mode | Codex | GitHub Copilot | Grok |
+|---|---|---|---|
+| `plan` | Reads only. | Reads files and uses the Timon tools. | Reads only. |
+| `auto` | Works freely in the project: writes it, runs any command, commits, uses the network. | Works freely in the project: every tool and command, and web pages; files outside the project are refused. | Works freely in the project: writes it and runs any command. |
+| `default`, `acceptEdits` | Same as `auto`. | Writes the project, runs a fixed list of commands ([GitHub Copilot](github-copilot.md#what-agents-can-do)). | Same as `auto`. |
+| `bypassPermissions` | No limit from the CLI. | No limit from the CLI. | No limit from the CLI. |
+
+In every mode, a few commands stay forbidden (`sudo`, restarting the Timon service…), and [mission isolation](mission-isolation.md) keeps writes inside the project wherever it applies (Linux with Landlock, macOS). Where missions are not fenced (Windows, or isolation turned **Off**), the CLI's own options are the only limit: Codex keeps its own sandbox to the project (on Windows that sandbox refuses `git commit` outside `bypassPermissions`), Copilot its path check, but Grok in `auto` writes wherever your account can, with only the forbidden commands refused. On such a computer, keep Grok agents you do not trust in `plan`.
 
 ### Agents read this documentation
 

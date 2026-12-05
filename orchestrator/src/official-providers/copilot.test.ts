@@ -153,10 +153,10 @@ const CODE_TASK_GRANTS = [
   'Bash(timon:*)', 'mcp__timon__kanban_mark_as_done',
 ];
 
-const SANDBOXED_MODES = ['auto', 'default', 'acceptEdits', undefined] as const;
+const ALLOWLIST_MODES = ['default', 'acceptEdits', undefined] as const;
 
-test('sandboxed modes hand out an allowlist, never a blanket permission', async () => {
-  for (const mode of SANDBOXED_MODES) {
+test('the allowlist modes hand out an allowlist, never a blanket permission', async () => {
+  for (const mode of ALLOWLIST_MODES) {
     const sp = await provider.launch(
       opts({}, { permission_mode: mode, allowed_tools: CODE_TASK_GRANTS }), PROFILE);
     const label = String(mode);
@@ -174,9 +174,27 @@ test('sandboxed modes hand out an allowlist, never a blanket permission', async 
   }
 });
 
-test('auto refuses the commands that get around the deny rules', async () => {
+test('auto is free in the project: every tool and URL, paths kept to its folders, the deny rules hold', async () => {
+  for (const mode of ['auto', 'workspace-write']) {
+    const sp = await provider.launch(opts({}, { permission_mode: mode }), PROFILE);
+    assert.ok(sp.args.includes('--allow-all-tools'), mode);
+    assert.ok(sp.args.includes('--allow-all-urls'), mode);
+    // The CLI keeps file tools and the paths a command names to the working
+    // directory, the temporary directory and `--add-dir`.
+    for (const flag of ['--allow-all-paths', '--allow-all', '--yolo']) assert.ok(!sp.args.includes(flag), `${mode}: ${flag}`);
+    for (const command of ['npm install', 'node build.js', 'python3 -m pytest', 'mkdir -p dist', 'git push origin feat/x', 'npx tsc --noEmit']) {
+      assert.equal(shellAllowed(sp.args, command), true, `${mode}: ${command}`);
+    }
+    for (const command of ['sudo ls', 'shutdown now', 'systemctl --user restart timon-orchestrator', 'timon service install',
+      'timon update approve 9.9.9', 'timon app restart', 'timon daemon']) {
+      assert.equal(shellAllowed(sp.args, command), false, `${mode}: ${command}`);
+    }
+  }
+});
+
+test('the allowlist refuses the commands that get around the deny rules', async () => {
   const sp = await provider.launch(
-    opts({}, { permission_mode: 'auto', allowed_tools: CODE_TASK_GRANTS }), PROFILE);
+    opts({}, { permission_mode: 'acceptEdits', allowed_tools: CODE_TASK_GRANTS }), PROFILE);
   const refused = [
     // Variants the deny list alone would let through.
     'sudo -n true', 'rm -fr /', 'rm -rf / --no-preserve-root', 'rm -rf $HOME',
@@ -210,8 +228,8 @@ test('auto refuses the commands that get around the deny rules', async () => {
   for (const command of permitted) assert.equal(shellAllowed(sp.args, command), true, command);
 });
 
-test('without any grant, auto still keeps git read-only commands and the timon CLI only', async () => {
-  const sp = await provider.launch(opts({}, { permission_mode: 'auto' }), PROFILE);
+test('without any grant, the allowlist still keeps git read-only commands and the timon CLI only', async () => {
+  const sp = await provider.launch(opts({}, { permission_mode: 'default' }), PROFILE);
   assert.equal(shellAllowed(sp.args, 'git log --oneline'), true);
   assert.equal(shellAllowed(sp.args, 'timon task list'), true);
   assert.equal(shellAllowed(sp.args, 'timon service install'), false);
@@ -251,7 +269,7 @@ test('a timon grant opens the named Timon commands, never the CLI as a whole', (
 });
 
 test('workspace allows the mission MCP servers, plan only the Timon bridge', async () => {
-  assert.ok(copilot.permissionArgs('auto', ['timon', 'timon_ask', 'my-db']).includes('--allow-tool=my-db'));
+  assert.ok(copilot.permissionArgs('default', ['timon', 'timon_ask', 'my-db']).includes('--allow-tool=my-db'));
   assert.ok(!copilot.permissionArgs('plan', ['timon', 'timon_ask', 'my-db']).includes('--allow-tool=my-db'));
 });
 
@@ -405,5 +423,5 @@ test('a read-only-tools launch denies read, write, shell and URL whatever the mo
     assert.ok(sp.args.includes('--allow-tool=timon'));
   }
   const ordinary = await provider.launch(opts({}, { permission_mode: 'auto' }), PROFILE);
-  assert.ok(ordinary.args.includes('--allow-tool=write'), 'an ordinary mission keeps its workspace');
+  assert.ok(ordinary.args.includes('--allow-all-tools'), 'an ordinary mission keeps its workspace');
 });

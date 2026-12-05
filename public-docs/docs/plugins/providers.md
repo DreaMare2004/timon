@@ -1487,9 +1487,13 @@ applies to any provider; the sections after it are what each CLI taught.
 
 - Both run one process per turn and resume by id. Grok's stream is the same
   vocabulary as Claude's; Copilot prints the session id only in its final result.
-- Neither can ask mid-turn, so permissions are a sandbox: Grok turns every mode
-  but plan into bypass (an approval nobody can answer kills the turn) and relies
-  on explicit deny rules; Copilot takes allow and deny lists of tools.
+- Neither can ask mid-turn, so permissions are a sandbox: Grok runs plan as plan
+  and the project modes (`auto`, `acceptEdits`, `default`) in always-approve (an
+  approval nobody can answer kills the turn), with explicit deny rules and
+  Timon's fence keeping writes in the project; it declares those modes in
+  `permission.supportedModes`, so `dontAsk` reaches it as plan. Copilot takes
+  allow and deny lists of tools, and `--allow-all-tools` without
+  `--allow-all-paths` in `auto`.
 - Copilot's model list and quota come from the CLI's own protocol server, started
   on demand: use `ctx.provider.binary.converse` or `serve`, which stop the process
   and its children.

@@ -132,18 +132,22 @@ test('a huge message with large images stays in prompt.json without touching arg
   ]);
 });
 
-test('permission_mode: never raised — only an explicit bypassPermissions gets always-approve, the rest runs in plan', async () => {
+test('permission_mode: the project modes run in always-approve under the fence, plan and the rest stay read-only', async () => {
   for (const [mode, expected] of [
     ['bypassPermissions', 'bypassPermissions'],
     ['plan', 'plan'],
-    // Guarded modes: the CLI's approval pipeline has no channel headless, and
-    // always-approve would hand more than the agent was given (fail-closed).
-    ['default', 'plan'],
-    ['auto', 'plan'],
-    ['acceptEdits', 'plan'],
+    // Timon's guarded modes mean "free in the project": the CLI's own guarded
+    // modes have no channel headless, so always-approve, and the mission fence
+    // keeps writes inside the project.
+    ['default', 'bypassPermissions'],
+    ['auto', 'bypassPermissions'],
+    ['acceptEdits', 'bypassPermissions'],
+    // An allowlist mode the CLI cannot honour headless: never a reason to raise.
     ['dontAsk', 'plan'],
-    // Another dialect's vocabulary, a typo, nothing: never a reason to raise.
+    // Another dialect's vocabulary, a typo, nothing: the daemon resolves the
+    // sandbox names before launch, the plugin alone never raises them.
     ['danger-full-access', 'plan'],
+    ['workspace-write', 'plan'],
     ['read-only', 'plan'],
     ['bypass', 'plan'],
     [undefined, 'plan'],
@@ -153,15 +157,17 @@ test('permission_mode: never raised — only an explicit bypassPermissions gets 
   }
 });
 
-test('permission_mode: the provider declares the two modes it honours, and its mapping keeps to them', async () => {
+test('permission_mode: the provider declares the modes it runs, and its mapping keeps to the two the CLI honours', async () => {
   const { permissionModeForGrok, GROK_SUPPORTED_MODES } = await import('../../official-providers/provider-grok/lib/grok.js') as {
     permissionModeForGrok(mode: string | undefined): string;
     GROK_SUPPORTED_MODES: string[];
   };
-  assert.deepEqual(provider.permission.supportedModes, ['plan', 'bypassPermissions']);
-  assert.deepEqual(dialect.supportedPermissionModes, ['plan', 'bypassPermissions']);
+  const declared = ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions'];
+  assert.deepEqual(provider.permission.supportedModes, declared);
+  assert.deepEqual(dialect.supportedPermissionModes, declared);
+  assert.deepEqual(GROK_SUPPORTED_MODES, declared);
   for (const mode of ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions', 'read-only', undefined]) {
-    assert.ok(GROK_SUPPORTED_MODES.includes(permissionModeForGrok(mode)), `mode ${String(mode)}`);
+    assert.ok(['plan', 'bypassPermissions'].includes(permissionModeForGrok(mode)), `mode ${String(mode)}`);
   }
 });
 

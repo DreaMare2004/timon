@@ -53,12 +53,15 @@ test('relaxed: the level never exceeds the caller\'s own', () => {
 });
 
 test('supportedModes: a backend that declares them runs every other mode in plan, and only there', () => {
-  assert.deepEqual(catalogBackend('grok')?.supportedPermissionModes, ['plan', 'bypassPermissions']);
-  assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'bypassPermissions']);
-  for (const mode of ['default', 'auto', 'acceptEdits', 'dontAsk', 'read-only', 'workspace-write', 'typo', undefined]) {
+  assert.deepEqual(catalogBackend('grok')?.supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions']);
+  assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions']);
+  for (const mode of ['dontAsk', 'read-only', 'typo', undefined]) {
     assert.equal(resolvedPermissionModeFor('grok', mode), 'plan', String(mode));
   }
-  assert.equal(resolvedPermissionModeFor('grok', 'bypassPermissions'), 'bypassPermissions');
+  for (const mode of ['default', 'acceptEdits', 'auto', 'bypassPermissions']) {
+    assert.equal(resolvedPermissionModeFor('grok', mode), mode, mode);
+  }
+  assert.equal(resolvedPermissionModeFor('grok', 'workspace-write'), 'auto');
   assert.equal(resolvedPermissionModeFor('grok', 'danger-full-access'), 'bypassPermissions');
   // The other providers declare nothing: the mode goes through untouched.
   for (const backend of ['claude', 'codex', 'copilot', 'unknown-backend']) {
@@ -113,10 +116,10 @@ test('supportedModes: a stored override is judged as asked, since a backend fall
 test('supportedModes: moving an agent off grok judges the mode it will then run as written', () => {
   // `dontAsk` ran read-only on grok; on claude it runs as itself.
   assert.match(agentConfigRefusal({ backend: 'claude' }, { backend: 'grok', permission_mode: 'dontAsk' }, RESTRICTED) ?? '', /not allowed/);
-  assert.match(agentConfigRefusal({ backend: 'claude' }, { backend: 'grok', permission_mode: 'auto' }, relaxed('default')) ?? '', /above/);
+  assert.match(agentConfigRefusal({ backend: 'claude' }, { backend: 'grok', permission_mode: 'dontAsk' }, relaxed('auto')) ?? '', /above/);
   assert.equal(agentConfigRefusal({ backend: 'claude' }, { backend: 'grok', permission_mode: 'auto' }, RESTRICTED), null);
   // Moving onto grok lowers the level: nothing to judge.
-  assert.equal(agentConfigRefusal({ backend: 'grok' }, { backend: 'claude', permission_mode: 'auto' }, relaxed('plan')), null);
+  assert.equal(agentConfigRefusal({ backend: 'grok' }, { backend: 'claude', permission_mode: 'dontAsk' }, relaxed('plan')), null);
 });
 
 test('supportedModes: an installed backend that is inactive right now is still judged by what it runs', () => {
@@ -127,9 +130,9 @@ test('supportedModes: an installed backend that is inactive right now is still j
     saveBackendOverlay('grok', { disabled: true });
     assert.equal(catalogBackend('grok'), undefined);
     assert.ok(inactiveProfiles().some((p) => p.id === 'grok'));
-    assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'bypassPermissions']);
-    assert.equal(resolvedPermissionModeFor('grok', 'auto'), 'plan');
-    assert.match(agentConfigRefusal({ backend: 'claude' }, { backend: 'grok', permission_mode: 'auto' }, relaxed('default')) ?? '', /above/);
+    assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions']);
+    assert.equal(resolvedPermissionModeFor('grok', 'dontAsk'), 'plan');
+    assert.match(agentConfigRefusal({ backend: 'claude' }, { backend: 'grok', permission_mode: 'dontAsk' }, relaxed('auto')) ?? '', /above/);
     assert.match(agentConfigRefusal({ permission_mode: 'dontAsk' }, { backend: 'grok' }, RESTRICTED) ?? '', /dontAsk \(runs as plan on backend grok\)/);
   } finally { db.prepare('DELETE FROM backend_overlays').run(); }
   assert.ok(catalogBackend('grok'));
