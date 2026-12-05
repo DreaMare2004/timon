@@ -27,3 +27,9 @@ test('the code index is listed only while its module runs', () => {
 test('capabilities not read yet: the product\'s servers show, the code index waits', () => {
   assert.deepEqual(keys(null), PRODUCT);
 });
+
+test('capabilities without modules (an older daemon): the code index is absent, nothing throws', () => {
+  const older: Partial<Capabilities> = caps([]);
+  delete older.modules;
+  assert.deepEqual(keys(older as Capabilities), PRODUCT);
+});
