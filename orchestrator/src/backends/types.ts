@@ -102,6 +102,58 @@ export type ProviderRetryPayload = {
   kind: ProviderRetryKind;
 };
 
+/**
+ * Normalized event type for a request the agent's CLI makes to its HOST and
+ * waits on: it holds its turn until `Backend.answerHostRequest` answers it.
+ * Generic on purpose: `kind` says which request, and a kind the daemon does not
+ * know is declined at once (the CLI must never hang on a request nobody reads).
+ *
+ * Never persisted as is: the daemon turns it into its own record (for an
+ * elicitation, the card the user answers and its audit line).
+ */
+export const HOST_REQUEST = 'host_request';
+
+/** The kinds of host request the daemon knows how to route. */
+export const HOST_REQUEST_KINDS = ['elicitation'] as const;
+export type HostRequestKind = (typeof HOST_REQUEST_KINDS)[number];
+
+/**
+ * An MCP server asks the user to confirm or fill something in
+ * (`elicitation/create`): `form` shows `message` and the fields of
+ * `requestedSchema` (a flat JSON Schema object of primitive properties), `url`
+ * sends the user to `url` and only asks whether they went through with it.
+ * `requestedSchema` is the server's, as sent: the daemon reads it defensively.
+ */
+export type ElicitationHostRequest = {
+  type: typeof HOST_REQUEST;
+  kind: 'elicitation';
+  /** The CLI's id for this request, handed back to `answerHostRequest`. */
+  requestId: string;
+  /** The MCP server asking, as the agent's configuration names it. */
+  serverName: string;
+  message: string;
+  mode: 'form' | 'url';
+  requestedSchema: { readonly [key: string]: unknown } | null;
+  url?: string;
+};
+
+/** Payload of a `host_request` event, one member per kind. */
+export type HostRequestPayload = ElicitationHostRequest;
+
+/** A value the user entered in an elicitation form: a primitive, or the
+ *  choices of a multi-select field. */
+export type HostRequestValue = string | number | boolean | string[];
+
+/**
+ * The host's answer, the same three actions for every kind: `accept` (with the
+ * values entered, for a form), `decline` (the user, or Timon on their behalf,
+ * said no), `cancel` (nobody answered: dismissed, timed out, turn stopped).
+ */
+export type HostRequestAnswer = {
+  action: 'accept' | 'decline' | 'cancel';
+  content?: { [field: string]: HostRequestValue };
+};
+
 /** A pasted / attached image accompanying a user turn. `media_type` is
  *  the MIME (image/png, image/jpeg, …), `data` is base64-encoded
  *  contents (no `data:` prefix). Claude forwards these inline over
@@ -1122,6 +1174,8 @@ export interface Dialect {
   /** Cf. `Backend.setModel`. Absent = the dialect cannot switch live;
    *  the caller falls back to persisting the override. */
   setModel?(proc: ChildProcessWithoutNullStreams, model: string): Promise<boolean>;
+  /** Cf. `Backend.answerHostRequest`. */
+  answerHostRequest?(proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer): void;
   /** Cf. `Backend.maxPromptBytes`. */
   readonly maxPromptBytes?: number;
   dispose?(missionId: string): void;
@@ -1308,6 +1362,16 @@ export interface Backend {
    * orchestrator side (cf. `setMissionModel`).
    */
   setModel?(proc: ChildProcessWithoutNullStreams, model: string): Promise<boolean>;
+
+  /**
+   * Answers a `host_request` the live process emitted and waits on, by
+   * `requestId`. Must not throw, and must do nothing once the process's stdin
+   * is closed: the daemon also answers `cancel` to a process that is dying.
+   *
+   * OPTIONAL: absent ⇒ the backend cannot answer, and the daemon declines the
+   * request without asking anyone (nobody could hear the answer).
+   */
+  answerHostRequest?(proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer): void;
 
   /* Note: the model → backend mapping does NOT live here. It is
      declared in the catalogue (`./catalog.ts`) and resolved by

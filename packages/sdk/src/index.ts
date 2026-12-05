@@ -309,6 +309,21 @@ export type {
 } from './contract/forge.js';
 
 /**
+ * Google accounts, API 22 — host half. `ctx.google` (`google:use`, sensitive,
+ * scopes declared in the manifest's `google` block) lists the accounts the
+ * person granted to the plugin and calls Gmail, Calendar and Drive tools of
+ * Google's remote MCP servers; the token never leaves the daemon. Every result
+ * is marked Google content with its expiry. Errors carry a `code`.
+ */
+export type {
+  PluginGoogle, PluginGoogleAccount, PluginGoogleAccountChange, PluginGoogleAccountChangedEvent,
+  PluginGoogleAccountState, PluginGoogleConsent, PluginGoogleDecl, PluginGoogleElicitation,
+  PluginGoogleElicitationAnswer, PluginGoogleElicitationHandler, PluginGoogleEndpoint, PluginGoogleErrorCode,
+  PluginGoogleErrorDetails, PluginGoogleEventKind, PluginGoogleEventMap, PluginGoogleRetentionDueEvent,
+  PluginGoogleScope, PluginGoogleScopeRequest, PluginGoogleService, PluginGoogleToolCall, PluginGoogleToolResult,
+} from './contract/google.js';
+
+/**
  * Images from any public host, API 20 — host half. `ctx.fetchPublicImage`
  * (`http:public-images`, sensitive) needs no `pluginPolicy.http` entry: the
  * daemon makes a bare GET towards public addresses only and hands back the

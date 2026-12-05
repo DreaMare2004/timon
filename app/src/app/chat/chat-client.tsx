@@ -10,6 +10,7 @@ import { parseHistoryPurgedDays, purgeNotice } from '@/lib/mission-history-purge
 import {
   chatCacheEpoch, forgetChatMission, getCachedChatMission, historyDeltaUrl, newestEventId, parseHistoryDelta, putCachedChatMission,
 } from '@/lib/chat-mission-cache';
+import { GOOGLE_CONTENT_FIELD, googleContentGone, holdsGoogleContent, readGoogleContentMark, type GoogleContentMark } from '@/lib/google-content';
 import { openChat } from '@/lib/chat-navigation';
 import { sharedGet } from '@/lib/shared-read';
 import { markConversationShown, useAfterConversation } from '@/lib/load-priority';
@@ -107,6 +108,15 @@ import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/li
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
 import { ChatSecretRequestSlot } from '@/components/chat/secret-request-card';
+import { ChatElicitationSlot } from '@/components/chat/elicitation-card';
+import {
+  applyElicitationResolution,
+  ELICITATION_REQUEST_EVENT,
+  ELICITATION_RESOLVED_EVENT,
+  parseElicitationRequest,
+  parseElicitationResolution,
+  type ElicitationView,
+} from '@/lib/elicitations';
 import {
   applySecretRequestResolution,
   parseSecretRequest,
@@ -391,6 +401,9 @@ type ToolUse = {
    *  cut, restarted. Client-side only, set where a turn ends
    *  (`interruptUnfinishedTools`); a result that arrives later wins. */
   interrupted?: boolean;
+  /** The result was read from a Google account (`timon_google` on its
+   *  block): shown in the Google block, never past its date. */
+  google?: GoogleContentMark;
 };
 
 /** A call over without an answer: shown cut short, never as running. */
@@ -494,7 +507,7 @@ type CommittedChat = {
 
 type Msg = {
   id: string;
-  role: 'user' | 'agent' | 'permission' | 'command' | 'proposal' | 'notice' | 'avatar' | 'ui' | 'secret' | 'fence';
+  role: 'user' | 'agent' | 'permission' | 'command' | 'proposal' | 'notice' | 'avatar' | 'ui' | 'secret' | 'fence' | 'elicitation';
   tag?: 'mission' | 'routine';
   /** Set when the `user` turn was injected by an agent or the daemon: the
    *  bubble then shows that sender, on the agent side, not "you". */
@@ -579,6 +592,8 @@ type Msg = {
   secretRequest?: SecretRequestView;
   /** A path the mission fence refused, with a folder the daemon offers to open (role === 'fence'). */
   fenceGrant?: FenceGrantView;
+  /** An MCP server asks the person to confirm or fill in a form (role === 'elicitation'). */
+  elicitation?: ElicitationView;
   /** The picture the main agent asks for in its setup conversation (role === 'avatar'). */
   avatarRequest?: SetupAvatarRequest;
   /** Out-of-conversation info line (role === 'notice'): a model change
@@ -2890,6 +2905,9 @@ export function ChatClient({
     const shown = committedChat.current;
     const id = activeMissionId.current;
     if (!shown || !id || shown.missionId !== id || lastEventId.current === null) return;
+    // Google content is read again from the daemon, never from this cache: a
+    // disconnect or the 30-day retention erases it there, not here.
+    if (holdsGoogleContent(shown.state.messages)) { forgetChatMission(id); return; }
     putCachedChatMission<ChatCacheState>(id, {
       lastEventId: lastEventId.current,
       bytes: cacheBytes.current,
@@ -3276,7 +3294,7 @@ export function ChatClient({
     if (!target) return;
     // A card older than the mounted window has no node to scroll to yet:
     // widen the window first, this effect runs again once it is mounted.
-    const index = messages.findIndex((m) => m.perm?.request_id === target || m.cmd?.id === target || m.proposal?.id === target || m.secretRequest?.id === target || m.fenceGrant?.id === target);
+    const index = messages.findIndex((m) => m.perm?.request_id === target || m.cmd?.id === target || m.proposal?.id === target || m.secretRequest?.id === target || m.fenceGrant?.id === target || m.elicitation?.id === target);
     // Older than the loaded history: read back until it is in, page by page
     // (each page lands in `messages`, which runs this effect again).
     if (index < 0 && hasOlderHistory) {
@@ -4104,6 +4122,26 @@ export function ChatClient({
       refreshRailLive();
       return;
     }
+    // An MCP server asks the person to confirm an action or fill in a form; the
+    // agent's turn waits. The request is persisted, its outcome too (the audit
+    // line, values never included): a replay rebuilds the card as it ended.
+    if (meta.type === ELICITATION_REQUEST_EVENT) {
+      const request = parseElicitationRequest(payload);
+      if (!request) return;
+      setMessages((m) => {
+        if (m.some((x) => x.elicitation?.id === request.id)) return m;
+        return [...m, { id: 'elicitation:' + request.id, role: 'elicitation', t: fmtTimeAt(meta.timestamp), content: '', elicitation: request }];
+      });
+      refreshRailLive();
+      return;
+    }
+    if (meta.type === ELICITATION_RESOLVED_EVENT) {
+      const resolution = parseElicitationResolution(payload);
+      if (!resolution) return;
+      setMessages((m) => m.map((x) => (x.elicitation?.id === resolution.id ? { ...x, elicitation: applyElicitationResolution(x.elicitation, resolution) } : x)));
+      refreshRailLive();
+      return;
+    }
     // A screen arrangement the agent proposes (`widgets_propose`). Persisted with
     // its outcome, like a command request: a replay rebuilds the final card.
     // The main agent asks for its picture (`setup_request_avatar`): a card, answered once.
@@ -4356,7 +4394,7 @@ export function ChatClient({
         return;
       }
       let html = '';
-      const toolResults: Array<{ id: string; content: unknown; isError: boolean }> = [];
+      const toolResults: Array<{ id: string; content: unknown; isError: boolean; google: GoogleContentMark | null }> = [];
       // Browser annotations posted from the bubble: their thumbnails belong to the card.
       const attachment = readAnnotationAttachment(payload.origin);
       const annotations = attachment ? annotationCardView(attachment, userEventImages(raw)) : undefined;
@@ -4387,6 +4425,7 @@ export function ChatClient({
               id: b.tool_use_id,
               content: b.content,
               isError: b.is_error === true,
+              google: readGoogleContentMark(b[GOOGLE_CONTENT_FIELD]),
             });
           }
         }
@@ -4400,9 +4439,13 @@ export function ChatClient({
               const tr = toolResults.find((x) => x.id === t.id);
               if (!tr || t.result) return t;
               touched = true;
+              // Google content past its date is not even kept: the block
+              // shows the expiry marker, whatever the daemon still stored.
+              const gone = googleContentGone(tr.google, Date.now());
               return {
                 ...t,
-                result: { text: toolResultText(tr.content), isError: tr.isError },
+                result: { text: gone ? '' : toolResultText(tr.content), isError: tr.isError },
+                ...(tr.google ? { google: tr.google } : {}),
               };
             });
             return touched ? { ...msg, tools } : msg;
@@ -6526,7 +6569,7 @@ export function ChatClient({
                   agentName={agent.name}
                   accent={accentColor}
                   highlighted={Boolean(
-                    highlightedPermId && (m.perm?.request_id ?? m.cmd?.id ?? m.proposal?.id ?? m.secretRequest?.id ?? m.fenceGrant?.id) === highlightedPermId,
+                    highlightedPermId && (m.perm?.request_id ?? m.cmd?.id ?? m.proposal?.id ?? m.secretRequest?.id ?? m.fenceGrant?.id ?? m.elicitation?.id) === highlightedPermId,
                   )}
                   terminalScope={terminalScope}
                   iconUrl={avatarIconUrl}
@@ -7416,6 +7459,21 @@ function MessageBody({
         {compact ? null : <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}
         <div className="flex min-w-0 flex-col gap-1">
           <ChatSecretRequestSlot request={msg.secretRequest} highlighted={highlighted} />
+          <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{msg.t}</span>
+        </div>
+      </div>
+    );
+  }
+  if (msg.role === 'elicitation' && msg.elicitation) {
+    return (
+      <div
+        // Same columns as the bubbles above and below: the request comes through the agent's call.
+        className={cn('grid w-full min-w-0 grid-cols-1 items-start gap-3 scroll-mt-24', !compact && 'sm:grid-cols-[34px_minmax(0,1fr)_34px]')}
+        data-perm-id={msg.elicitation.id}
+      >
+        {compact ? null : <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}
+        <div className="flex min-w-0 flex-col gap-1">
+          <ChatElicitationSlot request={msg.elicitation} highlighted={highlighted} />
           <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{msg.t}</span>
         </div>
       </div>

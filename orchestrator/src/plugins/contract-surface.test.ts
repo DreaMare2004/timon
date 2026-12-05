@@ -213,7 +213,11 @@ export function describeSurface(value: object, prefix = ''): Record<string, { ty
  *  (`fetch`). A narrower context would let a removal go unnoticed. */
 function fullContext() {
   const res = readManifest({
-    timon: { id: 'surface-probe', apiVersion: PLUGIN_API_VERSION, permissions: [...PLUGIN_PERMISSIONS] },
+    timon: {
+      id: 'surface-probe', apiVersion: PLUGIN_API_VERSION, permissions: [...PLUGIN_PERMISSIONS],
+      // `google:use` comes with the scopes it asks for.
+      google: { scopes: ['gmail.readonly'] },
+    },
   });
   assert.equal(res.ok, true);
   if (!res.ok) throw new Error('unreachable');

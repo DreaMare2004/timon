@@ -9,7 +9,7 @@
  */
 import type { Assert, Equals } from '../type-equality.js';
 import type {
-  PLUGIN_API_VERSION, PluginDictationDecl, PluginDictationEngineDecl, PluginHttpDecl, PluginHttpHostDecl, PluginKind,
+  PLUGIN_API_VERSION, PLUGIN_GOOGLE_SCOPES, PluginDictationDecl, PluginGoogleDecl, PluginDictationEngineDecl, PluginHttpDecl, PluginHttpHostDecl, PluginKind,
   PluginManifest, PluginMascotDecl, PluginProviderDecl, PluginSecretDecl, PluginSetting, PluginWebhookDecl,
 } from './manifest.js';
 import type {
@@ -26,6 +26,9 @@ import type {
   PluginSetting as ContractPluginSetting,
   PluginWebhookDecl as ContractPluginWebhookDecl,
 } from './sdk-contract/manifest.js';
+import type {
+  PluginGoogleDecl as ContractPluginGoogleDecl, PluginGoogleScope as ContractPluginGoogleScope,
+} from './sdk-contract/google.js';
 
 type _ApiVersionMatchesContract = Assert<Equals<typeof PLUGIN_API_VERSION, typeof CONTRACT_PLUGIN_API_VERSION>>;
 type _PluginKindMatchesContract = Assert<Equals<PluginKind, ContractPluginKind>>;
@@ -37,6 +40,8 @@ type _PluginDictationDeclMatchesContract = Assert<Equals<PluginDictationDecl, Co
 type _PluginSecretDeclMatchesContract = Assert<Equals<PluginSecretDecl, ContractPluginSecretDecl>>;
 type _PluginHttpHostDeclMatchesContract = Assert<Equals<PluginHttpHostDecl, ContractPluginHttpHostDecl>>;
 type _PluginMascotDeclMatchesContract = Assert<Equals<PluginMascotDecl, ContractPluginMascotDecl>>;
+type _PluginGoogleDeclMatchesContract = Assert<Equals<PluginGoogleDecl, ContractPluginGoogleDecl>>;
+type _PluginGoogleScopesMatchContract = Assert<Equals<(typeof PLUGIN_GOOGLE_SCOPES)[number], ContractPluginGoogleScope>>;
 type _PluginHttpDeclMatchesContract = Assert<Equals<PluginHttpDecl, ContractPluginHttpDecl>>;
 /** The daemon's `Omit<…> & { kind }` as one object: the contract spells the manifest out flat (TODO #578). */
 type Flatten<T> = { [K in keyof T]: T[K] };

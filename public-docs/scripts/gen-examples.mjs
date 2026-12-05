@@ -3,6 +3,9 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {resolve, dirname} from 'node:path';
 const site = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const root = resolve(site, '../examples');
+// Packages kept in examples/ but not published yet: Google has not verified the
+// app behind ctx.google, so the cookbook leaves its example out until it does.
+const unpublished = ['plugin-google-mail'];
 export const examples = [
   ['island', 'Content in a workspace tab or split', 'Client API 8. Registers example-island:board in island.content. Ask an agent to open it with id demo through islands_propose; its button opens or drags another board. The host owns tabs and resize controls. No host entry or permissions.', [['lib/client.js', 'export function apply', null]], 'island'],
   ['widget', 'A movable card', 'Use this for a browser-only card. React comes from the platform; the returned slot disposer releases the card when the plugin unloads.', [['lib/client.js', 'export function apply', null]], 'widget'],
@@ -58,7 +61,7 @@ export const examples = [
 ];
 /** The cookbook page, rebuilt from `examples/`. Throws when a package has no entry above, or an entry no package. */
 export function renderExamples() {
-  const actual = readdirSync(root).filter(x => x.startsWith('plugin-')).sort();
+  const actual = readdirSync(root).filter(x => x.startsWith('plugin-') && !unpublished.includes(x)).sort();
   const listed = examples.map(x => `plugin-${x[0]}`).sort();
   if (JSON.stringify(actual) !== JSON.stringify(listed)) {
     const missing = actual.filter(x => !listed.includes(x)), stale = listed.filter(x => !actual.includes(x));

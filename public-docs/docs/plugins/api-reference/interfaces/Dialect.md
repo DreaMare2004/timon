@@ -231,6 +231,32 @@ and "supported but unavailable" are not "unsupported".
 
 ***
 
+### answerHostRequest()?
+
+> `optional` **answerHostRequest**(`proc`, `requestId`, `answer`): `void`
+
+Cf. `Backend.answerHostRequest`.
+
+#### Parameters
+
+##### proc
+
+`ChildProcessWithoutNullStreams`
+
+##### requestId
+
+`string`
+
+##### answer
+
+`HostRequestAnswer`
+
+#### Returns
+
+`void`
+
+***
+
 ### buildSpawn()
 
 > **buildSpawn**(`opts`, `profile`): `Promise`\<[`SpawnResult`](../type-aliases/SpawnResult.md)\>

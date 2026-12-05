@@ -1102,6 +1102,33 @@ API 13: `browser_annotation_created|updated|sent|resolved|dismissed|purged` also
 
 ##### Call Signature
 
+> **on**\<`K`\>(`kind`, `handler`): () => `void`
+
+API 22: `google.account.changed`, `google.retention.due` also need `google:use`;
+only for the accounts granted to this plugin. They run as the plugin itself.
+
+###### Type Parameters
+
+###### K
+
+`K` *extends* [`PluginGoogleEventKind`](PluginGoogleEventKind.md)
+
+###### Parameters
+
+###### kind
+
+`K`
+
+###### handler
+
+(`ev`) => `void` \| `Promise`\<`void`\>
+
+###### Returns
+
+() => `void`
+
+##### Call Signature
+
 > **on**(`kind`, `handler`): () => `void`
 
 ###### Parameters
@@ -1348,6 +1375,38 @@ calls of one plugin run at once (`busy`). Errors carry a `code`
 ##### Returns
 
 `Promise`\<`Readonly`\<\{ `project`: `string`; `repo`: `string`; `url`: `string`; \}\> \| `undefined`\>
+
+***
+
+### google
+
+> **google**: [`PluginGoogle`](PluginGoogle.md)
+
+Gmail, Calendar and Drive of the Google accounts connected to Timon
+(API 22), `google:use` (sensitive) and the manifest's `google.scopes`.
+Every call goes through Google's remote MCP servers with the account's
+token, which stays in the daemon: there is no member that hands it out.
+
+A plugin sees only the accounts the person granted to it. The grant comes
+with a consent: `requestScopes` (or the `consentUrl` of a `scope_missing`
+error) returns Google's consent page, and once the person agrees, the
+account is granted to this plugin for the scopes asked. A plugin may ask
+for all its scopes at once. The person withdraws a grant in Timon's Google
+connector page.
+
+`callTool` picks Google's endpoint per call: `v1self` (default) or `v1`,
+whose sensitive tools (sending a mail…) ask the person to confirm during
+the call. `v1` needs a person: a call in a request a signed-in person made,
+or for an attended mission; a job or an unattended mission gets
+`elicitation_unavailable`. A confirmation goes
+to `onElicitation`, which shows it; only the person's session accepts it
+(`answerElicitation`), and with nobody to ask it is declined at once.
+
+Every result is marked `{ source: 'google', account, expires_at }`: what
+the plugin derives from it is dropped by `expires_at` (30 days at most),
+on `google.retention.due`, and at once on `google.account.changed` with
+`change: 'removed'`. In a request, only the accounts the caller connected.
+Errors carry a `code` (`PluginGoogleErrorCode`) and `details`.
 
 ***
 

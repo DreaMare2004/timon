@@ -171,6 +171,7 @@
     "paste_not_offered": "Cette demande ne propose pas de coller une commande.",
     "already_dismissed": "Introuvable, ou déjà écarté.",
     "mcp_not_found": "Serveur MCP introuvable.",
+    "mcp_managed": "Ce serveur MCP est géré par le connecteur Google : modifiez ou retirez le compte Google depuis sa page.",
     "mcp_fields_required": "Un serveur MCP a besoin d'un identifiant et d'un transport.",
     "mcp_refused": "Cette demande sur le serveur MCP a été refusée : {detail}",
     "mcp_oauth_http_only": "La connexion ne s'applique qu'à un serveur MCP joint en HTTP.",
@@ -737,6 +738,18 @@
     "remote_origin_required": "Un Chrome qui s'appaire par l'adresse de l'application doit indiquer l'adresse HTTPS qu'il utilise.",
     "local_only_route": "Cette route est réservée au Chrome de l'ordinateur où tourne Timon.",
     "relay_requires_remote_pairing": "Cette extension a été appairée sur l'ordinateur où tourne Timon : appairez-la de nouveau par cette adresse.",
+    "google_unavailable": "Google n'est pas disponible dans ce build.",
+    "google_client_misconfigured": "Le client Google de ce Timon est mal configuré : vérifiez le réglage nommé dans le journal du daemon.",
+    "google_not_connected": "Ce compte Google n'est pas connecté.",
+    "google_reconnect_required": "Ce compte Google doit être reconnecté.",
+    "google_upstream": "Google est injoignable. Réessayez.",
+    "google_no_service": "Choisissez au moins un service.",
+    "google_failed": "Le connecteur Google n'a pas pu terminer la demande.",
+    "google_grant_not_found": "Ce compte Google n'a pas été accordé à ce plugin.",
+    "google_consent_not_found": "Cette demande a expiré ou a déjà reçu une réponse.",
+    "elicitation_answer_invalid": "Cette réponse n'est pas valide : choisissez accepter, refuser ou annuler.",
+    "elicitation_content_invalid": "Cette réponse ne correspond pas à ce que le connecteur a demandé. Vérifiez les champs et réessayez.",
+    "elicitation_gone": "Cette demande n'attend plus de réponse : elle a déjà reçu une réponse ou elle a expiré.",
     "agent_display_name_refused": "{reason, select, control {Un nom tient sur une seule ligne, sans caractère de contrôle.} bidi {Un nom ne peut pas contenir de caractère qui change le sens du texte.} invisible {Un nom doit contenir au moins un caractère visible.} too_long {Ce nom est trop long : 64 caractères au maximum.} other {Ce nom ne peut pas être utilisé.}}"
   }
 }

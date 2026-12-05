@@ -37,6 +37,7 @@ import {
 import { projectOfTask, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
 import { resolveMissionCwd } from './mission-cwd.js';
 import { noteToolCalls, noteToolResults, type WriteScope } from './cross-project-writes.js';
+import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
@@ -65,7 +66,7 @@ import type { FenceTarget } from './host/isolation.js';
 import { journalDirectSkillReads } from './skill-reads.js';
 import {
   getBackend, backendMetadata, assertBackendEnabled, backendForModel, catalogBackend, catalogClaimsModel, asBackendName,
-  ASSISTANT_DELTA, PROVIDER_RETRY, backendCapabilities, backendNames, canReadSkillOnDemand, defaultBackendName, implicitBackendName, nativeRewindStrategy,
+  ASSISTANT_DELTA, HOST_REQUEST, PROVIDER_RETRY, backendCapabilities, backendNames, canReadSkillOnDemand, defaultBackendName, implicitBackendName, nativeRewindStrategy,
   type Backend, type BackendCapabilities, type BackendName, type BuildSpawnOpts, type ImageAttachment, type NormalizedEvent, type SpawnResult,
   type RemoteSessionHost, type RemoteSessionResume, type SessionDriver, type SessionEnd,
   type PermissionModel,
@@ -125,6 +126,7 @@ import { missionEgressEnv } from './egress/service.js';
 import { baseBackendId, isAccountInstanceId, splitBackendInstance } from './backends/instance-id.js';
 import { backendOwnerPlugin, backendTrust, type BackendTrust } from './backends/registry.js';
 import { DEFAULT_BACKEND_CAPABILITIES } from './backends/types.js';
+import { cancelMissionElicitations, routeHostRequest } from './elicitations.js';
 import { BUILTIN_DECLARATIONS } from './backends/builtin-declarations.js';
 import { checkDaemonNode, chooseLaunchNode, launchInterpreter, NoTrustedNodeError, withLaunchPath, type DaemonNodeCheck } from './host/launch-path.js';
 import { withNpmNativeEnv } from './host/binary-path.js';
@@ -2796,6 +2798,8 @@ async function spawnTurn(args: {
     running.delete(missionId);
     // Lets go of the pipes and rejects what the driver still waits for.
     agent.session?.close();
+    // Nobody is left to hear an answer: retire the cards this process opened.
+    cancelMissionElicitations(missionId, 'process_exit');
     // This session is over here: nothing left for a later boot to reattach.
     if (remote) dbApi.setMissionRemoteResume(missionId, null);
     if (launchObserver?.failed(new Error(`backend ${backend.name} exited before starting its turn`))) return;
@@ -4570,6 +4574,7 @@ export function interruptAgent(missionId: string): InterruptOutcome {
   // left behind would be reaped as a replayable `killed`.
   if (live.session?.speaksProtocol && turnActive && !dbApi.getTaskByMission(missionId)) {
     logTurnInterrupted(missionId, { resumable, backend: backendName, turn_active: true });
+    cancelMissionElicitations(missionId, 'interrupted');
     void live.session.cancel();
     console.log(
       `[interrupt] mission ${missionId.slice(0, 8)} (${live.agentName}, ${backendName}) `
@@ -4579,6 +4584,8 @@ export function interruptAgent(missionId: string): InterruptOutcome {
   }
   live.terminationIntent = 'interrupted';
   logTurnInterrupted(missionId, { resumable, backend: backendName, turn_active: turnActive });
+  // Before the kill, while stdin still listens: the MCP server hears "cancel", not silence.
+  cancelMissionElicitations(missionId, 'interrupted');
   try { live.handle.kill('SIGTERM'); } catch { /* already dead: the exit handler will do the rest */ }
   console.log(
     `[interrupt] mission ${missionId.slice(0, 8)} (${live.agentName}, ${backendName}) `
@@ -5041,9 +5048,12 @@ function trackPendingPermissions(): void {
     // A mission that ends with a card open never sees its resolved/expired.
     if (ev.kind === 'mission_complete') pendingPermMissions.delete(ev.missionId);
     if (ev.kind !== 'event') return;
-    if (ev.type === 'permission_request') {
+    // An MCP elicitation waits on the person the same way (`elicitations.ts`);
+    // its `elicitation_resolved` closes a card only when one was opened.
+    const elicitationClosed = ev.type === 'elicitation_resolved' && (ev.payload as { card?: unknown } | null)?.card === true;
+    if (ev.type === 'permission_request' || ev.type === 'elicitation_request') {
       pendingPermMissions.set(ev.missionId, (pendingPermMissions.get(ev.missionId) ?? 0) + 1);
-    } else if (ev.type === 'permission_resolved' || ev.type === 'permission_expired') {
+    } else if (ev.type === 'permission_resolved' || ev.type === 'permission_expired' || elicitationClosed) {
       const n = (pendingPermMissions.get(ev.missionId) ?? 0) - 1;
       if (n <= 0) pendingPermMissions.delete(ev.missionId);
       else pendingPermMissions.set(ev.missionId, n);
@@ -7036,6 +7046,22 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     bus.publish({ kind: 'event_delta', missionId: agent.missionId, type, payload });
     return;
   }
+  // The CLI holds its turn on a request to its host (an MCP elicitation): it
+  // becomes the daemon's own record (card, audit line), never a raw event.
+  if (type === HOST_REQUEST) {
+    // Bound to THIS process: an answer must not reach a later respawn.
+    const { backend, proc } = agent;
+    routeHostRequest({
+      missionId: agent.missionId,
+      agent: agent.agentName,
+      payload,
+      unattended: unattendedMission(agent.missionId),
+      answer: backend.answerHostRequest && proc
+        ? (requestId, answer) => backend.answerHostRequest!(proc, requestId, answer)
+        : null,
+    });
+    return;
+  }
   // Before the rate-limit reading below, whose verdict belongs to the new turn.
   if (selfOpenedTurn(agent, type)) beginTurn(agent);
   // The provider retries on its own: the turn goes on (TODO #459). Counted so
@@ -7173,6 +7199,10 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     if (steered) stored = { ...(payload as Record<string, unknown>), timon_steered: true };
     agent.providerRetries = undefined;
   }
+  // Google's tool results carry their origin and deadline from the first write
+  // on: the 30-day retention and a disconnect erase them by that mark.
+  if (type === 'assistant') noteGoogleToolUses(agent.missionId, payload);
+  else if (type === 'user') stored = markGoogleToolResults(agent.missionId, stored);
   const row = type === 'assistant' || type === 'result' ? db.transaction(() => {
     // Keep the journal and the mission total together if the daemon stops mid-write.
     const event = dbApi.insertEvent(agent.missionId, type, stored);

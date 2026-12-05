@@ -27,8 +27,8 @@ import { scopedDb } from '../../users/scoped-db.js';
 import { AgentNoCwdError, browseAgentFiles, deleteAgentPath, mkdirAgentPath, moveAgentPath, openAgentFileRaw, openExternalFileRaw, readExternalFile, renameAgentPath, writeAgentFile, writeExternalFile } from '../../files.js';
 import { sendMedia } from '../../media-send.js';
 import { handleSpawn } from '../../http-helpers.js';
-import { defaultExcludedMcpIds, deleteMcp, getMcp, listMcp, mcpOAuthClient, missionTransport, presentMcpServer, redactMcpServer, setMcpOAuth, type McpHttpConfig, type McpStdioConfig, upsertMcp } from '../../mcp.js';
-import { buildAuthorizeUrl, discoverOAuth, dynamicRegister, exchangeCode, OAUTH_CALLBACK_PATH, OAuthExchangeError, oauthErrorCode, oauthRedirectUri, oauthReturnPath, oauthState, pkcePair, putPending, settleState, takePending, usedState, type OAuthReturn } from '../../oauth.js';
+import { defaultExcludedMcpIds, deleteMcp, getMcp, isGoogleMcpServer, McpManagedServerError, listMcp, mcpOAuthClient, missionTransport, presentMcpServer, redactMcpServer, setMcpOAuth, type McpHttpConfig, type McpStdioConfig, upsertMcp } from '../../mcp.js';
+import { buildAuthorizeUrl, discoverOAuth, dynamicRegister, exchangeCode, OAUTH_CALLBACK_PATH, OAuthExchangeError, OAuthFlowError, oauthErrorCode, oauthFlowCompletion, oauthRedirectUri, oauthReturnPath, oauthState, pkcePair, putPending, settleState, takePending, usedState, type OAuthReturn } from '../../oauth.js';
 import { apiPort } from '../../api-url.js';
 import { agentDir, skillFile } from '../../paths.js';
 import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseMachineRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps, storedComputerUseApps, storedComputerUseMachine, type AgentConfig as StoredAgentConfig } from '../../agent-config.js';
@@ -2209,6 +2209,28 @@ export function registerRoutes(app: express.IRouter): void {
         : 'The publisher sent no authorization code. Start the authorization again from Timon.' });
       return;
     }
+    if (pending.kind) {
+      // Another module's flow (a Google account): it exchanges and stores, this route keeps the rest.
+      const complete = oauthFlowCompletion(pending.kind);
+      if (!complete) {
+        settleState(state, 'failed');
+        refuse(503, { mcpId: pending.mcp_id, back,
+          message: 'The module that started this authorization is switched off. Turn it on, then start again from Timon.' });
+        return;
+      }
+      try {
+        const done = await complete(pending, code);
+        settleState(state, 'ok');
+        sendOAuthCallbackPage(res, 200, { ok: true, mcpId: pending.mcp_id, back, message: done.message });
+      } catch (err) {
+        settleState(state, 'failed');
+        refuse(500, { mcpId: pending.mcp_id, back,
+          message: err instanceof OAuthExchangeError || err instanceof OAuthFlowError
+            ? err.message
+            : 'The authorization could not be completed. Start it again from Timon.' });
+      }
+      return;
+    }
     try {
       const tokens = await exchangeCode(
         pending.metadata, pending.client, pending.redirect_uri, code, pending.code_verifier,
@@ -2242,6 +2264,10 @@ export function registerRoutes(app: express.IRouter): void {
         return;
       }
       if (rejectIfDenied(req, res, 'mcp:manage')) return;
+      if (isGoogleMcpServer(req.params.id)) {
+        res.status(409).json(apiError('mcp_managed', new McpManagedServerError(req.params.id).message));
+        return;
+      }
       const ok = deleteMcp(req.params.id);
       if (!ok) {
         res.status(404).json(apiError('mcp_not_found', 'mcp not found'));

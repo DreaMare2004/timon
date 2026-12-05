@@ -46,6 +46,8 @@ const DERIVED_TWINS: Record<string, string> = {
   PluginBrowserAnnotationDetail: 'browser-annotations.ts',
   PluginBrowserAnnotationEventKind: 'plugins/browser-annotation-events.ts',
   PluginBrowserRecordingEventKind: 'plugins/browser-recording-events.ts',
+  PluginGoogleEventKind: 'plugins/google-facade.ts',
+  PluginGoogleScope: 'plugins/manifest-contract-guards.ts',
   PluginMemoryEventKind: 'memory-rule-events.ts',
   PluginMissionEventKind: 'plugins/mission-events.ts',
   PluginProjectEventKind: 'plugins/project-events.ts',
