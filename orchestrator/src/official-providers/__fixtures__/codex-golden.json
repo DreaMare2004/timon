@@ -90,7 +90,7 @@
     "env": {
       "CODEX_HOME": "<HOME>"
     },
-    "initialStdin": "# Instructions\nAgent de test.\n\n# Task\nBonjour.",
+    "initialStdin": "Bonjour.",
     "config": {
       "sandbox_workspace_write": [
         "network_access = true",
