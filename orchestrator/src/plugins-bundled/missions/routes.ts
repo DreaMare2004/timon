@@ -75,6 +75,7 @@ import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
 import { crossProjectWriteGuard } from '../../cross-project-guard.js';
+import { registerElicitationRoutes } from './elicitation-routes.js';
 
 /** What claude's PreToolUse hook sends: the call, as the hook received it. */
 const WriteGuardBodySchema = z.object({
@@ -2237,6 +2238,8 @@ export function registerRoutes(
       res.status(500).json(apiError('write_guard_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
+
+  registerElicitationRoutes(app);
 
   app.get('/api/permissions', (req, res) => {
     const missionId = typeof req.query.mission_id === 'string' ? req.query.mission_id : undefined;

@@ -744,6 +744,9 @@
     "google_no_service": "Choisissez au moins un service.",
     "google_failed": "Le connecteur Google n'a pas pu terminer la demande.",
     "google_grant_not_found": "Ce compte Google n'a pas été accordé à ce plugin.",
-    "google_consent_not_found": "Cette demande a expiré ou a déjà reçu une réponse."
+    "google_consent_not_found": "Cette demande a expiré ou a déjà reçu une réponse.",
+    "elicitation_answer_invalid": "Cette réponse n'est pas valide : choisissez accepter, refuser ou annuler.",
+    "elicitation_content_invalid": "Cette réponse ne correspond pas à ce que le connecteur a demandé. Vérifiez les champs et réessayez.",
+    "elicitation_gone": "Cette demande n'attend plus de réponse : elle a déjà reçu une réponse ou elle a expiré."
   }
 }

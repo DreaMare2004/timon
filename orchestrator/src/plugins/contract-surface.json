@@ -2274,6 +2274,7 @@
         "openSession?": "((args: SessionOpenArgs) => SessionDriver) | undefined",
         "isSessionNotFoundError?": "((stderr: string) => boolean) | undefined",
         "setModel?": "((proc: ChildProcessWithoutNullStreams, model: string) => Promise<boolean>) | undefined",
+        "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "maxPromptBytes?": "number | undefined",
         "dispose?": "((missionId: string) => void) | undefined",
         "enrichEvent?": "((ev: NormalizedEvent, missionId: string) => NormalizedEvent) | undefined"
@@ -2311,11 +2312,11 @@
         "cfg": "ProviderAgentConfig",
         "missionId": "string",
         "memoryDir?": "string | undefined",
+        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined",
         "timonMcp?": "boolean | undefined",
         "readOnlyTools?": "boolean | undefined",
         "agentCommand?": "boolean | undefined",
-        "oneShot?": "boolean | undefined",
-        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined"
+        "oneShot?": "boolean | undefined"
       }
     },
     "SpawnResult": {
@@ -2494,6 +2495,7 @@
         "nativeRewind?": "((ctx: { readonly missionId: string; readonly sessionId: string; readonly events: readonly { readonly id: number; readonly type: string; readonly payload: string; }[]; readonly scratch: string | null; }) => Promise<{ readonly resume: string | null; readonly resumeAt?: string; }>) | undefined",
         "extractSessionId": "(ev: NormalizedEvent) => string | null",
         "spans?": "((ev: NormalizedEvent, state: SpanState, eventId: number) => SpanOp[]) | undefined",
+        "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "dispose?": "((missionId: string) => void) | undefined",
         "enrichEvent?": "((ev: NormalizedEvent, missionId: string) => NormalizedEvent) | undefined",
         "transport": "\"remote\"",
@@ -3212,6 +3214,18 @@
         "win32-arm64"
       ],
       "since": 20
+    },
+    "provider.HOST_REQUEST": {
+      "type": "string",
+      "value": "host_request",
+      "since": 22
+    },
+    "provider.HOST_REQUEST_KINDS": {
+      "type": "array",
+      "value": [
+        "elicitation"
+      ],
+      "since": 22
     }
   },
   "kitTypes": {
@@ -3239,6 +3253,7 @@
         "openRemoteSession?": "((args: Omit<RemoteSessionOpenArgs, \"profileId\" | \"env\" | \"launch\">) => SessionDriver) | undefined",
         "isSessionNotFoundError?": "((stderr: string) => boolean) | undefined",
         "setModel?": "((proc: ChildProcessWithoutNullStreams, model: string) => Promise<boolean>) | undefined",
+        "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "maxPromptBytes?": "number | undefined",
         "nativeCompact?": "NativeCompact | undefined",
         "runNativeCompact?": "((opts: RunNativeCompactOpts) => Promise<NativeCompactResult | void>) | undefined",
@@ -3274,7 +3289,8 @@
         "kind": "\"lines\"",
         "parseLine": "(line: string) => NormalizedEvent[]",
         "extractSessionId": "(ev: NormalizedEvent) => string | null",
-        "writeUserInput": "(io: SessionStdio, text: string, images?: ImageAttachment[]) => void"
+        "writeUserInput": "(io: SessionStdio, text: string, images?: ImageAttachment[]) => void",
+        "answerHostRequest?": "((io: SessionStdio, requestId: string, answer: HostRequestAnswer) => void) | undefined"
       }
     },
     "ProcessDriverCodec": {

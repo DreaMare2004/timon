@@ -797,6 +797,9 @@
     "google_no_service": "Choose at least one service.",
     "google_failed": "The Google connector could not complete the request.",
     "google_grant_not_found": "This plugin was not granted this Google account.",
-    "google_consent_not_found": "This request has expired or was already answered."
+    "google_consent_not_found": "This request has expired or was already answered.",
+    "elicitation_answer_invalid": "This answer is not valid: choose accept, decline or cancel.",
+    "elicitation_content_invalid": "This answer does not match what the connector asked for. Check the fields and try again.",
+    "elicitation_gone": "This request is no longer waiting: it was already answered or it expired."
   }
 }
