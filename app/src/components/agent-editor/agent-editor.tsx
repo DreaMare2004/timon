@@ -59,7 +59,7 @@ import { formatTokens } from '@/lib/agent-injections';
 import { AgentAvatar, agentIdentity, avatarModeOf, lookOfAgent, type AgentAvatarMode } from '@/components/agent-avatar';
 import { defaultLookFor, type AgentLook } from '@/components/mascot/agent-look';
 import { AvatarTab, shownAvatarMode } from '@/components/agent-editor/avatar-tab';
-import { OrchestrationSection, type OrchestrationAgent } from '@/components/agent-editor/orchestration-section';
+import { OrchestrationSection, sameSelection, selectionOf, writeOrchestrates, type OrchestrationAgent, type Selection } from '@/components/agent-editor/orchestration-section';
 import { ReportingLine } from '@/components/agent-editor/reporting-line';
 import { dropsReportsTo, type HierarchyWorkspace } from '@/lib/hierarchy';
 import { AgentFoldersSection } from '@/components/agent-folders/agent-folders-section';
@@ -419,11 +419,13 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   // The identifier is an advanced edit: folded until asked for, or until a save refuses it.
   const [identifierOpen, setIdentifierOpen] = useState(false);
   const [identifierTyped, setIdentifierTyped] = useState(false);
-  // The Orchestration tab keeps its own selection until Apply; it reports it
-  // here so the close guard sees it. `orchestrationEpoch` remounts the tab
-  // when the editor drops its edits (another agent, or the same one reloaded).
-  const [orchestrationDirty, setOrchestrationDirty] = useState(false);
-  const [orchestrationEpoch, setOrchestrationEpoch] = useState(0);
+  // The Orchestration tab's pick, part of the draft: Save writes it with the
+  // rest. `null` while untouched, so the tab follows the stored list. It goes
+  // through its own protected route, hence held apart from `draft`.
+  const [orchestration, setOrchestration] = useState<Selection | null>(null);
+  const [orchestrationError, setOrchestrationError] = useState<string | null>(null);
+  const orchestrationDirty = orchestration !== null && !!selected?.name
+    && !sameSelection(orchestration, selectionOf(selected.orchestrates));
   const unsaved = dirty || orchestrationDirty;
   const [saving, setSaving] = useState(false);
   // Import mode of the checked skills (catalogue when absent), the agent's own
@@ -718,8 +720,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     setIdentifierTyped(false);
     if (full.name) void loadSkillState(full.name);
     setDirty(false);
-    setOrchestrationDirty(false);
-    setOrchestrationEpoch((n) => n + 1);
+    setOrchestration(null);
+    setOrchestrationError(null);
     // Load every extra root .md (not system-prompt.md, which we already have).
     try {
       const lr = await fetch('/api/ui/agents/' + encodeURIComponent(a.name) + '/docs', {
@@ -1009,7 +1011,17 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
       const warnings = agentSaveWarnings(await r.json().catch(() => null));
       setSaveWarnings(warnings);
       await syncSkillAttachments(name, draft.skills);
-      if (warnings.length) {
+      // Written once the agent exists under its final name. A refusal keeps
+      // the pick pending and says why on the tab; the rest stays saved.
+      const pick = orchestrationDirty ? orchestration : null;
+      const orchestrated = pick ? await writeOrchestrates(name, pick) : null;
+      setOrchestrationError(orchestrated && !orchestrated.ok ? orchestrated.message : null);
+      if (orchestrated && !orchestrated.ok) {
+        toast.error(orchestrated.message, {
+          duration: 20_000,
+          action: { label: t('editPage.saveWarningsOpen'), onClick: () => setTab('orchestration') },
+        });
+      } else if (warnings.length) {
         // Saved as sent: a warning, not a refusal. The detail stays on the tab
         // that holds the mode and the allowed tools.
         toast.warning(t('editPage.saveWarningsToast', { name: displayName ?? name, count: warnings.length }), {
@@ -1026,11 +1038,14 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
         // The list row carries no system_prompt content: rebuilding the draft
         // from it alone blanked the Identity box right after Save (TIM-0027).
         const fresh = await fetchAgentDetails(row);
-        const shown = fresh.system_prompt == null ? { ...fresh, system_prompt: draft.systemPrompt } : fresh;
+        const kept = fresh.system_prompt == null ? { ...fresh, system_prompt: draft.systemPrompt } : fresh;
+        // The route's answer is the list as stored, whatever the reload read.
+        const shown = orchestrated?.ok ? { ...kept, ...orchestrated.agent } : kept;
         setSelected(shown);
         setDraft(toDraft(shown));
         await loadSkillState(name);
       }
+      if (orchestrated?.ok) setOrchestration(null);
       setIdentifierOpen(false);
       setIdentifierTyped(false);
       setDirty(false);
@@ -1738,17 +1753,13 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                 />
               )}
               <OrchestrationSection
-                key={orchestrationEpoch}
-                onDirtyChange={setOrchestrationDirty}
                 agent={selected?.name ? selected : null}
                 roster={agents}
                 teams={teams}
                 projects={projects}
-                onSaved={(saved) => {
-                  setSelected((prev) => (prev ? { ...prev, ...saved } : prev));
-                  toast.success(t('orchestration.saved'));
-                  announceAgentsChanged();
-                }}
+                selection={orchestration}
+                onSelectionChange={setOrchestration}
+                error={orchestrationError}
               />
             </TabPanel>
 
