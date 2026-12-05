@@ -162,6 +162,13 @@ export async function startComputerUse(home: string, t: ShellText, restart?: () 
       const cfg = loadDesktopConfig(home, { packaged: app.isPackaged });
       return [originOf(cfg.app.listen), originOf(cfg.daemon.listen)];
     },
+    // The windows this app draws, told by the process that owns them: their title can name a machine
+    // or anything else. The browser process owns the top-level windows; the helpers are listed too.
+    ownPids: () => {
+      const pids = new Set<number>([process.pid]);
+      try { for (const metric of app.getAppMetrics()) pids.add(metric.pid); } catch { /* before ready: the main process is enough */ }
+      return [...pids];
+    },
     capture: (size, region) => ghost.withoutGhost(() => capturePrimary(size, region)),
     screenPermission: () => {
       if (process.platform !== 'darwin') return 'granted';
