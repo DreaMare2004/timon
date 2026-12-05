@@ -118,6 +118,8 @@ import { refreshBuiltInBrowser } from './built-in-browser.js';
  * `listen: false` for tests: they want the tree, not an open port.
  */
 export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDescriptor[] } = {}): Promise<Context> {
+  // Missions started after this instant are this process's own: the zombie sweep leaves them alone (#300).
+  const bootedAt = Date.now();
   // VERY FIRST gesture of the boot: `~/.timon/secrets.env` must be in
   // `process.env` before anything reads it — the config (whose
   // `env > config > table` resolution gives env the priority), the host
@@ -337,7 +339,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     console.warn('[timon] leftover mission descendants sweep failed:', (err as Error).message);
   }
   try {
-    const ids = sweepZombieMissions(reattached);
+    const ids = sweepZombieMissions(reattached, bootedAt);
     if (ids.length) console.log(`[timon] swept ${ids.length} zombie mission(s) on boot`);
   } catch (err) {
     console.warn('[timon] zombie sweep failed:', (err as Error).message);
