@@ -1065,7 +1065,7 @@ Triggers (source → filter → actions, run unattended):
                                              scripts agents asked for, waiting for you
   timon trigger approve|reject <proposal-id> creates the trigger as yours, or drops it (never from a mission)
   timon trigger approve-script <id|slug>     approves its scripts' files as they are now; a run whose files
-                                             changed since the last approval is refused (never from a mission)
+                                             changed since the last approval is refused (from a mission only in Bypass)
   timon trigger test <id|slug> [--payload JSON] [--header Name:Value ...] [--execute]
                                              dry run unless --execute; for a plugin event
                                              (<plugin-id>:<name>@<version>) --payload is its payload
