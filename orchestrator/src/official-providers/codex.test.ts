@@ -16,7 +16,7 @@ const kit = await import('../../../packages/provider-testing/src/index.js');
 const plugin = await import('../../official-providers/provider-codex/lib/index.js') as { apply(ctx: unknown): void };
 const { BUILTIN_DECLARATIONS } = await import('../backends/builtin-declarations.js');
 const { declarationProblems } = await import('../backends/provider-declarations.js');
-const { argsUnderFence } = await import('../backends/permission-models.js');
+const { argsUnderFence, resolveSupportedPermissionMode } = await import('../backends/permission-models.js');
 
 const TMP_HOME = mkdtempSync(join(tmpdir(), 'timon-codex-plugin-'));
 const AUTH_DIR = join(TMP_HOME, 'codex-auth');
@@ -209,6 +209,18 @@ test('auto hands the sandbox\'s refusals to Auto-review, before `resume`, and ne
   assert.equal(resumed.args.includes('--approve-for-me'), false);
   const readOnly = await provider.launch(opts({ readOnlyTools: true }), PROFILE);
   assert.equal(readOnly.args.some((arg) => arg.startsWith('approval')), false, 'a read-only-tools launch asks nobody');
+});
+
+test('codex declares every mode, Auto included: an unset mode resolves as auto, a typo as plan', () => {
+  const modes = ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions'];
+  assert.deepEqual(provider.permission.supportedModes, modes);
+  assert.deepEqual(dialect.supportedPermissionModes, modes, 'the dialect carries them to the core');
+  assert.deepEqual(kit.providerRuntime.check.definitionProblems(provider), []);
+  for (const mode of modes) assert.equal(resolveSupportedPermissionMode(mode, modes), mode, mode);
+  assert.equal(resolveSupportedPermissionMode(undefined, modes), 'auto', 'an agent with no mode keeps workspace-write, now behind Auto-review');
+  assert.equal(resolveSupportedPermissionMode('workspace-write', modes), 'auto');
+  assert.equal(resolveSupportedPermissionMode('danger-full-access', modes), 'bypassPermissions');
+  assert.equal(resolveSupportedPermissionMode('typo', modes), 'plan');
 });
 
 test('a tool Auto-review declined reads as a refusal, not as a command that succeeded with no output', async () => {

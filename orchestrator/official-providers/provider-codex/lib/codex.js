@@ -313,6 +313,15 @@ export const READ_ONLY_DISABLED_FEATURES = Object.freeze(['shell_tool', 'unified
  */
 const AUTO_REVIEW_ARGS = Object.freeze(['-c', 'approval_policy="on-request"', '-c', 'approvals_reviewer="auto_review"']);
 
+/**
+ * The modes Codex is run in (`PermissionStrategy.supportedModes`): every one, `auto` included since
+ * Auto-review is the judge behind it, and `dontAsk`, which runs in `workspace-write` as it always did.
+ * Declaring them makes an unset mode resolve as `auto` and a mode Timon does not know as `plan`.
+ *
+ * @type {readonly import('@timon-ai/sdk/provider').PermissionMode[]}
+ */
+export const CODEX_SUPPORTED_MODES = Object.freeze(['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions']);
+
 /** The arguments that hand the sandbox's refusals to Auto-review: `auto` (or its sandbox name) only. */
 export function autoReviewArgs(permissionMode) {
     return permissionMode === 'auto' || permissionMode === 'workspace-write' ? [...AUTO_REVIEW_ARGS] : [];
@@ -650,12 +659,11 @@ export function createCodexProvider(services, log) {
         // fails on every command there (exit 101), so every command, `ls` included, would wait for
         // the reviewer.
         //
-        // No `supportedModes` (codex really honours plan, default, acceptEdits, auto and
-        // bypassPermissions): the core runs an UNSET mode in `plan` on a provider that declares them,
-        // and an agent with no mode has always run in `workspace-write` here. Declaring them waits
-        // for a way to say what an unset mode runs as.
+        // `auto` is listed: Auto-review is the judge behind it (`autoReviewArgs`). An unset mode
+        // resolves as `auto`, the `workspace-write` an agent with no mode always ran in here.
         permission: {
             model: 'sandbox',
+            supportedModes: [...CODEX_SUPPORTED_MODES],
             nestedSandbox: { level: { flag: '--sandbox', off: 'danger-full-access', readOnly: ['read-only'] } },
         },
         // A throttle or quota surfaces as `turn.failed`/`error`, normalised into a

@@ -72,8 +72,14 @@ test('supportedModes: a backend that declares them runs every other mode in plan
   for (const mode of ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions']) {
     assert.equal(resolvedPermissionModeFor('copilot', mode), mode, `copilot ${mode}`);
   }
+  // Codex declares every mode, Auto-review behind auto: each runs as itself, an unset one as auto.
+  assert.deepEqual(supportedPermissionModesOf('codex'), ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions']);
+  for (const mode of ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions']) {
+    assert.equal(resolvedPermissionModeFor('codex', mode), mode, `codex ${mode}`);
+  }
+  assert.equal(resolvedPermissionModeFor('codex', undefined), 'auto');
   // The other providers declare nothing: the mode goes through untouched.
-  for (const backend of ['claude', 'codex', 'unknown-backend']) {
+  for (const backend of ['claude', 'unknown-backend']) {
     assert.equal(supportedPermissionModesOf(backend), undefined, backend);
     for (const mode of ['default', 'auto', 'acceptEdits', 'bypassPermissions']) {
       assert.equal(resolvedPermissionModeFor(backend, mode), mode, `${backend} ${mode}`);
