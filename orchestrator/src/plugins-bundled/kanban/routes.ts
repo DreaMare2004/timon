@@ -1614,7 +1614,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
     if (rejectCrossProject(req, res, task)) return;
     if (task.status !== 'BLOCKED') {
-      res.status(409).json(apiError('task_not_blocked',
+      res.status(409).json(apiError('task_retry_not_blocked',
         `task refused: only a BLOCKED task can be retried, this one is ${task.status}`, { status: task.status }));
       return;
     }
