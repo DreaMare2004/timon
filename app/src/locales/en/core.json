@@ -4152,10 +4152,10 @@
     "lostConversation": "Its whole conversation and its trace.",
     "lostSearch": "Agents no longer find it when they search past missions.",
     "lostFiles": "Its attachments and the files it produced in Timon.",
+    "lostCliHistory": "The history the agent's CLI kept of its sessions, except a session another mission still uses.",
     "keptTasks": "Its tasks stay on the board.",
     "keptChildren": "The missions it launched stay.",
     "keptLearnings": "What the agents learned from it stays in their memory.",
-    "keptCliHistory": "The history the agent's CLI keeps of its own sessions is not erased.",
     "deleteAction": "Delete"
   },
   "setupChat": {
