@@ -786,6 +786,8 @@ type PreambleContext = {
    *  `danger-full-access`): nothing arbitrates its tool uses, so the preamble
    *  must not send it to ask for a permission it already holds. */
   unguarded: boolean;
+  /** The mission runs in a mode that leaves it free in its project (`runsFreeInProject`). */
+  projectFree?: boolean;
 };
 
 /**
@@ -826,6 +828,14 @@ const UNGUARDED_MODES: ReadonlySet<string> = new Set(['bypassPermissions', 'dang
 /** Whether `mode`, the level the backend really runs, leaves every tool use unguarded. */
 export function runsUnguarded(mode: string | null | undefined): boolean {
   return typeof mode === 'string' && UNGUARDED_MODES.has(mode);
+}
+
+/** Modes that let a mission work in its project unasked (decisions of 05/12/2026), Codex's name included. */
+const PROJECT_FREE_MODES: ReadonlySet<string> = new Set(['auto', 'acceptEdits', 'workspace-write']);
+
+/** Whether `mode`, the level the backend really runs, leaves the mission free in its project. */
+export function runsFreeInProject(mode: string | null | undefined): boolean {
+  return typeof mode === 'string' && PROJECT_FREE_MODES.has(mode);
 }
 
 /** How an agent talks to the others and starts work: MCP tools of `timon`. */
@@ -889,12 +899,12 @@ function timonBrowserBulletBare(): string {
 const UI_DOCUMENTS_MODULE_ID = '@timon/ui-documents';
 
 /** Tools of the `timon` MCP: absent for a backend that declares `timonMcp: false`. */
-function timonMediaBullets(unguarded: boolean): string {
+function timonMediaBullets(unguarded: boolean, projectFree = false): string {
   return `- **Show an image or video** with the \`chat_show_media\` tool (\`src\`, \`caption\`); a markdown
   image is not displayed. \`src\`: a local file under your working directory, a public
   \`https://\` URL (Timon downloads it), or a \`data:image/…;base64,\` URI (10 MB). A refusal
   comes back with its reason: fix the source.
-${moduleActive(UI_DOCUMENTS_MODULE_ID) ? uiRenderBullet(unguarded) : ''}${commandsBullet(unguarded)}`;
+${moduleActive(UI_DOCUMENTS_MODULE_ID) ? uiRenderBullet(unguarded) : ''}${commandsBullet(unguarded, projectFree)}`;
 }
 
 function uiRenderBullet(unguarded: boolean): string {
@@ -909,15 +919,21 @@ function uiRenderBullet(unguarded: boolean): string {
 `;
 }
 
-function commandsBullet(unguarded: boolean): string {
+function commandsBullet(unguarded: boolean, projectFree = false): string {
   // With no guard every command is allowed: the generic wording would leave the
   // agent wondering what "allowed" means and proposing what it can run itself.
   const lead = unguarded
     ? 'nothing guards this mission: run every command yourself, never propose one you can run'
-    : 'run yourself every command you are allowed to run';
+    : projectFree
+      ? 'you are free in your project: run its commands and edit its files yourself, without asking'
+      : 'run yourself every command you are allowed to run';
+  // An agent refused by a sandbox or the fence used to hand the command over as a card, one after
+  // another (audit of 05/12/2026, F9): the refusal is the person's own setting, not a right to lend.
   return `- **Commands**: ${lead}. \`terminal_propose\` (\`command\`
-  on one line, \`note\`) is only for one you cannot run: sudo, a password, a gesture that would kill
-  your own mission (rebuild, restart of the live daemon). It appears as a card in this conversation,
+  on one line, \`note\`) is only for sudo, a password, or a gesture that would kill your own mission
+  (rebuild, restart of the live daemon). NEVER use it to get around a command your sandbox, your
+  permission mode or Timon's mission fence refused: the user chose that limit; do the work another
+  way, or say what was refused and why. It appears as a card in this conversation,
   not in a terminal: the user allows it (you run it), pastes it into their own terminal (you get no
   output: ask them if you need it) or refuses it. Follow the \`message\` it returns; \`pending\` means
   the answer comes back to you as a message — never propose the same command twice.
@@ -1006,7 +1022,7 @@ ${hostOsBullet()}
 ${ctx.vault ? vaultSection(ctx.vault) : ''}${ctx.grepai ? grepaiSection() : ''}
 ## Browser, media, long commands
 
-${ctx.timonMcp ? timonBrowserBullet() : timonBrowserBulletBare()}${ctx.chrome ? chromeBullet() : ''}${ctx.timonMcp ? timonMediaBullets(ctx.unguarded) : ''}- **NEVER start a process that does not end** from a shell tool (dev server, watcher,
+${ctx.timonMcp ? timonBrowserBullet() : timonBrowserBulletBare()}${ctx.chrome ? chromeBullet() : ''}${ctx.timonMcp ? timonMediaBullets(ctx.unguarded, ctx.projectFree === true) : ''}- **NEVER start a process that does not end** from a shell tool (dev server, watcher,
   \`docker compose up\` without \`-d\`, \`tail -f\`, daemon), even "in the background": the turn stays
   attached to its output and freezes. That is ops: give the user the command, check whether it
   runs (process listing), bound a one-off with a timeout, use one-shot requests to check a service.
@@ -1312,7 +1328,9 @@ export function buildMemoryBlock(agentName: string, cfg: AgentConfig, missionTex
  * exception. We now state what is true for THIS backend, from the same
  * capabilities the code reads (cf. `backends/types.ts`).
  */
-function backendContextBlock(backend: Backend, model: string | null, unguarded = false): string {
+function backendContextBlock(backend: Backend, model: string | null, mode?: string): string {
+  const unguarded = runsUnguarded(mode);
+  const projectFree = runsFreeInProject(mode);
   const vault = configuredVaultRoot();
   const permissions: Record<PermissionModel, string> = {
     // In bypass the CLI is launched without the permission tool: no classifier,
@@ -1320,14 +1338,22 @@ function backendContextBlock(backend: Backend, model: string | null, unguarded =
     'mcp-bridge': unguarded
       ? "- **Permissions**: no guard (`bypassPermissions`): no classifier, no Allow/Deny card. Run every "
         + "command and every tool yourself, without ever asking for permission."
-      : "- **Permissions**: a tool use not pre-allowed goes to the classifier, which decides clear cases "
-        + "and shows an Allow/Deny card only for ambiguous ones. Unanswered on an autonomous mission = denied.",
+      : projectFree
+        ? `- **Permissions** (\`${mode}\`): you are free in your project. A tool use not pre-allowed goes to the `
+          + "classifier; Timon allows what stays in your working directory and extra folders, and only a write "
+          + "outside your project shows an Allow/Deny card (denied at once on an autonomous mission)."
+        : "- **Permissions**: a tool use not pre-allowed goes to the classifier, which decides clear cases "
+          + "and shows an Allow/Deny card only for ambiguous ones. Unanswered on an autonomous mission = denied.",
     sandbox:
       "- **Permissions**: sandbox, no classifier. Your `permission_mode` became a fixed privilege level "
-      + "at launch; what it forbids fails, nobody arbitrates.",
-    protocol:
-      "- **Permissions**: your agent's approval requests go to the classifier (Allow/Deny card only if "
-      + "ambiguous). Tool uses it does not ask about follow its own policy and may be refused silently.",
+      + "at launch; what it forbids fails, nobody arbitrates, and the user cannot run it for you."
+      + (projectFree ? " Inside your project you are free: run its commands and edit its files yourself." : ''),
+    protocol: projectFree
+      ? "- **Permissions**: you are free in your project. Your agent's approval requests for what stays in "
+        + "your working directory and extra folders are allowed; a write outside your project shows an "
+        + "Allow/Deny card (denied at once on an autonomous mission)."
+      : "- **Permissions**: your agent's approval requests go to the classifier (Allow/Deny card only if "
+        + "ambiguous). Tool uses it does not ask about follow its own policy and may be refused silently.",
     none:
       "- **No permission guard**: nothing arbitrates your tool uses, caution is on you.",
   };
@@ -1346,8 +1372,25 @@ function backendContextBlock(backend: Backend, model: string | null, unguarded =
   return `## Your LLM backend (\`${backend.name}\`)
 
 ${permissions[backend.permissionModel]}${permissionsHint}
+${fenceRefusalBullet(unguarded)}
 ${connectors}${identity}${browser}
 `;
+}
+
+/**
+ * What a write that fails with `Operation not permitted` means. Told nothing, agents read it as a
+ * right they lack and handed the command to the user (audit of 05/12/2026, F8/F9). The setting is
+ * named as the Settings dialog shows it (`FENCE_SETTING`: System → Security, Mission isolation).
+ */
+function fenceRefusalBullet(unguarded: boolean): string {
+  return unguarded
+    ? "- **`Operation not permitted`** on a write: usually the protection of Timon's files (its mission fence), which "
+      + "in full access keeps only Timon's own data folder from you. It is no missing right the user can lend "
+      + "you: say it is that protection; only setting Mission isolation to Off (Settings → System → Security) lifts it."
+    : "- **`Operation not permitted`** on a write: usually Timon's mission fence, which keeps your writes in your "
+      + "project and Timon's own files out of reach. It is no missing right the user can lend you: name the "
+      + "path; the user can add its folder to the agent's extra folders, or see Mission isolation "
+      + "(Settings → System → Security).";
 }
 
 /** `missions.extra_skills` (JSON list); a malformed value reads as none. */
@@ -1564,7 +1607,8 @@ export function buildPromptSegments(
   // The level the backend really runs: the spawn already resolved it (mission
   // override included), the injections view did not. Read at every launch, so a
   // mode changed mid-mission reaches the preamble with the CLI's relaunch.
-  const unguarded = runsUnguarded(resolvedPermissionModeFor(backend.name, cfg.permission_mode));
+  const mode = resolvedPermissionModeFor(backend.name, cfg.permission_mode);
+  const unguarded = runsUnguarded(mode);
   const inj = collectMemoryInjection(agentName, cfg, missionText);
   const memory = formatMemoryInjection(inj);
 
@@ -1586,8 +1630,9 @@ export function buildPromptSegments(
       timonMcp: backendCapabilities(backend.name).timonMcp,
       chrome: backendCapabilities(backend.name).timonMcp && anyProfilePaired(),
       unguarded,
+      projectFree: runsFreeInProject(mode),
     }));
-    push('backend', backendContextBlock(backend, model, unguarded));
+    push('backend', backendContextBlock(backend, model, mode));
   }
   // What the user wants from every agent, before anything about this one.
   const instructions = loadGlobalInstructions();
