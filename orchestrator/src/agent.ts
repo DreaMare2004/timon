@@ -29,12 +29,12 @@ import { assistantCostDelta, newCostTally, resultCostDelta, type CostTally } fro
 import { originFromSpawnSource, type UserEventOrigin } from './user-origin.js';
 import type { PromptPresentation } from './prompt-presentation.js';
 import { recordRequestDelivery } from './agent-request-replies.js';
-import { projectFromCwd } from './task-project.js';
+import { projectFromCwd, projectFromRegisteredCwd } from './task-project.js';
 import {
   dropAgentBrowserProfiles, holdAgentBrowserProfiles, resolveBrowserProfile, resolveMissionBrowserProfile,
   restoreAgentBrowserProfiles, revokeAgentBrowserGrants,
 } from './browser-profiles.js';
-import { projectOfTask, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
+import { projectOfTask, registeredProjects, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
 import { noteToolCalls, noteToolResults, projectSeriesIds, type WriteScope } from './cross-project-writes.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
@@ -2525,6 +2525,8 @@ async function spawnTurn(args: {
   assertLicensedExecution(licenseState());
   const { missionId, agentName, message, images, resumeSession, logUser, origin, reattach } = args;
   const cfg = loadConfig(agentName);
+  // Kept before a task's worktree replaces it: the project's checkout stays the mission's ground.
+  const agentCwd = cfg.cwd ?? null;
   // Per-mission overrides take precedence over agent config — that's how
   // a fork can keep the same agent identity (skills, MCP, cwd, system
   // prompt) but switch the underlying LLM. Read from the mission row on
@@ -2752,8 +2754,7 @@ async function spawnTurn(args: {
     fence: launched?.fence ?? null,
     writeScope: {
       cwd: cfg.cwd ?? null,
-      projects: [...new Set([projectOfTask(missionRow?.task_id ?? null), cfg.project, projectFromCwd(cfg.cwd)]
-        .filter((slug): slug is string => !!slug))],
+      projects: scopeProjects(missionRow?.task_id ?? null, cfg.project, agentCwd, cfg.cwd ?? null),
       extraDirs: spawnOpts.extraDirs ?? [],
       seriesId: pilotSeriesOf(missionId) ?? null,
     },
@@ -4890,6 +4891,20 @@ function noteFenceSuspicionIn(agent: RunningAgent, output: string): FenceSuspici
 }
 
 /**
+ * The projects a mission works for: its task's, its agent's, and the ones its
+ * agent's folder and its working directory lie in. A task's worktree under the
+ * Timon home names no project, so the agent's own folder is read too, by its
+ * `…/projects/<slug>` marker and then by the registry (a project registered
+ * elsewhere, macOS `~/Documents/<name>`): without it, an edit in the project's
+ * checkout through the worktree's `docs` link would count as outside.
+ */
+function scopeProjects(taskId: string | null, agentProject: string | undefined, agentCwd: string | null, cwd: string | null): string[] {
+  const marked = [projectOfTask(taskId), agentProject, projectFromCwd(agentCwd), projectFromCwd(cwd)];
+  const registered = agentCwd ? projectFromRegisteredCwd(agentCwd, registeredProjects()) : null;
+  return [...new Set([...marked, registered].filter((slug): slug is string => !!slug))];
+}
+
+/**
  * Where mission `missionId` may write without a card, and for which projects:
  * what its live process was launched with, or else what its row and its
  * agent's config say now. Null for an unknown mission or agent.
@@ -4909,7 +4924,7 @@ export function missionWriteScope(missionId: string): WriteScope | null {
   const agentProject = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
   return {
     cwd,
-    projects: [...new Set([projectOfTask(mission.task_id), agentProject, projectFromCwd(cwd)].filter((slug): slug is string => !!slug))],
+    projects: scopeProjects(mission.task_id, cfg.project, cfg.cwd ?? null, cwd),
     extraDirs: missionExtraDirs(mission.agent_name, agentProject),
     seriesId: pilotSeriesOf(missionId) ?? null,
   };
