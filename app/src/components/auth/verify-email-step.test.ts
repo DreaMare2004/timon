@@ -104,3 +104,13 @@ test('a relay that cannot mail is said, and no code screen opens', async (t) => 
   assert.match(w.status(), /unavailable/);
   assert.ok(w.button('Sign out'), 'the way out stays');
 });
+
+test('the address is fixed by the invitation: the button says Back, and goes back', async (t) => {
+  const w = await mount(t, { [VERIFY]: [CHALLENGE] }, true);
+  assert.equal(w.screen(), 'code');
+  assert.equal(w.button('Change email'), undefined, 'no promise of another address');
+  await w.press(w.button('Back'));
+  assert.equal(w.screen(), 'ask', 'back to "Send the code", the same address');
+  assert.ok(w.button('Send the code'));
+  assert.equal(w.calls.filter((c) => c.url === VERIFY).length, 1, 'going back mails nothing');
+});

@@ -106,6 +106,7 @@ export function VerifyEmailStep({ email, autoSend = false }: { email: string; au
             resend={resend}
             onVerified={openApp}
             changeEmail={back}
+            emailFixed
           />
         </div>
       ) : (
