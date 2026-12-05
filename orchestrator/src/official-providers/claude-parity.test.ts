@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { FILE_EDIT_GUIDANCE } from '../../official-providers/provider-claude/lib/claude.js';
 const { mountOfficialProviders, buildUnderSeal } = await import('../../tests/helpers/official-providers.js');
 await mountOfficialProviders();
 const { TIMON_HOME } = await import('../paths.js');
@@ -48,7 +49,11 @@ test('Claude launch preserves arguments, stdin and the system prompt of the old 
     else assert.equal(settings.permissions.allow, undefined);
     args.splice(settingsAt, 2);
     const promptIndex = args.indexOf('--append-system-prompt-file') + 1;
-    const systemPrompt = readFileSync(args[promptIndex]!, 'utf8');
+    // The file-editing rule came after the golden capture too: checked, then cut off.
+    const appended = readFileSync(args[promptIndex]!, 'utf8');
+    const guidance = `\n\n${FILE_EDIT_GUIDANCE}\n`;
+    assert.ok(appended.endsWith(guidance), `${c.name}: the prompt file ends with the file-editing rule`);
+    const systemPrompt = appended.slice(0, -guidance.length);
     args[promptIndex] = '<PROMPT_FILE>';
     const mi = args.indexOf('--mcp-config') + 1;
     const mcp = JSON.parse(args[mi]!) as { mcpServers: Record<string, { env?: Record<string, string> }> };

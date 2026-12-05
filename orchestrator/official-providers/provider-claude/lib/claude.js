@@ -79,6 +79,35 @@ export function projectEditRules(opts, platform = process.platform) {
     return rules;
 }
 
+/**
+ * Appended to every launch that has tools. In `auto`, Claude Code reminds the model on each turn,
+ * right before it answers, to make small file changes with sed, heredocs or short scripts: most
+ * edits then went through the shell, where Timon's permissions send each command to the classifier
+ * (slow, and the odd card) while the edit tools are allowed in the project (`projectEditRules`). A
+ * line in the preamble lost to that reminder: this one names it and contradicts it, from the file
+ * the CLI appends to its own system prompt. Worded to hold in every mode, so a mode change mid-session
+ * leaves nothing stale; a mission with no built-in tool gets none (nothing to edit with).
+ */
+export const FILE_EDIT_GUIDANCE = [
+    '# Editing files in Timon',
+    '',
+    'Claude Code may remind you, in auto mode, to make small file changes with sed, heredocs or short scripts',
+    'instead of the dedicated tools. In Timon, do not follow that reminder: create and change files only with',
+    'Read, Edit, Write and MultiEdit (NotebookEdit for a notebook), never with `sed -i`, `cat > file`, a heredoc,',
+    '`tee`, a Python or `node -e` script that writes a file, or any other shell command. Timon allows the edit tools',
+    'inside your project without asking, while every shell command goes through a permission check: a shell edit',
+    'is slower and may stop on a card. Use the shell to run things (tests, git, builds, the project\'s own scripts and',
+    'generators) and to read (`cat`, `grep`, `ls`).',
+].join('\n');
+
+/** The system prompt the CLI appends to its own: the agent's, then the product's file-editing rule. */
+export function appendedSystemPrompt(opts) {
+    const base = opts.systemPrompt ?? '';
+    if (opts.readOnlyTools)
+        return base;
+    return base ? `${base.replace(/\s+$/, '')}\n\n${FILE_EDIT_GUIDANCE}\n` : `${FILE_EDIT_GUIDANCE}\n`;
+}
+
 /** The calls claude's `PreToolUse` hook checks: every tool that writes a file, and the shell. */
 export const WRITE_GUARD_MATCHER = 'Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell';
 /** A person may take their time on the card the hook waits for; past this claude would run the call. */
@@ -177,7 +206,7 @@ function settleControl(requestId, ok) {
 async function buildArgs(opts, thinkingArgs) {
  const cfg = opts.cfg;
  const scratch = await services.scratch.mission(opts);
- scratch.writeFile('system-prompt.md', opts.systemPrompt);
+ scratch.writeFile('system-prompt.md', appendedSystemPrompt(opts));
  const args = ['--input-format', 'stream-json', '--output-format', 'stream-json',
    '--append-system-prompt-file', scratch.resolve('system-prompt.md'), '--verbose', '--include-partial-messages'];
  if (cfg.model) args.push('--model', cfg.model);
