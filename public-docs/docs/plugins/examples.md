@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-52 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+51 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -2727,39 +2727,6 @@ export function apply(ctx) {
     const proposals = await ctx.forge.proposals.list(String(request.query.project ?? ''))
     return { proposals: proposals.map((p) => ({ id: p.id, issue: p.target.number, state: p.state, url: p.url })) }
   }))
-}
-```
-
-## Gmail through a granted Google account {#google-mail}
-
-Source: `examples/plugin-google-mail`. Manifest ID: `google-mail-example`. Minimum API: **22**.
-
-API 22. A behavior plugin that reads the Google accounts connected to Timon through `ctx.google`, without a token: Timon calls Google's MCP server with the account's own access, and only for the accounts a person granted to the plugin. `POST /connect` asks for every scope of the manifest and answers `url`, a page of Timon where the person clicks **Allow**; nothing is granted before. `GET /accounts` lists the granted accounts and the scopes the plugin may use on each. `GET /unread?account=<id>` lists the unread threads, marked as outside data for an agent; a missing scope answers `409 scope_missing` with the consent page. What it reads is Google content: kept until its `expires_at`, dropped at once on `google.account.changed` (`removed`) and on `google.retention.due`.
-
-Permissions: `google:use`, `events:subscribe`. Read the [related guide](google.md).
-
-`timon plugin add ./examples/plugin-google-mail` installs this package on the target instance.
-
-From `examples/plugin-google-mail/lib/index.js`, line 65 (excerpt):
-
-```js
-  // The unread threads of one account, through Google's read-only endpoint.
-  router.get('/unread', answer(async (request) => {
-    const account = String(request.query.account ?? '')
-    const hit = cached(account)
-    if (hit) return { threads: hit.text, cached: true }
-    const result = await ctx.google.callTool({
-      account, server: 'gmail', tool: 'search_threads', args: { query: 'is:unread', pageSize: 10 },
-    })
-    const text = asUntrusted(result)
-    cache.set(account, { text, expires_at: result.expires_at })
-    return { threads: text, cached: false }
-  }))
-
-  ctx.events.on('google.account.changed', ({ account, change }) => {
-    if (change === 'removed' || change === 'reconnect_required') forget(account)
-  })
-  ctx.events.on('google.retention.due', ({ account }) => forget(account))
 }
 ```
 

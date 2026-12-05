@@ -9,8 +9,6 @@ They open the **Connectors** tab of **Capabilities**, above the MCP servers you 
 
 The section is provided by the **Official connectors** plugin, on by default (**Settings → Plugins**).
 
-Gmail, Calendar and Drive have a connector of their own, **Google for agents**, at the top of the same tab: one Google account feeds all three, with an access level per service. See [Google for agents](google.md).
-
 ## Connect a connector
 
 Each connector connects in one of three ways:
@@ -51,7 +49,7 @@ When a server signs in with OAuth, the secret the publisher gives Timon at regis
 
 ## When a server asks you to confirm
 
-Some MCP servers ask you, not the agent, before they act: Google's Gmail, Calendar and Drive servers do before sending a mail or trashing a file. When the agent's backend passes such a request on to Timon, a card appears in the conversation and the agent waits for your answer. The card names the server and the agent that called it, and shows the server's message.
+Some MCP servers ask you, not the agent, before they act, for example before sending a mail or trashing a file. When the agent's backend passes such a request on to Timon, a card appears in the conversation and the agent waits for your answer. The card names the server and the agent that called it, and shows the server's message.
 
 - **A form.** The server may ask for a few fields: text, an email address, a web address, a date, a number, a yes or no, or a choice among values. Required fields are marked with `*`, and **Accept** stays unavailable until they are filled in correctly. A field the server describes in a way Timon cannot show leaves only **Decline** and **Cancel**.
 - **A web page.** The server may instead ask you to finish on one of its pages: open the link, finish there, then come back and accept.

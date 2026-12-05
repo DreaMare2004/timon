@@ -3,7 +3,7 @@
 A starting point for a plugin that reads the Google accounts connected to
 Timon through `ctx.google` (API 22). Read `lib/index.js` (about 90 lines), copy
 the folder, change the manifest `id` and the `google.scopes`, then adapt the
-routes. The reference guide is [Google accounts](../../public-docs/docs/plugins/google.md).
+routes. The contract is `PluginGoogle` in the SDK reference.
 
 The plugin holds no token: Timon calls Google's MCP server for it, with the
 account's own access, and only for the accounts a person granted to it.

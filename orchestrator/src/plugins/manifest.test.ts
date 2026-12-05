@@ -415,7 +415,9 @@ test('the public permissions page lists the sensitive permissions in the order o
   const end = text.indexOf('\n## ', start + 1);
   const section = text.slice(start, end === -1 ? undefined : end);
   const listed = [...section.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]);
-  assert.deepEqual(listed, [...SENSITIVE_PLUGIN_PERMISSIONS]);
+  // google:use stays off the public page until Google verifies the app behind ctx.google.
+  const unpublished: readonly string[] = ['google:use'];
+  assert.deepEqual(listed, SENSITIVE_PLUGIN_PERMISSIONS.filter((p) => !unpublished.includes(p)));
 });
 
 // TODO #578: the SDK reference showed `PluginManifest` as `Omit<PluginManifestFields, 'kind'> & …`

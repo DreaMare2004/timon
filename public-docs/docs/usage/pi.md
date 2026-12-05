@@ -51,5 +51,5 @@ Tools you allowed or disallowed for the agent are respected in every mode, and a
 - **Conversation titles come from another backend.** With Pi as the only backend, conversations keep their default title.
 - **No web tools in background jobs.** When Timon summarizes a conversation or runs Dreaming on Pi, Pi gets no tool at all: it answers from the text alone.
 - **No quota gauge.** Timon does not display your remaining usage.
-- **An MCP server's confirmation requests are declined.** When a server asks you to confirm an action (Google's Gmail, Calendar and Drive servers do before sending a mail or trashing a file), Pi answers no for you: the tool call ends at once with a refusal the agent reads, instead of waiting.
+- **An MCP server's confirmation requests are declined.** When a server asks you to confirm an action (before sending a mail or trashing a file, for example), Pi answers no for you: the tool call ends at once with a refusal the agent reads, instead of waiting.
 - **`auto` and `acceptEdits` behave the same** on Pi: both let edits inside the working folder through and ask about the rest.
