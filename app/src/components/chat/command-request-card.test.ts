@@ -93,7 +93,7 @@ test('three choices where the agent can run the command itself, two on a sandbox
 test('a command no agent may run offers no allow and says why in one line', async (t) => {
   const w = await mount(t);
   await w.render(request());
-  assert.equal(document.querySelector('[data-agent-forbidden]'), null, 'an ordinary command has no such line');
+  assert.ok(!document.querySelector('[data-agent-forbidden]'), 'an ordinary command has no such line');
 
   await w.render(request({
     id: 'r-restart', command: 'systemctl --user restart timon-orchestrator', choices: ['paste', 'deny'], agentForbidden: 'timon',
@@ -107,7 +107,7 @@ test('a command no agent may run offers no allow and says why in one line', asyn
   assert.match(document.querySelector('[data-agent-forbidden]')?.textContent ?? '', /acts on the whole machine/);
 
   await w.render(request({ id: 'r-done', choices: ['paste', 'deny'], agentForbidden: 'timon', status: 'paste', resolvedAt: 2 }));
-  assert.equal(document.querySelector('[data-agent-forbidden]'), null, 'a decided card drops it');
+  assert.ok(!document.querySelector('[data-agent-forbidden]'), 'a decided card drops it');
 });
 
 test('a replayed card takes the buttons the daemon offers now', async (t) => {

@@ -142,7 +142,7 @@ test('a multi-line command keeps the generic card', async () => {
     const card = chat.card('p-multi');
     assert.ok(card, 'the card is in');
     assert.match(card.textContent ?? '', /asks permission to use/);
-    assert.equal(card.querySelector('[data-command-line]'), null);
+    assert.ok(!card.querySelector('[data-command-line]'), 'no command line for a multi-line command');
     assert.match(card.textContent ?? '', /"timeout": 1000/, 'the input is shown as before');
   } finally {
     await chat.close();
