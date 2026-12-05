@@ -63,8 +63,13 @@ test('supportedModes: a backend that declares them runs every other mode in plan
   }
   assert.equal(resolvedPermissionModeFor('grok', 'workspace-write'), 'auto');
   assert.equal(resolvedPermissionModeFor('grok', 'danger-full-access'), 'bypassPermissions');
+  // Copilot declares every mode while its CLI has assisted approval (its `auto`): each runs as itself.
+  assert.deepEqual(supportedPermissionModesOf('copilot'), ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions']);
+  for (const mode of ['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions']) {
+    assert.equal(resolvedPermissionModeFor('copilot', mode), mode, `copilot ${mode}`);
+  }
   // The other providers declare nothing: the mode goes through untouched.
-  for (const backend of ['claude', 'codex', 'copilot', 'unknown-backend']) {
+  for (const backend of ['claude', 'codex', 'unknown-backend']) {
     assert.equal(supportedPermissionModesOf(backend), undefined, backend);
     for (const mode of ['default', 'auto', 'acceptEdits', 'bypassPermissions']) {
       assert.equal(resolvedPermissionModeFor(backend, mode), mode, `${backend} ${mode}`);
