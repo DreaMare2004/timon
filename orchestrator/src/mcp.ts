@@ -1,11 +1,15 @@
 /**
  * MCP server storage. Each server is one JSON file at ~/.timon/mcp/<id>.json.
  *
- * Two transports supported:
+ * Transports:
  *   - stdio: an executable + args, runs locally inside the orchestrator
  *     container. Use for things like chrome-devtools-mcp, postgres MCP, etc.
  *   - http: a remote URL (a hosted MCP), with optional Authorization
  *     and other headers.
+ *   - plugin: a route of a loaded plugin's own, which only that plugin
+ *     declares (`upsertPluginRouteMcp`); agents reach it through the relay,
+ *     which dispatches in process with the mission's identity.
+ *   - external: a connector the harness loads itself (a stub, never launched).
  *
  * The OAuth tokens of an http server are not in that file: they are sealed in
  * the secrets vault (`mcp-oauth-store.ts`), the file keeps the rest of the
@@ -34,6 +38,7 @@ import {
   googleMcpCredentials, googleMcpPublicOnly, googleMcpUrl, isGoogleMcpService,
   type GoogleMcpBinding, type GoogleMcpCaller,
 } from './mcp-google.js';
+import { pluginServesRoutes } from './plugins/plugin-route-dispatch.js';
 import { hasSecretArgs, maskSecretArgs, secretArgSpot } from './mcp-arg-secrets.js';
 import {
   McpOAuthVaultUnavailableError, forgetMcpOAuthTokens, mcpOAuthVaultAvailable, readMcpOAuthClientSecret, readMcpOAuthTokens,
@@ -41,9 +46,11 @@ import {
 } from './mcp-oauth-store.js';
 import type { OAuthClient } from './plugins/sdk-contract/mcp-servers.js';
 import type {
-  McpExternalConfig, McpServer, McpSummary, McpHttpConfig, McpSource, McpStdioConfig, OAuthStatus, OAuthTokens,
+  McpExternalConfig, McpServer, McpSummary, McpHttpConfig, McpPluginConfig, McpSource, McpStdioConfig, OAuthStatus, OAuthTokens,
 } from './plugins/sdk-contract/mcp-servers.js';
-export type { McpServer, McpSummary, McpExternalConfig, McpHttpConfig, McpSource, McpStdioConfig, McpTransport, OAuthStatus } from './plugins/sdk-contract/mcp-servers.js';
+export type {
+  McpServer, McpSummary, McpExternalConfig, McpHttpConfig, McpPluginConfig, McpSource, McpStdioConfig, McpTransport, OAuthStatus,
+} from './plugins/sdk-contract/mcp-servers.js';
 
 /** A header whose value the vault holds: the secret's id, and what goes before its value (`Bearer `). */
 export type McpHeaderSecret = {
@@ -108,7 +115,7 @@ export type McpStoredStdioConfig = McpStdioConfig & {
 
 /** A server as its file holds it (`McpServer` plus the storage-only fields). */
 export type McpStoredServer = Omit<McpServer, 'transport'> & {
-  transport: McpStoredStdioConfig | McpStoredHttpConfig | McpExternalConfig;
+  transport: McpStoredStdioConfig | McpStoredHttpConfig | McpExternalConfig | McpPluginConfig;
 };
 
 export const MCP_DIR = join(TIMON_HOME, 'mcp');
@@ -323,7 +330,7 @@ function summarise(s: McpStoredServer): McpSummary {
     oauth_status: oauthStatus(s),
     // Said on the list, not only in the daemon's log: the page is where a user
     // looks for why an agent did not get the server.
-    ...((relayedServer(s) || bridgedStdioServer(s)) && !vaultEnabled() ? { held_back: 'vault_off' as const } : {}),
+    ...((relayedServer(s) || bridgedStdioServer(s) || pluginRouteServer(s)) && !vaultEnabled() ? { held_back: 'vault_off' as const } : {}),
   };
 }
 
@@ -622,6 +629,10 @@ export function upsertMcp(input: UpsertMcpInput): McpStoredServer {
     if (!input.transport.command) throw new Error('stdio transport requires command');
   } else if (input.transport.type === 'http') {
     if (!input.transport.url) throw new Error('http transport requires url');
+  } else if ((input.transport as { type: string }).type === 'plugin') {
+    // Only the plugin itself declares a route of its own (`upsertPluginRouteMcp`):
+    // whoever writes here could otherwise point agents at any plugin's routes.
+    throw new Error('a plugin MCP server is declared by its plugin only');
   } else {
     throw new Error(`unknown transport type: ${(input.transport as { type: string }).type}`);
   }
@@ -1399,6 +1410,82 @@ export function stdioRelayTarget(transport: Pick<McpStoredStdioConfig, 'command'
   return `stdio:${JSON.stringify([transport.command, ...publicArgs(transport)])}`;
 }
 
+/** A route of a plugin's own (`McpPluginConfig`). */
+export function pluginRouteServer(s: McpStoredServer): s is McpStoredServer & { transport: McpPluginConfig } {
+  return s.transport.type === 'plugin';
+}
+
+/**
+ * What a plugin route's relay route derives from, in place of an url: the
+ * plugin and the path. Another plugin or another path is another route, and
+ * the old one leads nowhere.
+ */
+export function pluginRelayTarget(transport: Pick<McpPluginConfig, 'plugin_id' | 'path'>): string {
+  return `plugin:${JSON.stringify([transport.plugin_id, transport.path])}`;
+}
+
+/** Path of a plugin MCP route: under the plugin's prefix, no traversal, no query, no fragment, no encoding. */
+const PLUGIN_ROUTE_PATH_RE = /^(?:\/[A-Za-z0-9._~-]+)+\/?$/;
+export const PLUGIN_ROUTE_PATH_MAX = 200;
+
+/** Why `path` cannot be a plugin MCP route; `null` when it can. */
+export function pluginRoutePathRefusal(path: unknown): string | null {
+  if (typeof path !== 'string' || !path) return 'path is required';
+  if (path.length > PLUGIN_ROUTE_PATH_MAX) return `path is longer than ${PLUGIN_ROUTE_PATH_MAX} characters`;
+  if (!PLUGIN_ROUTE_PATH_RE.test(path)) {
+    return 'path must start with / and hold only letters, digits and . _ ~ - between single slashes (no query, fragment or encoded character)';
+  }
+  if (path.split('/').some((segment) => segment === '.' || segment === '..')) return 'path must not contain . or .. segments';
+  return null;
+}
+
+export type UpsertPluginRouteMcpInput = {
+  id: string;
+  name?: string;
+  description?: string;
+  /** The declaring plugin, from its context: never from what it sends. */
+  pluginId: string;
+  path: string;
+  createdBy?: McpServer['created_by'];
+};
+
+/**
+ * Declares (or changes) a route of `pluginId`'s own as an MCP server. Only the
+ * plugin facade calls this, with the id of the plugin that calls it: neither a
+ * person nor a mission writes this transport (`upsertMcp` refuses it).
+ */
+export function upsertPluginRouteMcp(input: UpsertPluginRouteMcpInput): McpStoredServer {
+  validId(input.id);
+  if (!/^[a-z0-9][a-z0-9._-]*$/.test(input.pluginId)) throw new Error('invalid plugin id');
+  const refusal = pluginRoutePathRefusal(input.path);
+  if (refusal) throw new Error(refusal);
+  const existing = readRaw(input.id);
+  const merged: McpStoredServer = {
+    id: input.id,
+    name: input.name ?? input.id,
+    description: input.description,
+    transport: { type: 'plugin', plugin_id: input.pluginId, path: input.path },
+    last_status: existing?.last_status,
+    last_seen_at: existing?.last_seen_at,
+    tools_cache: existing?.tools_cache,
+    tools_cached_at: existing?.tools_cached_at,
+    source: 'timon',
+    ...(input.createdBy ? { created_by: input.createdBy } : {}),
+  };
+  writeRaw(merged);
+  // What the former transport kept in the vault (headers, variables, tokens) has no use left.
+  forgetUnreferencedKeys(input.id, existing, merged);
+  if (existing?.transport.type === 'http' && existing.transport.oauth) forgetMcpOAuthTokens(input.id);
+  return merged;
+}
+
+/** The plugin and path a `plugin` server leads to; `null` once it is gone or no longer one. */
+export function mcpPluginRoute(id: string): { pluginId: string; path: string } | null {
+  if (!ID_RE.test(id)) return null;
+  const s = readRaw(id);
+  return s && pluginRouteServer(s) ? { pluginId: s.transport.plugin_id, path: s.transport.path } : null;
+}
+
 /** What a launch hands a CLI for a server that carries a credential (`mcp-relay.ts`). */
 export type McpRelayMinter = (server: { id: string; url: string }) => { url: string; headers: Record<string, string> } | null;
 
@@ -1449,6 +1536,25 @@ export async function resolveLaunchServers(
         continue;
       }
       const target = relay({ id, url: s.transport.url });
+      if (!target) {
+        console.warn(`[timon] mcp ${id} left out of the launch: the MCP relay is unavailable (secrets vault off)`);
+        continue;
+      }
+      out.push({ type: 'http', name, ...target });
+      continue;
+    }
+    if (pluginRouteServer(s)) {
+      // A plugin disabled or removed serves nothing: the CLI would only get a dead server.
+      if (!pluginServesRoutes(s.transport.plugin_id)) {
+        console.warn(`[timon] mcp ${id} left out of the launch: plugin ${s.transport.plugin_id} is not loaded`);
+        continue;
+      }
+      // Only the relay knows the mission a call comes from: a plugin route is never handed out otherwise.
+      if (!relay) {
+        console.warn(`[timon] mcp ${id} left out of the launch: a plugin route goes through the relay, and this launch has no mission to bind it to`);
+        continue;
+      }
+      const target = relay({ id, url: pluginRelayTarget(s.transport) });
       if (!target) {
         console.warn(`[timon] mcp ${id} left out of the launch: the MCP relay is unavailable (secrets vault off)`);
         continue;
@@ -1508,7 +1614,7 @@ export async function resolveLaunchServers(
   return out;
 }
 
-/** The relayed server a relay route leads to: `null` once deleted, moved to another url, or no longer relayed. */
+/** The relayed server a relay route leads to: `null` once deleted, moved to another url or route, or no longer relayed. */
 export function mcpRelayServerForRoute(route: string): string | null {
   if (!existsSync(MCP_DIR)) return null;
   for (const f of readdirSync(MCP_DIR)) {
@@ -1519,6 +1625,7 @@ export function mcpRelayServerForRoute(route: string): string | null {
     if (!s) continue;
     if (relayedServer(s) && mcpRelayRoute(id, s.transport.url) === route) return id;
     if (bridgedStdioServer(s) && mcpRelayRoute(id, stdioRelayTarget(s.transport)) === route) return id;
+    if (pluginRouteServer(s) && mcpRelayRoute(id, pluginRelayTarget(s.transport)) === route) return id;
   }
   return null;
 }

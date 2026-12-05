@@ -3875,7 +3875,7 @@ const resolvedPermissionsStmt = db.prepare(
     ORDER BY id DESC`,
 );
 const listRunningMissionsStmt = db.prepare(
-  `SELECT id FROM missions WHERE status = 'running'`,
+  `SELECT id, started_at FROM missions WHERE status = 'running'`,
 );
 const listRunningMissionRowsStmt = db.prepare(
   `SELECT * FROM missions WHERE status = 'running'`,
@@ -3896,11 +3896,6 @@ const upsertPreludeFoldStmt = db.prepare(
      version = excluded.version, up_to = excluded.up_to, state = excluded.state, updated_at = excluded.updated_at`,
 );
 const getPreludeFoldStmt = db.prepare(`SELECT version, up_to, state FROM mission_prelude_fold WHERE mission_id = ?`);
-const markZombiesFailedStmt = db.prepare(
-  `UPDATE missions SET status = 'failed', ended_at = ?, exit_code = -1,
-                       interrupted_reason = COALESCE(interrupted_reason, 'crash')
-   WHERE status = 'running'`,
-);
 const markZombieFailedStmt = db.prepare(
   `UPDATE missions SET status = 'failed', ended_at = ?, exit_code = -1,
                        interrupted_reason = COALESCE(interrupted_reason, 'crash')
@@ -7741,16 +7736,20 @@ export const dbApi = {
   /** Mark failed every mission left `running` from a previous process and return,
    *  for each, its qualified death cause (see the statement's COALESCE: `crash` by
    *  default, the already-observed cause otherwise). */
-  markZombiesAsFailed(keep: ReadonlySet<string> = new Set()): Array<{ id: string; reason: InterruptionReason }> {
+  markZombiesAsFailed(
+    keep: ReadonlySet<string> = new Set(),
+    /** A mission started at or after this instant belongs to the current process, never to a dead one (#300). */
+    startedBefore: number = Number.POSITIVE_INFINITY,
+  ): Array<{ id: string; reason: InterruptionReason }> {
     // `keep`: the missions this boot reattached (a remote session still alive
     // on its server). The ids returned and the rows updated must be the same
     // set, or a reattached mission gets a `mission_complete` and returns twice.
-    const rows = (listRunningMissionsStmt.all() as { id: string }[]).filter((r) => !keep.has(r.id));
+    const rows = (listRunningMissionsStmt.all() as { id: string; started_at: number }[])
+      .filter((r) => !keep.has(r.id) && r.started_at < startedBefore);
     if (rows.length === 0) return [];
     const now = Date.now();
     db.transaction(() => {
-      if (keep.size === 0) markZombiesFailedStmt.run(now);
-      else for (const r of rows) markZombieFailedStmt.run(now, r.id);
+      for (const r of rows) markZombieFailedStmt.run(now, r.id);
       for (const r of rows) deleteRemoteResumeStmt.run(r.id);
     })();
     return rows.map((r) => {
@@ -11204,6 +11203,21 @@ export const dbApi = {
       return { token, user: null, actorId, isSuperadmin: false, permissions: [] };
     }
     return { token, user: null, actorId, isSuperadmin: false };
+  },
+
+  /**
+   * The identity the mission's OWN api token (`issueMissionApiToken`, the
+   * process's `TIMON_API_TOKEN`) resolves to right now, found by mission
+   * rather than by secret: what the MCP relay acts as when it hands a request
+   * to a plugin route in process. `undefined` exactly when that token would
+   * not authenticate (none issued, expired, mission ended, owner gone).
+   */
+  getLiveMissionApiToken(missionId: string, now: number = Date.now()): LiveApiToken | undefined {
+    const row = db.prepare(
+      `SELECT token_hash FROM api_tokens WHERE mission_id = ? AND label = ? AND scope != ?
+       ORDER BY created_at DESC LIMIT 1`,
+    ).get(missionId, `mission:${missionId}`, EGRESS_PROXY_TOKEN_SCOPE) as { token_hash: string } | undefined;
+    return row ? this.getLiveApiToken(row.token_hash, now) : undefined;
   },
 
   touchApiToken(tokenHash: string, at: number = Date.now()): void {

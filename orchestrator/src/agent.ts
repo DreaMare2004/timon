@@ -5116,8 +5116,11 @@ export async function reattachRemoteMissions(): Promise<Set<string>> {
  * Nothing is replayed automatically: a cut turn may have had side effects
  * (commits, messages sent), and the next message resumes the session anyway.
  */
-export function sweepZombieMissions(keep: ReadonlySet<string> = new Set()): string[] {
-  const swept = dbApi.markZombiesAsFailed(keep);
+export function sweepZombieMissions(keep: ReadonlySet<string> = new Set(), bootedAt?: number): string[] {
+  // A mission this process started is never a zombie of a previous one (#300):
+  // the dispatcher can spawn before the sweep runs. The registry covers the
+  // live ones; `bootedAt` covers a row created but not yet registered.
+  const swept = dbApi.markZombiesAsFailed(new Set([...keep, ...running.keys()]), bootedAt);
   for (const { id } of swept) {
     if (!dbApi.missionTurnOpen(id)) continue;
     const m = dbApi.getMission(id);

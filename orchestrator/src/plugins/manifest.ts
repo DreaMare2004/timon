@@ -165,6 +165,9 @@ import { parseIntegrationId } from './integration-primitives.js';
  * manifest's `google.scopes`): Gmail, Calendar and Drive through Google's
  * remote MCP servers, the token kept in the daemon. A manifest using either
  * must declare 22.
+ * Also the `plugin` transport of `ctx.mcpServers.put`: an MCP server that is a
+ * route of the plugin's own, reached by agents with their mission's identity.
+ * Not a manifest field: `put` refuses it for a plugin declaring less.
  */
 export const PLUGIN_API_VERSION = 22;
 
@@ -176,6 +179,9 @@ export const EVENTS_LISTEN_API_VERSION = 22;
 
 /** First contract that knows `ctx.google`, the `google:use` permission and the `google` block. */
 export const GOOGLE_API_VERSION = 22;
+
+/** First contract whose `ctx.mcpServers.put` takes a `plugin` transport (a route of the plugin's own). */
+export const MCP_PLUGIN_ROUTE_API_VERSION = 22;
 
 /** First contract that knows the `team` kind and the `timon.team` block. */
 export const TEAM_API_VERSION = 21;

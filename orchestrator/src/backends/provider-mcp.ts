@@ -201,6 +201,23 @@ export async function providerMcpPlan(input: {
       const name = full?.transport.type === 'external' ? full.transport.claude_key : summary.name || summary.id;
       return isInjectedMcpServer(name) ? [] : [name];
     }) : []),
+    allAccountConnectorsExcluded: seal ? allAccountConnectorsExcluded(cfg.excluded_mcp_servers ?? []) : false,
     commandPolicy: COMMAND_POLICY,
   });
+}
+
+/**
+ * Whether the agent excludes every claude.ai connector Timon has discovered (and there is at least
+ * one). Only then can a provider switch the whole family off: that is all-or-nothing in Claude Code,
+ * so a partial exclusion keeps the connectors loaded. A connector Timon has not discovered yet is
+ * unknown here; the all-or-nothing switch would also hide it.
+ */
+function allAccountConnectorsExcluded(excluded: readonly string[]): boolean {
+  const connectors = listMcp().filter((summary) => {
+    if (summary.source !== 'claude_ai') return false;
+    const full = getMcp(summary.id);
+    const name = full?.transport.type === 'external' ? full.transport.claude_key : summary.name || summary.id;
+    return !isInjectedMcpServer(name);
+  });
+  return connectors.length > 0 && connectors.every((summary) => excluded.includes(summary.id));
 }

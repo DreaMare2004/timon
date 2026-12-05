@@ -37,7 +37,7 @@ export type McpServer = {
   name?: string;
   /** Free-form description shown on /mcp. */
   description?: string;
-  transport: McpStdioConfig | McpHttpConfig | McpExternalConfig;
+  transport: McpStdioConfig | McpHttpConfig | McpExternalConfig | McpPluginConfig;
   /** Last-seen connection status, populated from system:init events. */
   last_status?: 'connected' | 'needs-auth' | 'failed' | 'unknown';
   last_seen_at?: number;
@@ -106,6 +106,21 @@ export type McpHttpConfig = {
   };
 };
 
+/**
+ * A route of a plugin's own (API 22): the plugin serves MCP itself, under
+ * `/api/plugins/<plugin_id><path>`. Only that plugin declares it, through
+ * `ctx.mcpServers.put`; an agent's CLI reaches it through the daemon's relay,
+ * which hands the request to the plugin in process with the identity of the
+ * calling mission, as if the mission had called the route with its own token.
+ */
+export type McpPluginConfig = {
+  type: 'plugin';
+  /** The plugin that declared it: always the declaring plugin, never an input. */
+  plugin_id: string;
+  /** Under the plugin's prefix: starts with `/`, no `..`, no query or fragment. */
+  path: string;
+};
+
 export type McpSource = 'timon' | 'claude_ai' | 'claude_cli';
 
 export type McpStdioConfig = {
@@ -115,7 +130,7 @@ export type McpStdioConfig = {
   env?: Record<string, string>;
 };
 
-export type McpTransport = 'stdio' | 'http' | 'external';
+export type McpTransport = 'stdio' | 'http' | 'external' | 'plugin';
 
 export type OAuthStatus = 'none' | 'pending' | 'authorized' | 'expired';
 
@@ -132,9 +147,15 @@ export type PluginMcpServerSummary = Omit<McpSummary, 'created_by'> & { mine: bo
 export type PluginMcpServerInput = {
   name?: string;
   description?: string;
-  /** `http`; `stdio` only for a superadmin's request. */
+  /**
+   * `http`; `plugin` (API 22) for a route of this plugin's own; `stdio` only
+   * for a superadmin's request. A `plugin` transport names no plugin: the
+   * daemon takes the caller's id (a `plugin_id` read back from `get` is
+   * accepted only when it is the caller's).
+   */
   transport:
     | { type: 'http'; url: string; headers?: Record<string, string> }
+    | { type: 'plugin'; path: string; plugin_id?: string }
     | { type: 'stdio'; command: string; args?: string[]; env?: Record<string, string> };
 };
 
