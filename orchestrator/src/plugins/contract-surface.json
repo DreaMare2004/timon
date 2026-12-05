@@ -2409,7 +2409,8 @@
       "signature": "DiscoveredModel",
       "members": {
         "slug": "string",
-        "supportedReasoningLevels?": "string[] | undefined"
+        "supportedReasoningLevels?": "string[] | undefined",
+        "contextWindow?": "number | undefined"
       }
     },
     "ModelReasoning": {
