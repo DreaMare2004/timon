@@ -16,7 +16,7 @@ removeHomeOnExit(TMP_HOME);
 
 const {
   shellWriteTargets, writeTargetsOf, projectWrites, projectRoots, noteToolCalls, noteToolResults,
-  projectWritesOf, missionsThatWroteInto, forgetProjectRoots, outsideProjectPaths, projectSeriesIds,
+  projectWritesOf, missionsThatWroteInto, forgetProjectRoots, outsideProjectPaths, projectSeriesIds, fileEditTargets,
 } = await import('./cross-project-writes.js');
 const { writeMeta } = await import('./projects.js');
 const { dbApi, missionListQuery } = await import('./db.js');
@@ -163,4 +163,17 @@ test('the fence is handed the series of the mission\'s projects\' repositories o
   assert.deepEqual(projectSeriesIds(['motion', 'site'], ROOTS, process.platform, SERIES).sort(), ['motion-job', 'site-job']);
   assert.deepEqual(projectSeriesIds([], ROOTS, process.platform, SERIES), []);
   assert.deepEqual(projectSeriesIds(['motion'], ROOTS, process.platform, join(WORK, 'no-series-yet')), []);
+});
+
+test('a file edit is told from any other call: by its tool name, or by a session call\'s kind', () => {
+  const cwd = join(WORK, 'motion');
+  assert.deepEqual(fileEditTargets('Edit', { file_path: 'src/a.ts' }, cwd), { targets: [join(cwd, 'src', 'a.ts')], unread: false });
+  assert.deepEqual(fileEditTargets('write', { path: join(WORK, 'b.md') }, cwd), { targets: [join(WORK, 'b.md')], unread: false });
+  assert.deepEqual(fileEditTargets('Write', {}, cwd), { targets: [], unread: true }, 'an edit naming no file is unread');
+  for (const tool of ['Bash', 'WebFetch', 'mcp__timon__kanban_add', 'Read']) {
+    assert.equal(fileEditTargets(tool, { command: 'echo x > a', file_path: 'a' }, cwd), null, tool);
+  }
+  assert.deepEqual(fileEditTargets('File src/c.ts', {}, cwd, { kind: 'edit', paths: ['src/c.ts'] }), { targets: [join(cwd, 'src', 'c.ts')], unread: false });
+  assert.equal(fileEditTargets('Edit', { file_path: 'a' }, cwd, { kind: 'execute', paths: [] }), null, 'the kind wins over the title');
+  assert.equal(fileEditTargets('Read', {}, cwd, { kind: 'read', paths: ['a'] }), null);
 });

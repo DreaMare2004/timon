@@ -6871,9 +6871,10 @@ function finalizeUnservedTask(agent: RunningAgent): void {
  * Tool uses an ACP agent (or pi) asks about: the mission's permission mode
  * answers first, as it does for claude's `timon_ask` MCP on
  * `POST /api/permissions/request` (`permissionModeVerdict`): `bypassPermissions`
- * allows, `auto` / `acceptEdits` allow what stays in the project. What is left
- * becomes an Allow/Deny card, with the same auto-refusal on a mission nobody
- * watches. A conversion mission is never allowed by its mode, and its shell or
+ * allows, `acceptEdits` allows a file edit inside the project, `auto` allows
+ * nothing (the agent's own judge already sent up only what it doubts). What is
+ * left becomes an Allow/Deny card, refused at once on a mission nobody watches
+ * when the mode is `auto` or `acceptEdits`. A conversion mission is never allowed by its mode, and its shell or
  * write tools are denied before any card (TODO #469).
  */
 export const sessionPermissionGate: PermissionGate = async (input) => {
@@ -6895,6 +6896,7 @@ export const sessionPermissionGate: PermissionGate = async (input) => {
     if (verdict.decision === 'deny') return { behavior: 'deny', message: verdict.message };
     const byMode = permissionModeVerdict({
       missionId: input.mission_id, toolName: input.tool_name, input: input.input, toolUseId: input.tool_use_id, call,
+      ...(input.timonScopes ? { timonScopes: true } : {}),
     });
     if (byMode.decision === 'allow') return { behavior: 'allow' };
     if (byMode.decision === 'deny') return { behavior: 'deny', message: byMode.message };
