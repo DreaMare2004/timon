@@ -664,7 +664,7 @@ function throughInterpreter(cmd: string, args: string[], interpreter: LaunchInte
  * that launch's CLI is not running yet, and once it runs, it is recorded as what it is.
  */
 export function missionFenceExpected(
-  target: { agent?: string; project?: string } = {},
+  target: { agent?: string; project?: string; unguarded?: boolean } = {},
   on: { cfg?: TimonConfig; fence?: HostFence | undefined; platform?: NodeJS.Platform; home?: string } = {},
 ): boolean {
   const cfg = on.cfg ?? config();
