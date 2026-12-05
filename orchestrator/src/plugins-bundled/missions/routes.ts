@@ -1880,7 +1880,8 @@ export function registerRoutes(
       return;
     }
     // Judged and stored as the backend serving the mission runs it: one that
-    // declares its supported modes runs any other in `plan`.
+    // declares its supported modes runs an `auto` it leaves out in `acceptEdits`
+    // and any other in `plan`.
     const backend = missionPermissionState(owned.id, RESTRICTED)?.backend;
     const mode = resolvedPermissionModeFor(backend, canonicalPermissionMode(wanted)) ?? canonicalPermissionMode(wanted);
     const refusal = permissionModeRefusal(mode, overrideAuthority(req), backend);

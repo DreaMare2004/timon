@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  argsUnderFence, mergeJsonOptions, nestedSandboxProblems, PERMISSION_MODEL_OBLIGATIONS, resolveSupportedPermissionMode, sandboxLevelForPermissionMode,
+  argsUnderFence, AUTO_MODE_FALLBACK, mergeJsonOptions, nestedSandboxProblems, PERMISSION_MODEL_OBLIGATIONS, resolveSupportedPermissionMode, sandboxLevelForPermissionMode,
 } from './permission-models.js';
 import { PERMISSION_MODELS } from './types.js';
 
@@ -31,6 +31,18 @@ test('supportedModes: a listed mode runs as itself, any other in plan, and no li
     assert.equal(resolveSupportedPermissionMode(mode, undefined), mode);
   }
   assert.equal(resolveSupportedPermissionMode(undefined, undefined), undefined);
+});
+
+test('supportedModes: an auto the provider leaves out runs in acceptEdits when listed, never in plan', () => {
+  const noJudge = ['plan', 'default', 'acceptEdits', 'bypassPermissions'];
+  assert.equal(AUTO_MODE_FALLBACK, 'acceptEdits');
+  assert.equal(resolveSupportedPermissionMode('auto', noJudge), 'acceptEdits');
+  assert.equal(resolveSupportedPermissionMode('workspace-write', noJudge), 'acceptEdits', 'the sandbox name of auto too');
+  // Only auto is lowered to acceptEdits: the other modes left out still run in plan.
+  assert.equal(resolveSupportedPermissionMode('dontAsk', noJudge), 'plan');
+  assert.equal(resolveSupportedPermissionMode('typo', noJudge), 'plan');
+  // A list without acceptEdits keeps the fail-closed fallback.
+  assert.equal(resolveSupportedPermissionMode('auto', ['plan', 'bypassPermissions']), 'plan');
 });
 
 const LEVEL = { level: { flag: '--sandbox', off: 'danger-full-access', readOnly: ['read-only'] } } as const;

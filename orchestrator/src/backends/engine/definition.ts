@@ -132,6 +132,12 @@ export type PermissionStrategy = {
    * every other mode in `plan`, never higher: the launch receives the resolved
    * mode, the permission ceiling judges it, and the screens offer only these.
    * Absent = every mode is honoured as such.
+   *
+   * List `auto` ONLY when the CLI has a judge of its own (a classifier or a
+   * reviewing model that decides every action and only sends up the doubtful
+   * ones), and put that judge behind it at launch. A CLI without one leaves
+   * `auto` out and lists `acceptEdits`: an agent set to `auto` then runs in
+   * `acceptEdits` (`AUTO_MODE_FALLBACK`), not in `plan`.
    */
   readonly supportedModes?: readonly PermissionMode[];
   /**
