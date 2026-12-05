@@ -1460,6 +1460,8 @@ export function upsertPluginRouteMcp(input: UpsertPluginRouteMcpInput): McpStore
   const refusal = pluginRoutePathRefusal(input.path);
   if (refusal) throw new Error(refusal);
   const existing = readRaw(input.id);
+  // A Google account's server is the Google connector's alone, whoever asks.
+  if (existing && googleBindingOf(existing)) throw new McpManagedServerError(input.id);
   const merged: McpStoredServer = {
     id: input.id,
     name: input.name ?? input.id,

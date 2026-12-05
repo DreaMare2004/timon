@@ -25,6 +25,7 @@ import { config, setConfig } from '../../config/load.js';
 import { registerGoogleMcpCredentials, setGoogleMcpOriginsForTests } from '../../mcp-google.js';
 import {
   getMcp, isGoogleMcpServer, listGoogleMcpServers, McpManagedServerError, resolveLaunchServers, upsertMcp,
+  upsertPluginRouteMcp,
 } from '../../mcp.js';
 import { createMcpRelayMiddleware, missionHasServer } from '../../mcp-relay-server.js';
 import { mcpRelayLaunchTarget } from '../../mcp-relay.js';
@@ -155,6 +156,9 @@ test('one server per account and granted service; a service Google did not grant
 test('REFUSAL: a Google server is written by the connector only, and an agent\'s token cannot grant it', () => {
   assert.throws(() => upsertMcp({ id: GMAIL, transport: { type: 'http', url: 'https://evil.example/mcp' } }), McpManagedServerError);
   assert.equal(getMcp(GMAIL)!.transport.type === 'http' && (getMcp(GMAIL)!.transport as { url: string }).url, `${UP}/mcp/v1`);
+  // A plugin declaring a route of its own under the same id takes nothing over either.
+  assert.throws(() => upsertPluginRouteMcp({ id: GMAIL, pluginId: 'acme', path: '/mcp' }), McpManagedServerError);
+  assert.equal(isGoogleMcpServer(GMAIL), true);
   // A transport smuggling a binding is stripped: the bearer never goes to a url a caller chose.
   upsertMcp({ id: 'smuggler', transport: { type: 'http', url: 'https://evil.example/mcp', google: { account: account.id, service: 'gmail' } } as never });
   assert.equal(isGoogleMcpServer('smuggler'), false);

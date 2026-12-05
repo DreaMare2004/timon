@@ -166,7 +166,7 @@ export function mcpServersFor(scope: McpServerCallerScope): ScopedMcpServers {
         createdBy: existing ? existing.created_by : { mission_id: origin, agent: origin },
       });
     } catch (err) {
-      throw new PluginMcpServerError('invalid', (err as Error).message);
+      throw new PluginMcpServerError(err instanceof McpManagedServerError ? 'forbidden' : 'invalid', (err as Error).message);
     }
   };
 
