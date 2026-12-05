@@ -18,6 +18,7 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // stays gated (spawn = significant token cost → the maintainer's decision).
   'mcp__timon__kanban_add',
   'mcp__timon__kanban_update',
+  'mcp__timon__kanban_retry',
   'mcp__timon__kanban_list',
   'mcp__timon__kanban_delete',
   // Same logic for a project's "TO DO" notebook: cheap writes, without

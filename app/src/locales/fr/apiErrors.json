@@ -343,6 +343,7 @@
     "sha_not_in_base": "Le commit {sha} n'est pas dans {base} de ce dépôt. Vérifiez le sha du merge.",
     "task_already_merged": "Cette tâche est déjà mergée ({sha}).",
     "task_not_blocked": "Seule une tâche bloquée, ou terminée sans commit de merge, peut être marquée comme mergée.",
+    "task_retry_not_blocked": "Seule une tâche bloquée peut être relancée ; celle-ci est {status}.",
     "task_still_running": "La tâche est encore en cours : attends qu’elle se termine avant de la marquer comme mergée.",
     "integration_not_found": "Timon ne connaît pas la branche d’intégration {branch} : lance d’abord le chantier.",
     "integration_already_landed": "{branch} a déjà atterri.",
