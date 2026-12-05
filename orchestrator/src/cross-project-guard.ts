@@ -21,12 +21,14 @@
  * not interceptable here: its own sandbox and the fence keep it in its
  * folders, and the trace still records what got through.
  */
+import { homedir } from 'node:os';
 import { isAutonomousMission, missionWriteScope } from './agent.js';
 import { bus } from './bus.js';
 import { isFormCardTool } from './ask-mcp.js';
 import {
-  outsideProjectRefusalMessage, outsideProjectWrites, refusedByPersonMessage, toolCallProjectWrites,
-  unattendedRefusalMessage, type ProjectWrite, type WriteScope,
+  callWriteTargets, outsideProjectPaths, outsideProjectRefusalMessage, outsideProjectWrites, refusedByPersonMessage,
+  toolCallProjectWrites, unattendedRefusalMessage, unreadWriteRefusalMessage, UNREAD_WRITE_PATH, type ProjectWrite,
+  type SessionCall, type WriteScope,
 } from './cross-project-writes.js';
 import { dbApi } from './db.js';
 import { missionPermissionState } from './mission-permission-mode.js';
@@ -49,14 +51,16 @@ export type WriteGuardInput = {
   signal?: AbortSignal;
   /** Cf. `RequestInput.retireAtOnce`: a session driver never re-asks the same call. */
   retireAtOnce?: boolean;
+  /** What a session driver says of the call (ACP kind and named files): `toolName` is then its title. */
+  call?: SessionCall | null;
   /** Read from the running process by default; given by tests. */
   scope?: WriteScope | null;
 };
 
 /** The writes of a call that need a person: in another project, outside the extra folders. */
-export function foreignWritesOf(scope: WriteScope | null, toolName: string, input: unknown): ProjectWrite[] {
+export function foreignWritesOf(scope: WriteScope | null, toolName: string, input: unknown, call?: SessionCall | null): ProjectWrite[] {
   if (!scope) return [];
-  return toolCallProjectWrites(scope, toolName, input).filter((w) => w.via === 'foreign');
+  return toolCallProjectWrites(scope, toolName, input, call).filter((w) => w.via === 'foreign');
 }
 
 type GuardEvent = 'cross_project_write_refused' | 'cross_project_write_unguarded';
@@ -110,7 +114,7 @@ function missionRunsInBypass(missionId: string): boolean {
  */
 export async function crossProjectWriteGuard(input: WriteGuardInput): Promise<WriteGuardVerdict> {
   const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
-  const writes = foreignWritesOf(scope, input.toolName, input.input);
+  const writes = foreignWritesOf(scope, input.toolName, input.input, input.call);
   if (!writes.length) return { decision: 'none' };
   const mission = dbApi.getMission(input.missionId);
   if (mission && missionRunsInBypass(input.missionId)) {
@@ -146,6 +150,8 @@ export type ModeVerdictInput = {
   toolName: string;
   input: unknown;
   toolUseId: string;
+  /** Cf. `WriteGuardInput.call`. */
+  call?: SessionCall | null;
   /** Read from the running process by default; given by tests. */
   scope?: WriteScope | null;
 };
@@ -176,6 +182,7 @@ function journalMode(input: ModeVerdictInput, type: ModeEvent, mode: string, pat
  *   - `auto` / `acceptEdits`: allowed when the call writes nothing outside the
  *     mission's project (`outsideProjectWrites`). One that does is a person's
  *     card on a conversation, and refused at once on a mission nobody watches.
+ *     So is a session driver's write that names no file Timon can read.
  *   - `plan` / `default`, or a mode it cannot read: the card, as before.
  *
  * A form card (`question`, `kanban_plan`) is a person's answer, never a
@@ -194,7 +201,7 @@ export function permissionModeVerdict(input: ModeVerdictInput): ModeVerdict {
   if (!mode || !PROJECT_FREE_MODES.has(mode)) return { decision: 'ask' };
   const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
   if (!scope) return { decision: 'ask' };
-  const outside = outsideProjectWrites(scope, input.toolName, input.input);
+  const { outside, unread } = outsideOf(scope, input);
   if (!outside.length) {
     journalMode(input, 'permission_mode_allowed', mode);
     return { decision: 'allow', mode };
@@ -204,9 +211,23 @@ export function permissionModeVerdict(input: ModeVerdictInput): ModeVerdict {
     console.log(
       `[permissions] unattended mission ${input.missionId.slice(0, 8)} (${mission.agent_name}) refused a write outside its project`,
     );
-    return { decision: 'deny', message: outsideProjectRefusalMessage(outside) };
+    return { decision: 'deny', message: unread ? unreadWriteRefusalMessage() : outsideProjectRefusalMessage(outside) };
   }
   return { decision: 'ask' };
+}
+
+/**
+ * What a call writes outside the mission's ground. A session driver's call is
+ * read with its kind and named files (`callWriteTargets`); a write it cannot
+ * place counts as outside (`unread`), never as inside: `auto` must not let a
+ * write through on the strength of a title it could not read (recipe of
+ * 05/12/2026, an Antigravity edit titled `File ../other/x.txt`).
+ */
+function outsideOf(scope: WriteScope, input: ModeVerdictInput): { outside: string[]; unread: boolean } {
+  if (!input.call) return { outside: outsideProjectWrites(scope, input.toolName, input.input), unread: false };
+  const { targets, unread } = callWriteTargets(input.toolName, input.input, scope.cwd ?? homedir(), input.call);
+  if (unread) return { outside: [UNREAD_WRITE_PATH], unread: true };
+  return { outside: outsideProjectPaths(scope, targets), unread: false };
 }
 
 /* ── Claude's write-guard hook ───────────────────────────────────────────── */

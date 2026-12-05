@@ -177,6 +177,10 @@ export type PermissionGate = (input: {
   input: unknown;
   tool_use_id: string;
   scopes?: readonly ApprovalScope[];
+  /** Cf. `RequestInput.timonScopes` (`permissions.ts`). */
+  timonScopes?: boolean;
+  /** The protocol's kind of the call and the files it names (ACP): `tool_name` is then its title. */
+  acp?: { readonly kind: string | null; readonly paths: readonly string[] };
   /** Cf. `RequestInput.onPaste` (`permissions.ts`). */
   onPaste?: (command: string) => void;
   /** Cf. `RequestInput.signal` and `retireAtOnce` (`permissions.ts`). */
