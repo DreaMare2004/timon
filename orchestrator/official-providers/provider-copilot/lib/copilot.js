@@ -53,9 +53,9 @@ import { manifestBackend } from './manifest.js';
 const COPILOT = manifestBackend('copilot');
 /**
  * Hard guardrails, applied whatever the mode: a `--deny-tool` wins over every
- * allow rule, `--allow-all-tools` included. They matter most in
- * `bypassPermissions`, the one mode that allows everything; in the other modes
- * the allowlist already leaves these commands out. `shell(<stem>:*)` matches
+ * allow rule, `--allow-all-tools` included. They matter most in `auto` and
+ * `bypassPermissions`, the modes that allow every tool; in the other modes the
+ * allowlist already leaves these commands out. `shell(<stem>:*)` matches
  * the stem followed by a space, a bare `shell(<command>)` that command.
  */
 const COPILOT_DENY_RULES = [
@@ -244,17 +244,26 @@ export function copilotRules(policy, formsServer) {
      * `agent.permission_mode` → the CLI's allow/deny flags, frozen at spawn.
      *
      * In prompt mode the CLI never asks: a tool no rule allows is refused on the
-     * spot. Three profiles, in step with codex's sandbox levels:
+     * spot. Four profiles:
      *
      *  - `plan`, `read-only`: read files and call the Timon bridge; no write, no
      *    shell, no URL, no Copilot memory.
+     *  - `auto`, `workspace-write`: free in the project. Every tool and every URL
+     *    without a prompt, but NOT `--allow-all-paths`: the CLI keeps its file
+     *    tools, and the paths a shell command names, to the working directory, the
+     *    temporary directory and `--add-dir` (the agent's memory and its extra
+     *    folders). The mission fence holds the rest where it applies. Before, `auto`
+     *    got the allowlist below, so an agent could run neither `npm`, `node` nor
+     *    `mkdir`, and fell back on proposing its commands to the person.
      *  - `bypassPermissions`, `danger-full-access`: skip Copilot's tool, URL and
-     *    path checks. Explicit deny rules still apply.
-     *  - every other mode (`auto`, `default`, `acceptEdits`, none): the workspace.
-     *    Reads, writes — the CLI keeps file tools to the working directory, the
-     *    temporary directory and `--add-dir` —, the mission's MCP servers,
+     *    path checks.
+     *  - every other mode (`default`, `acceptEdits`, `dontAsk`, none): the workspace
+     *    allowlist. Reads, writes in the same folders, the mission's MCP servers,
      *    `WORKSPACE_SHELL_ALLOW` and the agent's own grants. No URL rule: web
      *    fetches and commands naming a URL are refused.
+     *
+     * `COPILOT_DENY_RULES` go out in every profile: a `--deny-tool` wins over
+     * `--allow-all-tools`.
      */
     function permissionArgs(permissionMode, mcpServers, allowedTools) {
         const args = [];
@@ -263,6 +272,9 @@ export function copilotRules(policy, formsServer) {
             for (const server of READ_ONLY_MCP)
                 args.push(`--allow-tool=${server}`);
             args.push('--deny-tool=write', '--deny-tool=shell', '--deny-tool=url', '--deny-tool=memory');
+        }
+        else if (permissionMode === 'auto' || permissionMode === 'workspace-write') {
+            args.push('--allow-all-tools', '--allow-all-urls');
         }
         else if (permissionMode === 'bypassPermissions' || permissionMode === 'danger-full-access') {
             args.push('--allow-all-tools', '--allow-all-paths', '--allow-all-urls');
@@ -643,9 +655,10 @@ export function createCopilotProvider(services) {
             // which does not exist under Timon: retrying the same command fails again,
             // and a task gets marked failed over a read it could have done otherwise.
             permissionsHint: "- **Copilot refusals**: \"Permission denied because no interactive user response was available\" "
-                + "means the command is not on your allowlist; nobody can approve it and retrying it fails again. "
+                + "means the call is outside what your mode allows on Copilot (a command off the allowlist outside `auto`, "
+                + "or a path outside your working folder and extra folders); nobody can approve it and retrying it fails again. "
                 + "Use your file tools or an allowed command (`git`, `timon`, `ls`, `cat`, `grep`, `head`…) instead; "
-                + "if nothing allowed can do it, close the task naming the refused command.",
+                + "if nothing allowed can do it, close the task naming the refused call.",
         },
     };
 }
