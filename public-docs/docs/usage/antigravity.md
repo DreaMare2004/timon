@@ -84,7 +84,7 @@ Antigravity runs in the `agy` mode that matches the agent's permission mode:
 | **Plan** | `plan` | Every edit, command and MCP tool |
 | **Default** | `default` | Every edit, command and MCP tool |
 
-What `agy` asks about appears as an **Allow / Deny** card, or is settled by Timon's permission mode without one: **Allow** lets that one action through, **Deny** refuses it and Antigravity carries on without it. On an autonomous mission with nobody to answer, a card left open ends in a refusal after the usual delay. Rules you set in `agy` itself (commands it may always run) still apply, and what they allow does not reach a card.
+What `agy` asks about appears as an **Allow / Deny** card, or is settled by Timon's permission mode without one: **Allow** lets that one action through, **Deny** refuses it and Antigravity carries on without it. On a shell command or a file edit, **Allow for this session** and **Always allow** let Timon answer the next ones it covers without a card ([what an approval covers](./agents.md#allow-for-this-session-always-allow)). On an autonomous mission with nobody to answer, a card left open ends in a refusal after the usual delay. Rules you set in `agy` itself (commands it may always run) still apply, and what they allow does not reach a card.
 
 Replies stream into the chat and tool calls appear with their results. **Stop** in a chat ends the current turn and keeps the conversation. After a restart, the mission reopens its Antigravity conversation without replaying the old messages. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio or HTTP, reach Antigravity.
 

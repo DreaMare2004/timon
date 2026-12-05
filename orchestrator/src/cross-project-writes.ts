@@ -72,7 +72,7 @@ export function isInside(root: string, child: string, platform: Platform = proce
 }
 
 /** The path as the disk resolves it (symbolic links followed), or as written when it does not exist yet. */
-function realOrResolved(path: string): string {
+export function realOrResolved(path: string): string {
   try {
     return realpathSync.native(path);
   } catch {
@@ -368,7 +368,8 @@ export function projectRoots(
   return out;
 }
 
-function knownRoots(): ProjectRoot[] {
+/** `projectRoots()`, cached a few seconds: read on every tool call. */
+export function knownRoots(): ProjectRoot[] {
   const now = Date.now();
   if (!cachedRoots || now - cachedRoots.at > ROOTS_TTL_MS) cachedRoots = { at: now, roots: projectRoots() };
   return cachedRoots.roots;

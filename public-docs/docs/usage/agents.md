@@ -273,23 +273,24 @@ A file outside the mission's folder, a link that leads out of it, or a path only
 
 If the file changes between the moment the card shows it and your **Allow**, the command does not run: the card says so and the agent is asked to request again, with a new card showing the current content. A file the command names but that is not there counts too: if it appears before your click, the command does not run, since you never saw what it holds. The same goes for an npm script missing from `package.json`.
 
-**Allow for this session** and **Always allow** remember the command together with the state of each file it runs: its full fingerprint, or the fact that it was not there. The remembered approval answers in your place only while every one of these files is exactly as the card showed it. If one changed, appeared or disappeared, the card comes back with the current content, and your new click updates what is remembered. An approval remembered before Timon recorded these states does not cover a command that runs a project file: the card shows once more, and your click records the new form. A file the card cannot vouch for (outside the folder, unresolved, too large, behind more than four chained npm scripts or make targets) offers no remembered answer, and neither does a command whose files Timon could not read at all.
+**Allow for this session** and **Always allow** remember the command, not the content of its files: once remembered, `npm test` stays allowed when you edit a test or a script it runs. Each new card still shows the current content, and an **Allow** given to a file that changed after the card showed it is still refused.
 
 ### Allow for this session, always allow
 
-On a Claude Code mission, a permission card offers two wider answers next to **Allow**:
+On a Claude Code mission, and on the shell commands and file edits of Antigravity and the other agents Timon drives over ACP, a permission card offers two wider answers next to **Allow**:
 
-- **Allow for this session** — the same request is allowed without a card until the mission ends. A mission that stops and is reopened later asks again.
-- **Always allow** — the same request is allowed without a card in every mission of this agent that you run.
+- **Allow for this session** — requests it covers are allowed without a card until the mission ends. A mission that stops and is reopened later asks again.
+- **Always allow** — requests it covers are allowed without a card in every mission of this agent that you run.
 
-"The same request" means the same tool reaching the same thing:
+What an approval covers:
 
-- a shell command: the exact same command — approving `npm test` does not approve `npm test && rm -rf build`;
-- `Edit`, `Write`, `Read`: the same file — approving an edit of `src/app.ts` does not approve an edit of `~/.bashrc`;
+- a shell command: its program and subcommand, as Claude Code's own `Bash(npm test:*)` rules do. Approving `npm test -- a.ts` approves `npm test -- b.ts`, `git push origin main` approves `git push`, `docker compose up` approves `docker compose`, `python x.py` approves `python`. A line of several commands (`&&`, `;`, `|`) is allowed only when each of them is: approving `npm test` does not approve `npm test && rm -rf build`. A command that runs whatever follows it (`bash -c`, `sudo`, `xargs`, `env`…), a command substitution, a leading variable (`NODE_OPTIONS=… npm test`) or a redirection into a file is never widened: the exact command line is remembered;
+- `Edit`, `Write`, `NotebookEdit`, or an agent's edit: any file in the folder of the mission's project, with any of these tools. A file outside the project is remembered alone. `Read` is remembered apart: allowing writes does not allow reads, nor the reverse;
+- an MCP tool: the tool, whatever its arguments;
 - `WebFetch`: the same domain — approving `docs.example.com` does not approve another site;
-- an MCP tool or any other tool: the exact same call, with the same arguments.
+- any other tool: the exact same call, with the same arguments.
 
-Hover the button to see what it covers. When Timon cannot tell which file, address or command a request reaches, the card offers **Allow** alone.
+The **Always allow** button shows what it covers (`npm test …`); hover it to read it in full. When Timon cannot tell which file, address or command a request reaches, the card offers **Allow** alone. Approvals you gave before this rule keep covering the exact request they were given for.
 
 An approval belongs to you and to that agent: it does not open the agent's missions run by another user, nor another agent's missions. A tool in the agent's **Denied tools** is never allowed this way, and what Claude Code refuses on its own still never reaches a card. Only the owner of the mission can give a wider answer, from their browser; an agent cannot give one to itself.
 

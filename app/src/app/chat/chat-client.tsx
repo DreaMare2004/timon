@@ -8053,10 +8053,7 @@ function PermissionCard({
                 </pre>
               )}
               {perm.script_previews && (
-                <ScriptPreviewList
-                  previews={perm.script_previews}
-                  remembered={offersAllow && effectiveState === 'pending' && (perm.scopes ?? []).length > 0}
-                />
+                <ScriptPreviewList previews={perm.script_previews} />
               )}
               {perm.script_changed && <ScriptChangedNotice paths={perm.script_changed} />}
               <div className="mt-3 flex items-center gap-2">
@@ -8080,9 +8077,13 @@ function PermissionCard({
                         disabled={busy}
                         onClick={() => resolve('allow', { origin: 'ui_card_allow', scope })}
                         title={perm.motif ? i18n('chatPage.allowCovers', { motif: perm.motif }) : undefined}
-                        className="h-7 gap-1.5"
+                        className="h-7 min-w-0 gap-1.5"
                       >
                         {scope === 'session' ? i18n('chatPage.allowSession') : i18n('chatPage.allowAlways')}
+                        {/* What "always" will answer from now on, said before the click (`npm test …`). */}
+                        {scope === 'always' && perm.motif && (
+                          <span data-approval-motif className="min-w-0 max-w-[16rem] truncate opacity-70">{perm.motif}</span>
+                        )}
                       </Button>
                     ))}
                     {offersPaste && (
