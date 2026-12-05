@@ -3869,6 +3869,19 @@ const hasPermissionRequestStmt = db.prepare(
     WHERE mission_id = ? AND type = 'permission_request' AND json_extract(payload, '$.id') = ?
     LIMIT 1`,
 );
+const permissionRequestStmt = db.prepare(
+  `SELECT payload, timestamp FROM events
+    WHERE mission_id = ? AND type = 'permission_request' AND json_extract(payload, '$.id') = ?
+    LIMIT 1`,
+);
+// What settles a card for good: the click that reached the agent, or the late
+// answer of a card that had expired (`permission_late_answered`).
+const permissionSettledStmt = db.prepare(
+  `SELECT 1 FROM events
+    WHERE mission_id = ? AND type IN ('permission_resolved', 'permission_late_answered')
+      AND json_extract(payload, '$.id') = ?
+    LIMIT 1`,
+);
 const resolvedPermissionsStmt = db.prepare(
   `SELECT payload FROM events
     WHERE mission_id = ? AND type = 'permission_resolved'
@@ -7190,6 +7203,27 @@ export const dbApi = {
       } catch { /* malformed payload — ignore */ }
     }
     return null;
+  },
+  /**
+   * The request of a card nobody settled: persisted `permission_request` with no
+   * `permission_resolved` and no `permission_late_answered` after it. The caller
+   * decides whether the card is still live (in memory) or expired. Null when the
+   * mission never raised it or the card was settled.
+   */
+  findUnsettledPermission(
+    missionId: string,
+    id: string,
+  ): { tool_name: string; input: unknown; tool_use_id: string; created_at: number } | null {
+    const row = permissionRequestStmt.get(missionId, id) as { payload: string; timestamp: number } | undefined;
+    if (!row || permissionSettledStmt.get(missionId, id) !== undefined) return null;
+    try {
+      const p = JSON.parse(row.payload) as { tool_name?: unknown; input?: unknown; tool_use_id?: unknown };
+      if (typeof p.tool_name !== 'string') return null;
+      return {
+        tool_name: p.tool_name, input: p.input,
+        tool_use_id: typeof p.tool_use_id === 'string' ? p.tool_use_id : '', created_at: row.timestamp,
+      };
+    } catch { return null; }
   },
   /** Whether `anchor` is the id of a permission card this mission once raised (its persisted `permission_request`). */
   hasPermissionRequest(missionId: string, anchor: string): boolean {
