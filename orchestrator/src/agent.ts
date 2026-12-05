@@ -35,6 +35,7 @@ import {
   restoreAgentBrowserProfiles, revokeAgentBrowserGrants,
 } from './browser-profiles.js';
 import { projectOfTask, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
+import { resolveMissionCwd } from './mission-cwd.js';
 import { noteToolCalls, noteToolResults, type WriteScope } from './cross-project-writes.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
@@ -2462,6 +2463,13 @@ async function spawnTurn(args: {
     // timon/task/* branch — no need to touch the agent's persistent
     // cwd.
     cfg.cwd = missionRow.cwd_override;
+  } else if (!cfg.cwd && !isRemoteBackend(cfg.backend)) {
+    // Neither the mission nor its agent has a folder: the project's, if it has a
+    // usable one, instead of the daemon's own (#143). Set on `cfg` so the fence,
+    // the write scope and both launch paths (process and ACP) see the same folder.
+    cfg.cwd = resolveMissionCwd({
+      taskProject: projectOfTask(missionRow?.task_id ?? null), agentProject: cfg.project,
+    }) ?? undefined;
   }
   if (missionRow?.permission_mode_override) {
     cfg.permission_mode = missionRow.permission_mode_override;
@@ -4802,7 +4810,10 @@ export function missionWriteScope(missionId: string): WriteScope | null {
   } catch {
     return null;
   }
-  const cwd = mission.cwd_override ?? cfg.cwd ?? null;
+  const cwd = resolveMissionCwd({
+    cwdOverride: mission.cwd_override, agentCwd: cfg.cwd,
+    taskProject: projectOfTask(mission.task_id), agentProject: cfg.project,
+  });
   const agentProject = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
   return {
     cwd,
