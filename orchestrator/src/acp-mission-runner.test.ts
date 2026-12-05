@@ -43,6 +43,9 @@ invalidateSettingsCache();
 // The ACP agents are the release's own plugin: mounted the way the daemon loads it. The probe profile rides on
 // Hermes' provider (an agent that asks, so every permission goes through the card).
 await mountOfficialProviders();
+// Before the first agent: saving one reads the catalogue (its default permission mode), which caches the
+// profiles active at that moment; a CLI stubbed later would stay unseen.
+await stubCliBinaries('opencode', 'hermes-acp');
 const removeProfile = registerProfile('acp-runner-test', {
   id: PROFILE, dialect: 'hermes', label: 'ACP runner probe', defaultModel: null, models: [],
 });
@@ -73,7 +76,6 @@ host.spawn = ((cmd: string, args: string[], opts?: { env?: NodeJS.ProcessEnv }) 
 // PATH. The probe profile is a third party's on Hermes' dialect, so its launch
 // is authorized against the file `hermes-acp` resolves to: it needs one too.
 // Stand-in files are enough — `host.spawn` above never runs them.
-await stubCliBinaries('opencode', 'hermes-acp');
 assert.ok(backendNames().includes('opencode'), 'the opencode profile is active with its CLI on the PATH');
 upsertAgent({
   name: `${AGENT}-own-guard`,
