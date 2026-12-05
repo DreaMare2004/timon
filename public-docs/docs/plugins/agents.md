@@ -37,6 +37,17 @@ Every call is bounded by who is acting:
 
 Errors carry a `code`: `invalid`, `not_found`, `forbidden` and, for agents, `conflict`.
 
+## The two names of an agent
+
+`name` is the agent's identifier: unique, the name of its folder, and what every call of this page takes. `displayName` (API 23) is the name people read on screen: free text of 64 characters at most, on one line, not unique, `null` when the agent only has its identifier. Show `displayName ?? name`, and never address an agent by its display name.
+
+```js
+await ctx.agents.update('hermes.billing', { displayName: 'Billing desk 💶' })   // null clears it
+const shown = (await ctx.agents.list()).map((a) => a.displayName ?? a.name)
+```
+
+A text off the rule (a line break, bidirectional formatting, more than 64 characters) is refused with `invalid`. `ctx.agents.export` carries it.
+
 ## Delete, rename, picture, documents
 
 ```js

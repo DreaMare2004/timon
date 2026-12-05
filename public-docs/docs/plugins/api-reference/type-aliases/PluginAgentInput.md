@@ -41,6 +41,16 @@ Existing directory inside a project's working directory (secu-4).
 
 ***
 
+### displayName?
+
+> `optional` **displayName?**: `string` \| `null`
+
+The name people read on screen (API 23): free text of 64 characters at
+most, on one line, without bidirectional formatting; `null` or a blank
+text clears it. Anything else is refused with `invalid`.
+
+***
+
 ### look?
 
 > `optional` **look?**: [`PluginAgentLookInput`](PluginAgentLookInput.md) \| `null`

@@ -29,7 +29,7 @@ import { implicitBackendName, defaultBackendName } from '../backends/index.js';
 import { accountInstanceRefusal } from '../backends/account-launch.js';
 import { loadConfig, storedComputerUseApps, storedComputerUseExcludedApps, type AgentConfig } from '../agent-config.js';
 import { delegationRefusal } from '../delegation-guard.js';
-import { getMcp } from '../mcp.js';
+import { getMcp, isGoogleMcpServer } from '../mcp.js';
 import { isInjectedMcpServer } from '../injected-mcp.js';
 import { readSkillsAllowedTools } from '../skills.js';
 import { isSkillId, resolveAgentSkills } from '../skill-attachments.js';
@@ -513,6 +513,8 @@ function agentAttachableMcp(id: string): boolean {
   let server: ReturnType<typeof getMcp>;
   try { server = getMcp(id); } catch { return false; }
   if (!server) return isInjectedMcpServer(id);
+  // A person's mailbox, calendar and files: only a person grants them to an agent.
+  if (server.transport.type === 'http' && server.transport.google) return false;
   return server.transport.type === 'http' || server.transport.type === 'external';
 }
 
@@ -713,6 +715,10 @@ export function agentWideningRefusal(
   if (servers === 'invalid') return `${label('mcp_servers')} must be an array of strings`;
   for (const id of servers ?? []) {
     if ((granted?.mcp_servers ?? []).includes(id) || agentAttachableMcp(id)) continue;
+    if (isGoogleMcpServer(id)) {
+      return `${label('mcp_servers')} attaches ${id}, a Google account's server: an agent's token cannot give an agent someone's mail, calendar or files, whatever its account holds, unless its mission runs in bypassPermissions. `
+        + 'A person grants it from the Agents page of the app';
+    }
     return `${label('mcp_servers')} attaches ${id}, a stdio MCP server or one that is not declared: it runs a command on the host, `
       + 'outside the permission classifier, and an agent\'s token cannot attach it, whatever its account holds, unless its mission runs in bypassPermissions. '
       + 'A person attaches it from the Agents page of the app. An http MCP server (a url) can be attached';

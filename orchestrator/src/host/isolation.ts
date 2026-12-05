@@ -87,6 +87,11 @@ export function setDeclaredCredentialDirsSource(fn: () => Readonly<Record<string
   declaredDirsSource = fn;
 }
 
+/** Every backend's state folder, built-in and declared, relative to the home folder (`/`-separated). */
+export function backendStateDirs(): string[] {
+  return [...new Set([...Object.values(BACKEND_HOME_DIRS).flat(), ...Object.values(declaredDirsSource()).flat()])];
+}
+
 /**
  * Paths masked by default, relative to the home directory. Two families:
  * OS-wide credentials an agent never needs (`.ssh`, `.gnupg`, cloud tokens),

@@ -249,7 +249,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "Vos TIMs sans projet, regroupés par équipe, avec le chat de celui que vous choisissez."
+        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       },
       "@timon/files-widget": {
         "label": "Fichiers",
@@ -266,6 +266,10 @@
       "@timon/mcp-apps": {
         "label": "Connecteurs officiels",
         "description": "Les connecteurs officiels de l’onglet MCP : connecter en un clic les serveurs MCP distants de GitHub, Linear, Notion et d’autres éditeurs."
+      },
+      "@timon/google-connector": {
+        "label": "Google pour les agents",
+        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
       }
     },
     "install": {

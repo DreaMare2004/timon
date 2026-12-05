@@ -14,6 +14,7 @@ import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientT
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
 import { cooldownReason, fallbackFor } from '../../backend-fallback.js';
+import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
@@ -75,6 +76,7 @@ import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
 import { permissionModeVerdict, writeGuardHookVerdict } from '../../cross-project-guard.js';
+import { registerElicitationRoutes } from './elicitation-routes.js';
 
 /** What claude's PreToolUse hook sends: the call, as the hook received it. */
 const WriteGuardBodySchema = z.object({
@@ -894,6 +896,10 @@ export function registerRoutes(
         // The mission that launched this one (mission_spawn, or the series
         // orchestrator for a Kanban task): the chat rail groups by it.
         parent_mission_id: m.parent_mission_id ?? null,
+        // The agent that launched it: the Agents canvas draws the delegation
+        // between the two while it runs. The launcher's mission may be off
+        // the page, its agent's name is what the canvas needs.
+        parent_agent: m.parent_agent ?? null,
         // The conversation this one was forked from, and its name when the
         // viewer sees it: the row shows the link.
         forked_from: m.forked_from ?? null,
@@ -903,6 +909,7 @@ export function registerRoutes(
         pinned_at: own.pinned_at,
         task_type: m.task_type,
         last_event_at: m.last_event_at,
+        agent_display_name: readAgentDisplayName(cfg.display_name),
         agent_emoji: cfg.emoji ?? null,
         agent_color: cfg.color ?? null,
         agent_icon_url: servedIconUrl(cfg.icon_url),
@@ -2247,6 +2254,8 @@ export function registerRoutes(
       res.status(500).json(apiError('write_guard_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
+
+  registerElicitationRoutes(app);
 
   app.get('/api/permissions', (req, res) => {
     const missionId = typeof req.query.mission_id === 'string' ? req.query.mission_id : undefined;

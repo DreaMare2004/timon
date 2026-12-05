@@ -8,6 +8,7 @@
  * are told apart by spacing and surface contrast, the active choice by a fill.
  */
 
+import { useAgentLabels } from '@/lib/agent-label';
 import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, Eye, Pencil, Search } from 'lucide-react';
 import { AnchoredPopover } from '@/components/anchored-popover';
@@ -259,13 +260,15 @@ export function AgentPicker({ agents, value, onChange, invalid }: {
   onChange: (name: string) => void;
   invalid?: boolean;
 }) {
+  const labelOf = useAgentLabels();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const listId = useId();
   const current = agents.find((a) => a.name === value) ?? null;
   const job = current ? agentRoleLabel(current) : null;
-  const shown = agents.filter((a) => matchesFilter(filter, a.name, a.role, a.project));
+  // Found by the name people read or by the identifier.
+  const shown = agents.filter((a) => matchesFilter(filter, labelOf(a.name), a.name, a.role, a.project));
   const close = () => { setOpen(false); setFilter(''); anchor.current?.focus(); };
   const pick = (name: string) => { onChange(name); close(); };
   return (
@@ -288,7 +291,7 @@ export function AgentPicker({ agents, value, onChange, invalid }: {
       >
         {current ? <AgentFace agent={current} /> : null}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[13px] font-semibold text-foreground">{value || t('taskForm.summary.agentNone')}</span>
+          <span className="truncate text-[13px] font-semibold text-foreground">{value ? labelOf(value) : t('taskForm.summary.agentNone')}</span>
           {job && <span className="truncate text-xs text-muted-foreground">{job}</span>}
         </span>
         <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -342,7 +345,7 @@ export function AgentPicker({ agents, value, onChange, invalid }: {
               >
                 <AgentFace agent={agent} size="sm" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[13px] font-medium text-foreground">{agent.name}</span>
+                  <span className="truncate text-[13px] font-medium text-foreground">{labelOf(agent.name)}</span>
                   {role && <span className="truncate text-xs text-muted-foreground">{role}</span>}
                 </span>
                 {selected && <Check className="size-4 flex-none text-primary" aria-hidden />}

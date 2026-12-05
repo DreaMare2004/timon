@@ -182,6 +182,52 @@ export async function claudeRewind({ sessionId, events }) {
     return { resume: null };
 }
 
+/**
+ * A `control_request` the CLI sends its host and waits on (stream-json control protocol, read on
+ * Claude Code 2.1.334). An MCP elicitation (`request.subtype` `elicitation`: a server asks the person
+ * to confirm or fill something in, as Google's Workspace servers do before a sensitive action)
+ * becomes a `host_request` the daemon routes to the person. Any other subtype becomes a
+ * `host_request` of a kind the daemon does not know, which it declines at once: `unknown` remembers
+ * its id so that answer goes back as an error response, and the CLI never waits on a request nobody
+ * reads. `null` for a line that is not a request (no id).
+ */
+export function hostRequestEvent(obj, unknown) {
+    const requestId = typeof obj.request_id === 'string' && obj.request_id ? obj.request_id : null;
+    const request = obj.request !== null && typeof obj.request === 'object' ? obj.request : {};
+    if (!requestId)
+        return null;
+    if (request.subtype === 'elicitation') {
+        const mode = request.mode === 'url' ? 'url' : 'form';
+        const schema = request.requested_schema;
+        // A field of the wrong type is left out: the daemon then declines the request as unreadable.
+        return { type: 'host_request', payload: {
+            type: 'host_request', kind: 'elicitation', requestId,
+            ...(typeof request.mcp_server_name === 'string' ? { serverName: request.mcp_server_name } : {}),
+            ...(typeof request.message === 'string' ? { message: request.message } : {}),
+            mode,
+            requestedSchema: schema !== null && typeof schema === 'object' && !Array.isArray(schema) ? schema : null,
+            ...(mode === 'url' && typeof request.url === 'string' ? { url: request.url } : {}),
+        } };
+    }
+    unknown.add(requestId);
+    const subtype = typeof request.subtype === 'string' ? request.subtype.slice(0, 40) : 'unknown';
+    return { type: 'host_request', payload: { type: 'host_request', kind: `claude:${subtype}`, requestId } };
+}
+
+/**
+ * The `control_response` that answers the CLI's request `requestId`: the user's answer for an
+ * elicitation, an error for a request this provider does not handle (`unsupported`).
+ */
+export function controlResponseFrame(requestId, answer, unsupported = false) {
+    const response = unsupported
+        ? { subtype: 'error', request_id: requestId, error: 'Timon does not handle this control request' }
+        : { subtype: 'success', request_id: requestId, response: {
+            action: answer.action,
+            ...(answer.action === 'accept' && answer.content ? { content: answer.content } : {}),
+        } };
+    return JSON.stringify({ type: 'control_response', response }) + '\n';
+}
+
 /** The persistent Claude stream-json protocol, entirely against ctx.provider. */
 /** `options.platform` and `options.log`: what tests inject; the plugin passes its own log. */
 export function createClaudeProvider(services, token, usage, options = {}) {
@@ -202,6 +248,24 @@ function settleControl(requestId, ok) {
     pendingControl.delete(requestId);
     p.settle(ok);
     return true;
+}
+/** Ids of the CLI's control requests of a subtype Timon does not handle: answered with an error. */
+const unsupportedRequests = new Set();
+/** Must not throw, and writes nothing once stdin is closed: the daemon also answers a dying process. */
+function answerHostRequest(io, requestId, answer) {
+    const unsupported = unsupportedRequests.delete(requestId);
+    const stdin = io?.stdin;
+    if (!stdin || stdin.destroyed || !stdin.writable || stdin.writableEnded)
+        return;
+    try {
+        stdin.write(controlResponseFrame(requestId, answer, unsupported), (err) => {
+            if (err)
+                log?.warn(`[provider-claude] the answer to control request ${requestId.slice(0, 8)} was not written: ${err.message}`);
+        });
+    }
+    catch (err) {
+        log?.warn(`[provider-claude] the answer to control request ${requestId.slice(0, 8)} was not written: ${err instanceof Error ? err.message : String(err)}`);
+    }
 }
 
 async function buildArgs(opts, thinkingArgs) {
@@ -403,6 +467,11 @@ const legacy = {
             if (rid && settleControl(rid, resp?.subtype === 'success'))
                 return [];
         }
+        if (type === 'control_request') {
+            const event = hostRequestEvent(obj, unsupportedRequests);
+            if (event)
+                return [event];
+        }
 
 
 
@@ -484,7 +553,7 @@ const legacy = {
  return {
   id: 'claude', transport: { kind: 'stdio-persistent' },
   launch: legacy.buildSpawn,
-  codec: { kind: 'lines', parseLine: legacy.parseLine, extractSessionId: legacy.extractSessionId, writeUserInput: legacy.writeUserInput },
+  codec: { kind: 'lines', parseLine: legacy.parseLine, extractSessionId: legacy.extractSessionId, writeUserInput: legacy.writeUserInput, answerHostRequest },
   // `/compact` as a stream-json user message compacts the live session in place
   // (verified on Claude Code 2.1.310, 28/10/2026): `system/status` compacting,
   // `system/compact_boundary`, then a `result` with an empty text.

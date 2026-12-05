@@ -52,6 +52,120 @@ test('a persistent model change is acknowledged on the control channel without l
   stdin.destroy(); stdout.destroy();
 });
 
+/** A live process's pipes, and every frame written on its stdin. */
+async function pipes() {
+  const { PassThrough } = await import('node:stream');
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const frames: unknown[] = [];
+  stdin.on('data', (chunk) => { for (const line of String(chunk).split('\n').filter(Boolean)) frames.push(JSON.parse(line)); });
+  return { stdin, stdout, frames, flush: () => new Promise<void>((resolve) => setImmediate(resolve)) };
+}
+
+test('an MCP elicitation the CLI asks its host is a host_request, answered by a control_response on stdin', async () => {
+  // As Claude Code 2.1.334 writes it in stream-json (`control_request`, subtype `elicitation`).
+  const schema = { type: 'object', properties: { confirm: { type: 'boolean', title: 'Send it?' } }, required: ['confirm'] };
+  const events = definition.codec.parseLine(JSON.stringify({
+    type: 'control_request', request_id: 'req-elic-1',
+    request: { subtype: 'elicitation', mcp_server_name: 'gmail', message: 'Send the mail to Ada?', mode: 'form',
+      requested_schema: schema, property_order: ['confirm'], title: 'Send mail' },
+  }));
+  assert.deepEqual(events, [{ type: 'host_request', payload: {
+    type: 'host_request', kind: 'elicitation', requestId: 'req-elic-1', serverName: 'gmail',
+    message: 'Send the mail to Ada?', mode: 'form', requestedSchema: schema,
+  } }]);
+
+  const io = await pipes();
+  definition.codec.answerHostRequest!(io, 'req-elic-1', { action: 'accept', content: { confirm: true } });
+  await io.flush();
+  assert.deepEqual(io.frames, [{ type: 'control_response', response: {
+    subtype: 'success', request_id: 'req-elic-1', response: { action: 'accept', content: { confirm: true } },
+  } }]);
+  io.stdin.destroy(); io.stdout.destroy();
+});
+
+test('a URL elicitation keeps its url; decline and cancel go back without content', async () => {
+  const [event] = definition.codec.parseLine(JSON.stringify({
+    type: 'control_request', request_id: 'req-url',
+    request: { subtype: 'elicitation', mcp_server_name: 'drive', message: 'Sign in to Drive', mode: 'url',
+      url: 'https://accounts.example.com/consent', elicitation_id: 'el-9' },
+  }));
+  assert.deepEqual(event, { type: 'host_request', payload: {
+    type: 'host_request', kind: 'elicitation', requestId: 'req-url', serverName: 'drive', message: 'Sign in to Drive',
+    mode: 'url', requestedSchema: null, url: 'https://accounts.example.com/consent',
+  } });
+  // No mode: the MCP default, a form.
+  const [form] = definition.codec.parseLine(JSON.stringify({
+    type: 'control_request', request_id: 'req-plain', request: { subtype: 'elicitation', mcp_server_name: 's', message: 'm' },
+  }));
+  assert.equal((form!.payload as { mode: string }).mode, 'form');
+
+  const io = await pipes();
+  definition.codec.answerHostRequest!(io, 'req-url', { action: 'decline', content: { ignored: 'x' } });
+  definition.codec.answerHostRequest!(io, 'req-plain', { action: 'cancel' });
+  await io.flush();
+  assert.deepEqual(io.frames, [
+    { type: 'control_response', response: { subtype: 'success', request_id: 'req-url', response: { action: 'decline' } } },
+    { type: 'control_response', response: { subtype: 'success', request_id: 'req-plain', response: { action: 'cancel' } } },
+  ]);
+  io.stdin.destroy(); io.stdout.destroy();
+});
+
+test('a control request of a subtype Timon does not handle is answered with an error, never left waiting', async () => {
+  const [event] = definition.codec.parseLine(JSON.stringify({
+    type: 'control_request', request_id: 'req-hook', request: { subtype: 'hook_callback', callback_id: 'h1' },
+  }));
+  assert.equal(event!.type, 'host_request');
+  const payload = event!.payload as { kind: string; requestId: string };
+  assert.equal(payload.requestId, 'req-hook');
+  assert.notEqual(payload.kind, 'elicitation', 'a kind the daemon does not know: it declines it at once');
+
+  const io = await pipes();
+  // What the daemon does with a kind it does not know.
+  definition.codec.answerHostRequest!(io, 'req-hook', { action: 'decline' });
+  // The id is forgotten once answered: a later request reusing it is an elicitation again.
+  definition.codec.answerHostRequest!(io, 'req-hook', { action: 'cancel' });
+  await io.flush();
+  assert.deepEqual(io.frames, [
+    { type: 'control_response', response: { subtype: 'error', request_id: 'req-hook', error: 'Timon does not handle this control request' } },
+    { type: 'control_response', response: { subtype: 'success', request_id: 'req-hook', response: { action: 'cancel' } } },
+  ]);
+  // A line without an id is no request: it stays a raw event.
+  assert.deepEqual(definition.codec.parseLine(JSON.stringify({ type: 'control_request', request: { subtype: 'elicitation' } })),
+    [{ type: 'control_request', payload: { type: 'control_request', request: { subtype: 'elicitation' } } }]);
+  io.stdin.destroy(); io.stdout.destroy();
+});
+
+test('an elicitation with a field of the wrong type leaves it out, so the daemon declines it as unreadable', () => {
+  const [event] = definition.codec.parseLine(JSON.stringify({
+    type: 'control_request', request_id: 'req-bad', request: { subtype: 'elicitation', mcp_server_name: 42, message: 'm', requested_schema: [1] },
+  }));
+  const payload = event!.payload as Record<string, unknown>;
+  assert.equal('serverName' in payload, false);
+  assert.equal(payload.requestedSchema, null);
+});
+
+test('an answer to a process whose stdin is closed writes nothing and does not throw; the daemon reaches it through the dialect', async () => {
+  const io = await pipes();
+  io.stdin.end();
+  assert.doesNotThrow(() => definition.codec.answerHostRequest!(io, 'req-late', { action: 'cancel' }));
+  const destroyed = await pipes();
+  destroyed.stdin.destroy();
+  assert.doesNotThrow(() => definition.codec.answerHostRequest!(destroyed, 'req-late', { action: 'cancel' }));
+  assert.doesNotThrow(() => definition.codec.answerHostRequest!({} as never, 'req-late', { action: 'cancel' }));
+  await io.flush();
+  assert.deepEqual(io.frames, []);
+
+  assert.equal(typeof dialect.answerHostRequest, 'function', 'the native dialect exposes the codec\'s answer');
+  const live = await pipes();
+  dialect.answerHostRequest!(live as never, 'req-dialect', { action: 'accept', content: { pick: ['a', 'b'] } });
+  await live.flush();
+  assert.deepEqual(live.frames, [{ type: 'control_response', response: {
+    subtype: 'success', request_id: 'req-dialect', response: { action: 'accept', content: { pick: ['a', 'b'] } },
+  } }]);
+  live.stdin.destroy(); live.stdout.destroy();
+});
+
 test('C4: a Claude sign-in is read where the CLI keeps it, and its absence says how to sign in', async () => {
   const { mkdtempSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

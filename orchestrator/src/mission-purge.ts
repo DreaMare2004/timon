@@ -57,6 +57,7 @@ export const MISSION_REFERENCES: readonly MissionReference[] = [
   // Logs read per mission.
   { table: 'egress_log', column: 'mission_id', fate: 'delete', why: 'its network journal' },
   { table: 'skill_reads', column: 'mission_id', fate: 'delete', why: 'skills it read' },
+  { table: 'google_touches', column: 'mission_id', fate: 'delete', why: 'its Google reads: the content they point at goes with it' },
   // What outlives it: the link goes, the row stays.
   { table: 'tasks', column: 'mission_id', fate: 'detach', why: 'the task stays on the board' },
   { table: 'tasks', column: 'creator_mission_id', fate: 'detach', why: 'tasks it created stay' },

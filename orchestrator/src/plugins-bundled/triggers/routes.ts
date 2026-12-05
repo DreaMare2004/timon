@@ -826,7 +826,16 @@ export function registerRoutes(app: Router, options: { listensOnLoopback?: () =>
     if (!manager(req, res)) return;
     // The approval is what a mission cannot give, not even for its owner's
     // trigger: refused before the lookup, so it learns nothing about the ids.
-    if (callerIsAgent(req)) { res.status(403).json(apiError('trigger_script_approve_by_agent', 'an agent cannot approve a script: the user does it')); return; }
+    // The one exception is the mode that already lets it create a script
+    // trigger without a card (`createsUnattended`): re-approving a trigger it
+    // could have created gives it nothing more.
+    const byAgent = callerIsAgent(req);
+    const mission = byAgent ? bypassMission(req) : null;
+    const owner = req.auth?.user ?? null;
+    if (byAgent && !(mission && owner && createsUnattended(mission, owner))) {
+      res.status(403).json(apiError('trigger_script_approve_by_agent', 'an agent cannot approve a script: the user does it'));
+      return;
+    }
     const row = loadVisible(req, res);
     if (!row) return;
     const trigger = parseTrigger(row);
@@ -836,12 +845,21 @@ export function registerRoutes(app: Router, options: { listensOnLoopback?: () =>
       return;
     }
     // Approving is vouching that it may run: the caller must be able to run it.
-    const denied = callerMayRun(req, trigger.actions);
+    // An agent's approval lifts the script restriction only, like a proposal's.
+    const denied = callerMayRun(req, byAgent ? trigger.actions.filter((action) => action.type !== 'script') : trigger.actions);
     if (denied) { res.status(denied.status).json(denied.body); return; }
+    // Same limit as create: never a webhook source (ownership is `loadVisible`'s).
+    if (byAgent && trigger.source === 'webhook') {
+      res.status(403).json(apiError('trigger_proposal_webhook_refused', 'an agent cannot approve a webhook that runs a script: ask the user to approve it'));
+      return;
+    }
     const pinned = pinScripts(trigger.actions);
     if ('error' in pinned) { res.status(400).json(apiError('trigger_script_pin_failed', pinned.error, { detail: pinned.error })); return; }
     setScriptPins(row.id, pinned.pins);
-    auditRequest(req, 'trigger.script.approve', row.id);
+    if (mission) {
+      traceUnattended(mission, row, pinned.pins);
+      auditRequest(req, 'trigger.script.approve.unattended', row.id);
+    } else auditRequest(req, 'trigger.script.approve', row.id);
     res.json({
       trigger: publicTrigger(getTriggerRow(row.id)!),
       approved: pinned.pins.map((pin) => ({ command: pin.command, cwd: pin.cwd, files: pin.files.map((file) => file.path) })),

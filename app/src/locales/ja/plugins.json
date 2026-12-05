@@ -227,7 +227,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "プロジェクトに属さないTIMをチームごとにまとめ、選んだTIMのチャットを表示します。"
+        "description": "TIMとプロジェクトのエージェントをチーム別・プロジェクト別にまとめ、選んだエージェントのチャットを表示します。"
       },
       "@timon/files-widget": {
         "label": "ファイル",

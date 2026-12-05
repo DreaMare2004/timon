@@ -7,7 +7,7 @@
 
 Projects, series and task worktrees, API 10. `ctx.projects` (permissions
 `projects:read` / `projects:manage`): list, register and edit projects, their
-poles and role pins, with `project_created` / `project_updated` events (host
+workspaces and role pins, with `project_created` / `project_updated` events (host
 half only, `events:subscribe` + `projects:read`) that carry the writer's
 `origin`. `ctx.series` (`series:read` / `series:manage`): the fallback plan and
 per-role LLM choices of a task series. `ctx.worktrees` (`worktrees:read` /
@@ -20,7 +20,7 @@ once merged. The `:manage` permissions are sensitive. Errors carry a `code`.
 
 > `optional` **color?**: `string`
 
-`#RRGGBB`; derived from the name when omitted.
+`#RRGGBB`; derived from the name when omitted. In `update`, an empty string puts it back on that colour.
 
 ***
 
@@ -87,4 +87,4 @@ Letters, digits, dots, dashes, underscores; ≤ 64 characters.
 
 > `optional` **workspace?**: `string`
 
-An EXISTING pole (matched ignoring case), unless `createWorkspace`.
+An EXISTING workspace (matched ignoring case), unless `createWorkspace`.

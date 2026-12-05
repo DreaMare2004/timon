@@ -35,7 +35,9 @@ import {
   restoreAgentBrowserProfiles, revokeAgentBrowserGrants,
 } from './browser-profiles.js';
 import { projectOfTask, registeredProjects, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
+import { resolveMissionCwd } from './mission-cwd.js';
 import { noteToolCalls, noteToolResults, projectSeriesIds, type WriteScope } from './cross-project-writes.js';
+import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
@@ -64,7 +66,7 @@ import type { FenceTarget } from './host/isolation.js';
 import { journalDirectSkillReads } from './skill-reads.js';
 import {
   getBackend, backendMetadata, assertBackendEnabled, backendForModel, catalogBackend, catalogClaimsModel, asBackendName,
-  ASSISTANT_DELTA, PROVIDER_RETRY, backendCapabilities, backendNames, canReadSkillOnDemand, defaultBackendName, implicitBackendName, nativeRewindStrategy,
+  ASSISTANT_DELTA, HOST_REQUEST, PROVIDER_RETRY, backendCapabilities, backendNames, canReadSkillOnDemand, defaultBackendName, implicitBackendName, nativeRewindStrategy,
   type Backend, type BackendCapabilities, type BackendName, type BuildSpawnOpts, type ImageAttachment, type NormalizedEvent, type SpawnResult,
   type RemoteSessionHost, type RemoteSessionResume, type SessionDriver, type SessionEnd,
   type PermissionModel,
@@ -74,6 +76,7 @@ import { ROLE_REGISTRY, getRoleForAgent, withCurrentCloseFlags, type AgentRoleId
 import type { InterruptionReason } from './interruption.js';
 import { assertUsableCwd, CwdUnusableError } from './cwd-check.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, readAgentAvatar, readAgentLook, type AgentAvatarMode, type AgentLook } from './agent-look.js';
+import { parseAgentDisplayName, readAgentDisplayName } from './agent-display-name.js';
 import { bestRateLimit, isOverloadedEvent } from './rate-limit.js';
 import {
   classifyTurnFailure, isFailedResult, resultFailureText, tallyProviderRetry, turnRetryDelayMs, turnRetryPrompt,
@@ -123,6 +126,7 @@ import { missionEgressEnv } from './egress/service.js';
 import { baseBackendId, isAccountInstanceId, splitBackendInstance } from './backends/instance-id.js';
 import { backendOwnerPlugin, backendTrust, type BackendTrust } from './backends/registry.js';
 import { DEFAULT_BACKEND_CAPABILITIES } from './backends/types.js';
+import { cancelMissionElicitations, routeHostRequest } from './elicitations.js';
 import { BUILTIN_DECLARATIONS } from './backends/builtin-declarations.js';
 import { checkDaemonNode, chooseLaunchNode, launchInterpreter, NoTrustedNodeError, withLaunchPath, type DaemonNodeCheck } from './host/launch-path.js';
 import { withNpmNativeEnv } from './host/binary-path.js';
@@ -574,6 +578,14 @@ export function clientTurnState(missionId: string, turnEnded: boolean): { turnAc
   };
 }
 
+/** Is the mission working right now, as every activity view reads it? A
+ *  persistent backend's mission stays `running` in the database between two
+ *  turns, so the status alone counts an agent that finished its turn as busy.
+ *  A replay Timon still owes counts as work in progress (TODO #666). */
+export function missionTurnActive(missionId: string): boolean {
+  return clientTurnState(missionId, false).turnActive;
+}
+
 /* ────────────────────────────────────────────────────────────────────────────
    Concurrency guards (anti-freeze) — global cap + load watchdog
    ──────────────────────────────────────────────────────────────────────────── */
@@ -789,6 +801,8 @@ type PreambleContext = {
   unguarded: boolean;
   /** What its mode lets it do without asking (`modeLatitude`). */
   latitude?: ModeLatitude;
+  /** The agent the preamble is built for, when it has a display name: the user calls it by that name, tools by its identifier. */
+  named?: { name: string; displayName: string };
 };
 
 /**
@@ -849,6 +863,19 @@ export function modeLatitude(mode: string | null | undefined, model?: Permission
   if (mode === 'acceptEdits') return 'edits';
   if (mode === 'workspace-write') return 'project';
   return 'guarded';
+}
+
+/**
+ * Said only to an agent the user gave a display name: without one the two
+ * names are the same and the line would cost tokens for nothing. The name is
+ * the user's free text, so it is quoted as data (`JSON.stringify`).
+ */
+function agentNamingBlock(named: PreambleContext['named']): string {
+  if (!named) return '';
+  return `
+The user named you ${JSON.stringify(named.displayName)}: that is the name people read on screen and call you
+by. Your identifier is \`${named.name}\`: tools, messages and other agents address you by it.
+`;
 }
 
 /** How an agent talks to the others and starts work: MCP tools of `timon`. */
@@ -1046,7 +1073,7 @@ function timonPreambleHead(ctx: PreambleContext): string {
 You are spawned by **Timon**, a local-first multi-agent platform running on the user's
 machine. This describes Timon only: the user's own conventions come from the global
 instructions, your identity docs, your memory rules and the project's AGENTS.md / CLAUDE.md.
-
+${agentNamingBlock(ctx.named)}
 ## Where things live
 
 ${hostOsBullet()}
@@ -1664,6 +1691,7 @@ export function buildPromptSegments(
   const unguarded = runsUnguarded(mode);
   const inj = collectMemoryInjection(agentName, cfg, missionText);
   const memory = formatMemoryInjection(inj);
+  const shownAs = readAgentDisplayName(cfg.display_name);
 
   const segments: PromptSegment[] = [];
   // Glue between segments belongs to the segment it precedes.
@@ -1684,6 +1712,7 @@ export function buildPromptSegments(
       chrome: backendCapabilities(backend.name).timonMcp && anyProfilePaired(),
       unguarded,
       latitude: modeLatitude(mode, backend.permissionModel),
+      ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
     }));
     push('backend', backendContextBlock(backend, model, mode));
   }
@@ -2565,6 +2594,13 @@ async function spawnTurn(args: {
     // timon/task/* branch — no need to touch the agent's persistent
     // cwd.
     cfg.cwd = missionRow.cwd_override;
+  } else if (!cfg.cwd && !isRemoteBackend(cfg.backend)) {
+    // Neither the mission nor its agent has a folder: the project's, if it has a
+    // usable one, instead of the daemon's own (#143). Set on `cfg` so the fence,
+    // the write scope and both launch paths (process and ACP) see the same folder.
+    cfg.cwd = resolveMissionCwd({
+      taskProject: projectOfTask(missionRow?.task_id ?? null), agentProject: cfg.project,
+    }) ?? undefined;
   }
   if (missionRow?.permission_mode_override) {
     cfg.permission_mode = missionRow.permission_mode_override;
@@ -2892,6 +2928,8 @@ async function spawnTurn(args: {
     running.delete(missionId);
     // Lets go of the pipes and rejects what the driver still waits for.
     agent.session?.close();
+    // Nobody is left to hear an answer: retire the cards this process opened.
+    cancelMissionElicitations(missionId, 'process_exit');
     // This session is over here: nothing left for a later boot to reattach.
     if (remote) dbApi.setMissionRemoteResume(missionId, null);
     if (launchObserver?.failed(new Error(`backend ${backend.name} exited before starting its turn`))) return;
@@ -4666,6 +4704,7 @@ export function interruptAgent(missionId: string): InterruptOutcome {
   // left behind would be reaped as a replayable `killed`.
   if (live.session?.speaksProtocol && turnActive && !dbApi.getTaskByMission(missionId)) {
     logTurnInterrupted(missionId, { resumable, backend: backendName, turn_active: true });
+    cancelMissionElicitations(missionId, 'interrupted');
     void live.session.cancel();
     console.log(
       `[interrupt] mission ${missionId.slice(0, 8)} (${live.agentName}, ${backendName}) `
@@ -4675,6 +4714,8 @@ export function interruptAgent(missionId: string): InterruptOutcome {
   }
   live.terminationIntent = 'interrupted';
   logTurnInterrupted(missionId, { resumable, backend: backendName, turn_active: turnActive });
+  // Before the kill, while stdin still listens: the MCP server hears "cancel", not silence.
+  cancelMissionElicitations(missionId, 'interrupted');
   try { live.handle.kill('SIGTERM'); } catch { /* already dead: the exit handler will do the rest */ }
   console.log(
     `[interrupt] mission ${missionId.slice(0, 8)} (${live.agentName}, ${backendName}) `
@@ -4920,7 +4961,10 @@ export function missionWriteScope(missionId: string): WriteScope | null {
   } catch {
     return null;
   }
-  const cwd = mission.cwd_override ?? cfg.cwd ?? null;
+  const cwd = resolveMissionCwd({
+    cwdOverride: mission.cwd_override, agentCwd: cfg.cwd,
+    taskProject: projectOfTask(mission.task_id), agentProject: cfg.project,
+  });
   const agentProject = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
   return {
     cwd,
@@ -5149,9 +5193,12 @@ function trackPendingPermissions(): void {
     // A mission that ends with a card open never sees its resolved/expired.
     if (ev.kind === 'mission_complete') pendingPermMissions.delete(ev.missionId);
     if (ev.kind !== 'event') return;
-    if (ev.type === 'permission_request') {
+    // An MCP elicitation waits on the person the same way (`elicitations.ts`);
+    // its `elicitation_resolved` closes a card only when one was opened.
+    const elicitationClosed = ev.type === 'elicitation_resolved' && (ev.payload as { card?: unknown } | null)?.card === true;
+    if (ev.type === 'permission_request' || ev.type === 'elicitation_request') {
       pendingPermMissions.set(ev.missionId, (pendingPermMissions.get(ev.missionId) ?? 0) + 1);
-    } else if (ev.type === 'permission_resolved' || ev.type === 'permission_expired') {
+    } else if (ev.type === 'permission_resolved' || ev.type === 'permission_expired' || elicitationClosed) {
       const n = (pendingPermMissions.get(ev.missionId) ?? 0) - 1;
       if (n <= 0) pendingPermMissions.delete(ev.missionId);
       else pendingPermMissions.set(ev.missionId, n);
@@ -5558,6 +5605,8 @@ export function startReaper(intervalMs = REAP_INTERVAL_MS()): () => void {
 export type AgentSummary = {
   browser_profile_id?: string | null;
   name: string;
+  /** The name a person reads (`config.display_name`), null when the agent only has its identifier. */
+  display_name: string | null;
   reports_to?: string | null;
   /** Team id, or null/undefined when the agent belongs to no team. */
   team?: string | null;
@@ -5633,6 +5682,7 @@ export function getAgent(name: string): AgentDetails | null {
   const backend = cfg.backend ?? defaultBackendName();
   return {
     name,
+    display_name: readAgentDisplayName(cfg.display_name),
     backend,
     cwd: cfg.cwd ?? null,
     browser_profile_id: cfg.browser_profile_id,
@@ -5761,8 +5811,9 @@ export function upsertAgent(input: {
     // keys) but must survive the rewrite: a save from the editor that erased
     // them would take the delegation rights away without anyone asking.
     // The mascot look and the avatar mode are picked elsewhere too
-    // (onboarding, the Avatar tab, `agent_update look`, `agent_set_look`).
-    for (const key of ['reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid', 'look', 'avatar', 'extra_dirs', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_all_apps', 'computer_use_excluded_apps', 'computer_use_machine'] as const) {
+    // (onboarding, the Avatar tab, `agent_update look`, `agent_set_look`),
+    // and so is the display name (the rename popup of the Agents page).
+    for (const key of ['reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid', 'look', 'avatar', 'extra_dirs', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_all_apps', 'computer_use_excluded_apps', 'computer_use_machine', 'display_name'] as const) {
       if (!(key in config) && current[key] !== undefined) (config as Record<string, unknown>)[key] = current[key];
     }
   }
@@ -5770,6 +5821,7 @@ export function upsertAgent(input: {
   if ('computer_use_machine' in config && storedComputerUseMachine(config) === null) delete config.computer_use_machine;
   settleLook(config, before?.config.look);
   settleAvatar(config);
+  settleDisplayName(config);
   // No roleless agents. A FRESH agent created without an explicit role —
   // typically one spawned by `_main`, which tends to omit it — defaults to
   // `orchestrator`. Gated on fresh creation so an update never clobbers an
@@ -5891,6 +5943,14 @@ function settleAvatar(config: AgentConfig): void {
   else delete config.avatar;
 }
 
+/** Same rule for the display name: a text off the rule throws, `null` or a blank one clears it. */
+function settleDisplayName(config: AgentConfig): void {
+  if (!('display_name' in config)) return;
+  const shown = parseAgentDisplayName((config as Record<string, unknown>).display_name);
+  if (shown) config.display_name = shown;
+  else delete config.display_name;
+}
+
 /**
  * Partial update of an agent's config.json. Used by the chat side panel to
  * toggle skills / MCP servers without rewriting system-prompt.md. Throws if
@@ -5906,10 +5966,12 @@ export function patchAgentConfig(
   const fields = stripProtectedKeys(patch as AgentConfig);
   settleLook(fields, current.look);
   settleAvatar(fields);
+  settleDisplayName(fields);
   const sentSkills = takeSentSkills(fields);
   const next: AgentConfig = { ...current, ...fields };
   if ('look' in patch && fields.look === undefined) delete next.look;
   if ('avatar' in patch && fields.avatar === undefined) delete next.avatar;
+  if ('display_name' in patch && fields.display_name === undefined) delete next.display_name;
   delete next.skills;
   if ('computer_use_machine' in patch && storedComputerUseMachine(next) === null) delete next.computer_use_machine;
   writeSkillsOf(name, sentSkills, current.skills);
@@ -6690,6 +6752,7 @@ export function listAgents(): AgentSummary[] {
     const backend = cfg.backend ?? implicitBackendName();
     out.push({
       name,
+      display_name: readAgentDisplayName(cfg.display_name),
       backend,
       cwd: cfg.cwd ?? null,
       browser_profile_id: cfg.browser_profile_id,
@@ -7145,6 +7208,22 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     bus.publish({ kind: 'event_delta', missionId: agent.missionId, type, payload });
     return;
   }
+  // The CLI holds its turn on a request to its host (an MCP elicitation): it
+  // becomes the daemon's own record (card, audit line), never a raw event.
+  if (type === HOST_REQUEST) {
+    // Bound to THIS process: an answer must not reach a later respawn.
+    const { backend, proc } = agent;
+    routeHostRequest({
+      missionId: agent.missionId,
+      agent: agent.agentName,
+      payload,
+      unattended: unattendedMission(agent.missionId),
+      answer: backend.answerHostRequest && proc
+        ? (requestId, answer) => backend.answerHostRequest!(proc, requestId, answer)
+        : null,
+    });
+    return;
+  }
   // Before the rate-limit reading below, whose verdict belongs to the new turn.
   if (selfOpenedTurn(agent, type)) beginTurn(agent);
   // The provider retries on its own: the turn goes on (TODO #459). Counted so
@@ -7282,6 +7361,10 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     if (steered) stored = { ...(payload as Record<string, unknown>), timon_steered: true };
     agent.providerRetries = undefined;
   }
+  // Google's tool results carry their origin and deadline from the first write
+  // on: the 30-day retention and a disconnect erase them by that mark.
+  if (type === 'assistant') noteGoogleToolUses(agent.missionId, payload);
+  else if (type === 'user') stored = markGoogleToolResults(agent.missionId, stored);
   const row = type === 'assistant' || type === 'result' ? db.transaction(() => {
     // Keep the journal and the mission total together if the daemon stops mid-write.
     const event = dbApi.insertEvent(agent.missionId, type, stored);

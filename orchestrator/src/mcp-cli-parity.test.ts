@@ -60,6 +60,7 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['kanban_get', { id: 't' }, 'GET /api/tasks/t'],
   ['kanban_attach_series', { id: 't' }, 'POST /api/tasks/t/attach-series', { series: 'current' }],
   ['kanban_attach_series', { id: 't', series_id: 's1' }, 'POST /api/tasks/t/attach-series', { series: 's1' }],
+  ['kanban_retry', { id: 't', agent_name: 'a', backend_override: 'b', model_override: 'm' }, 'POST /api/tasks/t/retry', { agent_name: 'a', backend_override: 'b', model_override: 'm' }],
   ['series_fallback_clear', { scope: 'code' }, 'DELETE /api/series/current/fallbacks/code'],
   ['series_role_clear', { scope: 'review', series_id: 's1' }, 'DELETE /api/series/s1/roles/review'],
   // A group rule is cleared by name, as a query (a label, never a path segment).

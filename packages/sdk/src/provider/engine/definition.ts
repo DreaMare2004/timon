@@ -11,7 +11,7 @@
  * point exports. The daemon keeps the
  * process: a definition DESCRIBES a transport, it never holds a handle.
  */
-import type { AccountUsage, BuildSpawnOpts, DiscoveredModel, NormalizedEvent, ImageAttachment, NativeCompact, PermissionModel, ProfileRuntime, RateLimitReporting, RemoteSessionOpenArgs, SessionDriver, SessionOpenArgs, SessionStdio, SessionStore, SpanOp, SpanState, SpawnResult, UsageProbeOptions } from '../types.js';
+import type { AccountUsage, BuildSpawnOpts, DiscoveredModel, HostRequestAnswer, NormalizedEvent, ImageAttachment, NativeCompact, PermissionModel, ProfileRuntime, RateLimitReporting, RemoteSessionOpenArgs, SessionDriver, SessionOpenArgs, SessionStdio, SessionStore, SpanOp, SpanState, SpawnResult, UsageProbeOptions } from '../types.js';
 import type { ReasoningControl } from '../reasoning-control.js';
 import type { NestedSandboxDeclaration, PermissionMode } from '../permission-models.js';
 import type { ProviderDeclarations } from '../provider-declarations.js';
@@ -36,6 +36,13 @@ export type LinesCodec = {
     /** A follow-up turn onto the persistent process. Never called for a
      *  `process-per-turn` provider: its next turn is a new launch. */
     writeUserInput(io: SessionStdio, text: string, images?: ImageAttachment[]): void;
+    /**
+     * Answers a `host_request` event `parseLine` produced (an MCP elicitation…),
+     * on the process that emitted it. Must not throw, and must write nothing once
+     * stdin is closed. Absent = the CLI never waits on its host, or this codec
+     * cannot answer: the daemon then declines every request at once.
+     */
+    answerHostRequest?(io: SessionStdio, requestId: string, answer: HostRequestAnswer): void;
 };
 /** A provider that speaks a session protocol over the process's pipes (ACP):
  *  it supplies the whole `SessionDriver`. */

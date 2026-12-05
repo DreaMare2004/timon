@@ -61,6 +61,9 @@ export function definitionProblems(definition: unknown): string[] {
     if (persistent && !isFunction(codec.writeUserInput)) {
       problems.push('`codec.writeUserInput` must be a function: it is how a follow-up turn reaches a persistent process');
     }
+    if (codec.answerHostRequest !== undefined && !isFunction(codec.answerHostRequest)) {
+      problems.push('`codec.answerHostRequest` is declared but is not a function');
+    }
   }
   if (codecKind === 'driver' && codec) {
     if (!isFunction(codec.openSession)) problems.push('`codec.openSession` must be a function: it returns the session driver');

@@ -476,6 +476,35 @@ export function relayPasteReply(missionId: string, command: string, via: LateDel
 }
 
 
+/**
+ * How long a card waits for its owner. It outlives its mission on purpose (the
+ * coder proposes the rebuild, then closes its task), but not forever: a card
+ * nobody answered in a week was handled elsewhere or forgotten, and left
+ * pending it kept the project's badge counting it.
+ */
+export const COMMAND_REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Closes every card older than `COMMAND_REQUEST_TTL_MS` still pending, as the
+ * owner's "Dismiss" would: it is what the card means by then, and a status of
+ * its own would widen the plugin contract (`CommandRequestStatus`). The agent
+ * is not told: its mission ended long ago, and a dismissal is no refusal. The
+ * resolved event closes the notification and puts the card in its final state.
+ */
+export function expireStaleCommandRequests(now: number = Date.now()): number {
+  let expired = 0;
+  for (const stale of dbApi.listStaleCommandRequests(now - COMMAND_REQUEST_TTL_MS)) {
+    if (WAITERS.has(stale.id) || !dbApi.settleCommandRequest(stale.id, 'deny')) continue;
+    LATE.delete(stale.id);
+    const row = dbApi.getCommandRequest(stale.id);
+    publish(stale.mission_id, COMMAND_REQUEST_RESOLVED_EVENT, {
+      id: stale.id, status: row?.status ?? 'deny', origin: 'expired', resolvedAt: row?.resolved_at ?? now,
+    });
+    expired++;
+  }
+  return expired;
+}
+
 export type ReportOutcome =
   | { ok: true; row: CommandRequestRow }
   | { ok: false; error: 'not_found' | 'already_decided' | 'not_offered' };

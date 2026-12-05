@@ -51,4 +51,5 @@ Tools you allowed or disallowed for the agent are respected in every mode, and a
 - **Conversation titles come from another backend.** With Pi as the only backend, conversations keep their default title.
 - **No web tools in background jobs.** When Timon summarizes a conversation or runs Dreaming on Pi, Pi gets no tool at all: it answers from the text alone.
 - **No quota gauge.** Timon does not display your remaining usage.
-- **No Auto mode.** Auto hands each action to the CLI's own judge, and Pi has none: a Pi agent set to Auto, or given no mode, runs in **Accept edits**, and new Pi agents start there.
+- **An MCP server's confirmation requests are declined.** When a server asks you to confirm an action (before sending a mail or trashing a file, for example), Pi answers no for you: the tool call ends at once with a refusal the agent reads, instead of waiting.
+- **Auto mode is Accept edits.** Auto hands each action to the CLI's own judge, and Pi has none: a Pi agent set to Auto, or given no mode, runs in **Accept edits**, and new Pi agents start there.

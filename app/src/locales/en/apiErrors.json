@@ -172,6 +172,7 @@
     "paste_not_offered": "This request does not offer to paste a command.",
     "already_dismissed": "Not found, or already dismissed.",
     "mcp_not_found": "MCP server not found.",
+    "mcp_managed": "This MCP server is managed by the Google connector: change or remove the Google account from its page instead.",
     "mcp_fields_required": "An MCP server needs an id and a transport.",
     "mcp_refused": "This MCP server request was refused: {detail}",
     "mcp_oauth_http_only": "Sign-in only applies to an MCP server reached over HTTP.",
@@ -344,6 +345,7 @@
     "sha_not_in_base": "Commit {sha} is not in {base} of this repository. Check the sha of the merge.",
     "task_already_merged": "This task is already merged ({sha}).",
     "task_not_blocked": "Only a blocked task, or a done one without a merge commit, can be marked merged.",
+    "task_retry_not_blocked": "Only a blocked task can be retried; this one is {status}.",
     "task_still_running": "The task is still running: wait for it to finish before marking it merged.",
     "integration_not_found": "Timon has no record of the integration branch {branch}: dispatch the job first.",
     "integration_already_landed": "{branch} has already landed.",
@@ -789,6 +791,19 @@
     "remote_requires_https": "A Chrome on another computer can only pair over HTTPS.",
     "remote_origin_required": "A Chrome that pairs through the app's address must say which HTTPS address it uses.",
     "local_only_route": "This route is for the Chrome of the computer Timon runs on.",
-    "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address."
+    "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address.",
+    "google_unavailable": "Google is not available in this build.",
+    "google_client_misconfigured": "The Google client of this Timon is misconfigured: check the setting the daemon log names.",
+    "google_not_connected": "This Google account is not connected.",
+    "google_reconnect_required": "This Google account must be reconnected.",
+    "google_upstream": "Google could not be reached. Try again.",
+    "google_no_service": "Choose at least one service.",
+    "google_failed": "The Google connector could not complete the request.",
+    "google_grant_not_found": "This plugin was not granted this Google account.",
+    "google_consent_not_found": "This request has expired or was already answered.",
+    "elicitation_answer_invalid": "This answer is not valid: choose accept, decline or cancel.",
+    "elicitation_content_invalid": "This answer does not match what the connector asked for. Check the fields and try again.",
+    "elicitation_gone": "This request is no longer waiting: it was already answered or it expired.",
+    "agent_display_name_refused": "{reason, select, control {A name must fit on one line, without control characters.} bidi {A name cannot hold characters that change the text direction.} invisible {A name needs at least one visible character.} too_long {This name is too long: 64 characters at most.} other {This name cannot be used.}}"
   }
 }

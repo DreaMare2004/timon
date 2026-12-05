@@ -125,7 +125,7 @@ const TOOLS = [
   {
     name: 'agent_list',
     title: 'List agents',
-    description: 'Lists agents in this Timon instance with their exact names, reporting lines, profile picture (`icon_url`, null when none) and mascot look (`look`, null when none). Call before contacting an agent; use the returned name verbatim, never guess a short name or prefix.',
+    description: 'Lists agents in this Timon instance with their exact names, the name people read on screen (`display_name`, null when the agent only has its identifier), reporting lines, profile picture (`icon_url`, null when none) and mascot look (`look`, null when none). Call before contacting an agent; address it by `name`, verbatim, never by `display_name` and never by a guessed short name or prefix.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -177,6 +177,13 @@ const TOOLS = [
             'Override the LLM model for this task (e.g. "opus", "gpt-5.6-sol"). ' +
             'Leave unset → the project role decides. Must match backend_override. ' +
             'Use for one-off deviations.',
+        },
+        reasoning_effort: {
+          type: 'string',
+          description:
+            'Reasoning effort for THIS task (e.g. "low", "medium", "high"; the levels depend on the model, see backends_list). ' +
+            'Lets one agent run one task on Sonnet/high and another on Opus/medium. Leave unset → the agent config decides. ' +
+            'It is stored as is and applied when the task runs.',
         },
         extra_skills: {
           type: 'array', items: { type: 'string' },
@@ -1262,7 +1269,7 @@ const TOOLS = [
         icon: { type: 'string', description: 'An emoji or short text (32 characters at most), or a picture already uploaded to Timon (`/api/uploads/projects/…`). A web address is refused.' },
         kind: { type: 'string' },
         status: { type: 'string' },
-        workspace: { type: 'string', description: 'Workspace (pole) the project belongs to, e.g. "Design Studio". Must exist unless create_workspace is true.' },
+        workspace: { type: 'string', description: 'Workspace the project belongs to, e.g. "Design Studio". Must exist unless create_workspace is true.' },
         speech: { type: 'string', description: 'Short pitch of the project, shown on its card.' },
         create_workspace: { type: 'boolean', description: 'Create `workspace` when it does not exist yet. Default false: an unknown name is refused.' },
         with_orchestrator: { type: 'boolean', description: 'Also create the project\'s orchestrator (`<slug>.main`, role orchestrator, your backend) unless one exists; the project\'s agents then report to it. Needs `cwd`. Returned as `orchestrator` (null when it could not be created).' },
@@ -1287,7 +1294,7 @@ const TOOLS = [
         name: { type: 'string', description: 'Display name.' },
         color: { type: 'string' },
         icon: { type: 'string', description: 'An emoji or short text (32 characters at most), or a picture already uploaded to Timon (`/api/uploads/projects/…`). A web address is refused.' },
-        workspace: { type: 'string', description: 'Workspace (pole) to move the project to; empty string removes it.' },
+        workspace: { type: 'string', description: 'Workspace to move the project to; empty string removes it.' },
         cwd: { type: 'string', description: 'Absolute existing path. Only accepted while the project has no cwd yet.' },
         speech: { type: 'string', description: 'Short pitch of the project, shown on its card.' },
         create_workspace: { type: 'boolean', description: 'Create `workspace` when it does not exist yet. Default false.' },
@@ -1310,7 +1317,7 @@ const TOOLS = [
     name: 'workspace_list',
     title: 'List workspaces',
     description:
-      'Lists the workspaces (poles) of this Timon instance with their lead agent and the projects ' +
+      'Lists the workspaces of this Timon instance with their lead agent and the projects ' +
       'they hold — `GET /api/workspaces`. Call it before project_create / project_update to pick ' +
       'an existing workspace instead of guessing its name.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -1493,6 +1500,7 @@ async function runTool(rawName, args, ctx) {
       if (args.type !== undefined) body.type = args.type;
       if (args.backend_override !== undefined) body.backend_override = args.backend_override;
       if (args.model_override !== undefined) body.model_override = args.model_override;
+      if (args.reasoning_effort !== undefined) body.reasoning_effort = args.reasoning_effort;
       if (args.fallback_backend_override !== undefined) body.fallback_backend_override = args.fallback_backend_override;
       if (args.fallback_model_override !== undefined) body.fallback_model_override = args.fallback_model_override;
       if (args.permission_mode_override !== undefined) body.permission_mode_override = args.permission_mode_override;
@@ -1668,7 +1676,7 @@ async function runTool(rawName, args, ctx) {
     }
     case 'agent_list': {
       const r = await call('GET', '/api/agents');
-      return { agents: r.agents.map(({ name, role, reports_to, orchestrator, icon_url, look }) => ({ name, role, reports_to, orchestrator, icon_url: icon_url ?? null, look: look ?? null })) };
+      return { agents: r.agents.map(({ name, display_name, role, reports_to, orchestrator, icon_url, look }) => ({ name, display_name: display_name ?? null, role, reports_to, orchestrator, icon_url: icon_url ?? null, look: look ?? null })) };
     }
     case 'agent_set_avatar': {
       const given = [args.file, args.data_url, args.clear === true ? true : undefined].filter((v) => v !== undefined);
@@ -1862,8 +1870,12 @@ async function runTool(rawName, args, ctx) {
       return { mission_id: r.mission_id };
     }
     case 'agent_create': {
-      const config = agentTools.pickAgentConfig(args);
+      // The full upsert stores the level unchecked: it goes through the config PATCH, which checks it against the model.
+      const { reasoningEffort, ...config } = agentTools.pickAgentConfig(args);
       const r = await call('POST', '/api/agents', { name: args.name, system_prompt: args.system_prompt, config });
+      if (reasoningEffort !== undefined) {
+        await call('PATCH', `/api/agents/${encodeURIComponent(args.name)}/config`, { reasoningEffort });
+      }
       return { name: r?.agent?.name ?? args.name, created: true };
     }
     case 'project_create': {

@@ -3,11 +3,143 @@ title: Agents
 sidebar_position: 2
 ---
 
+## The views of the Agents page
+
+**Agents** is one page with several views of the same agents. The selector at the top of the page, in the middle, lists them, each with its picto and its name; select one to switch. It stays in the same place in every view, on a computer and on a phone.
+
+| View | What it shows |
+|---|---|
+| **Canvas** | The map of your workspaces, projects and agents. The page opens on it. |
+| **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
+
+The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
+
+**Projects** no longer has its own entry in the side menu: open **Agents** and select **Projects**. The former address `/projects` still works and opens that view.
+
+An account whose role may see the former **Projects** page but not the **Agents** page still has a **Projects** entry in the side menu: it opens the **Agents** page on the **Projects** view alone, without the canvas or the **+** menu.
+
+What you had arranged on the former **Projects** page follows you once: if you had not placed the cards of the **Agents** page yet, it takes the cards of **Projects** the first time you open it, and the arrangements you had saved under a name on **Projects** join those of the **Agents** page in the appearance menu (one with the same name already there is kept instead).
+
+The **Projects** view can be switched off on its own in **Plugins**; a plugin can add a view of its own to the selector (see [Slots](../plugins/slots.md#special-surfaces)).
+
+A notice card at the bottom left stacks above the canvas's arrangement buttons.
+
+### On a phone
+
+On a narrow screen (under 768 px), the page keeps its controls in one bar at the bottom of the screen, within reach of your thumb:
+
+- on the left, the options button. Tap it to open one menu: **Help** first; then, on the **Canvas**, the arrangements (**Free constellation**, **Circle**, **Line**, **Org chart**, the one on screen checked; **Free constellation** goes back to the reporting graph) and the canvas controls described in [Choose a workspace](#choose-a-workspace);
+- in the middle, on the **Canvas**, the workspace in force, with its colour, its name shortened to the room left. Tap it, or swipe up from it, to open the wheel of cards in a drawer from the bottom of the screen: it works as on a computer, and choosing a card filters the canvas and closes the drawer. Swipe the drawer up, or tap its handle, to open it over the whole page: it then shows one workspace card at a time, its neighbours turned back on each side; swipe sideways to go from one to the next, and use a card's arrow, its **⋯** menu or the last card to open, manage or create a workspace. Under its name and counts, a card lists the workspace's projects, the most recently active first with when each was last active (those never active come last, by name); the list scrolls when it is long, and selecting a project opens its panel. Swipe down to come back one step; tap outside the drawer, select its close button or press **Escape** (one step at a time) to close it without choosing;
+- on the right, **+**, the page's actions menu, with the magnifier floating just above it: it opens [Find an agent](#find-an-agent) in a drawer across the screen.
+
+On a phone the canvas draws smaller nodes and keeps its branches as long as on a computer, so the names of neighbouring agents stay apart and a long name is shortened to the room it has. The graph is then wider than the screen: drag to move around it. **Show all workspaces** keeps a zoom where the names stay readable, centred on the main agent, rather than shrinking everything to fit.
+
+## Page actions
+
+Select **+** at the bottom right or right-click the background of any Agents view to open the same menu. Use **Shift+F10** or the **Menu** key to open it with the keyboard, the arrow keys to move between actions, and **Escape** to close it. Nodes keep their own actions, and text fields keep the browser's editing menu.
+
+From this menu you can create a task, an agent, a project or a workspace, open the organization chart, or go to the main agent's chat. Installed plugins can add actions such as importing or exporting agents. On a phone, the menu also opens the searchable agent list.
+
+## Find an agent
+
+Select the magnifier above **+** (on a phone, floating above the bottom bar's **+**), or press **/**, **F3**, **Ctrl+F** or **Ctrl+K** (**Cmd+F**, **Cmd+K** on a Mac) on the canvas, and type part of an agent's name, its identifier, its project or its workspace; accents and capitals do not count. The field sits at the bottom of the search and the list rises above it, following each key: the best match sits right above the field, the up arrow moves to the next one. Each row shows the agent's avatar, its name, its identifier when it differs, its project and workspace, and whether it is at work or resting. Use the arrow keys and **Enter**, or select a row: the canvas centres on the agent, rings it for a moment and opens its card. If a folded node hides the agent, it unfolds; the workspace you chose stays chosen. From the **Projects** view, the magnifier still finds an agent and the canvas opens on it; the keys there search the projects instead (see [Search, sort, layout and indications](projects.md#search-sort-layout-and-indications)). **Escape** closes the search.
+
+## Page help
+
+Select **?**, above the magnifier over **+** (on a phone, **Help** in the menu of the bottom bar's options button), for a short reminder of how the page works: a sketch of a workspace with its projects, their agents and a free agent, and one line each on workspaces, lead agents, project orchestrators, free agents and the main orchestrator. On the **Canvas** it also recalls the gestures: dragging an agent onto another node, right-clicking a node, the background or a workspace, and choosing a workspace from the cards at the bottom (turning them or clicking one) or folding them with their arrow. Press **Escape** or click outside to close it. Installed plugins can add their own lines.
+
+## Browse workspaces
+
+The **Projects** view shows one section per workspace (see [Projects grouped by workspace](projects.md#projects-grouped-by-workspace)).
+
+If you can manage projects, use **Create workspace** in the page's **+** menu to add one. The **…** menu of a section's header lets you edit the workspace (its name, colour and lead) or delete it after confirmation. Deleting a workspace keeps its projects and agents available: its projects move to **To sort**.
+
+## An agent's right-click menu
+
+Right-click an agent on the **Canvas**, on a **Projects** card or on a chat card's avatar.
+
+- **Rename…** opens a small dialog with the agent's name selected. Type the name you want to read, in any text (capitals, spaces, punctuation, emoji), and select **Confirm** or press Enter. Escape cancels. You need permission to manage agents. The dialog changes the name shown, never the [identifier](#agent-names), which it writes under the field; an empty name gives the agent its identifier back.
+- **Export** downloads a ZIP of that agent when the Agent import plugin is active and your account can read the agent. You can [import the archive into another Timon](import-agents.md).
+- **Show in TIMs** opens the [TIMs view](bots.md) with the agent selected, whether it belongs to a project or not.
+
+## The canvas
+
+The **Canvas** view draws the reporting graph: the main agent in the centre, each workspace and project lead around it, and a line from every agent to the one it reports to. A working agent has a status ring, and the main agent has a larger, accented avatar. When two agents exchange a message, or while one works on a mission or a task another agent delegated to it, a thin glint slides along the branches from the sender to the receiver, through the agents in between: two glints for a message, one every few seconds for a delegation. The stretch it has travelled lights faintly behind it, then fades, and a thin ring opens once around the receiver when the last glint arrives. Two agents no branch joins get a gentle arc between them, drawn only while the glint passes. A folded node stands in for the agents it hides, and its ring opens when both agents are hidden behind it. The glint keeps its size and its pace on screen whatever the zoom, so a longer way takes longer. If your system asks for reduced motion, nothing moves: the branches between the two agents light faintly for a moment instead.
+
+An agent without a project that reports to someone in a workspace belongs to that workspace: it stays bright when you focus the workspace.
+
+The node menu lets you fold a group or reset a pinned position.
+
+### Choose a workspace
+
+A wheel of cards sits at the bottom of the canvas, in the middle, fanned like a hand of cards. The canvas fades out behind it, a little above the cards and down to the foot of the page, so an agent that drifts there neither shows through the cards nor can be selected between them. The canvas also fades out in each corner of the page, behind the buttons that stand there; an agent under a corner can still be clicked wherever no button covers it. Each card is a workspace: its colour, its name, its number of projects and agents, and the lead agents of its projects, one per project, the most recently active project first (**All workspaces** starts with the main agent; a workspace whose projects have no lead shows a few of its agents). **All workspaces** shows everything, and **No workspace** appears when a project or an agent belongs to none.
+
+The card in the middle is the workspace in force: the canvas frames it, and the other workspaces stay as visible and as clickable as before. To choose another:
+
+- turn the wheel with the mouse wheel or the trackpad, drag the cards, or swipe them on a touch screen. The wheel glides to a stop on a card and never ends: after the last card comes the first;
+- select a card to bring it to the middle;
+- with the keyboard, move to the wheel with **Tab**, then use the **Left** and **Right** arrows; **Home** returns to the first card.
+
+If you can manage projects, the pencil at the bottom right of a card, beside its counters, opens the workspace (name, colour, lead, deletion after confirmation), and the **+** card creates a workspace.
+
+The round arrow above the wheel, in the accent colour, lowers the cards until only their tops show at the bottom of the canvas, like tabs, with the workspace in force in the middle; select the arrow again to raise them; the canvas fades out behind the tops only. Lowered, the cards still turn and can still be selected; raise them to reach a card's pencil. On a touch screen, swipe down on the wheel to lower it and up to raise it; a sideways swipe turns it as before. Timon remembers whether the wheel is lowered in this browser. On a phone the wheel opens in a drawer instead (see [On a phone](#on-a-phone)). On a narrow page the wheel moves above the arrangement buttons. If your system asks for reduced motion, the wheel moves card by card, without gliding.
+
+Three buttons at the top right of the canvas (on a phone, entries of the bottom bar's options menu) move the camera and the folds without changing the workspace in force: **Fold every project's sub-agents** (a folding list) folds every agent that has sub-agents, or **Unfold** (a branching list) opens them all once they are all folded; **Show all workspaces** (an empty frame) fits every workspace on screen; **Recentre on the current workspace** (a frame around a point) frames the workspace in force again, and is unavailable while **All workspaces** is chosen. Rest the pointer on a button to read its name.
+
+Timon remembers the workspace you chose in this browser. The address names the workspace in force (`/agents?view=canvas&workspace=…`) and follows the wheel, so a link to it opens the canvas on that workspace.
+
+A plugin can replace the wheel with a selector of its own (see [Slots](../plugins/slots.md#special-surfaces)).
+
+### Arrange the canvas
+
+Buttons at the bottom left of the canvas (on a phone, entries of the bottom bar's options menu) lay the workspaces out another way. Each workspace keeps its own agents around it, as on the reporting graph:
+
+- **Free constellation** is the reporting graph itself, where the agents move freely. It is the canvas you start on, and the way back from any other arrangement.
+- **Circle** sets the workspaces on a ring, in the order of the wheel's cards, the first one at the top. The main agent stands in the middle with the agents that belong to no workspace; if the main agent belongs to a workspace, it stays with it and the agents without a workspace take the last place on the ring. The ring, a halo of fine, sharp threads of light in the theme's colour that moves slowly (still when your system asks for less motion), is drawn under the agents, and each one keeps its spot on it. You can still drag an agent or a whole workspace, to drop it on another node (an agent on a project, a project on a workspace) or just to move it about: when you let go, it glides back to its spot. When you unfold agents and the room runs out, the ring grows and the view follows.
+- **Line** sets the workspaces side by side on one line, from left to right in the order of the wheel's cards. The main agent comes first when it belongs to no workspace; the agents without a workspace come last otherwise.
+- **Org chart** sets the agents from top to bottom, one level per rank: whoever reports to nobody on the first level, each agent one level below the one it reports to, the workspaces side by side in the order of the wheel's cards. Its lines are drawn at right angles, like a company's chart: down from under the manager's name, across on one bar shared by all its reports, down onto each report; a report right under its manager gets a single vertical line. The turns are slightly rounded, and a stretch several reports share is drawn once, at the same weight as the branches; it takes their workspace's colour when they share one, a neutral colour otherwise, and stays visible while one of them is in focus. Reports you drag beside, above or into one column keep this rule: the lines that leave their manager the same way share their common stretch, drawn once. It adds no link: a workspace that reports to nobody is not drawn under the main agent.
+
+The button of the arrangement on screen is highlighted. Select **Free constellation**, or the highlighted button again, to go back to the reporting graph. Timon remembers the arrangement in this browser for your account and the active machine. The wheel, the workspace you focus, folding, the agent card and drag and drop work the same in every arrangement (on the **Circle**, a node you let go returns to its spot), and the canvas fits the view again when you change arrangement. A node you move in an arrangement stays where you put it until you change arrangement; it does not move the positions you set on the reporting graph.
+
+### An agent's card
+
+Rest the pointer on an agent to open its card, at the top right of the agent; near an edge of the window or a widget rail it opens on the left or below instead, and it never covers the agent. It follows the agent when you zoom or move the canvas. The card shows the agent's face with its status ring, its name and identifier, its project and workspace, what it is doing (**Idle**, or **Working on** and the mission), its role, backend and model.
+
+- **Model**: choose another model for the agent on the spot. If the agent is working, Timon asks first, because the change stops its current run; it carries on with the new model at its next turn.
+- **Open chat** and **Full settings** (the agent editor) are the two buttons at the bottom of the card.
+
+Move the pointer onto the card to use it: it stays open while the pointer travels from the agent to the card, however slowly, and closes shortly after the pointer has left both, or with Escape. From the keyboard, Tab to an agent and press Tab again to move into its card. On a touch screen, tap an agent to open its card; slide a finger from it to drag it.
+
+### Workspace colours
+
+The links between the agents of a workspace take its colour, made lighter on the dark theme and deeper on the light theme so they stay readable. A link that crosses from one workspace to another, or from outside into a workspace (the main agent to a workspace's lead, for example), is drawn in a neutral grey. Links between agents that belong to no workspace keep the theme's accent.
+
+Right-click a workspace to open its menu. A workspace led by an agent has no node of its own: right-click that agent and choose **Workspace *name***.
+
+- **Change colour** and **Rename** change the workspace itself, for everyone. You need permission to manage projects.
+- **Show only this workspace** chooses it and frames the canvas on it; the others stay visible. **Show all workspaces** chooses all of them again.
+
+A workspace with no agent is drawn as a small greyed globe that turns slowly, instead of a disc. You can still drop a project's lead on it. If your system asks for reduced motion, the globe stays still.
+
+Installed plugins may supply other styles for the canvas. When one does, a **Canvas style** menu appears beside the arrangement buttons at the bottom left (on a phone, beside the canvas controls at the top right) to switch between the reporting graph and the styles the plugins bring. Timon remembers the choice in this browser for your account and the active machine. If the chosen style is no longer available, the canvas goes back to the reporting graph.
+
+### Attach an agent by drag and drop
+
+1. Drag an agent toward its new place. When the pointer comes close to an agent or a workspace that can take it, a glowing round ring pulses around that target. Only one target lights up at a time, and only one that accepts the move. If your system asks for reduced motion, the ring stays still. At the same time, a soft glow in the colour of the workspace the agent would land in fades in around that workspace's central bubble (the agent that leads it, or its own node when nobody does); it fades out when you leave the target, release or cancel. It shows only during a drag, in every arrangement where you can drag an agent.
+2. Release on the lit target. Timon asks you to confirm the change in a sentence:
+   - on an agent: "*Agent* now reports to *manager*?";
+   - with a project's lead, on another workspace: "Move *project* to another workspace: *from* → *to*?".
+3. Choose **Confirm** to apply the change. The confirmation message offers **Undo**. Choose **Cancel**, or release away from any target, and the agent glides back to its place.
+
+A project's lead carries its whole project: drop it on a workspace to move the project, not on another project. On a touch screen, slide a finger from an agent to drag it: it grows and trembles (the phone vibrates if it can) and the canvas stays still. Press and hold an agent without moving, then let go, to open its menu instead. A finger that starts on the background pans the canvas, and two fingers zoom it, even if one of them started on an agent.
+
+Dragging a group (an agent with its sub-agents, or a workspace) pushes the groups it runs into out of its way, and they push the next ones in turn. When you release a top-level group in the open, it stays where you put it and the groups it pushed keep their new places, a group you had placed by hand included. Anything else you release goes back under its manager, and the pushed groups return to their places.
+
 ## Create a worker
 
-Open **Agents**, choose the create-agent action and set:
+Open **Agents**, select **+**, choose **New agent** and set:
 
-- A unique name and a focused system prompt describing the work.
+- A name, in any text, and a focused system prompt describing the work. The [identifier](#agent-names) is taken from the name (`Ada Lovelace` gives `Ada-Lovelace`, then `Ada-Lovelace-2` if it is taken); select **Change** beside **Technical identifier** to type another one.
 - An existing absolute working directory on the daemon's machine.
 - A project, if this agent belongs to one.
 - A backend and model from the available catalogue.
@@ -32,8 +164,8 @@ Open an agent's editor by selecting its avatar or name in the chat, or from the 
 | Tab | What you set |
 |---|---|
 | **Avatar** | The face the agent shows everywhere: an emoji, an image, or its mascot (see [Change an agent's avatar](#change-an-agents-avatar)). |
-| **Identity** | Name, colour, role, and the agent's identity docs. |
-| **Orchestration** | Which agents it may hand work to. |
+| **Identity** | Name, technical identifier, colour, role, and the agent's identity docs. |
+| **Orchestration** | Who it reports to, and which agents it may hand work to. |
 | **LLM** | Backend and model, in the [model picker](missions.md#choosing-a-model), and **Thinking level**. |
 | **Workspace** | Working folder, «Project tasks» and «Global context». |
 | **Permissions** | Permission mode, allowed and denied tools, and the tools you always allowed from a permission card. |
@@ -99,13 +231,17 @@ Only a person changes these folders, or a mission whose account holds the **agen
 
 ### Agent names
 
-An agent's name is also the name of its folder, so it follows what every system accepts as a folder name. It can use the letters and digits of any language (Chinese, Japanese, Arabic, Hebrew, Cyrillic, accented letters…), plus `.`, `_` and `-`. It starts with a letter, a digit or `_`, does not end with `.`, and holds no space and no emoji (an agent has its own emoji field). It is limited to 80 bytes: 80 Latin letters, about 40 Cyrillic letters or 26 Chinese characters.
+An agent has two names: its **name** is the free text Timon shows everywhere, and its **identifier** is the name of its folder, which commands, messages between agents, tasks and triggers use. The name holds up to 64 characters on one line, with capitals, spaces, punctuation and emoji, and two agents may share one; an agent you never named shows its identifier. In a search, either one finds the agent.
 
-Names Windows reserves for its devices (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, with or without an extension such as `nul.txt`) are refused on every system, so an agent can move from one machine to another. Two names that differ only by case (`Foo` and `foo`), or by the way an accent is encoded, are the same agent: creating the second one, or renaming another agent to it, is refused. At first run, the name you type for your main agent is turned into one that follows these rules: spaces and other characters become `-`, and letters of any language are kept.
+The identifier is a folder name, so it follows what every system accepts as one. It can use the letters and digits of any language (Chinese, Japanese, Arabic, Hebrew, Cyrillic, accented letters…), plus `.`, `_` and `-`. It starts with a letter, a digit or `_`, does not end with `.`, and holds no space and no emoji (an agent has its own emoji field). It is limited to 80 bytes: 80 Latin letters, about 40 Cyrillic letters or 26 Chinese characters.
+
+Names Windows reserves for its devices (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, with or without an extension such as `nul.txt`) are refused on every system, so an agent can move from one machine to another. Two identifiers that differ only by case (`Foo` and `foo`), or by the way an accent is encoded, are the same agent: creating the second one, or renaming another agent to it, is refused. At first run, the name you type for your main agent is turned into an identifier that follows these rules: spaces and other characters become `-`, and letters of any language are kept.
 
 ### Rename an agent
 
-Change the name in the **Identity** tab, or run `timon agent rename <old> <new>` (an agent uses the `agent_rename` tool). The agent keeps its folder, identity docs and memory, and its missions, tasks, routines, triggers, messages, secrets, browser profiles, project roles, reporting lines, workflows, pipelines, chat cards and multichat templates follow the new name. A trigger filter that names the agent exactly is updated, including **contains** or a plain regex such as `^name$` that spells the whole name; any other pattern or substring is left as is, and you are told which triggers to check: on screen and in `triggers_to_check` for the triggers you can see, and through a notification to each trigger's owner. The rename is refused while one of its missions is running, and when another agent already has the new name.
+To change the name shown, use **Rename…** in the agent's menu or the **Name** field of the **Identity** tab, or run `timon agent update <identifier> --display-name "Ada Lovelace"` (an agent uses `agent_update` with `display_name`; an empty text clears it). Nothing else moves.
+
+To change the identifier, select **Change** beside **Technical identifier** in the **Identity** tab, or run `timon agent rename <old> <new>` (an agent uses the `agent_rename` tool). The agent keeps its folder, identity docs and memory, and its missions, tasks, routines, triggers, messages, secrets, browser profiles, project roles, reporting lines, workflows, pipelines, chat cards and multichat templates follow the new name. A trigger filter that names the agent exactly is updated, including **contains** or a plain regex such as `^name$` that spells the whole name; any other pattern or substring is left as is, and you are told which triggers to check: on screen and in `triggers_to_check` for the triggers you can see, and through a notification to each trigger's owner. The rename is refused while one of its missions is running, and when another agent already has the new name.
 
 ### Delete an agent
 
@@ -119,7 +255,7 @@ Right-click an agent's avatar in a chat card, or its node in the Agents graph, a
 
 To bring one agent, a few or all of them from one Timon to another, export them on the first machine and import the archive on the second. To bring agents from Grok Bot or Hermes, and for everything the import preview lets you choose, see [Import agents](import-agents.md). To share agents with other people, as a plugin they install, export them as a [team pack](import-agents.md#export-agents-as-a-team-pack).
 
-- **From the app**: on the **Agents** page, **Export** opens the list of the agents your account can read. Pick some, or **All agents**, then **Export**: a `.zip` lands in your downloads. On the other Timon, **Import agents** on the same page, choose **Timon agent archive (.zip)**, check the preview, then import.
+- **From the app**, right-click an agent and select **Export** to download its ZIP. To export several agents, choose **Export** in the **+** menu of the **Agents** page and pick the agents or **All agents**. On the other Timon, open **Import agents**, choose **Timon agent archive (.zip)** and check the preview before importing.
 - **From a terminal**:
 
 ```bash
@@ -144,13 +280,15 @@ Imported agents are named `timon.<name>`, or `import.<name>` when agents that th
 
 ## Agents graph
 
-**Agents** shows your organisation as a graph: poles (workspaces) group projects, each project's orchestrator sits at the top of its agents, and every link is a reporting line. The Company chart shows the same lines.
+**Agents** shows your organisation as a graph: workspaces group projects, each project's orchestrator sits at the top of its agents, and every link is a reporting line. The Company chart shows the same lines.
 
-- **Poles.** Choose **+ New pole** to create one (name, colour, optional lead agent). A pole can exist before any project joins it. Two poles cannot share a name, and a name that only differs in case, accents or punctuation from another pole's name or identifier is refused: projects are filed under their pole's name, so such a pole would take the other one's projects.
-- **Unfold and fold.** At first only the orchestrators show. Select the **+N** badge on an agent to show its sub-agents, and select it again to fold them. A folded agent lights up while one of the agents it hides is working. The graph remembers your choice.
-- **Reorganise.** Drop an agent onto another to make it report to it, or drop a project's lead onto a pole to move the whole project. Every move can be undone from its confirmation. The **Organization** panel lists the same hierarchy as a tree you can reorganise by drag and drop.
+- **Workspaces.** Choose **Create workspace** in the action menu to create one (name, colour, optional lead agent). A workspace can exist before any project joins it. Two workspaces cannot share a name, and a name that only differs in case, accents or punctuation from another workspace's name or identifier is refused: projects are filed under their workspace's name, so such a workspace would take the other one's projects.
+- **Unfold and fold.** At first only the orchestrators show. Select the **+N** badge on an agent to show its sub-agents, and select it again to fold them. The fold button at the top right of the canvas folds or unfolds every project at once. A folded agent lights up while one of the agents it hides is working. The graph remembers your choice.
+- **Reorganise.** Drop an agent onto another to make it report to it, or drop a project's lead onto a workspace to move the whole project. The canvas asks you to confirm each move first (see [Attach an agent by drag and drop](#attach-an-agent-by-drag-and-drop)), and every move can be undone from its confirmation. The **Organization** panel lists the same hierarchy as a tree you can reorganise by drag and drop; a drop there applies at once.
 - **Arrange.** Dragging an agent carries its sub-agents with it. A group you drag by its top agent stays where you drop it, even after a reload; right-click it and choose **Reset position** to put it back.
-- **Node menu.** Right-click a node to open its chat, configure it, duplicate it, change who it reports to, move its project to another pole, edit the pole or delete the agent.
+- **Keyboard.** Press Tab to reach a node, Enter to open its chat, and Shift+F10 or the menu key to open its menu. Its card opens after a moment: Tab moves into it, Escape closes it.
+- **Node menu.** Right-click a node to open its chat, configure it, duplicate it, change who it reports to, move its project to another workspace, edit the workspace or delete the agent.
+- **Reporting line in the editor.** The **Orchestration** tab of the agent editor opens on **Reports to**: the agent it reports to, or **Default:** followed by where it hangs without one (its project's lead, its workspace, or the top of the chart). **Change** picks another agent or **Back to the default line**. When the agent reports to an agent outside its project, the tab warns that it shows in that agent's group instead of its project's. Moving an agent to another project, or making it an orchestrator, drops a reporting line that points outside its new project, whether you do it from the canvas, the editor, the CLI or an agent's tools.
 
 ## See what an agent is given at start
 

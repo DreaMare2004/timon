@@ -112,6 +112,9 @@ export function dialectFromDefinition(def: NativeProviderDefinition): AnyDialect
       : () => { /* a new launch carries the next turn */ },
     parseLine: (line) => codec.parseLine(line),
     extractSessionId: (ev) => codec.extractSessionId(ev),
+    ...(codec.answerHostRequest
+      ? { answerHostRequest: (proc, requestId, answer) => codec.answerHostRequest!({ stdin: proc.stdin, stdout: proc.stdout }, requestId, answer) }
+      : {}),
   };
   return dialect;
 }

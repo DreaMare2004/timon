@@ -56,7 +56,7 @@ import {
 } from './script-preview.js';
 import type { PushFanoutResult } from './notifications.js';
 import { ownerCanPaste, pasteReply, shellCommandOf, takeCommandGrant } from './plugins-bundled/terminal-web/command-requests.js';
-import { emitQuestionEvent, type QuestionActor, type QuestionSnapshot } from './question-bus.js';
+import { emitQuestionEvent, type FormQuestionKind, type FormQuestionSnapshot, type QuestionActor, type QuestionSnapshot } from './question-bus.js';
 import { formMessageOf, postAgentMessage, withoutFormMessage } from './chat-post.js';
 
 /**
@@ -326,13 +326,13 @@ export function getPending(id: string): PendingView | undefined {
  * refuses it). The plugin question API lists only these: a tool-use approval is
  * not a question.
  */
-export function questionKindOf(p: Pick<Pending, 'tool_name' | 'input'>): QuestionSnapshot['kind'] | null {
+export function questionKindOf(p: Pick<Pending, 'tool_name' | 'input'>): FormQuestionKind | null {
   if (p.tool_name !== 'ask_user' || validateAskUserPayload(p.input) !== null) return null;
   return (p.input as { form?: { kind?: unknown } }).form?.kind === 'series_plan' ? 'series_plan' : 'question';
 }
 
 /** The ask_user card as a question-event or plugin reader sees it, or `null` for any other card. */
-export function questionSnapshot(p: Omit<Pending, 'resolve' | 'onPaste'>): QuestionSnapshot | null {
+export function questionSnapshot(p: Omit<Pending, 'resolve' | 'onPaste'>): FormQuestionSnapshot | null {
   const kind = questionKindOf(p);
   if (!kind) return null;
   return Object.freeze({

@@ -66,6 +66,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Read the outbound connections a mission made, and the hosts it was the first of its project to reach; the record is off by default ([What your agents connect to](network-activity.md)) | `mission_egress` |
 | Repair the mission search index and the traces of older events | `mission_reindex`, `trace_backfill` |
 | Set the models and fallbacks of a series | `series_role_set`, `series_role_list`, `series_role_clear`, `series_fallback_set`, `series_fallback_list`, `series_fallback_clear` |
+| Run a blocked task again now, optionally on another agent or backend and model ([Kanban](kanban.md)) | `kanban_retry` |
 | Attach a task chain created outside a mission to a series, so its returns reach the pilot ([Task returns in the chat](kanban.md#task-returns-in-the-chat)) | `kanban_attach_series` |
 | Remember a rule for later missions, or look memory up | `memory_rule_add`, `memory_rule_list`, `memory_rule_rm`, `memory_search`, `memory_overview`, `memory_show` |
 | Read this documentation (from a terminal: `timon docs search` and `timon docs read`) | `docs_search`, `docs_read` |
@@ -131,8 +132,9 @@ the app. Choose:
 - **Refuse**: the agent is told not to run or propose it again.
 
 The card keeps its answer, also after a reload, and a project with a command
-waiting for you shows a badge on the Projects page. Pasting needs an account
-allowed to open a terminal.
+waiting for you shows a badge on the Projects page. A card you leave unanswered
+for seven days closes as dismissed, and leaves the badge. Pasting needs an
+account allowed to open a terminal.
 
 ### Rearranging your screen
 
@@ -262,6 +264,13 @@ profile picture: `shape` (`squircle`, `tri`, `gem`, `round`, `bean`, `cloud`,
 default). `look: null` removes it. A value outside these lists is refused with
 the accepted ones; `agent_list` returns each agent's `look`. From a terminal:
 `timon agent update <name> --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'`.
+
+`agent_update` and `agent_create` also take `display_name`, the name people
+read on screen instead of the identifier: free text of 64 characters at most,
+on one line (capitals, spaces, punctuation, emoji). `agent_list` returns it
+beside `name`. It is not unique and never addresses an agent: messages,
+missions and tasks keep using the identifier. An empty text or `null` clears
+it. From a terminal: `timon agent update <name> --display-name "Ada Lovelace"`.
 
 `agent_update` and `agent_create` also take `avatar`, the head the agent shows:
 `emoji`, `image` (its profile picture) or `mascot` (its `look`). `avatar: null`

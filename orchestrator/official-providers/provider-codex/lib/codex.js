@@ -23,6 +23,15 @@
  * (so the ChatGPT subscription cookie is shared across missions but the
  * MCP set is cloistered per agent).
  *
+ * MCP elicitation needs nothing here: a server that asks the person to confirm an action
+ * (`elicitation/create`, as Google's Workspace servers do before sending a mail) is answered by
+ * Codex itself. `codex exec` 0.169 announces `elicitation: { form, url }` at `initialize` and
+ * answers `{ action: 'decline' }` within milliseconds, so the tool call ends on the server's
+ * refusal instead of hanging. Checked under a throwaway CODEX_HOME, with a local stand-in for the
+ * model and an HTTP server that elicits in the stream of its `tools/call`; the call ran only with
+ * `default_tools_approval_mode = "approve"`, as Timon writes it (`CODEX_MCP_APPROVAL_TOML`).
+ * A host could answer them only through `codex app-server` (`mcpServer/elicitation/request`).
+ *
  * Providers: that same config.toml is the injection point for a custom
  * provider (`[model_providers.<id>]`) declared by a profile — see the
  * product's profile table. The provider knows none by heart, it materialises

@@ -183,7 +183,7 @@
     },
     "search": {
       "placeholder": "搜索智能体……",
-      "label": "按名称、项目、部门或团队搜索智能体",
+      "label": "按名称、项目、工作区或团队搜索智能体",
       "clear": "清除搜索",
       "ratio": "{count}/{total}",
       "count": "找到 {count} 个匹配的智能体",

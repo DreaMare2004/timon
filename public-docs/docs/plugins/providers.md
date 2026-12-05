@@ -766,6 +766,36 @@ emits a `system` event of subtype `compact_boundary` (Claude Code's format);
 normalize your CLI's own signal to it in `parseLine`. Without that event, the
 user is told the agent did not compact.
 
+### Answer a request your CLI makes to Timon
+
+Some CLIs stop their turn to ask their host something and wait for the answer.
+The case Timon handles today is an MCP elicitation: an MCP server asks the user
+to confirm an action or fill in a few fields (`elicitation/create`). Normalize
+the request in `parseLine` as a `host_request` event (`HOST_REQUEST`), and
+answer it with `codec.answerHostRequest`:
+
+```js
+// in parseLine, for the CLI's own elicitation frame
+return [{ type: HOST_REQUEST, payload: {
+  type: HOST_REQUEST, kind: 'elicitation', requestId, serverName, message,
+  mode: 'form', requestedSchema,            // or mode: 'url' with `url`
+} }];
+
+// on the codec
+answerHostRequest(io, requestId, { action, content }) {
+  if (!io.stdin.writable) return;           // the process is gone: write nothing
+  io.stdin.write(frameForYourCli(requestId, action, content));
+},
+```
+
+`action` is `accept` (with `content`, the values entered, for a form), `decline`
+or `cancel`. Timon shows the request to the person in the conversation and
+sends back their answer. It answers `decline` at once, without asking anyone,
+when the mission runs unattended (a task, a routine) or when your codec has no
+`answerHostRequest`. It answers `cancel` when nobody answers in time, when the
+turn is stopped and when the process exits. A request of a kind Timon does not
+know is declined. `answerHostRequest` must never throw.
+
 
 ## Write it with the SDK's provider kit
 
@@ -1206,7 +1236,9 @@ The required `Dialect` members are:
 | `extractSessionId(event)` | Return a non-empty session ID from `system:init`, otherwise `null`. |
 
 Optional hooks include usage reporting, model discovery, trace spans, model
-switching, session error detection and disposal; see
+switching, answers to host requests (`answerHostRequest(proc, requestId, answer)`,
+see [Answer a request your CLI makes to Timon](#answer-a-request-your-cli-makes-to-timon)),
+session error detection and disposal; see
 [Dialect](api-reference/interfaces/Dialect.md). `discoverModels(profile)`
 returns the model IDs the CLI itself offers for the signed-in account (or
 `{ slug, supportedReasoningLevels }` objects, when the CLI declares thinking

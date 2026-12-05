@@ -69,7 +69,14 @@ export type PluginAgentAvatarMode = 'emoji' | 'image' | 'mascot';
 
 /** An agent as a plugin sees it: who it is, not how it runs. */
 export type PluginAgent = {
+  /** Its identifier: what `update`, `rename`, messages and missions address. */
   name: string;
+  /**
+   * The name people read on screen instead of the identifier (API 23): free
+   * text, not unique, `null` when the agent only has its identifier. Show
+   * `displayName ?? name`; never address an agent by it.
+   */
+  displayName: string | null;
   backend: string;
   model: string | null;
   /** Project slug, explicit or derived from the agent's directory. */
@@ -95,6 +102,12 @@ export type PluginAgent = {
  */
 export type PluginAgentInput = {
   name: string;
+  /**
+   * The name people read on screen (API 23): free text of 64 characters at
+   * most, on one line, without bidirectional formatting; `null` or a blank
+   * text clears it. Anything else is refused with `invalid`.
+   */
+  displayName?: string | null;
   systemPrompt: string;
   role: string;
   /** A backend registered right now (built-in or provided by a plugin). */
@@ -136,7 +149,7 @@ export type PluginAgentInput = {
   avatar?: PluginAgentAvatarMode | null;
 };
 
-/** Fields of `PluginAgentInput` to change; `null` clears `project` / `directives` / `team` / `reportsTo` / `look` / `avatar`. */
+/** Fields of `PluginAgentInput` to change; `null` clears `displayName` / `project` / `directives` / `team` / `reportsTo` / `look` / `avatar`. */
 export type PluginAgentPatch = Partial<Omit<PluginAgentInput, 'name'>>;
 
 /**
@@ -197,6 +210,8 @@ export type PluginAgentExport = {
    */
   id: string;
   name: string;
+  /** The name people read on screen (API 23); `null` when the agent only has its identifier. */
+  displayName: string | null;
   /** It is the main agent here (`mainAgentName()`), whatever its name. */
   main: boolean;
   role: string | null;
