@@ -21,7 +21,9 @@ Google only sends the browser back to the computer that runs Timon (`127.0.0.1`)
 
 You can connect several accounts, a personal one and a work one for example. Each has its own access and its own agents.
 
-If the page reads **Not available in this build**, your copy of Timon carries no Google client of its own, which is the case when it runs from its source code or from a fork. Create a desktop-app OAuth client in your own Google Cloud project and give it to Timon with `google.agentClient` in `timon.config.json` (see the [configuration reference](../installation/config-reference.md)).
+If **Google for agents** is missing from the Connectors tab, your copy of Timon carries no Google client of its own, which is the case when it runs from its source code or from a fork. Create a desktop-app OAuth client in your own Google Cloud project and give it to Timon with `google.agentClient` in `timon.config.json` (see the [configuration reference](../installation/config-reference.md)).
+
+If the page reads **Google client misconfigured**, the client ID or secret you gave Timon does not have the shape of a Google one (a placeholder left in place, quotes, spaces). The page names the setting to fix, and the daemon log says it once at start, without its value. Timon does not open Google's consent until it is fixed.
 
 ## Choose what agents may do
 
