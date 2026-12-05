@@ -83,7 +83,6 @@ type GrantRow = {
   access_expires_at: number;
   refresh_hash: string;
   refresh_expires_at: number;
-  previous_refresh_hash: string | null;
   created_at: number;
   last_used_at: number | null;
 };
@@ -111,7 +110,8 @@ export function validRedirectUri(raw: unknown): raw is string {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > 2000) return false;
   let url: URL;
   try { url = new URL(raw); } catch { return false; }
-  if (url.hash || url.username || url.password) return false;
+  const authority = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(raw)?.[1];
+  if (raw.includes('#') || url.username || url.password || authority?.includes('@')) return false;
   const scheme = url.protocol.slice(0, -1).toLowerCase();
   if (scheme === 'https') return url.hostname.length > 0;
   if (scheme === 'http') return isLoopbackHostname(url.hostname);
@@ -125,16 +125,15 @@ export function validRedirectUri(raw: unknown): raw is string {
  * a loopback http URI, which a native app picks at random each run (RFC 8252 §7.3).
  */
 export function redirectUriRegistered(client: OAuthServerClient, uri: string): boolean {
+  if (!validRedirectUri(uri)) return false;
   if (client.redirectUris.includes(uri)) return true;
-  let asked: URL;
-  try { asked = new URL(uri); } catch { return false; }
+  const asked = new URL(uri);
   if (asked.protocol !== 'http:' || !isLoopbackHostname(asked.hostname)) return false;
-  return client.redirectUris.some((registered) => {
-    try {
-      const r = new URL(registered);
-      return r.protocol === 'http:' && r.hostname === asked.hostname && r.pathname === asked.pathname && r.search === asked.search;
-    } catch { return false; }
-  });
+  // Compare the original spellings so URL normalization cannot change any other component.
+  const port = /^(http:\/\/(?:\[[^\]]+\]|[^/:?#]+)):\d+(?=[/?]|$)/i;
+  const withoutPort = uri.replace(port, '$1');
+  return client.redirectUris.some((registered) =>
+    validRedirectUri(registered) && registered.replace(port, '$1') === withoutPort);
 }
 
 function purgeExpired(now: number): void {
@@ -260,9 +259,8 @@ export function exchangeAuthorizationCode(input: {
   }
   const { access, refresh } = mintTokens();
   db.prepare(
-    `INSERT INTO oauth_grants (id, client_id, user_id, scope, access_hash, access_expires_at, refresh_hash, refresh_expires_at,
-       previous_refresh_hash, created_at, last_used_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)`,
+    `INSERT INTO oauth_grants (id, client_id, user_id, scope, access_hash, access_expires_at, refresh_hash, refresh_expires_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(randomUUID(), row.client_id, row.user_id, row.scope, hashSessionToken(access), now + OAUTH_ACCESS_TTL_MS,
     hashSessionToken(refresh), now + OAUTH_REFRESH_TTL_MS, now);
   return tokensOut(access, refresh, row.scope);
@@ -282,18 +280,17 @@ export function refreshOAuthGrant(input: { refreshToken: unknown; clientId: unkn
   // The revocation on a replay must commit: decided inside the transaction,
   // thrown after it.
   const out = db.transaction((): IssuedOAuthTokens | null => {
-    const reused = db.prepare(`SELECT id FROM oauth_grants WHERE previous_refresh_hash = ?`).get(hash) as { id: string } | undefined;
-    if (reused) {
-      db.prepare(`DELETE FROM oauth_grants WHERE id = ?`).run(reused.id);
-      return null;
-    }
+    const replay = db.prepare(
+      `DELETE FROM oauth_grants WHERE id = (SELECT grant_id FROM oauth_spent_refresh_tokens WHERE token_hash = ?)`,
+    ).run(hash);
+    if (replay.changes > 0) return null;
     const row = db.prepare(`SELECT * FROM oauth_grants WHERE refresh_hash = ?`).get(hash) as GrantRow | undefined;
     if (!row || row.refresh_expires_at <= now || row.client_id !== input.clientId || !userActive(row.user_id)) return null;
     const { access, refresh } = mintTokens();
+    db.prepare(`INSERT INTO oauth_spent_refresh_tokens (token_hash, grant_id) VALUES (?, ?)`).run(hash, row.id);
     db.prepare(
-      `UPDATE oauth_grants SET access_hash = ?, access_expires_at = ?, refresh_hash = ?, refresh_expires_at = ?,
-         previous_refresh_hash = ? WHERE id = ?`,
-    ).run(hashSessionToken(access), now + OAUTH_ACCESS_TTL_MS, hashSessionToken(refresh), now + OAUTH_REFRESH_TTL_MS, hash, row.id);
+      `UPDATE oauth_grants SET access_hash = ?, access_expires_at = ?, refresh_hash = ?, refresh_expires_at = ? WHERE id = ?`,
+    ).run(hashSessionToken(access), now + OAUTH_ACCESS_TTL_MS, hashSessionToken(refresh), now + OAUTH_REFRESH_TTL_MS, row.id);
     return tokensOut(access, refresh, row.scope);
   })();
   if (!out) throw new OAuthError('invalid_grant', INVALID_GRANT);
@@ -336,13 +333,14 @@ export function revalidateOAuthGrant(grant: RemoteMcpUserGrant, now: number = Da
 }
 
 /**
- * RFC 7009: an access or refresh token of this client ends its whole grant.
- * Unknown tokens are not an error (the answer is the same either way).
+ * RFC 7009: either token ends the grant. If supplied, the client ID must match.
+ * The response is the same for an unknown token or a mismatched client.
  */
-export function revokeOAuthToken(token: unknown, clientId: unknown): void {
-  if (typeof token !== 'string' || typeof clientId !== 'string') return;
+export function revokeOAuthToken(token: string, clientId?: string): void {
   const hash = hashSessionToken(token);
-  db.prepare(`DELETE FROM oauth_grants WHERE client_id = ? AND (access_hash = ? OR refresh_hash = ?)`).run(clientId, hash, hash);
+  db.prepare(
+    `DELETE FROM oauth_grants WHERE (access_hash = ? OR refresh_hash = ?) AND (? IS NULL OR client_id = ?)`,
+  ).run(hash, hash, clientId ?? null, clientId ?? null);
 }
 
 export type OAuthGrantView = {
