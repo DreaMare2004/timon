@@ -1115,8 +1115,6 @@ export function AgentsClient() {
       if (!activeStyle?.precise || n.tx == null || n.ty == null) return;
       n.x = n.tx;
       n.y = n.ty;
-      // On the Circle every node is held by fx/fy: a carried one is held where it is carried.
-      if (holding) { n.fx = n.x; n.fy = n.y; }
     }
     // Back to where they stood before the drag, pins and all.
     function restorePushed(s: DragSession) {
@@ -1196,7 +1194,13 @@ export function AgentsClient() {
       if (at) { d.tx = at.x + dx; d.ty = at.y + dy; }
       // The sub-tree only gets new targets, as on main: its springs pull it
       // there late, so a quick gesture stretches the branches.
-      for (const g of s.group) { g.n.tx = g.x + dx; g.n.ty = g.y + dy; snap(g.n); }
+      for (const g of s.group) {
+        g.n.tx = g.x + dx;
+        g.n.ty = g.y + dy;
+        // On the Circle the sub-tree leaves its spot for the drag: the anchors
+        // pull it after the node, late, as the springs do on the free graph.
+        if (holding) { g.n.fx = null; g.n.fy = null; } else snap(g.n);
+      }
       const target = targetAt(s, d, x, y);
       const plan = target ? planRef.current?.(d.id, target.id) : undefined;
       const valid = target && plan?.kind !== 'none' ? target : null;
