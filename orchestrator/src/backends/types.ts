@@ -160,6 +160,12 @@ export type BuildSpawnOpts = {
    *  confines it here (ACP `AcpAgentSpec.oneShotEnv`): the daemon's refusal of
    *  every permission request never reaches such an agent. Absent = a mission. */
   oneShot?: boolean;
+  /** This launch runs inside a fence that refuses Unix sockets: a store the
+   *  CLI reaches over one (a keychain behind the D-Bus session bus, an
+   *  ssh-agent) is out of its reach, and a provider may point it at another
+   *  (ACP `AcpAgentSpec.env`). Absent = nothing refuses them: no fence on this
+   *  launch, an unguarded mission, a sockets exception, a one-shot. */
+  unixSocketsDenied?: boolean;
 };
 
 export type SpawnResult = {

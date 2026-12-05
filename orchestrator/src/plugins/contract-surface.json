@@ -2282,11 +2282,12 @@
         "cfg": "ProviderAgentConfig",
         "missionId": "string",
         "memoryDir?": "string | undefined",
+        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined",
         "timonMcp?": "boolean | undefined",
         "readOnlyTools?": "boolean | undefined",
         "agentCommand?": "boolean | undefined",
         "oneShot?": "boolean | undefined",
-        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined"
+        "unixSocketsDenied?": "boolean | undefined"
       }
     },
     "SpawnResult": {
@@ -2560,7 +2561,9 @@
         "tool": "string",
         "title": "string | null",
         "input": "unknown",
-        "scopes?": "readonly (\"session\" | \"always\")[] | undefined"
+        "scopes?": "readonly (\"session\" | \"always\")[] | undefined",
+        "kind?": "string | null | undefined",
+        "paths?": "readonly string[] | undefined"
       }
     },
     "ApprovalScope": {
@@ -3910,7 +3913,8 @@
       "signature": "AcpSignIn",
       "members": {
         "byMethod?": "Readonly<Record<string, string>> | undefined",
-        "fallback": "string"
+        "fallback": "string",
+        "socketsDenied?": "string | undefined"
       }
     },
     "DictationExpectation": {

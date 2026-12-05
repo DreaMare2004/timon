@@ -101,7 +101,7 @@ import { nestedSandboxOf } from './backends/capabilities.js';
 import { settingBool, settingNum } from './settings.js';
 import { appendCappedLine } from './agent-log.js';
 import {
-  MissionFenceBlockedError, missionFenceExpected, missionScopeActive, profileLimits, releaseFencePolicy, watchFencedLaunch, wrapMissionLaunch,
+  MissionFenceBlockedError, missionFenceExpected, missionScopeActive, missionUnixSocketsDenied, profileLimits, releaseFencePolicy, watchFencedLaunch, wrapMissionLaunch,
   type MissionFenceOutcome,
 } from './resources.js';
 import {
@@ -2173,12 +2173,19 @@ function extraDirsOpt(agentName: string, project: string | null, missionId: stri
  *  mission's environment. */
 async function launchMissionProcess(
   backend: Backend,
-  spawnOpts: BuildSpawnOpts,
+  baseSpawnOpts: BuildSpawnOpts,
   cfg: AgentConfig,
   missionId: string,
   agentName: string,
   confirmSpawn = false,
 ): Promise<MissionLaunch> {
+  const project = cfg.project ?? projectFromCwd(cfg.cwd) ?? undefined;
+  const unguarded = runsUnguarded(cfg.permission_mode);
+  // Told to the provider before `buildSpawn`: a CLI that reaches a store over a Unix socket
+  // (a keychain over D-Bus) can then be pointed elsewhere, and left alone when nothing refuses it.
+  const spawnOpts: BuildSpawnOpts = missionUnixSocketsDenied({ agent: agentName, ...(project ? { project } : {}), unguarded })
+    ? { ...baseSpawnOpts, unixSocketsDenied: true }
+    : baseSpawnOpts;
   // A CLI that a THIRD-PARTY provider plugin drives is not Timon's: it never sees
   // the mission's credentials (SECURITY.md, "Provider plugins"). One a plugin
   // shipped in the release drives is: it gets what a core dialect gets.
@@ -2191,9 +2198,8 @@ async function launchMissionProcess(
   // Before `buildSpawn`: a provider may move the account's keychain entry there, which only
   // a fenced launch needs (`mission-fence-state.ts`). Released however the launch ends.
   const account = credentialAccountOf(backend.name);
-  const project = cfg.project ?? projectFromCwd(cfg.cwd) ?? undefined;
   const fenced = account !== null && missionFenceExpected({
-    agent: agentName, ...(project ? { project } : {}), unguarded: runsUnguarded(cfg.permission_mode),
+    agent: agentName, ...(project ? { project } : {}), unguarded,
   });
   const prepared = prepareMissionLaunch(missionId, { account, fenced });
   try {

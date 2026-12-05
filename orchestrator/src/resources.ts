@@ -88,7 +88,7 @@ import { nodeRuntime } from './host/node-runtime.js';
 import { daemonRuntimePaths } from './mission-fence-target.js';
 import { FENCE_EXIT, fenceLaunchDecision, launcherCpuIncompatible, type FenceStatus } from './host/fence.js';
 import {
-  agentPackageCacheDir, fenceConfigWritesCredentialStore, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir,
+  agentPackageCacheDir, fenceConfigWritesCredentialStore, fenceRefusesUnixSockets, fenceWritesCredentialStore, isFenceAgent, isFenceSegment, missionTmpDir,
   providerSharedCacheDir, resolveFence, SERIES_WORKTREES_ENTRY,
   type FenceMode, type FencePolicy, type FenceTarget, type IsolationTarget,
 } from './host/isolation.js';
@@ -671,6 +671,24 @@ export function missionFenceExpected(
   const fence = 'fence' in on ? on.fence : getHost().fence;
   if (cfg.host.isolation.filesystem === 'off' || hostFenceStatus(fence).state !== 'ready') return false;
   return !fenceConfigWritesCredentialStore(cfg, target, on.platform ?? getHost().platform, on.home ?? homedir());
+}
+
+/**
+ * Whether the next launch of a mission of `target` will run inside a fence that
+ * refuses Unix sockets, asked before the provider builds its command
+ * (`BuildSpawnOpts.unixSocketsDenied`): `fenceMissionCommand` then decides for
+ * real, on the same configuration and the same probe. False when no fence
+ * applies (`off`, no mechanism on this machine), for an unguarded mission, and
+ * under a sockets exception of its agent or project.
+ */
+export function missionUnixSocketsDenied(
+  target: { agent?: string; project?: string; unguarded?: boolean } = {},
+  on: { cfg?: TimonConfig; fence?: HostFence | undefined } = {},
+): boolean {
+  const cfg = on.cfg ?? config();
+  const fence = 'fence' in on ? on.fence : getHost().fence;
+  if (cfg.host.isolation.filesystem === 'off' || hostFenceStatus(fence).state !== 'ready') return false;
+  return fenceRefusesUnixSockets(cfg, target);
 }
 
 /**

@@ -712,6 +712,16 @@ function fenceExceptions(iso: TimonConfig['host']['isolation'], target: Pick<Fen
   };
 }
 
+/**
+ * Whether a fenced launch of `target` refuses Unix sockets, as `resolveFence` decides
+ * it: the global value relaxed by the project's then the agent's exception, and never
+ * for an unguarded mission. Says nothing of whether the fence applies at all.
+ */
+export function fenceRefusesUnixSockets(config: TimonConfig, target: Pick<FenceTarget, 'agent' | 'project' | 'unguarded'>): boolean {
+  if (target.unguarded) return false;
+  return fenceExceptions(config.host.isolation, target).unixSockets === 'deny';
+}
+
 const NO_FENCE: FencePolicy = Object.freeze({
   mode: 'off', enabled: false, ro: [], rw: [], exec: [], deny: [], denyUnderTimonHome: [], unixSockets: 'allow', ignored: [],
 });

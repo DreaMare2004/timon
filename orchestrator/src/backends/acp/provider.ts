@@ -70,7 +70,10 @@ export type AcpAgentSpec = {
    * own history — hence a 12 h cache and a start in Timon's home, not in a project.
    */
   readonly modelProbe?: 'session-new';
-  /** Environment for the agent's process, on top of the profile's. */
+  /**
+   * Environment for the agent's process, on top of the profile's. `spawn` is this launch: whether it
+   * is a one-shot, whether its fence refuses Unix sockets (`unixSocketsDenied`), and so on.
+   */
   env?(spawn: BuildSpawnOpts): Record<string, string>;
   /**
    * Environment that confines the agent in a daemon one-shot (`BuildSpawnOpts.oneShot`: summary,
@@ -124,6 +127,11 @@ let fenceSource: (missionId: string) => boolean = () => false;
 
 export function setAcpFenceSource(source: (missionId: string) => boolean): void {
   fenceSource = source;
+}
+
+/** What a launch names on `auth_required`: the provider's words for a fence that refuses Unix sockets, when it wrote some. */
+function signInFor(signIn: AcpSignIn, spawn: BuildSpawnOpts): AcpSignIn {
+  return spawn.unixSocketsDenied === true && signIn.socketsDenied ? { fallback: signIn.socketsDenied } : signIn;
 }
 
 /** The probe stops itself at 30 s (`models.ts`); the daemon's deadline is the backstop. */
@@ -232,7 +240,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           },
           permissionsByAgent,
           profileId: profileId ?? spec.id,
-          ...(spec.signIn ? { signIn: spec.signIn } : {}),
+          ...(spec.signIn ? { signIn: signInFor(spec.signIn, spawn) } : {}),
           ...(spec.authenticateWith ? { authenticateWith: spec.authenticateWith } : {}),
           fenced: () => fenceSource(spawn.missionId),
           ...(extensionRequests ? { extensionRequests } : {}),
