@@ -213,6 +213,9 @@ export function permissionHost(
         // carries none gets one, so two of them never collapse into one card.
         tool_use_id: req.toolCallId ?? randomUUID(),
         ...(req.scopes?.length ? { scopes: req.scopes } : {}),
+        // A protocol that tells the kind of a call (ACP) lets Timon remember a
+        // wider Allow of its shell calls and edits (`approval-rules.ts`).
+        ...(req.kind !== undefined ? { timonScopes: true, acp: { kind: req.kind, paths: req.paths ?? [] } } : {}),
         ...(relayPaste ? { onPaste: relayPaste } : {}),
         // A driver that stops waiting never asks for the same call again: no
         // reconnection to wait for, the card goes as soon as the agent drops it.

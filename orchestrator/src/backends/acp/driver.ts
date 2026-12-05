@@ -283,6 +283,20 @@ export function thoughtLevels(result: AcpRecord): { id: string; levels: string[]
   return null;
 }
 
+/** The files a tool call names outside its input: its `locations`, and the
+ *  path of each diff it carries. What Timon remembers of an edit is read here. */
+function callPaths(call: AcpRecord): string[] {
+  const paths: string[] = [];
+  for (const list of [call.locations, call.content]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list.slice(0, 64)) {
+      const path = asRecord(item)?.path;
+      if (typeof path === 'string' && path.trim()) paths.push(path);
+    }
+  }
+  return [...new Set(paths)];
+}
+
 /** The option that answers a decision. `once` on purpose: an Allow click grants
  *  this call, never a standing permission the user did not give; a Deny click
  *  refuses this call, not every future one. No matching option = `cancelled`. */
@@ -734,11 +748,14 @@ export class AcpSessionDriver implements SessionDriver {
     const title = str(call.title) ?? known?.title ?? null;
     const kind = str(call.kind) ?? known?.kind ?? null;
     const rawInput = call.rawInput ?? known?.rawInput;
+    const paths = callPaths(call);
     return {
       toolCallId,
       tool: toolName({ kind, title, rawInput }),
       title,
       input: rawInput ?? {},
+      kind,
+      ...(paths.length ? { paths } : {}),
     };
   }
 
