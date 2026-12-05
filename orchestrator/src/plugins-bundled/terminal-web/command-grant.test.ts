@@ -16,8 +16,8 @@ const { dbApi } = await import('../../db.js');
 const { upsertAgent } = await import('../../agent.js');
 const { listPending, requestPermission, resolvePermission } = await import('../../permissions.js');
 const {
-  COMMAND_GRANT_TTL_MS, commandReply, createCommandRequest, grantAllowedCommand, resolveCommandRequest,
-  takeCommandGrant, waitForDecision,
+  COMMAND_GRANT_TTL_MS, commandChoices, commandReply, commandRequestView, createCommandRequest, forbiddenProposalNotice,
+  grantAllowedCommand, offeredChoices, resolveCommandRequest, takeCommandGrant, waitForDecision,
 } = await import('./command-requests.js');
 
 const owner = createTestAccount(dbApi, { email: 'owner@example.com', name: 'owner', passwordHash: 'x', isSuperadmin: true });
@@ -63,19 +63,19 @@ function autoAllowedBy(missionId: string, toolUseId: string): unknown {
 
 test('allow on the card: the same shell command passes without a card, once; another one still asks', async () => {
   const m = mission();
-  const requestId = await allowCard(m, 'sudo systemctl restart nginx');
+  const requestId = await allowCard(m, 'systemctl restart nginx');
 
-  const other = bash(m, 'sudo systemctl stop nginx');
+  const other = bash(m, 'systemctl stop nginx');
   assert.ok(other.card, 'a different command raises its card');
 
-  const same = bash(m, '  sudo systemctl restart nginx ');
+  const same = bash(m, '  systemctl restart nginx ');
   assert.equal(same.card, undefined, 'no second card for the allowed command');
   assert.equal((await same.decision).behavior, 'allow');
   assert.deepEqual(autoAllowedBy(m, same.toolUseId), {
     tool_name: 'Bash', tool_use_id: same.toolUseId, reason: 'command_request_allowed', command_request_id: requestId,
   });
 
-  const again = bash(m, 'sudo systemctl restart nginx');
+  const again = bash(m, 'systemctl restart nginx');
   assert.ok(again.card, 'the approval was for one run');
 });
 
@@ -112,4 +112,41 @@ test('the agent is told its approval covers the command once, with no second car
   assert.match(text, /run it yourself now/);
   assert.match(text, /once/);
   assert.doesNotMatch(text, /may still raise/);
+});
+
+const RESTART = 'systemctl --user restart timon-orchestrator';
+
+test('a command no agent may run offers no allow, whatever the backend', () => {
+  assert.deepEqual(commandChoices('mcp-bridge', 'make install'), ['allow', 'paste', 'deny']);
+  assert.deepEqual(commandChoices('protocol', 'make install'), ['allow', 'paste', 'deny']);
+  for (const command of [RESTART, `npm run build && ${RESTART}`, 'timon service restart', 'sudo make install']) {
+    assert.deepEqual(commandChoices('mcp-bridge', command), ['paste', 'deny'], command);
+    assert.deepEqual(commandChoices('protocol', command), ['paste', 'deny'], command);
+  }
+  assert.equal(forbiddenProposalNotice('make install'), null);
+  assert.match(forbiddenProposalNotice(RESTART) ?? '', /the user no "Allow": they run the command themselves/);
+});
+
+test('allow is refused on a forbidden card, even one stored with it before the policy read it', async () => {
+  const m = mission();
+  const row = createCommandRequest({
+    id: crypto.randomUUID(), mission: dbApi.getMission(m)!, owner: dbApi.getUserById(owner.id)!,
+    command: RESTART, model: 'mcp-bridge',
+  });
+  assert.deepEqual(JSON.parse(row.choices), ['paste', 'deny']);
+  assert.equal(commandRequestView(row).agentForbidden, 'timon');
+  const waiting = waitForDecision(row.id, 10_000);
+  assert.deepEqual(resolveCommandRequest(row.id, 'allow', 'ui_card_allow'), { ok: false, error: 'not_offered' });
+  assert.ok(resolveCommandRequest(row.id, 'paste', 'ui_card_paste').ok);
+  assert.equal((await waiting)?.status, 'paste');
+
+  // A row written by an older daemon, Allow included: the card narrows it now.
+  const legacy = { ...row, status: 'pending' as const, choices: JSON.stringify(['allow', 'paste', 'deny']) };
+  assert.deepEqual(offeredChoices(legacy, () => 'mcp-bridge'), ['paste', 'deny']);
+});
+
+test('no approval ever covers a forbidden command, so its shell call is never let through', () => {
+  const m = mission();
+  grantAllowedCommand(m, RESTART, 'card-forbidden');
+  assert.equal(takeCommandGrant(m, RESTART), null, 'nothing was recorded');
 });

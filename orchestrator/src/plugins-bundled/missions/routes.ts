@@ -2349,6 +2349,11 @@ export function registerRoutes(
         return;
       }
     }
+    // A card that offers no Allow (a command no agent may run) refuses one sent anyway.
+    if (decision.behavior === 'allow' && pending.choices && !pending.choices.includes('allow')) {
+      res.status(400).json(apiError('allow_not_offered', 'this request offers no "allow": the agent may not run this command'));
+      return;
+    }
     if (decision.behavior === 'paste') {
       if (!pending.choices?.includes('paste')) {
         res.status(400).json(apiError('paste_not_offered', 'this request offers no "paste"'));

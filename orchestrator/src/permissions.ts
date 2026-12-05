@@ -49,6 +49,7 @@ import { seriesPlanDefaults } from './series-plan-defaults.js';
 import { planLanding, planLandingForm } from './plan-landing.js';
 import type { ApprovalScope } from './backends/types.js';
 import { findApproval, rememberApproval, rememberableCoverage, shellCommandOfTool, type ApprovalCall } from './approval-rules.js';
+import { agentForbiddenCommand, agentForbiddenReason } from './backends/command-policy.js';
 import { loadConfig } from './agent-config.js';
 import {
   MAX_HASH_BYTES, scriptPreviews, scriptsChanged, type ScriptCheck, type ScriptPreview, type ScriptPreviews,
@@ -143,6 +144,18 @@ export type PasteDecision = { behavior: 'paste' };
 export type PermissionAnswer = PermissionDecision | PasteDecision;
 /** Buttons of a shell-command card, in display order. Other cards keep Allow / Deny. */
 export const SHELL_CARD_CHOICES = ['allow', 'paste', 'deny'] as const;
+/** A shell command the product forbids to every agent (`agentForbiddenCommand`): the person runs it, or nobody. */
+export const FORBIDDEN_SHELL_CARD_CHOICES = ['paste', 'deny'] as const;
+
+/**
+ * What the agent reads when it calls a command no agent may run and its owner
+ * has no terminal to run it in: refused at once, no card. A card would offer
+ * only "Deny", and an "Allow" would be refused by the agent's own CLI anyway.
+ */
+export function forbiddenShellMessage(rule: string): string {
+  return `${agentForbiddenReason(rule)} Nothing ran. Do not retry it and do not paste it in the chat: `
+    + 'write the command in your final report for the user to run themselves.';
+}
 
 type Pending = {
   id: string;
@@ -962,13 +975,17 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   }
 
   const crossProject = input.crossProject?.length ? input.crossProject : null;
+  // A command no agent may run (restarting the daemon…) is never allowed here,
+  // by a grant, a remembered rule or a click: only the person can run it.
+  const forbiddenLine = shellCommandOfTool(input.tool_name, input.input);
+  const forbiddenRule = forbiddenLine ? agentForbiddenCommand(forbiddenLine) : null;
 
   // 3 bis. The owner just allowed this exact command on a `terminal_propose`
   //    card of this mission: the shell call that carries it out is that same
   //    decision, not a new one, so it gets no second card. Once, for a few
   //    minutes (`COMMAND_GRANT_TTL_MS`). A call that also writes another
   //    project's files still asks: the command card never said so.
-  if (!crossProject) {
+  if (!crossProject && !forbiddenRule) {
     const line = shellCommandOfTool(input.tool_name, input.input);
     const grantedBy = line ? takeCommandGrant(input.mission_id, line) : null;
     if (grantedBy) {
@@ -991,7 +1008,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   //    runs no longer bind it (05/12/2026): their preview is for the card.
   const nativeScopes = !crossProject && !!input.scopes?.length;
   const call: ApprovalCall = { tool_name: input.tool_name, input: input.input, ...(input.acp ? { acp: input.acp } : {}) };
-  const timonKeeps = !crossProject && input.timonScopes === true && !nativeScopes;
+  const timonKeeps = !crossProject && !forbiddenRule && input.timonScopes === true && !nativeScopes;
   if (timonKeeps) {
     const rule = findApproval(input.mission_id, call);
     if (rule) {
@@ -1016,12 +1033,18 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   // show a button its owner cannot use.
   const shellCommand = shellCommandOf(input.tool_name, effectiveInput);
   const pasteable = !crossProject && shellCommand !== null && ownerCanPaste(dbApi.getMission(input.mission_id));
+  if (forbiddenRule && !pasteable) {
+    const decision: PermissionDecision = { behavior: 'deny', message: forbiddenShellMessage(forbiddenRule) };
+    RESOLVED.set(key, decision);
+    return Promise.resolve(decision);
+  }
+  const shellChoices = forbiddenRule ? FORBIDDEN_SHELL_CARD_CHOICES : SHELL_CARD_CHOICES;
   const read = missionScriptPreviews(input);
   const scripts = read === 'failed' ? null : read;
   // A file too large to fingerprint refuses any Allow: no wider one to offer.
   const allowable = !scripts?.tooLarge.length;
   const coverage = timonKeeps && allowable ? rememberableCoverage(input.mission_id, call) : null;
-  const scopes = nativeScopes ? (allowable ? input.scopes : undefined) : coverage?.scopes;
+  const scopes = forbiddenRule ? undefined : nativeScopes ? (allowable ? input.scopes : undefined) : coverage?.scopes;
   const remembers = coverage?.label;
 
   // Known before the card goes out: the UI shows the countdown from the
@@ -1041,7 +1064,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
       tool_use_id: input.tool_use_id,
       ...(scopes ? { scopes } : {}),
       ...(remembers ? { remembers } : {}),
-      ...(pasteable ? { shell_command: shellCommand, choices: SHELL_CARD_CHOICES } : {}),
+      ...(pasteable ? { shell_command: shellCommand, choices: shellChoices } : {}),
       ...(pasteable && input.onPaste ? { onPaste: input.onPaste } : {}),
       ...(scripts ? { script_previews: scripts.previews, script_checks: scripts.checks } : {}),
       ...(remembers && input.acp ? { acp: input.acp } : {}),
@@ -1063,7 +1086,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
       tool_use_id: input.tool_use_id,
       ...(scopes ? { scopes } : {}),
       ...(remembers ? { approval_motif: remembers } : {}),
-      ...(pasteable ? { shell_command: shellCommand, choices: SHELL_CARD_CHOICES } : {}),
+      ...(pasteable ? { shell_command: shellCommand, choices: shellChoices } : {}),
       ...(scripts ? { script_previews: scripts.previews } : {}),
       ...(crossProject ? { cross_project: crossProject.map((w) => ({ project: w.project, path: w.path })) } : {}),
       ...(timeoutMs > 0 ? { expires_at: pending.created_at + timeoutMs } : {}),
@@ -1438,6 +1461,8 @@ export function resolvePermission(
   if (!p) return false;
   // `paste` only where the card offered it: elsewhere there is no command to paste.
   if (answer.behavior === 'paste' && !(p.shell_command && p.choices?.includes('paste'))) return false;
+  // Nor `allow` on a card that did not offer it (a command no agent may run).
+  if (answer.behavior === 'allow' && p.choices && !p.choices.includes('allow')) return false;
   const decision: PermissionDecision = answer.behavior === 'paste'
     ? { behavior: 'deny', message: pasteReply(p.shell_command!) }
     : answer;
