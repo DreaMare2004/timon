@@ -478,10 +478,18 @@ test('Antigravity offers no Auto: agy\'s review is not a judge Timon stands behi
 
 test('Hermes gets its edit mode from the permission mode; with no plan mode of its own, `plan` keeps `default`', async () => {
   assert.equal(await sessionModeSelected('hermes', 'bypassPermissions'), 'dont_ask');
-  assert.equal(await sessionModeSelected('hermes', 'auto'), 'accept_edits');
   assert.equal(await sessionModeSelected('hermes', 'acceptEdits'), 'accept_edits');
   assert.equal(await sessionModeSelected('hermes', 'plan'), null);
   assert.equal(await sessionModeSelected('hermes', 'default'), null);
+});
+
+test('Hermes offers no Auto: its smart approvals live in the person\'s config, so Auto runs in accept_edits', async () => {
+  const { resolvedPermissionModeFor, defaultPermissionModeFor } = await import('../backends/catalog.js');
+  assert.deepEqual(dialectOf('hermes').supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'bypassPermissions']);
+  assert.equal(resolvedPermissionModeFor('hermes', 'auto'), 'acceptEdits');
+  assert.equal(resolvedPermissionModeFor('hermes', undefined), 'acceptEdits');
+  assert.equal(defaultPermissionModeFor('hermes'), 'acceptEdits');
+  assert.equal(await sessionModeSelected('hermes', resolvedPermissionModeFor('hermes', 'auto') ?? ''), 'accept_edits');
 });
 
 test('opencode is never switched off its agent: a one-shot runs in `plan` and must stay in the agent it is confined to', async () => {

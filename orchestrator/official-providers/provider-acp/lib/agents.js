@@ -215,6 +215,7 @@ const ANTIGRAVITY_SESSION_MODES = Object.freeze({
  */
 export const ACP_SUPPORTED_MODES = Object.freeze({
   antigravity: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
+  hermes: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
 });
 
 /**
@@ -240,11 +241,14 @@ export function antigravityLaunchArgs(spawn) {
  * edits in the workspace and the temporary folder) and `dont_ask` (approves edits anywhere for the session);
  * sensitive paths always ask, commands are not covered. No plan mode: `plan` keeps `default`, and the gate
  * refuses what a plan must not do.
+ *
+ * No `auto` (`ACP_SUPPORTED_MODES`): Hermes' own guard (`approvals.mode: smart`) only judges dangerous
+ * commands, never edits, and lives in the person's `~/.hermes/config.yaml`, not in a session mode Timon can
+ * select. An agent left on `auto` runs in `acceptEdits`.
  */
 const HERMES_SESSION_MODES = Object.freeze({
   default: 'default',
   acceptEdits: 'accept_edits',
-  auto: 'accept_edits',
   bypassPermissions: 'dont_ask',
 });
 
