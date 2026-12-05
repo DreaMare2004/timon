@@ -25,10 +25,12 @@ import { homedir } from 'node:os';
 import { isAutonomousMission, missionWriteScope } from './agent.js';
 import { bus } from './bus.js';
 import { isFormCardTool } from './ask-mcp.js';
+import { findApproval } from './approval-rules.js';
 import {
-  callWriteTargets, outsideProjectPaths, outsideProjectRefusalMessage, outsideProjectWrites, refusedByPersonMessage,
-  toolCallProjectWrites, unattendedRefusalMessage, unreadWriteRefusalMessage, UNREAD_WRITE_PATH, type ProjectWrite,
-  type SessionCall, type WriteScope,
+  editsOnlyUnattendedRefusalMessage, fileEditTargets, judgedUnattendedRefusalMessage, outsideProjectPaths,
+  outsideProjectRefusalMessage, outsideProjectWrites, refusedByPersonMessage, toolCallProjectWrites,
+  unattendedRefusalMessage, unreadWriteRefusalMessage, UNREAD_WRITE_PATH, type ProjectWrite, type SessionCall,
+  type WriteScope,
 } from './cross-project-writes.js';
 import { dbApi } from './db.js';
 import { missionPermissionState } from './mission-permission-mode.js';
@@ -152,12 +154,18 @@ export type ModeVerdictInput = {
   toolUseId: string;
   /** Cf. `WriteGuardInput.call`. */
   call?: SessionCall | null;
+  /** The card would honour Timon's remembered approvals (`RequestInput.timonScopes`). */
+  timonScopes?: boolean;
   /** Read from the running process by default; given by tests. */
   scope?: WriteScope | null;
 };
 
-/** Modes that leave a mission free inside its project (decision of 05/12/2026). */
-const PROJECT_FREE_MODES: ReadonlySet<string> = new Set(['auto', 'acceptEdits']);
+/**
+ * Modes in which the CLI runs some calls without asking anybody: `auto` (its
+ * own judge decides) and `acceptEdits` (file edits in the project). What they
+ * send up is never approved by the daemon itself (decision of 05/12/2026).
+ */
+const UNPROMPTED_MODES: ReadonlySet<string> = new Set(['auto', 'acceptEdits']);
 
 type ModeEvent = 'permission_mode_allowed' | 'permission_mode_refused';
 
@@ -179,12 +187,18 @@ function journalMode(input: ModeVerdictInput, type: ModeEvent, mode: string, pat
  *
  *   - `bypassPermissions`: allowed, with a line in the thread. No card on any
  *     backend: whoever picked "no guard rail" meant it.
- *   - `auto` / `acceptEdits`: allowed when the call writes nothing outside the
- *     mission's project (`outsideProjectWrites`). One that does is a person's
- *     card on a conversation, and refused at once on a mission nobody watches.
- *     So is a session driver's write that names no file Timon can read.
+ *   - `auto`: the CLI's own judge already decided; what it sends up is what it
+ *     found doubtful (a push, a deploy, data sent out), whatever the files it
+ *     writes. Never allowed here: a person's card on a conversation, refused
+ *     at once, with what to do instead, on a mission nobody watches.
+ *   - `acceptEdits`: a file edit whose files all lie in the mission's ground
+ *     (`fileEditTargets`, `outsideProjectPaths`) is allowed. Anything else, a
+ *     shell command included, is the card or the same unattended refusal. An
+ *     edit that names no file Timon can read is not taken for one inside.
  *   - `plan` / `default`, or a mode it cannot read: the card, as before.
  *
+ * An unattended call an "Always allow" rule covers goes on to the card's path
+ * (`requestPermission`), which applies the rule: the person already answered.
  * A form card (`question`, `kanban_plan`) is a person's answer, never a
  * permission: the mode never answers it. Neither does it answer for a
  * conversion mission, which the callers keep out (TODO #469).
@@ -198,36 +212,54 @@ export function permissionModeVerdict(input: ModeVerdictInput): ModeVerdict {
     journalMode(input, 'permission_mode_allowed', mode);
     return { decision: 'allow', mode };
   }
-  if (!mode || !PROJECT_FREE_MODES.has(mode)) return { decision: 'ask' };
-  const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
-  if (!scope) return { decision: 'ask' };
-  const { outside, unread } = outsideOf(scope, input);
-  if (!outside.length) {
-    journalMode(input, 'permission_mode_allowed', mode);
-    return { decision: 'allow', mode };
+  if (!mode || !UNPROMPTED_MODES.has(mode)) return { decision: 'ask' };
+  let outside: string[] | null = null;
+  if (mode === 'acceptEdits') {
+    const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
+    outside = scope ? editOutside(scope, input) : null;
+    if (outside && !outside.length) {
+      journalMode(input, 'permission_mode_allowed', mode);
+      return { decision: 'allow', mode };
+    }
   }
-  if (isAutonomousMission(mission)) {
-    journalMode(input, 'permission_mode_refused', mode, outside);
-    console.log(
-      `[permissions] unattended mission ${input.missionId.slice(0, 8)} (${mission.agent_name}) refused a write outside its project`,
-    );
-    return { decision: 'deny', message: unread ? unreadWriteRefusalMessage() : outsideProjectRefusalMessage(outside) };
-  }
-  return { decision: 'ask' };
+  if (!isAutonomousMission(mission)) return { decision: 'ask' };
+  if (input.timonScopes && rememberedApproval(input)) return { decision: 'ask' };
+  journalMode(input, 'permission_mode_refused', mode, outside ?? undefined);
+  console.log(
+    `[permissions] unattended mission ${input.missionId.slice(0, 8)} (${mission.agent_name}) refused \`${input.toolName}\` in ${mode}`,
+  );
+  return { decision: 'deny', message: refusalInMode(mode, outside) };
 }
 
 /**
- * What a call writes outside the mission's ground. A session driver's call is
- * read with its kind and named files (`callWriteTargets`); a write it cannot
- * place counts as outside (`unread`), never as inside: `auto` must not let a
- * write through on the strength of a title it could not read (recipe of
- * 05/12/2026, an Antigravity edit titled `File ../other/x.txt`).
+ * The files of a file edit that lie outside the mission's ground, null when
+ * the call is not a file edit. One that names no file Timon can read counts
+ * as outside (`UNREAD_WRITE_PATH`), never as inside (recipe of 05/12/2026, an
+ * Antigravity edit titled `File ../other/x.txt`).
  */
-function outsideOf(scope: WriteScope, input: ModeVerdictInput): { outside: string[]; unread: boolean } {
-  if (!input.call) return { outside: outsideProjectWrites(scope, input.toolName, input.input), unread: false };
-  const { targets, unread } = callWriteTargets(input.toolName, input.input, scope.cwd ?? homedir(), input.call);
-  if (unread) return { outside: [UNREAD_WRITE_PATH], unread: true };
-  return { outside: outsideProjectPaths(scope, targets), unread: false };
+function editOutside(scope: WriteScope, input: ModeVerdictInput): string[] | null {
+  const edit = fileEditTargets(input.toolName, input.input, scope.cwd ?? homedir(), input.call);
+  if (!edit) return null;
+  if (edit.unread) return [UNREAD_WRITE_PATH];
+  return outsideProjectPaths(scope, edit.targets);
+}
+
+/** Whether a person's remembered "Always allow" covers the call: the card's path then applies it. */
+function rememberedApproval(input: ModeVerdictInput): boolean {
+  try {
+    const acp = input.call ? { acp: { kind: input.call.kind, paths: input.call.paths } } : {};
+    return findApproval(input.missionId, { tool_name: input.toolName, input: input.input, ...acp }) !== null;
+  } catch (err) {
+    console.warn(`[permissions] approval rules of ${input.missionId.slice(0, 8)} unreadable: ${(err as Error).message}`);
+    return false;
+  }
+}
+
+/** What an unattended mission reads when its mode leaves the call to a person nobody is. */
+function refusalInMode(mode: string, outside: readonly string[] | null): string {
+  if (mode !== 'acceptEdits') return judgedUnattendedRefusalMessage();
+  if (!outside) return editsOnlyUnattendedRefusalMessage();
+  return outside[0] === UNREAD_WRITE_PATH ? unreadWriteRefusalMessage() : outsideProjectRefusalMessage(outside);
 }
 
 /* ── Claude's write-guard hook ───────────────────────────────────────────── */
@@ -242,17 +274,18 @@ function refusedOutsideByPersonMessage(paths: readonly string[]): string {
  * What claude's `PreToolUse` hook is answered (`POST /api/permissions/write-guard`).
  *
  * First the guard on another project's folder (`crossProjectWriteGuard`).
- * Then, in `auto` / `acceptEdits`, the rule `permissionModeVerdict` applies on
- * the other doors: a write outside the mission's project (`outsideProjectWrites`)
- * is a person's card on a conversation, refused at once on a mission nobody
- * watches. The hook must carry it itself: claude's classifier lets through what
- * it deems safe without asking Timon, and with no fence (Windows, isolation
- * off) nothing else stops `echo ok >> ~/file` (recipe of 05/12/2026). The card
- * offers the remembered approvals, as the `timon_ask` bridge does, so "Always
- * allow" spares the next one.
+ * Then, in `auto` / `acceptEdits`, a write outside the mission's project
+ * (`outsideProjectWrites`) is a person's card on a conversation, refused at
+ * once on a mission nobody watches. The hook must carry it itself: claude's
+ * classifier lets through what it deems safe without asking Timon, and with no
+ * fence (Windows, isolation off) nothing else stops `echo ok >> ~/file`
+ * (recipe of 05/12/2026). The card offers the remembered approvals, as the
+ * `timon_ask` bridge does, so "Always allow" spares the next one.
  *
- * `bypassPermissions`, `plan`, `default`, a mode it cannot read and a call that
- * stays in the project: no opinion (`none`), claude decides as before.
+ * The hook runs before claude's own judge and only ever holds a call back: it
+ * allows nothing but what a person allowed (the card, or their remembered
+ * approval). `bypassPermissions`, `plan`, `default`, a mode it cannot read and
+ * a call that stays in the project: no opinion (`none`), claude decides.
  */
 export async function writeGuardHookVerdict(input: WriteGuardInput): Promise<WriteGuardVerdict> {
   const scope = input.scope === undefined ? missionWriteScope(input.missionId) : input.scope;
@@ -261,7 +294,7 @@ export async function writeGuardHookVerdict(input: WriteGuardInput): Promise<Wri
   const mission = dbApi.getMission(input.missionId);
   if (!mission) return { decision: 'none' };
   const mode = missionMode(input.missionId);
-  if (!mode || !PROJECT_FREE_MODES.has(mode)) return { decision: 'none' };
+  if (!mode || !UNPROMPTED_MODES.has(mode)) return { decision: 'none' };
   const outside = outsideProjectWrites(scope, input.toolName, input.input);
   if (!outside.length) return { decision: 'none' };
   if (isAutonomousMission(mission)) {

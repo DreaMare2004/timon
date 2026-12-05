@@ -432,6 +432,30 @@ export function callWriteTargets(
   return { targets: unique, unread: unique.length === 0 };
 }
 
+/** The tools that only change files, by the name claude or pi gives them. */
+const FILE_EDIT_TOOLS = new Set(['edit', 'multiedit', 'write', 'notebookedit']);
+
+/**
+ * The files a call changes when it is a file edit and nothing else, null for
+ * any other call (a shell command, a fetch, an MCP tool). A session driver's
+ * call is an edit by its kind (edit, delete, move), read with the files it
+ * names (`callWriteTargets`); otherwise by its tool name. What `acceptEdits`
+ * lets through with no card (decision of 05/12/2026): a command never is one.
+ */
+export function fileEditTargets(
+  toolName: string,
+  input: unknown,
+  cwd: string,
+  call?: SessionCall | null,
+  home: string = homedir(),
+): CallTargets | null {
+  const kind = call?.kind?.trim().toLowerCase() || null;
+  if (call && kind) return WRITE_KINDS.has(kind) ? callWriteTargets(toolName, input, cwd, call, home) : null;
+  if (!FILE_EDIT_TOOLS.has(toolName.trim().toLowerCase())) return null;
+  const targets = writeTargetsOf(toolName, input, cwd, home);
+  return { targets, unread: targets.length === 0 };
+}
+
 /* ── Projects ────────────────────────────────────────────────────────────── */
 
 export type ProjectRoot = { slug: string; root: string };
@@ -541,7 +565,8 @@ export function toolCallProjectWrites(scope: WriteScope, toolName: string, input
  * series of its projects' repository (`series-ground.ts`), and the system's
  * temporary folder (where scripts and tests make their scratch homes), save
  * another project's folder that would live there. A call for which this is
- * empty is what `auto` lets through with no card. Same reading as the guard, so the same limit: a call it cannot read
+ * not empty is what claude's write-guard hook holds back in `auto` and
+ * `acceptEdits`. Same reading as the guard, so the same limit: a call it cannot read
  * writes nothing it knows of.
  */
 export function outsideProjectWrites(
@@ -637,6 +662,23 @@ export function unreadWriteRefusalMessage(): string {
     + 'so it cannot tell whether they lie in this mission\'s project. '
     + 'A mission nobody watches only writes where it can be checked. '
     + 'Retry with a tool that names the file, inside the project; if the change is really needed elsewhere, say so in your report.';
+}
+
+/** What every refusal of a mission nobody watches ends on: report it, never get around it. */
+const UNATTENDED_TAIL = 'Nothing ran. Do not try to reach the same result another way (another command, tool or script). '
+  + 'Go on with what you can do, and name this action and why you needed it in your report '
+  + '(or ask the agent that sent you): a person can run it or allow it.';
+
+/** The refusal an unattended mission in `auto` reads: its CLI's own judge sent the call up, and nobody can approve it. */
+export function judgedUnattendedRefusalMessage(): string {
+  return 'Refused by Timon: your CLI\'s permission judge found this action doubtful and asked for a person\'s approval, '
+    + `but this mission runs unattended: nobody is there to give it. ${UNATTENDED_TAIL}`;
+}
+
+/** The refusal an unattended mission in `acceptEdits` reads for anything but a file edit inside its project. */
+export function editsOnlyUnattendedRefusalMessage(): string {
+  return 'Refused by Timon: this mission runs in acceptEdits, where only file edits inside its project go through '
+    + `without a person, and it runs unattended: nobody is there to approve anything else. ${UNATTENDED_TAIL}`;
 }
 
 /** The refusal a person gave, as the agent reads it. */

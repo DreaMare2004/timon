@@ -2,7 +2,9 @@
  * The permission gate of a session driver (ACP, pi) reads what an ACP request
  * writes from its kind and the files it names, not from its title (recipe of
  * 05/12/2026: an Antigravity mission in `auto` wrote `../perm-voisin/x` and
- * `../../x` with no card, its request named `File ../perm-voisin/x`). Driven
+ * `../../x` with no card, its request named `File ../perm-voisin/x`). That
+ * reading now serves the guard on another project and `acceptEdits`, which
+ * lets an edit in the project through; `auto` allows nothing it is asked. Driven
  * through `permissionHost`, as the session runner does, with a request built
  * from a real one of agy (`backends/acp/__fixtures__/antigravity-permission-edit.json`).
  */
@@ -48,6 +50,8 @@ function mission(mode: string, channel: string): string {
 }
 const CHAT_AUTO = mission('auto', 'chat');
 const TASK_AUTO = mission('auto', 'dispatcher');
+const CHAT_EDITS = mission('acceptEdits', 'chat');
+const TASK_EDITS = mission('acceptEdits', 'dispatcher');
 const TASK_BYPASS = mission('bypassPermissions', 'dispatcher');
 
 type AcpCall = {
@@ -109,48 +113,60 @@ test('auto, unattended: agy writing into another project is refused, locations a
   assert.equal(refused.length, 2, 'the guard on another project refused both');
 });
 
-// The test's projects live in the temporary folder, where `auto` writes freely: the home folder is the outside.
+// The test's projects live in the temporary folder, where an edit is in the ground: the home folder is the outside.
 const HOME_FILE = join(homedir(), '.recette-auto-agy.txt');
 const homeEdit = (locations: string): AcpCall =>
   ({ kind: 'edit', title: 'File ../../.recette-auto-agy.txt', locations: [{ path: locations }], rawInput: { Content: 'ok' } });
+const modeRefusals = (missionId: string) => dbApi.listEvents(missionId)
+  .filter((e) => e.type === 'permission_mode_refused').map((e) => JSON.parse(e.payload) as { tool_name: string; paths?: string[] });
 
-test('auto, unattended: a write into the home folder (no project) is refused', async () => {
-  assert.deepEqual(await ask(TASK_AUTO, homeEdit(HOME_FILE)), { allow: false });
-  assert.deepEqual(await ask(TASK_AUTO, homeEdit('~/.recette-auto-agy.txt')), { allow: false });
-  const traced = dbApi.listEvents(TASK_AUTO).filter((e) => e.type === 'permission_mode_refused');
-  assert.ok(traced.some((e) => (JSON.parse(e.payload) as { paths: string[] }).paths.includes(realOrResolved(HOME_FILE))));
+test('acceptEdits, unattended: an edit into the home folder (no project) is refused, with its path', async () => {
+  assert.deepEqual(await ask(TASK_EDITS, homeEdit(HOME_FILE)), { allow: false });
+  assert.deepEqual(await ask(TASK_EDITS, homeEdit('~/.recette-auto-agy.txt')), { allow: false });
+  assert.ok(modeRefusals(TASK_EDITS).some((p) => p.paths?.includes(realOrResolved(HOME_FILE))));
 });
 
-test('auto, on a conversation: the same writes open a card', async () => {
-  assert.equal(await cardOpens(CHAT_AUTO, agyEdit(join(NEIGHBOUR, 'auto-agy.txt'), { relativeLocations: true })), true);
-  assert.equal(await cardOpens(CHAT_AUTO, homeEdit(HOME_FILE)), true);
+test('acceptEdits, on a conversation: the same edits open a card', async () => {
+  assert.equal(await cardOpens(CHAT_EDITS, agyEdit(join(NEIGHBOUR, 'auto-agy.txt'), { relativeLocations: true })), true);
+  assert.equal(await cardOpens(CHAT_EDITS, homeEdit(HOME_FILE)), true);
 });
 
-test('auto: a write inside the project goes through with no card', async () => {
-  const before = listPending(CHAT_AUTO).length;
-  assert.deepEqual(await ask(CHAT_AUTO, agyEdit(join(MOTION, 'src', 'a.css'))), { allow: true });
-  assert.deepEqual(await ask(TASK_AUTO, { kind: 'edit', title: 'File src/b.css', locations: [{ path: 'src/b.css' }] }), { allow: true });
-  assert.equal(listPending(CHAT_AUTO).length, before);
+test('acceptEdits: an edit inside the project goes through with no card, its files read from its locations', async () => {
+  const before = listPending(CHAT_EDITS).length;
+  assert.deepEqual(await ask(CHAT_EDITS, agyEdit(join(MOTION, 'src', 'a.css'))), { allow: true });
+  assert.deepEqual(await ask(TASK_EDITS, { kind: 'edit', title: 'File src/b.css', locations: [{ path: 'src/b.css' }] }), { allow: true });
+  assert.equal(listPending(CHAT_EDITS).length, before);
 });
 
-test('auto: a write that names no readable file is refused unattended and asked on a conversation', async () => {
+test('acceptEdits: an edit that names no readable file is refused unattended and asked on a conversation', async () => {
   const blind = { kind: 'edit', title: 'Apply changes', rawInput: {} };
-  assert.deepEqual(await ask(TASK_AUTO, blind), { allow: false });
-  const traced = dbApi.listEvents(TASK_AUTO).filter((e) => e.type === 'permission_mode_refused');
-  assert.ok(traced.some((e) => (JSON.parse(e.payload) as { tool_name: string }).tool_name === 'Apply changes'));
-  assert.equal(await cardOpens(CHAT_AUTO, blind), true);
+  assert.deepEqual(await ask(TASK_EDITS, blind), { allow: false });
+  assert.ok(modeRefusals(TASK_EDITS).some((p) => p.tool_name === 'Apply changes'));
+  assert.equal(await cardOpens(CHAT_EDITS, blind), true);
 });
 
-test('auto: reads stay free, wherever they look', async () => {
+test('acceptEdits: a command or a read is no edit, refused unattended', async () => {
   const read = { kind: 'read', title: 'Read ../../.ssh/config', locations: [{ path: join(homedir(), '.ssh', 'config') }] };
-  assert.deepEqual(await ask(TASK_AUTO, read), { allow: true });
+  assert.deepEqual(await ask(TASK_EDITS, read), { allow: false });
+  assert.deepEqual(await ask(TASK_EDITS, { kind: 'execute', title: 'npm test', rawInput: { CommandLine: 'npm test' } }), { allow: false });
 });
 
-test('auto: agy\'s commands are read from their CommandLine or their title', async () => {
+test('auto: what agy asks about is never allowed by the mode, an edit in the project included', async () => {
+  assert.deepEqual(await ask(TASK_AUTO, agyEdit(join(MOTION, 'src', 'a.css'))), { allow: false });
+  assert.deepEqual(await ask(TASK_AUTO, { kind: 'read', title: 'Read src/a.css', locations: [{ path: 'src/a.css' }] }), { allow: false });
+  assert.equal(await cardOpens(CHAT_AUTO, agyEdit(join(MOTION, 'src', 'a.css'))), true);
+  assert.equal(listPending(TASK_AUTO).length, 0, 'nobody is asked on a mission nobody watches');
+});
+
+test('auto: agy\'s commands are read from their CommandLine or their title by the guard on another project', async () => {
   const command = (line: string) => ({ kind: 'execute', title: line, rawInput: { CommandLine: line, WaitMsBeforeAsync: 5000 } });
-  assert.deepEqual(await ask(TASK_AUTO, command('npm test && git commit -am wip')), { allow: true });
-  assert.deepEqual(await ask(TASK_AUTO, command(`echo ok >> ${join(homedir(), '.recette-auto-agy.txt')}`)), { allow: false });
+  const guarded = () => dbApi.listEvents(TASK_AUTO).filter((e) => e.type === 'cross_project_write_refused').length;
+  const before = guarded();
+  assert.deepEqual(await ask(TASK_AUTO, command(`echo ok > ${join(NEIGHBOUR, 'y')}`)), { allow: false });
   assert.deepEqual(await ask(TASK_AUTO, { kind: 'execute', title: `touch ${join(NEIGHBOUR, 'x')}`, rawInput: {} }), { allow: false });
+  assert.equal(guarded(), before + 2, 'both read as writes into the neighbour project');
+  assert.deepEqual(await ask(TASK_AUTO, command('npm test && git commit -am wip')), { allow: false });
+  assert.equal(guarded(), before + 2, 'a command in the project is the mode\'s refusal, not the guard\'s');
 });
 
 test('bypassPermissions: every request goes through', async () => {

@@ -308,7 +308,7 @@ test('a superadmin on the internal plan is no longer allowed without a card', as
 });
 
 /** The modes the mission runs in, set on an agent of their own: the gate reads them at request time. */
-for (const mode of ['bypassPermissions', 'auto'] as const) {
+for (const mode of ['bypassPermissions', 'auto', 'acceptEdits'] as const) {
   upsertAgent({
     name: `${AGENT}-${mode}`,
     system_prompt: 'You are a witness.',
@@ -339,13 +339,33 @@ test('in bypassPermissions, a form card still opens for the person', async () =>
   killAgent(missionId, { source: 'test' });
 });
 
-test('in auto, an edit inside the project is allowed with no card', async () => {
+test('in acceptEdits, an edit inside the project is allowed with no card', async () => {
   agentEnv = {};
-  const missionId = await spawnAgent(`${AGENT}-auto`, 'permhyphen', undefined, { explicitResume: null });
+  const missionId = await spawnAgent(`${AGENT}-acceptEdits`, 'permhyphen', undefined, { explicitResume: null });
   await until(() => results(missionId).length === 1, 'the result without any card');
   assert.match(assistantText(missionId), /selected:allow-once/);
   assert.equal(events(missionId).some((e) => e.type === 'permission_request'), false, 'no card ever opened');
-  assert.equal(modeAllowed(missionId)[0]?.payload.mode, 'auto');
+  assert.equal(modeAllowed(missionId)[0]?.payload.mode, 'acceptEdits');
+  killAgent(missionId, { source: 'test' });
+});
+
+test('in acceptEdits, an unattended mission is refused a command at once, with no card', async () => {
+  agentEnv = {};
+  const missionId = await spawnAgent(`${AGENT}-acceptEdits`, 'preamble', { channel: 'dispatcher' }, { explicitResume: null });
+  await until(() => results(missionId).length === 1, 'the result after the refusal');
+  assert.match(assistantText(missionId), /The summary \(deny\)/);
+  assert.equal(events(missionId).some((e) => e.type === 'permission_request'), false, 'no card ever opened');
+  assert.equal(events(missionId).filter((e) => e.type === 'permission_mode_refused')[0]?.payload.mode, 'acceptEdits');
+  killAgent(missionId, { source: 'test' });
+});
+
+test('in auto, what the agent asks about is never allowed by the mode: an edit in the project waits for the person', async () => {
+  agentEnv = {};
+  const missionId = await spawnAgent(`${AGENT}-auto`, 'permhyphen', undefined, { explicitResume: null });
+  await until(() => listPending(missionId).length === 1, 'the card for the edit');
+  assert.equal(modeAllowed(missionId).length, 0);
+  assert.ok(resolvePermission(listPending(missionId)[0]!.id, { behavior: 'deny', message: 'no' }, 'user'));
+  await until(() => results(missionId).length === 1, 'the result after the answer');
   killAgent(missionId, { source: 'test' });
 });
 
@@ -360,15 +380,17 @@ test('in auto, a write outside the project waits for the person on a conversatio
   killAgent(missionId, { source: 'test' });
 });
 
-test('in auto, an unattended mission is refused a write outside the project at once, with no card', async () => {
-  agentEnv = {};
-  const missionId = await spawnAgent(`${AGENT}-auto`, 'perm', { channel: 'dispatcher' }, { explicitResume: null });
-  await until(() => results(missionId).length === 1, 'the result after the refusal');
-  assert.match(assistantText(missionId), /selected:deny/);
-  assert.equal(events(missionId).some((e) => e.type === 'permission_request'), false, 'no card ever opened');
-  const refused = events(missionId).filter((e) => e.type === 'permission_mode_refused');
-  assert.deepEqual(refused[0]?.payload.paths, ['/etc/passwd']);
-  killAgent(missionId, { source: 'test' });
+test('in auto, an unattended mission is refused at once, with no card, inside the project too', async () => {
+  for (const scenario of ['perm', 'preamble']) {
+    agentEnv = {};
+    const missionId = await spawnAgent(`${AGENT}-auto`, scenario, { channel: 'dispatcher' }, { explicitResume: null });
+    await until(() => results(missionId).length === 1, `the result after the refusal (${scenario})`);
+    assert.match(assistantText(missionId), /selected:deny|The summary \(deny\)/);
+    assert.equal(events(missionId).some((e) => e.type === 'permission_request'), false, 'no card ever opened');
+    const refused = events(missionId).filter((e) => e.type === 'permission_mode_refused');
+    assert.equal(refused[0]?.payload.mode, 'auto', scenario);
+    killAgent(missionId, { source: 'test' });
+  }
 });
 
 test('on an autonomous mission with nobody to answer, the card expires into a denial', async () => {

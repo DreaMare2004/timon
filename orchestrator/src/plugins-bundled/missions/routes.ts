@@ -2158,11 +2158,13 @@ export function registerRoutes(
       res.status(410).json(apiError('permission_request_expired', 'mission finished — permission expired'));
       return;
     }
-    // The mission's mode answers first, as the session gate does for the other backends:
-    // `auto` / `acceptEdits` leave the project's own work free of cards.
+    // The mission's mode answers first, as the session gate does for the other backends: bypass
+    // allows, acceptEdits allows an edit in the project, and what auto's classifier sends up is
+    // never allowed here (a card, or a refusal on a mission nobody watches).
     if (!conversion && m) {
       const byMode = permissionModeVerdict({
         missionId: m.id, toolName: body.tool_name, input: body.input ?? {}, toolUseId: body.tool_use_id,
+        timonScopes: true,
       });
       if (byMode.decision === 'allow') {
         res.json({ behavior: 'allow', updatedInput: body.input ?? {} });
