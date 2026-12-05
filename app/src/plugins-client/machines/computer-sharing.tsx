@@ -12,13 +12,14 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
+import { ExcludedAppsDialog } from '@/components/agent-editor/computer-use-all-apps';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { t } from '@/lib/i18n';
-import type { AllowedApp, ComputerAppMode } from '@/lib/computer-use';
+import { DEFAULT_EXCLUDED_APPS, type AllowedApp, type ComputerAppMode } from '@/lib/computer-use';
 import type { FleetMachine } from '@/lib/machines/fleet';
 import {
-  answerConsentRequest, fetchConsentRequests, fetchSharingPolicy, saveSharingPolicy, withAgentApps, withoutAgent,
+  answerConsentRequest, fetchConsentRequests, fetchSharingPolicy, saveSharingPolicy, withAgentAllApps, withAgentApps, withoutAgent,
   type ConsentRequest, type SharingPolicy,
 } from '@/lib/machines/computer-sharing';
 
@@ -28,18 +29,23 @@ const INPUT = 'h-7 min-w-0 flex-1 rounded-md border border-border bg-background 
 const modeLabel = (mode: ComputerAppMode): string => t(mode === 'background' ? 'machines.sharing.modeBackground' : 'machines.sharing.modeForeground');
 
 /** "Notes (foreground), Mail (background)", or the plain "this computer" when it only asked to be let in. */
-export function requestTarget(apps: readonly AllowedApp[]): string {
+export function requestTarget(apps: readonly AllowedApp[], allApps = false): string {
+  if (allApps) return t('machines.sharing.requestAllApps');
   return apps.length ? apps.map((entry) => `${entry.app} (${modeLabel(entry.mode)})`).join(', ') : t('machines.sharing.requestNoApp');
 }
 
-function AgentRow({ agent, apps, onApps, onRemove, disabled }: {
+function AgentRow({ agent, apps, allApps, excluded, onApps, onAllApps, onRemove, disabled }: {
   agent: string;
   apps: AllowedApp[];
+  allApps: boolean;
+  excluded: readonly string[];
   onApps: (next: AllowedApp[]) => void;
+  onAllApps: (next: { on: boolean; excluded?: string[] }) => void;
   onRemove: () => void;
   disabled: boolean;
 }): ReactElement {
   const [text, setText] = useState('');
+  const [editing, setEditing] = useState(false);
   const add = (event: FormEvent) => {
     event.preventDefault();
     const name = text.trim();
@@ -55,7 +61,31 @@ function AgentRow({ agent, apps, onApps, onRemove, disabled }: {
           {t('machines.sharing.removeAgent')}
         </Button>
       </div>
-      {apps.length === 0 && <p className="text-[11.5px] text-muted-foreground">{t('machines.sharing.noApps')}</p>}
+      <div data-computer-sharing-all-apps={allApps ? 'on' : 'off'} className="space-y-1">
+        <label className="flex items-center gap-2 text-[12px]">
+          <Switch checked={allApps} disabled={disabled} onCheckedChange={(on) => onAllApps({ on })} aria-label={t('machines.sharing.allApps', { agent })} data-computer-sharing-all-apps-switch />
+          <span>{t('machines.sharing.allAppsLabel')}</span>
+        </label>
+        {allApps && (
+          <>
+            <p className="text-[11.5px] text-muted-foreground">{t('machines.sharing.allAppsWarning')}</p>
+            <div className="flex items-center gap-2 text-[11.5px]">
+              <span className="min-w-0 flex-1" data-computer-sharing-excluded-count>{t('machines.sharing.excludedCount', { count: excluded.length })}</span>
+              <Button type="button" size="sm" variant="outline" className="h-6 text-[11.5px]" disabled={disabled} onClick={() => setEditing(true)} data-computer-sharing-excluded-edit>
+                {t('machines.sharing.excludedEdit')}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+      {editing && (
+        <ExcludedAppsDialog
+          initial={excluded}
+          onCancel={() => setEditing(false)}
+          onSave={(next) => { onAllApps({ on: true, excluded: next }); setEditing(false); }}
+        />
+      )}
+      {apps.length === 0 && !allApps && <p className="text-[11.5px] text-muted-foreground">{t('machines.sharing.noApps')}</p>}
       <ul className="space-y-1">
         {apps.map((entry) => (
           <li key={entry.app.toLowerCase()} data-computer-sharing-app className="flex items-center gap-2 text-[12px]">
@@ -121,7 +151,7 @@ export function ComputerSharingView({
 
       {requests.map((request) => (
         <div key={request.id} data-computer-request role="group" aria-label={t('machines.sharing.requestBadge')} className="space-y-1.5 rounded-md bg-primary/10 px-3 py-2">
-          <p className="text-[12.5px] leading-snug">{t('machines.sharing.request', { agent: request.agent, machine: machineName, apps: requestTarget(request.apps) })}</p>
+          <p className="text-[12.5px] leading-snug">{t('machines.sharing.request', { agent: request.agent, machine: machineName, apps: requestTarget(request.apps, request.allApps === true) })}</p>
           <p className="text-[11.5px] text-muted-foreground">{t('machines.sharing.requestHint')}</p>
           <div className="flex gap-2">
             <Button type="button" size="sm" className="h-7 text-[12px]" disabled={busy} onClick={() => onAnswer(request, 'allow')} data-computer-request-allow>{t('machines.sharing.allow')}</Button>
@@ -141,8 +171,11 @@ export function ComputerSharingView({
                 key={entry.agent}
                 agent={entry.agent}
                 apps={entry.apps}
+                allApps={entry.allApps === true}
+                excluded={entry.excludedApps ?? DEFAULT_EXCLUDED_APPS}
                 disabled={busy}
                 onApps={(next) => onPolicy(withAgentApps(policy, entry.agent, next))}
+                onAllApps={(next) => onPolicy(withAgentAllApps(policy, entry.agent, next))}
                 onRemove={() => onPolicy(withoutAgent(policy, entry.agent))}
               />
             ))}

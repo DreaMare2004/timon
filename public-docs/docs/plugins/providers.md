@@ -523,8 +523,10 @@ export function apply(ctx: PluginContext) {
 ```
 
 Compile TypeScript to JavaScript and point `main` at that output before
-packaging. Obtain `@timon-ai/sdk` with the developer distribution; public npm
-availability is not assumed. The [code example](examples.md#provider) shows
+packaging. The file only imports types, so `@timon-ai/sdk` is a development
+dependency (`npm install --save-dev @timon-ai/sdk`, see
+[Get the SDK](overview.md#get-the-sdk-and-the-examples)). The
+[code example](examples.md#provider) shows
 an entire JavaScript host template.
 
 `RegisteredProfile` requires `id`, `dialect`, `label`, `models` (possibly an
@@ -764,9 +766,9 @@ refuses a plugin that declared an older version, and says which one it needs.
 hands your plugin the codecs, the usage-limit detector, the session drivers, the
 MCP serializers and the ACP client **as the daemon runs them**: a fix made in Timon
 reaches your provider without you publishing again. `@timon-ai/sdk/provider`
-keeps what has no behaviour — the types, the contract's constants and four guards —
-and `@timon-ai/sdk/testing` builds a stand-in `ctx` that carries a copy of the
-runtime for tests run outside Timon.
+keeps what has no behaviour, the types and the contract's constants, and
+`@timon-ai/provider-testing`, a separate package for your tests only, builds a
+stand-in `ctx` that carries a copy of the runtime for tests run outside Timon.
 
 | You need | In `ctx.provider.runtime` |
 | --- | --- |
@@ -783,6 +785,8 @@ runtime for tests run outside Timon.
 | Map `permission_mode` to a sandbox level | `permissions.sandboxLevelForPermissionMode` |
 | Read a model list | `models.modelIdsFromList`, `modelIdsFromSessionNew`, `normalizeDiscoveredModels` |
 | Check your own declarations | `check.dialectProblems`, `check.definitionProblems` |
+
+Pass the USD cost of a single turn as `totalCostUsd` to a result helper. If your dialect emits its own result, set `cost_scope: 'turn'` for a per-turn `total_cost_usd`. Timon treats an unmarked `total_cost_usd` as the cumulative total for the current process.
 
 Build your dialect from the runtime in a factory that `apply` calls, so that a test
 hands it the same object:
@@ -1201,14 +1205,25 @@ AI provider or the operating system's `echo` command.
 
 ## Test your provider with the conformance bench
 
-`@timon-ai/sdk/testing` ([reference](api-reference/testing/index.md)) is the suite Timon runs on its own providers. Take the SDK
-from your developer distribution (see the [overview](overview.md)) and add it to
-your plugin's development dependencies. **Record one turn of the real CLI** as a
+`@timon-ai/provider-testing` ([reference](api-reference/provider-testing/index.md)) is the suite Timon runs on its own providers. Add it
+to your plugin's development dependencies, next to the SDK, and take the bench
+whose minor version matches your SDK ([Which version](overview.md#which-version)):
+
+```bash
+npm install --save-dev @timon-ai/sdk @timon-ai/provider-testing
+```
+
+The bench is under AGPL-3.0 with the plugin exception, because it carries a copy
+of Timon's provider runtime. It runs in your tests and never ships with your
+plugin: keep it out of `dependencies`, and out of the files your package
+publishes. Your plugin itself depends on `@timon-ai/sdk` (MIT) alone.
+
+**Record one turn of the real CLI** as a
 `.jsonl` file (its raw stdout, before any normalization), and bind your dialect:
 
 ```js
 import { test } from 'node:test'
-import { createProviderContext, defineConformanceTests, dialectConformance, loadTranscript } from '@timon-ai/sdk/testing'
+import { createProviderContext, defineConformanceTests, dialectConformance, loadTranscript } from '@timon-ai/provider-testing'
 import { apply } from '../lib/index.js'
 
 // Run your plugin's own `apply` against the stand-in ctx, and test what it registered.
@@ -1362,7 +1377,7 @@ started again. `close()` is still a stop: a daemon that shuts down calls
 nothing, which is what leaves the run alive.
 
 Test the driver with an in-memory agent. `remoteProviderChecks` of
-`@timon-ai/sdk/testing` plays a complete turn, a cancelled turn, a readable
+`@timon-ai/provider-testing` plays a complete turn, a cancelled turn, a readable
 failure, `close()` during a turn and a reconnection from a saved state, against a
 host that applies the daemon's own rules (a resume state naming a credential is
 refused). Give it three profiles of your dialect: a normal one, a slow one and a
@@ -1401,7 +1416,10 @@ applies to any provider; the sections after it are what each CLI taught.
   CLI gives up.
 - **A usage limit is not an error.** Report it with
   `events.resultErrorEvent({ error, apiErrorStatus: 429 })` and put the reopening
-  time in the message; `limits.rateLimitFromEvent` shows what Timon will conclude.
+  time in the message, as a duration (`Resets in 1h18m`) or a local clock time
+  (`try again at 1:56 AM`, `resets at 13:56`, `try again at Dec 3rd, 2026 1:56 AM`):
+  Timon then sets the backend aside until that time instead of its default window.
+  `limits.rateLimitFromEvent` shows what Timon will conclude.
   A status buried in the CLI's error list (a `402` for billing) must still reach
   `apiErrorStatus`, or the fallback never starts.
 - **`default` is a sentinel in some CLIs.** If "default" means "let the CLI choose

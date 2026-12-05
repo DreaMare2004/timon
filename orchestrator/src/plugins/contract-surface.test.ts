@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { Context } from '@deepseek-ai/cordis';
 
@@ -137,11 +137,20 @@ const KIT_TYPE_NAMES: Record<'provider' | 'testing', readonly string[]> = {
 };
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+/**
+ * Where each kit entry lives: `@timon-ai/sdk/provider` (MIT, types and constants) and the
+ * conformance bench, `@timon-ai/sdk/testing` until it became its own AGPL package,
+ * `@timon-ai/provider-testing`. The snapshot keeps the `testing.` prefix: same exports.
+ */
+const KIT_ENTRIES: Record<'provider' | 'testing', string> = {
+  provider: 'packages/sdk/src/provider.ts',
+  testing: 'packages/provider-testing/src/index.ts',
+};
 
 function kitTypeSurface(): Record<string, Omit<TypeEntry, 'since'>> {
   const out: Record<string, Omit<TypeEntry, 'since'>> = {};
   for (const [entry, names] of Object.entries(KIT_TYPE_NAMES)) {
-    Object.assign(out, describeTypeExports(join(REPO_ROOT, `packages/sdk/src/${entry}.ts`), names));
+    Object.assign(out, describeTypeExports(join(REPO_ROOT, KIT_ENTRIES[entry as 'provider' | 'testing']), names));
   }
   return out;
 }
@@ -151,7 +160,7 @@ const kitTypes = kitTypeSurface();
 async function kitRuntimeSurface(): Promise<Record<string, Omit<RuntimeEntry, 'since'>>> {
   const out: Record<string, Omit<RuntimeEntry, 'since'>> = {};
   for (const entry of ['provider', 'testing'] as const) {
-    const mod = await import(`../../../packages/sdk/src/${entry}.js`) as Record<string, unknown>;
+    const mod = await import(pathToFileURL(join(REPO_ROOT, KIT_ENTRIES[entry])).href) as Record<string, unknown>;
     for (const name of Object.keys(mod).sort()) {
       const member = mod[name];
       const path = `${entry}.${name}`;

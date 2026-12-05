@@ -5,6 +5,8 @@
 
 > **ModelsStrategy** = `object`
 
+Model ids the CLI itself says this account may use; rejects when it cannot tell. Never opens a session to ask.
+
 ## Methods
 
 ### discover()

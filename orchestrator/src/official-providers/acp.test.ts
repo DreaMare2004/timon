@@ -243,7 +243,7 @@ test('the Antigravity profile names its binary, invents no model and passes no v
 });
 
 test('Antigravity never sends `authenticate`: an `auth_required` is the sign-in step, not a browser page nobody can finish', async () => {
-  const { createAcpReplayPeer } = await import('../../../packages/sdk/src/testing/index.js');
+  const { createAcpReplayPeer } = await import('../../../packages/provider-testing/src/index.js');
   const peer = createAcpReplayPeer([
     { on: 'initialize', reply: { protocolVersion: 1, agentCapabilities: { loadSession: true }, agentInfo: { name: 'Antigravity ACP Server', version: 'scripted' }, authMethods: [
       { id: 'oauth-personal', name: 'Log in with Google' },
@@ -469,13 +469,13 @@ test('a non-admin cannot pick a `protocol` backend through an override (privileg
   assert.match(refusal ?? '', /cannot arbitrate tool uses per call \(protocol\)/);
 });
 
-/* ── The conformance bench of the SDK (`@timon-ai/sdk/testing`) on the product's ACP providers ──
+/* ── The conformance bench (`@timon-ai/provider-testing`) on the product's ACP providers ──
    Two halves: `dialectConformance` checks the declarations agree with each other (what registration
    enforces) and the shape a session driver must have; `acpSessionChecks` plays a scripted agent over
    in-memory pipes against the driver — launch, session/new and its MCP servers, a turn, the permission
    round trip, the sign-in message — the same bench a third party runs (Cursor's template). */
 
-const kit = await import('../../../packages/sdk/src/testing/index.js');
+const kit = await import('../../../packages/provider-testing/src/index.js');
 for (const id of IDS) {
   kit.defineConformanceTests(test, kit.dialectConformance(
     dialectOf(id),
@@ -486,7 +486,7 @@ for (const id of IDS) {
 }
 
 /** One agent's side of a session, in the shape `loadAcpScript` reads. */
-function acpScript(id: string, sessionId: string, authMethod: string): import('../../../packages/sdk/src/testing/acp-checks.js').AcpScriptStep[] {
+function acpScript(id: string, sessionId: string, authMethod: string): import('../../../packages/provider-testing/src/acp-checks.js').AcpScriptStep[] {
   const update = (u: Record<string, unknown>) => ({ method: 'session/update', params: { sessionId, update: u } });
   const toolCall = { toolCallId: 'call-1', title: 'Edit README.md', kind: 'edit', rawInput: { path: 'README.md' } };
   return [

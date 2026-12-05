@@ -20,6 +20,14 @@ import type { AgentRoleId } from './agent-roles.js';
 import type { AgentAvatarMode, AgentLook } from './agent-look.js';
 
 export type AgentConfig = {
+  /**
+   * The name a person reads instead of the agent's identifier: free text
+   * (capitals, spaces, emoji, any script), optional, not unique. The
+   * identifier stays the folder name and what routes, missions and messages
+   * use. Checked on every write (`agent-display-name.ts`); a value edited by
+   * hand that fails the check reads back as none.
+   */
+  display_name?: string;
   /** Manager of this agent — the single source of the agents hierarchy
    *  (graph, Company chart). Null/absent = the default: its project's lead,
    *  else its pole's lead, else the main agent (app/src/lib/hierarchy.ts).

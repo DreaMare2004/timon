@@ -1,6 +1,6 @@
 /**
  * The official Pi provider over RPC (`official-providers/provider-pi`), run the way a third party's
- * would be: its `apply(ctx)` against the stand-in `ctx` of `@timon-ai/sdk/testing`.
+ * would be: its `apply(ctx)` against the stand-in `ctx` of `@timon-ai/provider-testing`.
  *
  * The session tests are CONTRACT tests: `__fixtures__/pi-rpc/*.jsonl` are Pi 1.4.0's own stdout,
  * recorded on the bench of 29/10/2026 (a real Pi behind a scripted OpenAI-compatible provider), with
@@ -26,13 +26,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(HERE, '__fixtures__', 'pi-rpc');
 const PLUGIN = join(HERE, '..', '..', 'official-providers', 'provider-pi');
 
-const kit = await import('../../../packages/sdk/src/testing/index.js');
+const kit = await import('../../../packages/provider-testing/src/index.js');
 const plugin = await import('../../official-providers/provider-pi/lib/index.js') as { apply(ctx: unknown): void };
 const { RpcSessionDriver } = await import('../../official-providers/provider-pi/lib/rpc-driver.js') as {
   RpcSessionDriver: new (opts: Record<string, unknown>) => SessionDriver;
 };
 const { parsePiModelList } = await import('../../official-providers/provider-pi/lib/models.js') as {
-  parsePiModelList(output: string): Array<{ slug: string; supportedReasoningLevels?: string[] }> | null;
+  parsePiModelList(output: string): Array<{ slug: string; supportedReasoningLevels?: string[]; contextWindow?: number }> | null;
 };
 
 const LIST_MODELS = readFileSync(join(FIXTURES, 'list-models.txt'), 'utf8');
@@ -175,7 +175,7 @@ test('a refusal is not remembered: Pi updated after it starts at the next messag
 
 test('the model list comes from `pi --list-models`, as `provider/model`', async () => {
   const models = await provider.models!.discover(PROFILE);
-  assert.deepEqual(models, [{ slug: 'mock/mock-a' }, { slug: 'mock/mock-b' }, { slug: 'mock/mock-r', supportedReasoningLevels: ['low', 'medium', 'high'] }]);
+  assert.deepEqual(models, [{ slug: 'mock/mock-a', contextWindow: 100000 }, { slug: 'mock/mock-b', contextWindow: 100000 }, { slug: 'mock/mock-r', supportedReasoningLevels: ['low', 'medium', 'high'], contextWindow: 200000 }]);
 });
 
 test('a Pi with no provider answers an empty list; a failure or an unknown output is no answer', async () => {
@@ -186,6 +186,26 @@ test('a Pi with no provider answers an empty list; a failure or an unknown outpu
   const odd = mount({ probe: () => ({ stdout: 'something else entirely' }) }).provider;
   await assert.rejects(odd.models!.discover(PROFILE), /no model table/);
   assert.equal(parsePiModelList(''), null);
+});
+
+test('the context column is read by name: K and M units, decimals, unreadable cells give no window', () => {
+  const table = [
+    'provider    model           context  max-out  thinking  images',
+    'inkling     inkling-2-mini  184.3K   16.4K    no        yes',
+    'qwen-local  qwen3.8-27b     262.1K   16.4K    yes       no',
+    'big         one-m           1M       16.4K    no        no',
+    'bare        plain           8192     1K       no        no',
+    'dash        unknown         -        -        no        no',
+    'odd         unit            12G      -        no        no',
+  ].join('\n');
+  const byslug = Object.fromEntries(parsePiModelList(table)!.map((m) => [m.slug, m.contextWindow]));
+  assert.deepEqual(byslug, {
+    'inkling/inkling-2-mini': 184300, 'qwen-local/qwen3.8-27b': 262100, 'big/one-m': 1_000_000,
+    'bare/plain': 8192, 'dash/unknown': undefined, 'odd/unit': undefined,
+  });
+  // A table without the column, or with it in another position, still parses.
+  assert.equal(parsePiModelList('provider  model\nmock  a')![0]!.contextWindow, undefined);
+  assert.equal(parsePiModelList('provider  model  max-out  context\nmock  a  1K  2M')![0]!.contextWindow, 2_000_000);
 });
 
 /* ── The session, replayed from Pi's own records ──────────────────────── */

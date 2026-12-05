@@ -10,10 +10,11 @@
  */
 import express, { type Request, type Response } from 'express';
 import { z } from 'zod';
-import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isRunning, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, turnPreparing, whileTurnPrepares } from '../../agent.js';
+import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, turnPreparing, whileTurnPrepares } from '../../agent.js';
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
 import { cooldownReason, fallbackFor } from '../../backend-fallback.js';
+import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
@@ -72,7 +73,7 @@ import { servedIconUrl } from '../../uploads.js';
 import { TitleModelBodySchema, effectiveTitleModel, instanceTitleModel, parseTitleModelChoice, serializeTitleModelChoice, titleBackends, titleChoiceRefusal } from '../../mission-title-model.js';
 import { apiError } from '../../api-error.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
-import { findReplyTarget, resolveReplyTo } from '../../reply-to.js';
+import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
 import { crossProjectWriteGuard } from '../../cross-project-guard.js';
 
@@ -98,6 +99,35 @@ const FIND_FRAGMENTS_PER_ROW = 5;
 
 const TitleBodySchema = z.object({ title: z.string().max(200).nullable().optional() });
 const PermissionModeBodySchema = z.object({ mode: z.string().trim().min(1).max(40) }).strict();
+const RewindBodySchema = z.object({ event_id: z.number().int().positive() }).strict();
+
+type RestoredMessage = { text: string; images: Array<{ media_type: string; data: string }> };
+
+/**
+ * What a rewind to `eventId` gives back to the composer, or null when that row
+ * is not a visible message the user typed in this mission: another agent's or
+ * the daemon's input carries an `origin.kind`, a tool result carries other
+ * blocks (docs/specs/rewind.md § 3-4).
+ */
+function rewindableUserMessage(missionId: string, eventId: number): RestoredMessage | null {
+  const row = (dbApi.scanMissionEvents(missionId, {
+    where: `id = ? AND type = 'user'`, params: [eventId], order: 'ASC', limit: 1,
+  }) as Array<{ type: string; payload: string }>)[0];
+  if (!row) return null;
+  let payload: { message?: { content?: unknown }; origin?: { kind?: unknown } };
+  try { payload = JSON.parse(row.payload) as typeof payload; } catch { return null; }
+  if (payload.origin?.kind !== undefined) return null;
+  const content = payload.message?.content;
+  const blocks = typeof content === 'string' ? [] : Array.isArray(content) ? content as Array<Record<string, unknown>> : null;
+  if (!blocks || blocks.some((b) => b?.type !== 'text' && b?.type !== 'image')) return null;
+  const images = blocks.flatMap((b) => {
+    const src = b.source as { type?: unknown; media_type?: unknown; data?: unknown } | undefined;
+    return b.type === 'image' && src?.type === 'base64' && typeof src.media_type === 'string' && typeof src.data === 'string'
+      ? [{ media_type: src.media_type, data: src.data }] : [];
+  });
+  const text = messageTextOf(row.type, row.payload);
+  return text || images.length ? { text, images } : null;
+}
 
 function extractFromMission(
   req: express.Request,
@@ -865,6 +895,10 @@ export function registerRoutes(
         // The mission that launched this one (mission_spawn, or the series
         // orchestrator for a Kanban task): the chat rail groups by it.
         parent_mission_id: m.parent_mission_id ?? null,
+        // The agent that launched it: the Agents canvas draws the delegation
+        // between the two while it runs. The launcher's mission may be off
+        // the page, its agent's name is what the canvas needs.
+        parent_agent: m.parent_agent ?? null,
         // The conversation this one was forked from, and its name when the
         // viewer sees it: the row shows the link.
         forked_from: m.forked_from ?? null,
@@ -874,6 +908,7 @@ export function registerRoutes(
         pinned_at: own.pinned_at,
         task_type: m.task_type,
         last_event_at: m.last_event_at,
+        agent_display_name: readAgentDisplayName(cfg.display_name),
         agent_emoji: cfg.emoji ?? null,
         agent_color: cfg.color ?? null,
         agent_icon_url: servedIconUrl(cfg.icon_url),
@@ -1680,6 +1715,81 @@ export function registerRoutes(
     const owned = ownedMissionOr404(req, res);
     if (!owned) return;
     res.json({ operation: compactOperation(owned.id) });
+  });
+
+  /** The caller's own interactive chat, or null once the refusal is answered. */
+  function rewindableChat(req: Request, res: Response, scope: ReturnType<typeof scopedDb>): NonNullable<ReturnType<typeof dbApi.getMission>> | null {
+    if (!requireAuth(req, res)) return null;
+    if (!isPersonAuth(req.auth) || !req.auth.user) {
+      forbidden(req, res, { kind: 'scope', reason: 'only the mission owner can rewind it, from a signed-in session' });
+      return null;
+    }
+    // Scoped to the viewer: someone else's chat and a missing id read the same,
+    // so the 403 below never tells whether the id exists.
+    const m = scope.getMission(req.params.id as string);
+    if (!m || m.owner_user_id !== req.auth.user.id || isAutonomousMission(m) || m.parent_mission_id) {
+      forbidden(req, res, { kind: 'scope', reason: 'only your own interactive chats can be rewound' });
+      return null;
+    }
+    return m;
+  }
+
+  /**
+   * Rewind a chat to one of its user messages (docs/specs/rewind.md): that
+   * message and everything after it leave the thread, the agent forgets them at
+   * its next turn, and the message comes back for the composer. A person's own
+   * interactive chat only: never the daemon token nor a mission token, never a
+   * mission the daemon or an agent started, never someone else's (403 rather
+   * than the usual 404: the spec's contract, and the caller already holds an
+   * event id of it).
+   */
+  app.post('/api/missions/:id/rewind', async (req, res) => {
+    const m = rewindableChat(req, res, scopedDb(viewerFromRequest(req)));
+    if (!m) return;
+    const parsed = RewindBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('invalid_body', 'expected { event_id: number }'));
+      return;
+    }
+    const restored = rewindableUserMessage(m.id, parsed.data.event_id);
+    if (!restored) {
+      res.status(400).json(apiError('message_not_found', 'event_id is not a visible user message of this mission'));
+      return;
+    }
+    try {
+      const rewindEventId = await rewindMissionTo(m.id, parsed.data.event_id);
+      res.json({ rewind_event_id: rewindEventId, restored });
+    } catch (err) {
+      if (err instanceof TurnInFlightError) {
+        res.status(409).json({ error: err.message, code: 'turn_in_progress' });
+        return;
+      }
+      res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  /**
+   * Undo the rewinds made since the user last sent something
+   * (docs/specs/rewind.md): the thread and the agent's session come back as
+   * they were. 409 once a message was sent after the rewind, or during a turn.
+   */
+  app.post('/api/missions/:id/rewind/undo', (req, res) => {
+    const m = rewindableChat(req, res, scopedDb(viewerFromRequest(req)));
+    if (!m) return;
+    try {
+      const restored = undoMissionRewind(m.id);
+      if (restored === null) {
+        res.status(409).json({ error: 'nothing to undo: a message was sent after the rewind', code: 'rewind_not_undoable' });
+        return;
+      }
+      res.json({ restored });
+    } catch (err) {
+      if (err instanceof TurnInFlightError) {
+        res.status(409).json({ error: err.message, code: 'turn_in_progress' });
+        return;
+      }
+      res.status(500).json({ error: (err as Error).message });
+    }
   });
 
   /**

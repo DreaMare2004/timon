@@ -14,7 +14,7 @@ import express from 'express';
 import { dbApi } from '../db.js';
 import { NativeComputerError } from '../native-computer-provider.js';
 import { apiError } from '../api-error.js';
-import { ComputerHostRelay, executeHostCommand, intersectApps } from './computer-host.js';
+import { ComputerHostRelay, executeHostCommand, hostScope, intersectApps } from './computer-host.js';
 import { registerMachineRoutes } from './http.js';
 import { deleteMachine, machineComputerPolicy, savePairedMachine, setMachineComputerPolicy, getMachineById } from './store.js';
 
@@ -84,6 +84,7 @@ test('the host says hello, then runs a command against its policy, intersected',
   assert.equal(hellos[0]!.name, 'the-mac');
   assert.equal(hellos[0]!.platform, process.platform);
   assert.deepEqual(hellos[0]!.status, { available: true, checks: [], stopped: false });
+  assert.deepEqual(hellos[0]!.pending, [], 'nobody waits for this computer\'s person yet');
   queue.push(cmd('c1'));
   await until(() => results.some((r) => r.id === 'c1'), 'result c1');
   const run = calls.find((c) => c.command === 'click')!;
@@ -104,6 +105,7 @@ test('an agent the policy does not list is refused, and the desktop is never cal
   const answer = results.find((r) => r.id === 'c2')!;
   assert.equal(answer.ok, false);
   assert.equal(answer.code, 'computer_remote_not_allowed');
+  assert.match((answer as { message: string }).message, /A request to allow it has appeared on the shared computer/);
   assert.equal(answer.status, 403);
   assert.equal(acted(), before);
   assert.equal(dbApi.listComputerJournal('intruder')[0]!.result, 'computer_remote_not_allowed');
@@ -115,13 +117,54 @@ test('the stricter mode wins, in both directions', () => {
   assert.deepEqual(intersectApps([{ app: 'A', mode: 'foreground' }], [{ app: 'B', mode: 'foreground' }]), []);
 });
 
+test('"All applications" on either side: exclusions union, the other side\'s list, the stricter mode', () => {
+  const host = { agent: 'bot', apps: [{ app: 'Notes', mode: 'foreground' as const }, { app: 'Mail', mode: 'background' as const }] };
+  const fg = 'foreground' as const;
+  // Both sides: every application but the union of the exclusions, the agent's default mode.
+  assert.deepEqual(
+    hostScope({ allowedApps: [], allApps: true, excludedApps: ['Terminal'], mode: 'background' }, { ...host, allApps: true, excludedApps: ['Vault', 'terminal'] }),
+    { apps: [], mode: 'background', allApps: true, excludedApps: ['Terminal', 'Vault'] },
+  );
+  // The agent only: this computer's list minus the agent's exclusions, each in the stricter mode.
+  assert.deepEqual(
+    hostScope({ allowedApps: [], allApps: true, excludedApps: ['notes'], mode: 'background' }, host),
+    { apps: [{ app: 'Mail', mode: 'background' }], mode: 'background', allApps: false, excludedApps: [] },
+  );
+  // This computer only: the agent's list minus this computer's exclusions.
+  assert.deepEqual(
+    hostScope({ allowedApps: [{ app: 'Notes', mode: fg }, { app: 'Vault', mode: fg }, { app: 'Mail', mode: fg }] }, { ...host, allApps: true, excludedApps: ['vault'] }),
+    { apps: [{ app: 'Notes', mode: 'foreground' }, { app: 'Mail', mode: 'background' }], mode: 'foreground', allApps: false, excludedApps: [] },
+  );
+  // Absent exclusions mean the defaults: a terminal is never reached through "All applications".
+  const defaulted = hostScope({ allowedApps: [], allApps: true, mode: fg }, { agent: 'bot', apps: [], allApps: true });
+  assert.ok(defaulted.excludedApps.includes('Terminal'));
+  // Neither: the plain intersection.
+  assert.deepEqual(hostScope({ allowedApps: [{ app: 'Notes', mode: fg }] }, host).apps, [{ app: 'Notes', mode: 'foreground' }]);
+});
+
+test('an unlisted application is driven through "All applications" on this computer, an excluded one is not', async () => {
+  const policy = { share: true, agents: [{ agent: 'bot', apps: [], allApps: true, excludedApps: ['Vault'] }] };
+  const machine = { name: 'VPS', computer_share: 1, computer_policy: JSON.stringify(policy.agents) };
+  const seen: { apps?: unknown; allApps?: unknown; excluded?: unknown }[] = [];
+  const stub = async (_c: string, _a: Record<string, unknown>, _actor: string, options?: { allowedApps?: unknown; allApps?: boolean; excludedApps?: readonly string[] }) => {
+    seen.push({ apps: options?.allowedApps, allApps: options?.allApps, excluded: options?.excludedApps });
+    return { done: true };
+  };
+  const ok = await executeHostCommand(machine, { id: 'x', agent: 'bot', command: 'click', args: { x: 1, y: 2 }, allowedApps: [{ app: 'Notes', mode: 'foreground' }, { app: 'Vault', mode: 'foreground' }] }, stub);
+  assert.equal(ok.ok, true);
+  assert.deepEqual(seen[0], { apps: [{ app: 'Notes', mode: 'foreground' }], allApps: undefined, excluded: undefined });
+  const both = await executeHostCommand(machine, { id: 'y', agent: 'bot', command: 'click', args: { x: 1, y: 2 }, allApps: true, excludedApps: ['Mail'], allowedApps: [] }, stub);
+  assert.equal(both.ok, true);
+  assert.deepEqual(seen[1], { apps: [], allApps: true, excluded: ['Mail', 'Vault'] });
+});
+
 test('stop comes through for anyone, resume and set-up never do; typed text is not journaled', async () => {
   const policy = machineComputerPolicy(getMachineById(row.id)!);
   const machine = { name: 'VPS', computer_share: 1, computer_policy: JSON.stringify(policy.agents) };
   const stub = async (command: string, _a: Record<string, unknown>, actor: string) => ({ command, actor });
   const stop = await executeHostCommand(machine, { id: 's', agent: 'nobody', command: 'stop', args: {} }, stub);
   assert.deepEqual(stop, { ok: true, result: { command: 'stop', actor: 'human' } });
-  for (const command of ['resume', 'request_permissions', 'restart_app']) {
+  for (const command of ['resume', 'request_permissions', 'reset_permission', 'restart_app']) {
     const refused = await executeHostCommand(machine, { id: 'r', agent: 'bot', command, args: {} }, stub);
     assert.equal(refused.ok === false && refused.code, 'computer_command_user_only');
   }
@@ -192,6 +235,7 @@ test('the policy routes are for people only', async () => {
     method, headers: { 'content-type': 'application/json', ...(who ? { 'x-who': who } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const policy = { share: true, agents: [{ agent: 'bot', apps: [{ app: 'Notes', mode: 'background' }] }] };
+  const wide = { share: true, agents: [{ agent: 'bot', apps: [], allApps: true, excludedApps: ['Vault'] }] };
   try {
     assert.equal((await send(null, 'GET')).status, 401);
     assert.equal((await send(null, 'PUT', policy)).status, 401);
@@ -199,10 +243,15 @@ test('the policy routes are for people only', async () => {
       assert.equal((await send(who, 'GET')).status, 403, who);
       assert.equal((await send(who, 'PUT', policy)).status, 403, who);
     }
+    // "All applications" is a person's switch like the rest of the policy.
+    for (const who of [null, 'agent', 'device']) assert.ok((await send(who, 'PUT', wide)).status >= 401, String(who));
     assert.equal(machineComputerPolicy(getMachineById(kept.id)!).share, false);
+    assert.equal((await send('person', 'PUT', { share: true, agents: [{ agent: 'bot', apps: [], allApps: 'yes' }] })).status, 400);
     assert.equal((await send('person', 'PUT', { share: true, agents: [], extra: 1 })).status, 400);
     assert.equal((await send('person', 'PUT', policy)).status, 200);
     assert.deepEqual((await (await send('person', 'GET')).json() as { policy: unknown }).policy, policy);
+    assert.equal((await send('person', 'PUT', wide)).status, 200);
+    assert.deepEqual((await (await send('person', 'GET')).json() as { policy: unknown }).policy, wide);
   } finally {
     s.closeAllConnections();
     s.close();

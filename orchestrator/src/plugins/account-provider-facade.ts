@@ -27,7 +27,7 @@ import type {
   PluginAccountChange, PluginAccountProvider, PluginAuditEntry, PluginDirectoryEntry, PluginDirectoryViewer,
   PluginLegacyAccountTable, PluginProviderAccount,
   PluginProviderAccountPatch, PluginProvisionedAccount, PluginProvisionInput, PluginSessionRequest, PluginSessionResponse,
-} from './contract/accounts.js';
+} from './sdk-contract/accounts.js';
 import { LEGACY_ACCOUNT_TABLES } from '../db.js';
 
 /** Same floor as the core's own forms. */

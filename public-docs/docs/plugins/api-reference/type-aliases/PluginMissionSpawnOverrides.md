@@ -5,6 +5,8 @@
 
 > **PluginMissionSpawnOverrides** = `object`
 
+Overrides a plugin may ask `missions.spawn` for, beyond agent and brief.
+
 ## Properties
 
 ### allow?

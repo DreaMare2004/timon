@@ -140,6 +140,19 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
   // hand-launched research (neither link) keeps its doc.
   if (task.type === 'research' && (task.todo_id != null || task.trigger_id != null)) return;
 
+  // Only landed work is documented. A `review` is a verdict on work that a
+  // merge (or a blocked code task) already represents: a doc after it is empty
+  // or a duplicate (#319).
+  if (task.type === 'review') return;
+
+  // A chore opened by an event trigger is, like a routine's, an automated
+  // action with nothing new to record (#319).
+  if (task.type === 'chore' && task.trigger_id != null) return;
+
+  // A task moved to DONE by hand never ran a mission: no work, nothing to
+  // document (#319).
+  if (task.mission_id == null) return;
+
   // A chore opened by a routine is the same job replayed on every tick (a
   // nightly backup, a cleanup): there is nothing new to record, and the
   // librarian closed every such doc empty, one wasted mission per run and a

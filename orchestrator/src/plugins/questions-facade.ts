@@ -27,12 +27,12 @@ import { scopedDb } from '../users/scoped-db.js';
 import type {
   PluginQuestionOptionActor, PluginQuestion, PluginQuestionAnswer, PluginQuestionResolution,
   PluginQuestionListFilter, PluginQuestionErrorCode,
-} from './contract/questions.js';
+} from './sdk-contract/questions.js';
 export type {
   PluginQuestionOptionActor, PluginQuestionOption, PluginQuestionItem, PluginQuestionPlan,
   PluginQuestion, PluginQuestionAnswerValue, PluginQuestionAnswer, PluginQuestionResolution,
   PluginQuestionListFilter, PluginQuestionErrorCode,
-} from './contract/questions.js';
+} from './sdk-contract/questions.js';
 
 export class PluginQuestionError extends Error {
   constructor(readonly code: PluginQuestionErrorCode, message: string = code) {

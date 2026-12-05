@@ -79,6 +79,37 @@ export function writeGuardSettings(servers, platform = process.platform) {
 /** What the core reads about this provider (C1, C2); why its values are what they are: `profile.js`. */
 const CLAUDE = manifestBackend('claude');
 
+/**
+ * A chat rewind (docs/specs/rewind.md): resume the session at the last message the CLI wrote
+ * before the cut. Only `assistant` and `user` rows the CLI emitted carry the transcript's
+ * `uuid` (the `user` row Timon logs itself has none; `system` and `result` uuids are not in the
+ * transcript). That message must belong to the session the cut was spoken in: one from an
+ * older session lacks what came after it, so summary mode (a throw) is the honest answer.
+ * Nothing the CLI wrote and nothing the user wrote left: a fresh session.
+ */
+export async function claudeRewind({ sessionId, events }) {
+    for (let i = events.length - 1; i >= 0; i--) {
+        const ev = events[i];
+        if (ev.type !== 'assistant' && ev.type !== 'user')
+            continue;
+        let payload;
+        try {
+            payload = JSON.parse(ev.payload);
+        }
+        catch {
+            continue;
+        }
+        if (typeof payload?.uuid !== 'string' || !payload.uuid)
+            continue;
+        if (payload.session_id !== sessionId)
+            throw new Error('the last message before the cut belongs to another session');
+        return { resume: sessionId, resumeAt: payload.uuid };
+    }
+    if (events.some((ev) => ev.type === 'user'))
+        throw new Error('no message of the CLI before the cut');
+    return { resume: null };
+}
+
 /** The persistent Claude stream-json protocol, entirely against ctx.provider. */
 /** `options.platform` and `options.log`: what tests inject; the plugin passes its own log. */
 export function createClaudeProvider(services, token, usage, options = {}) {
@@ -137,10 +168,14 @@ async function buildArgs(opts, thinkingArgs) {
  // where the fence may add its own `--settings` (merged by the core), a file on Windows, where a
  // `.cmd` shim would mangle the quotes of a JSON argument and no fence runs.
  const guard = opts.readOnlyTools ? null : writeGuardSettings(plan.servers, platform);
- if (guard && platform === 'win32') {
-   scratch.writeFile('write-guard-settings.json', JSON.stringify(guard));
+ // `--disallowedTools` hides the tools of an excluded claude.ai connector but not its server
+ // instructions, which are sent in every request (#318). Claude Code's only switch is all-or-nothing
+ // (`disableClaudeAiConnectors`, Claude Code 2.1.321), so it is set only when the agent excludes every connector.
+ const settings = { ...(guard ?? {}), ...(plan.allAccountConnectorsExcluded ? { disableClaudeAiConnectors: true } : {}) };
+ if (Object.keys(settings).length && platform === 'win32') {
+   scratch.writeFile('write-guard-settings.json', JSON.stringify(settings));
    args.push('--settings', scratch.resolve('write-guard-settings.json'));
- } else if (guard) args.push('--settings', JSON.stringify(guard));
+ } else if (Object.keys(settings).length) args.push('--settings', JSON.stringify(settings));
  // ListAgents and SendMessage reach every Claude Code session of the machine, whatever the account
  // folder: an agent would see and write into sessions that are not Timon's, past its teams and permissions.
  // RemoteTrigger (cloud agents) and PushNotification (the account's phones) leave Timon the same way:
@@ -213,6 +248,9 @@ const legacy = {
         const args = await buildArgs(opts, thinking.args);
         if (opts.resumeSession)
             args.push('--resume', opts.resumeSession);
+        // Hidden flags, print mode only (verified on 2.1.323): the session up to that message, forked so the original stays whole.
+        if (opts.resumeSession && opts.resumeAt)
+            args.push('--resume-session-at', opts.resumeAt, '--fork-session');
         if (opts.memoryDir)
             args.push('--add-dir', opts.memoryDir);
         args.push(...extraDirArgs(opts.extraDirs, platform).args);
@@ -315,7 +353,8 @@ const legacy = {
 
 
     isSessionNotFoundError(stderr) {
-        return stderr.includes('No conversation found with session ID');
+        return stderr.includes('No conversation found with session ID')
+            || stderr.includes('No message found with message.uuid of');
     },
 
     async setModel(proc, model) {
@@ -367,7 +406,7 @@ const legacy = {
   // `/compact` as a stream-json user message compacts the live session in place
   // (verified on Claude Code 2.1.310, 28/10/2026): `system/status` compacting,
   // `system/compact_boundary`, then a `result` with an empty text.
-  session: { store: 'global', resumable: true, notFound: legacy.isSessionNotFoundError, setModel: legacy.setModel, compact: { command: '/compact' } },
+  session: { store: 'global', resumable: true, notFound: legacy.isSessionNotFoundError, setModel: legacy.setModel, compact: { command: '/compact' }, rewind: claudeRewind },
   // Inside Timon's mission fence, Claude Code's own sandbox (bwrap, Seatbelt) cannot start: a
   // `sandbox.enabled` from the user's or the project's settings is overridden for a fenced launch,
   // and the fence confines the tools instead. Command-line settings rank above both.

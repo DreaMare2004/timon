@@ -263,7 +263,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "Your project-less TIMs, grouped by team, with the chat of the one you pick."
+        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
       },
       "@timon/files-widget": {
         "label": "Files",

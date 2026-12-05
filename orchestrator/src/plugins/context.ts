@@ -43,7 +43,7 @@ import { createAccountProviderFacade } from './account-provider-facade.js';
 import { createPermissionSourceFacade } from './permission-source-facade.js';
 import { publishPluginRealtime } from './realtime.js';
 import express, { type Router } from 'express';
-import { openIntegrationSession, type PluginIntegrationSession } from './integration-session.js';
+import { openIntegrationSession, type PluginIntegrationSession, type PluginIntegrationSessionOptions } from './integration-session.js';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
@@ -69,6 +69,8 @@ import type { ProviderPluginContext } from '../backends/provider-plugin-context.
 import { providerServicesFor } from './provider-facade.js';
 import { thirdPartyPluginVisible } from '../users/surfaces.js';
 import { DICTATION_DAEMON_BODY_LIMIT, registerRouteBodyLimit } from './route-body-limit.js';
+import { registerPluginRouteHandler } from './plugin-route-dispatch.js';
+import { routeErrorHandler } from '../kernel/async-routes.js';
 import {
   currentPluginOwnerUserId,
   currentPluginCallerMission,
@@ -230,17 +232,18 @@ import {
   type PluginPermission,
   type PluginSetting,
 } from './manifest.js';
-import { PLUGIN_EVENT_KINDS, type PluginEventKind } from './contract/events.js';
-import type { PluginPermission as ContractPluginPermission } from './contract/permissions.js';
+import type { PluginEventKind } from './sdk-contract/events.js';
+import { PLUGIN_EVENT_KINDS } from './event-kinds.js';
+import type { PluginPermission as ContractPluginPermission } from './sdk-contract/permissions.js';
 import type { Equals } from '../type-equality.js';
-import type { PluginAsyncEffectHandle, PluginEffect } from './contract/effects.js';
-import type { PluginExecResult, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './contract/core.js';
-import type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './contract/missions.js';
+import type { PluginAsyncEffectHandle, PluginEffect } from './sdk-contract/effects.js';
+import type { PluginExecResult, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './sdk-contract/core.js';
+import type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './sdk-contract/missions.js';
 import type {
   PluginTodo, PluginTodoAttachment, PluginTodoAttachmentInput, PluginTodoInput, PluginTodoLink, PluginTodoLinkInput,
   PluginTodoListFilter, PluginTodoPatch, PluginTodoPromoteInput,
-} from './contract/todos.js';
-import type { PluginContext } from './contract/context.js';
+} from './sdk-contract/todos.js';
+import type { PluginContext } from './sdk-contract/context.js';
 import { guardPluginCallback } from '../kernel/rejection-guard.js';
 import { apiError } from '../api-error.js';
 
@@ -467,7 +470,7 @@ export type PluginAdminHost = {
 export type PluginHost = {
   realtime?: { publish: typeof publishPluginRealtime };
   /** Optional on legacy/test hosts; capabilities fail explicitly when unavailable. */
-  integrations?: { open(pluginId: string, permissions: readonly PluginPermission[]): PluginIntegrationSession };
+  integrations?: { open(pluginId: string, permissions: readonly PluginPermission[], options?: PluginIntegrationSessionOptions): PluginIntegrationSession };
   /**
    * Mounts a router and returns a disposer (the kernel `http` service).
    * `owner` names the plugin in the log when one of its routes fails.
@@ -649,24 +652,24 @@ export type PluginHost = {
 
 // ── The contract ──────────────────────────────────────────────────────────────
 
-// Declared in `contract/` (leaf modules the SDK points at), re-exported so the
-// daemon keeps one import site for the whole contract.
-export { PLUGIN_EVENT_KINDS } from './contract/events.js';
-export type { PluginEventKind } from './contract/events.js';
+// Declared in the SDK's contract (read through `sdk-contract/`), re-exported so
+// the daemon keeps one import site for the whole contract.
+export { PLUGIN_EVENT_KINDS } from './event-kinds.js';
+export type { PluginEventKind } from './sdk-contract/events.js';
 export type {
   PluginAsyncEffect, PluginAsyncEffectHandle, PluginDisposer, PluginEffect, PluginEffectHandle, PluginSyncEffect,
-} from './contract/effects.js';
-export type { PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginSqlStatement, PluginStorage } from './contract/core.js';
-export type { PluginSecrets } from './contract/secrets.js';
+} from './sdk-contract/effects.js';
+export type { PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginSqlStatement, PluginStorage } from './sdk-contract/core.js';
+export type { PluginSecrets } from './sdk-contract/secrets.js';
 export type {
   PluginTodo, PluginTodoAttachment, PluginTodoAttachmentInput, PluginTodoErrorCode, PluginTodoInput, PluginTodoLink,
   PluginTodoLinkInput, PluginTodoListFilter, PluginTodoPatch, PluginTodoPromoteInput, PluginTodos,
-} from './contract/todos.js';
-export type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './contract/missions.js';
+} from './sdk-contract/todos.js';
+export type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './sdk-contract/missions.js';
 export type {
   PluginMcpServers, PluginMessages, PluginNotifications, PluginOutbox, PluginQuestions, PluginSkills, PluginUiDocuments,
-} from './contract/facades.js';
-export type { PluginContext } from './contract/context.js';
+} from './sdk-contract/facades.js';
+export type { PluginContext } from './sdk-contract/context.js';
 
 export type PluginSpec = {
   manifest: PluginManifest;
@@ -1015,7 +1018,8 @@ export function createPluginContext(
   const mcpServers = (write: boolean): ScopedMcpServers => {
     const who = write ? caller('mcp-servers:write', ['mcp:manage']) : caller('mcp-servers:read');
     if (!host.mcpServers) throw new Error('MCP servers host unavailable');
-    return host.mcpServers.open(who);
+    // The contract decides what `put` takes (a `plugin` transport is API 22).
+    return host.mcpServers.open({ ...who, apiVersion: spec.manifest.apiVersion });
   };
   const backendCatalog = (): ScopedBackendCatalog => {
     const who = caller('backends:read');
@@ -1073,21 +1077,20 @@ export function createPluginContext(
     // Jobs act as this plugin. Requests and callbacks retain their own user.
     if (currentPluginOwnerUserId(id) !== `plugin:${id}`) assertPermission(permission);
     if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted]);
+    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
   };
-  // A plugin reads one account's connections. Inside a request that account
-  // must be the caller: the owner is never picked on behalf of someone else.
-  const connectionOwner = (ownerUserId: string): string => {
+  // A request can target only its own account. A background job can name one.
+  const scopedIntegrationOwner = (ownerUserId: string, permission: PluginPermission): string => {
     const caller = currentPluginOwnerUserId(id);
     if (typeof ownerUserId !== 'string' || !ownerUserId) throw new Error('An owner user id is required');
-    if (caller && caller !== `plugin:${id}` && caller !== ownerUserId) throw new PluginCallerError(id, 'connections:users:read');
+    if (caller && caller !== `plugin:${id}` && caller !== ownerUserId) throw new PluginCallerError(id, permission);
     return ownerUserId;
   };
   const userConnections = (permission: PluginPermission): PluginIntegrationSession => {
     assert(permission);
     if (integrationClosed) throw new Error('Plugin integration session was unloaded');
     if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted]);
+    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
   };
   const integrationOwner = (): string => {
     const owner = currentPluginOwnerUserId(id);
@@ -1140,8 +1143,15 @@ export function createPluginContext(
     businessEvents: {
       register(definition) { return integration('events:register').registerEvent(definition); },
       async publish(type, input, options = {}) {
-        return integration('events:publish').publishEvent(integrationOwner(), type, input, options.connectionId);
+        const session = integration('events:publish');
+        const { ownerUserId, connectionId } = options;
+        const caller = integrationOwner();
+        if (ownerUserId === undefined) return session.publishEvent(caller, type, input, connectionId);
+        assert('events:publish:users');
+        const owner = scopedIntegrationOwner(ownerUserId, 'events:publish:users');
+        return session.publishEvent(owner, type, input, connectionId, true);
       },
+      on(type, handler) { return integration('events:listen').listenEvent(type, handler); },
     },
     workflows: {
       registerTrigger(definition) { return integration('workflows:triggers:register').registerTrigger(definition); },
@@ -1168,9 +1178,9 @@ export function createPluginContext(
       },
       // A type is a declaration, not data: no caller grant, like a transport.
       registerType(definition) { return userConnections('connections:register').registerConnectionType(definition); },
-      async forUser(ownerUserId) { return userConnections('connections:users:read').listUserConnections(connectionOwner(ownerUserId)); },
+      async forUser(ownerUserId) { return userConnections('connections:users:read').listUserConnections(scopedIntegrationOwner(ownerUserId, 'connections:users:read')); },
       async userSecret(ownerUserId, connectionId, name) {
-        return userConnections('connections:users:read').userConnectionSecret(connectionOwner(ownerUserId), connectionId, name);
+        return userConnections('connections:users:read').userConnectionSecret(scopedIntegrationOwner(ownerUserId, 'connections:users:read'), connectionId, name);
       },
     },
     id,
@@ -1208,6 +1218,15 @@ export function createPluginContext(
       });
       const remove = host.mountRouter(prefix, router, `plugin:${id}`);
       ctx.effect(() => remove);
+      // The MCP relay reaches a `plugin` MCP server through this same router,
+      // in process (`plugin-route-dispatch.ts`); a legacy prefix is no plugin route.
+      if (prefix === `${PLUGIN_ROUTE_PREFIX}/${id}`) {
+        const owner = `plugin:${id}`;
+        const unregister = registerPluginRouteHandler(id, prefix, (req, res, next) => {
+          router(req, res, routeErrorHandler(owner, req, res, next));
+        });
+        ctx.effect(() => unregister);
+      }
       // Audio blocks of a daemon dictation engine: the parser must refuse an
       // oversized one before reading it, the plugin can only check it after.
       // A caller who may not see the plugin keeps the general limit, so a 413

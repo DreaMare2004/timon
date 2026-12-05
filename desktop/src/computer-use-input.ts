@@ -613,3 +613,9 @@ export function buildInputCommand(platform: InputPlatform, action: InputAction, 
     case 'linux': return linuxCommand(action, display, glide);
   }
 }
+
+/** The CFBundleIdentifier of an Info.plist (XML form), or null when absent or not a plain identifier. */
+export function parseBundleId(plist: string): string | null {
+  const match = /<key>CFBundleIdentifier<\/key>\s*<string>([^<]*)<\/string>/.exec(plist);
+  return match && /^[A-Za-z0-9.-]{1,200}$/.test(match[1]!) ? match[1]! : null;
+}

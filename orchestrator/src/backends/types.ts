@@ -121,6 +121,10 @@ export type BuildSpawnOpts = {
   images?: ImageAttachment[];
   /** Provider session id to resume, or null for a fresh start. */
   resumeSession: string | null;
+  /** A rewind (`SessionStrategy.rewind`): resume `resumeSession` only up to
+   *  this provider message, into a new session that leaves the original whole.
+   *  Absent = resume all of it. */
+  resumeAt?: string;
   cfg: ProviderAgentConfig;
   missionId: string;
   /** Resolved memory directory to inject via --add-dir, or undefined if
@@ -553,6 +557,8 @@ export type RegisteredProfile = Omit<BackendProfile, 'envFrom' | 'requiredEnv' |
 export type DiscoveredModel = {
   slug: string;
   supportedReasoningLevels?: string[];
+  /** Context window in tokens, when the probe reports one (a positive integer; anything else is dropped). */
+  contextWindow?: number;
 };
 
 /**
@@ -972,7 +978,7 @@ export type RemoteSessionOpenArgs = Omit<SessionOpenArgs, 'io' | 'host' | 'mcpEn
  * `ProviderDefinition` a new-style provider will supply. New providers declare
  * `apiVersion: 11` (registration then refuses a dialect whose declarations
  * contradict each other, `dialectProblems`) and are written with
- * `@timon-ai/sdk/provider`, tested with `@timon-ai/sdk/testing`.
+ * `@timon-ai/sdk/provider`, tested with `@timon-ai/provider-testing`.
  * Cf. `docs/SDK-COMPAT.md` § 33.
  */
 /**
@@ -1090,6 +1096,8 @@ export interface Dialect {
   /** Cf. `SessionStrategy.compact`: how the agent compacts its own session
    *  in place (slash command or programmatic hook). Absent = no native compaction. */
   readonly nativeCompact?: NativeCompact;
+  /** Cf. `SessionStrategy.rewind`. Absent = summary mode. */
+  readonly nativeRewind?: NonNullable<import('./engine/definition.js').SessionStrategy['rewind']>;
   buildSpawn(opts: BuildSpawnOpts, profile: ProfileRuntime): Promise<SpawnResult>;
   writeUserInput(
     proc: ChildProcessWithoutNullStreams,

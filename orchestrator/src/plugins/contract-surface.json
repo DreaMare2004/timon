@@ -1,5 +1,5 @@
 {
-  "apiVersion": 21,
+  "apiVersion": 24,
   "members": {
     "accountProvider": {
       "type": "object",
@@ -299,6 +299,11 @@
     "businessEvents": {
       "type": "object",
       "since": 3
+    },
+    "businessEvents.on": {
+      "type": "function",
+      "arity": 2,
+      "since": 22
     },
     "businessEvents.publish": {
       "type": "function",
@@ -2231,6 +2236,7 @@
         "nestedSandbox?": "NestedSandboxDeclaration | undefined",
         "thinkingControls?": "readonly (\"levels\" | \"budget\" | \"toggle\")[] | undefined",
         "nativeCompact?": "NativeCompact | undefined",
+        "nativeRewind?": "((ctx: { readonly missionId: string; readonly sessionId: string; readonly events: readonly { readonly id: number; readonly type: string; readonly payload: string; }[]; readonly scratch: string | null; }) => Promise<{ readonly resume: string | null; readonly resumeAt?: string; }>) | undefined",
         "buildSpawn": "(opts: BuildSpawnOpts, profile: ProfileRuntime) => Promise<SpawnResult>",
         "writeUserInput": "(proc: ChildProcessWithoutNullStreams, text: string, images?: ImageAttachment[]) => void",
         "parseLine": "(line: string) => NormalizedEvent[]",
@@ -2272,14 +2278,15 @@
         "message": "string",
         "images?": "ImageAttachment[] | undefined",
         "resumeSession": "string | null",
+        "resumeAt?": "string | undefined",
         "cfg": "ProviderAgentConfig",
         "missionId": "string",
         "memoryDir?": "string | undefined",
+        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined",
         "timonMcp?": "boolean | undefined",
         "readOnlyTools?": "boolean | undefined",
         "agentCommand?": "boolean | undefined",
-        "oneShot?": "boolean | undefined",
-        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined"
+        "oneShot?": "boolean | undefined"
       }
     },
     "SpawnResult": {
@@ -2402,7 +2409,8 @@
       "signature": "DiscoveredModel",
       "members": {
         "slug": "string",
-        "supportedReasoningLevels?": "string[] | undefined"
+        "supportedReasoningLevels?": "string[] | undefined",
+        "contextWindow?": "number | undefined"
       }
     },
     "ModelReasoning": {
@@ -2455,6 +2463,7 @@
         "nestedSandbox?": "NestedSandboxDeclaration | undefined",
         "thinkingControls?": "readonly (\"levels\" | \"budget\" | \"toggle\")[] | undefined",
         "nativeCompact?": "NativeCompact | undefined",
+        "nativeRewind?": "((ctx: { readonly missionId: string; readonly sessionId: string; readonly events: readonly { readonly id: number; readonly type: string; readonly payload: string; }[]; readonly scratch: string | null; }) => Promise<{ readonly resume: string | null; readonly resumeAt?: string; }>) | undefined",
         "extractSessionId": "(ev: NormalizedEvent) => string | null",
         "spans?": "((ev: NormalizedEvent, state: SpanState, eventId: number) => SpanOp[]) | undefined",
         "dispose?": "((missionId: string) => void) | undefined",
@@ -2863,26 +2872,6 @@
       "value": "not_signed_in",
       "since": 11
     },
-    "provider.isLineSessionDriver": {
-      "type": "function",
-      "arity": 1,
-      "since": 11
-    },
-    "provider.isRemoteDefinition": {
-      "type": "function",
-      "arity": 1,
-      "since": 11
-    },
-    "provider.isRemoteDialect": {
-      "type": "function",
-      "arity": 1,
-      "since": 11
-    },
-    "provider.probeLaunchContext": {
-      "type": "function",
-      "arity": 0,
-      "since": 11
-    },
     "testing.CHUNKINGS": {
       "type": "array",
       "since": 11
@@ -3287,7 +3276,8 @@
         "notFound?": "((stderr: string) => boolean) | undefined",
         "maxPromptBytes?": "number | undefined",
         "setModel?": "((io: SessionStdio, model: string) => Promise<boolean>) | undefined",
-        "compact?": "NativeCompact | undefined"
+        "compact?": "NativeCompact | undefined",
+        "rewind?": "((ctx: { readonly missionId: string; readonly sessionId: string; readonly events: readonly { readonly id: number; readonly type: string; readonly payload: string; }[]; readonly scratch: string | null; }) => Promise<{ readonly resume: string | null; readonly resumeAt?: string; }>) | undefined"
       }
     },
     "PermissionStrategy": {
@@ -3663,6 +3653,7 @@
         "permissionTool": "string | null",
         "preApprovedTools": "readonly string[]",
         "excludedServers?": "readonly string[] | undefined",
+        "allAccountConnectorsExcluded?": "boolean | undefined",
         "commandPolicy": "Readonly<{ denyPrograms: readonly string[]; denyCommands: readonly string[]; denyTimonCommands: readonly string[]; timonCliCommands: readonly string[]; }>"
       }
     },

@@ -82,7 +82,11 @@ async function sessionTokenFromCookies(): Promise<string | undefined> {
   }
 }
 
-function copySetCookie(upstream: globalThis.Response, headers: Headers): void {
+/** Appends the daemon's `Set-Cookie` lines to `headers`. The sliding session
+ *  renewal (TIM-0057) re-issues `timon_session` on ONE response only, so every
+ *  proxy that builds its own headers must relay it: whichever request lands in
+ *  the renewal window, the browser's cookie must follow the session row. */
+export function copySetCookie(upstream: globalThis.Response, headers: Headers): void {
   const lines = typeof upstream.headers.getSetCookie === 'function'
     ? upstream.headers.getSetCookie()
     : [];
@@ -91,6 +95,13 @@ function copySetCookie(upstream: globalThis.Response, headers: Headers): void {
     const single = upstream.headers.get('set-cookie');
     if (single) headers.append('set-cookie', single);
   }
+}
+
+/** For a route that builds its own `Response` from a `relay()` answer: the same
+ *  response, with the daemon's `Set-Cookie` lines relayed. */
+export function withUpstreamCookies(response: Response, upstream: globalThis.Response): Response {
+  copySetCookie(upstream, response.headers);
+  return response;
 }
 
 /** The daemon's `Server-Timing` phases, plus `proxy`: the whole relay seen
@@ -117,6 +128,14 @@ export async function proxyJson(
   }
   const started = performance.now();
   return relayedAnswer(await relay(path, init, to), started);
+}
+
+export async function proxyGitRead(req: Request, path: string): Promise<Response> {
+  if (req.headers.get('x-timon-git-refresh') !== '1') return proxyJson('GET', path);
+  const headers = await browserProxyHeaders();
+  headers['x-timon-git-refresh'] = '1';
+  const started = performance.now();
+  return relayedAnswer(await relay(path, { headers, cache: 'no-store' }), started);
 }
 
 /** Node's fetch only streams a request body when told it is half-duplex;
@@ -197,6 +216,7 @@ export async function proxyBinary(path: string, opts: { securityHeaders?: boolea
       if (value) headers.set(name, value);
     }
   }
+  copySetCookie(upstream, headers);
   return new Response(buf, { status: upstream.status, headers });
 }
 
@@ -221,6 +241,7 @@ export async function proxyMedia(path: string, req: Request): Promise<Response> 
     if (value) out.set(name, value);
   }
   if (!out.has('cache-control')) out.set('cache-control', 'no-store');
+  copySetCookie(upstream, out);
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
@@ -228,7 +249,12 @@ export async function proxyMedia(path: string, req: Request): Promise<Response> 
  *  headers through a white list that keeps the daemon's sandboxing CSP. */
 export async function proxyUiDocument(path: string): Promise<Response> {
   const upstream = await relay(path, { headers: await browserProxyHeaders(), cache: 'no-store' });
-  return new Response(upstream.body, { status: upstream.status, headers: uiDocumentProxyHeaders(upstream.headers, upstream.ok) });
+  // The white list drops `set-cookie` on purpose (the document must not carry
+  // anything else), but a cookie header is invisible to the sandboxed page and
+  // an iframe load can be the request that renews the session.
+  const headers = uiDocumentProxyHeaders(upstream.headers, upstream.ok);
+  copySetCookie(upstream, headers);
+  return new Response(upstream.body, { status: upstream.status, headers });
 }
 
 /** `?client=<id>` the page put on its stream URL, forwarded when well formed.
@@ -328,13 +354,14 @@ export async function proxySse(path: string, request: Request): Promise<Response
       reader.cancel(reason).catch(() => {});
     },
   });
-  return new Response(stream, {
-    status: upstream.status,
-    headers: {
-      'content-type': 'text/event-stream',
-      'cache-control': 'no-cache, no-transform',
-      connection: 'keep-alive',
-      'x-accel-buffering': 'no',
-    },
+  const headers = new Headers({
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no',
   });
+  // A reconnecting stream is often the first request after a daemon restart,
+  // hence the one that gets the renewed session cookie (#354).
+  copySetCookie(upstream, headers);
+  return new Response(stream, { status: upstream.status, headers });
 }

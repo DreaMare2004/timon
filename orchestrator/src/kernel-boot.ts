@@ -68,6 +68,7 @@ import { installDaemonShutdown, onDaemonShutdown, requestDaemonShutdown } from '
 import { inspectListenPort } from './host/listen-port.js';
 import { endRecordedMissionProcesses, missionProcessDir, sweepOpsFor } from './host/mission-processes.js';
 import { bus } from './bus.js';
+import { markHttpListening } from './http-ready.js';
 import { backendNames, onBackendsChanged, onCatalogModelsChanged, primeModelDiscovery } from './backends/index.js';
 import { onProviderSignInChanged, primeProviderSignIn, setSignInEnv } from './backends/sign-in-state.js';
 import { mainAgentAuthEnv } from './doctor.js';
@@ -118,6 +119,8 @@ import { refreshBuiltInBrowser } from './built-in-browser.js';
  * `listen: false` for tests: they want the tree, not an open port.
  */
 export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDescriptor[] } = {}): Promise<Context> {
+  // Missions started after this instant are this process's own: the zombie sweep leaves them alone (#300).
+  const bootedAt = Date.now();
   // VERY FIRST gesture of the boot: `~/.timon/secrets.env` must be in
   // `process.env` before anything reads it — the config (whose
   // `env > config > table` resolution gives env the priority), the host
@@ -337,7 +340,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     console.warn('[timon] leftover mission descendants sweep failed:', (err as Error).message);
   }
   try {
-    const ids = sweepZombieMissions(reattached);
+    const ids = sweepZombieMissions(reattached, bootedAt);
     if (ids.length) console.log(`[timon] swept ${ids.length} zombie mission(s) on boot`);
   } catch (err) {
     console.warn('[timon] zombie sweep failed:', (err as Error).message);
@@ -367,6 +370,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
         server.on('upgrade', (req, socket, head) => ctx.http.handleUpgrade(req, socket, head));
       }
       console.log(`[timon] orchestrator (kernel) listening on http://localhost:${port}`);
+      markHttpListening();
       // The app and the browser host start beside the daemon: give them time to offer the browser.
       setTimeout(() => {
         void refreshBuiltInBrowser().then((report) => {
@@ -383,6 +387,9 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
           process.exit(1);
         });
     });
+  } else {
+    // No API is meant to answer (embedded or test boot): nothing to wait for.
+    markHttpListening();
   }
   return ctx;
 }

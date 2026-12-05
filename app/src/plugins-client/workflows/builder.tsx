@@ -8,6 +8,7 @@
  * The draft is saved on a debounce; publish and run flush it first so the
  * daemon never freezes a version older than what the screen shows.
  */
+import { useAgentLabels } from '@/lib/agent-label';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -209,6 +210,7 @@ function VariablesDialog({ open, definition, onChange, onClose }: { open: boolea
 }
 
 function SettingsDialog({ open, workflow, definition, onChange, onWorkflow, onClose, onDelete }: { open: boolean; workflow: Workflow; definition: WorkflowDefinition; onChange: (definition: WorkflowDefinition) => void; onWorkflow: (workflow: Workflow) => void; onClose: () => void; onDelete: () => void }) {
+  const labelOf = useAgentLabels();
   const [name, setName] = useState(workflow.name);
   const [description, setDescription] = useState(workflow.description ?? '');
   const [agent, setAgent] = useState(workflow.agent_name ?? '');
@@ -249,7 +251,7 @@ function SettingsDialog({ open, workflow, definition, onChange, onWorkflow, onCl
             <Label className="text-xs">{t('workflows.agent')}</Label>
             <select className={cn('h-8 w-full rounded-md border border-input bg-background px-2 text-xs', !agent && 'border-destructive')} value={agent} onChange={(event) => setAgent(event.target.value)}>
               {!agent && <option value="">{t('workflows.noAgent')}</option>}
-              {agents.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+              {agents.map((item) => <option key={item.name} value={item.name}>{labelOf(item.name)}</option>)}
             </select>
             <p className="text-[10.5px] text-muted-foreground/80">{t('workflows.agentHint')}</p>
           </div>

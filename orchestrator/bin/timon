@@ -29,6 +29,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { homedir, hostname, userInfo } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
+import { addAbortSignal } from 'node:stream';
 import { isLocalDaemonUrl, resolveApiUrl } from './cli-api.mjs';
 import { isBundledNode, packagedLauncher } from './cli-runtime.mjs';
 import { aiToolLines, finishSetupLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
@@ -462,8 +463,9 @@ function refusalText(text) {
   return text;
 }
 
-async function http(method, path, body) {
+async function http(method, path, body, timeoutMs) {
   const init = { method, headers: { ...timonHeaders() } };
+  if (timeoutMs) init.signal = AbortSignal.timeout(timeoutMs);
   if (body !== undefined) {
     init.headers['content-type'] = 'application/json';
     init.body = JSON.stringify(body);
@@ -825,12 +827,18 @@ Agents & missions:
   timon agent create <name> [flags]       new agent (prompt via --prompt-file or stdin)
   timon agent update <name> [flags]       partial update (omit prompt to leave unchanged)
     flags: --backend NAME          --model SLUG   --permission-mode MODE
+           --reasoning-effort LEVEL (checked by the daemon against the model; null clears)
            --cwd PATH               --project SLUG
+           --role ROLE              (coder, reviewer, merger, research, ops, librarian,
+                                    orchestrator…; a new agent without one is an orchestrator)
            --skills a,b,c           --mcp-servers a,b   (repeatable or comma-sep)
            --allowed-tools …        --disallowed-tools …   --excluded-mcp-servers …
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
+    update only: --timeout SECONDS  limit per daemon request or stdin read (default ${AGENT_UPDATE_TIMEOUT_S})
+           --display-name "Any Name"     (the name shown on screen, free text; "" or null clears it;
+                                          the identifier <name> does not change)
     (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
      with git; in auto mode the claude CLI ignores Bash and Bash(*): use acceptEdits)
     (--skills is the whole checked set, stored as the agent's skill attachments:
@@ -933,7 +941,7 @@ Tasks (Kanban backlog):
   timon task get <id>
   timon task create --title TEXT --agent NAME [--type code|review|merge|research|doc|chore] [--project SLUG] [--description D] [--priority 1-5]
                    [--base BRANCH] [--todo TODO_ID] [--plan-group NAME] [--landing pr|local]
-                   [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
+                   [--model SLUG] [--reasoning-effort LEVEL] [--permission-mode default|acceptEdits|bypassPermissions]
                    [--fallback-backend NAME|none] [--fallback-model SLUG]
                    [--deps id1,id2] [--scheduled ISO8601]
                    [--extra-skills s1,s2] [--extra-mcp mcp1,mcp2]
@@ -947,6 +955,9 @@ Tasks (Kanban backlog):
   timon task mark-as-failed [id] --reason TEXT closes it as BLOCKED
   timon task attach <id> --series ID|current   attaches the task's chain (root, reviews, merge, doc)
                                                to a series and its pilot; current = this mission
+  timon task retry <id> [--agent NAME] [--backend B --model M]
+                                               runs a BLOCKED task again now (clears a quota wait), on another
+                                               agent or backend if given; its chain is kept
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
 
@@ -976,6 +987,8 @@ Worktrees (git isolation per code task):
   timon worktree info <task-id>                show path/branch/base/merged-sha
   timon worktree create <task-id> [--base B]   force-create (dispatcher does it automatically for type=code)
   timon worktree dispose <task-id>             removes worktree + local branch of a DONE task, once clean and merged
+  timon worktree detach <task-id> [--discard [--yes]]
+                                             removes the worktree, keeps its branch and commits
 
 Pull requests (projects whose jobs land through one, see set-integration):
   timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
@@ -1013,7 +1026,7 @@ Projects (agent roles per project):
   timon project update <slug> [--name TEXT] [--cwd PATH] [--workspace NAME] [--create-workspace]
                        [--color #RRGGBB] [--icon TEXT] [--speech TEXT] [--kind TEXT] [--status TEXT]
                                              edits what you pass; an empty value clears workspace, speech, icon, kind
-  timon workspace list [--json]                workspaces (poles) with their lead agent and projects
+  timon workspace list [--json]                workspaces with their lead agent and projects
   timon project demo                           creates the demo project (a small sample repository)
 
 Routines (cron → creates a Kanban task on each due tick):
@@ -1041,11 +1054,12 @@ Workflows (graphs of nodes — agents, conditions, waits — run from a publishe
                                              (reads TIMON_WORKFLOW_RUN_ID and TIMON_WORKFLOW_NODE_ID)
 
 Triggers (source → filter → actions, run unattended):
-  timon trigger list [--source schedule|webhook|event]
+  timon trigger list [--source schedule|webhook|event] (plugin events appear as <plugin-id>:<name>@<version>)
   timon trigger create --source schedule --name TEXT --cron EXPR [--tz ZONE] --action JSON ...
   timon trigger create --source webhook --name TEXT --slug NAME --auth github|gitlab|standard|generic
                        [--filter JSON] --action JSON ...   prints the secret ONCE
-  timon trigger create --source event --name TEXT --event KIND [--filter JSON] --action JSON ...
+  timon trigger create --source event --name TEXT --event EVENT [--filter JSON] --action JSON ...
+    EVENT is a built-in kind or a plugin event name: <plugin-id>:<name>@<version>.
                        shortcuts instead of --action: --todo TEXT [--project SLUG] | --notify TITLE
                        | --task-agent NAME --prompt TEXT
                        | --script BIN [--arg A ...] --cwd DIR [--env SECRET ...] [--timeout SECONDS]
@@ -1055,9 +1069,10 @@ Triggers (source → filter → actions, run unattended):
                                              scripts agents asked for, waiting for you
   timon trigger approve|reject <proposal-id> creates the trigger as yours, or drops it (never from a mission)
   timon trigger approve-script <id|slug>     approves its scripts' files as they are now; a run whose files
-                                             changed since the last approval is refused (never from a mission)
+                                             changed since the last approval is refused (from a mission only in Bypass)
   timon trigger test <id|slug> [--payload JSON] [--header Name:Value ...] [--execute]
-                                             dry run unless --execute
+                                             dry run unless --execute; for a plugin event
+                                             (<plugin-id>:<name>@<version>) --payload is its payload
   timon trigger remove <id|slug>
 
 Pipelines (multi-agent workflow templates → Kanban tasks):
@@ -1083,6 +1098,8 @@ Notifications (human center — sidebar canvas):
   timon notify action_required <title…> [--body TEXT] [--urgent] [--dismiss-on reply,task_done] [--ttl MIN]
                        closes by itself on the human's reply in the mission (default), the task's DONE, or after --ttl (default 24 h with no trigger, 7 days with one)
     --mission-id is auto-injected from TIMON_MISSION_ID if not provided.
+  timon notify list [--type T] [--archived] [--limit N] [--json]   active cards (archived ones with --archived)
+  timon notify dismiss <id…> | --all [--type T]                    closes cards, as the app's buttons do
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
   timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
@@ -1190,7 +1207,7 @@ Widget arrangement of the user's screen (an agent's mission owner):
                                              current arrangement → Layouts menu
 
 Computer use (an agent's mission, the user decides):
-  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
                                              a card the user allows or refuses; nothing changes by itself
 
 Island workspace of the user's screen (an agent's mission owner):
@@ -1554,19 +1571,22 @@ async function cmdMcp(argv) {
    nuke a config by reflex, no CLI shortcut for it. */
 
 const AGENT_CONFIG_KEYS = [
-  'backend', 'model', 'permission_mode', 'cwd', 'project',
+  'backend', 'model', 'permission_mode', 'cwd', 'project', 'role',
   'allowed_tools', 'disallowed_tools',
   'skills', 'mcp_servers', 'excluded_mcp_servers',
-  'memory_scope', 'look', 'avatar',
+  'memory_scope', 'look', 'avatar', 'display_name', 'reasoningEffort',
 ];
 
 /** Pull config flags off argv and return them as a partial AgentConfig.
- *  String fields: --backend, --model, --permission-mode, --cwd, --project.
+ *  String fields: --backend, --model, --permission-mode, --cwd, --project, --role.
  *  Array fields: --skills, --mcp-servers, --allowed-tools, --disallowed-tools,
  *                --excluded-mcp-servers (each accepts a comma-separated list,
  *                or repeat the flag to append).
  *  JSON field: --look (mascot look object, or null).
- *  --avatar emoji|image|mascot (null clears it). */
+ *  --avatar emoji|image|mascot (null clears it).
+ *  --display-name TEXT (the name shown on screen; empty or null clears it).
+ *  --reasoning-effort LEVEL (stored as `reasoningEffort`; the daemon checks it
+ *  against the model, `null` or `default` clears it). */
 function takeConfigFlags(argv) {
   const cfg = {};
   const strFlags = [
@@ -1575,6 +1595,9 @@ function takeConfigFlags(argv) {
     ['permission-mode', 'permission_mode'],
     ['cwd', 'cwd'],
     ['project', 'project'],
+    // Without it, an agent created here is stamped `orchestrator` by the
+    // daemon: a coder or a reviewer has to say what it is.
+    ['role', 'role'],
   ];
   for (const [flag, key] of strFlags) {
     const v = takeFlag(argv, flag);
@@ -1610,7 +1633,30 @@ function takeConfigFlags(argv) {
   // Checked by the daemon too; `null` is the only word read here.
   const avatar = takeFlag(argv, 'avatar');
   if (avatar !== undefined) cfg.avatar = avatar === 'null' ? null : avatar;
+  // Free text, checked by the daemon; an agent cannot be shown as the word `null`.
+  const shown = takeFlag(argv, 'display-name');
+  if (shown !== undefined) cfg.display_name = shown.trim() === '' || shown === 'null' ? null : shown;
+  const effort = takeFlag(argv, 'reasoning-effort');
+  if (effort !== undefined) cfg.reasoningEffort = effort === 'null' || effort === 'default' ? null : effort;
   return cfg;
+}
+
+/** The level is checked by `PATCH /config` only (the full upsert stores it
+ *  unchecked), so it travels apart from the rest of the config. */
+function splitReasoningEffort(config) {
+  const { reasoningEffort, ...rest } = config;
+  return { rest, effort: reasoningEffort };
+}
+
+/** Sets the level after the agent exists; the daemon's refusal is printed as is. */
+async function patchReasoningEffort(name, effort) {
+  if (effort === undefined) return;
+  const r = await httpRaw('PATCH', `/api/agents/${encodeURIComponent(name)}/config`, { reasoningEffort: effort });
+  if (r.ok) return;
+  const msg = r.body?.error ?? r.body?.message ?? `HTTP ${r.status}`;
+  process.stderr.write(`timon: --reasoning-effort refused: ${msg}${r.body?.code ? ` (${r.body.code})` : ''}\n` +
+    `       the other changes were saved; the level was not set\n`);
+  process.exit(1);
 }
 
 async function cmdAgentCreate(argv) {
@@ -1628,7 +1674,7 @@ async function cmdAgentCreate(argv) {
     process.stderr.write(`timon: agent "${name}" already exists — use \`timon agent update\`\n`);
     process.exit(1);
   }
-  const config = takeConfigFlags(argv);
+  const { rest: config, effort } = splitReasoningEffort(takeConfigFlags(argv));
   // The usage line says --prompt-file; readContent only knows --file.
   const promptFile = takeFlag(argv, 'prompt-file');
   if (promptFile) argv.push('--file', promptFile);
@@ -1643,6 +1689,7 @@ async function cmdAgentCreate(argv) {
   });
   process.stdout.write(JSON.stringify(j, null, 2) + '\n');
   printAgentWarnings(j);
+  await patchReasoningEffort(name, effort);
 }
 
 /** The daemon saved the agent but flags a setting that will not do what it says
@@ -1652,21 +1699,41 @@ function printAgentWarnings(j) {
   for (const w of Array.isArray(j?.warnings) ? j.warnings : []) process.stderr.write(`timon: warning: ${w}\n`);
 }
 
+const AGENT_UPDATE_TIMEOUT_S = 60;
+const AGENT_UPDATE_MAX_TIMEOUT_S = 2_147_483; // Node timers are limited to 2³¹−1 ms.
+
 async function cmdAgentUpdate(argv) {
   const name = argv.shift();
   if (!name) {
     process.stderr.write(
-      'usage: timon agent update <name> [--prompt-file PATH] [--backend …] [--model …] …\n' +
+      'usage: timon agent update <name> [--timeout SECONDS] [--prompt-file PATH] [--backend …] [--model …] …\n' +
       '       (everything optional; supply only the fields to change)\n',
     );
     process.exit(64);
   }
-  const current = await httpRaw('GET', `/api/agents/${encodeURIComponent(name)}`);
+  const timeoutSpecified = argv.some((arg) => arg === '--timeout' || arg.startsWith('--timeout='));
+  const timeoutS = timeoutSpecified ? Number(takeFlag(argv, 'timeout')) : AGENT_UPDATE_TIMEOUT_S;
+  if (!Number.isInteger(timeoutS) || timeoutS < 1 || timeoutS > AGENT_UPDATE_MAX_TIMEOUT_S) {
+    process.stderr.write(`timon: --timeout expects a whole number of seconds from 1 to ${AGENT_UPDATE_MAX_TIMEOUT_S}\n`);
+    process.exit(64);
+  }
+  const timeoutMs = timeoutS * 1000;
+  const request = async (send, method, path, body) => {
+    try {
+      return await send(method, path, body, timeoutMs);
+    } catch (error) {
+      if (error?.name !== 'TimeoutError') throw error;
+      const hint = method === 'GET' ? '' : ' Check the agent configuration before retrying.';
+      throw new Error(`the daemon did not answer ${method} ${path} within ${timeoutS} s.${hint}`);
+    }
+  };
+  const agentPath = `/api/agents/${encodeURIComponent(name)}`;
+  const current = await request(httpRaw, 'GET', agentPath);
   if (!current.ok) {
     process.stderr.write(`timon: agent "${name}" not found — use \`timon agent create\`\n`);
     process.exit(1);
   }
-  const cfgPatch = takeConfigFlags(argv);
+  const { rest: cfgPatch, effort } = splitReasoningEffort(takeConfigFlags(argv));
   const promptFile = takeFlag(argv, 'prompt-file');
   // Read new prompt only if explicitly requested (file or stdin-with-content);
   // without --prompt-file and with a TTY stdin we leave the prompt untouched.
@@ -1674,8 +1741,16 @@ async function cmdAgentUpdate(argv) {
   if (promptFile) {
     newPrompt = fs.readFileSync(promptFile, 'utf8');
   } else if (!process.stdin.isTTY) {
-    const piped = await readAll(process.stdin);
-    if (piped.trim()) newPrompt = piped;
+    // Piped prompts are still supported alongside config flags. An unfinished
+    // pipe must fail before any write so a partial prompt is never saved.
+    const signal = AbortSignal.timeout(timeoutMs);
+    try {
+      const piped = await readAll(addAbortSignal(signal, process.stdin));
+      if (piped.trim()) newPrompt = piped;
+    } catch (error) {
+      if (!signal.aborted) throw error;
+      throw new Error(`stdin did not close within ${timeoutS} s. Close the pipe or pass the prompt with --prompt-file.`);
+    }
   }
 
   if (newPrompt != null) {
@@ -1694,20 +1769,28 @@ async function cmdAgentUpdate(argv) {
       }
     }
     Object.assign(mergedCfg, cfgPatch);
-    const j = await http('POST', '/api/agents', {
+    const j = await request(http, 'POST', '/api/agents', {
       name, system_prompt: newPrompt,
       config: Object.keys(mergedCfg).length ? mergedCfg : undefined,
     });
     process.stdout.write(JSON.stringify(j, null, 2) + '\n');
     printAgentWarnings(j);
+    await patchReasoningEffort(name, effort);
     return;
   }
 
+  if (Object.keys(cfgPatch).length === 0 && effort !== undefined) {
+    // Only the level: the PATCH answers with the whole config, errors included.
+    const j = await http('PATCH', `${agentPath}/config`, { reasoningEffort: effort });
+    process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+    printAgentWarnings(j);
+    return;
+  }
   if (Object.keys(cfgPatch).length === 0) {
     process.stderr.write('timon: nothing to update — pass --prompt-file/stdin or any --config flag\n');
     process.exit(64);
   }
-  const j = await http('PATCH', `/api/agents/${encodeURIComponent(name)}/config`, cfgPatch);
+  const j = await request(http, 'PATCH', `${agentPath}/config`, effort === undefined ? cfgPatch : { ...cfgPatch, reasoningEffort: effort });
   process.stdout.write(JSON.stringify(j, null, 2) + '\n');
   printAgentWarnings(j);
 }
@@ -2159,6 +2242,16 @@ async function cmdTaskGet(argv) {
   const j = await http('GET', `/api/tasks/${id}`);
   process.stdout.write(JSON.stringify(j.task, null, 2) + '\n');
   notePendingPermission(j.task?.pending_permission);
+  noteDispatchWait(j.task?.dispatch_wait);
+}
+
+/**
+ * One line on stderr when the dispatcher holds a ready task (machine load, a
+ * cap, the disk): otherwise a held queue reads as a stalled one.
+ */
+function noteDispatchWait(w) {
+  if (!w || typeof w.since !== 'number' || typeof w.reason !== 'string') return;
+  process.stderr.write(`waiting to start for ${shortDuration(Date.now() - w.since)}: ${w.reason}\n`);
 }
 
 async function cmdTaskCreate(argv) {
@@ -2179,6 +2272,9 @@ async function cmdTaskCreate(argv) {
   const fallbackBackend = takeFlag(argv, 'fallback-backend');
   const fallbackModel = takeFlag(argv, 'fallback-model');
   const permission = takeFlag(argv, 'permission-mode');
+  // Stored on the task and applied at spawn; the daemon checks nothing here, a
+  // level the model refuses fails the run, not the creation.
+  const reasoningEffort = takeFlag(argv, 'reasoning-effort');
   // --group-id: documented by the timon-task skill for a long time but never
   // read here — tasks created via the CLI had no group, and the wake-loop's
   // "group done" wakeup never fired for them.
@@ -2207,7 +2303,7 @@ async function cmdTaskCreate(argv) {
     process.stderr.write('usage: timon task create --title TEXT --agent NAME [--description D] [--priority 1-5]\n' +
       '       [--type code|review|merge|research|doc|chore] [--project SLUG] [--base BRANCH]\n' +
       '       [--pipeline full|code-self|code-group] [--group-id ID] [--plan-group NAME] [--todo ID] [--landing pr|local]\n' +
-      '       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]\n' +
+      '       [--backend NAME] [--model SLUG] [--reasoning-effort LEVEL] [--permission-mode default|acceptEdits|bypassPermissions]\n' +
       '       [--fallback-backend NAME|none] [--fallback-model SLUG]\n' +
       '       [--deps id1,id2] [--scheduled ISO] [--extra-skills s1,s2] [--extra-mcp m1,m2]\n' +
       '       [--allow "Bash(timon:*),Read(/tmp/*)"]\n');
@@ -2240,6 +2336,7 @@ async function cmdTaskCreate(argv) {
     extra_allowed_tools: allow ? allow.split(',').map(s => s.trim()).filter(Boolean) : undefined,
     backend_override: backend || undefined,
     model_override: model || undefined,
+    reasoning_effort: reasoningEffort || undefined,
     fallback_backend_override: fallbackBackend || undefined,
     fallback_model_override: fallbackModel || undefined,
     permission_mode_override: permission || undefined,
@@ -2291,10 +2388,30 @@ async function cmdTaskDone(argv) {
   }
   const update = { status: 'DONE', done_comment: comment };
   if (summary) update.done_summary = summary;
-  await http('PUT', `/api/tasks/${id}`, update);
-  process.stdout.write(`task ${id} → DONE\n`);
+  const j = await http('PUT', `/api/tasks/${id}`, update);
+  if (!reportTaskDone(j?.task, id)) return;
   if (comment) process.stdout.write(`comment: ${comment}\n`);
   if (mergedSha) process.stdout.write(`merged sha: ${mergedSha}\n`);
+}
+
+/**
+ * Reports the status the daemon actually set. A close is answered 200 even
+ * when a guard (merge, code-self) degrades DONE into BLOCKED, so printing
+ * "→ DONE" on the HTTP success alone told the agent its task was closed while
+ * the board kept it blocked. On a mismatch: the real status and its reason on
+ * stderr, and a non-zero exit. Returns true when the task is DONE.
+ */
+function reportTaskDone(task, fallbackId) {
+  const id = task?.id ?? fallbackId;
+  // An answer without a status (an older daemon) is taken at its word.
+  if (!task?.status || task.status === 'DONE') {
+    process.stdout.write(`task ${id} → DONE\n`);
+    return true;
+  }
+  process.stderr.write(`timon: task ${id} was not closed: it is ${task.status}, not DONE\n`);
+  if (task.blocked_reason) process.stderr.write(`reason: ${task.blocked_reason}\n`);
+  process.exitCode = 1;
+  return false;
 }
 
 /**
@@ -2330,6 +2447,28 @@ async function cmdTaskAttach(argv) {
   const j = await http('POST', `/api/tasks/${encodeURIComponent(id)}/attach-series`, { series });
   const count = Array.isArray(j?.attached) ? j.attached.length : 0;
   process.stdout.write(`${count} task(s) attached to series ${j.series_id} (pilot ${j.pilot_mission_id})\n`);
+}
+
+/**
+ * #282 — a task blocked by a usage limit waits for the quota to reopen; this
+ * runs it now, optionally elsewhere. The daemon refuses a task that is not
+ * BLOCKED and a backend without its model.
+ */
+async function cmdTaskRetry(argv) {
+  const id = argv[0] && !argv[0].startsWith('--') ? argv.shift() : undefined;
+  const agent = takeFlag(argv, 'agent');
+  const backend = takeFlag(argv, 'backend');
+  const model = takeFlag(argv, 'model');
+  if (!id || (backend === undefined) !== (model === undefined)) {
+    process.stderr.write('usage: timon task retry <id> [--agent NAME] [--backend B --model M]\n');
+    process.exit(64);
+  }
+  await assertBackend('task retry', backend);
+  const body = {};
+  if (agent) body.agent_name = agent;
+  if (backend) { body.backend_override = backend; body.model_override = model; }
+  const j = await http('POST', `/api/tasks/${encodeURIComponent(id)}/retry`, body);
+  process.stdout.write(`task ${id} back to ${j.task?.status ?? 'PENDING'}${j.task?.agent_name ? ` on ${j.task.agent_name}` : ''}\n`);
 }
 
 /** Reads the closing comment: inline, from a file, or from redirected stdin.
@@ -2372,7 +2511,7 @@ async function cmdTaskMarkAsDone(argv) {
   if (mergedSha) body.merged_sha = mergedSha;
   if (summary) body.summary = summary;
   const j = await http('POST', '/api/tasks/close', body);
-  process.stdout.write(`task ${j.task.id} → DONE\n`);
+  if (!reportTaskDone(j?.task, id)) return;
   if (j.task.merged_commit_sha) process.stdout.write(`merged sha: ${j.task.merged_commit_sha}\n`);
 }
 
@@ -2464,11 +2603,12 @@ async function cmdTask(argv) {
     case 'mark-as-failed': return cmdTaskMarkAsFailed(rest);
     case 'mark-merged':    return cmdTaskMarkMerged(rest);
     case 'attach':  return cmdTaskAttach(rest);
+    case 'retry':   return cmdTaskRetry(rest);
     case 'update':  return cmdTaskUpdate(rest);
     case 'delete':  return cmdTaskDelete(rest);
     case 'rm':      return cmdTaskDelete(rest);
     default:
-      process.stderr.write('usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|update|delete> …\n');
+      process.stderr.write('usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|retry|update|delete> …\n');
       process.exit(64);
   }
 }
@@ -2682,6 +2822,24 @@ async function cmdWorktreeDispose(argv) {
   process.stdout.write(`worktree for task ${id}: ${j.disposed ? 'disposed' : 'no-op (none attached)'}\n`);
 }
 
+async function cmdWorktreeDetach(argv) {
+  const [id, ...flags] = argv;
+  const discard = flags.includes('--discard');
+  const yes = flags.includes('--yes');
+  if (!id || id.startsWith('-') || (yes && !discard) || flags.some((flag) => flag !== '--discard' && flag !== '--yes')) {
+    process.stderr.write('usage: timon worktree detach <task-id> [--discard [--yes]]\n');
+    process.exit(64);
+  }
+  if (discard && !yes && !(await confirm(
+    `Permanently discard all uncommitted changes and untracked files in the worktree for task ${id}? The task branch and its commits are kept. [y/N] `,
+  ))) {
+    process.stderr.write('Worktree detach cancelled.\n');
+    process.exit(1);
+  }
+  const j = await http('POST', `/api/tasks/${encodeURIComponent(id)}/worktree/detach`, discard ? { discard: true } : {});
+  process.stdout.write(`worktree for task ${id}: ${j.detached ? 'detached (branch kept)' : 'no-op (none attached)'}\n`);
+}
+
 async function cmdWorktree(argv) {
   const [sub, ...rest] = argv;
   switch (sub) {
@@ -2689,8 +2847,9 @@ async function cmdWorktree(argv) {
     case 'create':  return cmdWorktreeCreate(rest);
     case 'dispose': return cmdWorktreeDispose(rest);
     case 'rm':      return cmdWorktreeDispose(rest);
+    case 'detach':  return cmdWorktreeDetach(rest);
     default:
-      process.stderr.write('usage: timon worktree <info|create|dispose> <task-id> …\n');
+      process.stderr.write('usage: timon worktree <info|create|dispose|detach> <task-id> …\n');
       process.exit(64);
   }
 }
@@ -3239,9 +3398,10 @@ async function cmdTriggerList(argv) {
 
 async function cmdTriggerCreate(argv) {
   const usage = 'usage: timon trigger create --source schedule|webhook|event --name TEXT ' +
-    '[--cron EXPR [--tz ZONE] | --slug NAME --auth SCHEME | --event KIND] [--filter JSON] ' +
+    '[--cron EXPR [--tz ZONE] | --slug NAME --auth SCHEME | --event EVENT] [--filter JSON] ' +
     '(--action JSON ... | --todo TEXT [--project SLUG] | --notify TITLE | --task-agent NAME --prompt TEXT\n' +
-    '  | --script BIN [--arg A ...] --cwd DIR [--env SECRET ...] [--timeout SECONDS] [--allow-overlap] [--no-failure-alert])\n';
+    '  | --script BIN [--arg A ...] --cwd DIR [--env SECRET ...] [--timeout SECONDS] [--allow-overlap] [--no-failure-alert])\n' +
+    '  EVENT is a built-in kind or <plugin-id>:<name>@<version>.\n';
   const source = takeFlag(argv, 'source');
   const name = takeFlag(argv, 'name');
   const actions = takeAll(argv, 'action').map((raw) => parseJsonFlag('action', raw));
@@ -3675,11 +3835,68 @@ async function cmdMemory(argv) {
   }
 }
 
+/** `timon notify list [--type T] [--archived] [--limit N] [--json]`: the centre as the app shows it. */
+async function cmdNotifyList(argv) {
+  const json = takeSwitch(argv, 'json');
+  const archived = takeSwitch(argv, 'archived');
+  const type = takeFlag(argv, 'type');
+  const limit = takeFlag(argv, 'limit');
+  const params = new URLSearchParams();
+  if (archived) params.set('archived', 'true');
+  if (limit) params.set('limit', String(limit));
+  const qs = params.toString();
+  const j = await http('GET', `/api/notifications${qs ? `?${qs}` : ''}`);
+  const rows = (j.notifications || []).filter((n) => !type || n.type === type);
+  if (json) {
+    process.stdout.write(JSON.stringify(rows, null, 2) + '\n');
+    return;
+  }
+  if (rows.length === 0) {
+    process.stdout.write(archived ? 'no archived notification\n' : 'no active notification\n');
+    return;
+  }
+  for (const n of rows) {
+    const when = new Date(n.created_at).toISOString().replace('T', ' ').slice(0, 16);
+    const flags = [n.urgent ? 'urgent' : null, n.task_id ? `task ${n.task_id.slice(0, 8)}` : null].filter(Boolean).join(', ');
+    process.stdout.write(`${n.id}\t${n.type}\t${when}\t${n.title}${flags ? `\t(${flags})` : ''}\n`);
+  }
+}
+
+/** `timon notify dismiss <id…> | --all [--type T]`: same routes as the app's buttons. */
+async function cmdNotifyDismiss(argv) {
+  const all = takeSwitch(argv, 'all');
+  const type = takeFlag(argv, 'type');
+  const ids = argv.filter((a) => !a.startsWith('--'));
+  if (all === (ids.length > 0)) {
+    process.stderr.write('usage: timon notify dismiss <id…> | --all [--type report|alert|action_required]\n');
+    process.exit(64);
+  }
+  if (all) {
+    const j = await http('POST', '/api/notifications/dismiss-all', type ? { type } : {});
+    process.stdout.write(`${j.dismissed ?? 0} notification(s) dismissed\n`);
+    return;
+  }
+  let failed = 0;
+  for (const id of ids) {
+    const r = await httpRaw('POST', `/api/notifications/${encodeURIComponent(id)}/dismiss`, {});
+    if (r.ok) {
+      process.stdout.write(`dismissed: ${id}\n`);
+    } else {
+      failed++;
+      process.stderr.write(`timon notify dismiss ${id} → ${r.status}${r.status === 404 ? ' (not found or already dismissed)' : ''}\n`);
+    }
+  }
+  if (failed > 0) process.exit(2);
+}
+
 async function cmdNotify(argv) {
+  if (argv[0] === 'list') return cmdNotifyList(argv.slice(1));
+  if (argv[0] === 'dismiss') return cmdNotifyDismiss(argv.slice(1));
   const TYPES = ['report', 'alert', 'action_required'];
   const type = argv[0];
   if (!type || !TYPES.includes(type)) {
-    process.stderr.write(`usage: timon notify <${TYPES.join('|')}> <title…> [--body TEXT | --body-file PATH | --body-stdin] [--urgent] [--task-id ID] [--mission-id ID] [--dismiss-on reply,task_done] [--ttl MINUTES]\n`);
+    process.stderr.write(`usage: timon notify <${TYPES.join('|')}> <title…> [--body TEXT | --body-file PATH | --body-stdin] [--urgent] [--task-id ID] [--mission-id ID] [--dismiss-on reply,task_done] [--ttl MINUTES]\n` +
+      '       timon notify list [--type T] [--archived] [--limit N] [--json] | dismiss <id…> | dismiss --all [--type T]\n');
     process.exit(64);
   }
   const urgent = argv.includes('--urgent');
@@ -3831,7 +4048,16 @@ async function cmdHealth(argv) {
   out.push(`profile      : ${h.profile}${h.appliedProfile && h.appliedProfile !== h.profile ? ` (applied: ${h.appliedProfile} ⚠)` : ''}`);
   out.push(`guard        : ${h.guardEnabled ? 'active' : 'DISABLED'}${h.systemd ? '' : ' (systemd absent)'}`);
   out.push(`missions     : ${h.liveMissions} live / ${l.maxLive} max — ${h.scopes.length} systemd scope(s)`);
-  out.push(`load         : load1 ${h.loadavg[0].toFixed(2)} on ${h.cpuCount} cores`);
+  const threshold = typeof h.loadThreshold === 'number' ? `, dispatch threshold ${h.loadThreshold.toFixed(2)}` : '';
+  out.push(`load         : load1 ${h.loadavg[0].toFixed(2)} on ${h.cpuCount} cores${threshold}`);
+  if (h.dispatchHold && typeof h.dispatchHold.since === 'number') {
+    out.push(`dispatch     : held for ${shortDuration(Date.now() - h.dispatchHold.since)}: ${h.dispatchHold.reason}`);
+  }
+  for (const c of h.backendCooldowns ?? []) {
+    const what = c.kind === 'unavailable' ? 'unavailable' : 'usage limit reached';
+    const at = new Date(c.until).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    out.push(`backend      : ${c.backend} ${what} until ${at}${c.exact ? '' : ' (estimated)'}${c.window ? `, ${c.window}` : ''}`);
+  }
   if (h.daemon) {
     out.push(`heap         : ${h.daemon.heapUsedMb} MB used / ${h.daemon.heapLimitMb} MB limit — rss ${h.daemon.rssMb} MB`);
     out.push(`sse          : ${h.daemon.sse.clients} stream(s), ${h.daemon.sse.busEventListeners} bus listener(s)`);
@@ -4035,7 +4261,7 @@ function printBackupStatus(s) {
 async function cmdComputer(argv) {
   const [sub, ...rest] = argv;
   if (sub !== 'propose') {
-    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]\n');
+    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]\n');
     process.exit(64);
   }
   const all = (name) => {
@@ -4046,10 +4272,11 @@ async function cmdComputer(argv) {
   const addApps = all('add');
   const removeApps = all('remove');
   const note = takeFlag(rest, 'note');
+  const machine = takeFlag(rest, 'machine');
   const enable = rest.includes('--enable') ? true : rest.includes('--disable') ? false : undefined;
   const agent = rest.find((a) => !a.startsWith('--'));
   if (!agent) {
-    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]\n');
+    process.stderr.write('usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]\n');
     process.exit(64);
   }
   const body = {
@@ -4057,6 +4284,7 @@ async function cmdComputer(argv) {
     ...(addApps.length ? { addApps } : {}),
     ...(removeApps.length ? { removeApps } : {}),
     ...(enable !== undefined ? { enable } : {}),
+    ...(machine !== undefined ? { machine } : {}),
     ...(note !== undefined ? { note } : {}),
   };
   const j = await http('POST', '/api/computer/proposals', body);

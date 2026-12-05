@@ -726,14 +726,19 @@ export class AcpSessionDriver implements SessionDriver {
     }
   }
 
+  /** What the request names wins; what it leaves out comes from the call the turn already announced. */
   private toRequest(req: AcpPermissionRequest): PermissionRequest {
     const call = req.toolCall;
-    const title = str(call.title);
+    const toolCallId = str(call.toolCallId);
+    const known = this.mapper.knownCall(toolCallId);
+    const title = str(call.title) ?? known?.title ?? null;
+    const kind = str(call.kind) ?? known?.kind ?? null;
+    const rawInput = call.rawInput ?? known?.rawInput;
     return {
-      toolCallId: str(call.toolCallId),
-      tool: toolName({ kind: str(call.kind), title, rawInput: call.rawInput }),
+      toolCallId,
+      tool: toolName({ kind, title, rawInput }),
       title,
-      input: call.rawInput ?? {},
+      input: rawInput ?? {},
     };
   }
 

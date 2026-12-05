@@ -43,6 +43,7 @@ import { declaresAllowedTools } from '../users/skills-mcp-guard.js';
 import { agentAvatarSchema, applyAgentAvatar } from '../agent-avatar.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, type AgentAvatarMode, type AgentLook } from '../agent-look.js';
 import { checkReportsTo } from '../reports-to.js';
+import { parseAgentDisplayName } from '../agent-display-name.js';
 import { mainSeatRemovalRefusal, renameAgentKeepingSeat } from '../main-agent.js';
 import { agentConfigRefusal, RESTRICTED } from '../users/privileged-overrides.js';
 import { withWriteOrigin } from '../write-origin.js';
@@ -51,11 +52,11 @@ import { pluginAgentOrigin } from './agent-origin.js';
 import type {
   PluginAgent, PluginAgentInput, PluginAgentPatch, PluginAgentErrorCode, PluginAgentAvatar,
   PluginAgentDeleteOptions, PluginTeam, PluginTeamInput,
-} from './contract/agents.js';
+} from './sdk-contract/agents.js';
 export type {
   PluginAgent, PluginAgentInput, PluginAgentPatch, PluginAgentErrorCode, PluginAgentAvatar,
   PluginAgentDeleteOptions, PluginTeam, PluginTeamInput,
-} from './contract/agents.js';
+} from './sdk-contract/agents.js';
 
 export class PluginAgentError extends Error {
   constructor(readonly code: PluginAgentErrorCode, message: string) {
@@ -98,6 +99,8 @@ const NameSchema = z.string().min(1).max(100).transform(normalizeAgentName)
   .refine((name) => isValidAgentName(name) && !name.startsWith('_'), 'invalid agent name');
 
 const FieldsSchema = z.object({
+  // Checked by `parseAgentDisplayName`, whose refusal says what is wrong.
+  displayName: z.string().max(1000).nullable().optional(),
   systemPrompt: z.string().max(200_000),
   role: z.string().min(1).max(32),
   backend: z.string().min(1).max(64).optional(),
@@ -174,8 +177,9 @@ const teamView = (t: { id: string; name: string; color: string | null; created_a
 export function agentsFor(scope: AgentCallerScope): ScopedAgents {
   const origin = pluginAgentOrigin(scope.pluginId);
 
-  const view = (a: { name: string; backend: string; model: string | null; project: string | null; role: string | null; has_system_prompt: boolean; created_by: string | null; look: AgentLook | null; avatar: AgentAvatarMode | null; reports_to?: string | null }): PluginAgent => ({
+  const view = (a: { name: string; display_name: string | null; backend: string; model: string | null; project: string | null; role: string | null; has_system_prompt: boolean; created_by: string | null; look: AgentLook | null; avatar: AgentAvatarMode | null; reports_to?: string | null }): PluginAgent => ({
     name: a.name,
+    displayName: a.display_name,
     backend: a.backend,
     model: a.model,
     project: a.project,
@@ -216,6 +220,14 @@ export function agentsFor(scope: AgentCallerScope): ScopedAgents {
       cfg.cwd = fields.cwd;
     }
     if (fields.directives !== undefined) cfg.directives = fields.directives ?? undefined;
+    if (fields.displayName !== undefined) {
+      try {
+        // `null` stays in the patch: the config write reads it as "clear the display name".
+        cfg.display_name = parseAgentDisplayName(fields.displayName);
+      } catch (err) {
+        throw new PluginAgentError('invalid', (err as Error).message);
+      }
+    }
     if (fields.look !== undefined) {
       try {
         // `null` stays in the patch: the config write reads it as "clear the look".

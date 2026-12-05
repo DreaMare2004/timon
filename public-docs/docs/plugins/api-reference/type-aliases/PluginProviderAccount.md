@@ -5,6 +5,8 @@
 
 > **PluginProviderAccount** = `object`
 
+An account as the account provider reads it: never a credential.
+
 ## Properties
 
 ### createdAt

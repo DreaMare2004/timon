@@ -19,6 +19,7 @@ contexts are distinct; import these contracts as types in plugin code.
 ## Type Aliases
 
 - [AccountUsage](type-aliases/AccountUsage.md)
+- [AgentsViewOptions](type-aliases/AgentsViewOptions.md)
 - [ApiErrorParams](type-aliases/ApiErrorParams.md)
 - [ApprovalScope](type-aliases/ApprovalScope.md)
 - [BackendCapabilities](type-aliases/BackendCapabilities.md)
@@ -121,9 +122,10 @@ contexts are distinct; import these contracts as types in plugin code.
 - [PluginBrowserRecordingOp](type-aliases/PluginBrowserRecordingOp.md)
 - [PluginBrowserRecordingRef](type-aliases/PluginBrowserRecordingRef.md)
 - [PluginBrowserRecordingStep](type-aliases/PluginBrowserRecordingStep.md)
-- [PluginBrowserSession](type-aliases/PluginBrowserSession.md)
+- [~~PluginBrowserSession~~](type-aliases/PluginBrowserSession.md)
 - [PluginBusinessEvent](type-aliases/PluginBusinessEvent.md)
 - [PluginBusinessEventDefinition](type-aliases/PluginBusinessEventDefinition.md)
+- [PluginBusinessEventHandler](type-aliases/PluginBusinessEventHandler.md)
 - [PluginBusinessEventInput](type-aliases/PluginBusinessEventInput.md)
 - [PluginBusinessEvents](type-aliases/PluginBusinessEvents.md)
 - [PluginCaller](type-aliases/PluginCaller.md)
@@ -320,6 +322,7 @@ contexts are distinct; import these contracts as types in plugin code.
 - [PluginQuestions](type-aliases/PluginQuestions.md)
 - [PluginRealtime](type-aliases/PluginRealtime.md)
 - [PluginRealtimeOptions](type-aliases/PluginRealtimeOptions.md)
+- [PluginReceivedBusinessEvent](type-aliases/PluginReceivedBusinessEvent.md)
 - [PluginRoleInput](type-aliases/PluginRoleInput.md)
 - [PluginRoleSpec](type-aliases/PluginRoleSpec.md)
 - [PluginRoutine](type-aliases/PluginRoutine.md)

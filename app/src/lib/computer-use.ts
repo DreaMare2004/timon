@@ -236,6 +236,20 @@ export async function requestComputerPermissions(): Promise<boolean> {
   }
 }
 
+/** The macOS list to clear: the one the card shows as missing. */
+export type ComputerPermissionKind = 'accessibility' | 'screen';
+
+/** "Reset the permission": clears this app's stale macOS entry, and the desktop asks again. */
+export async function resetComputerPermission(kind: ComputerPermissionKind): Promise<boolean> {
+  try {
+    return (await fetch('/api/ui/computer/reset_permission', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind }),
+    })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /** "Restart Timon", after Screen Recording was granted. */
 export async function restartComputerApp(): Promise<boolean> {
   try {
@@ -254,15 +268,19 @@ const UI_ALLOWED: Record<'GET' | 'POST', ReadonlySet<string>> = {
   GET: new Set(['status']),
   // The person's setup of the machine: system prompts and the restart they may need.
   // list_windows is read-only: a person fills the agent's allowed applications from it. focus_window stays the agent's.
-  POST: new Set(['status', 'list_windows', 'a11y_probe_app', 'stop', 'resume', 'request_permissions', 'restart_app']),
+  POST: new Set(['status', 'list_windows', 'a11y_probe_app', 'stop', 'resume', 'request_permissions', 'reset_permission', 'restart_app']),
 };
 
 export function uiComputerPath(method: 'GET' | 'POST', command: string): string | null {
   return UI_ALLOWED[method].has(command) ? `/api/computer/${command}` : null;
 }
 
-/** The only body the UI proxy forwards: a window id for the probe, nothing for every other command. */
+/** The only bodies the UI proxy forwards: a window id for the probe, a fixed kind for the reset, nothing for every other command. */
 export function uiComputerBody(command: string, raw: unknown): Record<string, unknown> | null {
+  if (command === 'reset_permission') {
+    const kind = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).kind : undefined;
+    return kind === 'accessibility' || kind === 'screen' ? { kind } : null;
+  }
   if (command !== 'a11y_probe_app') return {};
   const id = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).windowId : undefined;
   return typeof id === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(id) ? { windowId: id } : null;
@@ -350,6 +368,22 @@ export async function fetchComputerHosts(): Promise<ComputerHost[] | null> {
   try {
     const r = await fetch('/api/ui/computer/hosts', { cache: 'no-store' });
     return r.ok ? parseComputerHosts(await r.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The name of the machine the daemon runs on, as the hosts list gives it; null when absent. */
+export function parseThisMachine(raw: unknown): string | null {
+  const name = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).thisMachine : undefined;
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
+}
+
+/** The name of the machine the daemon runs on, or null when the list cannot be read. */
+export async function fetchThisMachine(): Promise<string | null> {
+  try {
+    const r = await fetch('/api/ui/computer/hosts', { cache: 'no-store' });
+    return r.ok ? parseThisMachine(await r.json()) : null;
   } catch {
     return null;
   }

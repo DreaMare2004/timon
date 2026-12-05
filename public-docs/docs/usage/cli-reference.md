@@ -54,12 +54,18 @@ Agents & missions:
   timon agent create <name> [flags]       new agent (prompt via --prompt-file or stdin)
   timon agent update <name> [flags]       partial update (omit prompt to leave unchanged)
     flags: --backend NAME          --model SLUG   --permission-mode MODE
+           --reasoning-effort LEVEL (checked by the daemon against the model; null clears)
            --cwd PATH               --project SLUG
+           --role ROLE              (coder, reviewer, merger, research, ops, librarian,
+                                    orchestrator…; a new agent without one is an orchestrator)
            --skills a,b,c           --mcp-servers a,b   (repeatable or comma-sep)
            --allowed-tools …        --disallowed-tools …   --excluded-mcp-servers …
            --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
+    update only: --timeout SECONDS  limit per daemon request or stdin read (default 60)
+           --display-name "Any Name"     (the name shown on screen, free text; "" or null clears it;
+                                          the identifier <name> does not change)
     (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
      with git; in auto mode the claude CLI ignores Bash and Bash(*): use acceptEdits)
     (--skills is the whole checked set, stored as the agent's skill attachments:
@@ -162,7 +168,7 @@ Tasks (Kanban backlog):
   timon task get <id>
   timon task create --title TEXT --agent NAME [--type code|review|merge|research|doc|chore] [--project SLUG] [--description D] [--priority 1-5]
                    [--base BRANCH] [--todo TODO_ID] [--plan-group NAME] [--landing pr|local]
-                   [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
+                   [--model SLUG] [--reasoning-effort LEVEL] [--permission-mode default|acceptEdits|bypassPermissions]
                    [--fallback-backend NAME|none] [--fallback-model SLUG]
                    [--deps id1,id2] [--scheduled ISO8601]
                    [--extra-skills s1,s2] [--extra-mcp mcp1,mcp2]
@@ -176,6 +182,9 @@ Tasks (Kanban backlog):
   timon task mark-as-failed [id] --reason TEXT closes it as BLOCKED
   timon task attach <id> --series ID|current   attaches the task's chain (root, reviews, merge, doc)
                                                to a series and its pilot; current = this mission
+  timon task retry <id> [--agent NAME] [--backend B --model M]
+                                               runs a BLOCKED task again now (clears a quota wait), on another
+                                               agent or backend if given; its chain is kept
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
 
@@ -205,6 +214,8 @@ Worktrees (git isolation per code task):
   timon worktree info <task-id>                show path/branch/base/merged-sha
   timon worktree create <task-id> [--base B]   force-create (dispatcher does it automatically for type=code)
   timon worktree dispose <task-id>             removes worktree + local branch of a DONE task, once clean and merged
+  timon worktree detach <task-id> [--discard [--yes]]
+                                             removes the worktree, keeps its branch and commits
 
 Pull requests (projects whose jobs land through one, see set-integration):
   timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
@@ -242,7 +253,7 @@ Projects (agent roles per project):
   timon project update <slug> [--name TEXT] [--cwd PATH] [--workspace NAME] [--create-workspace]
                        [--color #RRGGBB] [--icon TEXT] [--speech TEXT] [--kind TEXT] [--status TEXT]
                                              edits what you pass; an empty value clears workspace, speech, icon, kind
-  timon workspace list [--json]                workspaces (poles) with their lead agent and projects
+  timon workspace list [--json]                workspaces with their lead agent and projects
   timon project demo                           creates the demo project (a small sample repository)
 
 Routines (cron → creates a Kanban task on each due tick):
@@ -270,11 +281,12 @@ Workflows (graphs of nodes — agents, conditions, waits — run from a publishe
                                              (reads TIMON_WORKFLOW_RUN_ID and TIMON_WORKFLOW_NODE_ID)
 
 Triggers (source → filter → actions, run unattended):
-  timon trigger list [--source schedule|webhook|event]
+  timon trigger list [--source schedule|webhook|event] (plugin events appear as <plugin-id>:<name>@<version>)
   timon trigger create --source schedule --name TEXT --cron EXPR [--tz ZONE] --action JSON ...
   timon trigger create --source webhook --name TEXT --slug NAME --auth github|gitlab|standard|generic
                        [--filter JSON] --action JSON ...   prints the secret ONCE
-  timon trigger create --source event --name TEXT --event KIND [--filter JSON] --action JSON ...
+  timon trigger create --source event --name TEXT --event EVENT [--filter JSON] --action JSON ...
+    EVENT is a built-in kind or a plugin event name: <plugin-id>:<name>@<version>.
                        shortcuts instead of --action: --todo TEXT [--project SLUG] | --notify TITLE
                        | --task-agent NAME --prompt TEXT
                        | --script BIN [--arg A ...] --cwd DIR [--env SECRET ...] [--timeout SECONDS]
@@ -284,9 +296,10 @@ Triggers (source → filter → actions, run unattended):
                                              scripts agents asked for, waiting for you
   timon trigger approve|reject <proposal-id> creates the trigger as yours, or drops it (never from a mission)
   timon trigger approve-script <id|slug>     approves its scripts' files as they are now; a run whose files
-                                             changed since the last approval is refused (never from a mission)
+                                             changed since the last approval is refused (from a mission only in Bypass)
   timon trigger test <id|slug> [--payload JSON] [--header Name:Value ...] [--execute]
-                                             dry run unless --execute
+                                             dry run unless --execute; for a plugin event
+                                             (<plugin-id>:<name>@<version>) --payload is its payload
   timon trigger remove <id|slug>
 
 Pipelines (multi-agent workflow templates → Kanban tasks):
@@ -312,6 +325,8 @@ Notifications (human center — sidebar canvas):
   timon notify action_required <title…> [--body TEXT] [--urgent] [--dismiss-on reply,task_done] [--ttl MIN]
                        closes by itself on the human's reply in the mission (default), the task's DONE, or after --ttl (default 24 h with no trigger, 7 days with one)
     --mission-id is auto-injected from TIMON_MISSION_ID if not provided.
+  timon notify list [--type T] [--archived] [--limit N] [--json]   active cards (archived ones with --archived)
+  timon notify dismiss <id…> | --all [--type T]                    closes cards, as the app's buttons do
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
   timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
@@ -418,7 +433,7 @@ Widget arrangement of the user's screen (an agent's mission owner):
                                              current arrangement → Layouts menu
 
 Computer use (an agent's mission, the user decides):
-  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+  timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
                                              a card the user allows or refuses; nothing changes by itself
 
 Island workspace of the user's screen (an agent's mission owner):
@@ -664,10 +679,10 @@ usage: timon agent create <name> [--prompt-file PATH] [--backend …] [--model �
        (system prompt: pipe on stdin or pass --prompt-file)
 ```
 
-### timon agent update name [--prompt-file PATH] [--backend …] [--model …] …
+### timon agent update name [--timeout SECONDS] [--prompt-file PATH] [--backend …] …
 
 ```text
-usage: timon agent update <name> [--prompt-file PATH] [--backend …] [--model …] …
+usage: timon agent update <name> [--timeout SECONDS] [--prompt-file PATH] [--backend …] [--model …] …
        (everything optional; supply only the fields to change)
 ```
 
@@ -745,7 +760,7 @@ usage: timon task get <id>
 usage: timon task create --title TEXT --agent NAME [--description D] [--priority 1-5]
        [--type code|review|merge|research|doc|chore] [--project SLUG] [--base BRANCH]
        [--pipeline full|code-self|code-group] [--group-id ID] [--plan-group NAME] [--todo ID] [--landing pr|local]
-       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
+       [--backend NAME] [--model SLUG] [--reasoning-effort LEVEL] [--permission-mode default|acceptEdits|bypassPermissions]
        [--fallback-backend NAME|none] [--fallback-model SLUG]
        [--deps id1,id2] [--scheduled ISO] [--extra-skills s1,s2] [--extra-mcp m1,m2]
        [--allow "Bash(timon:*),Read(/tmp/*)"]
@@ -767,6 +782,12 @@ usage: timon task mark-merged <id> --sha SHA [--comment TEXT]
 
 ```text
 usage: timon task attach <id> --series ID|current
+```
+
+### timon task retry id [--agent NAME] [--backend B --model M]
+
+```text
+usage: timon task retry <id> [--agent NAME] [--backend B --model M]
 ```
 
 ### timon task mark-as-done [id] --comment TEXT | --comment-file PATH | --comment-stdin
@@ -803,7 +824,7 @@ usage: timon task delete <id> [--chain]
 ### timon task …
 
 ```text
-usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|update|delete> …
+usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|retry|update|delete> …
 ```
 
 ### timon series fallback set --scope orchestrator|code|review|merge|doc|chore|* 
@@ -872,10 +893,16 @@ usage: timon worktree create <task-id> [--base BRANCH]
 usage: timon worktree dispose <task-id>
 ```
 
-### timon worktree info|create|dispose task-id …
+### timon worktree detach task-id [--discard [--yes]]
 
 ```text
-usage: timon worktree <info|create|dispose> <task-id> …
+usage: timon worktree detach <task-id> [--discard [--yes]]
+```
+
+### timon worktree info|create|dispose|detach task-id …
+
+```text
+usage: timon worktree <info|create|dispose|detach> <task-id> …
 ```
 
 ### timon job branch branch [--series ID]
@@ -1118,6 +1145,12 @@ usage: timon memory show <project|agent> <id> [file]
 usage: timon memory <rule <add|list|rm> | search <query…> | overview | show <project|agent> <id> [file]>
 ```
 
+### timon notify dismiss id… | --all [--type report|alert|action_required]
+
+```text
+usage: timon notify dismiss <id…> | --all [--type report|alert|action_required]
+```
+
 ### timon browser recording get id
 
 ```text
@@ -1152,7 +1185,7 @@ usage: timon docs search <words...> [--limit N] [--json]
 ### timon computer propose agent [--add APP]... [--remove APP]... [--enable|--disable] …
 
 ```text
-usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--note TEXT]
+usage: timon computer propose <agent> [--add APP]... [--remove APP]... [--enable|--disable] [--machine NAME|ID] [--note TEXT]
 ```
 
 ### timon widgets preset-save name [--view PATH] [--project SLUG] [--replace]

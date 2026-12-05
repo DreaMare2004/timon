@@ -1,4 +1,5 @@
 import { daemonMessage } from './daemon-message.js';
+import type { DispatchHold } from './dispatch-wait.js';
 import { assertFreeAccountAccess } from './users/free-access.js';
 import { noteProviderSignedIn, noteProviderSignedOut } from './backends/sign-in-state.js';
 import { assertLicensedExecution } from './license/capabilities.js';
@@ -23,7 +24,8 @@ import {
 } from './paths.js';
 import { appendDatedLog } from './log-file.js';
 import { createNotification } from './notifications.js';
-import { db, dbApi, type RenamedAgentTrigger, type Source, type MemoryRuleRow } from './db.js';
+import { db, dbApi, type MissionRow, type RenamedAgentTrigger, type Source, type MemoryRuleRow, type WorkflowRunRow } from './db.js';
+import { assistantCostDelta, newCostTally, resultCostDelta, type CostTally } from './mission-cost.js';
 import { originFromSpawnSource, type UserEventOrigin } from './user-origin.js';
 import type { PromptPresentation } from './prompt-presentation.js';
 import { recordRequestDelivery } from './agent-request-replies.js';
@@ -33,6 +35,7 @@ import {
   restoreAgentBrowserProfiles, revokeAgentBrowserGrants,
 } from './browser-profiles.js';
 import { projectOfTask, resolveBrowserProject, taskIdOfSource } from './browser-project.js';
+import { resolveMissionCwd } from './mission-cwd.js';
 import { noteToolCalls, noteToolResults, type WriteScope } from './cross-project-writes.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
@@ -62,17 +65,18 @@ import type { FenceTarget } from './host/isolation.js';
 import { journalDirectSkillReads } from './skill-reads.js';
 import {
   getBackend, backendMetadata, assertBackendEnabled, backendForModel, catalogBackend, catalogClaimsModel, asBackendName,
-  ASSISTANT_DELTA, PROVIDER_RETRY, backendCapabilities, backendNames, canReadSkillOnDemand, defaultBackendName, implicitBackendName,
+  ASSISTANT_DELTA, PROVIDER_RETRY, backendCapabilities, backendNames, canReadSkillOnDemand, defaultBackendName, implicitBackendName, nativeRewindStrategy,
   type Backend, type BackendCapabilities, type BackendName, type BuildSpawnOpts, type ImageAttachment, type NormalizedEvent, type SpawnResult,
   type RemoteSessionHost, type RemoteSessionResume, type SessionDriver, type SessionEnd,
   type PermissionModel,
   type SpanState,
 } from './backends/index.js';
-import { ROLE_REGISTRY, getRole, withCurrentCloseFlags, type AgentRoleId } from './agent-roles.js';
+import { ROLE_REGISTRY, getRoleForAgent, withCurrentCloseFlags, type AgentRoleId } from './agent-roles.js';
 import type { InterruptionReason } from './interruption.js';
 import { assertUsableCwd, CwdUnusableError } from './cwd-check.js';
 import { catalogKeeping, mascotPartCatalog, parseAgentAvatar, parseAgentLook, readAgentAvatar, readAgentLook, type AgentAvatarMode, type AgentLook } from './agent-look.js';
-import { bestRateLimit } from './rate-limit.js';
+import { parseAgentDisplayName, readAgentDisplayName } from './agent-display-name.js';
+import { bestRateLimit, isOverloadedEvent } from './rate-limit.js';
 import {
   classifyTurnFailure, isFailedResult, resultFailureText, tallyProviderRetry, turnRetryDelayMs, turnRetryPrompt,
   type ProviderRetryTally, type TransientFailureFields,
@@ -81,7 +85,7 @@ import { loadSpanState, recordSpans } from './trace-recorder.js';
 import { DEFAULT_MAX_LINE_CHARS, fromLegacy, openProcessSession, openRemoteSession } from './backends/engine/index.js';
 import {
   sterileResultSignature, sterileExitSignature, noteSterileTurn, noteProductiveTurn,
-  isAuthFailureEvent,
+  isAuthFailureEvent, isRequestErrorEvent,
 } from './backend-breaker.js';
 import {
   noteBackendRateLimit,
@@ -372,6 +376,8 @@ export type RunningAgent = {
    *  this turn (cf. `isAuthFailureEvent`). Consumed by the turn's `result`,
    *  where it makes the breaker trip on the first bounce. */
   authFailed: boolean;
+  /** A request refusal can arrive on the assistant frame before the result. */
+  requestRefused?: boolean;
   /** Set when stderr signals that the session we tried to `--resume` no
    *  longer exists (cf. Backend.isSessionNotFoundError). On a resuming spawn
    *  that exits non-zero, this triggers a one-shot retry of the same turn
@@ -461,6 +467,9 @@ export type RunningAgent = {
    *  reset when the turn closes. What makes a failure that says nothing
    *  readable as the end of a series of transport failures (TODO #459). */
   providerRetries?: ProviderRetryTally;
+  /** What THIS process has spent so far, cf. `mission-cost.ts`. Per process:
+   *  the CLI's cumulative count starts over in each one. */
+  cost: CostTally;
 };
 
 const running = new Map<string, RunningAgent>();
@@ -567,6 +576,14 @@ export function clientTurnState(missionId: string, turnEnded: boolean): { turnAc
   };
 }
 
+/** Is the mission working right now, as every activity view reads it? A
+ *  persistent backend's mission stays `running` in the database between two
+ *  turns, so the status alone counts an agent that finished its turn as busy.
+ *  A replay Timon still owes counts as work in progress (TODO #666). */
+export function missionTurnActive(missionId: string): boolean {
+  return clientTurnState(missionId, false).turnActive;
+}
+
 /* ────────────────────────────────────────────────────────────────────────────
    Concurrency guards (anti-freeze) — global cap + load watchdog
    ──────────────────────────────────────────────────────────────────────────── */
@@ -621,7 +638,7 @@ export function loadStatus(): { high: boolean; load1: number; threshold: number 
  *  autonomous spawners (dispatcher, wake) so they DEFER rather than launch
  *  when we are at the global cap or overheating. Returns ok=false + a
  *  human-readable reason. */
-export function canSpawnMission(): { ok: boolean; reason?: string } {
+export function canSpawnMission(): { ok: boolean; reason?: string; hold?: DispatchHold } {
   const live = running.size;
   if (live >= GLOBAL_MAX_LIVE()) {
     // The slots are often held by processes that have nothing left to do: a
@@ -630,15 +647,14 @@ export function canSpawnMission(): { ok: boolean; reason?: string } {
     // way on 2026-09-19 and stopped the dispatcher for good (#113). One of
     // them gives its slot back now; the caller's own retry takes it.
     const freed = evictIdleMission();
-    return {
-      ok: false,
-      reason: `global cap reached (${live}/${GLOBAL_MAX_LIVE()} live missions)` +
-        (freed ? ` — idle mission ${freed.slice(0, 8)} released, retrying shortly` : ''),
-    };
+    const reason = `global cap reached (${live}/${GLOBAL_MAX_LIVE()} live missions)` +
+      (freed ? ` — idle mission ${freed.slice(0, 8)} released, retrying shortly` : '');
+    return { ok: false, reason, hold: { code: 'global_cap', reason, current: live, max: GLOBAL_MAX_LIVE() } };
   }
   const ld = loadStatus();
   if (ld.high) {
-    return { ok: false, reason: `high load (load1=${ld.load1.toFixed(2)} > threshold ${ld.threshold.toFixed(2)})` };
+    const reason = `high load (load1=${ld.load1.toFixed(2)} > threshold ${ld.threshold.toFixed(2)})`;
+    return { ok: false, reason, hold: { code: 'load', reason, load1: ld.load1, threshold: ld.threshold } };
   }
   return { ok: true };
 }
@@ -781,6 +797,8 @@ type PreambleContext = {
    *  `danger-full-access`): nothing arbitrates its tool uses, so the preamble
    *  must not send it to ask for a permission it already holds. */
   unguarded: boolean;
+  /** The agent the preamble is built for, when it has a display name: the user calls it by that name, tools by its identifier. */
+  named?: { name: string; displayName: string };
 };
 
 /**
@@ -821,6 +839,19 @@ const UNGUARDED_MODES: ReadonlySet<string> = new Set(['bypassPermissions', 'dang
 /** Whether `mode`, the level the backend really runs, leaves every tool use unguarded. */
 export function runsUnguarded(mode: string | null | undefined): boolean {
   return typeof mode === 'string' && UNGUARDED_MODES.has(mode);
+}
+
+/**
+ * Said only to an agent the user gave a display name: without one the two
+ * names are the same and the line would cost tokens for nothing. The name is
+ * the user's free text, so it is quoted as data (`JSON.stringify`).
+ */
+function agentNamingBlock(named: PreambleContext['named']): string {
+  if (!named) return '';
+  return `
+The user named you ${JSON.stringify(named.displayName)}: that is the name people read on screen and call you
+by. Your identifier is \`${named.name}\`: tools, messages and other agents address you by it.
+`;
 }
 
 /** How an agent talks to the others and starts work: MCP tools of `timon`. */
@@ -986,7 +1017,7 @@ function timonPreambleHead(ctx: PreambleContext): string {
 You are spawned by **Timon**, a local-first multi-agent platform running on the user's
 machine. This describes Timon only: the user's own conventions come from the global
 instructions, your identity docs, your memory rules and the project's AGENTS.md / CLAUDE.md.
-
+${agentNamingBlock(ctx.named)}
 ## Where things live
 
 ${hostOsBullet()}
@@ -1545,7 +1576,7 @@ export function buildPromptSegments(
   // Placed after the TIMON preamble and before system-prompt.md so the
   // model sees its trade first, then its specific personality. Memory comes
   // after both (see the segment order below).
-  const role = getRole(cfg.role);
+  const role = getRoleForAgent(cfg.role);
   const customDirectives = (cfg.directives ?? '').trim();
   // `SOUL.md` is the identity the USER wrote (onboarding, then the docs tab of
   // the agent form). It comes before the role so a personality the user chose
@@ -1562,6 +1593,7 @@ export function buildPromptSegments(
   const unguarded = runsUnguarded(resolvedPermissionModeFor(backend.name, cfg.permission_mode));
   const inj = collectMemoryInjection(agentName, cfg, missionText);
   const memory = formatMemoryInjection(inj);
+  const shownAs = readAgentDisplayName(cfg.display_name);
 
   const segments: PromptSegment[] = [];
   // Glue between segments belongs to the segment it precedes.
@@ -1581,6 +1613,7 @@ export function buildPromptSegments(
       timonMcp: backendCapabilities(backend.name).timonMcp,
       chrome: backendCapabilities(backend.name).timonMcp && anyProfilePaired(),
       unguarded,
+      ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
     }));
     push('backend', backendContextBlock(backend, model, unguarded));
   }
@@ -2025,6 +2058,32 @@ function chatAttachmentsFolder(missionId: string): string | null {
 }
 
 /**
+ * The series whose worktree folder `pr_branch` gives this mission, resolved as
+ * the route resolves it, when the mission pilots it now. A mission that runs a
+ * Kanban task and pilots no series yet gets none: it codes in its task's
+ * worktree, and its fence would otherwise leave an empty folder behind.
+ */
+function pilotSeriesOf(missionId: string): string | undefined {
+  const known = dbApi.seriesIdForMission(missionId);
+  const seriesId = known ?? missionId;
+  if ((dbApi.seriesPilotMission(seriesId) ?? seriesId) !== missionId) return undefined;
+  if (!known && missionRunsTask(missionId)) return undefined;
+  return seriesId;
+}
+
+function missionRunsTask(missionId: string): boolean {
+  if (dbApi.getTaskByMission(missionId)) return true;
+  // At launch the task is only in the source meta: the task row names its mission later.
+  const meta = dbApi.getMissionRunner(missionId)?.source_meta;
+  if (!meta) return false;
+  try {
+    return taskIdOfSource({ channel: '', meta: JSON.parse(meta) as unknown }) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * What the fence of a mission needs beyond its working directory
  * (`host/isolation.ts`, `FenceTarget`): who it is, the subscription account
  * and provider plugin it runs on, the profile whose folder of the plugin's
@@ -2060,6 +2119,7 @@ export function missionFenceTarget(input: {
     // `workspace` exception of the fence.
     agentCwd: configuredAgentCwd(input.agentName),
     project: input.project || undefined,
+    pilotSeriesId: pilotSeriesOf(input.missionId),
     // An account's folder, or the host's sign-in kept by Timon (`host-sign-in.ts`).
     account: credentialAccountOf(input.backend) ?? undefined,
     providerPlugin: backendOwnerPlugin(input.backend) ?? undefined,
@@ -2344,6 +2404,8 @@ async function spawnTurn(args: {
   message: string;
   images?: ImageAttachment[];
   resumeSession: string | null;
+  /** A rewind's cut point in `resumeSession` (`BuildSpawnOpts.resumeAt`). */
+  resumeAt?: string;
   logUser: boolean;
   /** Persist only the new input when the actual prompt also replays history. */
   logMessage?: string;
@@ -2401,6 +2463,13 @@ async function spawnTurn(args: {
     // timon/task/* branch — no need to touch the agent's persistent
     // cwd.
     cfg.cwd = missionRow.cwd_override;
+  } else if (!cfg.cwd && !isRemoteBackend(cfg.backend)) {
+    // Neither the mission nor its agent has a folder: the project's, if it has a
+    // usable one, instead of the daemon's own (#143). Set on `cfg` so the fence,
+    // the write scope and both launch paths (process and ACP) see the same folder.
+    cfg.cwd = resolveMissionCwd({
+      taskProject: projectOfTask(missionRow?.task_id ?? null), agentProject: cfg.project,
+    }) ?? undefined;
   }
   if (missionRow?.permission_mode_override) {
     cfg.permission_mode = missionRow.permission_mode_override;
@@ -2547,6 +2616,7 @@ async function spawnTurn(args: {
     message,
     images,
     resumeSession,
+    ...(resumeSession && args.resumeAt ? { resumeAt: args.resumeAt } : {}),
     cfg,
     missionId,
     memoryDir,
@@ -2583,6 +2653,7 @@ async function spawnTurn(args: {
     authFailed: false,
     sessionNotFound: false,
     spans: loadSpanState(missionId),
+    cost: newCostTally(),
     permissionMode: cfg.permission_mode,
     fence: launched?.fence ?? null,
     writeScope: {
@@ -2740,7 +2811,24 @@ async function spawnTurn(args: {
     // second failed `result` is read, which must still read as an echo.
     if (agent.terminationIntent) cancelTurnRetry(missionId);
     else if (turnRetryPending(missionId)) return;
-    const failed = exitCode !== 0;
+    if (agent.turnActive && agent.requestRefused && !agent.authFailed && !agent.interruptedBy
+        && !agent.terminationIntent && !agent.sessionNotFound && !agent.steerCancelled) {
+      // Some CLIs exit after the error frame, before reporting a result.
+      agent.interruptedBy = 'request_refused';
+    }
+    const requestRefused = agent.interruptedBy === 'request_refused';
+    const failed = exitCode !== 0
+      || (requestRefused && !agent.terminationIntent && !!dbApi.getTaskByMission(missionId));
+    // A cut point the CLI refused without answering (an older build rejects
+    // `--resume-session-at` as an unknown option) is handled as one it cannot
+    // find: summary mode below, instead of a turn with no context at all.
+    // Only when the CLI said nothing: after any output the turn ran, and
+    // replaying it in summary mode would repeat its side effects. A request
+    // the provider refused is its own failure, never a missing cut point.
+    if (failed && !requestRefused && args.resumeAt && agent.turnActive && !agent.terminationIntent
+        && !agent.rateLimited && !agent.authFailed && agent.lastOutputAt === undefined) {
+      agent.sessionNotFound = true;
+    }
     // The turn ended without the backend ever answering, and nobody asked it to stop: the user
     // would otherwise see "thinking", then nothing (TIM-0049). Say that, and show what it wrote.
     if (agent.turnActive && !agent.interruptedBy && !agent.terminationIntent
@@ -2802,7 +2890,9 @@ async function spawnTurn(args: {
     // message was already logged on the first attempt. The new session
     // id will be persisted via the init event.
     if (failed && resumeSession && agent.sessionNotFound) {
-      console.warn(
+      // A rewind's cut point the provider cannot find: summary mode, as when its strategy throws.
+      if (args.resumeAt) console.warn(`[rewind] mission ${missionId.slice(0, 8)} on ${backend.name}: cannot resume at ${logField(args.resumeAt)} — summary mode`);
+      else console.warn(
         `[${backend.name}:${missionId.slice(0, 8)}] session ${resumeSession.slice(0, 8)} ` +
           `not found — replaying mission context on a fresh session`,
       );
@@ -2810,7 +2900,10 @@ async function spawnTurn(args: {
       // events yet, its conversation lives on the mission the session came from.
       const sourceMissionId = dbApi.getMissionBySessionId(resumeSession)?.id;
       dbApi.clearMissionSession(missionId);
-      spawnRecoveredTurn({ ...args, logUser: false }, historyEventId, sourceMissionId).catch((err) => {
+      const recovered = args.resumeAt
+        ? spawnRecoveredTurn({ ...args, resumeAt: undefined, logUser: false }, undefined, undefined, 'summary')
+        : spawnRecoveredTurn({ ...args, logUser: false }, historyEventId, sourceMissionId);
+      recovered.catch((err) => {
         process.stderr.write(
           `[${backend.name}:${missionId.slice(0, 8)}] fresh-fallback failed: ${(err as Error).message}\n`,
         );
@@ -2829,7 +2922,11 @@ async function spawnTurn(args: {
     // exits 0 on SIGTERM, and a one-shot exit 0 reads as a clean turn end — the
     // killed mission stayed `running`, the wake loop asked it whether its task
     // was finished, and that resume found no rollout (TIM-0111).
-    if (backend.finishMissionOnExit || failed || agent.terminationIntent) {
+    // Workflow nodes need no further turns once their attempt has settled.
+    // Keep a pilot available until the run and its queued reports are done.
+    const workflowDone = !backend.persistentProcess && !failed && !agent.terminationIntent && missionRow?.workflow_run_id
+      && workflowMissionDone(missionRow, dbApi.getWorkflowRun(missionRow.workflow_run_id));
+    if (backend.finishMissionOnExit || failed || agent.terminationIntent || workflowDone) {
       // Mission ALREADY terminal: someone else finalized it before us
       // (kill API, a leaked registry entry's reap, boot's zombie sweep).
       // `finishMission` isn't idempotent — it rewrites `status`/`ended_at`
@@ -2889,7 +2986,7 @@ async function spawnTurn(args: {
             // stay legible on the Kanban, and it's not replayable.
             : intent === 'interrupted' ? 'stopped'
               : intent === 'idle' || intent === 'stopped' ? 'killed'
-                : 'crash';
+                : requestRefused ? 'request_refused' : 'crash';
       const effectiveReason = dbApi.finishMission(missionId, status, exitCode ?? 1, reason);
       bus.publish({ kind: 'mission_complete', missionId, status, exitCode: exitCode ?? 1, reason: effectiveReason });
       appendAgentLog(agentName, {
@@ -3108,6 +3205,11 @@ export async function sendToAgent(
     presentation,
     agentCommand: turn.agentCommand,
   };
+  const rewind = dbApi.getPendingRewind(missionId);
+  if (rewind) {
+    await spawnRewoundTurn(nextTurn, rewind);
+    return 'delivered';
+  }
   const backendId = m.backend_override ?? cfg.backend ?? defaultBackendName();
   const replay = turn.replayContext && owesContextReplay(m, backendId);
   if (turn.replayContext && !replay && !m.session_id) {
@@ -3278,7 +3380,8 @@ export async function respawnWithResume(
   const live = running.get(missionId);
   if (live && (!live.terminationIntent || await outliveStoppingProcess(live))) return false; // still alive → sendToAgent
   const m = dbApi.getMission(missionId);
-  if (!m || (!m.session_id && !turn.replayContext)) return false;
+  const rewind = m ? dbApi.getPendingRewind(missionId) : null;
+  if (!m || (!m.session_id && !turn.replayContext && !rewind)) return false;
   if (origin?.turn_retry === undefined) cancelTurnRetry(missionId);
   dbApi.reopenMission(missionId);
   const nextTurn = {
@@ -3294,7 +3397,8 @@ export async function respawnWithResume(
     agentCommand: turn.agentCommand,
   };
   try {
-    await (m.session_id ? spawnTurn(nextTurn) : spawnRecoveredTurn(nextTurn));
+    await (rewind ? spawnRewoundTurn(nextTurn, rewind)
+      : m.session_id ? spawnTurn(nextTurn) : spawnRecoveredTurn(nextTurn));
   } catch (err) {
     // Explicit cause: the exception happened AT LAUNCH (missing system
     // prompt, binary not found…). It's a crash, not a mystery — saying so
@@ -3758,7 +3862,8 @@ async function replayMissionContext(
   continuation: string | null,
   throughEventId?: number,
   sourceMissionId?: string,
-): Promise<string> {
+  choice: SwitchContextChoice = 'auto',
+): Promise<string | null> {
   const mission = dbApi.getMission(missionId);
   if (!mission) throw new Error('mission not found');
   const cfg = loadConfig(mission.agent_name);
@@ -3766,12 +3871,15 @@ async function replayMissionContext(
   const model = missionModel(cfg, mission);
   const { summarizeForSwitch, buildBackendSwitchKickoff, estimateTokens } = await import('./summary.js');
   let historyId = missionId;
-  let plan = await planSwitchContext(missionId, backend, 'auto', throughEventId);
+  let plan = await planSwitchContext(missionId, backend, choice, throughEventId);
   if (plan.mode === 'none' && sourceMissionId && sourceMissionId !== missionId
       && dbApi.getMission(sourceMissionId)?.owner_user_id === mission.owner_user_id) {
     historyId = sourceMissionId;
     plan = await planSwitchContext(historyId, backend, 'auto');
   }
+  // A summary demanded of an empty thread is no context at all: the turn goes
+  // out alone, with no recovery notice announcing a loss that did not happen.
+  if (plan.mode === 'none' && choice === 'summary') return null;
   let mode: SwitchContextMode = plan.mode;
   let context = plan.mode === 'transcript' ? plan.transcript : '';
   // Even when auto always summarizes (threshold=0), a failed summarizer
@@ -3805,14 +3913,19 @@ async function spawnRecoveredTurn(
   turn: Parameters<typeof spawnTurn>[0],
   throughEventId?: number,
   sourceMissionId?: string,
+  choice: SwitchContextChoice = 'auto',
 ): Promise<void> {
   backendSwitches.add(turn.missionId);
   try {
     const kickoff = await replayMissionContext(
-      turn.missionId, turn.agentCommand ? null : turn.message, throughEventId, sourceMissionId,
+      turn.missionId, turn.agentCommand ? null : turn.message, throughEventId, sourceMissionId, choice,
     );
     // Stopped during the summary: whoever closed it already told everyone.
     if (dbApi.getMission(turn.missionId)?.status !== 'running') return;
+    if (kickoff === null) {
+      await spawnTurn({ ...turn, resumeSession: null, reattach: undefined });
+      return;
+    }
     await spawnTurn({
       ...turn, message: kickoff, resumeSession: null, agentCommand: false, reattach: undefined,
       logMessage: turn.logMessage ?? turn.message,
@@ -3820,6 +3933,84 @@ async function spawnRecoveredTurn(
   } finally {
     backendSwitches.delete(turn.missionId);
   }
+}
+
+/**
+ * Rewinds a chat to one of its user messages (docs/specs/rewind.md § 8): that
+ * message and everything after it leave the thread, and the cut waits for the
+ * next spawn. Runs no model. An idle live process is stopped, without
+ * `dispose`: a native cut may need the provider's store, and the next message
+ * must relaunch on the cut instead of talking to a process that remembers.
+ * Throws `TurnInFlightError` while a turn runs or is being prepared. Returns the
+ * id of the `rewind` event.
+ */
+export async function rewindMissionTo(missionId: string, fromEventId: number): Promise<number> {
+  const live = running.get(missionId);
+  if (live?.turnActive || turnPreparing(missionId) || turnRetryAwaited(missionId)) {
+    throw new TurnInFlightError('a turn is in progress — wait for it to finish (or stop it) before rewinding');
+  }
+  // Held like a backend switch: a message sent while the process stops waits.
+  backendSwitches.add(missionId);
+  try {
+    if (live) {
+      live.terminationIntent = 'stopped';
+      await stopProcessAndWait(live);
+    }
+    const rewindId = db.transaction(() => {
+      const sessionId = dbApi.getMission(missionId)?.session_id ?? null;
+      const id = dbApi.rewindMission(missionId, fromEventId);
+      // Nothing may resume the session that still holds the cut part.
+      dbApi.clearMissionSession(missionId);
+      dbApi.setPendingRewind(missionId, sessionId, id);
+      return id;
+    })();
+    const payload = { type: 'rewind', from_event_id: fromEventId };
+    bus.publish({ kind: 'event', missionId, type: 'rewind', timestamp: Date.now(), payload, id: rewindId });
+    return rewindId;
+  } finally {
+    backendSwitches.delete(missionId);
+  }
+}
+
+/**
+ * Takes back the rewinds made since the user last sent something
+ * (`dbApi.undoRewind`): the thread and the session come back as they were.
+ * Null when there is nothing left to take back. Throws `TurnInFlightError`
+ * while a turn runs or is being prepared.
+ */
+export function undoMissionRewind(missionId: string): number | null {
+  if (running.get(missionId)?.turnActive || turnPreparing(missionId) || turnRetryAwaited(missionId)) {
+    throw new TurnInFlightError('a turn is in progress — the rewind can no longer be undone');
+  }
+  return dbApi.undoRewind(missionId);
+}
+
+/**
+ * The first turn after a rewind ("Provider session cut"): the backend's own cut
+ * when it has one (`SessionStrategy.rewind`); otherwise, and on any failure of
+ * it, a fresh session seeded with a summary of the visible thread, or the
+ * message alone when nothing is left before the cut. The pending cut is spent
+ * once a turn answers (or a new session is recorded): a launch that throws or
+ * dies first keeps it, so the next message cuts again instead of starting with
+ * no context at all (the session was cleared).
+ */
+async function spawnRewoundTurn(
+  turn: Parameters<typeof spawnTurn>[0],
+  pending: { session_id: string | null },
+): Promise<void> {
+  const m = dbApi.getMission(turn.missionId);
+  const backend = m?.backend_override ?? loadConfig(turn.agentName).backend ?? defaultBackendName();
+  const native = pending.session_id ? nativeRewindStrategy(backend) : null;
+  let plan: { readonly resume: string | null; readonly resumeAt?: string } | null = null;
+  if (native && pending.session_id) {
+    try {
+      plan = await native({ missionId: turn.missionId, sessionId: pending.session_id, events: dbApi.listEvents(turn.missionId) });
+    } catch (err) {
+      console.warn(`[rewind] mission ${turn.missionId.slice(0, 8)} on ${backend}: ${logField((err as Error).message)} — summary mode`);
+    }
+  }
+  if (plan) await spawnTurn({ ...turn, resumeSession: plan.resume, resumeAt: plan.resumeAt });
+  else await spawnRecoveredTurn(turn, undefined, undefined, 'summary');
 }
 
 /** Kills a process and waits for its exit. SIGTERM, then SIGKILL after
@@ -4619,7 +4810,10 @@ export function missionWriteScope(missionId: string): WriteScope | null {
   } catch {
     return null;
   }
-  const cwd = mission.cwd_override ?? cfg.cwd ?? null;
+  const cwd = resolveMissionCwd({
+    cwdOverride: mission.cwd_override, agentCwd: cfg.cwd,
+    taskProject: projectOfTask(mission.task_id), agentProject: cfg.project,
+  });
   const agentProject = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
   return {
     cwd,
@@ -4811,6 +5005,24 @@ export function isAutonomousMission(m: { source_channel: string | null; task_id:
   return !!m.source_channel && AUTONOMOUS_CHANNELS.has(m.source_channel);
 }
 
+/**
+ * The run's own lifecycle decides when to close its missions. Workflow pilots
+ * can also be used from the canvas chat, so they keep the regular chat rules
+ * while the run is open or its final report is still awaiting delivery.
+ */
+function workflowMissionDone(m: MissionRow, run: WorkflowRunRow | undefined): boolean {
+  const runEnded = !run || ['completed', 'failed', 'cancelled'].includes(run.status);
+  if (m.workflow_node_id === null) {
+    return runEnded && !db.prepare(
+      `SELECT 1 FROM agent_messages WHERE status = 'pending' AND to_mission = ? AND id LIKE 'workflow-report:%' LIMIT 1`,
+    ).get(m.id);
+  }
+  if (runEnded) return true;
+  const attempts = db.prepare('SELECT status FROM workflow_run_nodes WHERE mission_id = ? AND run_id = ?')
+    .all(m.id, m.workflow_run_id) as { status: string }[];
+  return attempts.length > 0 && attempts.every(({ status }) => !['pending', 'running', 'waiting'].includes(status));
+}
+
 /** Missions with ≥1 pending HUMAN permission card. The reaper does NOT
  *  kill a "hung" turn whose only block is this wait: the user may be
  *  slow to click. Autonomous missions, on the other hand, are
@@ -4940,8 +5152,11 @@ export async function reattachRemoteMissions(): Promise<Set<string>> {
  * Nothing is replayed automatically: a cut turn may have had side effects
  * (commits, messages sent), and the next message resumes the session anyway.
  */
-export function sweepZombieMissions(keep: ReadonlySet<string> = new Set()): string[] {
-  const swept = dbApi.markZombiesAsFailed(keep);
+export function sweepZombieMissions(keep: ReadonlySet<string> = new Set(), bootedAt?: number): string[] {
+  // A mission this process started is never a zombie of a previous one (#300):
+  // the dispatcher can spawn before the sweep runs. The registry covers the
+  // live ones; `bootedAt` covers a row created but not yet registered.
+  const swept = dbApi.markZombiesAsFailed(new Set([...keep, ...running.keys()]), bootedAt);
   for (const { id } of swept) {
     if (!dbApi.missionTurnOpen(id)) continue;
     const m = dbApi.getMission(id);
@@ -4992,6 +5207,21 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
       );
       running.delete(m.id);
       live = undefined;
+    }
+    if (m.workflow_run_id && !turnRetryAwaited(m.id)) {
+      const run = dbApi.getWorkflowRun(m.workflow_run_id);
+      const abandonedNode = m.workflow_node_id !== null && (!run || ['failed', 'cancelled'].includes(run.status));
+      // Let a successful one-shot turn exit on its own and let a pilot
+      // finish its current turn. A failed run can still have active branches.
+      const liveDone = live && (live.turnActive ? abandonedNode : live.backend.persistentProcess);
+      const canClose = live
+        ? liveDone && !live.switching && !live.terminationIntent
+        : now - (dbApi.lastEventAt(m.id) ?? m.started_at) >= REAP_ORPHAN_GRACE_MS();
+      if (canClose && workflowMissionDone(m, run)) {
+        killAgent(m.id, { source: 'workflow: work ended' });
+        idled++;
+        continue;
+      }
     }
     if (!live) {
         // No in-memory process. Legitimate for a one-shot backend between turns;
@@ -5220,6 +5450,8 @@ export function startReaper(intervalMs = REAP_INTERVAL_MS()): () => void {
 export type AgentSummary = {
   browser_profile_id?: string | null;
   name: string;
+  /** The name a person reads (`config.display_name`), null when the agent only has its identifier. */
+  display_name: string | null;
   reports_to?: string | null;
   /** Team id, or null/undefined when the agent belongs to no team. */
   team?: string | null;
@@ -5289,6 +5521,7 @@ export function getAgent(name: string): AgentDetails | null {
   const cfg = loadConfig(name);
   return {
     name,
+    display_name: readAgentDisplayName(cfg.display_name),
     backend: cfg.backend ?? defaultBackendName(),
     cwd: cfg.cwd ?? null,
     browser_profile_id: cfg.browser_profile_id,
@@ -5416,8 +5649,9 @@ export function upsertAgent(input: {
     // keys) but must survive the rewrite: a save from the editor that erased
     // them would take the delegation rights away without anyone asking.
     // The mascot look and the avatar mode are picked elsewhere too
-    // (onboarding, the Avatar tab, `agent_update look`, `agent_set_look`).
-    for (const key of ['reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid', 'look', 'avatar', 'extra_dirs', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_all_apps', 'computer_use_excluded_apps', 'computer_use_machine'] as const) {
+    // (onboarding, the Avatar tab, `agent_update look`, `agent_set_look`),
+    // and so is the display name (the rename popup of the Agents page).
+    for (const key of ['reports_to', 'team', 'orchestrator', 'orchestrates', 'directives', 'created_by', 'uid', 'look', 'avatar', 'extra_dirs', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_all_apps', 'computer_use_excluded_apps', 'computer_use_machine', 'display_name'] as const) {
       if (!(key in config) && current[key] !== undefined) (config as Record<string, unknown>)[key] = current[key];
     }
   }
@@ -5425,6 +5659,7 @@ export function upsertAgent(input: {
   if ('computer_use_machine' in config && storedComputerUseMachine(config) === null) delete config.computer_use_machine;
   settleLook(config, before?.config.look);
   settleAvatar(config);
+  settleDisplayName(config);
   // No roleless agents. A FRESH agent created without an explicit role —
   // typically one spawned by `_main`, which tends to omit it — defaults to
   // `orchestrator`. Gated on fresh creation so an update never clobbers an
@@ -5546,6 +5781,14 @@ function settleAvatar(config: AgentConfig): void {
   else delete config.avatar;
 }
 
+/** Same rule for the display name: a text off the rule throws, `null` or a blank one clears it. */
+function settleDisplayName(config: AgentConfig): void {
+  if (!('display_name' in config)) return;
+  const shown = parseAgentDisplayName((config as Record<string, unknown>).display_name);
+  if (shown) config.display_name = shown;
+  else delete config.display_name;
+}
+
 /**
  * Partial update of an agent's config.json. Used by the chat side panel to
  * toggle skills / MCP servers without rewriting system-prompt.md. Throws if
@@ -5561,10 +5804,12 @@ export function patchAgentConfig(
   const fields = stripProtectedKeys(patch as AgentConfig);
   settleLook(fields, current.look);
   settleAvatar(fields);
+  settleDisplayName(fields);
   const sentSkills = takeSentSkills(fields);
   const next: AgentConfig = { ...current, ...fields };
   if ('look' in patch && fields.look === undefined) delete next.look;
   if ('avatar' in patch && fields.avatar === undefined) delete next.avatar;
+  if ('display_name' in patch && fields.display_name === undefined) delete next.display_name;
   delete next.skills;
   if ('computer_use_machine' in patch && storedComputerUseMachine(next) === null) delete next.computer_use_machine;
   writeSkillsOf(name, sentSkills, current.skills);
@@ -6336,6 +6581,7 @@ export function listAgents(): AgentSummary[] {
     const cfg = loadConfig(name);
     out.push({
       name,
+      display_name: readAgentDisplayName(cfg.display_name),
       backend: cfg.backend ?? implicitBackendName(),
       cwd: cfg.cwd ?? null,
       browser_profile_id: cfg.browser_profile_id,
@@ -6551,6 +6797,32 @@ function finalizeBouncedTask(agent: RunningAgent): void {
 }
 
 /**
+ * Ends a TASK mission whose provider could not serve its turn — dropped past
+ * every retry, or the model at capacity — so that the dispatcher moves the task
+ * onto its fallback plan (`overloaded`, `backend_unavailable`), or replays it
+ * a bounded number of times (`crash`).
+ *
+ * A one-shot CLI is covered too, unlike a bounce: such a turn may well exit 0,
+ * which reads as a turn that merely ended, and the mission stayed open. Its exit
+ * is imminent, the intent is enough; one already gone left the cause persisted
+ * for the reaper.
+ */
+function finalizeUnservedTask(agent: RunningAgent): void {
+  if (agent.terminationIntent || agent.sessionNotFound) return;
+  if (!dbApi.getTaskByMission(agent.missionId)) return;
+  if (agent.backend.persistentProcess) {
+    finalizeBouncedTask(agent);
+    return;
+  }
+  if (!running.has(agent.missionId)) return;
+  console.warn(
+    `[turn-retry] task mission ${agent.missionId.slice(0, 8)} (${agent.agentName}) not served by `
+    + `${agent.backend.name} → finalised on its exit (${agent.interruptedBy ?? 'crash'})`,
+  );
+  agent.terminationIntent = 'bounced';
+}
+
+/**
  * Tool uses an ACP agent asks about become an Allow/Deny card, like the ones
  * claude's `timon_ask` MCP raises: same requests, same auto-refusal on a
  * mission nobody watches. A developer-owned mission is allowed straight away,
@@ -6730,6 +7002,7 @@ function beginTurn(live: RunningAgent): void {
   live.rateLimited = false;
   live.rateLimitPending = undefined;
   live.interruptedBy = null;
+  live.requestRefused = false;
 }
 
 /**
@@ -6794,17 +7067,30 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // sentence nobody had a pattern for. `rl` first: a limit the provider named
   // is already handled above, and better (it knows when its window reopens).
   if (isAuthFailureEvent(type, payload)) agent.authFailed = true;
+  if (isRequestErrorEvent(type, payload)) agent.requestRefused = true;
   const sterile = rl ? null : sterileResultSignature(type, payload);
+  const requestRefused = type === 'result' && agent.requestRefused && isFailedResult(payload)
+    && !agent.rateLimited && !agent.authFailed && !agent.sessionNotFound;
   // The turn a steer stopped: our gesture, like a cut below — never replayed,
   // never counted by the breaker.
   const steered = type === 'result' && agent.steerCancelled === true;
-  const transient = type === 'result' && !steered && transientTurnFailure(agent, payload, !!rl);
+  const transient = type === 'result' && !steered && !requestRefused && transientTurnFailure(agent, payload, !!rl);
   const unattended = transient && unattendedMission(agent.missionId);
+  // A task carries a fallback plan the dispatcher applies once its mission ends
+  // with a qualified cause: a dropped turn that cannot be cured ends it.
+  const taskMission = unattended && !!dbApi.getTaskByMission(agent.missionId);
+  // A model at capacity on a task: the provider has already retried, and the
+  // task moves onto its fallback at once — replaying into the full model only
+  // delays that by its own retries, three times over.
+  const overloaded = taskMission && isOverloadedEvent(type, payload);
   let tripped = false;
   // A turn we are cutting (chat STOP, reap, reload) may well end on an empty
   // error `result`: that is our gesture, neither a bounce nor proof of health.
   if (type === 'result' && !rl && !agent.terminationIntent && !steered) {
-    if (sterile && agent.sessionNotFound) {
+    if (requestRefused) {
+      // A refused request gives no verdict on the health of the shared backend.
+      agent.interruptedBy = 'request_refused';
+    } else if (sterile && agent.sessionNotFound) {
       // The resume found no thread: we replay the turn on a fresh one, the provider did not bounce.
     } else if (sterile) {
       // The CLI said so itself: the next choice of a default or fallback backend skips it.
@@ -6845,24 +7131,39 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   let echo = false;
   if (type === 'result') {
     if (transient) {
-      const judged = judgeTransientTurn(agent, payload, unattended);
+      const judged = judgeTransientTurn(agent, payload, unattended, !overloaded);
       const fields = judged.fields;
       echo = judged.echo;
       stored = { ...(payload as Record<string, unknown>), ...fields };
       replaying = !!fields.timon_retry;
-      // An unattended turn the provider dropped AND Timon's replays could not
-      // cure counts toward the breaker: a backend that keeps doing it is
-      // sidelined for the series' fallback instead of being replayed into the
-      // same wall. Not each attempt: the burst window (10 min) would trip
-      // before the third replay ever ran.
-      const trip = unattended && !replaying && !echo
-        ? noteSterileTurn(agent.backend.name, `transient: ${resultFailureText(payload).slice(0, 80)}`)
-        : null;
-      if (trip) {
-        agent.interruptedBy = 'backend_unavailable';
-        noteBackendUnavailable(trip);
+      if (overloaded && !echo) {
+        // One model is full, not the account: no breaker, no cooldown.
+        agent.interruptedBy = 'overloaded';
         tripped = true;
+      } else if (unattended && !replaying && !echo) {
+        // An unattended turn the provider dropped AND Timon's replays could not
+        // cure counts toward the breaker: a backend that keeps doing it is
+        // sidelined for the fallback instead of being replayed into the same
+        // wall. Not each attempt: the burst window (10 min) would trip before
+        // the third replay ever ran. A task's turn trips at once: left open,
+        // its mission went idle, was asked whether its task was finished, and
+        // that question opened a fresh series of replays on the dead backend,
+        // forever, while the task's fallback was never tried.
+        const trip = noteSterileTurn(
+          agent.backend.name,
+          `transient: ${resultFailureText(payload).slice(0, 80)}`,
+          Date.now(),
+          taskMission ? 'unreachable' : 'burst',
+        );
+        if (trip) {
+          agent.interruptedBy = 'backend_unavailable';
+          noteBackendUnavailable(trip);
+        }
+        // Breaker off: the task still ends, as a crash its requeues bound.
+        tripped = !!trip || taskMission;
       }
+      // Before the turn ends: the closure question and the reaper read it.
+      if (tripped && agent.interruptedBy) dbApi.setMissionInterrupted(agent.missionId, agent.interruptedBy);
     } else if (!turnRetryPending(agent.missionId)) {
       // A turn that closed any other way ends the series of replays.
       turnRetries.delete(agent.missionId);
@@ -6872,7 +7173,23 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     if (steered) stored = { ...(payload as Record<string, unknown>), timon_steered: true };
     agent.providerRetries = undefined;
   }
-  const row = dbApi.insertEvent(agent.missionId, type, stored);
+  const row = type === 'assistant' || type === 'result' ? db.transaction(() => {
+    // Keep the journal and the mission total together if the daemon stops mid-write.
+    const event = dbApi.insertEvent(agent.missionId, type, stored);
+    if (type === 'assistant') {
+      const delta = assistantCostDelta(agent.cost, payload);
+      if (delta !== 0) dbApi.updateMissionUsage(agent.missionId, delta, null, null);
+    } else {
+      const usage = (payload as { usage?: { input_tokens?: number; output_tokens?: number } } | null)?.usage;
+      dbApi.updateMissionUsage(
+        agent.missionId,
+        echo ? null : resultCostDelta(agent.cost, payload),
+        usage?.input_tokens ?? null,
+        usage?.output_tokens ?? null,
+      );
+    }
+    return event;
+  })() : dbApi.insertEvent(agent.missionId, type, stored);
   // Trace spans (PRD §4.2): after the event, never before it, and never able
   // to fail it — `recordSpans` swallows everything (§12.1).
   recordSpans(agent.backend, agent.spans, stored === payload ? ev : { type, payload: stored }, row.id);
@@ -6887,23 +7204,14 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     for (const text of toolResultTexts(payload)) if (noteFenceRefusalIn(agent, text)) break;
   }
   if (type === 'result') {
-    const obj = payload as {
-      total_cost_usd?: unknown;
-      usage?: { input_tokens?: number; output_tokens?: number };
-    };
-    const cost = typeof obj.total_cost_usd === 'number' ? obj.total_cost_usd : null;
-    dbApi.updateMissionUsage(
-      agent.missionId,
-      cost,
-      obj.usage?.input_tokens ?? null,
-      obj.usage?.output_tokens ?? null,
-    );
     // Turn just finished. Persistent backends (claude) stay alive
     // waiting for the next user message — the mission row stays in
     // 'running' but the agent is now idle. The strip uses this to
     // stop showing "thinking" until the user speaks again.
     agent.turnActive = false;
     agent.turnSince = Date.now();
+    // A turn answered: the launch that carried a pending rewind really went out.
+    dbApi.clearPendingRewind(agent.missionId);
     if (agent.turnOpenedByTimon) agent.budgetSince = agent.turnSince;
     agent.turnOpenedByTimon = false;
     agent.authFailed = false;
@@ -6912,7 +7220,9 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     // turn proves nothing of the sort, though: before the breaker existed, the
     // very bounce of a dry backend lifted its own exclusion here, on a `result`
     // carrying no rate-limit signal.
-    if (!agent.rateLimited && !sterile) {
+    // A dropped turn proves nothing either, and clearing here undid at once the
+    // cooldown the breaker had just set for it.
+    if (!agent.rateLimited && !sterile && !requestRefused && !transient) {
       clearBackendCooldown(agent.backend.name);
       dbApi.setMissionInterrupted(agent.missionId, null);
     }
@@ -6922,7 +7232,8 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
     } else if (!replaying && !echo) {
       bus.publish({ kind: 'turn_complete', missionId: agent.missionId });
     }
-    if (((sterile && !replaying) || tripped) && !echo && !steered) finalizeBouncedTask(agent);
+    if ((requestRefused || (sterile && !replaying)) && !echo && !steered) finalizeBouncedTask(agent);
+    else if (tripped && !echo && !steered) finalizeUnservedTask(agent);
     // A model switch requested during the turn: the process is idle now, so
     // this is the right time. Intentional `void` — stdout must not wait for the
     // control response.
@@ -6987,7 +7298,7 @@ function transientTurnFailure(agent: RunningAgent, payload: unknown, rateLimited
  * button is the user's, a replay behind their back could send a message twice.
  */
 function judgeTransientTurn(
-  agent: RunningAgent, payload: unknown, unattended: boolean,
+  agent: RunningAgent, payload: unknown, unattended: boolean, replayable = true,
 ): { fields: TransientFailureFields; echo: boolean } {
   const missionId = agent.missionId;
   const pending = turnRetries.get(missionId);
@@ -6996,7 +7307,7 @@ function judgeTransientTurn(
   // or the series already ended. `turnActive` is false once the first `result`
   // closed the turn; a new input clears the state anyway (`cancelTurnRetry`).
   if (pending?.timer || (pending?.closed && !agent.turnActive)) return { fields: pending.fields, echo: true };
-  const max = unattended ? Math.max(0, Math.floor(settingNum('TIMON_TURN_RETRIES'))) : 0;
+  const max = unattended && replayable ? Math.max(0, Math.floor(settingNum('TIMON_TURN_RETRIES'))) : 0;
   const spent = pending?.spent ?? 0;
   const tally = agent.providerRetries;
   const failure: TransientFailureFields['transient_failure'] = {

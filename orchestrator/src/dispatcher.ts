@@ -1,6 +1,7 @@
 import { composePrompt } from './prompt-presentation.js';
 import { taskAttachmentParts, taskAttachmentsWithInherited, type StoredTaskAttachment } from './attachments.js';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   dbApi,
   isSelfMergePipeline,
@@ -15,6 +16,7 @@ import {
 import { BackendExhaustedError, spawnAgent, canSpawnMission } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
+import { taskWorkspaceRefusal } from './task-workspace.js';
 import { bus } from './bus.js';
 import { loadConfig, type AgentConfig } from './agent.js';
 import { agentModelOn, missionModel } from './agent-config.js';
@@ -26,7 +28,7 @@ import {
 } from './backends/index.js';
 import { whenProvidersLoaded } from './backends/registry.js';
 import {
-  createWorktree, isGitRepo, currentBranch, refreshWorktreeBase, prepareWorktreeDependencies,
+  createWorktree, gitRepoProbe, currentBranch, refreshWorktreeBase, prepareWorktreeDependencies,
   refreshMergeMessage, integrateMergeMessage, branchExists, worktreeDiskGate,
   type WorktreeInfo, type RefreshOutcome,
 } from './worktree.js';
@@ -52,7 +54,7 @@ import {
 import { MissionFenceBlockedError, MissionFenceRefusedError, profileLimits } from './resources.js';
 import { fenceMechanismName } from './fence-refusal.js';
 import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
-import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, gitTaskRefusal } from './task-git.js';
+import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, GIT_TASK_TYPES, gitTaskRefusal } from './task-git.js';
 import {
   ensureIntegrationBranch, integrationBranchName, integrationBranchRefusal, isIntegrationMode, localBaseRef,
   localTargetOf, usesIntegrationBranch, type IntegrationMode,
@@ -62,10 +64,15 @@ import { chainLanding } from './chain-landing.js';
 import { bypassMissionGrant, spawnWideningRefusal } from './users/privileged-overrides.js';
 import { isMirrorTask } from './task-mirror.js';
 import { liveTaskHolder } from './task-launch-guard.js';
+import { worktreeIsDetaching } from './worktree-service.js';
 import {
   backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
+import { isRequestErrorEvent } from './backend-breaker.js';
+import { chainCapHold } from './verification-loop.js';
+import { resultFailureText } from './turn-retry.js';
 import { seriesLlmChoice } from './series-service.js';
+import { DispatchWaitTick, clearDispatchWait, setDispatchWaitInterval, type DispatchHold } from './dispatch-wait.js';
 
 /** Max number of Kanban tasks dispatched IN PARALLEL (bound on
  *  countInProgress, dispatched tasks only). Configurable via
@@ -182,9 +189,9 @@ function routeTask(task: TaskRow, seed: boolean): TaskRouting {
 
   const spec = readRoleSpec(slug, task.type);
   const creator = task.creator_mission_id ? dbApi.getMission(task.creator_mission_id) : undefined;
-  // The named agent may not exist (nothing to read a cwd from): the project's
-  // own root is where the seeded role agent works then.
-  const cwd = cfg.cwd ?? dbApi.getProjectRow(slug.toLowerCase())?.cwd ?? null;
+  const projectCwd = dbApi.getProjectRow(slug.toLowerCase())?.cwd;
+  // An explicit workspace is authoritative when seeding a project role.
+  const cwd = (task.project && GIT_TASK_TYPES.includes(task.type) ? projectCwd : null) ?? cfg.cwd ?? projectCwd ?? null;
   // The pilot that assigns work to ITSELF is the case the role system
   // catches, not a choice of agent.
   const avoid = [creator?.agent_name];
@@ -635,6 +642,50 @@ export function inheritedBase(task: TaskRow): string | null {
 
 /** Why the last worktree creation of a task failed, for its blocked reason. */
 const worktreeFailures = new Map<string, string>();
+/** Tasks whose agent folder git did not answer for: they wait, never block. */
+const gitUnreachable = new Map<string, string>();
+/** Tasks already logged as waiting for git, so a slow git is logged once. */
+const gitWaitLogged = new Set<string>();
+
+/**
+ * Probes the agent folder of a git task. `repo` goes on; `not-repo` is logged,
+ * as the reason the task gets no worktree; `unknown` is noted for
+ * `blockIfSharedCheckout`, which leaves the task PENDING for the next pass.
+ */
+async function probeAgentRepo(task: TaskRow, cwd: string): Promise<boolean> {
+  const probe = await gitRepoProbe(cwd);
+  if (probe === 'unknown') gitUnreachable.set(task.id, cwd);
+  else if (probe === 'not-repo') console.log(`[dispatcher] task ${task.id}: no worktree, ${cwd} is not a git repository`);
+  return probe === 'repo';
+}
+
+/** Logs, once per task, that it waits for git to answer in `cwd`. */
+function logGitWait(task: TaskRow, cwd: string): void {
+  if (gitWaitLogged.has(task.id)) return;
+  gitWaitLogged.add(task.id);
+  console.log(`[dispatcher] task ${task.id} waiting: could not reach git in ${cwd} (no answer in time), retrying on the next pass`);
+}
+
+function taskDeps(task: TaskRow): string[] {
+  try {
+    const deps: unknown = JSON.parse(task.deps);
+    return Array.isArray(deps) ? deps.filter((id): id is string => typeof id === 'string') : [];
+  } catch { return []; }
+}
+
+function reviewWorktreeOf(task: TaskRow): WorktreeInfo | null {
+  const projectCwd = task.project ? dbApi.getProjectRow(task.project)?.cwd : null;
+  for (const id of taskDeps(task)) {
+    const dep = dbApi.getTask(id);
+    if (!dep?.worktree_path || !dep.branch_name || !dep.base_branch || !existsSync(dep.worktree_path)) continue;
+    // The inherited worktree belongs to the project of the work, regardless of the reviewer.
+    const sourceRepo = projectCwd ?? agentCwd(dep.agent_name);
+    if (sourceRepo) {
+      return { taskId: task.id, path: dep.worktree_path, branch: dep.branch_name, base: dep.base_branch, sourceRepo };
+    }
+  }
+  return null;
+}
 
 function worktreeFailure(err: unknown): string {
   const e = err as Error & { stderr?: string };
@@ -677,7 +728,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
 
   if (task.type === 'code') {
     const cfg = loadConfig(task.agent_name);
-    if (!cfg.cwd || !(await isGitRepo(cfg.cwd))) return null;
+    if (!cfg.cwd || !(await probeAgentRepo(task, cfg.cwd))) return null;
     try {
       // The task's explicit base if it carries one: without it,
       // `createWorktree` falls back on the CURRENT branch of the shared repo, which
@@ -705,7 +756,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   // via a final fast-forward, under lock.
   if (task.type === 'merge') {
     const cfg = loadConfig(task.agent_name);
-    if (!cfg.cwd || !(await isGitRepo(cfg.cwd))) return null;
+    if (!cfg.cwd || !(await probeAgentRepo(task, cfg.cwd))) return null;
     try {
       // Own base, else the one its code task(s) were created with. The shared
       // repo's active branch is the LAST resort: it is whatever the user is
@@ -727,27 +778,13 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   }
 
   if (task.type === 'review') {
-    let deps: string[];
-    try { deps = JSON.parse(task.deps); } catch { return null; }
-    for (const depId of deps) {
-      const dep = dbApi.getTask(depId);
-      if (dep?.worktree_path && dep.branch_name && dep.base_branch && existsSync(dep.worktree_path)) {
-        // The inherited worktree belongs to the parent, not the reviewer account.
-        const cfg = loadConfig(dep.agent_name);
-        if (!cfg.cwd) continue;
-        await prepareWorktreeDependencies(cfg.cwd, dep.worktree_path);
-        // Also tag this task with the inherited worktree so the
-        // timon-worktree skill can find it via `timon task get`.
-        dbApi.setTaskWorktree(task.id, dep.worktree_path, dep.branch_name, dep.base_branch);
-        return {
-          taskId: task.id,
-          path: dep.worktree_path,
-          branch: dep.branch_name,
-          base: dep.base_branch,
-          sourceRepo: cfg.cwd,
-        };
-      }
+    const info = reviewWorktreeOf(task);
+    if (info) {
+      await prepareWorktreeDependencies(info.sourceRepo, info.path);
+      // The timon-worktree skill finds the inherited checkout via `timon task get`.
+      dbApi.setTaskWorktree(task.id, info.path, info.branch, info.base);
     }
+    return info;
   }
 
   return null;
@@ -1020,6 +1057,32 @@ function agentCwd(agentName: string): string | null {
   try { return loadConfig(agentName).cwd ?? null; } catch { return null; }
 }
 
+/** Old tasks, and tasks written by other producers, get the same check before git or role seeding. */
+export function blockIfTaskWorkspaceMismatch(task: TaskRow, fallbackAgent?: string): boolean {
+  if (!task.project || !GIT_TASK_TYPES.includes(task.type)) return false;
+  const agent = fallbackAgent ?? task.agent_name;
+  let reason = fallbackAgent || task.type !== 'review'
+    ? taskWorkspaceRefusal({ project: task.project, agent_name: agent }, agentCwd(agent))
+    : null;
+  // A retry or a chained review can carry a checkout created before this guard.
+  if (!reason && !fallbackAgent) {
+    const parent = task.parent_task_id ? dbApi.getTask(task.parent_task_id) : undefined;
+    const rootId = task.verification_root_id ?? parent?.verification_root_id;
+    const root = rootId ? dbApi.getTask(rootId) : undefined;
+    const inherited = task.type === 'review' ? reviewWorktreeOf(task)?.path : null;
+    const paths = new Set([task.worktree_path, parent?.worktree_path, root?.worktree_path, inherited]);
+    for (const path of paths) {
+      if (!path || !existsSync(path)) continue;
+      reason = taskWorkspaceRefusal(task, path, 'worktree');
+      if (reason) break;
+    }
+  }
+  if (!reason) return false;
+  console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
+  dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: reason });
+  return true;
+}
+
 function blockTask(task: TaskRow, reason: string, message: DaemonMessage): void {
   console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
   dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: reason, blockedReasonCode: message });
@@ -1157,6 +1220,7 @@ export function plannedLanding(
  *   without a checkout; no remote, an unreachable one or a missing target
  *   blocks the task with the reason — never a fallback on the local base.
  * - Any other named base must resolve in the repository.
+ * - Git not answering in time also returns true, the task left PENDING.
  *
  * What it freezes is written to the row and to `task`, which the caller goes on
  * using for the worktree.
@@ -1164,7 +1228,11 @@ export function plannedLanding(
 export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
   if (task.type !== 'code' && task.type !== 'merge') return false;
   const cwd = agentCwd(task.agent_name);
-  if (!cwd || !(await isGitRepo(cwd))) return false;
+  if (!cwd) return false;
+  const probe = await gitRepoProbe(cwd);
+  // Going on without git would skip freezing the chain's base: wait instead.
+  if (probe === 'unknown') { logGitWait(task, cwd); return true; }
+  if (probe === 'not-repo') return false;
   if (!task.integration_mode && !task.base_ref) {
     const inherited = inheritedIntegration(task);
     if (inherited) {
@@ -1292,17 +1360,30 @@ export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
  * A `code` or `merge` task of a git repository that got no worktree is BLOCKED
  * (true), never spawned: without `cwdOverride` its mission would run in the
  * agent's folder, the checkout every other agent shares. Both the assigned
- * agent's folder and the one of the agent that will really run it count.
+ * agent's folder and the one of the agent that will really run it count. When
+ * git did not answer in time, it also returns true but leaves the task PENDING.
  */
 export async function blockIfSharedCheckout(
   task: TaskRow,
   wt: WorktreeInfo | null,
   runningAgent: string,
 ): Promise<boolean> {
-  if (wt || (task.type !== 'code' && task.type !== 'merge')) return false;
+  const unreachable = gitUnreachable.get(task.id);
+  gitUnreachable.delete(task.id);
+  if (wt || (task.type !== 'code' && task.type !== 'merge')) { gitWaitLogged.delete(task.id); return false; }
   const cwds = [...new Set([agentCwd(task.agent_name), agentCwd(runningAgent)])];
   let inRepository = false;
-  for (const cwd of cwds) if (cwd && (await isGitRepo(cwd))) inRepository = true;
+  let unknownCwd = unreachable;
+  for (const cwd of cwds) {
+    if (!cwd) continue;
+    const probe = await gitRepoProbe(cwd);
+    if (probe === 'repo') inRepository = true;
+    else if (probe === 'unknown') unknownCwd ??= cwd;
+  }
+  // A slow git is no proof of a broken repository: the task stays PENDING and
+  // the next pass tries again, rather than a BLOCKED task and an urgent alert.
+  if (unknownCwd) { worktreeFailures.delete(task.id); logGitWait(task, unknownCwd); return true; }
+  gitWaitLogged.delete(task.id);
   if (!inRepository) return false;
   const cause = worktreeFailures.get(task.id) ?? 'no worktree could be prepared';
   worktreeFailures.delete(task.id);
@@ -1508,7 +1589,25 @@ export function diskAllowsDispatch(gate: DiskGate = worktreeDiskGate()): boolean
   return gate.ok;
 }
 
+/**
+ * The ready tasks of `candidates` a hold keeps from starting: the ones whose
+ * own dependencies would let them go. A task still waiting on another one
+ * waits for that, not for the machine.
+ */
+function readyIds(candidates: readonly TaskRow[]): string[] {
+  return candidates.filter((t) => !isMirrorTask(t) && depsGate(t).ok).map((t) => t.id);
+}
+
 async function dispatch(): Promise<void> {
+  const tick = new DispatchWaitTick();
+  try {
+    await dispatchTick(tick);
+  } finally {
+    tick.publish();
+  }
+}
+
+async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
   // Before the back-pressure below: a requeue spawns nothing, and a task that
   // waits for its quota must not wait one more tick because the machine is busy.
   try {
@@ -1524,12 +1623,26 @@ async function dispatch(): Promise<void> {
   const adm = canSpawnMission();
   if (!adm.ok) {
     console.log(`[dispatcher] dispatch deferred: ${adm.reason}`);
+    if (adm.hold) tick.holdAll(adm.hold, readyIds(dbApi.listPendingReady()));
     return;
   }
-  if (!diskAllowsDispatch()) return;
+  const disk = worktreeDiskGate();
+  if (!diskAllowsDispatch(disk) && !disk.ok) {
+    tick.holdAll({ code: 'disk', reason: diskGateMessage(disk) }, readyIds(dbApi.listPendingReady()));
+    return;
+  }
 
   const inProgress = dbApi.countInProgress();
-  if (inProgress >= MAX_PARALLEL()) return;
+  const parallelHold = (running: number): DispatchHold => ({
+    code: 'max_parallel',
+    reason: `parallel task cap reached (${running}/${MAX_PARALLEL()} tasks running)`,
+    current: running,
+    max: MAX_PARALLEL(),
+  });
+  if (inProgress >= MAX_PARALLEL()) {
+    tick.holdAll(parallelHold(inProgress), readyIds(dbApi.listPendingReady()));
+    return;
+  }
 
   const slots = MAX_PARALLEL() - inProgress;
   const candidates = dbApi.listPendingReady();
@@ -1544,8 +1657,11 @@ async function dispatch(): Promise<void> {
       .map((t) => mergeLockKey(t)),
   );
 
-  for (const listed of candidates) {
-    if (spawned >= slots) break;
+  for (const [index, listed] of candidates.entries()) {
+    if (spawned >= slots) {
+      tick.holdSome(parallelHold(inProgress + spawned), readyIds(candidates.slice(index)));
+      break;
+    }
     // The list is read once, and the loop awaits git and launches between two
     // tasks: by the time it reaches this one, a person, an agent or another
     // pass may have moved it. Only the row as it is now decides (TODO #1263).
@@ -1555,6 +1671,15 @@ async function dispatch(): Promise<void> {
     // already leaves it out (`listPendingReady`); this is the guard that holds
     // if another source of candidates ever feeds the loop.
     if (isMirrorTask(task)) continue;
+    // Before the deps gate: a review whose code round this blocks would
+    // otherwise wait on that code forever instead of being blocked with it.
+    const capHold = chainCapHold(task);
+    if (capHold) {
+      console.warn(`[dispatcher] task ${task.id} → BLOCKED: chain root ${capHold.rootId} reached the review cap`);
+      dbApi.updateTaskStatus(task.id, 'BLOCKED', { blockedReason: capHold.reason, blockedReasonCode: capHold.code });
+      lastWaitLogged.delete(task.id);
+      continue;
+    }
     // MERGE LOCK: only one merger at a time per repo. Merges all
     // converge onto the same `main`; two in parallel means two agents
     // stepping on each other while integrating, and one ends up
@@ -1602,10 +1727,12 @@ async function dispatch(): Promise<void> {
     const adm2 = canSpawnMission();
     if (!adm2.ok) {
       console.log(`[dispatcher] stopping tick (${spawned} spawned): ${adm2.reason}`);
+      if (adm2.hold) tick.holdSome(adm2.hold, readyIds(candidates.slice(index)));
       break;
     }
 
     const taskId = task.id;
+    if (blockIfTaskWorkspaceMismatch(task)) continue;
     const brief = `${task.title}${task.description ? '\n\n' + task.description : ''}`;
     const routing = resolveTaskRouting(task);
     const effectiveAgentName = routing.agent;
@@ -1684,10 +1811,13 @@ async function dispatch(): Promise<void> {
       // types, we resolve the worktree to use. If the agent runs in a
       // worktree, we also inject the timon-worktree skill so it knows
       // where it is and how to commit/cleanup properly.
-      const wt = await resolveWorktree(task);
+      const currentTask = dbApi.getTask(taskId);
+      if (currentTask?.status !== 'PENDING' || worktreeIsDetaching(currentTask.worktree_path)) continue;
+      const wt = await resolveWorktree(currentTask);
       // A git task the dispatcher could not give a worktree would start in the
       // agent's own folder: the shared checkout every other agent writes to.
       if (await blockIfSharedCheckout(task, wt, effectiveAgentName)) continue;
+      if (!wt && blockIfTaskWorkspaceMismatch(task, effectiveAgentName)) continue;
       // A mission still in its turn on this task, or in its worktree: a second
       // one would write the same files. Not a block: the task waits for it.
       const holder = liveTaskHolder(task, wt?.path ?? null);
@@ -1736,7 +1866,9 @@ async function dispatch(): Promise<void> {
       // The reservation comes last, right before the mission: every refusal
       // above leaves the task PENDING or BLOCKED by its own path, and a second
       // pass that read the same queue finds the task taken and launches nothing.
+      if (wt && (worktreeIsDetaching(wt.path) || dbApi.getTask(taskId)?.worktree_path !== wt.path || !existsSync(join(wt.path, '.git')))) continue;
       claimed = dbApi.claimTaskForDispatch(taskId);
+      if (claimed) clearDispatchWait(taskId);
       if (!claimed) {
         console.log(`[dispatcher] task ${taskId} skipped: no longer PENDING when its launch was due`);
         continue;
@@ -2006,8 +2138,8 @@ function clip(text: string): string {
 
 /**
  * What the backend itself said before the mission died: its `backend_failed` /
- * `spawn_failed` notice, or the error-coded message a CLI writes when it cannot
- * authenticate (that death skips `backend_failed`, cf. `agent.ts`). Payloads are
+ * `spawn_failed` notice, or the error a provider reports on its stream.
+ * Payloads are
  * excerpted and redacted when written (`stderrExcerpt`, `insertEvent`), never
  * the raw stderr. Without it a crash loop only ever showed "crash", and the
  * cause sat in a mission nobody opened (TIM-0065).
@@ -2017,12 +2149,18 @@ export function lastMissionError(missionId: string): string | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const ev = events[i]!;
     if (ev.type !== 'backend_failed' && ev.type !== 'spawn_failed' && ev.type !== 'fence_refused'
-      && ev.type !== 'fence_suspected' && ev.type !== 'assistant') continue;
+      && ev.type !== 'fence_suspected' && ev.type !== 'assistant' && ev.type !== 'result') continue;
     let p: {
       binary?: unknown; cause?: unknown; cwd?: unknown; exitCode?: unknown; stderr?: unknown; error?: unknown;
       message?: { content?: unknown }; access?: unknown; display?: unknown; mechanism?: unknown; said?: unknown;
     };
     try { p = JSON.parse(ev.payload) as typeof p; } catch { continue; }
+    if (ev.type === 'result') {
+      if (!isRequestErrorEvent(ev.type, p)) continue;
+      const text = resultFailureText(p);
+      if (text) return clip(text);
+      continue;
+    }
     // Recorded after the CLI's own words when both exist: the cause, rather than its symptom.
     if (ev.type === 'fence_refused') {
       const verb = p.access === 'write' ? 'write to' : 'read';
@@ -2579,6 +2717,7 @@ export function requeueBackendBlockedTasks(now = Date.now()): number {
 }
 
 export function startDispatcher(intervalMs = DEFAULT_INTERVAL_MS): () => void {
+  setDispatchWaitInterval(intervalMs);
   const unwatch = watchMissionComplete();
   // Run once immediately at startup, then on interval — once the providers shipped as plugins are registered: a
   // pass that found `codex` unknown would send its tasks to another backend without a word.

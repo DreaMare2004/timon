@@ -9,13 +9,13 @@
  * link. `mission-purge.test.ts` reads the schema and fails on a column that
  * names a mission without a line here, so a new table cannot be forgotten.
  */
-import { readdirSync, rmSync } from 'node:fs';
+import { readdirSync, rmdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { db, eventsArchiveAttached } from './db.js';
 import { TIMON_HOME, agentDir } from './paths.js';
 import { chatAttachmentsRoot } from './chat-attachments.js';
 import { providerRunsDir } from './backends/provider-scratch.js';
-import { missionTmpDir } from './host/isolation.js';
+import { missionTmpDir, SERIES_WORKTREES_ENTRY } from './host/isolation.js';
 
 /**
  * `delete`: the row belongs to the conversation and goes with it.
@@ -36,6 +36,7 @@ export const MISSION_REFERENCES: readonly MissionReference[] = [
   { table: 'mission_stats', column: 'mission_id', fate: 'delete', why: 'counters of its events' },
   { table: 'mission_prelude_fold', column: 'mission_id', fate: 'delete', why: 'display state of its history' },
   { table: 'mission_remote_resume', column: 'mission_id', fate: 'delete', why: 'how to resume it on another machine' },
+  { table: 'mission_rewind_pending', column: 'mission_id', fate: 'delete', why: 'a rewind of its thread waiting for its next spawn' },
   { table: 'mission_project_writes', column: 'mission_id', fate: 'delete', why: 'its writes into other projects' },
   { table: 'mission_user_state', column: 'mission_id', fate: 'delete', why: 'per-account archive and pin of it' },
   { table: 'backend_account_missions', column: 'mission_id', fate: 'delete', why: 'the account it was pinned to' },
@@ -154,6 +155,11 @@ export function purgeMissionFiles(missionId: string, agentName: string | null): 
       console.warn(`[mission-purge] could not remove a folder of ${missionId}: ${(err as Error).message}`);
       failed.push(dir);
     }
+  }
+  // The folder a pilot's fence was given goes only when empty: a checkout in it may hold
+  // uncommitted work, and git still lists it. The cleanup after landing removes that checkout.
+  if (SAFE_SEGMENT.test(missionId)) {
+    try { rmdirSync(join(TIMON_HOME, SERIES_WORKTREES_ENTRY, missionId)); } catch { /* absent, or a checkout still in it */ }
   }
   return failed;
 }

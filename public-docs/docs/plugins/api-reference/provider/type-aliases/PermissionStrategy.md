@@ -5,17 +5,28 @@
 
 > **PermissionStrategy** = `object`
 
+How tool uses are arbitrated.
+
 ## Properties
 
 ### appliesMode?
 
 > `readonly` `optional` **appliesMode?**: `boolean`
 
+The provider enforces the agent's `permission_mode` (and its grants) itself before
+it asks, as Pi's gate does: the UI then says the mode applies, instead of the
+generic `protocol` line where the agent's own rules decide what never reaches a
+card. Only a session protocol that asks can say it (`model: 'protocol'`, not `byAgent`).
+
 ***
 
 ### byAgent?
 
 > `readonly` `optional` **byAgent?**: `boolean` \| ((`profileId`) => `boolean`)
+
+The agent arbitrates its own tool uses and never asks Timon (cf.
+`SessionCapabilities.permissionsByAgent`), for every profile or per profile.
+Only a session protocol can say it: `model: 'protocol'`.
 
 ***
 
@@ -29,8 +40,20 @@
 
 > `readonly` `optional` **nestedSandbox?**: [`NestedSandboxDeclaration`](NestedSandboxDeclaration.md)
 
+The CLI has a sandbox of its own that cannot run inside Timon's mission
+fence, and this is how a fenced launch turns it off: the fence then
+applies the level that sandbox would have (`NestedSandboxDeclaration`).
+Absent = the CLI has no such sandbox, or none Timon ever turns on.
+
 ***
 
 ### supportedModes?
 
 > `readonly` `optional` **supportedModes?**: readonly [`PermissionMode`](PermissionMode.md)[]
+
+The only permission modes this provider can honour, `plan` among them. A CLI
+that cannot ask for an approval mid-turn may know nothing between read-only
+and run-everything (Grok: `['plan', 'bypassPermissions']`). Timon then runs
+every other mode in `plan`, never higher: the launch receives the resolved
+mode, the permission ceiling judges it, and the screens offer only these.
+Absent = every mode is honoured as such.

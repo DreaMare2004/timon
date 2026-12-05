@@ -29,11 +29,11 @@ import { PIPELINES, isTaskType, type FallbackScope, type TaskType } from './db.j
 import type {
   SeriesPlanAnswer, SeriesPlanBranch, SeriesPlanFinish, SeriesPlanGroupRole as ContractGroupRole,
   SeriesPlanMode as ContractMode, SeriesPlanRole as ContractRole, SeriesPlanRoleConfig,
-} from './plugins/contract/questions.js';
+} from './plugins/sdk-contract/questions.js';
 import type { Assert, Equals } from './type-equality.js';
 export type {
   SeriesPlanAnswer, SeriesPlanBranch, SeriesPlanFinish, SeriesPlanGroupConfig, SeriesPlanRoleConfig,
-} from './plugins/contract/questions.js';
+} from './plugins/sdk-contract/questions.js';
 
 /** An execution mode = a tile of the grid, on the UI side. */
 export const SERIES_PLAN_MODES = [

@@ -228,6 +228,10 @@
       "title": "Nightly backup failed {nights} nights in a row",
       "body": "Last error: {error}. No new backup has been written since the first of these failures."
     },
+    "backup_gave_up": {
+      "title": "Nightly backup failed",
+      "body": "Gave up after {attempts} attempts; the next try is at the next scheduled run. Last error: {error}. Last successful backup: {last}."
+    },
     "license_build_expired": {
       "title": "This Timon beta build has expired",
       "body": "Install the current beta build to keep working. Your data is preserved."

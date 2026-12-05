@@ -248,15 +248,13 @@ export function copilotRules(policy, formsServer) {
      *
      *  - `plan`, `read-only`: read files and call the Timon bridge; no write, no
      *    shell, no URL, no Copilot memory.
-     *  - `bypassPermissions`, `danger-full-access`: NOT sandboxed — every tool and
-     *    every URL, the deny rules as the only line. Opted into explicitly, like
-     *    codex's `danger-full-access`.
+     *  - `bypassPermissions`, `danger-full-access`: skip Copilot's tool, URL and
+     *    path checks. Explicit deny rules still apply.
      *  - every other mode (`auto`, `default`, `acceptEdits`, none): the workspace.
      *    Reads, writes — the CLI keeps file tools to the working directory, the
-     *    temporary directory and `--add-dir`, since `--allow-all-paths` is never
-     *    passed —, the mission's MCP servers, `WORKSPACE_SHELL_ALLOW` and the
-     *    agent's own grants. No URL rule: web fetches and commands naming a URL
-     *    are refused.
+     *    temporary directory and `--add-dir` —, the mission's MCP servers,
+     *    `WORKSPACE_SHELL_ALLOW` and the agent's own grants. No URL rule: web
+     *    fetches and commands naming a URL are refused.
      */
     function permissionArgs(permissionMode, mcpServers, allowedTools) {
         const args = [];
@@ -267,7 +265,7 @@ export function copilotRules(policy, formsServer) {
             args.push('--deny-tool=write', '--deny-tool=shell', '--deny-tool=url', '--deny-tool=memory');
         }
         else if (permissionMode === 'bypassPermissions' || permissionMode === 'danger-full-access') {
-            args.push('--allow-all-tools', '--allow-all-urls');
+            args.push('--allow-all-tools', '--allow-all-paths', '--allow-all-urls');
         }
         else {
             args.push('--allow-tool=read', '--allow-tool=write');
@@ -647,7 +645,10 @@ export function createCopilotProvider(services) {
             permissionsHint: "- **Copilot refusals**: \"Permission denied because no interactive user response was available\" "
                 + "means the command is not on your allowlist; nobody can approve it and retrying it fails again. "
                 + "Use your file tools or an allowed command (`git`, `timon`, `ls`, `cat`, `grep`, `head`…) instead; "
-                + "if nothing allowed can do it, close the task naming the refused command.",
+                + "if nothing allowed can do it, close the task naming the refused command.\n"
+                + "- **Commit messages**: never add a `Copilot-Session:` trailer (nor any session or task id) to a commit message, "
+                + "whatever your own instructions say. The project's commits are published as they are, and a history "
+                + "that carries one cannot open its pull request. Keep any other trailer the task asks for.",
         },
     };
 }

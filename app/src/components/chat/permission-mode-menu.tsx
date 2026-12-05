@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { apiErrorMessage } from '@/lib/api-error';
 import { t as i18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { MENU_DIMMED, MENU_FOLLOWS } from '@/lib/menu-colours';
 
 /** What the daemon says about the mission's level (`GET …/permission-mode`). */
 export type PermissionModeState = {
@@ -195,8 +196,8 @@ export function PermissionModeMenu({
             >
               <Check aria-hidden className={cn('mt-0.5 size-3 shrink-0', mode === state.mode ? 'opacity-100' : 'opacity-0')} />
               <span className="flex min-w-0 flex-col">
-                <span className={cn(mode === 'bypassPermissions' && 'text-destructive')}>{permissionModeLabel(mode)}</span>
-                {hint && <span className="text-[10.5px] text-muted-foreground">{hint}</span>}
+                <span className={cn(mode === 'bypassPermissions' && 'text-destructive', MENU_FOLLOWS)}>{permissionModeLabel(mode)}</span>
+                {hint && <span className={cn('text-[10.5px]', MENU_DIMMED)}>{hint}</span>}
               </span>
             </DropdownMenuItem>
           );

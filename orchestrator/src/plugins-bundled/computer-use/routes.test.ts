@@ -186,6 +186,21 @@ test('setting up the computer is reserved to people: an agent and an anonymous c
   assert.equal((await post('restart_app', {}, 'user')).status, 200);
 });
 
+test('resetting a macOS permission is reserved to people: an agent and an anonymous caller are refused', async () => {
+  const body = { kind: 'accessibility' };
+  const agent = await post('reset_permission', body, 'enabled');
+  assert.equal(agent.status, 403);
+  assert.equal(agent.json.code, 'computer_command_user_only');
+  assert.equal((await post('reset_permission', body, 'anonymous')).status, 401);
+  assert.equal((await post('reset_permission', body, 'daemon')).status, 403);
+  const before = calls.length;
+  assert.equal((await post('reset_permission', { kind: 'camera' }, 'user')).json.code, 'computer_args_invalid');
+  assert.equal((await post('reset_permission', { kind: 'screen', bundle: 'x' }, 'user')).json.code, 'computer_args_invalid');
+  assert.equal(calls.length, before);
+  assert.equal((await post('reset_permission', body, 'user')).status, 200);
+  assert.deepEqual(calls.at(-1), { command: 'reset_permission', args: body, actor: 'human' });
+});
+
 test('an unavailable desktop tells the agent what to ask the user, without echoing the desktop text', async () => {
   const server = (await import('node:http')).createServer((_req, res) => {
     res.statusCode = 503;

@@ -1376,6 +1376,19 @@ db.exec(`CREATE TABLE IF NOT EXISTS mission_remote_resume (
   updated_at INTEGER NOT NULL
 )`);
 
+// A rewind waiting for the mission's next spawn (docs/specs/rewind.md § 8): the
+// provider session the cut part was spoken in, and the `rewind` event. Its own
+// table for the reason above: it never reaches an API answer.
+db.exec(`CREATE TABLE IF NOT EXISTS mission_rewind_pending (
+  mission_id TEXT PRIMARY KEY REFERENCES missions(id) ON DELETE CASCADE,
+  session_id TEXT,
+  rewind_event_id INTEGER NOT NULL,
+  series_from INTEGER
+)`);
+// The first rewind of the series an undo takes back (rewinds with nothing sent between).
+if (!(db.prepare(`PRAGMA table_info(mission_rewind_pending)`).all() as { name: string }[]).some((c) => c.name === 'series_from')) {
+  db.exec(`ALTER TABLE mission_rewind_pending ADD COLUMN series_from INTEGER`);
+}
 // The point after which an agent's earlier provider sessions may no longer be
 // carried into a new mission (memory-session-fence.ts). Written when a memory
 // rule that may have reached the agent is removed or rewritten: the rule lives
@@ -2016,6 +2029,14 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_missions_started ON missions(started_at)
 // 1M-event home, with the event loop frozen. `mission_id` makes it covering
 // for the per-agent join.
 db.exec(`CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp, mission_id)`);
+/** Id of the `rewind` event that hid this row from the thread (docs/specs/rewind.md
+ *  § 9): rows are hidden, never deleted. Added before the chat view index, whose
+ *  condition reads it. */
+function ensureRewoundByColumn(schema: 'main' | 'archive'): void {
+  const eventCols = (db.prepare(`PRAGMA ${schema}.table_info(events)`).all() as { name: string }[]).map((c) => c.name);
+  if (!eventCols.includes('rewound_by')) db.exec(`ALTER TABLE ${schema}.events ADD COLUMN rewound_by INTEGER`);
+}
+ensureRewoundByColumn('main');
 /**
  * Partial index of the chat view's rows (docs/MISSION-HISTORY-PAGES.md § 8).
  * `idx_events_mission` holds every row, and 61 % of them are per-token noise
@@ -2376,16 +2397,16 @@ export {
   type SpanKind, type SpanStatus, type SpanOpenOp, type SpanCloseOp, type SpanOp,
 } from './backends/span-types.js';
 import type { SpanKind, SpanOp, SpanStatus } from './backends/span-types.js';
-import type { MessageKind, MessageStatus } from './plugins/contract/messages.js';
-import type { TaskType as ContractTaskType } from './plugins/contract/tasks.js';
+import type { MessageKind, MessageStatus } from './plugins/sdk-contract/messages.js';
+import type { TaskType as ContractTaskType } from './plugins/sdk-contract/tasks.js';
 import type { Assert, Equals } from './type-equality.js';
-import type { NotificationType } from './plugins/contract/notifications.js';
-import type { LayoutProposalStatus, CommandRequestStatus } from './plugins/contract/layout.js';
-import type { UiDocumentStatus, UiDocumentOriginKind, UiDocumentBridge } from './plugins/contract/ui-documents.js';
-export type { UiDocumentStatus, UiDocumentOriginKind, UiDocumentBridge } from './plugins/contract/ui-documents.js';
-export type { LayoutProposalStatus, CommandRequestStatus } from './plugins/contract/layout.js';
-export type { NotificationType } from './plugins/contract/notifications.js';
-export type { MessageKind, MessageStatus } from './plugins/contract/messages.js';
+import type { NotificationType } from './plugins/sdk-contract/notifications.js';
+import type { LayoutProposalStatus, CommandRequestStatus } from './plugins/sdk-contract/layout.js';
+import type { UiDocumentStatus, UiDocumentOriginKind, UiDocumentBridge } from './plugins/sdk-contract/ui-documents.js';
+export type { UiDocumentStatus, UiDocumentOriginKind, UiDocumentBridge } from './plugins/sdk-contract/ui-documents.js';
+export type { LayoutProposalStatus, CommandRequestStatus } from './plugins/sdk-contract/layout.js';
+export type { NotificationType } from './plugins/sdk-contract/notifications.js';
+export type { MessageKind, MessageStatus } from './plugins/sdk-contract/messages.js';
 
 export type SpanRow = {
   /** Backend tool_use_id when there is one, otherwise a uuid. */
@@ -3223,8 +3244,11 @@ const countInProgressStmt = db.prepare(
   // fill the parallelism cap and stop every real task from starting.
   `SELECT COUNT(*) as n FROM tasks WHERE status = 'IN_PROGRESS' AND mirror = 0`,
 );
+// An explicit status write supersedes a system interruption. Clear its retry
+// metadata with the status so the dispatcher cannot replay a manual block.
 const updateTaskStatusStmt = db.prepare(
-  `UPDATE tasks SET status = ?, updated_at = ?, blocked_reason = ?, blocked_reason_code = ?, done_comment = ? WHERE id = ?`,
+  `UPDATE tasks SET status = ?, updated_at = ?, blocked_reason = ?, blocked_reason_code = ?, done_comment = ?,
+                    interrupted_reason = NULL, quota_resets_at = NULL WHERE id = ?`,
 );
 // interrupted_reason reset to NULL on
 // (re-)dispatch: the previous attempt's death cause
@@ -3371,6 +3395,8 @@ const forgetTaskBranchStmt = db.prepare(
 const detachTaskWorktreeStmt = db.prepare(
   `UPDATE tasks SET worktree_path = NULL, updated_at = ? WHERE id = ?`,
 );
+const tasksOnWorktreeStmt = db.prepare('SELECT * FROM tasks WHERE worktree_path = ?');
+const detachWorktreeOwnersStmt = db.prepare('UPDATE tasks SET worktree_path = NULL WHERE worktree_path = ?');
 const setTaskMergedShaStmt = db.prepare(
   `UPDATE tasks SET merged_commit_sha = ?, updated_at = ? WHERE id = ?`,
 );
@@ -3833,7 +3859,7 @@ const resolvedPermissionsStmt = db.prepare(
     ORDER BY id DESC`,
 );
 const listRunningMissionsStmt = db.prepare(
-  `SELECT id FROM missions WHERE status = 'running'`,
+  `SELECT id, started_at FROM missions WHERE status = 'running'`,
 );
 const listRunningMissionRowsStmt = db.prepare(
   `SELECT * FROM missions WHERE status = 'running'`,
@@ -3854,11 +3880,6 @@ const upsertPreludeFoldStmt = db.prepare(
      version = excluded.version, up_to = excluded.up_to, state = excluded.state, updated_at = excluded.updated_at`,
 );
 const getPreludeFoldStmt = db.prepare(`SELECT version, up_to, state FROM mission_prelude_fold WHERE mission_id = ?`);
-const markZombiesFailedStmt = db.prepare(
-  `UPDATE missions SET status = 'failed', ended_at = ?, exit_code = -1,
-                       interrupted_reason = COALESCE(interrupted_reason, 'crash')
-   WHERE status = 'running'`,
-);
 const markZombieFailedStmt = db.prepare(
   `UPDATE missions SET status = 'failed', ended_at = ?, exit_code = -1,
                        interrupted_reason = COALESCE(interrupted_reason, 'crash')
@@ -3874,7 +3895,8 @@ const missionRunnerStmt = db.prepare(`SELECT agent_name, source_meta, backend_ov
 const insertEventStmt = db.prepare(
   `INSERT INTO events (mission_id, type, timestamp, payload) VALUES (?, ?, ?, ?)`,
 );
-const listEventsStmt = db.prepare(`SELECT * FROM events WHERE mission_id = ? ORDER BY id ASC`);
+// The thread: rows a rewind hid are left out of every reader of it (docs/specs/rewind.md § 9).
+const listEventsStmt = db.prepare(`SELECT * FROM events WHERE mission_id = ? AND rewound_by IS NULL ORDER BY id ASC`);
 // The chat view of ONE mission (mission-events-view.ts): same rows minus the
 // per-token noise, filtered in SQL so it never crosses into JS.
 const listChatEventsStmt = db.prepare(
@@ -3915,11 +3937,12 @@ CREATE TABLE IF NOT EXISTS archive.events (
 );
 CREATE INDEX IF NOT EXISTS archive.idx_events_mission ON events(mission_id, id);
 `);
+  ensureRewoundByColumn('archive');
   ensureChatViewIndex('archive');
   listEventsUnionStmt = db.prepare(
-    `SELECT id, mission_id, type, timestamp, payload FROM events WHERE mission_id = ?
+    `SELECT id, mission_id, type, timestamp, payload FROM events WHERE mission_id = ? AND rewound_by IS NULL
      UNION ALL
-     SELECT id, mission_id, type, timestamp, payload FROM archive.events WHERE mission_id = ?
+     SELECT id, mission_id, type, timestamp, payload FROM archive.events WHERE mission_id = ? AND rewound_by IS NULL
      ORDER BY id ASC`,
   );
   listChatEventsUnionStmt = db.prepare(
@@ -3962,7 +3985,8 @@ const missionScanStmts = new Map<string, import('better-sqlite3').Statement>();
 export function missionScanQuery(missionId: string, scan: MissionEventScan): { sql: string; args: (string | number)[] } {
   const columns = scan.columns ?? 'id, mission_id, type, timestamp, payload';
   const archived = listEventsUnionStmt !== null;
-  const side = (table: string): string => `SELECT ${columns} FROM ${table} WHERE mission_id = ? AND (${scan.where})`;
+  // Rows a rewind hid are not part of the thread, whatever the caller scans for.
+  const side = (table: string): string => `SELECT ${columns} FROM ${table} WHERE mission_id = ? AND rewound_by IS NULL AND (${scan.where})`;
   const sql = (archived ? `${side('events')} UNION ALL ${side('archive.events')}` : side('events'))
     + ` ORDER BY id ${scan.order === 'DESC' ? 'DESC' : 'ASC'}`
     + (scan.limit === undefined ? '' : ' LIMIT ?');
@@ -4011,7 +4035,7 @@ const setSearchStateStmt = db.prepare(
    ON CONFLICT(k) DO UPDATE SET v = excluded.v`,
 );
 const eventsAfterStmt = db.prepare(
-  `SELECT id, mission_id, type, timestamp, payload FROM events WHERE id > ? ORDER BY id LIMIT ?`,
+  `SELECT id, mission_id, type, timestamp, payload FROM events WHERE id > ? AND rewound_by IS NULL ORDER BY id LIMIT ?`,
 );
 const maxEventIdStmt = db.prepare(`SELECT COALESCE(MAX(id), 0) AS id FROM events`);
 const unindexedMissionsStmt = db.prepare(
@@ -4162,6 +4186,19 @@ const ACTIVE_MISSIONS_SQL =
     WHERE (status = 'running' OR ended_at >= ?)`;
 const listActiveMissionsStmt = db.prepare(ACTIVE_MISSIONS_SQL);
 const listActiveMissionsOwnedStmt = db.prepare(`${ACTIVE_MISSIONS_SQL} AND owner_user_id = ?`);
+// Missions started per agent and per day. The bucket is how many of the later
+// day starts (@d1…@d6) the mission's start has passed: 0 for the oldest day, 6
+// for today. Days are local and a DST change makes one 23 or 25 h long, so the
+// boundaries come from the caller rather than a fixed 86 400 000 ms division.
+const MISSION_STARTS_BY_DAY_SQL =
+  `SELECT agent_name,
+          (started_at >= @d1) + (started_at >= @d2) + (started_at >= @d3)
+        + (started_at >= @d4) + (started_at >= @d5) + (started_at >= @d6) AS day,
+          COUNT(*) AS n
+     FROM missions
+    WHERE started_at >= @d0`;
+const missionStartsByDayStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} GROUP BY agent_name, day`);
+const missionStartsByDayOwnedStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} AND owner_user_id = @owner GROUP BY agent_name, day`);
 // ───────────────────────────────────── INSERT OR REPLACE,
 // not INSERT: re-indexing an
 // already-seen event (catch-up relaunched, batch replayed after a crash) must be a
@@ -4223,7 +4260,7 @@ const countOpenDeliveriesStmt = db.prepare(
   `SELECT COUNT(*) AS n FROM agent_request_deliveries WHERE mission_id = ? AND settled_at IS NULL`,
 );
 const updateUsageStmt = db.prepare(
-  `UPDATE missions SET total_cost_usd = COALESCE(?, total_cost_usd),
+  `UPDATE missions SET total_cost_usd = COALESCE(COALESCE(total_cost_usd, 0) + ?, total_cost_usd),
                        tokens_in = COALESCE(?, tokens_in),
                        tokens_out = COALESCE(?, tokens_out)
    WHERE id = ?`,
@@ -4519,6 +4556,9 @@ const settleCommandRequestStmt = db.prepare(
 const completeCommandRequestStmt = db.prepare(
   `UPDATE command_requests SET status = 'done', resolved_at = COALESCE(resolved_at, ?) WHERE id = ? AND status IN ('pending', 'paste')`,
 );
+const listStaleCommandRequestsStmt = db.prepare(
+  `SELECT * FROM command_requests WHERE status = 'pending' AND created_at < ? ORDER BY created_at`,
+);
 const countPendingCommandRequestsStmt = db.prepare(
   `SELECT project, COUNT(*) AS n FROM command_requests
    WHERE owner_user_id = ? AND status = 'pending' GROUP BY project`,
@@ -4534,6 +4574,15 @@ const listActiveDismissOnByMissionStmt = db.prepare(
 );
 const listActiveDismissOnByTaskStmt = db.prepare(
   `SELECT * FROM notifications WHERE task_id = ? AND dismiss_on IS NOT NULL AND dismissed_at IS NULL`,
+);
+const listActiveByTaskTypeStmt = db.prepare(
+  `SELECT * FROM notifications WHERE task_id = ? AND type = ? AND dismissed_at IS NULL`,
+);
+// No foreign key ties a card to its task: a task deleted while the daemon was
+// down (or by an older one) leaves its alert open with nothing left to close it.
+const listActiveOrphanTaskAlertsStmt = db.prepare(
+  `SELECT n.* FROM notifications n WHERE n.type = 'alert' AND n.dismissed_at IS NULL
+     AND n.task_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = n.task_id)`,
 );
 const listExpiredNotificationsStmt = db.prepare(
   `SELECT * FROM notifications WHERE dismissed_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?`,
@@ -5765,12 +5814,19 @@ export const dbApi = {
       prev, status, opts.blockedReason ?? null, opts.doneComment ?? prev?.done_comment ?? null,
       opts.blockedReason ? opts.blockedReasonCode ?? null : null,
     );
+    // The statement writes the column whole. A close or a block that brings no
+    // comment keeps the report already there: the review cap blocks the chain
+    // root with its reason only, and used to erase the first round's handoff.
+    // A requeue (PENDING, IN_PROGRESS) still starts from an empty comment, so a
+    // new attempt closed without one never inherits the previous verdict.
+    // An explicit null always clears.
+    const keepsComment = opts.doneComment === undefined && (g.status === 'DONE' || g.status === 'BLOCKED');
     updateTaskStatusStmt.run(
       g.status,
       Date.now(),
       g.blockedReason,
       g.blockedReason ? encodeDaemonMessage(g.blockedReasonCode, redactText) : null,
-      opts.doneComment ?? null,
+      keepsComment ? prev?.done_comment ?? null : opts.doneComment ?? null,
       id,
     );
     // Sha extracted from the comment (merger fallback) → we persist it for audit. New
@@ -6121,6 +6177,13 @@ export const dbApi = {
   /** Drops the worktree folder's path, keeps `branch_name` / `base_branch`. */
   detachTaskWorktree(id: string): void {
     detachTaskWorktreeStmt.run(Date.now(), id);
+  },
+  tasksOnWorktree(path: string): TaskRow[] {
+    return tasksOnWorktreeStmt.all(path) as TaskRow[];
+  },
+  /** Clear all references to the removed folder, keeping the branches and task state. */
+  detachWorktreeOwners(path: string): void {
+    detachWorktreeOwnersStmt.run(path);
   },
   /** `null` clears the sha: it then designates a merge judged incorrect, and the
    *  close guard must demand the one from the repair (see merge-integrity). */
@@ -7171,6 +7234,29 @@ export const dbApi = {
       payload: json,
     };
   },
+  /**
+   * Cuts a mission's thread at `fromEventId` (docs/specs/rewind.md § 9-10): appends
+   * a `rewind` event and stamps its id on every still-visible row from
+   * `fromEventId` on, so each thread reader leaves them out. Nothing is deleted;
+   * rewinding further back stamps the earlier rewind event too. The cut rows
+   * leave `mission_search`; costs and `mission_stats` stay as they are.
+   * Returns the id of the `rewind` event.
+   */
+  rewindMission(missionId: string, fromEventId: number): number {
+    return db.transaction(() => {
+      const rewindId = dbApi.insertEvent(missionId, 'rewind', { type: 'rewind', from_event_id: fromEventId }).id;
+      for (const table of listEventsUnionStmt ? ['events', 'archive.events'] : ['events']) {
+        db.prepare(
+          `UPDATE ${table} SET rewound_by = ?
+            WHERE mission_id = ? AND id >= ? AND id < ? AND rewound_by IS NULL`,
+        ).run(rewindId, missionId, fromEventId, rewindId);
+      }
+      db.prepare(
+        `DELETE FROM mission_search WHERE mission_id = ? AND event_id >= ? AND event_id < ?`,
+      ).run(missionId, fromEventId, rewindId);
+      return rewindId;
+    })();
+  },
   listEvents(missionId: string): EventRow[] {
     if (listEventsUnionStmt) return listEventsUnionStmt.all(missionId, missionId) as EventRow[];
     return listEventsStmt.all(missionId) as EventRow[];
@@ -7458,6 +7544,19 @@ export const dbApi = {
       ? listActiveMissionsStmt.all(endedSince)
       : listActiveMissionsOwnedStmt.all(endedSince, ...owner.params)) as ActiveMissionRow[];
   },
+  /**
+   * Missions started per agent and per day, for the seven days whose local
+   * starts `dayStarts` gives, oldest first. `day` indexes `dayStarts`. Only the
+   * viewer's missions, like the activity strip.
+   */
+  missionStartsByDay(dayStarts: readonly number[], viewer?: DbViewer | null): Array<{ agent_name: string; day: number; n: number }> {
+    if (dayStarts.length !== 7) throw new Error('missionStartsByDay expects seven day starts');
+    const owner = ownerSql(viewer, 'missions', 'owner_user_id');
+    const days = Object.fromEntries(dayStarts.map((start, i) => [`d${i}`, start]));
+    return (owner.sql === '1=1'
+      ? missionStartsByDayStmt.all(days)
+      : missionStartsByDayOwnedStmt.all({ ...days, owner: owner.params[0] })) as Array<{ agent_name: string; day: number; n: number }>;
+  },
   /** Last known activity of each agent (epoch ms), missions combined.
    *  Used for the "project I am working on" sort of the agents grid: the
    *  `projects.last_activity` column only moves at mission_complete, so it misses
@@ -7560,16 +7659,76 @@ export const dbApi = {
       open_deliveries: (countOpenDeliveriesStmt.get(missionId) as { n: number }).n,
     };
   },
+  /** Adds the new cost and replaces the token counters when supplied. */
   updateMissionUsage(
     id: string,
-    cost: number | null,
+    costDelta: number | null,
     tokensIn: number | null,
     tokensOut: number | null,
   ): void {
-    updateUsageStmt.run(cost, tokensIn, tokensOut, id);
+    updateUsageStmt.run(costDelta, tokensIn, tokensOut, id);
   },
   setMissionSession(id: string, sessionId: string): void {
     updateSessionStmt.run(sessionId, id);
+    // A new session started after a rewind was built from the visible thread:
+    // the pending cut is spent, whichever path opened it (a backend switch…).
+    db.prepare(`DELETE FROM mission_rewind_pending WHERE mission_id = ?`).run(id);
+  },
+  /** Records a rewind for the next spawn; a further rewind replaces it but keeps
+   *  the session the first one cut (the one the conversation was spoken in). */
+  setPendingRewind(id: string, sessionId: string | null, rewindEventId: number): void {
+    db.prepare(
+      `INSERT INTO mission_rewind_pending (mission_id, session_id, rewind_event_id, series_from) VALUES (?, ?, ?, ?)
+       ON CONFLICT(mission_id) DO UPDATE SET rewind_event_id = excluded.rewind_event_id,
+         session_id = COALESCE(mission_rewind_pending.session_id, excluded.session_id),
+         series_from = COALESCE(mission_rewind_pending.series_from, excluded.series_from)`,
+    ).run(id, sessionId, rewindEventId, rewindEventId);
+  },
+  /**
+   * Takes back the rewinds made since the user last sent something: the rows
+   * they hid come back, their `rewind` events leave the thread, and the
+   * mission resumes the session it had before. Null when there is nothing to
+   * take back: no pending rewind, or something was written after it (a message
+   * sent, even one whose launch failed). Returns the number of rows restored.
+   */
+  undoRewind(missionId: string): number | null {
+    return db.transaction(() => {
+      const p = db.prepare(`SELECT session_id, rewind_event_id, series_from FROM mission_rewind_pending WHERE mission_id = ?`)
+        .get(missionId) as { session_id: string | null; rewind_event_id: number; series_from: number | null } | undefined;
+      if (!p) return null;
+      const from = p.series_from ?? p.rewind_event_id;
+      const tables = listEventsUnionStmt ? ['events', 'archive.events'] : ['events'];
+      for (const table of tables) {
+        if (db.prepare(`SELECT 1 FROM ${table} WHERE mission_id = ? AND id > ? AND rewound_by IS NULL LIMIT 1`)
+          .get(missionId, p.rewind_event_id)) return null;
+      }
+      const restoredRows: EventRow[] = [];
+      for (const table of tables) {
+        restoredRows.push(...db.prepare(
+          `SELECT * FROM ${table} WHERE mission_id = ? AND rewound_by >= ? AND id < ?`,
+        ).all(missionId, from, from) as EventRow[]);
+        db.prepare(`UPDATE ${table} SET rewound_by = NULL WHERE mission_id = ? AND rewound_by >= ? AND id < ?`)
+          .run(missionId, from, from);
+        // The series' own markers: hidden by themselves, so nothing reads them as a cut any more.
+        db.prepare(`UPDATE ${table} SET rewound_by = id WHERE mission_id = ? AND id >= ? AND type = 'rewind'`)
+          .run(missionId, from);
+      }
+      for (const row of restoredRows) {
+        let payload: unknown;
+        try { payload = JSON.parse(row.payload); } catch { continue; }
+        dbApi.indexMissionEvent(missionId, row.id, row.type, payload, row.timestamp);
+      }
+      if (p.session_id) dbApi.setMissionSession(missionId, p.session_id);
+      else dbApi.clearPendingRewind(missionId);
+      return restoredRows.length;
+    })();
+  },
+  getPendingRewind(id: string): { session_id: string | null; rewind_event_id: number } | null {
+    return (db.prepare(`SELECT session_id, rewind_event_id FROM mission_rewind_pending WHERE mission_id = ?`)
+      .get(id) as { session_id: string | null; rewind_event_id: number } | undefined) ?? null;
+  },
+  clearPendingRewind(id: string): void {
+    db.prepare(`DELETE FROM mission_rewind_pending WHERE mission_id = ?`).run(id);
   },
   /** Detach the mission from its provider session. Called on backend switch: the
    *  id belongs to the old CLI and means nothing to the new one — leaving it in
@@ -7590,16 +7749,20 @@ export const dbApi = {
   /** Mark failed every mission left `running` from a previous process and return,
    *  for each, its qualified death cause (see the statement's COALESCE: `crash` by
    *  default, the already-observed cause otherwise). */
-  markZombiesAsFailed(keep: ReadonlySet<string> = new Set()): Array<{ id: string; reason: InterruptionReason }> {
+  markZombiesAsFailed(
+    keep: ReadonlySet<string> = new Set(),
+    /** A mission started at or after this instant belongs to the current process, never to a dead one (#300). */
+    startedBefore: number = Number.POSITIVE_INFINITY,
+  ): Array<{ id: string; reason: InterruptionReason }> {
     // `keep`: the missions this boot reattached (a remote session still alive
     // on its server). The ids returned and the rows updated must be the same
     // set, or a reattached mission gets a `mission_complete` and returns twice.
-    const rows = (listRunningMissionsStmt.all() as { id: string }[]).filter((r) => !keep.has(r.id));
+    const rows = (listRunningMissionsStmt.all() as { id: string; started_at: number }[])
+      .filter((r) => !keep.has(r.id) && r.started_at < startedBefore);
     if (rows.length === 0) return [];
     const now = Date.now();
     db.transaction(() => {
-      if (keep.size === 0) markZombiesFailedStmt.run(now);
-      else for (const r of rows) markZombieFailedStmt.run(now, r.id);
+      for (const r of rows) markZombieFailedStmt.run(now, r.id);
       for (const r of rows) deleteRemoteResumeStmt.run(r.id);
     })();
     return rows.map((r) => {
@@ -7918,9 +8081,16 @@ export const dbApi = {
       tools: live.tools + gone.tools, errors: live.errors + gone.errors,
     };
     const columns = opts.payload ? '*' : SPAN_SUMMARY_COLUMNS;
+    // The event that opened a rewound turn may have moved to the archive since.
+    const archivedRewound = listEventsUnionStmt
+      ? `AND NOT EXISTS (SELECT 1 FROM archive.events e WHERE e.id = trace_spans.event_id_start AND e.rewound_by IS NOT NULL)`
+      : '';
     const spans = (cachedStmt(spanPageStmts,
       `SELECT ${columns} FROM trace_spans
         WHERE trace_id = @trace AND mission_id IN (SELECT value FROM json_each(@missions))
+          -- a rewound turn leaves the listing; the aggregates keep its cost (docs/specs/rewind.md § 10)
+          AND NOT EXISTS (SELECT 1 FROM events e WHERE e.id = trace_spans.event_id_start AND e.rewound_by IS NOT NULL)
+          ${archivedRewound}
         ORDER BY started_at DESC, seq DESC, rowid DESC LIMIT @take`,
     ).all({ trace: traceId, missions, take: opts.limit }) as Array<SpanSummary | SpanRow>).reverse();
     return { spans, aggregates, pruned: gone.spans };
@@ -8038,13 +8208,13 @@ export const dbApi = {
            ) <> 'pending'
            AND EXISTS (
              SELECT 1 FROM events
-             WHERE mission_id = @mission AND type = 'result' AND id > handover.id
+             WHERE mission_id = @mission AND type = 'result' AND id > handover.id AND rewound_by IS NULL
                AND json_extract(payload, '$.subtype') = 'success'
                AND COALESCE(json_extract(payload, '$.is_error'), 0) = 0
            )
            AND NOT EXISTS (
              SELECT 1 FROM events
-             WHERE mission_id = @mission AND type = 'system' AND id > handover.id
+             WHERE mission_id = @mission AND type = 'system' AND id > handover.id AND rewound_by IS NULL
                AND json_extract(payload, '$.subtype') = 'init'
                AND COALESCE(json_extract(payload, '$.session_id'), '') <> ''
            )`,
@@ -8231,6 +8401,13 @@ export const dbApi = {
       ? listActiveDismissOnByMissionStmt.all(link.missionId)
       : listActiveDismissOnByTaskStmt.all(link.taskId)) as NotificationRow[];
     return rows.filter((n) => parseDismissOn(n.dismiss_on).includes(trigger));
+  },
+  listActiveNotificationsByTask(taskId: string, type: NotificationType): NotificationRow[] {
+    return listActiveByTaskTypeStmt.all(taskId, type) as NotificationRow[];
+  },
+  /** Open alerts whose task no longer exists. */
+  listActiveOrphanTaskAlerts(): NotificationRow[] {
+    return listActiveOrphanTaskAlertsStmt.all() as NotificationRow[];
   },
   listExpiredNotifications(now = Date.now()): NotificationRow[] {
     return listExpiredNotificationsStmt.all(now) as NotificationRow[];
@@ -8473,6 +8650,10 @@ export const dbApi = {
     return db.prepare(
       `SELECT * FROM command_requests WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ?`,
     ).all(...params) as CommandRequestRow[];
+  },
+  /** Every owner's requests still pending that were raised before `createdBefore`, oldest first. */
+  listStaleCommandRequests(createdBefore: number): CommandRequestRow[] {
+    return listStaleCommandRequestsStmt.all(createdBefore) as CommandRequestRow[];
   },
   /** Pending requests of one owner, per project (`null` = no project). */
   countPendingCommandRequests(ownerUserId: string): Array<{ project: string | null; n: number }> {
@@ -11039,6 +11220,21 @@ export const dbApi = {
       return { token, user: null, actorId, isSuperadmin: false, permissions: [] };
     }
     return { token, user: null, actorId, isSuperadmin: false };
+  },
+
+  /**
+   * The identity the mission's OWN api token (`issueMissionApiToken`, the
+   * process's `TIMON_API_TOKEN`) resolves to right now, found by mission
+   * rather than by secret: what the MCP relay acts as when it hands a request
+   * to a plugin route in process. `undefined` exactly when that token would
+   * not authenticate (none issued, expired, mission ended, owner gone).
+   */
+  getLiveMissionApiToken(missionId: string, now: number = Date.now()): LiveApiToken | undefined {
+    const row = db.prepare(
+      `SELECT token_hash FROM api_tokens WHERE mission_id = ? AND label = ? AND scope != ?
+       ORDER BY created_at DESC LIMIT 1`,
+    ).get(missionId, `mission:${missionId}`, EGRESS_PROXY_TOKEN_SCOPE) as { token_hash: string } | undefined;
+    return row ? this.getLiveApiToken(row.token_hash, now) : undefined;
   },
 
   touchApiToken(tokenHash: string, at: number = Date.now()): void {

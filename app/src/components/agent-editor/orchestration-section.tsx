@@ -1,5 +1,6 @@
 'use client';
 
+import { useAgentLabel, useAgentLabels } from '@/lib/agent-label';
 import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -140,11 +141,12 @@ function Row({ agent, roster, projects, tags }: {
   projects: readonly KnownProject[];
   tags?: React.ReactNode;
 }) {
+  const shown = useAgentLabel(agent.name);
   return (
     <>
       <FramedFace visage={agentFace(agent.name, roster, projects)} className="size-7" glyphClassName="text-[11px]" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[12.5px] font-medium">{agent.name}</span>
+        <span className="truncate text-[12.5px] font-medium">{shown}</span>
         {(agent.project || agent.role) && (
           <span className="truncate text-[11px] text-muted-foreground">{[agent.role, agent.project].filter(Boolean).join(' · ')}</span>
         )}
@@ -158,6 +160,7 @@ export function OrchestrationSection({ agent: given, roster, teams = [], project
   // What the daemon last said. Held here as well as by the editor so the list
   // is right the moment a write succeeds, whether or not the host passes the
   // answer back down.
+  const labelOf = useAgentLabels();
   const [agent, setAgent] = useState(given);
   const initial = useMemo(() => selectionOf(agent?.orchestrates), [agent?.orchestrates]);
   const [selection, setSelection] = useState<Selection>(initial);
@@ -354,7 +357,7 @@ export function OrchestrationSection({ agent: given, roster, teams = [], project
                       )}
                       <TeamTag team={teamOf(a.team)} mine={!!myTeam && a.team === myTeam.id} />
                     </>} />
-                  <button type="button" data-orchestration-remove={a.name} aria-label={t('orchestration.remove', { name: a.name })}
+                  <button type="button" data-orchestration-remove={a.name} aria-label={t('orchestration.remove', { name: labelOf(a.name) })}
                     onClick={() => remove(a.name)}
                     className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
                     <Trash2 className="size-3.5" aria-hidden />

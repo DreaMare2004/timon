@@ -343,6 +343,7 @@
     "sha_not_in_base": "Commit {sha} is not in {base} of this repository. Check the sha of the merge.",
     "task_already_merged": "This task is already merged ({sha}).",
     "task_not_blocked": "Only a blocked task, or a done one without a merge commit, can be marked merged.",
+    "task_retry_not_blocked": "Only a blocked task can be retried; this one is {status}.",
     "task_still_running": "The task is still running: wait for it to finish before marking it merged.",
     "integration_not_found": "Timon has no record of the integration branch {branch}: dispatch the job first.",
     "integration_already_landed": "{branch} has already landed.",
@@ -350,6 +351,7 @@
     "plan_branch_unavailable": "This project's pull request setting cannot be read.",
     "task_mark_merged_failed": "The task could not be marked merged.",
     "crash_loop": "This task cannot be put back in the queue yet: {detail}",
+    "verification_cap_held": "This chain reached its cap of review rounds: only a person can lift it, by unblocking the chain's first task.",
     "task_mission_running": "This task's mission is still running: stop it before putting the task back in the queue.",
     "task_other_project": "This agent belongs to the {agentProject} project ({agent}): it may only change the tasks of that project.",
     "todo_status_filter_invalid": "Choose open, done, promoted or all.",
@@ -502,7 +504,7 @@
     "computer_timon_page": "The window in front shows a Timon page: an agent may not click, type or act in Timon, where only a person approves a card or a permission.",
     "computer_background_only": "This agent works in the background: use a11y_tree and a11y_action. The screen, the mouse, the keyboard and focusing a window are refused.",
     "computer_window_not_found": "That window no longer exists. List the open windows again.",
-    "computer_remote_not_allowed": "This computer does not let the agent {agent} from {machine} control it. Allow it in the Machines settings of this computer.",
+    "computer_remote_not_allowed": "This computer does not let the agent {agent} from {machine} control it. A request to allow it has appeared on this computer: approve it in the Machines settings.",
     "computer_host_offline": "The computer {machine} is not connected: open Timon on it and turn on sharing with this machine.",
     "computer_machine_not_yours": "This computer is not one of your paired devices: pick a machine of your own account.",
     "computer_request_unknown": "This request is unknown, already answered or expired.",
@@ -787,6 +789,7 @@
     "remote_requires_https": "A Chrome on another computer can only pair over HTTPS.",
     "remote_origin_required": "A Chrome that pairs through the app's address must say which HTTPS address it uses.",
     "local_only_route": "This route is for the Chrome of the computer Timon runs on.",
-    "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address."
+    "relay_requires_remote_pairing": "This extension was paired on the computer Timon runs on: pair it again through this address.",
+    "agent_display_name_refused": "{reason, select, control {A name must fit on one line, without control characters.} bidi {A name cannot hold characters that change the text direction.} invisible {A name needs at least one visible character.} too_long {This name is too long: 64 characters at most.} other {This name cannot be used.}}"
   }
 }
