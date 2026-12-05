@@ -129,7 +129,7 @@ test('no client in this build: the connector says so, and refuses to connect', a
 
 test('bodies are checked', async () => {
   withClient();
-  for (const body of [{}, { levels: { gmail: 'all' } }, { levels: { gmail: 'read', photos: 'read' } }, { levels: { gmail: 'read' }, scope: 'https://mail.google.com/' }, { levels: { gmail: 'read' }, return_path: 'https://evil.example' }]) {
+  for (const body of [{ levels: { gmail: 'all' } }, { levels: { gmail: 'read', photos: 'read' } }, { levels: { gmail: 'read' }, scope: 'https://mail.google.com/' }, { levels: { gmail: 'read' }, return_path: 'https://evil.example' }]) {
     assert.equal((await call('admin', 'POST', '/api/google/accounts', body)).status, 400, JSON.stringify(body));
   }
   const none = await call('admin', 'POST', '/api/google/accounts', { levels: { gmail: 'none' } });
@@ -210,6 +210,54 @@ test('a whole consent: loopback redirect, offline access, granted scopes stored,
   assert.ok(again.searchParams.get('scope')?.includes(`${A}gmail.modify`));
   assert.ok(again.searchParams.get('scope')?.includes(`${A}drive.readonly`));
   assert.equal(again.searchParams.get('include_granted_scopes'), 'true');
+});
+
+test('"Connect an account" asks everything, and the account keeps what the person left ticked', async () => {
+  withClient();
+  clearGoogleAccountsForTests();
+  resetOAuthFlowsForTests();
+  const start = await call('admin', 'POST', '/api/google/accounts', {});
+  assert.equal(start.status, 200, JSON.stringify(start.json));
+  const url = new URL(String(start.json.authorize_url));
+  assert.deepEqual(url.searchParams.get('scope')?.split(' '), [
+    'openid', `${A}userinfo.email`, `${A}gmail.readonly`, `${A}gmail.compose`, `${A}gmail.modify`,
+    `${A}calendar.calendarlist.readonly`, `${A}calendar.events.freebusy`, `${A}calendar.events.readonly`, `${A}calendar.events`,
+    `${A}drive.readonly`, `${A}drive.file`,
+  ]);
+
+  // Calendar unticked entirely, Gmail kept to reading, Drive whole.
+  tokenAnswer = () => Response.json({
+    access_token: 'at-all', refresh_token: 'rt-all', expires_in: 3599, token_type: 'Bearer',
+    scope: `openid ${A}userinfo.email ${A}gmail.readonly ${A}drive.readonly ${A}drive.file`,
+    id_token: idToken('sub-all', 'all@example.com'),
+  });
+  const cb = await fetch(`${base}${OAUTH_CALLBACK_PATH}?${new URLSearchParams({ state: url.searchParams.get('state') ?? '', code: 'c-all' })}`);
+  const html = await cb.text();
+  assert.equal(cb.status, 200, html);
+  assert.match(html, /all@example\.com connected\. You can close this tab/, 'an unticked service is a choice, not a shortfall');
+
+  const [account] = (await call('admin', 'GET', '/api/google/accounts')).json.accounts as { id: string; levels: unknown; effective: unknown; servers: unknown }[];
+  assert.deepEqual(account!.levels, { gmail: 'read', calendar: 'none', drive: 'draft' });
+  assert.deepEqual(account!.effective, account!.levels);
+  const short = account!.id.slice(0, 8);
+  assert.deepEqual(account!.servers, { gmail: `google-gmail-${short}`, drive: `google-drive-${short}` }, 'no server for Calendar');
+});
+
+test('every service unticked: the account is kept with none, and no server is declared', async () => {
+  withClient();
+  clearGoogleAccountsForTests();
+  resetOAuthFlowsForTests();
+  const start = await call('admin', 'POST', '/api/google/accounts', {});
+  const state = new URL(String(start.json.authorize_url)).searchParams.get('state') ?? '';
+  tokenAnswer = () => Response.json({
+    access_token: 'at-none', refresh_token: 'rt-none', expires_in: 3599, token_type: 'Bearer',
+    scope: `openid ${A}userinfo.email`, id_token: idToken('sub-none', 'none@example.com'),
+  });
+  const cb = await fetch(`${base}${OAUTH_CALLBACK_PATH}?${new URLSearchParams({ state, code: 'c-none' })}`);
+  assert.equal(cb.status, 200, await cb.text());
+  const [account] = (await call('admin', 'GET', '/api/google/accounts')).json.accounts as { levels: unknown; servers: unknown }[];
+  assert.deepEqual(account!.levels, { gmail: 'none', calendar: 'none', drive: 'none' });
+  assert.deepEqual(account!.servers ?? {}, {});
 });
 
 test('an id_token for another client is refused, and nothing is stored', async () => {

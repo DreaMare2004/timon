@@ -28,12 +28,13 @@ import { listGooglePluginGrants } from './plugin-grants.js';
 import { approveGooglePluginConsent, withdrawGooglePluginGrant } from './plugin-api.js';
 import { closeGooglePluginConsent, getGooglePluginConsent, type GooglePluginConsentRequest } from './plugin-consents.js';
 import { shortScope } from './tools.js';
-import { anyService, completeLevels, levelsCovered, levelsSchema, type GoogleService } from './scopes.js';
+import { CONNECT_ALL_LEVELS, anyService, completeLevels, levelsCovered, levelsSchema, type GoogleService } from './scopes.js';
 
 const returnPathSchema = z.enum(OAUTH_RETURN_PATHS).optional();
 
 const connectBody = z.object({
-  levels: levelsSchema,
+  /** Omitted: every service at its highest level, the account keeping what Google grants. */
+  levels: levelsSchema.optional(),
   return_path: returnPathSchema,
 }).strict();
 
@@ -162,14 +163,16 @@ export function registerGoogleRoutes(router: Router): void {
     if (refuse(req, res)) return;
     const parsed = connectBody.safeParse(req.body ?? {});
     if (!parsed.success) { invalid(res, parsed.error); return; }
-    const levels = completeLevels(parsed.data.levels);
+    const asked = parsed.data.levels;
+    const offer = asked === undefined;
+    const levels = asked === undefined ? CONNECT_ALL_LEVELS : completeLevels(asked);
     if (!anyService(levels)) {
       res.status(400).json(apiError('google_no_service', 'Choose at least one service to connect.'));
       return;
     }
     try {
       const started = startGoogleConsent({
-        levels, connectedBy: connectedBy(req), returnTo: returnOrigin(req),
+        levels, fitToGrant: offer, connectedBy: connectedBy(req), returnTo: returnOrigin(req),
         returnPath: oauthReturnPath(parsed.data.return_path),
       });
       res.json({ authorize_url: started.authorize_url, remote: browsingRemotely(req) });

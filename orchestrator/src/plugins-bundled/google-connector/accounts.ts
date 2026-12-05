@@ -34,7 +34,7 @@ import { OAuthRefreshError, refreshTokens, type OAuthTokens } from '../../oauth.
 import { GOOGLE_ACCOUNTS_STORE } from '../../google-revocations.js';
 import { clientIdHash, googleAgentClient, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
 import {
-  GOOGLE_LEVELS, GOOGLE_SERVICES, grantedLevels, minLevel, parseGrantedScopes,
+  GOOGLE_LEVELS, GOOGLE_SERVICES, fitLevels, grantedLevels, minLevel, parseGrantedScopes,
   type GoogleLevels, type GoogleService,
 } from './scopes.js';
 import type { GoogleIdentity } from './id-token.js';
@@ -244,6 +244,8 @@ export function saveGoogleConsent(input: {
   levels: GoogleLevels;
   requestedScopes: readonly string[];
   connectedBy: string | null;
+  /** The consent asked everything: keep, per service, only what Google granted. */
+  fitToGrant?: boolean;
 }): GoogleAccountView {
   const hash = currentHash();
   if (!hash) throw new GoogleAccountError('unavailable', 'This build has no Google client.');
@@ -252,14 +254,15 @@ export function saveGoogleConsent(input: {
   const stored = dbApi.pluginKvGet(GOOGLE_ACCOUNTS_STORE, key);
   const previous = stored ? openRow(key, stored) : null;
   const granted = parseGrantedScopes(input.tokens.scope);
+  const grantedScopes = granted.length > 0 ? granted : parseGrantedScopes(input.requestedScopes.join(' '));
   const now = Date.now();
   const refresh = input.tokens.refresh_token ?? previous?.tokens.refresh_token;
   const account: StoredAccount = {
     sub: input.identity.sub,
     email: input.identity.email,
     tokens: { ...input.tokens, ...(refresh ? { refresh_token: refresh } : {}) },
-    granted_scopes: granted.length > 0 ? granted : parseGrantedScopes(input.requestedScopes.join(' ')),
-    levels: { ...input.levels },
+    granted_scopes: grantedScopes,
+    levels: input.fitToGrant ? fitLevels(input.levels, grantedLevels(grantedScopes)) : { ...input.levels },
     state: refresh ? 'connected' : 'reconnect_required',
     ...(refresh ? {} : { reconnect_reason: 'no_refresh_token' as const }),
     connected_at: previous?.connected_at ?? now,

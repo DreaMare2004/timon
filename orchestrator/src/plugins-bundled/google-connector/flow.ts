@@ -44,6 +44,8 @@ const payloadSchema = z.object({
   levels: z.object({ gmail: levelSchema, calendar: levelSchema, drive: levelSchema }),
   scopes: z.array(z.string()),
   connected_by: z.string().nullable(),
+  /** "Connect an account" asked everything: the account keeps what Google granted, and nothing reads as missing. */
+  fit_to_grant: z.boolean().optional(),
   /** A plugin opened this consent (`ctx.google.requestScopes`): the account is granted to it for these scopes. */
   plugin_grant: z.object({ plugin: z.string(), scopes: z.array(z.string()) }).optional(),
 });
@@ -51,6 +53,8 @@ type GooglePayload = z.infer<typeof payloadSchema>;
 
 export type StartConsent = {
   levels: GoogleLevels;
+  /** The levels are an offer, not a request: the account keeps what Google granted of them. */
+  fitToGrant?: boolean;
   /** The email of the account being reconnected or extended: Google preselects it. */
   loginHint?: string;
   /**
@@ -83,6 +87,7 @@ export function startGoogleConsent(input: StartConsent): { authorize_url: string
   const state = oauthState(GOOGLE_FLOW_ID);
   const payload: GooglePayload = {
     levels: { ...input.levels }, scopes, connected_by: input.connectedBy,
+    ...(input.fitToGrant ? { fit_to_grant: true } : {}),
     ...(input.pluginGrant ? { plugin_grant: { plugin: input.pluginGrant.pluginId, scopes: [...input.pluginGrant.scopes] } } : {}),
   };
   putPending(state, {
@@ -128,14 +133,18 @@ export async function completeGoogleConsent(flow: PendingAuth, code: string): Pr
   const before = getGoogleAccount(accountId(identity.sub));
   let view;
   try {
-    view = saveGoogleConsent({ identity, tokens, levels: payload.levels, requestedScopes: payload.scopes, connectedBy: payload.connected_by });
+    view = saveGoogleConsent({
+      identity, tokens, levels: payload.levels, requestedScopes: payload.scopes, connectedBy: payload.connected_by,
+      fitToGrant: payload.fit_to_grant === true,
+    });
   } catch (err) {
     if (err instanceof GoogleAccountError) throw new OAuthFlowError(`${err.message} Start again from Timon.`);
     throw err;
   }
   syncGoogleMcpServers();
   announceConsent(before, view, payload);
-  const short = GOOGLE_SERVICES.filter((s) => payload.levels[s] !== 'none' && view.effective[s] !== payload.levels[s]);
+  // Asked as an offer, a service left unticked is the person's choice, not a shortfall.
+  const short = payload.fit_to_grant ? [] : GOOGLE_SERVICES.filter((s) => payload.levels[s] !== 'none' && view.effective[s] !== payload.levels[s]);
   if (short.length === 0) return { message: `Google account ${view.email} connected. You can close this tab.` };
   return {
     message: `Google account ${view.email} connected, without part of the access asked for `

@@ -46,6 +46,20 @@ const LEVEL_STEPS: Record<GoogleService, Record<Exclude<GoogleLevel, 'none'>, re
 
 export const NO_LEVELS: GoogleLevels = { gmail: 'none', calendar: 'none', drive: 'none' };
 
+/**
+ * What "Connect an account" asks: every service at its highest level. The
+ * person unticks on Google's screen what agents should not have, and the
+ * account keeps what was granted (docs/ADR-GOOGLE-AGENTS-CONNECTOR.md §1).
+ */
+export const CONNECT_ALL_LEVELS: GoogleLevels = { gmail: 'organize', calendar: 'draft', drive: 'draft' };
+
+/** Per service, the lower of asked and granted: the levels an account keeps once its consent took what it took. */
+export function fitLevels(levels: GoogleLevels, granted: GoogleLevels): GoogleLevels {
+  const out: GoogleLevels = { ...NO_LEVELS };
+  for (const service of GOOGLE_SERVICES) out[service] = minLevel(levels[service], granted[service]);
+  return out;
+}
+
 function rank(level: GoogleLevel): number {
   return GOOGLE_LEVELS.indexOf(level);
 }
