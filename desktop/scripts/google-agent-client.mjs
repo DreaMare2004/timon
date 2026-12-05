@@ -9,8 +9,8 @@
  * git-ignored file beside the connector's source, and the daemon release
  * stages that file into its signed `dist/`, where the connector reads it after
  * the environment and the config file. No pair: the build goes on, and the
- * connector says it is not available in this build (a fork brings its own
- * client through `google.agentClient`).
+ * connector is hidden altogether, its row, its page and `ctx.google` alike (a
+ * fork brings its own client through `google.agentClient`).
  *
  * The build variables are not the connector's own runtime variables on
  * purpose: a maintainer whose shell carries the dev pair for a daemon run from

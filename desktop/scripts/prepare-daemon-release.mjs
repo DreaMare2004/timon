@@ -207,7 +207,7 @@ export async function prepareDaemonRelease() {
     // them ships no pair and the Google connector says so.
     console.log(stageGoogleAgentClient(stage, join(repo, 'orchestrator'))
       ? '[release] Google agent client: staged'
-      : '[release] Google agent client: none, the Google connector will say it is not available in this build');
+      : '[release] Google agent client: none, the Google connector will be hidden in this build');
     writeFileSync(join(stage, 'scripts', 'release-notes.json'), JSON.stringify(createReleaseNotes(changelog, pkg.version), null, 2) + '\n');
     cpSync(new URL('./release-notes.mjs', import.meta.url), join(stage, 'scripts', 'release-notes.mjs'));
     await exportDocs(join(stage, 'public-docs'));
