@@ -94,6 +94,10 @@ function grokAuthSource() {
  * The modes Timon runs this CLI in. Declared to Timon as `permission.supportedModes`: the
  * screens offer only these, the permission ceiling judges the mode an agent really runs in,
  * and any other mode (`dontAsk`, a typo) reaches `launch` already resolved to `plan`.
+ *
+ * `auto` stays listed although grok's native judge is not wired (see below): removing it
+ * before the daemon resolves an undeclared `auto` to `acceptEdits` would drop every grok
+ * agent on the default `auto` to `plan`, read-only.
  */
 const GROK_SUPPORTED_MODES = ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions'];
 /** Timon modes that let an agent work in its project: grok runs them in always-approve. */
@@ -103,25 +107,38 @@ const GROK_PROJECT_MODES = new Set(['default', 'acceptEdits', 'auto']);
  *
  * ── Why grok only ever runs `plan` or `bypassPermissions` ("always-approve") ──
  *
- * The CLI's other modes send every batch of tool calls through its approval
- * pipeline. Headless, that pipeline has nobody to talk to (no
- * `--permission-prompt-tool`, and its ACP mode never sends
- * `session/request_permission` either), and it does not merely fail politely:
+ * The CLI's other modes send tool calls through its approval pipeline.
+ * Headless, that pipeline has nobody to talk to (no `--permission-prompt-tool`,
+ * and its ACP mode never sends `session/request_permission` either), and a call
+ * it wants to ask about does not merely fail politely: the call is cancelled
+ * (`User cancelled the execution for tool`, stderr `permission required: … was
+ * not run, as a headless run cannot ask for approval`) AND the whole turn stops
+ * (`result.stop_reason = "cancelled"`, `error_during_execution`), so the mission
+ * ends on an error with no card and no resume. In `default`, a plain
+ * `git push` does it.
  *
- *  1. LATENCY. In `auto`, the CLI submits the batch to its safety check before
- *     running it. Measured on grok 1.0.5 (gap between
- *     `shell.turn.inference_done` and `shell.tool.exec_done` in
- *     `<GROK_HOME>/logs/unified.jsonl`): 6 to 12 s per batch, for tools that
- *     then run in 0–200 ms. Over a four-batch turn, that is ~40 s of pure
- *     latency.
- *  2. KILLED TURNS. When that check hits a call it cannot decide on, the call
- *     is cancelled (`User cancelled the execution for tool`) AND the whole turn
- *     stops: `result.stop_reason = "cancelled"`, exit 1, mission
- *     `failed`/`crash`. No Allow/Deny card, no resume. Reproduced outside TIMON
- *     with a dummy MCP server — three parallel `use_tool` calls are enough to
- *     trigger the cancellation, a single one goes through.
+ * The CLI's own judge, `auto` ("Auto-review", a classifier), was measured again
+ * on grok 1.0.77 (05/12/2026, throwaway project, gap between
+ * `shell.turn.inference_done` and `shell.tool.exec_done` in
+ * `<GROK_HOME>/logs/unified.jsonl`). It sits behind a gate,
+ * `[auto_mode] enabled = true` in config.toml (or `GROK_AUTO_PERMISSION_MODE=1`):
+ * without it, `--permission-mode auto` silently runs as `default`. With it:
  *
- * So no guarded mode of the CLI is usable. Timon's own guarded modes (`auto`,
+ *  - read-only and local shell commands, and every file edit (outside the
+ *    project included), run unreviewed in under 50 ms;
+ *  - the reviewed ones wait: `curl` GET 3 s, `git push` to a local bare
+ *    repository 5 s, a batch of three shell calls 6.6 s, a batch of three MCP
+ *    calls 12 s (Timon's own tools are MCP calls);
+ *  - what it blocks (force-push, `rm -rf .`, a token posted to an outside host)
+ *    comes back to the model as a tool error with its reason, and the turn goes
+ *    on: the behaviour Timon's Auto wants;
+ *  - but what it routes to a prompt instead (an edit of `~/.bashrc`, through
+ *    the shell or the edit tool, reaches no review at all) kills the turn as
+ *    above. Grok 1.0.5 did the same on three parallel `use_tool` calls; 1.0.77
+ *    lets those through.
+ *
+ * So no guarded mode of the CLI is usable: killed turns rule `auto` out, as they
+ * did on 1.0.5. Timon's own guarded modes (`auto`,
  * `acceptEdits`, `default`) mean "work freely in the project": they run in
  * always-approve, and what keeps the agent inside its project is Timon's mission
  * fence (Landlock on Linux, Seatbelt on macOS), which lets a fenced launch write
