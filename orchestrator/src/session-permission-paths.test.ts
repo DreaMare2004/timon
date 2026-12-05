@@ -3,8 +3,8 @@
  * writes from its kind and the files it names, not from its title (recipe of
  * 05/12/2026: an Antigravity mission in `auto` wrote `../perm-voisin/x` and
  * `../../x` with no card, its request named `File ../perm-voisin/x`). That
- * reading now serves the guard on another project and `acceptEdits`, which
- * lets an edit in the project through; `auto` allows nothing it is asked. Driven
+ * reading now serves the guard on another project, and `auto` and
+ * `acceptEdits`, which let an edit in the project through and nothing else. Driven
  * through `permissionHost`, as the session runner does, with a request built
  * from a real one of agy (`backends/acp/__fixtures__/antigravity-permission-edit.json`).
  */
@@ -151,10 +151,15 @@ test('acceptEdits: a command or a read is no edit, refused unattended', async ()
   assert.deepEqual(await ask(TASK_EDITS, { kind: 'execute', title: 'npm test', rawInput: { CommandLine: 'npm test' } }), { allow: false });
 });
 
-test('auto: what agy asks about is never allowed by the mode, an edit in the project included', async () => {
-  assert.deepEqual(await ask(TASK_AUTO, agyEdit(join(MOTION, 'src', 'a.css'))), { allow: false });
+test('auto: an edit in the project goes through with no card; anything else agy asks about never does', async () => {
+  const before = listPending(CHAT_AUTO).length;
+  assert.deepEqual(await ask(TASK_AUTO, agyEdit(join(MOTION, 'src', 'a.css'))), { allow: true });
+  assert.deepEqual(await ask(CHAT_AUTO, agyEdit(join(MOTION, 'src', 'a.css'))), { allow: true });
+  assert.equal(listPending(CHAT_AUTO).length, before, 'no card for an edit in the project');
   assert.deepEqual(await ask(TASK_AUTO, { kind: 'read', title: 'Read src/a.css', locations: [{ path: 'src/a.css' }] }), { allow: false });
-  assert.equal(await cardOpens(CHAT_AUTO, agyEdit(join(MOTION, 'src', 'a.css'))), true);
+  assert.deepEqual(await ask(TASK_AUTO, homeEdit(HOME_FILE)), { allow: false });
+  assert.deepEqual(await ask(TASK_AUTO, { kind: 'edit', title: 'Apply changes', rawInput: {} }), { allow: false });
+  assert.equal(await cardOpens(CHAT_AUTO, homeEdit(HOME_FILE)), true);
   assert.equal(listPending(TASK_AUTO).length, 0, 'nobody is asked on a mission nobody watches');
 });
 
