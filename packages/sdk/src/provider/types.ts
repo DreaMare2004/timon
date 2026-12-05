@@ -1019,8 +1019,9 @@ export interface Dialect {
     readonly appliesPermissionMode?: boolean;
     /**
      * The only permission modes the provider honours (`PermissionStrategy.supportedModes`):
-     * `auto` left out runs in `acceptEdits` when listed, every other one runs in
-     * `plan` (`resolveSupportedPermissionMode`). Absent = every mode is honoured.
+     * `auto` left out (or an unset mode) runs in `acceptEdits` when listed, every
+     * other one runs in `plan` (`resolveSupportedPermissionMode`). Absent = every
+     * mode is honoured.
      */
     readonly supportedPermissionModes?: readonly string[];
     /**

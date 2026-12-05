@@ -55,9 +55,11 @@ test('relaxed: the level never exceeds the caller\'s own', () => {
 test('supportedModes: a backend that declares them runs every other mode in plan, and only there', () => {
   assert.deepEqual(catalogBackend('grok')?.supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'bypassPermissions']);
   assert.deepEqual(supportedPermissionModesOf('grok'), ['plan', 'default', 'acceptEdits', 'bypassPermissions']);
-  for (const mode of ['dontAsk', 'read-only', 'typo', undefined]) {
+  for (const mode of ['dontAsk', 'read-only', 'typo']) {
     assert.equal(resolvedPermissionModeFor('grok', mode), 'plan', String(mode));
   }
+  // An unset mode is the product's default, auto: on grok, with no judge, acceptEdits.
+  assert.equal(resolvedPermissionModeFor('grok', undefined), 'acceptEdits');
   for (const mode of ['default', 'acceptEdits', 'bypassPermissions']) {
     assert.equal(resolvedPermissionModeFor('grok', mode), mode, mode);
   }

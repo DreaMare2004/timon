@@ -82,22 +82,23 @@ const SANDBOX_NAMES: ReadonlyMap<string, PermissionMode> = new Map([
  * Fail-closed: a mode in the list (or the sandbox name of one) runs as itself;
  * `auto` the list leaves out runs in `acceptEdits` when the list has it
  * (`AUTO_MODE_FALLBACK`: no judge, but no agent sent to read-only for it);
- * anything else — another mode, an unset one, a typo — runs in `plan`. A mode
- * is never raised: a provider that cannot ask for an approval does not turn
- * `default` into `bypassPermissions`. No list = the provider honours every
- * mode, and `mode` is returned untouched.
+ * any other mode — another one, a typo — runs in `plan`. An unset mode is the
+ * product's default, `auto`, and resolves as `auto` would: an agent nobody gave
+ * a mode keeps working when its provider declares its modes, instead of being
+ * sent to read-only. A mode is never raised: a provider that cannot ask for an
+ * approval does not turn `default` into `bypassPermissions`. No list = the
+ * provider honours every mode, and `mode` is returned untouched.
  */
 export function resolveSupportedPermissionMode(
   mode: string | null | undefined,
   supported: readonly string[] | null | undefined,
 ): string | undefined {
   if (!supported) return mode ?? undefined;
-  if (typeof mode === 'string') {
-    if (supported.includes(mode)) return mode;
-    const named = SANDBOX_NAMES.get(mode) ?? mode;
-    if (supported.includes(named)) return named;
-    if (named === 'auto' && supported.includes(AUTO_MODE_FALLBACK)) return AUTO_MODE_FALLBACK;
-  }
+  const asked = typeof mode === 'string' && mode !== '' ? mode : 'auto';
+  if (supported.includes(asked)) return asked;
+  const named = SANDBOX_NAMES.get(asked) ?? asked;
+  if (supported.includes(named)) return named;
+  if (named === 'auto' && supported.includes(AUTO_MODE_FALLBACK)) return AUTO_MODE_FALLBACK;
   return UNSUPPORTED_MODE_FALLBACK;
 }
 
