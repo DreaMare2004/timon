@@ -157,8 +157,8 @@ export type PluginGoogleToolResult = Readonly<{
  *   (`details.missing`, `details.consentUrl` to fix it);
  * - `forbidden`: the scope is not in the manifest, or the caller may not use this account;
  * - `tool_not_allowed`: a tool Timon never serves, or one `v1self` does not serve;
- * - `elicitation_unavailable`: `v1` while nobody can confirm (a job, an
- *   unattended mission, or a Timon without confirmations yet);
+ * - `elicitation_unavailable`: `v1` while nobody can confirm (a job or an
+ *   unattended mission);
  * - `upstream`: Google failed or could not be reached (`details.status`), never its body.
  */
 export type PluginGoogleErrorCode =

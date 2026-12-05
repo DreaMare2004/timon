@@ -11,8 +11,8 @@
  *    the result, marked as Google content (`google-content.ts`) and recorded
  *    in the touch ledger the retention purge reads.
  *  - `v1` needs someone to confirm: a person's request or an attended
- *    mission, AND confirmations available in this build. Otherwise
- *    `elicitation_unavailable`, before anything reaches Google.
+ *    mission. Otherwise `elicitation_unavailable`, before anything reaches
+ *    Google.
  */
 import { googleContentMark, noteGoogleTouch } from '../../google-content.js';
 import { dbApi } from '../../db.js';
@@ -28,7 +28,7 @@ import {
   googleAccessToken, googleAccountConnectedBy, GoogleAccountError, googleAccountsStorable, listGoogleAccounts, markGoogleReconnectRequired,
   type GoogleAccountView,
 } from './accounts.js';
-import { answerPluginGoogleElicitation, googleElicitationsEnabled, openPluginGoogleElicitation } from './elicitations.js';
+import { answerPluginGoogleElicitation, openPluginGoogleElicitation } from './elicitations.js';
 import { googleAgentClient } from './client.js';
 import { startGoogleConsent } from './flow.js';
 import { closeGooglePluginConsent, consentPagePath, createGooglePluginConsent, type GooglePluginConsentRequest } from './plugin-consents.js';
@@ -223,9 +223,6 @@ async function callTool(scope: GoogleCallerScope, call: PluginGoogleToolCall): P
   if (missing.length > 0) throw scopeMissing(scope, v, call.server, missing);
 
   if (endpoint === 'v1') {
-    if (!googleElicitationsEnabled()) {
-      throw new PluginGoogleError('elicitation_unavailable', 'This Timon cannot carry Google\'s confirmations yet: use endpoint `v1self`.');
-    }
     const attended = call.missionId ? await attendedMission(call.missionId) : scope.person;
     if (!attended) {
       throw new PluginGoogleError('elicitation_unavailable', 'Nobody can confirm this call (no person behind it): use endpoint `v1self`.');

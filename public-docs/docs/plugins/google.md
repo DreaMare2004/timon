@@ -78,7 +78,7 @@ const result = await ctx.google.callTool({
 
 `endpoint` defaults to `v1self`, which serves no tool that needs the person's confirmation. `v1` also serves the sensitive tools (`send_message`, `reply`, `forward`, `delete_event`, `share_file`…). Google asks the person to confirm each of these during the call.
 
-`v1` needs someone who can confirm: a request made by a signed-in person, or a `missionId` whose mission has a person in front of it. A job or an unattended mission gets `elicitation_unavailable`. So does a Timon that cannot carry confirmations yet. Use `v1self` and let the person send the draft.
+`v1` needs someone who can confirm: a request made by a signed-in person, or a `missionId` whose mission has a person in front of it. A job or an unattended mission gets `elicitation_unavailable`. Use `v1self` and let the person send the draft.
 
 ```js
 const result = await ctx.google.callTool({

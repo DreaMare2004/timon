@@ -26,7 +26,7 @@ import type {
 } from '../../plugins/sdk-contract/google.js';
 import { accountId, clearGoogleAccountsForTests, getGoogleAccount, saveGoogleConsent } from './accounts.js';
 import { resetGoogleAgentClientForTests } from './client.js';
-import { setGoogleElicitationsEnabled, pendingPluginGoogleElicitationsForTests } from './elicitations.js';
+import { pendingPluginGoogleElicitationsForTests } from './elicitations.js';
 import { emitGoogleAccountChanged } from './events.js';
 import {
   googlePluginApi, relayGoogleEventsToPlugins, setGoogleMcpBaseForTests, withdrawGooglePluginGrant,
@@ -164,7 +164,6 @@ function reset(): void {
   seen.length = 0;
   refused.clear();
   insufficient = false;
-  setGoogleElicitationsEnabled(false);
 }
 
 async function rejects(p: Promise<unknown>, code: string): Promise<PluginGoogleError> {
@@ -260,13 +259,11 @@ test('callTool refuses what the plugin may not do, before Google is called', asy
   assert.equal(seen.length, 0, 'Google never called');
 });
 
-test('endpoint v1 needs confirmations in this build and someone to ask', async () => {
+test('endpoint v1 needs someone to ask', async () => {
   reset();
   const rom = connect('rom', ['gmail.readonly', 'gmail.compose']);
   addGooglePluginGrant(rom.id, 'tmail', [`${A}gmail.readonly`, `${A}gmail.compose`], owner);
   const person = googlePluginApi.open(scopeOf({ ownerUserId: owner, person: true }));
-  await rejects(person.callTool({ account: rom.id, server: 'gmail', endpoint: 'v1', tool: 'send_message' }), 'elicitation_unavailable');
-  setGoogleElicitationsEnabled(true);
   await rejects(googlePluginApi.open(scopeOf()).callTool({ account: rom.id, server: 'gmail', endpoint: 'v1', tool: 'send_message' }), 'elicitation_unavailable');
   const autonomous = randomUUID();
   dbApi.createMission(autonomous, 'agent', 'test', undefined, owner);
@@ -277,7 +274,6 @@ test('endpoint v1 needs confirmations in this build and someone to ask', async (
 
 test('a confirmation with nobody to show it is declined at once', async () => {
   reset();
-  setGoogleElicitationsEnabled(true);
   const rom = connect('rom', ['gmail.readonly', 'gmail.compose']);
   addGooglePluginGrant(rom.id, 'tmail', [`${A}gmail.readonly`, `${A}gmail.compose`], owner);
   const person = googlePluginApi.open(scopeOf({ ownerUserId: owner, person: true }));
@@ -289,7 +285,6 @@ test('a confirmation with nobody to show it is declined at once', async () => {
 
 test('accept only from a person\'s request naming this confirmation; the handler\'s word counts for nothing', async () => {
   reset();
-  setGoogleElicitationsEnabled(true);
   const rom = connect('rom', ['gmail.readonly', 'gmail.compose']);
   addGooglePluginGrant(rom.id, 'tmail', [`${A}gmail.readonly`, `${A}gmail.compose`], owner);
   const person = googlePluginApi.open(scopeOf({ ownerUserId: owner, person: true }));

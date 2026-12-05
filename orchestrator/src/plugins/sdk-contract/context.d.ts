@@ -516,8 +516,8 @@ export type PluginContext = {
      * `callTool` picks Google's endpoint per call: `v1self` (default) or `v1`,
      * whose sensitive tools (sending a mail…) ask the person to confirm during
      * the call. `v1` needs a person: a call in a request a signed-in person made,
-     * or for an attended mission; a job, an unattended mission or a Timon
-     * without confirmations get `elicitation_unavailable`. A confirmation goes
+     * or for an attended mission; a job or an unattended mission gets
+     * `elicitation_unavailable`. A confirmation goes
      * to `onElicitation`, which shows it; only the person's session accepts it
      * (`answerElicitation`), and with nobody to ask it is declined at once.
      *

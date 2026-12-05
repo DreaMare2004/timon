@@ -16,33 +16,16 @@
  * the call waiting on them dies with it.
  */
 import { randomUUID } from 'node:crypto';
+import { settingNum } from '../../settings.js';
 import type { PluginGoogleElicitation, PluginGoogleElicitationAnswer, PluginGoogleService } from '../../plugins/sdk-contract/google.js';
 import type { McpElicitAnswer, McpElicitRequest } from './mcp-call.js';
 
 const DEFAULT_TIMEOUT_MS = 15 * 60_000;
-const MIN_TIMEOUT_MS = 10_000;
 
-/** The same delay as the daemon's own confirmation cards. */
+/** The same delay as the daemon's own confirmation cards, set on the same settings line. */
 function timeoutMs(): number {
-  const raw = Number(process.env.TIMON_ELICITATION_TIMEOUT_MS);
-  return Number.isFinite(raw) && raw >= MIN_TIMEOUT_MS ? raw : DEFAULT_TIMEOUT_MS;
-}
-
-/**
- * Whether this Timon can carry Google's confirmations to a person. Off until
- * the MCP elicitation work lands (feat/mcp-elicitation): until then `v1` is
- * refused with `elicitation_unavailable` before anything reaches Google, and
- * the invariants below are proven with it switched on in tests only.
- */
-let elicitationsEnabled = false;
-
-export function googleElicitationsEnabled(): boolean {
-  return elicitationsEnabled;
-}
-
-/** Turned on by the elicitation integration once it ships; tests turn it on to prove the invariants. */
-export function setGoogleElicitationsEnabled(on: boolean): void {
-  elicitationsEnabled = on;
+  const v = settingNum('TIMON_ELICITATION_TIMEOUT_MS');
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_TIMEOUT_MS;
 }
 
 type Pending = {
