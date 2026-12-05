@@ -112,6 +112,17 @@ test('an agent\'s `write` extra folders join the writable roots, its `read` ones
   assert.ok(!line.includes(JSON.stringify(join(TMP_HOME, 'library'))), 'a read folder is never made writable');
 });
 
+test('the agent\'s memory folder joins the writable roots, so an unfenced mission can note a learning', async () => {
+  const memoryDir = join(TMP_HOME, 'agent-memory');
+  const spec = await provider.launch(opts({ memoryDir }), PROFILE);
+  const toml = readFileSync(join(spec.env!.CODEX_HOME!, 'config.toml'), 'utf8');
+  const line = toml.split('\n').find((l) => l.startsWith('writable_roots')) ?? '';
+  assert.ok(line.includes(JSON.stringify(memoryDir)), line);
+  const none = await provider.launch(opts(), PROFILE);
+  const plain = readFileSync(join(none.env!.CODEX_HOME!, 'config.toml'), 'utf8');
+  assert.equal(plain.includes('agent-memory'), false);
+});
+
 test('golden: the arguments of a launch, unfenced as the provider builds them and fenced as the core rewrites them', async () => {
   const declaration = provider.permission.nestedSandbox;
   assert.deepEqual(declaration, { level: { flag: '--sandbox', off: 'danger-full-access', readOnly: ['read-only'] } });

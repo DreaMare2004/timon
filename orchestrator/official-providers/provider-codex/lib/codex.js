@@ -180,6 +180,14 @@ export function extraWriteRoots(extraDirs) {
     return (extraDirs ?? []).filter((dir) => dir.mode === 'write').map((dir) => dir.path);
 }
 
+/** The agent's memory folder (`opts.memoryDir`), which Claude and Copilot get with `--add-dir`:
+ *  without it in `writable_roots`, an unfenced `workspace-write` mission could read its memory but
+ *  never note a learning in it. A fenced launch runs without codex's sandbox, and the fence grants
+ *  the folder itself. Not filtered on Windows either: it sits under no `.git` carve-out. */
+export function memoryWriteRoots(memoryDir) {
+    return memoryDir ? [memoryDir] : [];
+}
+
 /** `[model_providers.<id>]` table of a custom provider.
  *
  *  Two constraints verified empirically on codex-cli 0.130 (see
@@ -388,7 +396,7 @@ export function createCodexProvider(services, log) {
         scratch.writeFile('config.toml', [
             providerRootToml(profile.providerConfig),
             windowsSandboxToml(),
-            sandboxToml([...gitRoots, ...extraWriteRoots(opts.extraDirs)]),
+            sandboxToml([...gitRoots, ...extraWriteRoots(opts.extraDirs), ...memoryWriteRoots(opts.memoryDir)]),
             servers ?? '',
             providerTableToml(profile.providerConfig),
         ].join('\n'));
@@ -602,6 +610,11 @@ export function createCodexProvider(services, log) {
         // mission fence (`bwrap: Failed to make / slave`, `sandbox_apply: Operation not permitted`,
         // codex-cli 0.167). A fenced launch runs `--sandbox danger-full-access`, and the fence applies
         // the level instead: `read-only` keeps the working tree read-only, `workspace-write` writable.
+        // So under the fence, an `auto` mission keeps the network, writes the main repository's `.git`
+        // from a worktree and its memory folder (all granted by the fence), and nothing of codex's own
+        // "blocked by policy" remains. Unfenced (Windows, a fence switched off or missing), codex's
+        // sandbox is the only limit: `sandboxToml` opens the network, the git folders (not on
+        // Windows, see `workspaceWriteRoots`), the writable extra folders and the memory folder.
         permission: {
             model: 'sandbox',
             nestedSandbox: { level: { flag: '--sandbox', off: 'danger-full-access', readOnly: ['read-only'] } },
