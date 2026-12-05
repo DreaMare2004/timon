@@ -97,7 +97,7 @@ import {
 import { backendStillDry } from './backend-recheck.js';
 import { resolvedPermissionModeFor } from './backends/catalog.js';
 import { reportInertShellPreallow } from './auto-mode-preallow.js';
-import { nestedSandboxOf } from './backends/capabilities.js';
+import { fenceUnixSocketsOf, nestedSandboxOf } from './backends/capabilities.js';
 import { settingBool, settingNum } from './settings.js';
 import { appendCappedLine } from './agent-log.js';
 import {
@@ -2181,15 +2181,17 @@ async function launchMissionProcess(
 ): Promise<MissionLaunch> {
   const project = cfg.project ?? projectFromCwd(cfg.cwd) ?? undefined;
   const unguarded = runsUnguarded(cfg.permission_mode);
-  // Told to the provider before `buildSpawn`: a CLI that reaches a store over a Unix socket
-  // (a keychain over D-Bus) can then be pointed elsewhere, and left alone when nothing refuses it.
-  const spawnOpts: BuildSpawnOpts = missionUnixSocketsDenied({ agent: agentName, ...(project ? { project } : {}), unguarded })
-    ? { ...baseSpawnOpts, unixSocketsDenied: true }
-    : baseSpawnOpts;
   // A CLI that a THIRD-PARTY provider plugin drives is not Timon's: it never sees
   // the mission's credentials (SECURITY.md, "Provider plugins"). One a plugin
   // shipped in the release drives is: it gets what a core dialect gets.
   const trust = backendTrust(backend.name);
+  // Asked once, so that what the provider is told and the fence it gets agree.
+  const providerUnixSockets = fenceUnixSocketsOf(backend.name, trust !== 'third-party');
+  // Told to the provider before `buildSpawn`: a CLI that reaches a store over a Unix socket
+  // (a keychain over D-Bus) can then be pointed elsewhere, and left alone when nothing refuses it.
+  const spawnOpts: BuildSpawnOpts = missionUnixSocketsDenied({ agent: agentName, ...(project ? { project } : {}), unguarded, providerUnixSockets })
+    ? { ...baseSpawnOpts, unixSocketsDenied: true }
+    : baseSpawnOpts;
   // The plugin's `buildSpawn` may ask for a reference to the mission's token
   // (`ctx.provider.mcp`): the seal is open for the whole launch of every backend a
   // plugin brought, and the daemon swaps what comes back at the points where the
@@ -2203,7 +2205,7 @@ async function launchMissionProcess(
   });
   const prepared = prepareMissionLaunch(missionId, { account, fenced });
   try {
-    return await spawnMissionProcess(backend, spawnOpts, cfg, missionId, agentName, seal, trust, confirmSpawn);
+    return await spawnMissionProcess(backend, spawnOpts, cfg, missionId, agentName, seal, trust, confirmSpawn, providerUnixSockets);
   } catch (err) {
     // Whatever failed — the plugin's `buildSpawn`, the launcher, the spawn itself — the
     // references of a launch that never reached a process must not outlive it.
@@ -2230,6 +2232,7 @@ async function spawnMissionProcess(
   seal: ReturnType<typeof openLaunchSeal> | null,
   trust: BackendTrust,
   confirmSpawn: boolean,
+  providerUnixSockets: boolean,
 ): Promise<MissionLaunch> {
   const untrusted = trust === 'third-party';
   const spec: SpawnResult = await buildSealedSpawn(backend, spawnOpts, seal);
@@ -2290,6 +2293,7 @@ async function spawnMissionProcess(
     timonHome: TIMON_HOME,
     unguarded: runsUnguarded(cfg.permission_mode),
     nestedSandbox: nestedSandboxOf(backend.name),
+    providerUnixSockets,
     interpreter,
     ...missionFenceTarget({ missionId, agentName, project, backend: backend.name, cwd: cwd ?? null, mcpServers: cfg.mcp_servers ?? [] }),
   });

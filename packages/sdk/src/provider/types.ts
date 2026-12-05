@@ -1029,6 +1029,11 @@ export interface Dialect {
      */
     readonly nestedSandbox?: NestedSandboxDeclaration;
     /**
+     * Whether the fence opens Unix sockets to the next launch
+     * (`PermissionStrategy.fenceUnixSockets`). Absent = the fence's own rule.
+     */
+    readonly fenceUnixSockets?: () => boolean;
+    /**
      * Kinds of thinking control this dialect can send for a CUSTOM provider's
      * model, read from the model's resolved `reasoning`. Absent = levels only:
      * `reasoningEffort` goes to the CLI as a level, so a budget or a switch must

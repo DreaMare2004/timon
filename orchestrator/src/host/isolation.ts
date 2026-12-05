@@ -397,6 +397,13 @@ export type FenceTarget = {
    * (`TIMON_FAMILY_HOME_DIRS`) and what a person listed in `host.isolation.deny`.
    */
   unguarded?: boolean | undefined;
+  /**
+   * The provider of the mission's backend asked for Unix sockets on this launch
+   * (`PermissionStrategy.fenceUnixSockets`, heard from a provider the release
+   * ships only), after a person allowed it on the provider's page: they are
+   * allowed whatever the setting and its exceptions say. Nothing else opens.
+   */
+  providerUnixSockets?: boolean | undefined;
   /** Overridable for tests; defaults to the daemon user's home. */
   home?: string | undefined;
   /** Overridable for tests; picks the system folders every program writes to. */
@@ -715,10 +722,14 @@ function fenceExceptions(iso: TimonConfig['host']['isolation'], target: Pick<Fen
 /**
  * Whether a fenced launch of `target` refuses Unix sockets, as `resolveFence` decides
  * it: the global value relaxed by the project's then the agent's exception, and never
- * for an unguarded mission. Says nothing of whether the fence applies at all.
+ * for an unguarded mission nor a launch its provider asked them for. Says
+ * nothing of whether the fence applies at all.
  */
-export function fenceRefusesUnixSockets(config: TimonConfig, target: Pick<FenceTarget, 'agent' | 'project' | 'unguarded'>): boolean {
-  if (target.unguarded) return false;
+export function fenceRefusesUnixSockets(
+  config: TimonConfig,
+  target: Pick<FenceTarget, 'agent' | 'project' | 'unguarded' | 'providerUnixSockets'>,
+): boolean {
+  if (target.unguarded || target.providerUnixSockets === true) return false;
   return fenceExceptions(config.host.isolation, target).unixSockets === 'deny';
 }
 
@@ -1011,8 +1022,9 @@ export function resolveFence(config: TimonConfig, target: FenceTarget): FencePol
     deny: [...deny],
     denyUnderTimonHome: timonRefusedPaths(timonHome, target.timonHomeEntries ?? listTimonHome(timonHome)),
     // A socket reaches a daemon outside the fence (Docker, ssh-agent, the keychain over D-Bus):
-    // an unguarded mission is trusted with all of them, as its person decided.
-    unixSockets: unguarded ? 'allow' : exceptions.unixSockets,
+    // an unguarded mission is trusted with all of them, as its person decided, and so is the
+    // launch of a provider a person allowed to reach its keychain.
+    unixSockets: fenceRefusesUnixSockets(config, target) ? 'deny' : 'allow',
     ignored,
     ...(unguarded ? { unguarded: true as const } : {}),
     ...(shared && sharedWorkspace ? { sharedWorkspace } : {}),

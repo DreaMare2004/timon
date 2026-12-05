@@ -1058,7 +1058,7 @@ test('a launch is told its fence refuses Unix sockets only when a ready fence re
   assert.equal(missionUnixSocketsDenied({ agent: 'coder' }, { ...on(isolation('auto')), fence: undefined }), false, 'no fence on this OS');
   assert.equal(missionUnixSocketsDenied({ agent: 'coder', unguarded: true }, on(isolation('auto'))), false, 'an unguarded mission');
 
-  const cases: Array<[ReturnType<typeof isolation>, { agent: string; project?: string; unguarded?: boolean }, boolean]> = [
+  const cases: Array<[ReturnType<typeof isolation>, { agent: string; project?: string; unguarded?: boolean; providerUnixSockets?: boolean }, boolean]> = [
     [isolation('auto'), { agent: 'coder' }, true],
     [isolation('auto', { unixSockets: 'allow' }), { agent: 'coder' }, false],
     [isolation('auto', { exceptions: { agents: { coder: { unixSockets: 'allow' } } } }), { agent: 'coder' }, false],
@@ -1067,6 +1067,10 @@ test('a launch is told its fence refuses Unix sockets only when a ready fence re
     // The agent's exception wins over its project's.
     [isolation('auto', { exceptions: { projects: { site: { unixSockets: 'allow' } }, agents: { coder: { unixSockets: 'deny' } } } }), { agent: 'coder', project: 'site' }, true],
     [isolation('auto', { unixSockets: 'deny' }), { agent: 'coder', unguarded: true }, false],
+    // The provider asked for them on this launch (`PermissionStrategy.fenceUnixSockets`), over any exception.
+    [isolation('auto'), { agent: 'coder', providerUnixSockets: true }, false],
+    [isolation('auto', { exceptions: { agents: { coder: { unixSockets: 'deny' } } } }), { agent: 'coder', providerUnixSockets: true }, false],
+    [isolation('auto'), { agent: 'coder', providerUnixSockets: false }, true],
   ];
   for (const [cfg, target, denied] of cases) {
     const said = JSON.stringify(target);

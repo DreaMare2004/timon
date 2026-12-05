@@ -678,11 +678,12 @@ export function missionFenceExpected(
  * refuses Unix sockets, asked before the provider builds its command
  * (`BuildSpawnOpts.unixSocketsDenied`): `fenceMissionCommand` then decides for
  * real, on the same configuration and the same probe. False when no fence
- * applies (`off`, no mechanism on this machine), for an unguarded mission, and
- * under a sockets exception of its agent or project.
+ * applies (`off`, no mechanism on this machine), for an unguarded mission, for
+ * a launch its provider asked them for, and under a sockets exception of its
+ * agent or project.
  */
 export function missionUnixSocketsDenied(
-  target: { agent?: string; project?: string; unguarded?: boolean } = {},
+  target: { agent?: string; project?: string; unguarded?: boolean; providerUnixSockets?: boolean } = {},
   on: { cfg?: TimonConfig; fence?: HostFence | undefined } = {},
 ): boolean {
   const cfg = on.cfg ?? config();

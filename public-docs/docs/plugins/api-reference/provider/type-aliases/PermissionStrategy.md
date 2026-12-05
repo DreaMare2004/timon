@@ -30,6 +30,22 @@ Only a session protocol can say it: `model: 'protocol'`.
 
 ***
 
+### fenceUnixSockets?
+
+> `readonly` `optional` **fenceUnixSockets?**: () => `boolean`
+
+Whether the mission fence opens Unix sockets to this provider's next launch, asked at each
+launch: a CLI whose sign-in sits behind one (a keychain over the D-Bus session bus) can then
+reach it, once a person allowed it on the provider's page. Heard from a provider the release
+ships only: a third-party one would open Docker or ssh-agent to its missions. A throw is a
+no. Absent = the fence's own rule (the setting and its exceptions).
+
+#### Returns
+
+`boolean`
+
+***
+
 ### model
 
 > `readonly` **model**: [`PermissionModel`](PermissionModel.md)
