@@ -54,6 +54,10 @@ test('Z.ai is never an automatic fallback: a quota running dry elsewhere does no
   assert.equal(profile.fallbackRank, undefined);
 });
 
+test('Z.ai offers no Auto: Claude Code\'s judge needs a Claude model', () => {
+  assert.deepEqual(profile.supportedPermissionModes, ['plan', 'default', 'acceptEdits', 'dontAsk', 'bypassPermissions']);
+});
+
 test('Z.ai offers the GLM models of the Coding Plan, GLM-5.4 first, each with its tier', () => {
   assert.equal(profile.defaultModel, 'glm-5.4');
   assert.deepEqual(profile.models.map((m) => [m.slug, m.tier]), [['glm-5.4', 'flagship'], ['glm-5.3', 'mid'], ['glm-5.3-flash', 'small']]);

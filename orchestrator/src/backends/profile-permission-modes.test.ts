@@ -99,6 +99,20 @@ test('an inactive profile is judged by its own list too', () => {
   assert.equal(resolvedPermissionModeFor('acme-off', 'auto'), 'acceptEdits');
 });
 
+test('Kimi and Z.ai, on the claude CLI, offer no Auto; claude itself keeps every mode', () => {
+  for (const id of ['kimi', 'zai']) {
+    const modes = supportedPermissionModesOf(id);
+    assert.ok(modes, `${id} declares its modes`);
+    assert.ok(!modes.includes('auto'), `${id} offers auto`);
+    assert.equal(resolvedPermissionModeFor(id, 'auto'), 'acceptEdits');
+    assert.equal(resolvedPermissionModeFor(id, undefined), 'acceptEdits');
+    assert.equal(resolvedPermissionModeFor(id, 'bypassPermissions'), 'bypassPermissions');
+    assert.equal(defaultPermissionModeFor(id), 'acceptEdits');
+  }
+  assert.equal(supportedPermissionModesOf('claude'), undefined);
+  assert.equal(resolvedPermissionModeFor('claude', 'auto'), 'auto');
+});
+
 test('a list a typo got into is refused at registration, named', () => {
   const bad = (modes: unknown) => () => registry.registerProfile(OWNER, { ...base('acme-bad', 'acme-every'), supportedPermissionModes: modes as never });
   assert.throws(bad([]), /`supportedPermissionModes` must be a non-empty list/);
