@@ -37,6 +37,29 @@ import { cn } from '@/lib/utils';
 
 const ICONS: Record<CommandDecision, typeof Check> = { allow: Play, paste: ClipboardPaste, deny: X };
 
+/** The command on its own line, as it will be typed, with a button that copies it. */
+export function CommandLine({ command }: { command: string }): ReactElement {
+  const copy = useCallback(async () => {
+    if (await copyToClipboard(command)) toast.success(t('terminal.request.copied'));
+    else toast.error(t('terminal.clipboard.copyFailed'));
+  }, [command]);
+  return (
+    <div className="flex min-w-0 items-start gap-1.5" data-command-line>
+      {/* code-font: the shell command, shown exactly as it will be typed. */}
+      <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md bg-muted/50 px-2.5 py-1.5 font-mono text-[12px]">{command}</pre>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        title={t('terminal.request.copy')}
+        aria-label={t('terminal.request.copy')}
+        className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <Copy className="size-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export function CommandRequestCard({
   request,
   time,
@@ -135,11 +158,6 @@ export function CommandRequestCard({
     }
   }, [busy, canReport, shown, output, reload]);
 
-  const copy = useCallback(async () => {
-    if (await copyToClipboard(shown.command)) toast.success(t('terminal.request.copied'));
-    else toast.error(t('terminal.clipboard.copyFailed'));
-  }, [shown.command]);
-
   return (
     <div
       // Same columns as the bubbles above and below, avatar gutter included.
@@ -174,19 +192,7 @@ export function CommandRequestCard({
               : t('terminal.request.title', { agent: shown.agent })}
           </div>
           {shown.note && <p className="text-[12.5px] text-muted-foreground">{shown.note}</p>}
-          <div className="flex min-w-0 items-start gap-1.5">
-            {/* code-font: the shell command, shown exactly as it will be typed. */}
-            <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md bg-muted/50 px-2.5 py-1.5 font-mono text-[12px]">{shown.command}</pre>
-            <button
-              type="button"
-              onClick={() => void copy()}
-              title={t('terminal.request.copy')}
-              aria-label={t('terminal.request.copy')}
-              className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Copy className="size-3.5" />
-            </button>
-          </div>
+          <CommandLine command={shown.command} />
           {pending ? (
             <div className="flex flex-wrap items-center gap-2">
               {shown.choices.map((decision) => {
