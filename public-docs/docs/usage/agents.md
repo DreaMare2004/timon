@@ -317,6 +317,8 @@ These CLIs ask nothing during a turn, so they never show a permission card: the 
 
 In every mode, a few commands stay forbidden (`sudo`, restarting the Timon service…), and [mission isolation](mission-isolation.md) keeps writes inside the project wherever it applies (Linux with Landlock, macOS). Where missions are not fenced (Windows, or isolation turned **Off**), the CLI's own options are the only limit: Codex keeps its own sandbox to the project (on Windows that sandbox refuses `git commit` outside `bypassPermissions`), Copilot its path check, but Grok in `auto` writes wherever your account can, with only the forbidden commands refused. On such a computer, keep Grok agents you do not trust in `plan`.
 
+Timon does not use Grok's own **Auto-review** mode: in a mission nobody can answer it, and when it wants to ask you about an action, it stops the whole turn instead of refusing that one action.
+
 ### Agents read this documentation
 
 Every agent can look up this documentation without leaving Timon: the `docs_search` and `docs_read` tools of the built-in `timon` MCP server read the pages that shipped with your installed version, offline. From a terminal, `timon docs search` and `timon docs read` do the same ([Command-line interface](cli.md#read-this-documentation)). Ask an agent how to configure or extend Timon and it can quote the page it used. The same pages are published for other AI tools as Markdown: add `.md` to any page address, or start from [llms.txt](https://docs.timon-ai.com/llms.txt).
