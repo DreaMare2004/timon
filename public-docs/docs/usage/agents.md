@@ -311,11 +311,11 @@ These CLIs ask nothing during a turn, so they never show a permission card: the 
 | Mode | Codex | GitHub Copilot | Grok |
 |---|---|---|---|
 | `plan` | Reads only. | Reads files and uses the Timon tools. | Reads only. |
-| `auto` | Works freely in the project: writes it, runs any command, commits, uses the network. | Works freely in the project: every tool and command, and web pages; files outside the project are refused. | Works freely in the project: writes it and runs any command. |
+| `auto` | Works freely in the project: writes it, runs any command, commits, uses the network. | Copilot's assisted approval: the project and a list of commands without a review, anything else judged by Copilot's safety review ([GitHub Copilot](github-copilot.md#auto-mode-and-assisted-approval)). | Works freely in the project: writes it and runs any command. |
 | `default`, `acceptEdits` | Same as `auto`. | Writes the project, runs a fixed list of commands ([GitHub Copilot](github-copilot.md#what-agents-can-do)). | Same as `auto`. |
 | `bypassPermissions` | No limit from the CLI. | No limit from the CLI. | No limit from the CLI. |
 
-In every mode, a few commands stay forbidden (`sudo`, restarting the Timon service…), and [mission isolation](mission-isolation.md) keeps writes inside the project wherever it applies (Linux with Landlock, macOS). Where missions are not fenced (Windows, or isolation turned **Off**), the CLI's own options are the only limit: Codex keeps its own sandbox to the project (on Windows that sandbox refuses `git commit` outside `bypassPermissions`), Copilot its path check, but Grok in `auto` writes wherever your account can, with only the forbidden commands refused. On such a computer, keep Grok agents you do not trust in `plan`.
+In every mode, a few commands stay forbidden (`sudo`, restarting the Timon service…), and [mission isolation](mission-isolation.md) keeps writes inside the project wherever it applies (Linux with Landlock, macOS). Where missions are not fenced (Windows, or isolation turned **Off**), the CLI's own options are the only limit: Codex keeps its own sandbox to the project (on Windows that sandbox refuses `git commit` outside `bypassPermissions`), Copilot its path check and, in `auto`, its safety review, but Grok in `auto` writes wherever your account can, with only the forbidden commands refused. On such a computer, keep Grok agents you do not trust in `plan`.
 
 ### Agents read this documentation
 
