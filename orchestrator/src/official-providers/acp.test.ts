@@ -314,6 +314,77 @@ test('which agents decide their tool uses alone is a field of their row', () => 
   assert.equal(dialectOf('antigravity').permissionsByAgent?.('antigravity') ?? false, false, 'agy asks before an edit, a command or an MCP tool');
 });
 
+/** The session modes each agent announced in `session/new`, recorded from the real binaries (agy 1.5.21, opencode 1.19.5, hermes-agent 0.22.5). */
+const ANNOUNCED_MODES: Record<(typeof IDS)[number], Record<string, unknown>> = {
+  antigravity: {
+    modes: { currentModeId: 'default', availableModes: ['default', 'accept-edits', 'auto', 'plan'].map((id) => ({ id, name: id })) },
+    configOptions: [{ id: 'mode', category: 'mode', type: 'select', currentValue: 'default', options: ['default', 'accept-edits', 'auto', 'plan'].map((value) => ({ value, name: value })) }],
+  },
+  opencode: {
+    configOptions: [{ id: 'mode', category: 'mode', type: 'select', currentValue: 'build', options: [{ value: 'build', name: 'build' }, { value: 'plan', name: 'plan' }] }],
+  },
+  hermes: {
+    modes: { currentModeId: 'default', availableModes: ['default', 'accept_edits', 'dont_ask'].map((id) => ({ id, name: id })) },
+  },
+};
+
+/** Opens a session of `id` for a mission in `mode`; returns the mode it was switched to, by either method, or null. */
+async function sessionModeSelected(id: (typeof IDS)[number], mode: string, over: Partial<BuildSpawnOpts> = {}): Promise<string | null> {
+  const { createAcpReplayPeer } = await import('../../../packages/provider-testing/src/index.js');
+  const peer = createAcpReplayPeer([
+    { on: 'initialize', reply: { protocolVersion: 1, agentCapabilities: { loadSession: true }, authMethods: [] } },
+    { on: 'session/new', reply: { sessionId: `${id}-session`, ...ANNOUNCED_MODES[id] } },
+    { on: 'session/set_mode', reply: {} },
+    { on: 'session/set_config_option', reply: { configOptions: [] } },
+  ]);
+  const spawn = opts(over, { permission_mode: mode });
+  const seal = openLaunchSeal(spawn.missionId, id, spawn, () => 'issued-token');
+  const driver = getBackend(id).openSession!({
+    io: peer.io,
+    spawn,
+    host: { emit: () => undefined, requestPermission: async () => ({ allow: false }) },
+  });
+  try {
+    await driver.start();
+    const switched = peer.received.flatMap((message) => {
+      const params = message.params as Record<string, unknown> | undefined;
+      if (message.method === 'session/set_mode') return [String(params?.modeId)];
+      if (message.method === 'session/set_config_option' && params?.configId === 'mode') return [String(params.value)];
+      return [];
+    });
+    assert.ok(switched.length <= 1, `one switch at most, got ${switched.join(', ')}`);
+    return switched[0] ?? null;
+  } finally {
+    driver.close();
+    peer.close();
+    closeLaunchSeal(seal);
+  }
+}
+
+test('Antigravity runs the session mode of the mission\'s permission mode: bypass gets its most permissive one, not `default`', async () => {
+  assert.equal(await sessionModeSelected('antigravity', 'bypassPermissions'), 'auto');
+  assert.equal(await sessionModeSelected('antigravity', 'auto'), 'accept-edits');
+  assert.equal(await sessionModeSelected('antigravity', 'acceptEdits'), 'accept-edits');
+  assert.equal(await sessionModeSelected('antigravity', 'plan'), 'plan');
+  assert.equal(await sessionModeSelected('antigravity', 'default'), null, 'the session already opens in `default`');
+  assert.equal(await sessionModeSelected('antigravity', 'dontAsk'), null, 'its refusals stay the gate\'s');
+});
+
+test('Hermes gets its edit mode from the permission mode; with no plan mode of its own, `plan` keeps `default`', async () => {
+  assert.equal(await sessionModeSelected('hermes', 'bypassPermissions'), 'dont_ask');
+  assert.equal(await sessionModeSelected('hermes', 'auto'), 'accept_edits');
+  assert.equal(await sessionModeSelected('hermes', 'acceptEdits'), 'accept_edits');
+  assert.equal(await sessionModeSelected('hermes', 'plan'), null);
+  assert.equal(await sessionModeSelected('hermes', 'default'), null);
+});
+
+test('opencode is never switched off its agent: a one-shot runs in `plan` and must stay in the agent it is confined to', async () => {
+  for (const mode of ['bypassPermissions', 'auto', 'acceptEdits', 'plan', 'default']) {
+    assert.equal(await sessionModeSelected('opencode', mode), null, mode);
+  }
+  assert.equal(await sessionModeSelected('opencode', 'plan', { oneShot: true }), null, 'one-shot');
+});
+
 test('the line-oriented members do nothing: the driver owns the pipes', () => {
   const dialect = dialectOf('hermes');
   assert.deepEqual(dialect.parseLine('{"jsonrpc":"2.0","method":"session/update"}'), []);
