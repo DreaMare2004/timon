@@ -50,6 +50,7 @@
     "request": {
       "title": "{agent} te demande de lancer une commande",
       "titleFrom": "{agent} · {project} te demande de lancer une commande",
+      "permissionTitle": "{agent} demande à lancer une commande",
       "badge": "commande",
       "allow": "Autoriser",
       "paste": "Coller dans un terminal",

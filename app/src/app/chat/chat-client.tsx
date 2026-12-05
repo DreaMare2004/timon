@@ -103,6 +103,7 @@ import {
 import { scriptChangedOf, scriptPreviewsOf, type ScriptPreview } from '@/lib/script-preview';
 import { ScriptChangedNotice, ScriptPreviewList } from '@/components/chat/script-preview-list';
 import { CrossProjectNotice } from '@/components/chat/cross-project-notice';
+import { ShellPermissionBody } from '@/components/chat/shell-permission-body';
 import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/lib/cross-project-writes';
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
@@ -7915,6 +7916,11 @@ function PermissionCard({
     try { return JSON.stringify(perm.input, null, 2); } catch { return String(perm.input); }
   })();
   const request = permissionRequestText(perm.tool_name, perm.input);
+  // Bash's own description, not the generic sentence: the command is already shown.
+  const shellIntent = (() => {
+    const d = (perm.input as { description?: unknown } | null)?.description;
+    return typeof d === 'string' && d.trim() ? d.trim() : null;
+  })();
   return (
     <div
       // Trailing 34px column: no avatar on this side, but the message rows
@@ -7930,7 +7936,7 @@ function PermissionCard({
           <span className="tabular-nums text-[11.5px] font-medium text-foreground">{agentName}</span>
           {!hideToolNoise && (
             <span className="rounded border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.08)] px-1.5 py-0.5 tabular-nums text-[10px] lowercase text-[hsl(var(--warning))]">
-              {i18n('chatSurface.permission')}
+              {perm.shell_command ? i18n('terminal.request.badge') : i18n('chatSurface.permission')}
             </span>
           )}
           <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{msg.t}</span>
@@ -8035,6 +8041,25 @@ function PermissionCard({
               }
               preamble={!hideToolNoise}
             />
+          ) : perm.shell_command ? (
+            <ShellPermissionBody
+              agentName={agentName}
+              command={perm.shell_command}
+              intent={shellIntent}
+              state={effectiveState}
+              busy={busy}
+              offersAllow={offersAllow}
+              scopes={perm.scopes ?? []}
+              motif={perm.motif}
+              offersPaste={offersPaste}
+              onAllow={(scope) => void resolve('allow', { origin: 'ui_card_allow', ...(scope ? { scope } : {}) })}
+              onPaste={() => void paste()}
+              onDeny={() => void resolve('deny', { origin: 'ui_card_deny', message: DENY_USER_DENIED })}
+            >
+              {perm.cross_project && <CrossProjectNotice targets={perm.cross_project} />}
+              {perm.script_previews && <ScriptPreviewList previews={perm.script_previews} />}
+              {perm.script_changed && <ScriptChangedNotice paths={perm.script_changed} />}
+            </ShellPermissionBody>
           ) : (
             <>
               <div className="font-medium">{request.heading}</div>

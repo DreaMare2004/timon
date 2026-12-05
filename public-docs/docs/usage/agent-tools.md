@@ -426,7 +426,7 @@ These tools were called `ask_user` and `ask_series_plan`, on a server named `tim
 
 The Allow / Deny card that appears when an agent wants to run something sensitive is raised by the backend, not chosen by the agent. How it behaves depends on the backend: see [Agents](agents.md#skills-and-tools).
 
-When the request is a one-line shell command and your account may open a terminal, the card offers a third choice between **Allow** and **Deny**: **Paste into a terminal** refuses the command to the agent and types it, without Enter, in the terminal of the mission's project, for you to run.
+When the request is a one-line shell command and your account may open a terminal, the card reads like a command request: "*agent* asks to run a command", the agent's description of it, then the command alone on its line with a copy button, instead of the raw input of the call. Besides **Allow**, **Always allow** (with what it covers) and **Deny**, it offers **Paste into a terminal**, which refuses the command to the agent and types it, without Enter, in the terminal of the mission's project, for you to run.
 
 ## The guided tour
 
