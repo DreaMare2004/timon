@@ -21,6 +21,8 @@ import express from 'express';
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-remote-mcp-oauth-'));
 await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
+// Off by default (`switch.ts`): this file proves the feature itself.
+process.env.TIMON_REMOTE_MCP = '1';
 
 const { db, dbApi } = await import('../db.js');
 const { hashPassword } = await import('../users/password.js');
