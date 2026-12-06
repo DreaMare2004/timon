@@ -17,6 +17,9 @@ const RemoteAccessSection = dynamic(() => import('./mcp-remote-access/remote-acc
 export const remoteAccessClient: BundledClientPlugin = {
   module: '@timon/http',
   apply(ctx) {
+    // Switched off on the daemon (the default): no trace on screen. The
+    // halves are mounted again when the capabilities change.
+    if (ctx.caps?.remoteMcp !== true) return;
     ctx.register({ slot: MCP_FEATURED_SLOT, order: 0 }, RemoteAccessSection);
   },
 };
