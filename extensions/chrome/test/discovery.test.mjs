@@ -99,7 +99,14 @@ test('it answers as soon as the first answer is known, without waiting for hangi
   const fetchImpl = (url, { signal }) => (url.includes(':3001')
     ? Promise.resolve({ ok: true, json: async () => ({ product: 'timon', pairing: true }) })
     : new Promise((_, reject) => signal.addEventListener('abort', () => { events.push('aborted 3000'); reject(new Error('timeout')); })));
-  const found = await findTimon(['http://127.0.0.1:3000', 'http://127.0.0.1:3001'], { fetchImpl, timeoutMs: 20 });
+  // AbortSignal.timeout's timer is unref'd and the fake fetch only settles on abort: hold a ref'd timer so Node 22 keeps waiting.
+  const keepAlive = setInterval(() => {}, 1000);
+  let found;
+  try {
+    found = await findTimon(['http://127.0.0.1:3000', 'http://127.0.0.1:3001'], { fetchImpl, timeoutMs: 20 });
+  } finally {
+    clearInterval(keepAlive);
+  }
   events.push('resolved');
   assert.equal(found, 'http://127.0.0.1:3001');
   assert.deepEqual(events, ['aborted 3000', 'resolved'], 'waits for the higher-priority port to fail before answering');
@@ -120,6 +127,12 @@ test('when nothing answers, the whole search lasts one timeout, not one per port
   });
   const search = findTimon(candidates, { fetchImpl, timeoutMs: 20 });
   assert.equal(started, candidates.length, 'every port is probed at once, none waits for the previous one');
-  assert.equal(await search, null);
+  // AbortSignal.timeout's timer is unref'd and the fake fetch only settles on abort: hold a ref'd timer so Node 22 keeps waiting.
+  const keepAlive = setInterval(() => {}, 1000);
+  try {
+    assert.equal(await search, null);
+  } finally {
+    clearInterval(keepAlive);
+  }
   assert.equal(abortedBeforeAllStarted, 0);
 });
