@@ -184,7 +184,7 @@
     },
     "search": {
       "placeholder": "Buscar agentes…",
-      "label": "Buscar agentes por nome, projeto, polo ou equipe",
+      "label": "Buscar agentes por nome, projeto, espaço de trabalho ou equipe",
       "clear": "Limpar a busca",
       "ratio": "{count}/{total}",
       "count": "{count, plural, one {# agente correspondente} other {# agentes correspondentes}}",

@@ -11,6 +11,14 @@ A model a dialect's own probe found, with what the agent said about it. The
 
 ## Properties
 
+### contextWindow?
+
+> `optional` **contextWindow?**: `number`
+
+Context window in tokens, when the probe reports one (a positive integer; anything else is dropped).
+
+***
+
 ### slug
 
 > **slug**: `string`

@@ -263,7 +263,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "Your project-less TIMs, grouped by team, with the chat of the one you pick."
+        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
       },
       "@timon/files-widget": {
         "label": "Files",
@@ -280,6 +280,10 @@
       "@timon/mcp-apps": {
         "label": "Official connectors",
         "description": "The official connectors of the MCP tab: connect the remote MCP servers of GitHub, Linear, Notion and other publishers in one click."
+      },
+      "@timon/google-connector": {
+        "label": "Google for agents",
+        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
       }
     },
     "install": {
@@ -764,6 +768,13 @@
       "off": "Off: Timon starts no agy to read the quota.",
       "turnedOn": "Quota gauge turned on.",
       "turnedOff": "Quota gauge turned off."
+    },
+    "antigravityKeychain": {
+      "title": "Let Antigravity use the system keychain",
+      "on": "On: Antigravity missions can read the system keychain, and the other secrets in it.",
+      "off": "Off. Turned on, Antigravity missions can read the system keychain, and the other secrets in it.",
+      "turnedOn": "Antigravity can use the system keychain.",
+      "turnedOff": "Antigravity no longer uses the system keychain."
     }
   },
   "providerList": {

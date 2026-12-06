@@ -61,6 +61,9 @@ export function definitionProblems(definition: unknown): string[] {
     if (persistent && !isFunction(codec.writeUserInput)) {
       problems.push('`codec.writeUserInput` must be a function: it is how a follow-up turn reaches a persistent process');
     }
+    if (codec.answerHostRequest !== undefined && !isFunction(codec.answerHostRequest)) {
+      problems.push('`codec.answerHostRequest` is declared but is not a function');
+    }
   }
   if (codecKind === 'driver' && codec) {
     if (!isFunction(codec.openSession)) problems.push('`codec.openSession` must be a function: it returns the session driver');
@@ -160,6 +163,10 @@ export function definitionProblems(definition: unknown): string[] {
     if (permission.nestedSandbox !== undefined) {
       if (remote) problems.push('`permission.nestedSandbox` turns off the sandbox of a CLI the daemon launches: a `remote` provider has no process');
       else problems.push(...nestedSandboxProblems(permission.nestedSandbox));
+    }
+    if (permission.fenceUnixSockets !== undefined) {
+      if (typeof permission.fenceUnixSockets !== 'function') problems.push('`permission.fenceUnixSockets` must be a function that answers true or false at each launch');
+      else if (remote) problems.push('`permission.fenceUnixSockets` opens the fence of a process the daemon launches: a `remote` provider has no process');
     }
   }
 

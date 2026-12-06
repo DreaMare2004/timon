@@ -9,15 +9,17 @@
  * frozen and says where the rules really live. The saved value is kept as is,
  * so switching the agent back to another backend restores it.
  *
- * A backend that honours only some modes (`supportedPermissionModes`, today
- * Grok: plan and bypassPermissions) offers only those. A stored mode outside
- * them runs as plan: the field says so instead of showing no choice at all.
+ * A backend that honours only some modes (`supportedPermissionModes`) offers
+ * only those: `auto` only when its CLI has a judge of its own. A stored mode
+ * outside them runs as another one (`auto` as acceptEdits, the rest as plan):
+ * that one is checked and the field says why, instead of showing no choice.
  */
 import React from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
-import { unsupportedModeRunsAs } from '@/lib/backends';
+import { offeredPermissionModes, unsupportedModeRunsAs } from '@/lib/backends';
+import { permissionModeHint, permissionModeLabel } from '@/lib/permission-modes';
 
 // `default` is listed because it is what an agent without a stored mode runs
 // in (claude gets no `--permission-mode`, the daemon reads `default`): leaving
@@ -43,8 +45,9 @@ export function PermissionModeField({
   /** The only modes the backend honours; null = every mode. */
   supported?: readonly string[] | null;
 }): React.ReactElement {
-  const modes = supported ? PERMISSION_MODES.filter((m) => supported.includes(m)) : PERMISSION_MODES;
+  const modes = offeredPermissionModes(PERMISSION_MODES, supported);
   const runsAs = ignored ? null : unsupportedModeRunsAs(supported, value);
+  const checked = runsAs ?? value;
   return (
     <div className="flex flex-col gap-2">
       <div
@@ -61,17 +64,19 @@ export function PermissionModeField({
             key={m}
             type="button"
             role="radio"
-            aria-checked={value === m}
+            aria-checked={checked === m}
+            data-mode={m}
+            title={permissionModeHint(m) ?? undefined}
             disabled={ignored}
             onClick={() => onChange(m)}
             className={cn(
               'rounded-md px-3 py-1.5 text-[11.5px] transition-colors disabled:cursor-not-allowed',
-              value === m
+              checked === m
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground enabled:hover:text-foreground',
             )}
           >
-            {m}
+            {permissionModeLabel(m)}
           </button>
         ))}
       </div>
@@ -85,14 +90,18 @@ export function PermissionModeField({
           <span>{t('editPage.permissionModeIgnored')}</span>
         </p>
       )}
-      {runsAs && (
+      {runsAs && runsAs !== 'auto' && (
         <p
           role="note"
           data-permission-mode-runs-as={runsAs}
           className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
         >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span>{t('editPage.permissionModeRunsAsPlan', { mode: value || 'default' })}</span>
+          <span>
+            {runsAs === 'acceptEdits'
+              ? t('editPage.permissionModeRunsAsAcceptEdits')
+              : t('editPage.permissionModeRunsAsPlan', { mode: value || 'default' })}
+          </span>
         </p>
       )}
     </div>

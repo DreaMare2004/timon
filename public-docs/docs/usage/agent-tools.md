@@ -10,9 +10,13 @@ Whatever backend an agent runs on, Timon hands it its built-in MCP servers. You 
 | `timon` | Acting on Timon: the Kanban, missions, other agents, memory, this documentation. |
 | `timon_ask` | Asking **you**: forms that open in the chat and wait for your answer. |
 | `timon-browser` | Driving the project's built-in browser, while it is running. |
-| `grepai` | Searching the project's semantic index, when the project has one. |
+| `grepai` | Searching the project's semantic index, when the project has one. The agent editor names it only while the grepai module is on. |
 
 They do not appear in the list of the agent editor's **MCP** tab, which only holds the servers you added: the tab shows them on a separate, read-only line. Nothing you select there, and no MCP override on a Kanban task or a mission (`extra_mcp_servers`, an empty list included), removes them. What an agent may do with some `timon` tools (creating agents or projects, declaring MCP servers) depends on the permissions of the account it acts for, set in **Settings → Users**, not on the agent's MCP servers.
+
+## When an agent asks you
+
+An agent acts by default: it does what its permission mode and your request allow, then reports. It asks you a `question` only for a product or design choice you have not settled, or before a public or irreversible gesture (a push, a publication, a message sent, a deletion) you have not already agreed to in the conversation or the project's instructions; never to confirm what you just asked for, and never for a tool's permission, which its permission mode decides. A Kanban task, a routine or a mission another agent started never asks you: its doubts go to the agent that started it.
 
 ## How the names appear
 
@@ -62,6 +66,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Read the outbound connections a mission made, and the hosts it was the first of its project to reach; the record is off by default ([What your agents connect to](network-activity.md)) | `mission_egress` |
 | Repair the mission search index and the traces of older events | `mission_reindex`, `trace_backfill` |
 | Set the models and fallbacks of a series | `series_role_set`, `series_role_list`, `series_role_clear`, `series_fallback_set`, `series_fallback_list`, `series_fallback_clear` |
+| Run a blocked task again now, optionally on another agent or backend and model ([Kanban](kanban.md)) | `kanban_retry` |
 | Attach a task chain created outside a mission to a series, so its returns reach the pilot ([Task returns in the chat](kanban.md#task-returns-in-the-chat)) | `kanban_attach_series` |
 | Remember a rule for later missions, or look memory up | `memory_rule_add`, `memory_rule_list`, `memory_rule_rm`, `memory_search`, `memory_overview`, `memory_show` |
 | Read this documentation (from a terminal: `timon docs search` and `timon docs read`) | `docs_search`, `docs_read` |
@@ -91,15 +96,31 @@ match than were returned, the answer says so with `truncated`, `shown` and
 `total`, so the agent never takes a partial list for the whole board.
 
 `terminal_propose` is for a command the agent may not run itself: one that needs
-`sudo` or a password, or that would stop its own mission (restarting Timon's
-service, for instance). Everything else, the agent runs on its own. The command,
+`sudo` or a password, one that would stop its own mission (restarting Timon's
+service, for instance), or one the task needs that its sandbox, the mission
+fence or its permission mode refused. Such a refusal shows you no Allow/Deny
+card, so this card is how you decide: the agent first looks for a way to do the
+work within its scope, then proposes the command once, its note saying what
+refused it and why it needs it. A command you refused on a card, an Allow/Deny
+card included, is not proposed again. Everything else, the agent runs on its
+own. On an unattended mission (a Kanban task, a routine), the card waits for
+you and the agent names the command in its report. The command,
 on a single line, shows as a card in the mission's conversation, with the agent,
 its project and its note, and a notification leads you to it from anywhere in
 the app. Choose:
 
 - **Allow**: the agent runs it itself. Offered only while the agent can still
   act on your answer, and never on a backend that fixes its permissions when
-  the mission starts (Codex, Grok, Copilot).
+  the mission starts (Codex, Grok, Copilot). Your answer covers that exact
+  command once, for the next five minutes: running it does not show you a
+  second Allow / Deny card. Any other command is asked as usual. Never offered
+  for a command Timon forbids to every agent, in every permission mode:
+  restarting or stopping Timon's service (`systemctl --user restart
+  timon-orchestrator`, also at the end of a one-line rebuild), `timon service`,
+  `timon update`, `timon daemon`, `timon app restart`, `sudo`, `mkfs`,
+  `shutdown`, `reboot`, or deleting the whole disk or home folder. The agent's
+  own tools would refuse it after your click, so the card offers only to paste
+  it or dismiss it, and says in one line why the agent cannot run it.
 - **Paste into a terminal**: the command is typed, without Enter, in the
   terminal of the mission's project, also from a multichat cell. Read it,
   then press Enter yourself. The agent is told you run it. Nothing comes back
@@ -111,8 +132,9 @@ the app. Choose:
 - **Refuse**: the agent is told not to run or propose it again.
 
 The card keeps its answer, also after a reload, and a project with a command
-waiting for you shows a badge on the Projects page. Pasting needs an account
-allowed to open a terminal.
+waiting for you shows a badge on the Projects page. A card you leave unanswered
+for seven days closes as dismissed, and leaves the badge. Pasting needs an
+account allowed to open a terminal.
 
 ### Rearranging your screen
 
@@ -242,6 +264,13 @@ profile picture: `shape` (`squircle`, `tri`, `gem`, `round`, `bean`, `cloud`,
 default). `look: null` removes it. A value outside these lists is refused with
 the accepted ones; `agent_list` returns each agent's `look`. From a terminal:
 `timon agent update <name> --look '{"shape":"round","color":"#d4a373","eyes":"happy","acc":"coffee"}'`.
+
+`agent_update` and `agent_create` also take `display_name`, the name people
+read on screen instead of the identifier: free text of 64 characters at most,
+on one line (capitals, spaces, punctuation, emoji). `agent_list` returns it
+beside `name`. It is not unique and never addresses an agent: messages,
+missions and tasks keep using the identifier. An empty text or `null` clears
+it. From a terminal: `timon agent update <name> --display-name "Ada Lovelace"`.
 
 `agent_update` and `agent_create` also take `avatar`, the head the agent shows:
 `emoji`, `image` (its profile picture) or `mascot` (its `look`). `avatar: null`
@@ -415,7 +444,7 @@ These tools were called `ask_user` and `ask_series_plan`, on a server named `tim
 
 The Allow / Deny card that appears when an agent wants to run something sensitive is raised by the backend, not chosen by the agent. How it behaves depends on the backend: see [Agents](agents.md#skills-and-tools).
 
-When the request is a one-line shell command and your account may open a terminal, the card offers a third choice between **Allow** and **Deny**: **Paste into a terminal** refuses the command to the agent and types it, without Enter, in the terminal of the mission's project, for you to run.
+When the request is a one-line shell command and your account may open a terminal, the card reads like a command request: "*agent* asks to run a command", the agent's description of it, then the command alone on its line with a copy button, instead of the raw input of the call. Besides **Allow**, **Always allow** (with what it covers) and **Deny**, it offers **Paste into a terminal**, which refuses the command to the agent and types it, without Enter, in the terminal of the mission's project, for you to run. For a command Timon forbids to every agent (see the list under **Allow** above), the card offers no Allow at all; when you cannot open a terminal, the agent is refused it without a card and names the command in its report.
 
 ## The guided tour
 

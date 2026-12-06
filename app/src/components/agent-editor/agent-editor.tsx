@@ -38,9 +38,11 @@ import { excludedAppsToSave, normalizeAllowedApps, normalizeExcludedApps, type A
 import { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
 import { formatDate } from '@/lib/intl';
 import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
-import { renameFollowUps } from '@/lib/agent-rename';
+import { renameAgent } from '@/lib/agent-rename';
+import { checkAgentDisplayName } from '@/lib/agent-display-name-rule';
+import { deriveAgentIdentifier } from '@/lib/agent-identifier';
+import { agentLabel } from '@/lib/agent-label';
 import { agentSaveWarnings } from '@/lib/agent-save-warnings';
-import { TRIGGERS_ROUTE } from '@/plugins-client/triggers/model';
 import { BRAND } from '@/lib/brand';
 import { IdentityDocs } from '@/components/agent-editor/identity-docs';
 import { ThinkingSlider, keepEffort } from '@/components/agent-editor/thinking-slider';
@@ -57,7 +59,9 @@ import { formatTokens } from '@/lib/agent-injections';
 import { AgentAvatar, agentIdentity, avatarModeOf, lookOfAgent, type AgentAvatarMode } from '@/components/agent-avatar';
 import { defaultLookFor, type AgentLook } from '@/components/mascot/agent-look';
 import { AvatarTab, shownAvatarMode } from '@/components/agent-editor/avatar-tab';
-import { OrchestrationSection, type OrchestrationAgent } from '@/components/agent-editor/orchestration-section';
+import { OrchestrationSection, sameSelection, selectionOf, writeOrchestrates, type OrchestrationAgent, type Selection } from '@/components/agent-editor/orchestration-section';
+import { ReportingLine } from '@/components/agent-editor/reporting-line';
+import { dropsReportsTo, type HierarchyWorkspace } from '@/lib/hierarchy';
 import { AgentFoldersSection } from '@/components/agent-folders/agent-folders-section';
 import {
   useBackendCatalog,
@@ -68,6 +72,7 @@ import {
   permissionHintKey,
   managesOwnPermissions,
   supportedPermissionModesFor,
+  effectivePermissionMode,
   type BackendCatalog,
   type BackendName,
 } from '@/lib/backends';
@@ -75,9 +80,13 @@ import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-contex
 import { deleteAgentAfterConfirm } from '@/components/agent-editor/delete-agent';
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { RoleSvg } from '@/components/role-svg';
+import { useCapabilities } from '@/lib/capabilities';
+import { builtinMcpServers } from './builtin-mcp';
 
 type AgentSummary = {
   name: string;
+  /** The name people read (`config.display_name`), null when the agent only has its identifier. */
+  display_name?: string | null;
   /** Which provider CLI runs this agent. Open registry on the orchestrator
    *  side (backend profiles) → no fixed union here. Default: the daemon's. */
   backend?: BackendName;
@@ -186,7 +195,10 @@ type McpSummary = {
 };
 
 type Draft = {
+  /** The identifier: the agent's folder, what routes, messages and tasks use. */
   name: string;
+  /** The name people read, free text. Starts as the identifier for an agent that has none. */
+  displayName: string;
   systemPrompt: string;
   cwd: string;
   project: string;
@@ -315,6 +327,7 @@ function toDraft(a: AgentSummary): Draft {
   const backend: BackendName = asBackend(a.backend);
   return {
     name: a.name,
+    displayName: agentLabel(a),
     systemPrompt: a.system_prompt || '',
     cwd,
     project: a.project ?? projectFromCwd(cwd),
@@ -392,6 +405,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
 
   // Backend/model catalog (runtime, empty on first paint).
   const catalog = useBackendCatalog();
+  // The built-in MCP servers a module brings only show while it runs.
+  const caps = useCapabilities();
   // The cwd is read by the active machine's daemon (TIM-0136).
   const directoryPicker = useDirectoryPicker();
   const [agents, setAgents] = useState<AgentSummary[]>([]);
@@ -400,15 +415,22 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const [roles, setRoles] = useState<RoleSpec[]>([]);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [teams, setTeams] = useState<{ id: string; name: string; color: string | null }[]>([]);
+  // The poles, for the default manager the Orchestration tab names.
+  const [poles, setPoles] = useState<HierarchyWorkspace[]>([]);
   // Creation must accept input even while the supporting catalogs are pending.
   const [selected, setSelected] = useState<AgentSummary | null>(() => wantsNew ? BLANK_AGENT : null);
   const [draft, setDraft] = useState<Draft | null>(() => wantsNew ? toDraft(BLANK_AGENT) : null);
   const [dirty, setDirty] = useState(wantsNew);
-  // The Orchestration tab keeps its own selection until Apply; it reports it
-  // here so the close guard sees it. `orchestrationEpoch` remounts the tab
-  // when the editor drops its edits (another agent, or the same one reloaded).
-  const [orchestrationDirty, setOrchestrationDirty] = useState(false);
-  const [orchestrationEpoch, setOrchestrationEpoch] = useState(0);
+  // The identifier is an advanced edit: folded until asked for, or until a save refuses it.
+  const [identifierOpen, setIdentifierOpen] = useState(false);
+  const [identifierTyped, setIdentifierTyped] = useState(false);
+  // The Orchestration tab's pick, part of the draft: Save writes it with the
+  // rest. `null` while untouched, so the tab follows the stored list. It goes
+  // through its own protected route, hence held apart from `draft`.
+  const [orchestration, setOrchestration] = useState<Selection | null>(null);
+  const [orchestrationError, setOrchestrationError] = useState<string | null>(null);
+  const orchestrationDirty = orchestration !== null && !!selected?.name
+    && !sameSelection(orchestration, selectionOf(selected.orchestrates));
   const unsaved = dirty || orchestrationDirty;
   const [saving, setSaving] = useState(false);
   // Import mode of the checked skills (catalogue when absent), the agent's own
@@ -458,7 +480,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
 
   const fetchAll = useCallback(async () => {
     try {
-      const [ar, sr, mr, rr, pr, tr] = await Promise.all([
+      const [ar, sr, mr, rr, pr, tr, wr] = await Promise.all([
         fetch('/api/ui/agents', { cache: 'no-store' }).then((r) =>
           r.ok ? r.json() : { agents: [] },
         ),
@@ -477,6 +499,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
         fetch('/api/ui/teams', { cache: 'no-store' }).then((r) =>
           r.ok ? r.json() : { teams: [] },
         ),
+        fetch('/api/ui/workspaces', { cache: 'no-store' }).then((r) =>
+          r.ok ? r.json() : { workspaces: [] },
+        ),
       ]);
       const list: AgentSummary[] = ar.agents || [];
       setAgents(list);
@@ -485,6 +510,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
       setRoles(rr.roles || []);
       setProjects((pr.projects || []) as ProjectSummary[]);
       setTeams(tr.teams || []);
+      setPoles((wr.workspaces || []) as HierarchyWorkspace[]);
       return list;
     } catch {
       return [];
@@ -695,10 +721,12 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     setSelected(full);
     setDraft(toDraft(full));
     setSaveWarnings([]);
+    setIdentifierOpen(false);
+    setIdentifierTyped(false);
     if (full.name) void loadSkillState(full.name);
     setDirty(false);
-    setOrchestrationDirty(false);
-    setOrchestrationEpoch((n) => n + 1);
+    setOrchestration(null);
+    setOrchestrationError(null);
     // Load every extra root .md (not system-prompt.md, which we already have).
     try {
       const lr = await fetch('/api/ui/agents/' + encodeURIComponent(a.name) + '/docs', {
@@ -823,6 +851,22 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     setDirty(true);
   }
 
+  /**
+   * The name people read. A new agent takes its identifier from it, until
+   * somebody types the identifier by hand; an existing agent keeps its own:
+   * renaming the folder is a separate, deliberate edit.
+   */
+  function updateDisplayName(shown: string) {
+    const taken = agents.map((a) => a.name);
+    setDraft((d) => d ? {
+      ...d,
+      displayName: shown,
+      // `selected` has a name once the new agent was saved: its folder exists, it no longer follows.
+      name: !selected?.name && !identifierTyped ? (shown.trim() ? deriveAgentIdentifier(shown, taken) : '') : d.name,
+    } : d);
+    setDirty(true);
+  }
+
   function updateCwd(cwd: string) {
     setDraft((d) => d ? {
       ...d,
@@ -874,16 +918,41 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     if (!draft) return;
     // Stored in NFC, as the daemon does: a name typed decomposed is the same agent.
     const name = normalizeAgentName(draft.name.trim());
+    if (!name && !draft.displayName.trim()) {
+      toast.error(t('editPage.nameRequired'));
+      return;
+    }
     if (!isValidAgentName(name)) {
+      setIdentifierOpen(true);
       toast.error(t('agentsPage.invalidName'));
       return;
     }
+    const shown = checkAgentDisplayName(draft.displayName);
+    if (!shown.ok) {
+      toast.error(t('apiErrors.agent_display_name_refused', { reason: shown.reason }));
+      return;
+    }
+    // A name that only repeats the identifier is not stored: the agent shows
+    // its identifier anyway, and keeps doing so when the identifier changes.
+    const repeatsIdentifier = shown.value === name || (!selected?.display_name && shown.value === selected?.name);
+    const displayName = repeatsIdentifier ? null : shown.value;
+    // A new project, or the orchestrator role, puts the agent under (or at the
+    // head of) its project: a manager set by hand outside it is dropped, as the
+    // canvas does when an agent joins a project.
+    const stored = selected?.name ? agents.find((a) => a.name === selected.name) ?? selected : null;
+    const dropsManager = !!stored && dropsReportsTo(
+      stored,
+      { ...stored, project: draft.project.trim() || null, role: draft.role || 'coder' },
+      agents,
+    );
     setSaving(true);
     try {
       const body = {
         name: name,
         system_prompt: draft.systemPrompt,
         config: {
+          // `null` clears it; left out, the daemon would keep the stored one.
+          display_name: displayName,
           cwd: draft.cwd || undefined,
           project: draft.project.trim() || undefined,
           browser_profile_id: draft.browserProfileId,
@@ -891,7 +960,12 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           // keep config.json clean for the common case.
           backend: !draft.backend || draft.backend === catalog.defaultBackend ? undefined : draft.backend,
           model: draft.model || undefined,
-          permission_mode: draft.mode || undefined,
+          // A new agent is written in the mode it will run in (`auto` becomes
+          // acceptEdits on a backend with no judge); an existing one keeps its
+          // stored mode, which comes back once its backend gets a judge.
+          permission_mode: (selected?.name
+            ? draft.mode
+            : effectivePermissionMode(supportedPermissionModesFor(catalog, draftBackend), draft.mode)) || undefined,
           allowed_tools: draft.allowed.length ? draft.allowed : undefined,
           denied_tools: draft.denied.length ? draft.denied : undefined,
           // Checked skills are attachments (`syncSkillAttachments` below), never
@@ -923,6 +997,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           computer_use_all_apps: draft.computerUseAllApps,
           // null while the list is the default one: the agent keeps following the product's defaults.
           computer_use_excluded_apps: excludedAppsToSave(draft.computerUseExcludedApps),
+          // Left out otherwise: the daemon keeps the line drawn on the canvas.
+          ...(dropsManager ? { reports_to: null } : {}),
         },
       };
       // Rename: if the name changed, RENAME the agent (moves the folder +
@@ -930,26 +1006,11 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
       // create a clone under the new name and leave the old one behind
       // (rename = clone bug).
       if (selected?.name && selected.name !== name) {
-        const rr = await fetch('/api/ui/agents/' + encodeURIComponent(selected.name) + '/rename', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ newName: name }),
-        });
-        if (!rr.ok) {
-          const j = await rr.json().catch(() => ({}));
-          throw new Error(t('agentsPage.renameFailed', { error: apiErrorMessage(j, rr.statusText || { status: rr.status }) }));
+        try {
+          await renameAgent(selected.name, name);
+        } catch (error) {
+          throw new Error(t('agentsPage.renameFailed', { error: (error as Error).message }));
         }
-        // Before the save below: the rename is done and stays done if that one fails.
-        const followUps = renameFollowUps(await rr.json().catch(() => null));
-        if (followUps.triggers.length) {
-          toast.warning(t('agentsPage.renameTriggersToCheck', {
-            old: selected.name, name: name, count: followUps.triggers.length, names: followUps.triggers.join(', '),
-          }), {
-            duration: 20_000,
-            action: { label: t('agentsPage.renameOpenTriggers'), onClick: () => window.location.assign(`${TRIGGERS_ROUTE}?tab=events`) },
-          });
-        }
-        for (const warning of followUps.warnings) toast.warning(warning, { duration: 20_000 });
       }
       const r = await fetch('/api/ui/agents', {
         method: 'POST',
@@ -960,15 +1021,25 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
       const warnings = agentSaveWarnings(await r.json().catch(() => null));
       setSaveWarnings(warnings);
       await syncSkillAttachments(name, draft.skills);
-      if (warnings.length) {
+      // Written once the agent exists under its final name. A refusal keeps
+      // the pick pending and says why on the tab; the rest stays saved.
+      const pick = orchestrationDirty ? orchestration : null;
+      const orchestrated = pick ? await writeOrchestrates(name, pick) : null;
+      setOrchestrationError(orchestrated && !orchestrated.ok ? orchestrated.message : null);
+      if (orchestrated && !orchestrated.ok) {
+        toast.error(orchestrated.message, {
+          duration: 20_000,
+          action: { label: t('editPage.saveWarningsOpen'), onClick: () => setTab('orchestration') },
+        });
+      } else if (warnings.length) {
         // Saved as sent: a warning, not a refusal. The detail stays on the tab
         // that holds the mode and the allowed tools.
-        toast.warning(t('editPage.saveWarningsToast', { name, count: warnings.length }), {
+        toast.warning(t('editPage.saveWarningsToast', { name: displayName ?? name, count: warnings.length }), {
           duration: 20_000,
           action: { label: t('editPage.saveWarningsOpen'), onClick: () => setTab('permissions') },
         });
       } else {
-        toast.success(t('editPage.saved', { name }));
+        toast.success(t('editPage.saved', { name: displayName ?? name }));
       }
       announceAgentsChanged();
       const list = await fetchAll();
@@ -977,11 +1048,16 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
         // The list row carries no system_prompt content: rebuilding the draft
         // from it alone blanked the Identity box right after Save (TIM-0027).
         const fresh = await fetchAgentDetails(row);
-        const shown = fresh.system_prompt == null ? { ...fresh, system_prompt: draft.systemPrompt } : fresh;
+        const kept = fresh.system_prompt == null ? { ...fresh, system_prompt: draft.systemPrompt } : fresh;
+        // The route's answer is the list as stored, whatever the reload read.
+        const shown = orchestrated?.ok ? { ...kept, ...orchestrated.agent } : kept;
         setSelected(shown);
         setDraft(toDraft(shown));
         await loadSkillState(name);
       }
+      if (orchestrated?.ok) setOrchestration(null);
+      setIdentifierOpen(false);
+      setIdentifierTyped(false);
       setDirty(false);
     } catch (e) {
       toast.error(t('agentsPage.saveFailed', { error: String((e as Error).message || e).slice(0, 80) }));
@@ -992,7 +1068,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
 
   async function remove() {
     if (!selected?.name) return;
-    if (!(await deleteAgentAfterConfirm(selected.name, { onRestored: fetchAll }))) return;
+    if (!(await deleteAgentAfterConfirm(selected.name, { onRestored: fetchAll, label: agentLabel(selected) }))) return;
     // The host asks before discarding edits; there is nothing left to
     // discard once the agent is gone.
     if (onClose) { onDirtyChange?.(false); onClose(); return; }
@@ -1021,9 +1097,12 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const draftProject = projects.find((p) => p.slug === draft.project) ?? null;
   const selectedRole = roles.find((r) => r.id === draft.role)
     ?? (draft.role === 'researcher' ? roles.find((r) => r.id === 'research') : undefined);
+  const typedIdentifier = normalizeAgentName(draft.name.trim());
+  const identifierInvalid = typedIdentifier !== '' && !isValidAgentName(typedIdentifier);
   const draftIdentity = agentIdentity(
     {
       name: draft.name || '?',
+      display_name: draft.displayName,
       role: draft.role,
       emoji: draft.emoji,
       color: draft.color.trim() || null,
@@ -1056,7 +1135,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             <AgentAvatar identity={draftIdentity} size="lg" roleBadge={false} />
           </button>
           <div className="min-w-0">
-            <h1 className="m-0 truncate text-[18px] font-semibold">{draft.name || 'New agent'}</h1>
+            <h1 className="m-0 truncate text-[18px] font-semibold">{draft.displayName.trim() || draft.name || t('editPage.newAgent')}</h1>
             {fromPack && (
               <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                 <Link
@@ -1140,10 +1219,45 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                 <Input
                   data-agent-editor-name
                   aria-label={t('editPage.name')}
-                  
-                  value={draft.name}
-                  onChange={(e) => updateDraft('name', e.target.value)}
+                  value={draft.displayName}
+                  onChange={(e) => updateDisplayName(e.target.value)}
                 />
+              </FormRow>
+              <FormRow label={t('editPage.identifier')} hint={t('editPage.identifierHint')}>
+                {identifierOpen ? (
+                  <div className="grid gap-1.5">
+                    <Input
+                      data-agent-editor-identifier
+                      aria-label={t('editPage.identifier')}
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={draft.name}
+                      aria-invalid={identifierInvalid}
+                      aria-describedby={identifierInvalid ? 'agent-editor-identifier-error' : undefined}
+                      onChange={(e) => { setIdentifierTyped(true); updateDraft('name', e.target.value); }}
+                    />
+                    {identifierInvalid && (
+                      <p id="agent-editor-identifier-error" role="alert" className="m-0 text-[11.5px] leading-snug text-destructive">
+                        {t('agentsPage.invalidName')}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex min-h-9 items-center gap-2">
+                    <span data-agent-editor-identifier-value className="min-w-0 truncate text-[13px] text-muted-foreground">
+                      {draft.name || t('editPage.identifierPending')}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      data-agent-editor-identifier-edit
+                      onClick={() => setIdentifierOpen(true)}
+                    >
+                      {t('editPage.identifierEdit')}
+                    </Button>
+                  </div>
+                )}
               </FormRow>
               <FormRow label={t('editPage.color')} hint={t('editPage.colorHint')}>
                 <div className="flex items-center gap-2">
@@ -1633,18 +1747,29 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             </TabPanel>
 
             <TabPanel active={tab === 'orchestration'}>
+              {selected?.name && (
+                <ReportingLine
+                  agent={selected.name}
+                  roster={agents}
+                  poles={poles}
+                  projects={projects}
+                  onChanged={() => {
+                    announceAgentsChanged();
+                    void fetchAll().then((list) => {
+                      const row = list.find((a) => a.name === selected.name);
+                      if (row) setSelected((prev) => (prev ? { ...prev, reports_to: row.reports_to ?? null } : prev));
+                    });
+                  }}
+                />
+              )}
               <OrchestrationSection
-                key={orchestrationEpoch}
-                onDirtyChange={setOrchestrationDirty}
                 agent={selected?.name ? selected : null}
                 roster={agents}
                 teams={teams}
                 projects={projects}
-                onSaved={(saved) => {
-                  setSelected((prev) => (prev ? { ...prev, ...saved } : prev));
-                  toast.success(t('orchestration.saved'));
-                  announceAgentsChanged();
-                }}
+                selection={orchestration}
+                onSelectionChange={setOrchestration}
+                error={orchestrationError}
               />
             </TabPanel>
 
@@ -1654,7 +1779,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   {t('editPage.mcpBuiltinTitle')}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {BUILTIN_MCP_SERVERS.map((s) => (
+                  {builtinMcpServers(caps).map((s) => (
                     <span
                       key={s.key}
                       title={t(s.hintKey)}
@@ -1743,16 +1868,6 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     </div>
   );
 }
-
-/** The servers every dialect registers by itself (`INJECTED_MCP_SERVERS`,
- *  orchestrator/src/injected-mcp.ts). `/api/ui/mcp` hides them, so without
- *  this row the tab read as if `timon` could not be granted (TIM-0102). */
-const BUILTIN_MCP_SERVERS: ReadonlyArray<{ key: string; hintKey: string }> = [
-  { key: 'timon', hintKey: 'editPage.mcpBuiltinTimon' },
-  { key: 'timon_ask', hintKey: 'editPage.mcpBuiltinAsk' },
-  { key: 'timon-browser', hintKey: 'editPage.mcpBuiltinBrowser' },
-  { key: 'grepai', hintKey: 'editPage.mcpBuiltinGrepai' },
-];
 
 /** One step of the form. Only the active one is mounted: an inactive panel
  *  kept in the DOM would still autofocus and still be tab-reachable. */

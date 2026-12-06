@@ -28,7 +28,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import type { ProviderAgentConfig } from './provider-agent-config.js';
 import type { ReasoningControl } from './reasoning-control.js';
-import type { NestedSandboxDeclaration } from './permission-models.js';
+import type { NestedSandboxDeclaration, PermissionMode } from './permission-models.js';
 /**
  * Name of an LLM backend. Deliberately open (`string`): the source of truth
  * is the REGISTRY in `./index.js`, not the type system. Adding a backend
@@ -98,6 +98,56 @@ export type ProviderRetryPayload = {
     delay_ms: number | null;
     kind: ProviderRetryKind;
 };
+/**
+ * Normalized event type for a request the agent's CLI makes to its HOST and
+ * waits on: it holds its turn until `Backend.answerHostRequest` answers it.
+ * Generic on purpose: `kind` says which request, and a kind the daemon does not
+ * know is declined at once (the CLI must never hang on a request nobody reads).
+ *
+ * Never persisted as is: the daemon turns it into its own record (for an
+ * elicitation, the card the user answers and its audit line).
+ */
+export const HOST_REQUEST = 'host_request';
+/** The kinds of host request the daemon knows how to route. */
+export const HOST_REQUEST_KINDS = ['elicitation'] as const;
+export type HostRequestKind = (typeof HOST_REQUEST_KINDS)[number];
+/**
+ * An MCP server asks the user to confirm or fill something in
+ * (`elicitation/create`): `form` shows `message` and the fields of
+ * `requestedSchema` (a flat JSON Schema object of primitive properties), `url`
+ * sends the user to `url` and only asks whether they went through with it.
+ * `requestedSchema` is the server's, as sent: the daemon reads it defensively.
+ */
+export type ElicitationHostRequest = {
+    type: typeof HOST_REQUEST;
+    kind: 'elicitation';
+    /** The CLI's id for this request, handed back to `answerHostRequest`. */
+    requestId: string;
+    /** The MCP server asking, as the agent's configuration names it. */
+    serverName: string;
+    message: string;
+    mode: 'form' | 'url';
+    requestedSchema: {
+        readonly [key: string]: unknown;
+    } | null;
+    url?: string;
+};
+/** Payload of a `host_request` event, one member per kind. */
+export type HostRequestPayload = ElicitationHostRequest;
+/** A value the user entered in an elicitation form: a primitive, or the
+ *  choices of a multi-select field. */
+export type HostRequestValue = string | number | boolean | string[];
+/**
+ * The host's answer, the same three actions for every kind: `accept` (with the
+ * values entered, for a form), `decline` (the user, or Timon on their behalf,
+ * said no), `cancel` (nobody answered: dismissed, timed out, turn stopped).
+ */
+export type HostRequestAnswer = {
+    action: 'accept' | 'decline' | 'cancel';
+    content?: {
+        [field: string]: HostRequestValue;
+    };
+};
 /** A pasted / attached image accompanying a user turn. `media_type` is
  *  the MIME (image/png, image/jpeg, …), `data` is base64-encoded
  *  contents (no `data:` prefix). Claude forwards these inline over
@@ -161,6 +211,12 @@ export type BuildSpawnOpts = {
      *  confines it here (ACP `AcpAgentSpec.oneShotEnv`): the daemon's refusal of
      *  every permission request never reaches such an agent. Absent = a mission. */
     oneShot?: boolean;
+    /** This launch runs inside a fence that refuses Unix sockets: a store the
+     *  CLI reaches over one (a keychain behind the D-Bus session bus, an
+     *  ssh-agent) is out of its reach, and a provider may point it at another
+     *  (ACP `AcpAgentSpec.env`). Absent = nothing refuses them: no fence on this
+     *  launch, an unguarded mission, a sockets exception, a one-shot. */
+    unixSocketsDenied?: boolean;
 };
 export type SpawnResult = {
     cmd: string;
@@ -427,6 +483,16 @@ export type BackendProfile = {
      *  `true` cannot give back what the dialect declared it cannot do. */
     capabilities?: Partial<BackendCapabilities>;
     /**
+     * The only permission modes THIS profile honours, for a profile whose models
+     * cannot run every mode its dialect offers (`kimi` on the claude CLI: Claude
+     * Code's `auto` needs a Claude model). Read before the dialect's
+     * `supportedPermissionModes` and narrows it: a mode the dialect leaves out
+     * stays out. Same rules as `PermissionStrategy.supportedModes`: known modes,
+     * each once, `plan` included; `auto` left out (or an unset mode) runs in
+     * `acceptEdits` when listed. Absent = the dialect's list.
+     */
+    supportedPermissionModes?: readonly PermissionMode[];
+    /**
      * Oldest CLI version known to accept this profile's model list. Checked
      * once per daemon lifetime before the first spawn (`--version`): an older
      * CLI rejects the newest slugs with an error nobody can act on from the
@@ -539,6 +605,8 @@ export type RegisteredProfile = Omit<BackendProfile, 'envFrom' | 'requiredEnv' |
 export type DiscoveredModel = {
     slug: string;
     supportedReasoningLevels?: string[];
+    /** Context window in tokens, when the probe reports one (a positive integer; anything else is dropped). */
+    contextWindow?: number;
 };
 /**
  * What a dialect receives from a profile when building a spawn.
@@ -690,6 +758,10 @@ export type PermissionRequest = {
      *  exactly these next to Allow, and nothing else is accepted back. Absent =
      *  Allow / Deny only. */
     readonly scopes?: readonly ApprovalScope[];
+    /** The protocol's kind of the call (ACP: `execute`, `edit`, `read`…), when it has one. */
+    readonly kind?: string | null;
+    /** Files the call names besides its input (ACP `locations`, the paths of its diffs). */
+    readonly paths?: readonly string[];
 };
 /** How far an Allow reaches, for an agent that remembers an approval:
  *  `session` = the rest of this conversation, `always` = it never asks again
@@ -1009,8 +1081,9 @@ export interface Dialect {
     readonly appliesPermissionMode?: boolean;
     /**
      * The only permission modes the provider honours (`PermissionStrategy.supportedModes`):
-     * every other one runs in `plan` (`resolveSupportedPermissionMode`). Absent =
-     * every mode is honoured.
+     * `auto` left out (or an unset mode) runs in `acceptEdits` when listed, every
+     * other one runs in `plan` (`resolveSupportedPermissionMode`). Absent = every
+     * mode is honoured.
      */
     readonly supportedPermissionModes?: readonly string[];
     /**
@@ -1018,6 +1091,11 @@ export interface Dialect {
      * (`PermissionStrategy.nestedSandbox`). Absent = nothing to turn off.
      */
     readonly nestedSandbox?: NestedSandboxDeclaration;
+    /**
+     * Whether the fence opens Unix sockets to the next launch
+     * (`PermissionStrategy.fenceUnixSockets`). Absent = the fence's own rule.
+     */
+    readonly fenceUnixSockets?: () => boolean;
     /**
      * Kinds of thinking control this dialect can send for a CUSTOM provider's
      * model, read from the model's resolved `reasoning`. Absent = levels only:
@@ -1050,6 +1128,8 @@ export interface Dialect {
     /** Cf. `Backend.setModel`. Absent = the dialect cannot switch live;
      *  the caller falls back to persisting the override. */
     setModel?(proc: ChildProcessWithoutNullStreams, model: string): Promise<boolean>;
+    /** Cf. `Backend.answerHostRequest`. */
+    answerHostRequest?(proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer): void;
     /** Cf. `Backend.maxPromptBytes`. */
     readonly maxPromptBytes?: number;
     dispose?(missionId: string): void;
@@ -1203,6 +1283,15 @@ export interface Backend {
      * orchestrator side (cf. `setMissionModel`).
      */
     setModel?(proc: ChildProcessWithoutNullStreams, model: string): Promise<boolean>;
+    /**
+     * Answers a `host_request` the live process emitted and waits on, by
+     * `requestId`. Must not throw, and must do nothing once the process's stdin
+     * is closed: the daemon also answers `cancel` to a process that is dying.
+     *
+     * OPTIONAL: absent ⇒ the backend cannot answer, and the daemon declines the
+     * request without asking anyone (nobody could hear the answer).
+     */
+    answerHostRequest?(proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer): void;
     /**
      * Maximum size, in UTF-8 BYTES, of the kickoff message this backend
      * accepts in ONE invocation. Absent = no known ceiling (the message goes

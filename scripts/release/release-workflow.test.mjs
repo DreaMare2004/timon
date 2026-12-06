@@ -24,7 +24,7 @@ const packages = readWorkflow('build-packages.yml');
 const JOBS = ['check', 'build', 'smoke', 'attest', 'draft', 'publish', 'site', 'npm-pack', 'npm'];
 /** The secrets each job may name, and nothing else anywhere (the build passes them to build-packages.yml). */
 const SECRETS = {
-  build: ['TIMON_RELEASE_PRIVATE_KEY', 'TIMON_RELEASE_PUBLIC_KEY'],
+  build: ['TIMON_RELEASE_PRIVATE_KEY', 'TIMON_RELEASE_PUBLIC_KEY', 'TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID', 'TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET'],
   publish: ['TIMON_RELEASE_ED25519_KEY', 'TIMON_RELEASE_P256_KEY'],
 };
 /** The write permissions each job may hold. */
@@ -167,14 +167,18 @@ test('each secret is named in its own job only, on the step that uses it', () =>
   }
   // In build-packages.yml: declared, optional (the nightly passes none), and
   // read on the two steps that use them only, as step variables.
-  assert.match(packages.text, /^ {4}secrets:\n {6}TIMON_RELEASE_PRIVATE_KEY:\n {8}required: false\n {6}TIMON_RELEASE_PUBLIC_KEY:\n {8}required: false\n/m);
+  assert.match(packages.text, /^ {4}secrets:\n {6}TIMON_RELEASE_PRIVATE_KEY:\n {8}required: false\n {6}TIMON_RELEASE_PUBLIC_KEY:\n {8}required: false\n {6}TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID:\n {8}required: false\n {6}TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET:\n {8}required: false\n/m);
   assert.doesNotMatch(packages.code, /secrets: inherit|GITHUB_TOKEN|github\.token/);
   const readers = packages.steps('build').filter((step) => step.some((line) => /secrets\./.test(line)));
   assert.deepEqual(readers.map((step) => /name: (.+)$/m.exec(step.join('\n'))?.[1].trim()), ['Check the signing key is the one the clients pin', 'Build the package']);
   for (const step of readers) {
-    for (const line of step.filter((l) => /secrets\./.test(l))) assert.match(line, /^ {10}(TIMON_RELEASE_PRIVATE_KEY|TIMON_RELEASE_PUBLIC_KEY): \$\{\{ secrets\.\1 \}\}\s*$/, `not a step variable: ${line.trim()}`);
+    for (const line of step.filter((l) => /secrets\./.test(l))) assert.match(line, /^ {10}(TIMON_RELEASE_PRIVATE_KEY|TIMON_RELEASE_PUBLIC_KEY|TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID|TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET): \$\{\{ secrets\.\1 \}\}\s*$/, `not a step variable: ${line.trim()}`);
   }
-  assert.doesNotMatch(packages.stepNamed('build', 'Check the signing key'), /PRIVATE/);
+  assert.doesNotMatch(packages.stepNamed('build', 'Check the signing key'), /PRIVATE|GOOGLE/);
+  // The Google client reaches the package build only.
+  const build = packages.stepNamed('build', 'Build the package');
+  assert.match(build, /^ {10}TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID: \$\{\{ secrets\.TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID \}\}$/m);
+  assert.match(build, /^ {10}TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET: \$\{\{ secrets\.TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET \}\}$/m);
   assert.ok(!packages.job('build').some((line) => /^ {4}env:/.test(line)), 'build-packages.yml has a job-wide env');
   assert.doesNotMatch(code.slice(0, code.indexOf('\njobs:')), /secrets\.|^env:/m, 'a secret or a variable for the whole workflow');
   assert.ok(!named.has('GITHUB_TOKEN'));

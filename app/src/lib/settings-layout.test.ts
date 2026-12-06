@@ -47,6 +47,8 @@ function tabIds(layout: ReturnType<typeof buildSettingsLayout>, category: string
 
 test('the Obsidian vault lives under Memory, not Misc', () => {
   assert.deepEqual(placeSetting(ROWS[4]!), { category: 'memory', tab: 'obsidian' });
+  // Whether agents write in the vault sits next to the vault itself.
+  assert.deepEqual(placeSetting({ key: 'TIMON_VAULT_AGENT_WRITE', group: 'Misc', advanced: false }), { category: 'memory', tab: 'obsidian' });
 });
 
 test('LLM fallback splits into the quota switch and the breaker', () => {

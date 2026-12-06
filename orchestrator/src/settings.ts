@@ -340,6 +340,10 @@ export const SETTINGS: SettingDef[] = [
     label: 'Delay before a form expires (autonomous missions)',
     description: "Applies to a form an agent opens (`question`, `kanban_plan`) instead of the delay before auto-deny: a form takes reading and choosing, not a single click. Past it the form expires and the agent is told to go on without the answer. Hard-clamped like the other delays to 80 % of \"Blocked turn before reap\". Chat missions never expire." },
 
+  { key: 'TIMON_ELICITATION_TIMEOUT_MS', type: 'int', default: 900_000, group: 'Permissions', unit: 'ms', min: 10_000,
+    label: 'Delay before an MCP confirmation is cancelled',
+    description: "An MCP server may ask the user to confirm an action or fill in a few fields (an elicitation) and the agent waits for the answer. Past this delay with no answer, Timon answers \"cancel\" for the user and the agent goes on. Autonomous missions never ask: their elicitations are declined at once." },
+
   { key: 'TIMON_PERMISSION_DETACH_GRACE_MS', type: 'int', default: 30_000, group: 'Permissions', unit: 'ms',
     label: 'Grace before retiring an abandoned card', advanced: true,
     description: "When the agent stops waiting for a card (call cancelled, MCP bridge gone), the card is retired after this delay, unless the bridge reconnects to it first. Longer than the bridge's own reconnect backoff, so a dropped socket is not mistaken for a cancellation." },
@@ -373,7 +377,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_FACT_CAPTURE_ENABLED', type: 'bool', default: false, group: 'Memory — capture',
     label: 'Capture facts at the end of a mission',
     description: "At the end of each mission, a small model extracts the notable facts (decisions, pitfalls, preferences). That is the source that feeds the overnight synthesis." },
-  { key: 'TIMON_FACT_CAPTURE_MODEL', type: 'string', default: 'claude-haiku-4-5-20251001', group: 'Memory — capture',
+  { key: 'TIMON_FACT_CAPTURE_MODEL', type: 'string', default: 'haiku', group: 'Memory — capture',
     label: 'Capture model',
     description: "Model that extracts facts at the end of a mission. Deliberately small and fast: the job is simple and fires on every mission." },
 
@@ -531,6 +535,9 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_BRAIN_VAULT', type: 'string', default: '', group: 'Misc', input: 'directory',
     label: 'Obsidian vault folder',
     description: "Empty = automatic detection in the usual locations." },
+  { key: 'TIMON_VAULT_AGENT_WRITE', type: 'bool', default: true, group: 'Misc',
+    label: 'Let agents write in the vault',
+    description: "On: every agent may write in the vault folder without asking, like in its own project. Off: a write there asks first, or is refused on a mission nobody watches." },
   { key: 'TIMON_VAULT_MCP_SERVER', type: 'string', default: '', group: 'Misc', advanced: true,
     label: 'Notes connector kept for task agents',
     description: "Id of one external MCP server, as the MCP page lists it (for example the account connector that serves your notes). Task agents and the librarian keep it; every other account connector stays off for them. Empty = none." },

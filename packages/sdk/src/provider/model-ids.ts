@@ -20,9 +20,11 @@ export declare function modelIdsFromSessionNew(result: unknown): string[];
 export declare function normalizeDiscoveredModels(found: ReadonlyArray<string | {
     slug: string;
     supportedReasoningLevels?: string[];
+    contextWindow?: number;
 }>): Array<{
     slug: string;
     supportedReasoningLevels?: string[];
+    contextWindow?: number;
 }>;
 /** The ids of an OpenAI-style `GET /models` body (`{ data: [{ id }] }`). Rejects
  *  a body of another shape or an empty list, as the catalogue's own fetch does. */

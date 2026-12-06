@@ -249,7 +249,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "Vos TIMs sans projet, regroupés par équipe, avec le chat de celui que vous choisissez."
+        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       },
       "@timon/files-widget": {
         "label": "Fichiers",
@@ -266,6 +266,10 @@
       "@timon/mcp-apps": {
         "label": "Connecteurs officiels",
         "description": "Les connecteurs officiels de l’onglet MCP : connecter en un clic les serveurs MCP distants de GitHub, Linear, Notion et d’autres éditeurs."
+      },
+      "@timon/google-connector": {
+        "label": "Google pour les agents",
+        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
       }
     },
     "install": {
@@ -750,6 +754,13 @@
       "off": "Désactivée : Timon ne lance pas agy pour lire le quota.",
       "turnedOn": "Jauge de quota activée.",
       "turnedOff": "Jauge de quota désactivée."
+    },
+    "antigravityKeychain": {
+      "title": "Laisser Antigravity utiliser le trousseau du système",
+      "on": "Activé : les missions Antigravity peuvent lire le trousseau du système, et les autres secrets qu’il contient.",
+      "off": "Désactivé. Activé, les missions Antigravity pourront lire le trousseau du système, et les autres secrets qu’il contient.",
+      "turnedOn": "Antigravity peut utiliser le trousseau du système.",
+      "turnedOff": "Antigravity n’utilise plus le trousseau du système."
     }
   },
   "providerList": {

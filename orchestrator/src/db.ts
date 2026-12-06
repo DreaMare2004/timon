@@ -1648,6 +1648,18 @@ INSERT OR IGNORE INTO oauth_spent_refresh_tokens (token_hash, grant_id)
   }
 }
 
+// An invited person who accepted holds a session limited to confirming their
+// address (`users/email-code-gate.ts`): set when the account provider opens a
+// session for an unconfirmed address, cleared with `email_unverified`. On the
+// account, not the session, so a reload or a new sign-in keeps the limit.
+// Starts at 0: the accounts that exist already keep the access they had.
+{
+  const userCols = (db.prepare(`PRAGMA table_info(users)`).all() as { name: string }[]).map((c) => c.name);
+  if (!userCols.includes('email_code_required')) {
+    db.exec(`ALTER TABLE users ADD COLUMN email_code_required INTEGER NOT NULL DEFAULT 0`);
+  }
+}
+
 // Self-service email change. The new address is only written onto the account
 // once the owner has proved they can read it, so the request lives here in the
 // meantime. Same hashing rule as sessions and invitations: the plaintext token
@@ -1849,10 +1861,10 @@ for (const col of ['extra_skills', 'extra_mcp_servers', 'extra_allowed_tools']) 
 // still here are dropped (their owner gets the card again, with what the new
 // rule will cover). A `session` rule dies with its mission (`finishMission`);
 // one left behind by a daemon that stopped before the mission ended goes here.
-// `content_state` binds the rule of a command that runs local files to their
-// fingerprints (`script-preview.ts`). A rule written before it stays NULL and
-// no longer answers such a command: its owner gets the card again, and the
-// click records the new form. Nothing assumes the old content was safe.
+// `content_state` bound the rule of a command that runs local files to their
+// fingerprints (`script-preview.ts`) until 05/12/2026: the card came back at
+// every edit of a test file. It is no longer read nor written; the column stays
+// for the rows that carry it.
 const approvalRuleCols = (db.prepare(`PRAGMA table_info(approval_rules)`).all() as { name: string }[]).map((c) => c.name);
 if (!approvalRuleCols.includes('content_state')) db.exec(`ALTER TABLE approval_rules ADD COLUMN content_state TEXT`);
 function pruneApprovalRules(): number {
@@ -2437,6 +2449,22 @@ CREATE TABLE IF NOT EXISTS mission_span_totals (
   tokens_out INTEGER NOT NULL,
   cost_usd REAL NOT NULL
 ) WITHOUT ROWID;
+-- Who read a Google account's data, and when last (google-content.ts): a
+-- mission through Google's MCP servers, or a plugin through ctx.google.
+-- Metadata only, never content. The disconnect and the 30-day retention
+-- find in it what to erase. purge_pending: a disconnect erased the rows but a
+-- running mission still held the CLI's session files.
+CREATE TABLE IF NOT EXISTS google_touches (
+  account TEXT NOT NULL,
+  holder TEXT NOT NULL,
+  mission_id TEXT,
+  plugin_id TEXT,
+  first_touch_at INTEGER NOT NULL,
+  last_touch_at INTEGER NOT NULL,
+  purge_pending INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (account, holder)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_google_touches_mission ON google_touches(mission_id);
 `);
 
 export {
@@ -3165,7 +3193,7 @@ export type ApprovalRuleRow = {
   /** Masked, for display only: a shell rule matches on `command_hash`. */
   command: string | null;
   command_hash: string | null;
-  /** The state of the local files the command runs, when it runs any (`script-preview.ts`). */
+  /** Read by no one since 05/12/2026: the fingerprint of the files the command ran. */
   content_state: string | null;
   created_at: number;
 };
@@ -3906,7 +3934,7 @@ const resolvedPermissionsStmt = db.prepare(
     ORDER BY id DESC`,
 );
 const listRunningMissionsStmt = db.prepare(
-  `SELECT id FROM missions WHERE status = 'running'`,
+  `SELECT id, started_at FROM missions WHERE status = 'running'`,
 );
 const listRunningMissionRowsStmt = db.prepare(
   `SELECT * FROM missions WHERE status = 'running'`,
@@ -3927,11 +3955,6 @@ const upsertPreludeFoldStmt = db.prepare(
      version = excluded.version, up_to = excluded.up_to, state = excluded.state, updated_at = excluded.updated_at`,
 );
 const getPreludeFoldStmt = db.prepare(`SELECT version, up_to, state FROM mission_prelude_fold WHERE mission_id = ?`);
-const markZombiesFailedStmt = db.prepare(
-  `UPDATE missions SET status = 'failed', ended_at = ?, exit_code = -1,
-                       interrupted_reason = COALESCE(interrupted_reason, 'crash')
-   WHERE status = 'running'`,
-);
 const markZombieFailedStmt = db.prepare(
   `UPDATE missions SET status = 'failed', ended_at = ?, exit_code = -1,
                        interrupted_reason = COALESCE(interrupted_reason, 'crash')
@@ -4238,6 +4261,19 @@ const ACTIVE_MISSIONS_SQL =
     WHERE (status = 'running' OR ended_at >= ?)`;
 const listActiveMissionsStmt = db.prepare(ACTIVE_MISSIONS_SQL);
 const listActiveMissionsOwnedStmt = db.prepare(`${ACTIVE_MISSIONS_SQL} AND owner_user_id = ?`);
+// Missions started per agent and per day. The bucket is how many of the later
+// day starts (@d1…@d6) the mission's start has passed: 0 for the oldest day, 6
+// for today. Days are local and a DST change makes one 23 or 25 h long, so the
+// boundaries come from the caller rather than a fixed 86 400 000 ms division.
+const MISSION_STARTS_BY_DAY_SQL =
+  `SELECT agent_name,
+          (started_at >= @d1) + (started_at >= @d2) + (started_at >= @d3)
+        + (started_at >= @d4) + (started_at >= @d5) + (started_at >= @d6) AS day,
+          COUNT(*) AS n
+     FROM missions
+    WHERE started_at >= @d0`;
+const missionStartsByDayStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} GROUP BY agent_name, day`);
+const missionStartsByDayOwnedStmt = db.prepare(`${MISSION_STARTS_BY_DAY_SQL} AND owner_user_id = @owner GROUP BY agent_name, day`);
 // ───────────────────────────────────── INSERT OR REPLACE,
 // not INSERT: re-indexing an
 // already-seen event (catch-up relaunched, batch replayed after a crash) must be a
@@ -4594,6 +4630,9 @@ const settleCommandRequestStmt = db.prepare(
 // output they paste is handed to the agent and never stored.
 const completeCommandRequestStmt = db.prepare(
   `UPDATE command_requests SET status = 'done', resolved_at = COALESCE(resolved_at, ?) WHERE id = ? AND status IN ('pending', 'paste')`,
+);
+const listStaleCommandRequestsStmt = db.prepare(
+  `SELECT * FROM command_requests WHERE status = 'pending' AND created_at < ? ORDER BY created_at`,
 );
 const countPendingCommandRequestsStmt = db.prepare(
   `SELECT project, COUNT(*) AS n FROM command_requests
@@ -7580,6 +7619,19 @@ export const dbApi = {
       ? listActiveMissionsStmt.all(endedSince)
       : listActiveMissionsOwnedStmt.all(endedSince, ...owner.params)) as ActiveMissionRow[];
   },
+  /**
+   * Missions started per agent and per day, for the seven days whose local
+   * starts `dayStarts` gives, oldest first. `day` indexes `dayStarts`. Only the
+   * viewer's missions, like the activity strip.
+   */
+  missionStartsByDay(dayStarts: readonly number[], viewer?: DbViewer | null): Array<{ agent_name: string; day: number; n: number }> {
+    if (dayStarts.length !== 7) throw new Error('missionStartsByDay expects seven day starts');
+    const owner = ownerSql(viewer, 'missions', 'owner_user_id');
+    const days = Object.fromEntries(dayStarts.map((start, i) => [`d${i}`, start]));
+    return (owner.sql === '1=1'
+      ? missionStartsByDayStmt.all(days)
+      : missionStartsByDayOwnedStmt.all({ ...days, owner: owner.params[0] })) as Array<{ agent_name: string; day: number; n: number }>;
+  },
   /** Last known activity of each agent (epoch ms), missions combined.
    *  Used for the "project I am working on" sort of the agents grid: the
    *  `projects.last_activity` column only moves at mission_complete, so it misses
@@ -7772,16 +7824,20 @@ export const dbApi = {
   /** Mark failed every mission left `running` from a previous process and return,
    *  for each, its qualified death cause (see the statement's COALESCE: `crash` by
    *  default, the already-observed cause otherwise). */
-  markZombiesAsFailed(keep: ReadonlySet<string> = new Set()): Array<{ id: string; reason: InterruptionReason }> {
+  markZombiesAsFailed(
+    keep: ReadonlySet<string> = new Set(),
+    /** A mission started at or after this instant belongs to the current process, never to a dead one (#300). */
+    startedBefore: number = Number.POSITIVE_INFINITY,
+  ): Array<{ id: string; reason: InterruptionReason }> {
     // `keep`: the missions this boot reattached (a remote session still alive
     // on its server). The ids returned and the rows updated must be the same
     // set, or a reattached mission gets a `mission_complete` and returns twice.
-    const rows = (listRunningMissionsStmt.all() as { id: string }[]).filter((r) => !keep.has(r.id));
+    const rows = (listRunningMissionsStmt.all() as { id: string; started_at: number }[])
+      .filter((r) => !keep.has(r.id) && r.started_at < startedBefore);
     if (rows.length === 0) return [];
     const now = Date.now();
     db.transaction(() => {
-      if (keep.size === 0) markZombiesFailedStmt.run(now);
-      else for (const r of rows) markZombieFailedStmt.run(now, r.id);
+      for (const r of rows) markZombieFailedStmt.run(now, r.id);
       for (const r of rows) deleteRemoteResumeStmt.run(r.id);
     })();
     return rows.map((r) => {
@@ -8479,32 +8535,17 @@ export const dbApi = {
   },
   /** The rule that answers this motif for this mission, if any: one of the
    *  mission's own `session` rules, or an `always` rule of its agent and owner.
-   *  `contentState` must match too: null for a command that runs no local file. */
+   *  `content_state` no longer matters (05/12/2026): a rule bound to the files
+   *  a command ran answers it whatever they now hold. */
   findApprovalRule(q: {
-    missionId: string; ownerUserId: string; agent: string; toolName: string; commandHash: string | null; contentState: string | null;
+    missionId: string; ownerUserId: string; agent: string; toolName: string; commandHash: string | null;
   }): ApprovalRuleRow | undefined {
     return db.prepare(
       `SELECT * FROM approval_rules
-       WHERE tool_name = ? AND command_hash IS ? AND content_state IS ? AND owner_user_id = ? AND agent = ?
+       WHERE tool_name = ? AND command_hash IS ? AND owner_user_id = ? AND agent = ?
          AND ((scope = 'session' AND mission_id = ?) OR scope = 'always')
        ORDER BY created_at LIMIT 1`,
-    ).get(q.toolName, q.commandHash, q.contentState, q.ownerUserId, q.agent, q.missionId) as ApprovalRuleRow | undefined;
-  },
-  /** The rule of this motif at exactly this scope, whatever the state of its files. */
-  findApprovalRuleAtScope(q: {
-    missionId: string; ownerUserId: string; agent: string; toolName: string; commandHash: string | null; scope: ApprovalRuleScope;
-  }): ApprovalRuleRow | undefined {
-    return db.prepare(
-      `SELECT * FROM approval_rules
-       WHERE tool_name = ? AND command_hash IS ? AND owner_user_id = ? AND agent = ? AND scope = ?
-         AND (scope = 'always' OR mission_id = ?)
-       ORDER BY created_at LIMIT 1`,
-    ).get(q.toolName, q.commandHash, q.ownerUserId, q.agent, q.scope, q.missionId) as ApprovalRuleRow | undefined;
-  },
-  /** Moves a rule to the files' state a new click approved. */
-  setApprovalRuleContentState(id: string, contentState: string): ApprovalRuleRow | undefined {
-    db.prepare(`UPDATE approval_rules SET content_state = ? WHERE id = ?`).run(contentState, id);
-    return db.prepare(`SELECT * FROM approval_rules WHERE id = ?`).get(id) as ApprovalRuleRow | undefined;
+    ).get(q.toolName, q.commandHash, q.ownerUserId, q.agent, q.missionId) as ApprovalRuleRow | undefined;
   },
   /** `always` rules of an agent; `ownerUserId` null = every owner (operator). */
   listAlwaysApprovalRules(agent: string, ownerUserId: string | null): ApprovalRuleRow[] {
@@ -8669,6 +8710,10 @@ export const dbApi = {
     return db.prepare(
       `SELECT * FROM command_requests WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ?`,
     ).all(...params) as CommandRequestRow[];
+  },
+  /** Every owner's requests still pending that were raised before `createdBefore`, oldest first. */
+  listStaleCommandRequests(createdBefore: number): CommandRequestRow[] {
+    return listStaleCommandRequestsStmt.all(createdBefore) as CommandRequestRow[];
   },
   /** Pending requests of one owner, per project (`null` = no project). */
   countPendingCommandRequests(ownerUserId: string): Array<{ project: string | null; n: number }> {
@@ -11019,7 +11064,21 @@ export const dbApi = {
   },
 
   setUserEmailUnverified(id: string, unverified: boolean): void {
-    db.prepare(`UPDATE users SET email_unverified = ? WHERE id = ?`).run(unverified ? 1 : 0, id);
+    // A confirmed address ends the limit of an invited person's session too.
+    if (unverified) db.prepare(`UPDATE users SET email_unverified = 1 WHERE id = ?`).run(id);
+    else db.prepare(`UPDATE users SET email_unverified = 0, email_code_required = 0 WHERE id = ?`).run(id);
+  },
+
+  /** The account may only confirm its address until its mailed code is in (`users/email-code-gate.ts`). */
+  userEmailCodePending(id: string): boolean {
+    const row = db.prepare(`SELECT email_code_required, email_unverified FROM users WHERE id = ?`).get(id) as
+      { email_code_required: number; email_unverified: number } | undefined;
+    return row?.email_code_required === 1 && row.email_unverified === 1;
+  },
+
+  /** Limits every session of the account to confirming its address, until `setUserEmailUnverified(id, false)`. */
+  requireUserEmailCode(id: string): void {
+    db.prepare(`UPDATE users SET email_code_required = 1 WHERE id = ? AND email_unverified = 1`).run(id);
   },
 
   setUserName(id: string, name: string): UserRow {

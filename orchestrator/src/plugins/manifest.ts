@@ -161,17 +161,47 @@ import { parseIntegrationId } from './integration-primitives.js';
  * `events:publish:users` permission. API 21 shipped in 0.1.13 knowing none of
  * them, and such a host refuses these permissions as unknown, which hides the
  * cause: a manifest using any of them must declare 22 so the refusal names it.
+ * The same unreleased wave opens `ctx.google` (sensitive `google:use`, the
+ * manifest's `google.scopes`): Gmail, Calendar and Drive through Google's
+ * remote MCP servers, the token kept in the daemon. A manifest using either
+ * must declare 22.
  * Also the `plugin` transport of `ctx.mcpServers.put`: an MCP server that is a
  * route of the plugin's own, reached by agents with their mission's identity.
  * Not a manifest field: `put` refuses it for a plugin declaring less.
+ *
+ * 23 — the Agents page redesign, in the browser only. A view of the Agents
+ * page says how the page's view selector lists it (`view` of
+ * `slots.register`, for `agents.view`) and reads the page with
+ * `useAgentsView`. `agents.view` itself predates the wave and stays out of
+ * `SLOT_API_VERSIONS`: a view written before it keeps loading. The canvas
+ * styles use the same selector metadata and the new `agents.canvas.style`
+ * slot and `useAgentsCanvasStyle` hook. The canvas's workspace selector is
+ * the `agents.workspace.selector` slot, read with
+ * `useAgentsWorkspaceSelector`, and a workspace's own menu on the canvas takes
+ * entries through `agents.workspace.menu`, read with `useAgentsWorkspaceMenu`.
+ * The page's help popup takes a line from a plugin through the
+ * `agents.help.item` slot. These were numbered 18 on their branch, written
+ * before `main` shipped 18 to 21, so they moved to 22, then to 23 once `main`
+ * shipped 22 (docs/SDK-COMPAT.md §122-§126, §147).
+ *
+ * 24 — the state lines of a project, in the browser only. The
+ * `project.signal` slot: one line per occupant on a project's card and in its
+ * panel (git, containers, a CI, an index…), read with `useProjectSignal`,
+ * painted with `ProjectSignalLine` and `ProjectSignalAction`, and the
+ * problems a line reports for the project's health, its main action and the
+ * Projects view's "To do" band. A manifest naming the slot must declare 24:
+ * a host 23 has neither the slot nor the hook (docs/SDK-COMPAT.md §148).
  */
-export const PLUGIN_API_VERSION = 22;
+export const PLUGIN_API_VERSION = 24;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
 
 /** First contract that knows `ctx.businessEvents.on`, `listens` and `events:publish:users`. */
 export const EVENTS_LISTEN_API_VERSION = 22;
+
+/** First contract that knows `ctx.google`, the `google:use` permission and the `google` block. */
+export const GOOGLE_API_VERSION = 22;
 
 /** First contract whose `ctx.mcpServers.put` takes a `plugin` transport (a route of the plugin's own). */
 export const MCP_PLUGIN_ROUTE_API_VERSION = 22;
@@ -225,6 +255,14 @@ export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze
   'chat.fence': 19,
   'agent.folders': 20,
   'kanban.pull.dialog': 20,
+  'agents.canvas.style': 23,
+  'agents.action.menu': 23,
+  'agents.action': 23,
+  'agents.node.card': 23,
+  'agents.workspace.selector': 23,
+  'agents.workspace.menu': 23,
+  'agents.help.item': 23,
+  'project.signal': 24,
 });
 
 /** A public path relative to the plugin prefix: lowercase segments or `:name` parameters, never a wildcard. */
@@ -372,6 +410,8 @@ export const PLUGIN_PERMISSIONS = [
   'forge:propose',
   // API 20 — images from any public host (`ctx.fetchPublicImage`). Sensitive.
   'http:public-images',
+  // API 22 — Gmail, Calendar and Drive of the Google accounts granted to the plugin (`ctx.google`). Sensitive.
+  'google:use',
 ] as const;
 export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
 
@@ -449,6 +489,7 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'forge:read', // a project's issues and pull requests, read with the project's GitHub account, private repositories included
   'forge:propose', // puts a public comment, to be published under the project's GitHub account, before a person
   'http:public-images', // GETs any public host with no allowlist: the URL it asks for is seen by that host
+  'google:use', // reads, and within its scopes writes, the mail, calendar and files of the Google accounts granted to it
 ] as const satisfies readonly PluginPermission[]);
 
 /**
@@ -817,6 +858,24 @@ const PluginHttpDeclSchema = z.object({
 });
 export type PluginHttpDecl = z.infer<typeof PluginHttpDeclSchema>;
 
+/**
+ * The Google scopes a plugin may ask for (`ctx.google`, API 22), in Google's
+ * short form: only those on Timon's consent screen. `PluginGoogleScope` spells
+ * this list out in the public contract.
+ */
+export const PLUGIN_GOOGLE_SCOPES = [
+  'gmail.readonly', 'gmail.compose', 'gmail.modify',
+  'calendar.calendarlist.readonly', 'calendar.events.freebusy', 'calendar.events.readonly', 'calendar.events',
+  'drive.readonly', 'drive.file',
+] as const;
+
+const PluginGoogleDeclSchema = z.object({
+  scopes: z.array(z.enum(PLUGIN_GOOGLE_SCOPES)).min(1).max(PLUGIN_GOOGLE_SCOPES.length)
+    .refine((list) => new Set(list).size === list.length, 'duplicate scope'),
+  why: DeclReasonSchema.optional(),
+});
+export type PluginGoogleDecl = z.infer<typeof PluginGoogleDeclSchema>;
+
 const PluginClientSchema = z.object({
   /**
    * Slots the browser half has the right to fill. The admission is
@@ -928,6 +987,11 @@ export const PluginManifestSchema = z.object({
    * (`/api/plugins/<id>/…`), behind the core's rate limit, body ceiling and
    * cross-site refusal. Requires `http:public`.
    */
+  /**
+   * API 22 — the Google scopes `ctx.google` may ask for, shown with `why` on
+   * the install sheet. Requires `google:use`, which requires it back.
+   */
+  google: PluginGoogleDeclSchema.optional(),
   routes: z.object({
     publicPaths: z.array(z.object({
       method: z.enum(['GET', 'POST']),
@@ -1267,6 +1331,16 @@ export function readManifest(
   const forge = manifest.permissions.find((permission) => permission === 'forge:read' || permission === 'forge:propose');
   if (forge && manifest.apiVersion < FORGE_API_VERSION) {
     return fail('manifest', `permission \`${forge}\` needs \`apiVersion: ${FORGE_API_VERSION}\` or later`);
+  }
+  // `ctx.google` is contract 22; the permission and the block go together.
+  if ((manifest.permissions.includes('google:use') || manifest.google) && manifest.apiVersion < GOOGLE_API_VERSION) {
+    return fail('manifest', `\`ctx.google\` (permission \`google:use\`, block \`google\`) needs \`apiVersion: ${GOOGLE_API_VERSION}\` or later`);
+  }
+  if (manifest.google && !manifest.permissions.includes('google:use')) {
+    return fail('manifest', '`google` requires permission `google:use`');
+  }
+  if (manifest.permissions.includes('google:use') && !manifest.google) {
+    return fail('manifest', 'permission `google:use` requires a `google` block naming the scopes the plugin asks for');
   }
   // `ctx.fetchPublicImage` is contract 20: a manifest written for an older one cannot know it.
   if (manifest.permissions.includes('http:public-images') && manifest.apiVersion < PUBLIC_IMAGES_API_VERSION) {

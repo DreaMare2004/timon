@@ -1,5 +1,6 @@
 'use client';
 
+import { useAgentLabels } from '@/lib/agent-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { missionDisplayTitle } from '@/lib/mission-title';
 import Link from 'next/link';
@@ -227,6 +228,7 @@ function WroteInto({ writes }: { writes: readonly ProjectWriteSummary[] }) {
 type SortKey = 'started' | 'duration' | 'cost';
 
 export function MissionsClient() {
+  const labelOf = useAgentLabels();
   const locale = getLocale();
   const formats = useMemo(() => ({
     number: numberFormat(undefined, locale),
@@ -562,7 +564,7 @@ export function MissionsClient() {
               <SelectItem value="all">{t('missionsPage.filters.all')}</SelectItem>
               {agents.map((a) => (
                 <SelectItem key={a.name} value={a.name}>
-                  {a.name}
+                  {labelOf(a.name)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -675,7 +677,7 @@ export function MissionsClient() {
                       className="size-2 rounded-sm"
                       style={{ background: paletteFor(m.agent) }}
                     />
-                    {m.agent}
+                    {labelOf(m.agent)}
                     <ProjectBadge
                       project={agentProject.get(m.agent) ?? null}
                       size="xs"
@@ -819,7 +821,7 @@ export function MissionsClient() {
                           key={c.id}
                           href={`/missions?selected=${c.id}`}
                           className="tabular-nums text-primary hover:underline"
-                          title={`${c.agent_name} · ${missionStatusLabel(c.status)}`}
+                          title={`${labelOf(c.agent_name)} · ${missionStatusLabel(c.status)}`}
                         >
                           {c.id.slice(0, 6)}
                         </Link>

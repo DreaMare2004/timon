@@ -4,6 +4,7 @@
  * `/workflows` gallery: one card per workflow with its published version,
  * trigger state and last run. The builder lives in `builder.tsx`.
  */
+import { useAgentLabels } from '@/lib/agent-label';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -68,6 +69,7 @@ function WorkflowCard({ workflow }: { workflow: Workflow }) {
 }
 
 export function WorkflowsPage() {
+  const labelOf = useAgentLabels();
   const router = useRouter();
   const [workflows, setWorkflows] = useState<Workflow[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -166,7 +168,7 @@ export function WorkflowsPage() {
                 <Label htmlFor="workflow-agent">{t('workflows.agent')}</Label>
                 <select id="workflow-agent" value={agent} disabled={saving} onChange={(event) => setAgent(event.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
                   {agents.length === 0 && <option value="">{t('workflows.noCatalogue')}</option>}
-                  {agents.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+                  {agents.map((item) => <option key={item.name} value={item.name}>{labelOf(item.name)}</option>)}
                 </select>
                 <p className="text-xs text-muted-foreground">{t('workflows.agentHint')}</p>
               </div>

@@ -1,5 +1,5 @@
 {
-  "apiVersion": 22,
+  "apiVersion": 24,
   "members": {
     "accountProvider": {
       "type": "object",
@@ -499,6 +499,35 @@
       "type": "function",
       "arity": 1,
       "since": 19
+    },
+    "google": {
+      "type": "object",
+      "since": 22
+    },
+    "google.account": {
+      "type": "function",
+      "arity": 1,
+      "since": 22
+    },
+    "google.accounts": {
+      "type": "function",
+      "arity": 0,
+      "since": 22
+    },
+    "google.answerElicitation": {
+      "type": "function",
+      "arity": 2,
+      "since": 22
+    },
+    "google.callTool": {
+      "type": "function",
+      "arity": 1,
+      "since": 22
+    },
+    "google.requestScopes": {
+      "type": "function",
+      "arity": 1,
+      "since": 22
     },
     "host": {
       "type": "object",
@@ -2174,6 +2203,7 @@
         "requiredBinary?": "string | undefined",
         "providerConfig?": "ProviderConfig | undefined",
         "capabilities?": "Partial<BackendCapabilities> | undefined",
+        "supportedPermissionModes?": "readonly (\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\")[] | undefined",
         "minCliVersion?": "string | undefined",
         "models": "CatalogModel[]",
         "modelsEndpoint?": "{ url: string; format: \"openai\"; authFrom?: Record<string, string>; } | undefined",
@@ -2201,6 +2231,7 @@
         "requiredBinary?": "string | undefined",
         "providerConfig?": "ProviderConfig | undefined",
         "capabilities?": "Partial<BackendCapabilities> | undefined",
+        "supportedPermissionModes?": "readonly (\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\")[] | undefined",
         "minCliVersion?": "string | undefined",
         "models": "CatalogModel[]",
         "modelsEndpoint?": "{ url: string; format: \"openai\"; authFrom?: Record<string, string>; } | undefined",
@@ -2234,6 +2265,7 @@
         "appliesPermissionMode?": "boolean | undefined",
         "supportedPermissionModes?": "readonly string[] | undefined",
         "nestedSandbox?": "NestedSandboxDeclaration | undefined",
+        "fenceUnixSockets?": "(() => boolean) | undefined",
         "thinkingControls?": "readonly (\"levels\" | \"budget\" | \"toggle\")[] | undefined",
         "nativeCompact?": "NativeCompact | undefined",
         "nativeRewind?": "((ctx: { readonly missionId: string; readonly sessionId: string; readonly events: readonly { readonly id: number; readonly type: string; readonly payload: string; }[]; readonly scratch: string | null; }) => Promise<{ readonly resume: string | null; readonly resumeAt?: string; }>) | undefined",
@@ -2245,6 +2277,7 @@
         "openSession?": "((args: SessionOpenArgs) => SessionDriver) | undefined",
         "isSessionNotFoundError?": "((stderr: string) => boolean) | undefined",
         "setModel?": "((proc: ChildProcessWithoutNullStreams, model: string) => Promise<boolean>) | undefined",
+        "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "maxPromptBytes?": "number | undefined",
         "dispose?": "((missionId: string) => void) | undefined",
         "enrichEvent?": "((ev: NormalizedEvent, missionId: string) => NormalizedEvent) | undefined"
@@ -2282,11 +2315,12 @@
         "cfg": "ProviderAgentConfig",
         "missionId": "string",
         "memoryDir?": "string | undefined",
+        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined",
         "timonMcp?": "boolean | undefined",
         "readOnlyTools?": "boolean | undefined",
         "agentCommand?": "boolean | undefined",
         "oneShot?": "boolean | undefined",
-        "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined"
+        "unixSocketsDenied?": "boolean | undefined"
       }
     },
     "SpawnResult": {
@@ -2409,7 +2443,8 @@
       "signature": "DiscoveredModel",
       "members": {
         "slug": "string",
-        "supportedReasoningLevels?": "string[] | undefined"
+        "supportedReasoningLevels?": "string[] | undefined",
+        "contextWindow?": "number | undefined"
       }
     },
     "ModelReasoning": {
@@ -2446,6 +2481,7 @@
       "members": {
         "id": "string",
         "capabilities?": "Partial<BackendCapabilities> | undefined",
+        "supportedPermissionModes?": "readonly string[] | undefined",
         "localEnv?": "LocalEnvPolicy | undefined",
         "sessionResumable": "boolean",
         "sessionStore": "\"global\" | \"per-mission\"",
@@ -2458,13 +2494,14 @@
         "discoverModels?": "((profile: ProfileRuntime) => Promise<Array<string | DiscoveredModel>>) | undefined",
         "permissionsByAgent?": "((profileId: string) => boolean) | undefined",
         "appliesPermissionMode?": "boolean | undefined",
-        "supportedPermissionModes?": "readonly string[] | undefined",
         "nestedSandbox?": "NestedSandboxDeclaration | undefined",
+        "fenceUnixSockets?": "(() => boolean) | undefined",
         "thinkingControls?": "readonly (\"levels\" | \"budget\" | \"toggle\")[] | undefined",
         "nativeCompact?": "NativeCompact | undefined",
         "nativeRewind?": "((ctx: { readonly missionId: string; readonly sessionId: string; readonly events: readonly { readonly id: number; readonly type: string; readonly payload: string; }[]; readonly scratch: string | null; }) => Promise<{ readonly resume: string | null; readonly resumeAt?: string; }>) | undefined",
         "extractSessionId": "(ev: NormalizedEvent) => string | null",
         "spans?": "((ev: NormalizedEvent, state: SpanState, eventId: number) => SpanOp[]) | undefined",
+        "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "dispose?": "((missionId: string) => void) | undefined",
         "enrichEvent?": "((ev: NormalizedEvent, missionId: string) => NormalizedEvent) | undefined",
         "transport": "\"remote\"",
@@ -2560,7 +2597,9 @@
         "tool": "string",
         "title": "string | null",
         "input": "unknown",
-        "scopes?": "readonly (\"session\" | \"always\")[] | undefined"
+        "scopes?": "readonly (\"session\" | \"always\")[] | undefined",
+        "kind?": "string | null | undefined",
+        "paths?": "readonly string[] | undefined"
       }
     },
     "ApprovalScope": {
@@ -3183,6 +3222,18 @@
         "win32-arm64"
       ],
       "since": 20
+    },
+    "provider.HOST_REQUEST": {
+      "type": "string",
+      "value": "host_request",
+      "since": 22
+    },
+    "provider.HOST_REQUEST_KINDS": {
+      "type": "array",
+      "value": [
+        "elicitation"
+      ],
+      "since": 22
     }
   },
   "kitTypes": {
@@ -3210,6 +3261,7 @@
         "openRemoteSession?": "((args: Omit<RemoteSessionOpenArgs, \"profileId\" | \"env\" | \"launch\">) => SessionDriver) | undefined",
         "isSessionNotFoundError?": "((stderr: string) => boolean) | undefined",
         "setModel?": "((proc: ChildProcessWithoutNullStreams, model: string) => Promise<boolean>) | undefined",
+        "answerHostRequest?": "((proc: ChildProcessWithoutNullStreams, requestId: string, answer: HostRequestAnswer) => void) | undefined",
         "maxPromptBytes?": "number | undefined",
         "nativeCompact?": "NativeCompact | undefined",
         "runNativeCompact?": "((opts: RunNativeCompactOpts) => Promise<NativeCompactResult | void>) | undefined",
@@ -3245,7 +3297,8 @@
         "kind": "\"lines\"",
         "parseLine": "(line: string) => NormalizedEvent[]",
         "extractSessionId": "(ev: NormalizedEvent) => string | null",
-        "writeUserInput": "(io: SessionStdio, text: string, images?: ImageAttachment[]) => void"
+        "writeUserInput": "(io: SessionStdio, text: string, images?: ImageAttachment[]) => void",
+        "answerHostRequest?": "((io: SessionStdio, requestId: string, answer: HostRequestAnswer) => void) | undefined"
       }
     },
     "ProcessDriverCodec": {
@@ -3287,7 +3340,8 @@
         "byAgent?": "boolean | ((profileId: string) => boolean) | undefined",
         "appliesMode?": "boolean | undefined",
         "supportedModes?": "readonly (\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\")[] | undefined",
-        "nestedSandbox?": "NestedSandboxDeclaration | undefined"
+        "nestedSandbox?": "NestedSandboxDeclaration | undefined",
+        "fenceUnixSockets?": "(() => boolean) | undefined"
       }
     },
     "LimitsStrategy": {
@@ -3652,6 +3706,7 @@
         "permissionTool": "string | null",
         "preApprovedTools": "readonly string[]",
         "excludedServers?": "readonly string[] | undefined",
+        "allAccountConnectorsExcluded?": "boolean | undefined",
         "commandPolicy": "Readonly<{ denyPrograms: readonly string[]; denyCommands: readonly string[]; denyTimonCommands: readonly string[]; timonCliCommands: readonly string[]; }>"
       }
     },
@@ -3898,6 +3953,7 @@
         "models?": "ModelsStrategy | undefined",
         "modelProbe?": "\"session-new\" | undefined",
         "env?": "((spawn: BuildSpawnOpts) => Record<string, string>) | undefined",
+        "launchArgs?": "((spawn: BuildSpawnOpts) => readonly string[]) | undefined",
         "oneShotEnv?": "Readonly<Record<string, string>> | undefined",
         "sessionModes?": "Readonly<Partial<Record<\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\", string>>> | undefined",
         "extensionRequests?": "Readonly<Record<string, AcpExtensionHandler>> | undefined",
@@ -3909,7 +3965,8 @@
       "signature": "AcpSignIn",
       "members": {
         "byMethod?": "Readonly<Record<string, string>> | undefined",
-        "fallback": "string"
+        "fallback": "string",
+        "socketsDenied?": "string | undefined"
       }
     },
     "DictationExpectation": {

@@ -38,6 +38,78 @@ export function extraDirArgs(extraDirs, platform = process.platform) {
     return { args, denied };
 }
 
+/**
+ * The product's deny list (`plan.commandPolicy`, `backends/command-policy.ts`) as Claude Code rules,
+ * for every guarded mode: a deny rule wins over every allow, over the classifier and over the mode.
+ * Without them nothing kept a claude mission from restarting the daemon it runs under once its mode
+ * lets project work through (decisions of 05/12/2026). `bypassPermissions` gets none: whoever picks
+ * Bypass takes its risk, every command included (decision of 06/12/2026). A `*` ending a command is
+ * Claude's own wildcard, with the policy's meaning: any continuation.
+ */
+export function commandPolicyDenyRules(policy) {
+    if (!policy)
+        return [];
+    return [
+        ...policy.denyPrograms.flatMap((program) => [`Bash(${program})`, `Bash(${program} *)`]),
+        ...policy.denyCommands.map((command) => `Bash(${command})`),
+        ...policy.denyTimonCommands.flatMap((command) => [`Bash(timon ${command})`, `Bash(timon ${command} *)`]),
+    ];
+}
+
+/**
+ * The folders a mission in `auto` edits without asking Claude's classifier: its working directory,
+ * its memory folder and its `write` extra folders, as `Edit` rules (they cover every tool that edits
+ * a file). The classifier would let most of these through anyway; a rule spares the round trip
+ * and the odd card. The shell gets no such rule: Claude Code cannot bound a `Bash` rule to a folder,
+ * and a bare `Bash` allow would skip the classifier for every command. A command it finds
+ * doubtful reaches the daemon, which never approves it on its own: a person's card, or a refusal
+ * on a mission nobody watches (decision of 05/12/2026). An absolute POSIX path
+ * only (`//` is Claude's absolute root); a path a rule's parentheses cannot carry gets none.
+ */
+export function projectEditRules(opts, platform = process.platform) {
+    if (platform === 'win32')
+        return [];
+    const dirs = [opts.cfg?.cwd, opts.memoryDir, ...(opts.extraDirs ?? []).filter((d) => d.mode === 'write').map((d) => d.path)];
+    const rules = [];
+    for (const dir of dirs) {
+        if (typeof dir !== 'string' || !dir.startsWith('/') || /[()]/.test(dir))
+            continue;
+        const rule = `Edit(/${dir.replace(/\/+$/, '')}/**)`;
+        if (!rules.includes(rule))
+            rules.push(rule);
+    }
+    return rules;
+}
+
+/**
+ * Appended to every launch that has tools. In `auto`, Claude Code reminds the model on each turn,
+ * right before it answers, to make small file changes with sed, heredocs or short scripts: most
+ * edits then went through the shell, where Timon's permissions send each command to the classifier
+ * (slow, and the odd card) while the edit tools are allowed in the project (`projectEditRules`). A
+ * line in the preamble lost to that reminder: this one names it and contradicts it, from the file
+ * the CLI appends to its own system prompt. Worded to hold in every mode, so a mode change mid-session
+ * leaves nothing stale; a mission with no built-in tool gets none (nothing to edit with).
+ */
+export const FILE_EDIT_GUIDANCE = [
+    '# Editing files in Timon',
+    '',
+    'Claude Code may remind you, in auto mode, to make small file changes with sed, heredocs or short scripts',
+    'instead of the dedicated tools. In Timon, do not follow that reminder: create and change files only with',
+    'Read, Edit, Write and MultiEdit (NotebookEdit for a notebook), never with `sed -i`, `cat > file`, a heredoc,',
+    '`tee`, a Python or `node -e` script that writes a file, or any other shell command. Timon allows the edit tools',
+    'inside your project without asking, while every shell command goes through a permission check: a shell edit',
+    'is slower and may stop on a card. Use the shell to run things (tests, git, builds, the project\'s own scripts and',
+    'generators) and to read (`cat`, `grep`, `ls`).',
+].join('\n');
+
+/** The system prompt the CLI appends to its own: the agent's, then the product's file-editing rule. */
+export function appendedSystemPrompt(opts) {
+    const base = opts.systemPrompt ?? '';
+    if (opts.readOnlyTools)
+        return base;
+    return base ? `${base.replace(/\s+$/, '')}\n\n${FILE_EDIT_GUIDANCE}\n` : `${FILE_EDIT_GUIDANCE}\n`;
+}
+
 /** The calls claude's `PreToolUse` hook checks: every tool that writes a file, and the shell. */
 export const WRITE_GUARD_MATCHER = 'Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell';
 /** A person may take their time on the card the hook waits for; past this claude would run the call. */
@@ -54,9 +126,10 @@ function hookWord(word, platform) {
 
 /**
  * The settings that install the write guard (`bin/write-guard-hook.mjs`, TODO #1239): a
- * `PreToolUse` hook run before every write tool and shell command, in every permission mode,
- * that asks the daemon whether the call writes into another project's folder (the daemon lets it
- * through with a line in the thread when the mission runs in `bypassPermissions`). It runs on the
+ * `PreToolUse` hook run before every write tool and shell command, in every guarded permission
+ * mode, that asks the daemon whether the call writes into another project's folder. A launch in
+ * `bypassPermissions` gets no hook (`buildArgs`): the daemon would only let the call through, after
+ * an HTTP round trip on every command. It runs on the
  * Node the forms server runs on, from the script next to the forms server's. `null` when there is
  * no forms server (a launch without Timon's MCP) or when the runtime needs a variable a Windows
  * shell line cannot set (Electron's binary as Node): the hook would start the app, not the script.
@@ -110,6 +183,52 @@ export async function claudeRewind({ sessionId, events }) {
     return { resume: null };
 }
 
+/**
+ * A `control_request` the CLI sends its host and waits on (stream-json control protocol, read on
+ * Claude Code 2.1.334). An MCP elicitation (`request.subtype` `elicitation`: a server asks the person
+ * to confirm or fill something in, as Google's Workspace servers do before a sensitive action)
+ * becomes a `host_request` the daemon routes to the person. Any other subtype becomes a
+ * `host_request` of a kind the daemon does not know, which it declines at once: `unknown` remembers
+ * its id so that answer goes back as an error response, and the CLI never waits on a request nobody
+ * reads. `null` for a line that is not a request (no id).
+ */
+export function hostRequestEvent(obj, unknown) {
+    const requestId = typeof obj.request_id === 'string' && obj.request_id ? obj.request_id : null;
+    const request = obj.request !== null && typeof obj.request === 'object' ? obj.request : {};
+    if (!requestId)
+        return null;
+    if (request.subtype === 'elicitation') {
+        const mode = request.mode === 'url' ? 'url' : 'form';
+        const schema = request.requested_schema;
+        // A field of the wrong type is left out: the daemon then declines the request as unreadable.
+        return { type: 'host_request', payload: {
+            type: 'host_request', kind: 'elicitation', requestId,
+            ...(typeof request.mcp_server_name === 'string' ? { serverName: request.mcp_server_name } : {}),
+            ...(typeof request.message === 'string' ? { message: request.message } : {}),
+            mode,
+            requestedSchema: schema !== null && typeof schema === 'object' && !Array.isArray(schema) ? schema : null,
+            ...(mode === 'url' && typeof request.url === 'string' ? { url: request.url } : {}),
+        } };
+    }
+    unknown.add(requestId);
+    const subtype = typeof request.subtype === 'string' ? request.subtype.slice(0, 40) : 'unknown';
+    return { type: 'host_request', payload: { type: 'host_request', kind: `claude:${subtype}`, requestId } };
+}
+
+/**
+ * The `control_response` that answers the CLI's request `requestId`: the user's answer for an
+ * elicitation, an error for a request this provider does not handle (`unsupported`).
+ */
+export function controlResponseFrame(requestId, answer, unsupported = false) {
+    const response = unsupported
+        ? { subtype: 'error', request_id: requestId, error: 'Timon does not handle this control request' }
+        : { subtype: 'success', request_id: requestId, response: {
+            action: answer.action,
+            ...(answer.action === 'accept' && answer.content ? { content: answer.content } : {}),
+        } };
+    return JSON.stringify({ type: 'control_response', response }) + '\n';
+}
+
 /** The persistent Claude stream-json protocol, entirely against ctx.provider. */
 /** `options.platform` and `options.log`: what tests inject; the plugin passes its own log. */
 export function createClaudeProvider(services, token, usage, options = {}) {
@@ -131,17 +250,37 @@ function settleControl(requestId, ok) {
     p.settle(ok);
     return true;
 }
+/** Ids of the CLI's control requests of a subtype Timon does not handle: answered with an error. */
+const unsupportedRequests = new Set();
+/** Must not throw, and writes nothing once stdin is closed: the daemon also answers a dying process. */
+function answerHostRequest(io, requestId, answer) {
+    const unsupported = unsupportedRequests.delete(requestId);
+    const stdin = io?.stdin;
+    if (!stdin || stdin.destroyed || !stdin.writable || stdin.writableEnded)
+        return;
+    try {
+        stdin.write(controlResponseFrame(requestId, answer, unsupported), (err) => {
+            if (err)
+                log?.warn(`[provider-claude] the answer to control request ${requestId.slice(0, 8)} was not written: ${err.message}`);
+        });
+    }
+    catch (err) {
+        log?.warn(`[provider-claude] the answer to control request ${requestId.slice(0, 8)} was not written: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
 
 async function buildArgs(opts, thinkingArgs) {
  const cfg = opts.cfg;
  const scratch = await services.scratch.mission(opts);
- scratch.writeFile('system-prompt.md', opts.systemPrompt);
+ scratch.writeFile('system-prompt.md', appendedSystemPrompt(opts));
  const args = ['--input-format', 'stream-json', '--output-format', 'stream-json',
    '--append-system-prompt-file', scratch.resolve('system-prompt.md'), '--verbose', '--include-partial-messages'];
  if (cfg.model) args.push('--model', cfg.model);
  args.push(...thinkingArgs);
  if (cfg.permission_mode) args.push('--permission-mode', cfg.permission_mode);
- const prompts = opts.timonMcp !== false && (cfg.permission_mode ?? 'auto') !== 'bypassPermissions';
+ const mode = cfg.permission_mode ?? 'auto';
+ const unguarded = mode === 'bypassPermissions';
+ const prompts = opts.timonMcp !== false && !unguarded;
  const plan = await services.mcp(opts, { permissionPrompt: prompts });
  args.push('--allowedTools', [...new Set([...(cfg.allowed_tools ?? []), ...plan.preApprovedTools])].join(','));
  // MCP children inherit the mission token. It must never enter argv; user secrets live in a private file.
@@ -163,15 +302,28 @@ async function buildArgs(opts, thinkingArgs) {
    args.push('--mcp-config', scratch.resolve('mcp-config.json'));
  } else args.push('--mcp-config', mcpJson);
  if (plan.permissionTool) args.push('--permission-prompt-tool', plan.permissionTool);
- // A write into another project's folder waits for a person, except in `bypassPermissions`, where
- // the daemon only notes it in the thread (TODO #1239). The hook runs in every mode. Inline
- // where the fence may add its own `--settings` (merged by the core), a file on Windows, where a
- // `.cmd` shim would mangle the quotes of a JSON argument and no fence runs.
- const guard = opts.readOnlyTools ? null : writeGuardSettings(plan.servers, platform);
- if (guard && platform === 'win32') {
-   scratch.writeFile('write-guard-settings.json', JSON.stringify(guard));
+ // A write into another project's folder waits for a person (TODO #1239), in every guarded mode.
+ // In `bypassPermissions` the hook is not installed: a change of mode relaunches the CLI
+ // (`relaunchWithPermissionMode`), so a mission that leaves bypass gets it back. Inline where the
+ // fence may add its own `--settings` (merged by the core), a file on Windows, where a `.cmd` shim
+ // would mangle the quotes of a JSON argument and no fence runs.
+ const guard = opts.readOnlyTools || unguarded ? null : writeGuardSettings(plan.servers, platform);
+ // Rules with spaces, which the comma- or space-separated `--allowedTools` / `--disallowedTools`
+ // could split: they travel in the settings. A mission with no built-in tool needs none.
+ // Bypass blocks no command (decision of 06/12/2026): the product's list stays off its launch.
+ const deny = opts.readOnlyTools || unguarded ? [] : commandPolicyDenyRules(plan.commandPolicy);
+ const allow = !opts.readOnlyTools && mode === 'auto' ? projectEditRules(opts, platform) : [];
+ const permissions = deny.length || allow.length
+   ? { permissions: { ...(allow.length ? { allow } : {}), ...(deny.length ? { deny } : {}) } }
+   : {};
+ // `--disallowedTools` hides the tools of an excluded claude.ai connector but not its server
+ // instructions, which are sent in every request (#318). Claude Code's only switch is all-or-nothing
+ // (`disableClaudeAiConnectors`, Claude Code 2.1.321), so it is set only when the agent excludes every connector.
+ const settings = { ...(guard ?? {}), ...permissions, ...(plan.allAccountConnectorsExcluded ? { disableClaudeAiConnectors: true } : {}) };
+ if (Object.keys(settings).length && platform === 'win32') {
+   scratch.writeFile('write-guard-settings.json', JSON.stringify(settings));
    args.push('--settings', scratch.resolve('write-guard-settings.json'));
- } else if (guard) args.push('--settings', JSON.stringify(guard));
+ } else if (Object.keys(settings).length) args.push('--settings', JSON.stringify(settings));
  // ListAgents and SendMessage reach every Claude Code session of the machine, whatever the account
  // folder: an agent would see and write into sessions that are not Timon's, past its teams and permissions.
  // RemoteTrigger (cloud agents) and PushNotification (the account's phones) leave Timon the same way:
@@ -317,6 +469,11 @@ const legacy = {
             if (rid && settleControl(rid, resp?.subtype === 'success'))
                 return [];
         }
+        if (type === 'control_request') {
+            const event = hostRequestEvent(obj, unsupportedRequests);
+            if (event)
+                return [event];
+        }
 
 
 
@@ -398,7 +555,7 @@ const legacy = {
  return {
   id: 'claude', transport: { kind: 'stdio-persistent' },
   launch: legacy.buildSpawn,
-  codec: { kind: 'lines', parseLine: legacy.parseLine, extractSessionId: legacy.extractSessionId, writeUserInput: legacy.writeUserInput },
+  codec: { kind: 'lines', parseLine: legacy.parseLine, extractSessionId: legacy.extractSessionId, writeUserInput: legacy.writeUserInput, answerHostRequest },
   // `/compact` as a stream-json user message compacts the live session in place
   // (verified on Claude Code 2.1.310, 28/10/2026): `system/status` compacting,
   // `system/compact_boundary`, then a `result` with an empty text.

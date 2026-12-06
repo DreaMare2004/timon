@@ -485,3 +485,22 @@ test('a permission card is announced by name on the global stream, only to who s
     owner.close(); perMission.close();
   }
 });
+
+test('a message between two agents reaches the global stream with both names, for whoever sees the sender', () => {
+  const sa = fakeStream({ auth: adminAuth });
+  const own = fakeStream({ auth: adaAuth });
+  const marks = [sa.chunks.length, own.chunks.length];
+  const frames = (chunks: string[], from: number) => [...chunks.slice(from).join('').matchAll(/event: agent_message\ndata: (.*)\n/g)]
+    .map((m) => JSON.parse(m[1]!) as { fromAgent: string; toAgent: string; missionId: string });
+  // The real chokepoint: every inbox arrival goes through enqueueMessage, which publishes the bus event.
+  dbApi.enqueueMessage({ id: randomUUID(), fromMission: adminMission, fromAgent: 'admin.agent', toAgent: 'admin.helper', payload: 'hi' });
+  dbApi.enqueueMessage({ id: randomUUID(), fromMission: adaMission, fromAgent: 'ada.agent', toAgent: 'ada.helper', payload: 'hello' });
+  try {
+    const seen = frames(sa.chunks, marks[0]!).map((f) => `${f.fromAgent}>${f.toAgent}`);
+    assert.deepEqual(seen, ['admin.agent>admin.helper', 'ada.agent>ada.helper'], 'a superadmin sees every exchange');
+    assert.deepEqual(frames(own.chunks, marks[1]!).map((f) => `${f.fromAgent}>${f.toAgent}`), ['ada.agent>ada.helper'],
+      'a regular viewer sees the exchanges of her own missions only');
+  } finally {
+    sa.close(); own.close();
+  }
+});

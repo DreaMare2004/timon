@@ -14,12 +14,13 @@ import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientT
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
 import { cooldownReason, fallbackFor } from '../../backend-fallback.js';
+import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
 import { db, dbApi, MISSION_ARCHIVED_FILTERS, SPAN_CURSOR_PATTERN, viewerSeesAll, type EventRow, type MissionRow } from '../../db.js';
 import { handleSpawn } from '../../http-helpers.js';
-import { agentCommunicationAllowed, developerAutoAllows } from '../../users/agent-permissions.js';
+import { agentCommunicationAllowed } from '../../users/agent-permissions.js';
 import { createDelegationHandler } from '../../mission-delegation.js';
 import { messageOrigin } from '../../message-origin.js';
 import { missionLiveness } from '../../mission-liveness.js';
@@ -47,7 +48,7 @@ import { forkTitleFor, missionNameOf } from '../../mission-title-fork.js';
 import { CompactBodySchema, compactOperation, defaultCompactDeps, startCompaction, type CompactDeps } from '../../mission-compact.js';
 import { join } from 'node:path';
 import { forgetMissionMedia, openGeneratedMedia } from '../../chat-media.js';
-import { purgeMissionFiles, purgeMissionRows } from '../../mission-purge.js';
+import { missionSessionIds, purgeMissionFiles, purgeMissionRows, purgeMissionSessions } from '../../mission-purge.js';
 import { sendMedia } from '../../media-send.js';
 import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../chat-media-block.js';
 import { ChatPostRequestSchema, MAX_CHAT_POST_CHARS, postAgentMessage } from '../../chat-post.js';
@@ -74,7 +75,8 @@ import { apiError } from '../../api-error.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
-import { crossProjectWriteGuard } from '../../cross-project-guard.js';
+import { permissionModeVerdict, writeGuardHookVerdict } from '../../cross-project-guard.js';
+import { registerElicitationRoutes } from './elicitation-routes.js';
 
 /** What claude's PreToolUse hook sends: the call, as the hook received it. */
 const WriteGuardBodySchema = z.object({
@@ -894,6 +896,10 @@ export function registerRoutes(
         // The mission that launched this one (mission_spawn, or the series
         // orchestrator for a Kanban task): the chat rail groups by it.
         parent_mission_id: m.parent_mission_id ?? null,
+        // The agent that launched it: the Agents canvas draws the delegation
+        // between the two while it runs. The launcher's mission may be off
+        // the page, its agent's name is what the canvas needs.
+        parent_agent: m.parent_agent ?? null,
         // The conversation this one was forked from, and its name when the
         // viewer sees it: the row shows the link.
         forked_from: m.forked_from ?? null,
@@ -903,6 +909,7 @@ export function registerRoutes(
         pinned_at: own.pinned_at,
         task_type: m.task_type,
         last_event_at: m.last_event_at,
+        agent_display_name: readAgentDisplayName(cfg.display_name),
         agent_emoji: cfg.emoji ?? null,
         agent_color: cfg.color ?? null,
         agent_icon_url: servedIconUrl(cfg.icon_url),
@@ -1585,7 +1592,8 @@ export function registerRoutes(
 
   /**
    * Deletes a mission for good (TODO #252): its rows, by the table of
-   * `mission-purge.ts`, in one transaction, then its folders. Not
+   * `mission-purge.ts`, in one transaction, then its folders and the
+   * transcripts its CLI kept of its sessions outside the Timon home. Not
    * `DELETE /api/missions/:id`, which STOPS a mission and that two screens use
    * as their stop button. Explicit authentication: anonymous is a 401; only a
    * person at a screen purges (an agent or the daemon token is a 403), and only
@@ -1616,6 +1624,7 @@ export function registerRoutes(
       res.status(409).json(apiError('mission_running', 'stop the mission before deleting it'));
       return;
     }
+    const sessions = missionSessionIds(mission.id);
     const removed = purgeMissionRows(mission.id);
     if (!removed) {
       res.status(404).json(apiError('mission_not_found', 'mission not found'));
@@ -1623,9 +1632,10 @@ export function registerRoutes(
     }
     expirePendingForMission(mission.id);
     forgetMissionMedia(mission.id);
-    const filesLeft = purgeMissionFiles(mission.id, mission.agent_name).length;
+    const sessionFiles = purgeMissionSessions(sessions);
+    const filesLeft = purgeMissionFiles(mission.id, mission.agent_name).length + sessionFiles.left;
     auditRequest(req, 'mission.purge', mission.id);
-    res.json({ ok: true, id: mission.id, removed, files_left: filesLeft });
+    res.json({ ok: true, id: mission.id, removed, files_left: filesLeft, session_files: sessionFiles.removed });
   });
 
   app.post('/api/missions/:id/summarize', async (req, res) => {
@@ -1880,7 +1890,8 @@ export function registerRoutes(
       return;
     }
     // Judged and stored as the backend serving the mission runs it: one that
-    // declares its supported modes runs any other in `plan`.
+    // declares its supported modes runs an `auto` it leaves out in `acceptEdits`
+    // and any other in `plan`.
     const backend = missionPermissionState(owned.id, RESTRICTED)?.backend;
     const mode = resolvedPermissionModeFor(backend, canonicalPermissionMode(wanted)) ?? canonicalPermissionMode(wanted);
     const refusal = permissionModeRefusal(mode, overrideAuthority(req), backend);
@@ -2158,14 +2169,22 @@ export function registerRoutes(
       res.status(410).json(apiError('permission_request_expired', 'mission finished — permission expired'));
       return;
     }
-    if (!conversion && req.auth?.kind === 'api-token' && req.auth.missionId === body.mission_id
-        && m && m.owner_user_id === req.auth.user?.id && developerAutoAllows(req.auth.user, body.tool_name)) {
-      dbApi.insertEvent(m.id, 'permission_dev_allowed', {
-        tool_name: body.tool_name, tool_use_id: body.tool_use_id,
-        auth_kind: req.auth.kind, user_id: req.auth.user!.id,
+    // The mission's mode answers first, as the session gate does for the other backends: bypass
+    // allows, acceptEdits allows an edit in the project, and what auto's classifier sends up is
+    // never allowed here (a card, or a refusal on a mission nobody watches).
+    if (!conversion && m) {
+      const byMode = permissionModeVerdict({
+        missionId: m.id, toolName: body.tool_name, input: body.input ?? {}, toolUseId: body.tool_use_id,
+        timonScopes: true,
       });
-      res.json({ behavior: 'allow', updatedInput: body.input ?? {} });
-      return;
+      if (byMode.decision === 'allow') {
+        res.json({ behavior: 'allow', updatedInput: body.input ?? {} });
+        return;
+      }
+      if (byMode.decision === 'deny') {
+        res.json({ behavior: 'deny', message: byMode.message });
+        return;
+      }
     }
     // The shim closes this socket when its client cancels the call (or when it
     // dies): the card must not stay pending for nobody (TIM-0098). `res`, not
@@ -2199,7 +2218,8 @@ export function registerRoutes(
 
   // Asked by claude's PreToolUse hook (bin/write-guard-hook.mjs) before every write tool and
   // shell command (TODO #1239). Auth: a signed-in caller; a mission token only for its own
-  // mission. Answers `none` for a call that writes into no other project, which is nearly all.
+  // mission. Answers `none` for a call that writes into no other project and, in `auto` /
+  // `acceptEdits`, nowhere outside the mission's project: nearly all of them.
   app.post('/api/permissions/write-guard', async (req, res) => {
     if (!requireAuth(req, res)) return;
     const parsed = WriteGuardBodySchema.safeParse(req.body ?? {});
@@ -2223,7 +2243,7 @@ export function registerRoutes(
     const waiting = new AbortController();
     res.on('close', () => { if (!res.writableEnded) waiting.abort(); });
     try {
-      const verdict = await crossProjectWriteGuard({
+      const verdict = await writeGuardHookVerdict({
         missionId: mission.id,
         agent: mission.agent_name,
         toolName: body.tool_name,
@@ -2237,6 +2257,8 @@ export function registerRoutes(
       res.status(500).json(apiError('write_guard_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
+
+  registerElicitationRoutes(app);
 
   app.get('/api/permissions', (req, res) => {
     const missionId = typeof req.query.mission_id === 'string' ? req.query.mission_id : undefined;
@@ -2338,6 +2360,11 @@ export function registerRoutes(
         res.status(req.auth ? 403 : 401).json({ error: 'forbidden', message: "only the mission owner's browser can widen an approval" });
         return;
       }
+    }
+    // A card that offers no Allow (a command no agent may run) refuses one sent anyway.
+    if (decision.behavior === 'allow' && pending.choices && !pending.choices.includes('allow')) {
+      res.status(400).json(apiError('allow_not_offered', 'this request offers no "allow": the agent may not run this command'));
+      return;
     }
     if (decision.behavior === 'paste') {
       if (!pending.choices?.includes('paste')) {

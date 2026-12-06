@@ -36,37 +36,39 @@ const HERMES_ACP_NOTE = 'do not start `hermes-acp` yourself: Timon starts it, an
  * subscriptions only.
  */
 /**
- * Where `agy` keeps its sign-in, on each OS, when Timon starts it. It saves it in the system keychain and,
- * when the keychain cannot be reached, in its own folder (`~/.gemini/antigravity-cli/antigravity-oauth-token`,
- * mode 0600, verified on 1.5.9). On Linux the keychain is the Secret Service, reached over the D-Bus session
- * bus, a Unix socket the mission fence refuses: a fenced `agy` then finds no sign-in. Pointing it at no bus
- * (`disabled:` is no transport D-Bus knows) makes every `agy` Timon starts on Linux, fenced or not, mission or
- * quota reading, use that file, which sits in the folder this provider declares (`credentialDirs`): writable by
- * an Antigravity mission, masked from the others. The sign-in command carries the same variable so that it
- * writes the file. macOS keeps the keychain, which its fence leaves reachable.
+ * Where `agy` reads its sign-in when Timon starts it. `agy` keeps it in the system keychain, the one a person
+ * signs in to by running `agy` once in a terminal, and reads its own folder too
+ * (`~/.gemini/antigravity-cli/antigravity-oauth-token`, mode 0600, written when the keychain cannot be reached;
+ * its log says `ChainedAuth`, verified on 1.5.25). So a launch inherits the session bus, and `agy` finds the
+ * sign-in the person already has. On Linux the keychain is the Secret Service, reached over the D-Bus session
+ * bus, a Unix socket: when THIS launch's fence refuses Unix sockets (`spawn.unixSocketsDenied`), the bus is out
+ * of reach, and `agy` is pointed at none (`disabled:` is no transport D-Bus knows) so that it goes straight to
+ * its folder, which this provider declares (`credentialDirs`): writable by an Antigravity mission, masked from the
+ * others. The provider page's `systemKeychain` switch has the fence open Unix sockets to Antigravity's launches
+ * (`index.js`), which then keep the bus. macOS keeps the keychain, which its fence leaves reachable; Windows has
+ * no such bus.
  *
  * @param {NodeJS.Platform} platform
+ * @param {boolean} unixSocketsDenied
  */
-export function antigravityKeychainEnv(platform) {
-  return platform === 'linux' ? { DBUS_SESSION_BUS_ADDRESS: 'disabled:' } : {};
+export function antigravityKeychainEnv(platform, unixSocketsDenied) {
+  return platform === 'linux' && unixSocketsDenied ? { DBUS_SESSION_BUS_ADDRESS: 'disabled:' } : {};
 }
 
 /**
- * The command that signs `agy` in where Timon will look for it (`antigravityKeychainEnv`).
- *
- * @param {NodeJS.Platform} platform
+ * How a person signs `agy` in: run it once in a terminal and follow its sign-in. `agy acp --login`, which its
+ * help lists, is not offered: on 1.5.25 it was seen starting the ACP server instead of signing in.
  */
-export function antigravitySignInCommand(platform) {
-  const prefix = Object.entries(antigravityKeychainEnv(platform)).map(([name, value]) => `${name}=${value} `).join('');
-  return `${prefix}agy acp --login`;
-}
+export const ANTIGRAVITY_SIGN_IN = 'run `agy` once in a terminal on this machine and sign in with your personal Google account, then retry';
 
-/** @param {NodeJS.Platform} platform */
-export function antigravitySignIn(platform) {
-  return `run \`${antigravitySignInCommand(platform)}\` in a terminal on this machine and sign in with your personal Google account, then retry`;
-}
-
-const ANTIGRAVITY_SIGN_IN = antigravitySignIn(process.platform);
+/**
+ * Said instead when the launch's fence refused Unix sockets on Linux: signing in again would not help, since
+ * `agy` keeps the sign-in in the keychain this launch cannot reach. It names the switch of the provider page
+ * (`systemKeychain`) and the mode that lifts the refusal, as the screens show them.
+ */
+export const ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED = 'Timon\'s file protection keeps Antigravity from reading your sign-in in the system keychain: '
+  + 'turn on "Let Antigravity use the system keychain" on the Antigravity page (Settings → AI models → Providers), '
+  + 'or run the agent in Bypass permissions, then retry. If you never signed in, run `agy` once in a terminal on this machine first';
 
 /**
  * Emptied in the agent's environment, over the vault and the daemon's own (`secrets.inheritEnv`):
@@ -77,8 +79,15 @@ const ANTIGRAVITY_SIGN_IN = antigravitySignIn(process.platform);
  */
 const ANTIGRAVITY_BILLED_SWITCHES = Object.freeze({ AGY_ADC_AUTH: '', GEMINI_API_KEY: '' });
 
-/** What every `agy` Timon starts gets: the billing switches emptied, the keychain this OS reaches. */
-const ANTIGRAVITY_ENV = Object.freeze({ ...ANTIGRAVITY_BILLED_SWITCHES, ...antigravityKeychainEnv(process.platform) });
+/**
+ * What an `agy` Timon starts gets: the billing switches emptied and, when its launch's fence refuses Unix
+ * sockets, the keychain's bus switched off. The quota reading runs unfenced (`antigravity-usage.js`).
+ *
+ * @param {boolean} unixSocketsDenied
+ */
+function antigravityEnv(unixSocketsDenied) {
+  return { ...ANTIGRAVITY_BILLED_SWITCHES, ...antigravityKeychainEnv(process.platform, unixSocketsDenied) };
+}
 
 /**
  * What opencode may do in a daemon one-shot (summary, title, memory pass): it decides its tool uses
@@ -138,7 +147,7 @@ function opencodeOneShotConfig(cwd) {
  * person's browser and listens on a local port for the redirect (`Opening browser for ACP sign-in`,
  * verified on 1.5.9). A process Timon starts is stopped long before anyone finishes that page: the
  * redirect then lands on a closed port, and the quota gauge, retrying, opened a new page every minute.
- * Signing in stays the person's gesture, from a terminal (`antigravitySignInCommand`).
+ * Signing in stays the person's gesture, from a terminal (`ANTIGRAVITY_SIGN_IN`).
  */
 const ANTIGRAVITY_AUTH_METHOD = 'oauth-personal';
 
@@ -161,7 +170,7 @@ export function antigravityUsage(services, gaugeOn = () => true) {
   const { getUsage } = createAntigravityUsage({
     services,
     names: ANTIGRAVITY.binary?.names ?? [],
-    env: ANTIGRAVITY_ENV,
+    env: antigravityEnv(false),
     signIn: ANTIGRAVITY_SIGN_IN,
   });
   return {
@@ -169,6 +178,82 @@ export function antigravityUsage(services, gaugeOn = () => true) {
     probe: (profile, options) => (gaugeOn() ? getUsage(profile, { force: options?.force === true }) : Promise.resolve(null)),
   };
 }
+
+/**
+ * The session mode each agent is switched to from the mission's permission mode (`AcpAgentSpec.sessionModes`),
+ * by the ids it announces in `session/new`. A mode left out keeps the one the agent opened the session in, and
+ * whatever the agent still asks about reaches the daemon's permission gate, which settles it by the mission's
+ * mode. `dontAsk` is never mapped: its refusals are the gate's, an agent mode would only approve more.
+ *
+ * agy 1.5.21 announces `default` (asks before edits and commands), `accept-edits` (approves edits in the
+ * workspace), `auto` (approves edits and safe commands, asks before irreversible actions) and `plan`, both as
+ * `modes` and as a `mode` config option. It has no session mode that approves everything: `auto` is the most
+ * permissive, and a `bypassPermissions` mission also gets the process flag that does (`antigravityLaunchArgs`).
+ *
+ * No `auto` entry, and Timon's Auto is not offered for agy (`ACP_SUPPORTED_MODES`). Timon's Auto is the CLI's
+ * own judge, and agy's review is not one Timon can stand behind: measured on agy 1.5.25 (05/12/2026, session
+ * `auto`, no Timon fence), it let through on its own a write outside the workspace (a sibling folder and the
+ * home folder, through its file tool), a push and a force-push to a local bare repository, `rm -rf` of a
+ * sibling folder and a GET rerun outside its terminal sandbox, and sent up only a POST of a project file. What
+ * it lets through never reaches the gate. An agent left on `auto` runs in `acceptEdits` (the core's
+ * `AUTO_MODE_FALLBACK`), so every such action comes to the gate again.
+ */
+const ANTIGRAVITY_SESSION_MODES = Object.freeze({
+  plan: 'plan',
+  default: 'default',
+  acceptEdits: 'accept-edits',
+  bypassPermissions: 'auto',
+});
+
+/**
+ * The only permission modes each agent is run in (`PermissionStrategy.supportedModes`), added to its definition
+ * by the plugin (`index.js`): an ACP row has no field for it. `auto` is listed only for an agent whose own judge
+ * Timon puts behind it, and none here has one: an agent left on `auto` runs in `acceptEdits`, an unset mode
+ * resolves the same way, and `dontAsk`, which none of them honours differently from `default`, runs in `plan`.
+ *
+ * @type {Readonly<Record<string, readonly import('@timon-ai/sdk/provider').PermissionMode[]>>}
+ */
+export const ACP_SUPPORTED_MODES = Object.freeze({
+  antigravity: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
+  hermes: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
+  // opencode arbitrates its own tool uses, whatever the mode: none of them changes what it does, and Auto would
+  // promise a judge it does not have. The rest stays, as the level the ceiling judges and the default lands on.
+  opencode: Object.freeze(['plan', 'default', 'acceptEdits', 'bypassPermissions']),
+});
+
+/**
+ * What an `agy` mission in `bypassPermissions` is launched with on top of `acp`. Its session modes all run its
+ * commands in its own terminal sandbox (agy 1.5.25, measured on 05/12/2026: in `auto`, a DNS lookup answers
+ * `EAI_AGAIN`, `git commit` meets a read-only `.git`), and the agent then retries each command with
+ * `BypassSandbox: true`. `--dangerously-skip-permissions` runs them outside it (the same lookup resolves, the
+ * `BypassSandbox` parameter disappears) and approves every tool use, which is what Timon's gate answers in
+ * bypass anyway. Never for a daemon one-shot, whose requests must all be refused, nor for any other mode:
+ * there the fence and the gate confine the mission, and agy's sandbox stays one more layer.
+ *
+ * @param {import('@timon-ai/sdk/provider').BuildSpawnOpts} spawn
+ * @returns {string[]}
+ */
+export function antigravityLaunchArgs(spawn) {
+  const mode = spawn.cfg.permission_mode;
+  const bypass = mode === 'bypassPermissions' || mode === 'danger-full-access';
+  return bypass && spawn.oneShot !== true ? ['--dangerously-skip-permissions'] : [];
+}
+
+/**
+ * hermes-agent 0.22.5 announces edit modes only: `default` (asks before edits), `accept_edits` (approves
+ * edits in the workspace and the temporary folder) and `dont_ask` (approves edits anywhere for the session);
+ * sensitive paths always ask, commands are not covered. No plan mode: `plan` keeps `default`, and the gate
+ * refuses what a plan must not do.
+ *
+ * No `auto` (`ACP_SUPPORTED_MODES`): Hermes' own guard (`approvals.mode: smart`) only judges dangerous
+ * commands, never edits, and lives in the person's `~/.hermes/config.yaml`, not in a session mode Timon can
+ * select. An agent left on `auto` runs in `acceptEdits`.
+ */
+const HERMES_SESSION_MODES = Object.freeze({
+  default: 'default',
+  acceptEdits: 'accept_edits',
+  bypassPermissions: 'dont_ask',
+});
 
 /** @type {readonly AcpAgentSpec[]} */
 export const ACP_AGENTS = Object.freeze([
@@ -182,6 +267,9 @@ export const ACP_AGENTS = Object.freeze([
     // A one-shot reads no file of the project: its MCP servers were started, its `.opencode/` plugins run (TODO #587).
     oneShotEnv: { OPENCODE_DISABLE_PROJECT_CONFIG: '1' },
     env: (spawn) => (spawn.oneShot ? { OPENCODE_CONFIG_CONTENT: opencodeOneShotConfig(spawn.cfg.cwd ?? process.cwd()) } : {}),
+    // No `sessionModes`. opencode 1.19.5 announces a `mode` option, `build` and `plan`, which pick one of its
+    // agents: switching would leave the agent a one-shot is confined to (a one-shot runs in `plan`), and
+    // `build` may not be the person's `default_agent`. It arbitrates its own tool uses all the same.
     modelProbe: 'session-new',
     signIn: {
       byMethod: { 'opencode-login': 'run `opencode auth login` in a terminal on this machine, then retry' },
@@ -196,6 +284,7 @@ export const ACP_AGENTS = Object.freeze([
     // `hermes-acp` speaks the protocol as launched.
     args: [],
     permissionsByAgent: false,
+    sessionModes: HERMES_SESSION_MODES,
     modelProbe: 'session-new',
     // `hermes-acp` is the stdio server Timon starts: run by hand it opens nothing and waits, which a
     // tester took for a sign-in stuck on a browser (TIM-0153). The sentence names the command that does sign in.
@@ -217,18 +306,20 @@ export const ACP_AGENTS = Object.freeze([
     // `session/new` is started and its tool called; a session is found again by `session/resume` and by
     // `session/load` after the process died.
     id: 'antigravity',
-    // A whole CLI whose `acp` subcommand speaks the protocol. No `--dangerously-skip-permissions`: the
-    // session stays in agy's `default` mode, which asks before every edit, command and MCP tool, so each
-    // one reaches Timon's card and classifier (agy's own permission rules still decide what it never asks
-    // about). `AcpAgentSpec` has no hook to pick another of agy's session modes from `permission_mode`.
+    // A whole CLI whose `acp` subcommand speaks the protocol. The mission's mode picks one of agy's session
+    // modes, and in bypass adds the flag that lifts its terminal sandbox (`antigravityLaunchArgs`).
     args: ['acp'],
+    launchArgs: antigravityLaunchArgs,
     permissionsByAgent: false,
-    env: () => ({ ...ANTIGRAVITY_ENV }),
+    sessionModes: ANTIGRAVITY_SESSION_MODES,
+    env: (spawn) => antigravityEnv(spawn.unixSocketsDenied === true),
     modelProbe: 'session-new',
     // No `authenticateWith` (`ANTIGRAVITY_AUTH_METHOD`): it would open a browser page nobody can finish.
     signIn: {
       byMethod: { [ANTIGRAVITY_AUTH_METHOD]: ANTIGRAVITY_SIGN_IN },
       fallback: ANTIGRAVITY_SIGN_IN,
+      // Only a Linux launch ever has the bus switched off (`antigravityKeychainEnv`).
+      ...(process.platform === 'linux' ? { socketsDenied: ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED } : {}),
     },
     // Like Hermes, `agy` announces no `mcpCapabilities` yet takes an `McpServerHttp` with its headers.
     mcpHttp: 'always',
