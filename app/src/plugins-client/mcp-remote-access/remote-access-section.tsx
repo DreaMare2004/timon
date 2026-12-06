@@ -9,14 +9,13 @@
  * its revoke button.
  *
  * One card holds it all (`.timon-glow-card` + `.timon-glow-border`,
- * `styles/globals.css`): the address, its status, how to add it and the apps.
+ * `styles/globals.css`): the address on the left, the three steps on the
+ * right, the approved apps as chips below.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, Unplug } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, Link2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { MakeReachable } from '@/components/settings/devices-settings';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { BRAND } from '@/lib/brand';
@@ -28,9 +27,6 @@ import {
 } from '@/lib/mcp-remote-access';
 
 export const REMOTE_ACCESS_DOCS_URL = `https://docs.${BRAND.domain}/usage/connect-ai-tools`;
-
-// Named after how each app adds a server, so no provider name is spelled in code: the tab labels come from the locales.
-const HOW_TO_TABS = ['customConnector', 'developerMode', 'other'] as const;
 
 // Long enough to be seen, short enough that a second copy finds the picto back.
 const COPIED_FOR_MS = 1500;
@@ -53,7 +49,10 @@ function AddressField({ url }: { url: string }): ReactElement {
 
   const Picto = copied ? Check : Copy;
   return (
-    <div className="relative min-w-0">
+    <div className="relative mt-5 flex h-[52px] min-w-0 items-center rounded-xl bg-background/70 shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.08)]">
+      <span aria-hidden className="ml-2 grid size-9 shrink-0 place-items-center rounded-lg bg-primary/15 text-primary">
+        <Link2 className="size-[17px]" />
+      </span>
       <input
         readOnly
         value={url}
@@ -61,7 +60,7 @@ function AddressField({ url }: { url: string }): ReactElement {
         onFocus={(event) => event.currentTarget.select()}
         onClick={(event) => event.currentTarget.select()}
         // code-font: an address to copy
-        className="h-11 w-full min-w-0 truncate rounded-lg bg-background/75 pl-3.5 pr-12 font-mono text-[14.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-full min-w-0 flex-1 truncate rounded-r-xl bg-transparent pl-3 pr-14 font-mono text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       <Button
         type="button"
@@ -70,7 +69,7 @@ function AddressField({ url }: { url: string }): ReactElement {
         aria-label={copied ? t('remoteAccess.copied') : t('remoteAccess.copy')}
         title={copied ? t('remoteAccess.copied') : t('remoteAccess.copy')}
         onClick={() => void copy()}
-        className="absolute right-1.5 top-1/2 size-8 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+        className="absolute right-2 top-1/2 size-9 -translate-y-1/2 rounded-lg text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
       >
         <Picto aria-hidden className={copied ? 'text-primary' : undefined} />
       </Button>
@@ -78,105 +77,130 @@ function AddressField({ url }: { url: string }): ReactElement {
   );
 }
 
-function statusLine(address: RemoteAccessAddress): string {
-  if (!address.url) return t('remoteAccess.status.local');
-  return address.source === 'tailnet' ? t('remoteAccess.status.tailnet') : t('remoteAccess.status.public');
+type Reach = 'tailnet' | 'public' | 'local';
+
+function reachOf(address: RemoteAccessAddress): Reach {
+  if (!address.url) return 'local';
+  return address.source === 'tailnet' ? 'tailnet' : 'public';
+}
+
+function ReachBadge({ reach }: { reach: Reach }): ReactElement {
+  const dot = reach === 'local' ? 'bg-warning' : 'bg-success';
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full bg-background/55 px-2.5 py-1 text-[12px] font-medium text-foreground/85">
+      <span className="relative flex size-2">
+        {reach === 'local' ? null : <span className={`absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:hidden ${dot}`} />}
+        <span className={`relative inline-flex size-2 rounded-full ${dot}`} />
+      </span>
+      {t(`remoteAccess.badge.${reach}`)}
+    </span>
+  );
+}
+
+function GuideLink(): ReactElement {
+  return (
+    <a
+      href={REMOTE_ACCESS_DOCS_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-sm underline-offset-4 hover:text-foreground hover:underline"
+    >
+      {t('remoteAccess.guide')}
+      <ArrowUpRight aria-hidden className="size-3.5" />
+    </a>
+  );
 }
 
 function Address({ address, onPublished }: { address: RemoteAccessAddress; onPublished: () => void }): ReactElement {
   const [publishing, setPublishing] = useState(false);
+  const reach = reachOf(address);
   // Not reachable from outside: an app on this very computer can still use the local address.
   const url = address.url ?? address.localUrl;
-  const canPublish = !address.url && address.canPublish;
+  const canPublish = reach === 'local' && address.canPublish;
   return (
-    <>
+    <div className="min-w-0">
+      <ReachBadge reach={reach} />
+      <h2
+        id="mcp-remote-access"
+        data-toc={t('remoteAccess.title')}
+        className="m-0 mt-3.5 text-[24px] font-semibold leading-tight -tracking-[0.02em]"
+      >
+        {t('remoteAccess.title')}
+      </h2>
+      <p className="m-0 mt-1.5 max-w-[48ch] text-[14px] leading-relaxed text-muted-foreground">{t('remoteAccess.subtitle')}</p>
       <AddressField url={url} />
-      <div className="mt-2.5 flex min-w-0 items-center gap-3">
-        <p className="m-0 min-w-0 flex-1 text-xs text-muted-foreground">{statusLine(address)}</p>
+      <div className="mt-2.5 flex min-w-0 items-center justify-between gap-3 text-[12px] text-muted-foreground">
+        <span className="min-w-0">{t(`remoteAccess.note.${reach}`)}</span>
         {canPublish && !publishing ? (
           <Button type="button" size="sm" className="shrink-0" onClick={() => setPublishing(true)}>
             {t('remoteAccess.publish')}
           </Button>
-        ) : null}
+        ) : <GuideLink />}
       </div>
       {canPublish && publishing ? <div className="mt-3"><MakeReachable onAddress={onPublished} /></div> : null}
-    </>
+    </div>
   );
 }
 
-function HowTo(): ReactElement {
-  const [open, setOpen] = useState(false);
-  const Chevron = open ? ChevronDown : ChevronRight;
+const STEPS = ['copy', 'add', 'allow'] as const;
+
+function Steps(): ReactElement {
   return (
-    <div className="mt-4">
-      <div className="flex items-center justify-between gap-3">
-        <Button type="button" variant="ghost" size="sm" className="-ml-2 h-7 gap-1 text-[12.5px] text-muted-foreground" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <Chevron aria-hidden className="size-3.5" />
-          {t('remoteAccess.howTo.toggle')}
-        </Button>
-        <a
-          href={REMOTE_ACCESS_DOCS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-0.5 rounded-sm text-[12.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {t('remoteAccess.guide')}
-          <ArrowUpRight aria-hidden className="size-3.5" />
-        </a>
-      </div>
-      {open ? (
-        <Tabs defaultValue={HOW_TO_TABS[0]} className="mt-2">
-          <TabsList>
-            {HOW_TO_TABS.map((tab) => <TabsTrigger key={tab} value={tab}>{t(`remoteAccess.howTo.tabs.${tab}`)}</TabsTrigger>)}
-          </TabsList>
-          {HOW_TO_TABS.map((tab) => (
-            <TabsContent key={tab} value={tab} className="mt-2">
-              <p className="m-0 max-w-[760px] text-[13px] text-muted-foreground">{t(`remoteAccess.howTo.steps.${tab}`)}</p>
-            </TabsContent>
-          ))}
-        </Tabs>
-      ) : null}
-    </div>
+    <ol aria-label={t('remoteAccess.steps.title')} className="m-0 flex list-none flex-col gap-1 self-start rounded-xl bg-background/40 p-2">
+      {STEPS.map((step, index) => (
+        <li key={step} className="flex gap-3 rounded-lg p-2.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-semibold tabular-nums text-primary-foreground">
+            {index + 1}
+          </span>
+          <div className="min-w-0">
+            <p className="m-0 text-[14px] font-medium">{t(`remoteAccess.steps.${step}.title`)}</p>
+            <p className="m-0 mt-0.5 text-[12.5px] text-muted-foreground">{t(`remoteAccess.steps.${step}.detail`)}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 function appStatus(app: ConnectedApp): string {
   const when = formatRelativeTime(app.lastUsedAt ?? app.createdAt);
-  const used = app.lastUsedAt === null ? t('remoteAccess.apps.approved', { when }) : t('remoteAccess.apps.lastUsed', { when });
-  return app.redirectHost ? `${app.redirectHost} · ${used}` : used;
+  return app.lastUsedAt === null ? t('remoteAccess.apps.approved', { when }) : t('remoteAccess.apps.lastUsed', { when });
 }
 
 function ConnectedApps({ apps, onRevoke }: { apps: ConnectedApp[]; onRevoke: (app: ConnectedApp) => void }): ReactElement | null {
   if (apps.length === 0) return null;
   return (
-    <div className="mt-5">
-      <h3 className="m-0 mb-2 text-[13px] font-medium text-muted-foreground">{t('remoteAccess.apps.title')}</h3>
-      <div className="space-y-1.5">
+    <div className="mt-6">
+      <h3 className="m-0 mb-2.5 text-[12.5px] font-medium text-muted-foreground">
+        {t('remoteAccess.apps.title')} <span className="tabular-nums text-foreground/70">{apps.length}</span>
+      </h3>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {apps.map((app) => {
           const label = t('remoteAccess.apps.revokeNamed', { name: app.clientName });
           return (
-            <ProviderSettingRow
-              key={app.id}
-              className="bg-background/60"
-              title={<span className="truncate">{app.clientName}</span>}
-              status={<span className="block truncate">{appStatus(app)}</span>}
-              action={(
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={label}
-                  title={label}
-                  onClick={() => onRevoke(app)}
-                  className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <Unplug aria-hidden />
-                </Button>
-              )}
-            />
+            <li key={app.id} className="flex min-w-0 max-w-full items-center gap-2.5 rounded-xl bg-background/55 py-1.5 pl-1.5 pr-1" title={app.redirectHost ?? undefined}>
+              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/15 text-[13px] font-semibold uppercase text-primary">
+                {app.clientName.trim().charAt(0) || '?'}
+              </span>
+              <div className="min-w-0 pr-1">
+                <p className="m-0 truncate text-[13px] font-medium leading-tight">{app.clientName}</p>
+                <p className="m-0 truncate text-[11.5px] leading-tight text-muted-foreground">{appStatus(app)}</p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={label}
+                title={label}
+                onClick={() => onRevoke(app)}
+                className="size-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                <X aria-hidden className="size-[15px]" />
+              </Button>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -211,16 +235,11 @@ export function RemoteAccessSection(): ReactElement | null {
   // Not loaded, or the daemon too old to answer: nothing rather than a broken card.
   if (!address) return null;
   return (
-    <section aria-labelledby="mcp-remote-access" className="timon-glow-card timon-glow-border mb-8 rounded-2xl p-5">
-      <h2
-        id="mcp-remote-access"
-        data-toc={t('remoteAccess.title')}
-        className="m-0 mb-4 text-[18px] font-semibold -tracking-[0.01em]"
-      >
-        {t('remoteAccess.title')}
-      </h2>
-      <Address address={address} onPublished={() => void load()} />
-      <HowTo />
+    <section aria-labelledby="mcp-remote-access" className="timon-glow-card timon-glow-border mb-8 overflow-hidden rounded-2xl p-6 md:p-7">
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
+        <Address address={address} onPublished={() => void load()} />
+        <Steps />
+      </div>
       <ConnectedApps apps={apps} onRevoke={(app) => void revoke(app)} />
     </section>
   );

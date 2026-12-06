@@ -1,28 +1,36 @@
 {
   "remoteAccess": {
     "title": "Timon in your other tools",
+    "subtitle": "One address, and Claude, ChatGPT or Cursor drive Timon with all its tools.",
     "addressLabel": "Address to paste in your AI app",
     "copy": "Copy the address",
     "copied": "Address copied",
     "copyFailed": "Could not copy the address",
     "guide": "Guide",
-    "status": {
-      "tailnet": "Reachable from your tailnet. Claude and ChatGPT on the web need a public address.",
-      "public": "Public address. Each app asks for your approval before it gets in.",
-      "local": "Only apps on this computer can use it. Apps on other machines, and Claude or ChatGPT on the web, cannot reach this Timon yet."
+    "badge": {
+      "tailnet": "Reachable on your tailnet",
+      "public": "Public address",
+      "local": "This computer only"
+    },
+    "note": {
+      "tailnet": "Claude and ChatGPT on the web need a public address.",
+      "public": "Every app asks for your approval before it gets in.",
+      "local": "Apps on other machines cannot reach this Timon yet."
     },
     "publish": "Make reachable",
-    "howTo": {
-      "toggle": "How to add it",
-      "tabs": {
-        "customConnector": "Claude",
-        "developerMode": "ChatGPT",
-        "other": "Other apps"
+    "steps": {
+      "title": "How to add it",
+      "copy": {
+        "title": "Copy the address",
+        "detail": "With the icon at the end of the field."
       },
-      "steps": {
-        "customConnector": "In Claude's settings, open Connectors and choose Add custom connector: paste the address, then sign in to Timon and allow it.",
-        "developerMode": "In ChatGPT's settings, open Apps & Connectors and choose Create (developer mode): paste the address, choose OAuth, then sign in to Timon and allow it.",
-        "other": "Add a remote MCP server (Streamable HTTP) with this address: the app opens Timon's sign-in by itself."
+      "add": {
+        "title": "Add it to your app",
+        "detail": "As a custom connector, or a remote MCP server."
+      },
+      "allow": {
+        "title": "Approve it in Timon",
+        "detail": "Your app opens the Timon sign-in by itself."
       }
     },
     "apps": {

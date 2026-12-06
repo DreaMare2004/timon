@@ -1,28 +1,36 @@
 {
   "remoteAccess": {
     "title": "Timon dans vos autres outils",
+    "subtitle": "Une seule adresse : Claude, ChatGPT ou Cursor pilotent Timon avec tous ses outils.",
     "addressLabel": "Adresse à coller dans votre app d'IA",
     "copy": "Copier l'adresse",
     "copied": "Adresse copiée",
     "copyFailed": "Impossible de copier l'adresse",
     "guide": "Guide",
-    "status": {
-      "tailnet": "Joignable depuis votre tailnet. Claude et ChatGPT sur le web demandent une adresse publique.",
-      "public": "Adresse publique. Chaque app demande votre accord avant d'entrer.",
-      "local": "Seules les apps de cet ordinateur peuvent l'utiliser. Les apps d'autres machines, et Claude ou ChatGPT sur le web, ne peuvent pas encore joindre ce Timon."
+    "badge": {
+      "tailnet": "Joignable sur votre tailnet",
+      "public": "Adresse publique",
+      "local": "Sur cet ordinateur seulement"
+    },
+    "note": {
+      "tailnet": "Claude et ChatGPT sur le web demandent une adresse publique.",
+      "public": "Chaque app demande votre accord avant d'entrer.",
+      "local": "Les apps des autres machines ne peuvent pas encore joindre ce Timon."
     },
     "publish": "Rendre joignable",
-    "howTo": {
-      "toggle": "Comment l'ajouter",
-      "tabs": {
-        "customConnector": "Claude",
-        "developerMode": "ChatGPT",
-        "other": "Autres apps"
+    "steps": {
+      "title": "Comment l'ajouter",
+      "copy": {
+        "title": "Copiez l'adresse",
+        "detail": "Avec le picto au bout du champ."
       },
-      "steps": {
-        "customConnector": "Dans les réglages de Claude, ouvrez Connecteurs et choisissez Ajouter un connecteur personnalisé : collez l'adresse, puis connectez-vous à Timon et autorisez.",
-        "developerMode": "Dans les réglages de ChatGPT, ouvrez Apps et connecteurs et choisissez Créer (mode développeur) : collez l'adresse, choisissez OAuth, puis connectez-vous à Timon et autorisez.",
-        "other": "Ajoutez un serveur MCP distant (Streamable HTTP) avec cette adresse : l'app ouvre d'elle-même la connexion à Timon."
+      "add": {
+        "title": "Ajoutez-la dans votre app",
+        "detail": "Comme connecteur personnalisé, ou serveur MCP distant."
+      },
+      "allow": {
+        "title": "Autorisez-la dans Timon",
+        "detail": "Votre app ouvre d'elle-même la connexion à Timon."
       }
     },
     "apps": {
