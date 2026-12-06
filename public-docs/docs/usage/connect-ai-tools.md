@@ -21,7 +21,7 @@ Claude and ChatGPT **on the web** connect from their vendor's servers, which can
 
 ## Add it to your app
 
-Open **How to add it** under the address for a reminder (the **Guide** link next to it opens this page):
+The three steps next to the address sum it up. In each app:
 
 - **Claude**: Settings → Connectors → **Add custom connector**. Paste the address.
 - **ChatGPT**: Settings → Apps & Connectors → **Create** (developer mode). Paste the address and choose OAuth.
@@ -37,7 +37,7 @@ An app keeps its access for up to 30 days without use. Every hour it renews its 
 
 ## See and revoke the apps you allowed
 
-The **Connected apps** list, under the address, shows each app you allowed, when you approved it and when it was last used. Press the unplug icon at the end of its line and confirm **Revoke access**: the app loses access at once. To use it again, add Timon to the app again.
+The **Connected apps** chips, at the bottom of the section, show each app you allowed, and when you approved it or last used it. Press the cross on its chip and confirm **Revoke access**: the app loses access at once. To use it again, add Timon to the app again.
 
 Each person sees and revokes only their own apps.
 
