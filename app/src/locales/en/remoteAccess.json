@@ -2,21 +2,16 @@
   "remoteAccess": {
     "title": "Timon in your other tools",
     "addressLabel": "Address to paste in your AI app",
-    "copy": "Copy",
+    "copy": "Copy the address",
     "copied": "Address copied",
     "copyFailed": "Could not copy the address",
-    "more": "More options",
-    "copyLocal": "Copy the address for an app on this computer",
-    "guide": "Open the guide",
+    "guide": "Guide",
     "status": {
       "tailnet": "Reachable from your tailnet. Claude and ChatGPT on the web need a public address.",
-      "public": "Public address. Each app asks for your approval before it gets in."
+      "public": "Public address. Each app asks for your approval before it gets in.",
+      "local": "Only apps on this computer can use it. Apps on other machines, and Claude or ChatGPT on the web, cannot reach this Timon yet."
     },
-    "notReachable": {
-      "title": "Not reachable from outside yet",
-      "status": "Apps on other machines, and Claude or ChatGPT on the web, cannot reach this Timon.",
-      "publish": "Make reachable"
-    },
+    "publish": "Make reachable",
     "howTo": {
       "toggle": "How to add it",
       "tabs": {
@@ -34,7 +29,7 @@
       "title": "Connected apps",
       "approved": "approved {when}",
       "lastUsed": "last used {when}",
-      "menu": "Options for {name}",
+      "revokeNamed": "Revoke access for {name}",
       "revoke": "Revoke access",
       "confirmTitle": "Revoke {name}?",
       "confirmDetail": "It loses access to Timon at once. To use it again, add Timon to it again.",
