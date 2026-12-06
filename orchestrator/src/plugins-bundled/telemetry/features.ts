@@ -161,7 +161,7 @@ export const PAGE_SECTIONS = [
   'home', 'activate', 'activity', 'agents', 'agents-grid', 'apps', 'bots', 'brain', 'capabilities', 'chat', 'confirm-email',
   'dashboard', 'dreams', 'edit', 'events', 'groups', 'invite', 'islands', 'kanban', 'license', 'login', 'mcp',
   'memory', 'messages', 'missions', 'multichat', 'notifications', 'onboarding', 'pipelines', 'plugins', 'profile', 'projects',
-  'remote', 'roles', 'secrets', 'settings', 'setup', 'skills', 'terminal', 'trace', 'users', 'workflows', 'plugin',
+  'remote', 'roles', 'secrets', 'settings', 'setup', 'skills', 'terminal', 'trace', 'users', 'verify-email', 'workflows', 'plugin',
 ] as const;
 export type PageSection = (typeof PAGE_SECTIONS)[number];
 

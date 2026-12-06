@@ -43,6 +43,8 @@ export type Capabilities = {
   edition: string;
   profile: string;
   capabilities: string[];
+  /** Typed as always there, yet the readers below use `?.`: a daemon older
+   *  than the field, or a test double, answers without it. */
   modules: ModuleState[];
   ui: { hidden: string[]; home: string };
   kernel: boolean;
@@ -175,8 +177,20 @@ export function useCapabilities(): Capabilities | null {
 
 export function isModuleOn(caps: Capabilities | null, name: string): boolean {
   if (!caps) return true; // not loaded yet: show
-  const m = caps.modules.find((x) => x.id === name);
+  const m = caps.modules?.find((x) => x.id === name);
   return m ? m.active : true;
+}
+
+/**
+ * Whether the capabilities say `name` runs, with no benefit of the doubt.
+ *
+ * For a module that is not part of the product's own face (a dev tool, an
+ * off-by-default module): showing it on a guess, while the capabilities load
+ * or when they are silent about it, would flash its surface in on every
+ * install where it is off.
+ */
+export function isModuleExplicitlyOn(caps: Capabilities | null, name: string): boolean {
+  return caps?.modules?.find((x) => x.id === name)?.active === true;
 }
 
 /**
@@ -188,7 +202,7 @@ export function isModuleOn(caps: Capabilities | null, name: string): boolean {
  * empty object, so "the module's default".
  */
 export function moduleOptions(caps: Capabilities | null, name: string): Record<string, unknown> {
-  return caps?.modules.find((x) => x.id === name)?.options ?? {};
+  return caps?.modules?.find((x) => x.id === name)?.options ?? {};
 }
 
 export function isZoneVisible(caps: Capabilities | null, zone: string): boolean {

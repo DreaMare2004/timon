@@ -165,7 +165,7 @@ Open an agent's editor by selecting its avatar or name in the chat, or from the 
 |---|---|
 | **Avatar** | The face the agent shows everywhere: an emoji, an image, or its mascot (see [Change an agent's avatar](#change-an-agents-avatar)). |
 | **Identity** | Name, technical identifier, colour, role, and the agent's identity docs. |
-| **Orchestration** | Who it reports to, and which agents it may hand work to. |
+| **Orchestration** | Who it reports to, and which agents it may hand work to. Changes to that list are written by **Save**, with the rest of the form. |
 | **LLM** | Backend and model, in the [model picker](missions.md#choosing-a-model), and **Thinking level**. |
 | **Workspace** | Working folder, «Project tasks» and «Global context». |
 | **Permissions** | Permission mode, allowed and denied tools, and the tools you always allowed from a permission card. |

@@ -23,6 +23,7 @@ import { viewerFromRequest, type RequestAuth } from '../../users/identity.js';
 import { thirdPartyPluginVisible } from '../../users/surfaces.js';
 import { freeAccountAllowed, FREE_ACCOUNT_RESTRICTED_MESSAGE } from '../../users/free-access.js';
 import { EGRESS_PROXY_TOKEN_SCOPE } from '../../users/permissions.js';
+import { emailCodePending, rejectPendingEmailCode } from '../../users/email-code-gate.js';
 import { INTEGRATION_INBOUND_PATH } from '../../plugins/integration-http-path.js';
 import { TRIGGER_HOOK_PATH } from '../../triggers/hook-path.js';
 import { PLUGIN_HOOK_PATH } from '../../plugins/webhook-path.js';
@@ -162,6 +163,7 @@ function authenticateDevice(req: Request, res: Response, given: string): boolean
     res.status(403).json(apiError('free_account_restricted', FREE_ACCOUNT_RESTRICTED_MESSAGE));
     return false;
   }
+  if (rejectPendingEmailCode(req, res, found.user.id)) return false;
   // The relay is the first CSRF barrier; when it forwards the browser's
   // origin headers, the daemon checks them too, as for a cookie.
   if (isCrossSiteMutation(req)) {
@@ -263,6 +265,7 @@ export function missionRequestAuth(missionId: string): RequestAuth | null {
   const live = dbApi.getLiveMissionApiToken(missionId);
   if (!live) return null;
   if (live.user && !freeAccountAllowed(live.user.id)) return null;
+  if (live.user && emailCodePending(live.user.id)) return null;
   dbApi.touchApiToken(live.token.token_hash);
   return apiTokenAuth(live);
 }
@@ -340,6 +343,7 @@ export function createDaemonAuthMiddleware(opts: {
           res.status(403).json(apiError('free_account_restricted', FREE_ACCOUNT_RESTRICTED_MESSAGE));
           return;
         }
+        if (live.user && rejectPendingEmailCode(req, res, live.user.id)) return;
         req.auth = apiTokenAuth(live);
         dbApi.touchApiToken(live.token.token_hash);
         // Before any route: the token of a conversion mission reaches a closed list (#467).
@@ -379,6 +383,9 @@ export function createDaemonAuthMiddleware(opts: {
           res.status(403).json(apiError('cross_site_refused', 'cross-site request refused'));
           return;
         }
+        // An invited person who has not confirmed their address yet: the
+        // session only reaches the code routes (`users/email-code-gate.ts`).
+        if (rejectPendingEmailCode(req, res, live.user.id)) return;
         req.auth = {
           kind: 'session',
           user: live.user,

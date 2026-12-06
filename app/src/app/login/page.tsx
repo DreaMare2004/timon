@@ -61,10 +61,11 @@ export default function LoginPage() {
   }, [toWelcome]);
 
   const welcome = me?.welcome ?? null;
+  const emailCodeRequired = me?.emailCodeRequired === true;
   useEffect(() => {
     if (!me?.user) return;
     let alive = true;
-    void signedInTarget({ welcome }).then((target) => {
+    void signedInTarget({ welcome, emailCodeRequired }).then((target) => {
       // Authentication changes every viewer-scoped store and SSE subscription.
       // A soft navigation retains the root layout mounted anonymously, its
       // failed stream and its cached permissions. Start a fresh document.
@@ -73,7 +74,7 @@ export default function LoginPage() {
       window.location.replace(target);
     });
     return () => { alive = false; };
-  }, [me?.user, welcome]);
+  }, [me?.user, welcome, emailCodeRequired]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
