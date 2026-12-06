@@ -14,7 +14,9 @@
  * Permissions: Codex has no interactive approval flow in exec mode (the
  * stream is one-way). Sandboxing is hard, configured via `--sandbox`. We
  * map the agent's `permission_mode` to a sandbox mode so the agent config
- * surface stays uniform across backends.
+ * surface stays uniform across backends; `auto` adds Codex's own judge,
+ * Auto-review, which approves or refuses what the sandbox would block
+ * (`autoReviewArgs`).
  *
  * MCP: Codex reads MCP servers from `<CODEX_HOME>/config.toml`. We write a
  * per-mission CODEX_HOME with a fresh config.toml + linked auth.json
@@ -189,6 +191,14 @@ export function extraWriteRoots(extraDirs) {
     return (extraDirs ?? []).filter((dir) => dir.mode === 'write').map((dir) => dir.path);
 }
 
+/** The agent's memory folder (`opts.memoryDir`), which Claude and Copilot get with `--add-dir`:
+ *  without it in `writable_roots`, an unfenced `workspace-write` mission could read its memory but
+ *  never note a learning in it. A fenced launch runs without codex's sandbox, and the fence grants
+ *  the folder itself. Not filtered on Windows either: it sits under no `.git` carve-out. */
+export function memoryWriteRoots(memoryDir) {
+    return memoryDir ? [memoryDir] : [];
+}
+
 /** `[model_providers.<id>]` table of a custom provider.
  *
  *  Two constraints verified empirically on codex-cli 0.130 (see
@@ -292,6 +302,39 @@ const STDIN_PROMPT = '-';
  * feature name stops codex at launch, never a launch with a tool left on.
  */
 export const READ_ONLY_DISABLED_FEATURES = Object.freeze(['shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'image_generation']);
+
+/**
+ * Timon's `auto` is Codex's own judge, Auto-review: what the `workspace-write` sandbox would block (a
+ * write outside the writable roots, a command the model runs with `require_escalated`) goes to a
+ * reviewer model instead of being refused outright. It approves what the task asked for, refuses what
+ * is risky (credential exfiltration, measured), and a refused command comes back to the agent as
+ * `declined` with the reviewer's reason. Measured on codex-cli 0.169: +2 to 4.5 s per reviewed action,
+ * nothing on what the sandbox already allows. The reviewer runs on the session's own provider: on a
+ * third-party endpoint (Ollama Cloud) it is the session's model, and an answer it cannot read refuses
+ * the action ("review failure"), it never approves it.
+ *
+ * Not `--approve-for-me`, which sets the same three things: clap refuses it next to `--sandbox`, and
+ * the core finds and rewrites `--sandbox` to put a launch under the mission fence (`nestedSandbox`).
+ * Under the fence the sandbox is `danger-full-access`, nothing is ever blocked, so nothing reaches the
+ * reviewer: the fence is the only limit, as before. MCP calls are never reviewed either: every server
+ * of the per-mission config carries `default_tools_approval_mode = "approve"`. Nor is an outbound
+ * request: `sandboxToml` opens the network, which the `timon` CLI needs at every call.
+ */
+const AUTO_REVIEW_ARGS = Object.freeze(['-c', 'approval_policy="on-request"', '-c', 'approvals_reviewer="auto_review"']);
+
+/**
+ * The modes Codex is run in (`PermissionStrategy.supportedModes`): every one, `auto` included since
+ * Auto-review is the judge behind it, and `dontAsk`, which runs in `workspace-write` as it always did.
+ * Declaring them makes an unset mode resolve as `auto` and a mode Timon does not know as `plan`.
+ *
+ * @type {readonly import('@timon-ai/sdk/provider').PermissionMode[]}
+ */
+export const CODEX_SUPPORTED_MODES = Object.freeze(['plan', 'default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions']);
+
+/** The arguments that hand the sandbox's refusals to Auto-review: `auto` (or its sandbox name) only. */
+export function autoReviewArgs(permissionMode) {
+    return permissionMode === 'auto' || permissionMode === 'workspace-write' ? [...AUTO_REVIEW_ARGS] : [];
+}
 
 function combineSystemAndUser(systemPrompt, message) {
     // No --append-system-prompt in codex exec. We prepend the system prompt
@@ -397,7 +440,7 @@ export function createCodexProvider(services, log) {
         scratch.writeFile('config.toml', [
             providerRootToml(profile.providerConfig),
             windowsSandboxToml(),
-            sandboxToml([...gitRoots, ...extraWriteRoots(opts.extraDirs)]),
+            sandboxToml([...gitRoots, ...extraWriteRoots(opts.extraDirs), ...memoryWriteRoots(opts.memoryDir)]),
             servers ?? '',
             providerTableToml(profile.providerConfig),
         ].join('\n'));
@@ -481,6 +524,7 @@ export function createCodexProvider(services, log) {
             }
             else {
                 args.push('--sandbox', runtime.permissions.sandboxLevelForPermissionMode(opts.cfg.permission_mode));
+                args.push(...autoReviewArgs(opts.cfg.permission_mode));
             }
             if (opts.cfg.model)
                 args.push('--model', opts.cfg.model);
@@ -601,18 +645,34 @@ export function createCodexProvider(services, log) {
                 },
             },
         },
-        // `codex exec` is one-way: no approval round trip during the turn. Rights are
-        // frozen at spawn time by `--sandbox` (see sandboxLevelForPermissionMode) — no
-        // Allow/Deny card, no classifier. The `timon_ask` MCP server is still
-        // injected, but only for its forms (a question, the Kanban planner), not to
+        // `codex exec` is one-way: no approval round trip with a person during the turn. Rights
+        // are frozen at spawn time by `--sandbox` (see sandboxLevelForPermissionMode) — no
+        // Allow/Deny card, no classifier of Timon's. In `auto`, Codex's own reviewer decides what
+        // the sandbox would block (`autoReviewArgs`), inside the CLI. The `timon_ask` MCP server is
+        // still injected, but only for its forms (a question, the Kanban planner), not to
         // arbitrate a tool use.
         //
         // Codex's sandbox is bwrap on Linux and Seatbelt on macOS, and neither starts inside Timon's
         // mission fence (`bwrap: Failed to make / slave`, `sandbox_apply: Operation not permitted`,
         // codex-cli 0.167). A fenced launch runs `--sandbox danger-full-access`, and the fence applies
         // the level instead: `read-only` keeps the working tree read-only, `workspace-write` writable.
+        // So under the fence, an `auto` mission keeps the network, writes the main repository's `.git`
+        // from a worktree and its memory folder (all granted by the fence), and nothing of codex's own
+        // "blocked by policy" remains. Unfenced (Windows, a fence switched off or missing), codex's
+        // sandbox is the only limit: `sandboxToml` opens the network, the git folders (not on
+        // Windows, see `workspaceWriteRoots`), the writable extra folders and the memory folder.
+        //
+        // Auto-review lives on the sandbox's refusals, so it only judges an unfenced `auto` mission.
+        // Fenced, `danger-full-access` refuses nothing and the reviewer is never asked (measured on
+        // codex-cli 0.169). Keeping `workspace-write` under the fence would not help: its sandbox
+        // fails on every command there (exit 101), so every command, `ls` included, would wait for
+        // the reviewer.
+        //
+        // `auto` is listed: Auto-review is the judge behind it (`autoReviewArgs`). An unset mode
+        // resolves as `auto`, the `workspace-write` an agent with no mode always ran in here.
         permission: {
             model: 'sandbox',
+            supportedModes: [...CODEX_SUPPORTED_MODES],
             nestedSandbox: { level: { flag: '--sandbox', off: 'danger-full-access', readOnly: ['read-only'] } },
         },
         // A throttle or quota surfaces as `turn.failed`/`error`, normalised into a

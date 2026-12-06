@@ -1,10 +1,14 @@
 /**
  * The modes a backend honours, as the catalogue says (`supportedPermissionModes`):
- * the selectors offer only those, and any other mode runs in plan.
+ * the selectors offer only those; an unlisted auto runs in acceptEdits, any
+ * other unlisted mode in plan.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { supportedPermissionModesFor, unsupportedModeRunsAs, type BackendCatalog } from './backends';
+import {
+  defaultPermissionModeFor, effectivePermissionMode, offeredPermissionModes, supportedPermissionModesFor,
+  unsupportedModeRunsAs, type BackendCatalog,
+} from './backends';
 
 const CATALOG: BackendCatalog = {
   defaultBackend: 'claude',
@@ -28,9 +32,43 @@ test('a mode outside the list runs as plan; a listed one, or no list, says nothi
   for (const mode of ['default', 'acceptEdits', 'auto', 'dontAsk', 'workspace-write', '', null, undefined]) {
     assert.equal(unsupportedModeRunsAs(two, mode), 'plan', String(mode));
   }
+  // An unset mode is the product default, auto: as itself, or acceptEdits without a judge.
+  for (const unset of ['', null, undefined]) {
+    assert.equal(unsupportedModeRunsAs(['plan', 'acceptEdits', 'auto'], unset), 'auto', String(unset));
+    assert.equal(unsupportedModeRunsAs(['plan', 'acceptEdits'], unset), 'acceptEdits', String(unset));
+  }
+  assert.equal(unsupportedModeRunsAs(['plan', 'acceptEdits', 'auto'], 'typo'), 'plan');
+  assert.equal(effectivePermissionMode(['plan', 'acceptEdits'], ''), 'acceptEdits');
   for (const mode of ['plan', 'bypassPermissions', 'read-only', 'danger-full-access']) {
     assert.equal(unsupportedModeRunsAs(two, mode), null, mode);
   }
   assert.equal(unsupportedModeRunsAs(['plan', 'auto'], 'workspace-write'), null);
   assert.equal(unsupportedModeRunsAs(null, 'auto'), null);
+});
+
+// A CLI with no judge of its own does not list `auto`: an agent left on it
+// edits the project without asking, never falls to read-only.
+const NO_JUDGE = ['default', 'acceptEdits', 'plan', 'bypassPermissions'];
+
+test('auto on a backend without a judge runs as acceptEdits; the other unlisted modes still as plan', () => {
+  assert.equal(unsupportedModeRunsAs(NO_JUDGE, 'auto'), 'acceptEdits');
+  assert.equal(unsupportedModeRunsAs(NO_JUDGE, 'workspace-write'), 'acceptEdits');
+  assert.equal(unsupportedModeRunsAs(NO_JUDGE, 'dontAsk'), 'plan');
+  assert.equal(unsupportedModeRunsAs(['plan', 'bypassPermissions'], 'auto'), 'plan', 'no acceptEdits either: plan');
+  assert.equal(effectivePermissionMode(NO_JUDGE, 'auto'), 'acceptEdits');
+  assert.equal(effectivePermissionMode(NO_JUDGE, 'plan'), 'plan');
+  assert.equal(effectivePermissionMode(null, 'auto'), 'auto');
+});
+
+test('a new agent starts in auto when the backend has a judge or lists nothing, else in acceptEdits', () => {
+  assert.equal(defaultPermissionModeFor(null), 'auto');
+  assert.equal(defaultPermissionModeFor(['plan', 'acceptEdits', 'auto']), 'auto');
+  assert.equal(defaultPermissionModeFor(NO_JUDGE), 'acceptEdits');
+});
+
+test('the offered modes follow the backend, in the selector\'s order, the kept ones always', () => {
+  const all = ['default', 'auto', 'acceptEdits', 'plan', 'bypassPermissions'] as const;
+  assert.deepEqual(offeredPermissionModes(all, null), [...all]);
+  assert.deepEqual(offeredPermissionModes(all, NO_JUDGE), ['default', 'acceptEdits', 'plan', 'bypassPermissions']);
+  assert.deepEqual(offeredPermissionModes(all, ['plan'], ['default']), ['default', 'plan']);
 });

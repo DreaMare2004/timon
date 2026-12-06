@@ -24,7 +24,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import type { ProviderAgentConfig } from './provider-agent-config.js';
 import type { ReasoningControl } from './reasoning-control.js';
-import type { NestedSandboxDeclaration } from './permission-models.js';
+import type { NestedSandboxDeclaration, PermissionMode } from './permission-models.js';
 
 /**
  * Name of an LLM backend. Deliberately open (`string`): the source of truth
@@ -212,6 +212,12 @@ export type BuildSpawnOpts = {
    *  confines it here (ACP `AcpAgentSpec.oneShotEnv`): the daemon's refusal of
    *  every permission request never reaches such an agent. Absent = a mission. */
   oneShot?: boolean;
+  /** This launch runs inside a fence that refuses Unix sockets: a store the
+   *  CLI reaches over one (a keychain behind the D-Bus session bus, an
+   *  ssh-agent) is out of its reach, and a provider may point it at another
+   *  (ACP `AcpAgentSpec.env`). Absent = nothing refuses them: no fence on this
+   *  launch, an unguarded mission, a sockets exception, a one-shot. */
+  unixSocketsDenied?: boolean;
 };
 
 export type SpawnResult = {
@@ -487,6 +493,16 @@ export type BackendProfile = {
   /** Cf. `BackendCapabilities`. Narrows the dialect's: a `false` here wins, a
    *  `true` cannot give back what the dialect declared it cannot do. */
   capabilities?: Partial<BackendCapabilities>;
+  /**
+   * The only permission modes THIS profile honours, for a profile whose models
+   * cannot run every mode its dialect offers (`kimi` on the claude CLI: Claude
+   * Code's `auto` needs a Claude model). Read before the dialect's
+   * `supportedPermissionModes` and narrows it: a mode the dialect leaves out
+   * stays out. Same rules as `PermissionStrategy.supportedModes`: known modes,
+   * each once, `plan` included; `auto` left out (or an unset mode) runs in
+   * `acceptEdits` when listed. Absent = the dialect's list.
+   */
+  supportedPermissionModes?: readonly PermissionMode[];
   /**
    * Oldest CLI version known to accept this profile's model list. Checked
    * once per daemon lifetime before the first spawn (`--version`): an older
@@ -799,6 +815,10 @@ export type PermissionRequest = {
    *  exactly these next to Allow, and nothing else is accepted back. Absent =
    *  Allow / Deny only. */
   readonly scopes?: readonly ApprovalScope[];
+  /** The protocol's kind of the call (ACP: `execute`, `edit`, `read`…), when it has one. */
+  readonly kind?: string | null;
+  /** Files the call names besides its input (ACP `locations`, the paths of its diffs). */
+  readonly paths?: readonly string[];
 };
 
 /** How far an Allow reaches, for an agent that remembers an approval:
@@ -1129,8 +1149,9 @@ export interface Dialect {
   readonly appliesPermissionMode?: boolean;
   /**
    * The only permission modes the provider honours (`PermissionStrategy.supportedModes`):
-   * every other one runs in `plan` (`resolveSupportedPermissionMode`). Absent =
-   * every mode is honoured.
+   * `auto` left out (or an unset mode) runs in `acceptEdits` when listed, every
+   * other one runs in `plan` (`resolveSupportedPermissionMode`). Absent = every
+   * mode is honoured.
    */
   readonly supportedPermissionModes?: readonly string[];
   /**
@@ -1138,6 +1159,11 @@ export interface Dialect {
    * (`PermissionStrategy.nestedSandbox`). Absent = nothing to turn off.
    */
   readonly nestedSandbox?: NestedSandboxDeclaration;
+  /**
+   * Whether the fence opens Unix sockets to the next launch
+   * (`PermissionStrategy.fenceUnixSockets`). Absent = the fence's own rule.
+   */
+  readonly fenceUnixSockets?: () => boolean;
   /**
    * Kinds of thinking control this dialect can send for a CUSTOM provider's
    * model, read from the model's resolved `reasoning`. Absent = levels only:

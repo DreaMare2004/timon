@@ -32,7 +32,7 @@ import type { ProviderModelCache, UnverifiedSubject } from './provider-declarati
 import { BUILTIN_DECLARATIONS, signInLine } from './builtin-declarations.js';
 import { baseBackendId } from './instance-id.js';
 import { resolveCapabilities } from './capabilities.js';
-import { resolveSupportedPermissionMode } from './permission-models.js';
+import { AUTO_MODE_FALLBACK, resolveSupportedPermissionMode, type PermissionMode } from './permission-models.js';
 import { isRemoteDialect, type BackendCapabilities, type BackendProfile, type PermissionModel, type RateLimitReporting } from './types.js';
 
 export type { CatalogModel } from './catalog-model.js';
@@ -91,7 +91,8 @@ export type CatalogBackend = {
    *  Present only when true. */
   permissionModeApplied?: boolean;
   /** The only permission modes the provider honours (`PermissionStrategy.supportedModes`):
-   *  the selectors offer only these, and any other mode runs in `plan`.
+   *  the selectors offer only these, `auto` left out (or an unset mode) runs in
+ *  `acceptEdits` when listed, and any other mode runs in `plan`.
    *  Absent = every mode is honoured. */
   supportedPermissionModes?: string[];
   /** The agent is served by a remote session: Timon starts no process on this
@@ -450,7 +451,7 @@ function staticCatalogEntries(): CatalogBackend[] {
     accountUsage: !!dialect.accountUsage && !profile.custom,
     ...(dialect.permissionsByAgent?.(profile.id) ? { selfManagedPermissions: true } : {}),
     ...(dialect.appliesPermissionMode ? { permissionModeApplied: true } : {}),
-    ...(dialect.supportedPermissionModes ? { supportedPermissionModes: [...dialect.supportedPermissionModes] } : {}),
+    ...withSupportedModes(profileSupportedModes(profile, dialect)),
     ...(isRemoteDialect(dialect) ? { remote: true } : {}),
     ...(profile.custom && dialect.thinkingControls ? { thinkingControls: [...dialect.thinkingControls] } : {}),
     ...(profile.vendor ? { vendor: profile.vendor } : {}),
@@ -498,10 +499,11 @@ export function catalogBackend(id: string | null | undefined): CatalogBackend | 
 }
 
 /**
- * The only permission modes `backend` honours (`PermissionStrategy.supportedModes`),
+ * The only permission modes `backend` honours (its profile's
+ * `supportedPermissionModes`, else its dialect's `PermissionStrategy.supportedModes`),
  * or undefined when it honours every one. The catalogue lists active profiles
  * only, so an installed profile that is inactive right now (its CLI not found,
- * disabled in settings, no credentials) is read from its dialect: the guards
+ * disabled in settings, no credentials) is read from its declarations: the guards
  * judge an agent stored on it by what it runs there once it is back, and the
  * declaration belongs to the provider, not to the binary being on this machine.
  */
@@ -511,18 +513,49 @@ export function supportedPermissionModesOf(backend: string | null | undefined): 
   if (entry) return entry.supportedPermissionModes;
   const base = baseBackendId(backend);
   const profile = installedProfiles().find((p) => p.id === base);
-  return profile ? getDialect(profile.dialect)?.supportedPermissionModes : undefined;
+  return profile ? profileSupportedModes(profile, getDialect(profile.dialect)) : undefined;
+}
+
+/**
+ * The modes `profile` honours: its own list (`BackendProfile.supportedPermissionModes`)
+ * before its dialect's, and never wider. A mode the dialect leaves out stays out,
+ * so a profile cannot hand its agents a mode the CLI behind it does not run.
+ * Undefined when neither declares one: every mode is honoured.
+ */
+function profileSupportedModes(
+  profile: Pick<BackendProfile, 'supportedPermissionModes'>,
+  dialect: { readonly supportedPermissionModes?: readonly string[] } | undefined,
+): readonly string[] | undefined {
+  const own = profile.supportedPermissionModes;
+  const inherited = dialect?.supportedPermissionModes;
+  if (!own) return inherited;
+  return inherited ? own.filter((mode) => inherited.includes(mode)) : own;
+}
+
+function withSupportedModes(modes: readonly string[] | undefined): Pick<CatalogBackend, 'supportedPermissionModes'> {
+  return modes ? { supportedPermissionModes: [...modes] } : {};
 }
 
 /**
  * The permission mode an agent asking for `mode` really runs in on `backend`:
  * on a provider that declares the only modes it honours
- * (`PermissionStrategy.supportedModes`), any other mode is `plan`
- * (`resolveSupportedPermissionMode`). Untouched on a backend that honours
- * every mode, and on one no installed provider knows.
+ * (`PermissionStrategy.supportedModes`), `auto` it leaves out is `acceptEdits`
+ * and any other mode is `plan` (`resolveSupportedPermissionMode`). Untouched on
+ * a backend that honours every mode, and on one no installed provider knows.
  */
 export function resolvedPermissionModeFor(backend: string | null | undefined, mode: string | null | undefined): string | undefined {
   return resolveSupportedPermissionMode(mode, supportedPermissionModesOf(backend));
+}
+
+/**
+ * The mode the daemon gives an agent it creates on `backend` without being told
+ * one: `auto` where the provider has a judge behind it (it lists `auto`, or
+ * lists nothing, as claude), else `acceptEdits`. Never `plan`: an agent seeded
+ * on a provider without a judge must still be able to work in its project.
+ */
+export function defaultPermissionModeFor(backend: string | null | undefined): PermissionMode {
+  const supported = supportedPermissionModesOf(backend);
+  return !supported || supported.includes('auto') ? 'auto' : AUTO_MODE_FALLBACK;
 }
 
 /**

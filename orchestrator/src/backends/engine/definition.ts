@@ -139,6 +139,13 @@ export type PermissionStrategy = {
    * every other mode in `plan`, never higher: the launch receives the resolved
    * mode, the permission ceiling judges it, and the screens offer only these.
    * Absent = every mode is honoured as such.
+   *
+   * List `auto` ONLY when the CLI has a judge of its own (a classifier or a
+   * reviewing model that decides every action and only sends up the doubtful
+   * ones), and put that judge behind it at launch. A CLI without one leaves
+   * `auto` out and lists `acceptEdits`: an agent set to `auto` then runs in
+   * `acceptEdits` (`AUTO_MODE_FALLBACK`), not in `plan`. An agent with no mode
+   * set resolves as `auto`, the product's default.
    */
   readonly supportedModes?: readonly PermissionMode[];
   /**
@@ -148,6 +155,14 @@ export type PermissionStrategy = {
    * Absent = the CLI has no such sandbox, or none Timon ever turns on.
    */
   readonly nestedSandbox?: NestedSandboxDeclaration;
+  /**
+   * Whether the mission fence opens Unix sockets to this provider's next launch, asked at each
+   * launch: a CLI whose sign-in sits behind one (a keychain over the D-Bus session bus) can then
+   * reach it, once a person allowed it on the provider's page. Heard from a provider the release
+   * ships only: a third-party one would open Docker or ssh-agent to its missions. A throw is a
+   * no. Absent = the fence's own rule (the setting and its exceptions).
+   */
+  readonly fenceUnixSockets?: () => boolean;
 };
 
 /** What the stream says about a usage limit. The detector stays in the core. */

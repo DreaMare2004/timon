@@ -402,3 +402,67 @@ test('a mission that meets refused folder after refused folder gets a few notice
   assert.equal(refusals.length, 5, refusals.map((r) => String(r.path)).join(', '));
   end(child);
 });
+
+test('the vault is writable through the fence while the daemon token stays out of reach', async () => {
+  const { fenceAccess } = await import('./host/isolation.js');
+  const { invalidateSettingsCache } = await import('./settings.js');
+  const vault = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-fence-vault-')));
+  writeFileSync(join(TIMON_HOME, 'daemon-token'), 'test-only');
+  try {
+    process.env.TIMON_BRAIN_VAULT = vault;
+    invalidateSettingsCache();
+    const on = await launch();
+    assert.ok(on.policy.rw.includes(vault), 'the vault is a writable folder of the mission');
+    assert.equal(fenceAccess(on.policy, join(vault, 'wiki', 'note.md')).write, true);
+    for (const home of [TIMON_HOME, REAL_HOME]) {
+      const token = fenceAccess(on.policy, join(home, 'daemon-token'));
+      assert.ok(!token.read && !token.write, `${home}: the daemon token stays refused`);
+    }
+    end(on.child);
+    process.env.TIMON_VAULT_AGENT_WRITE = '0';
+    invalidateSettingsCache();
+    const off = await launch();
+    assert.ok(!off.policy.rw.includes(vault), 'off, the vault is not opened for writing');
+    end(off.child);
+  } finally {
+    delete process.env.TIMON_BRAIN_VAULT;
+    delete process.env.TIMON_VAULT_AGENT_WRITE;
+    invalidateSettingsCache();
+    rmSync(vault, { recursive: true, force: true });
+  }
+});
+
+test('the fence opens a series worktree of the mission\'s project repository, never another project\'s', async () => {
+  const { writeMeta } = await import('./projects.js');
+  const { forgetProjectRoots } = await import('./cross-project-writes.js');
+  const series = join(TIMON_HOME, 'series-worktrees');
+  const other = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-fence-other-repo-')));
+  const checkout = (id: string, repo: string): void => {
+    const gitDir = join(repo, '.git', 'worktrees', id);
+    mkdirSync(join(series, id, 'checkout'), { recursive: true });
+    mkdirSync(gitDir, { recursive: true });
+    writeFileSync(join(series, id, 'checkout', '.git'), `gitdir: ${gitDir}\n`);
+    writeFileSync(join(gitDir, 'commondir'), '../..\n');
+  };
+  checkout('app-job', MAIN);
+  checkout('other-job', other);
+  writeMeta('app', { cwd: MAIN });
+  forgetProjectRoots();
+  upsertAgent({
+    name: 'fence.app',
+    system_prompt: 'app — does nothing.',
+    config: { backend: 'codex', cwd: MAIN, project: 'app', skills: [], memory_scope: 'NONE' },
+  });
+  try {
+    const run = await launch('fence.app');
+    assert.ok(run.policy.rw.includes(join(REAL_HOME, 'series-worktrees', 'app-job')), 'a series of the project\'s repository');
+    assert.ok(!run.policy.rw.includes(join(REAL_HOME, 'series-worktrees', 'other-job')), 'not a series of another repository');
+    assert.ok(!run.policy.rw.includes(join(REAL_HOME, 'series-worktrees')), 'never the whole series root');
+    end(run.child);
+  } finally {
+    deleteAgent('fence.app');
+    rmSync(join(series, 'app-job'), { recursive: true, force: true });
+    rmSync(join(series, 'other-job'), { recursive: true, force: true });
+    rmSync(other, { recursive: true, force: true });
+  }
+});

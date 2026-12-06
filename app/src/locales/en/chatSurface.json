@@ -61,8 +61,7 @@
       "unfold": "Show all {count, plural, one {# line} other {# lines}}",
       "fold": "Fold",
       "truncated": "First lines only: the file goes on.",
-      "changed": "Not run: {paths} changed after this card showed it. The agent was asked to request again.",
-      "remembered": "A remembered approval holds only while these files stay as shown here."
+      "changed": "Not run: {paths} changed after this card showed it. The agent was asked to request again."
     },
     "missionCard": {
       "id": "id",

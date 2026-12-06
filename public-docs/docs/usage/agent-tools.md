@@ -14,6 +14,10 @@ Whatever backend an agent runs on, Timon hands it its built-in MCP servers. You 
 
 They do not appear in the list of the agent editor's **MCP** tab, which only holds the servers you added: the tab shows them on a separate, read-only line. Nothing you select there, and no MCP override on a Kanban task or a mission (`extra_mcp_servers`, an empty list included), removes them. What an agent may do with some `timon` tools (creating agents or projects, declaring MCP servers) depends on the permissions of the account it acts for, set in **Settings → Users**, not on the agent's MCP servers.
 
+## When an agent asks you
+
+An agent acts by default: it does what its permission mode and your request allow, then reports. It asks you a `question` only for a product or design choice you have not settled, or before a public or irreversible gesture (a push, a publication, a message sent, a deletion) you have not already agreed to in the conversation or the project's instructions; never to confirm what you just asked for, and never for a tool's permission, which its permission mode decides. A Kanban task, a routine or a mission another agent started never asks you: its doubts go to the agent that started it.
+
 ## How the names appear
 
 An agent sees each tool under its server's name, in a shape chosen by its CLI:
@@ -92,15 +96,31 @@ match than were returned, the answer says so with `truncated`, `shown` and
 `total`, so the agent never takes a partial list for the whole board.
 
 `terminal_propose` is for a command the agent may not run itself: one that needs
-`sudo` or a password, or that would stop its own mission (restarting Timon's
-service, for instance). Everything else, the agent runs on its own. The command,
+`sudo` or a password, one that would stop its own mission (restarting Timon's
+service, for instance), or one the task needs that its sandbox, the mission
+fence or its permission mode refused. Such a refusal shows you no Allow/Deny
+card, so this card is how you decide: the agent first looks for a way to do the
+work within its scope, then proposes the command once, its note saying what
+refused it and why it needs it. A command you refused on a card, an Allow/Deny
+card included, is not proposed again. Everything else, the agent runs on its
+own. On an unattended mission (a Kanban task, a routine), the card waits for
+you and the agent names the command in its report. The command,
 on a single line, shows as a card in the mission's conversation, with the agent,
 its project and its note, and a notification leads you to it from anywhere in
 the app. Choose:
 
 - **Allow**: the agent runs it itself. Offered only while the agent can still
   act on your answer, and never on a backend that fixes its permissions when
-  the mission starts (Codex, Grok, Copilot).
+  the mission starts (Codex, Grok, Copilot). Your answer covers that exact
+  command once, for the next five minutes: running it does not show you a
+  second Allow / Deny card. Any other command is asked as usual. Never offered
+  for a command Timon forbids to every agent, in every permission mode:
+  restarting or stopping Timon's service (`systemctl --user restart
+  timon-orchestrator`, also at the end of a one-line rebuild), `timon service`,
+  `timon update`, `timon daemon`, `timon app restart`, `sudo`, `mkfs`,
+  `shutdown`, `reboot`, or deleting the whole disk or home folder. The agent's
+  own tools would refuse it after your click, so the card offers only to paste
+  it or dismiss it, and says in one line why the agent cannot run it.
 - **Paste into a terminal**: the command is typed, without Enter, in the
   terminal of the mission's project, also from a multichat cell. Read it,
   then press Enter yourself. The agent is told you run it. Nothing comes back
@@ -424,7 +444,7 @@ These tools were called `ask_user` and `ask_series_plan`, on a server named `tim
 
 The Allow / Deny card that appears when an agent wants to run something sensitive is raised by the backend, not chosen by the agent. How it behaves depends on the backend: see [Agents](agents.md#skills-and-tools).
 
-When the request is a one-line shell command and your account may open a terminal, the card offers a third choice between **Allow** and **Deny**: **Paste into a terminal** refuses the command to the agent and types it, without Enter, in the terminal of the mission's project, for you to run.
+When the request is a one-line shell command and your account may open a terminal, the card reads like a command request: "*agent* asks to run a command", the agent's description of it, then the command alone on its line with a copy button, instead of the raw input of the call. Besides **Allow**, **Always allow** (with what it covers) and **Deny**, it offers **Paste into a terminal**, which refuses the command to the agent and types it, without Enter, in the terminal of the mission's project, for you to run. For a command Timon forbids to every agent (see the list under **Allow** above), the card offers no Allow at all; when you cannot open a terminal, the agent is refused it without a card and names the command in its report.
 
 ## The guided tour
 
