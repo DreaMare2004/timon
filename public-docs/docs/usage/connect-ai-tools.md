@@ -1,6 +1,7 @@
 ---
 title: Connect Timon to other AI tools
 sidebar_position: 2.65
+draft: true
 ---
 
 Claude, ChatGPT, Cursor and other AI apps can use Timon's tools: start a mission, read and update the Kanban, message your agents, search their memory. You give the app **one address**, sign in to Timon once and allow it. There is no token to copy and no configuration file to edit.
