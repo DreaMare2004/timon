@@ -8,8 +8,6 @@ import test from 'node:test';
 import type { Capabilities } from '@/lib/capabilities';
 import type { BundledClientContext } from '@/plugins-client/types';
 
-const { remoteAccessClient } = await import('@/plugins-client/mcp-remote-access');
-
 function caps(extra: Partial<Capabilities>): Capabilities {
   return {
     edition: 'free', profile: 'expert', capabilities: [], modules: [], ui: { hidden: [], home: '/' },
@@ -17,7 +15,10 @@ function caps(extra: Partial<Capabilities>): Capabilities {
   };
 }
 
-function registered(c: Capabilities | null): string[] {
+// Imported inside the tests: the test runner compiles to CommonJS, where a
+// top-level await does not exist.
+async function registered(c: Capabilities | null): Promise<string[]> {
+  const { remoteAccessClient } = await import('@/plugins-client/mcp-remote-access');
   const slots: string[] = [];
   const ctx = {
     id: remoteAccessClient.module,
@@ -31,12 +32,12 @@ function registered(c: Capabilities | null): string[] {
   return slots;
 }
 
-test('switched off, absent or not loaded: no section is registered', () => {
-  assert.deepEqual(registered(caps({ remoteMcp: false })), []);
-  assert.deepEqual(registered(caps({})), []);
-  assert.deepEqual(registered(null), []);
+test('switched off, absent or not loaded: no section is registered', async () => {
+  assert.deepEqual(await registered(caps({ remoteMcp: false })), []);
+  assert.deepEqual(await registered(caps({})), []);
+  assert.deepEqual(await registered(null), []);
 });
 
-test('switched on: the section takes its place on the MCP page', () => {
-  assert.equal(registered(caps({ remoteMcp: true })).length, 1);
+test('switched on: the section takes its place on the MCP page', async () => {
+  assert.equal((await registered(caps({ remoteMcp: true }))).length, 1);
 });
