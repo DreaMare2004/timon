@@ -631,6 +631,17 @@ What to expect:
 - **Fallback.** Give a profile a `fallbackRank` only if you want Timon to pick it
   automatically when a quota runs out; leave it out for a provider of unknown
   quality.
+- **Permission modes.** A profile inherits the modes its provider honours. When
+  your models cannot run one of them, list the modes the profile honours in
+  `supportedPermissionModes`, with the same rules as the provider's
+  `permission.supportedModes`: known modes, each once, `plan` among them. Timon
+  reads the profile's list first, and only keeps the modes the provider also
+  honours: a profile can narrow its provider's modes, never add one. Claude
+  Code's Auto needs a Claude model, so a profile on the `claude` dialect that
+  serves other models leaves `auto` out, as Kimi and GLM (Z.ai) do:
+  `['plan', 'default', 'acceptEdits', 'dontAsk', 'bypassPermissions']`. Its
+  agents set to Auto, or given no mode, then run in `acceptEdits`. A list that
+  breaks these rules is refused when the profile registers.
 
 When the protocol is genuinely different from Claude's or Codex's, write a
 provider of your own, below. Do not copy a shipped provider: describe yours, and
@@ -686,7 +697,7 @@ Decide in this order:
 | Strategy | Required | Says |
 | --- | --- | --- |
 | `session` | yes | `store` (`global`: the CLI keeps the conversation in its own home; `per-mission`: Timon gives it a private folder), `resumable`, and optionally `notFound(stderr)` (this error means the session to resume is gone: Timon replays the turn on a new conversation and does not count it against the backend; declare it even when `resumable` is `false`, since the next turn of a mission still resumes), `maxPromptBytes`, `setModel` (switch the model of a live process) and `compact: { command }` (see below). A provider that reports no session id keeps no conversation: once a turn has ended without one, Timon starts each following turn from the user's message alone, whatever `resumable` says, and a single line in the chat tells the user. |
-| `permission` | yes | `model`: `mcp-bridge` (the CLI asks an injected tool before each tool use), `sandbox` (privileges are frozen at launch from `permission_mode`; there is no card) or `protocol` (the agent asks through its protocol and the driver forwards it). `none` is an admission that the CLI runs everything unguarded; the interface says so. `byAgent` for an agent that decides alone; `appliesMode` for a `protocol` provider that enforces the agent's permission mode itself before it asks (the agent editor then says the mode applies). |
+| `permission` | yes | `model`: `mcp-bridge` (the CLI asks an injected tool before each tool use), `sandbox` (privileges are frozen at launch from `permission_mode`; there is no card) or `protocol` (the agent asks through its protocol and the driver forwards it). `none` is an admission that the CLI runs everything unguarded; the interface says so. `byAgent` for an agent that decides alone; `appliesMode` for a `protocol` provider that enforces the agent's permission mode itself before it asks (the agent editor then says the mode applies). `supportedModes` lists the only permission modes the CLI can honour, `plan` among them: every mode left out runs in `plan`, except `auto`, which runs in `acceptEdits` when you list it. An agent with no mode set runs as if set to `auto`. List `auto` only when the CLI has a judge of its own (a classifier or a reviewing model that decides each action and only sends up the doubtful ones), and turn that judge on at launch when the agent's mode is `auto`. A CLI without one leaves `auto` out and lists `acceptEdits`: Timon then offers no Auto mode for it, and agents it creates on it start in `acceptEdits`. |
 | `limits` | yes | `reporting`: `structured` (a typed rate-limit event), `textual` (a message to read) or `none`. It tells "no limit hit" from "we have no idea". |
 | `mcp` | yes | `timon: true` if Timon's own MCP servers can be handed to the provider. |
 | `launch(spawn, profile)` | when you own a process | Returns `cmd`, `args`, `initialStdin`, and optionally `env` and `cwd`. The daemon spawns it. |
@@ -948,6 +959,21 @@ agent announced, and is never tried ahead of time because a method can open a
 browser. `modelProbe` costs an empty session in the agent's own history; Timon
 caches the answer for 12 hours.
 
+`env(spawn)` adds variables to the agent's process at each launch. `spawn` says
+what that launch is: `spawn.oneShot` for one of Timon's own short prompts, and
+`spawn.unixSocketsDenied` when the mission's isolation refuses Unix sockets, so
+that an agent which reaches its sign-in over one (a keychain behind the D-Bus
+session bus) can be pointed at a file of its own instead, and left alone
+otherwise. `signIn.socketsDenied` is the sentence read instead of the others
+when that refusal is why the agent asks to sign in.
+
+A provider the release ships can also ask for the sockets itself:
+`permission.fenceUnixSockets` is a function asked at each launch, and when it
+answers `true` (typically after a person turned on a switch on the provider's
+page) the isolation allows Unix sockets to that launch and `unixSocketsDenied`
+stays unset. A third-party provider's answer is ignored: the sockets reach
+programs outside the isolation, such as Docker or ssh-agent.
+
 An agent that announces session modes in `session/new` (`modes`, or a `mode`
 config option) can follow the agent's permission mode. `sessionModes` maps each
 Timon permission mode to the id of one of the agent's own modes:
@@ -964,6 +990,15 @@ then keeps the mode the agent gave it: on a reopened session, that can be the
 mode Timon selected last time. Map every permission mode you can to keep it in
 step. Every permission request the agent sends still reaches the card and the
 classifier.
+
+Some agents take part of their behaviour only as a flag of the process, such as
+one that lifts their own sandbox. `launchArgs(spawn)` returns arguments added
+after `args` for one launch, and sees the launch's permission mode in
+`spawn.cfg.permission_mode`. An ACP session keeps the mode it was launched
+with, so the flag holds for the whole process. The model probe never gets
+these arguments. Antigravity's row adds `--dangerously-skip-permissions` under
+`bypassPermissions` only: there, Timon's gate already allows every request, and
+the flag also runs agy's commands outside its own terminal sandbox.
 
 Timon declares the HTTP MCP servers of a session (ACP's `McpServerHttp`) only to
 an agent that announces `mcpCapabilities.http` when it starts, because an entry
@@ -1519,24 +1554,44 @@ applies to any provider; the sections after it are what each CLI taught.
 
 - Both run one process per turn and resume by id. Grok's stream is the same
   vocabulary as Claude's; Copilot prints the session id only in its final result.
-- Neither can ask mid-turn, so permissions are a sandbox: Grok turns every mode
-  but plan into bypass (an approval nobody can answer kills the turn) and relies
-  on explicit deny rules; Copilot takes allow and deny lists of tools.
+- Neither can ask mid-turn, so permissions are a sandbox: Grok runs plan as plan
+  and the project modes (`acceptEdits`, `default`) in always-approve (an
+  approval nobody can answer kills the turn), with explicit deny rules and
+  Timon's fence keeping writes in the project. It declares
+  `['plan', 'default', 'acceptEdits', 'bypassPermissions']` in
+  `permission.supportedModes` and leaves `auto` out: the CLI's own judge cannot
+  run headless, so an agent set to `auto` reaches `launch` already resolved to
+  `acceptEdits`, and `dontAsk` reaches it as plan. Copilot takes
+  allow and deny lists of tools, plus its own judge in `auto`
+  (`--assisted-approval` over the workspace allowlist). It reads the CLI's
+  version with `ctx.provider.binary.version` and, on a CLI older than 1.0.104,
+  replaces its definition (`ctx.provider.replaceProvider`) with
+  `permission.supportedModes` without `auto`: a provider whose modes depend on
+  the installed CLI can declare them that way.
 - Copilot's model list and quota come from the CLI's own protocol server, started
   on demand: use `ctx.provider.binary.converse` or `serve`, which stop the process
   and its children.
 
 ### ACP agents (opencode, Hermes, Qwen Code, Cursor)
 
+- **An ACP row has no field for `supportedModes`.** To declare the modes an
+  agent honours, add `permission.supportedModes` to the definition
+  `ctx.provider.runtime.acp.defineProvider` returns, before you register it.
+  The official ACP plugin does so for opencode, Hermes and Antigravity, none of
+  which lists `auto`: their own approval rules are not a judge Timon can put
+  behind it.
 - **MCP servers go in `session/new`, and only stdio ones.** An agent may ignore
   them: then a mission has none of Timon's tools. Check on a real agent before
   you promise Timon's tools; the Cursor template says plainly that it is
   unverified.
 - **An agent may open its session in a mode that never asks.** Qwen Code starts
   in its own `auto` mode, or in the `yolo` mode a user's settings name, and then
-  runs tools without a `session/request_permission`. Pin the mode that asks on
-  the command line (`args`), and map only the modes that do not widen what runs
-  (`sessionModes`, such as `plan`).
+  runs tools without a `session/request_permission`. Pin the mode the mission's
+  permission mode maps to on the command line (`launchArgs`, which reads
+  `spawn.cfg.permission_mode`), and map the session modes from the same table
+  (`sessionModes`). Map **Auto** to the agent's own mode only when that mode is
+  a judge (Qwen Code's `auto` classifier), give an unknown mode the agent's
+  `plan`, and keep a daemon one-shot (`spawn.oneShot`) in `plan`.
 - **The model probe is not free.** It opens a session that stays in the agent's
   own history. It is cached, and it runs only through the program your manifest
   declares.

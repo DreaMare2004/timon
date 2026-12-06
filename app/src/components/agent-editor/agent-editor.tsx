@@ -72,6 +72,7 @@ import {
   permissionHintKey,
   managesOwnPermissions,
   supportedPermissionModesFor,
+  effectivePermissionMode,
   type BackendCatalog,
   type BackendName,
 } from '@/lib/backends';
@@ -953,7 +954,12 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           // keep config.json clean for the common case.
           backend: !draft.backend || draft.backend === catalog.defaultBackend ? undefined : draft.backend,
           model: draft.model || undefined,
-          permission_mode: draft.mode || undefined,
+          // A new agent is written in the mode it will run in (`auto` becomes
+          // acceptEdits on a backend with no judge); an existing one keeps its
+          // stored mode, which comes back once its backend gets a judge.
+          permission_mode: (selected?.name
+            ? draft.mode
+            : effectivePermissionMode(supportedPermissionModesFor(catalog, draftBackend), draft.mode)) || undefined,
           allowed_tools: draft.allowed.length ? draft.allowed : undefined,
           denied_tools: draft.denied.length ? draft.denied : undefined,
           // Checked skills are attachments (`syncSkillAttachments` below), never

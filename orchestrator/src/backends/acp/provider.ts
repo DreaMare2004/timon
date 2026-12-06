@@ -70,8 +70,18 @@ export type AcpAgentSpec = {
    * own history — hence a 12 h cache and a start in Timon's home, not in a project.
    */
   readonly modelProbe?: 'session-new';
-  /** Environment for the agent's process, on top of the profile's. */
+  /**
+   * Environment for the agent's process, on top of the profile's. `spawn` is this launch: whether it
+   * is a one-shot, whether its fence refuses Unix sockets (`unixSocketsDenied`), and so on.
+   */
   env?(spawn: BuildSpawnOpts): Record<string, string>;
+  /**
+   * Arguments added after `args` for this launch, from what `spawn` says of it (its permission mode in
+   * `spawn.cfg.permission_mode`, whether it is a one-shot…): a flag the agent only takes at start, such as
+   * one that lifts its own sandbox under `bypassPermissions`. Never given to the model probe. A session's
+   * permission mode is fixed at launch, so the flag holds for the whole process.
+   */
+  launchArgs?(spawn: BuildSpawnOpts): readonly string[];
   /**
    * Environment that confines the agent in a daemon one-shot (`BuildSpawnOpts.oneShot`: summary,
    * title, memory pass), on top of `env`. It is the only lever on an agent that decides its tool
@@ -124,6 +134,11 @@ let fenceSource: (missionId: string) => boolean = () => false;
 
 export function setAcpFenceSource(source: (missionId: string) => boolean): void {
   fenceSource = source;
+}
+
+/** What a launch names on `auth_required`: the provider's words for a fence that refuses Unix sockets, when it wrote some. */
+function signInFor(signIn: AcpSignIn, spawn: BuildSpawnOpts): AcpSignIn {
+  return spawn.unixSocketsDenied === true && signIn.socketsDenied ? { fallback: signIn.socketsDenied } : signIn;
 }
 
 /** The probe stops itself at 30 s (`models.ts`); the daemon's deadline is the backstop. */
@@ -180,6 +195,16 @@ function sessionModeFor(table: Readonly<Partial<Record<PermissionMode, string>>>
   return entry?.trim() || null;
 }
 
+/** The provider's extra arguments for this launch; anything but a list of strings fails the launch, named. */
+function launchArgsOf(spec: AcpAgentSpec, spawn: BuildSpawnOpts): string[] {
+  if (!spec.launchArgs) return [];
+  const extra: unknown = spec.launchArgs(spawn);
+  if (!Array.isArray(extra) || !extra.every((a) => typeof a === 'string')) {
+    throw new Error(`provider \`${spec.id}\`: \`launchArgs\` must return a list of strings`);
+  }
+  return [...extra];
+}
+
 function checkedMcpHttp(spec: AcpAgentSpec): 'announced' | 'always' {
   const value: unknown = spec.mcpHttp;
   if (value === undefined || value === 'announced') return 'announced';
@@ -232,7 +257,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           },
           permissionsByAgent,
           profileId: profileId ?? spec.id,
-          ...(spec.signIn ? { signIn: spec.signIn } : {}),
+          ...(spec.signIn ? { signIn: signInFor(spec.signIn, spawn) } : {}),
           ...(spec.authenticateWith ? { authenticateWith: spec.authenticateWith } : {}),
           fenced: () => fenceSource(spawn.missionId),
           ...(extensionRequests ? { extensionRequests } : {}),
@@ -246,7 +271,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     }, !mcpHttpAlways),
     launch: async (spawn, profile) => ({
       cmd: profile.cmd,
-      args: [...spec.args],
+      args: [...spec.args, ...launchArgsOf(spec, spawn)],
       cwd: spawn.cfg.cwd,
       env: { ...profile.env, ...(spec.env?.(spawn) ?? {}), ...(spawn.oneShot ? spec.oneShotEnv : undefined) },
       // The driver writes the handshake; the system prompt and the first message travel through the session.

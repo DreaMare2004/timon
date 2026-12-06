@@ -31,21 +31,15 @@ A **personal Google account** signed in to `agy`: the free plan works, and a Goo
    irm https://antigravity.google/cli/install.ps1 | iex
    ```
 
-2. Sign in, in a terminal, under the OS account that runs Timon. The **Connect** button of the provider's page types the right command for your system in Timon's terminal.
+2. Sign in to `agy`, in a terminal, under the OS account that runs Timon: run `agy` once and follow its sign-in with your personal Google account. The **Connect** button of the provider's page types `agy` in Timon's terminal for you. If you already use `agy`, you are signed in: there is nothing more to do.
 
    ```bash
-   # Linux
-   DBUS_SESSION_BUS_ADDRESS=disabled: agy acp --login
+   agy
    ```
 
-   ```bash
-   # macOS and Windows
-   agy acp --login
-   ```
+   `agy` keeps its sign-in in the system keychain, and Timon's agents read it there.
 
-   It prints a Google sign-in link: open it, choose your personal account, then paste the code the page gives you back into the terminal. On macOS and Windows, running `agy` once and following its first-run screens signs you in too.
-
-   On Linux, `agy` keeps its sign-in in the system keychain unless told otherwise, and a mission cannot reach the keychain from inside its isolation. The variable in front of the command makes `agy` save it in its own folder instead (`~/.gemini/antigravity-cli/antigravity-oauth-token`, readable by your account only), which is where Timon's Antigravity agents read it. A sign-in made with a plain `agy acp --login` keeps working in your terminal, but not in Timon: run the Linux command once more.
+   On Linux, the keychain is reached over a Unix socket (the D-Bus session bus), and **Mission isolation** (**Settings → System → Security**) blocks Unix sockets by default wherever it can fence missions, except for an agent in **Bypass permissions**. An Antigravity mission it fences cannot reach the keychain: it stops with "sign in first", saying that the file protection keeps it from the keychain. To let it in, turn on **Let Antigravity use the system keychain** in the **Settings** section of the Antigravity page (**Settings → AI models → Providers**), or run the agent in **Bypass permissions**. The switch is off by default, and only the operator can change it: once on, Antigravity missions can read the system keychain, and the other secrets kept in it, through the Unix sockets the isolation then opens to them. With isolation off or on a machine that cannot fence missions, `agy` reads the keychain as it does in your terminal, switch or not. macOS and Windows need nothing.
 
 3. Restart Timon. **Antigravity (Google)** then appears in the model selectors.
 
@@ -53,7 +47,7 @@ Antigravity is on as soon as `agy` is installed. To set it aside, switch it off 
 
 Timon looks for `agy` on the service's PATH, in `~/.local/bin` on Linux and macOS, and in `%LOCALAPPDATA%\agy\bin` on Windows, which is where Google's installers put it.
 
-If Antigravity does not appear, run `timon doctor`: it tells you whether the `agy` command was found. A command installed somewhere else may be missing from the service's PATH; set `host.binaries.agy` to its absolute path in that case. If a mission stops with "sign in first", run the sign-in command above in a terminal on the machine that runs Timon, then retry: the message names the one for your system.
+If Antigravity does not appear, run `timon doctor`: it tells you whether the `agy` command was found. A command installed somewhere else may be missing from the service's PATH; set `host.binaries.agy` to its absolute path in that case. If a mission stops with "sign in first", run `agy` in a terminal on the machine that runs Timon and sign in, then retry. If the message says the file protection keeps Antigravity from the keychain, see the Linux note in [Set it up](#set-it-up).
 
 Antigravity is also listed in the [ACP registry](../plugins/providers.md#agents-from-the-acp-registry), as **Google Antigravity**. That one is a separate download with a sign-in of its own; the backend on this page uses the `agy` you installed and its sign-in.
 
@@ -69,18 +63,32 @@ To read it, Timon starts `agy` for about a second, asks it for the figures, then
 
 The gauge is **experimental**: `agy` gives its quota through an internal interface that Google does not document, so a later version may change it. It is on by default. To turn it off, open **Antigravity (Google)** in **Settings → AI models → Providers** and switch off **Quota gauge** in its **Settings** section: Timon then starts no `agy` to read the quota, and Antigravity shows no figures, like a provider that reports none. Agents keep working either way.
 
-- **Not signed in**: `agy` has no sign-in Timon can use. Run the sign-in command of [Set it up](#set-it-up) under the OS account that runs Timon. Timon never starts the sign-in itself, so it never opens a Google page in your browser; after signing in, press ↻ on the gauge (it checks again on its own every 15 minutes). On Linux, Timon reads the sign-in `agy` saved in its own folder, so the gauge says the same thing your agents will find. On macOS and Windows, `agy` keeps its sign-in in the system keychain, which Timon cannot reach when it runs outside your desktop session (started as a Windows service or as a macOS launch daemon): the gauge then says Antigravity is not signed in, even though `agy` works in your terminal.
+- **Not signed in**: `agy` has no sign-in Timon can use. Run `agy` and sign in, as in [Set it up](#set-it-up), under the OS account that runs Timon. Timon never starts the sign-in itself, so it never opens a Google page in your browser; after signing in, press ↻ on the gauge (it checks again on its own every 15 minutes). `agy` keeps its sign-in in the system keychain, which Timon cannot reach when it runs outside your desktop session (started as a Windows service, a macOS launch daemon, or a Linux service with no session bus): the gauge then says Antigravity is not signed in, even though `agy` works in your terminal.
 - **Unknown**: `agy` did not answer in time, or answered in a way Timon does not recognise. Timon shows no figure rather than a zero. An `agy` too old to report its quota asks you to update it.
 - **Server left running**: `agy` exited and left its local server running, and Timon could not stop it. That server answers any program on your machine without a password, so Timon stops reading the quota on its own: end the remaining `agy` process (Task Manager, Activity Monitor or `kill`), then press ↻.
 
 ## What agents can do
 
-Antigravity **asks before it edits a file, runs a command or uses an MCP tool**. The request appears as an **Allow / Deny** card: **Allow** lets that one action through, **Deny** refuses it and Antigravity carries on without it. On an autonomous mission with nobody to answer, a card left open ends in a refusal after the usual delay. Rules you set in `agy` itself (commands it may always run) still apply, and what they allow does not reach a card.
+Antigravity runs in the `agy` mode that matches the agent's permission mode:
+
+| Permission mode | `agy` mode | What `agy` still asks about |
+|---|---|---|
+| **Bypass permissions** | `auto`, started with `--dangerously-skip-permissions` | Nothing |
+| **Accept edits** | `accept-edits` | Commands and MCP tools; edits in the project go through |
+| **Plan** | `plan` | Every edit, command and MCP tool |
+| **Default** | `default` | Every edit, command and MCP tool |
+
+**Auto** is not offered for Antigravity. Timon's Auto hands each action to the CLI's own judge, and `agy`'s review is too lenient to be that judge: with `agy` 1.5.25 it let through, without asking, writes outside the project (another folder, the home folder), a force-push and the deletion of a folder next to the project. An Antigravity agent set to Auto, or given no mode, runs in **Accept edits**, and new Antigravity agents start there.
+
+Under **Accept edits**, each command or MCP tool `agy` asks about gets a card, refused at once on a mission nobody watches ([Permission mode of a conversation](./missions.md#permission-mode-of-a-conversation)).
+
+In every mode but **Bypass permissions**, `agy` runs its commands in its own terminal sandbox, which has no network and cannot write the repository's `.git`: `npm install` or `git commit` then fail there, and `agy` asks to run them outside it. Under **Bypass permissions**, `agy` is started with `--dangerously-skip-permissions`, so it runs its commands outside that sandbox and asks nothing.
+
+What `agy` asks about appears as an **Allow / Deny** card, or is settled by Timon's permission mode without one: **Allow** lets that one action through, **Deny** refuses it and Antigravity carries on without it. On a shell command or a file edit, **Allow for this session** and **Always allow** let Timon answer the next ones it covers without a card ([what an approval covers](./agents.md#allow-for-this-session-always-allow)). On an autonomous mission with nobody to answer, a card left open ends in a refusal after the usual delay. Rules you set in `agy` itself (commands it may always run) still apply, and what they allow does not reach a card.
 
 Replies stream into the chat and tool calls appear with their results. **Stop** in a chat ends the current turn and keeps the conversation. After a restart, the mission reopens its Antigravity conversation without replaying the old messages. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio or HTTP, reach Antigravity.
 
 ## Limitations
 
-- **The permission mode does not switch Antigravity's modes.** Whatever the agent's permission mode, `agy` runs in its default mode, which asks; Timon's cards and classifier decide each request.
 - **The quota gauge relies on an internal interface of `agy`.** It was checked with `agy` 1.5.9; a later version may change it, and the gauge then shows the quota as unknown until Timon follows.
 - **Checked on Linux only.** Google's installers cover macOS and Windows, but Timon was not tried there yet. Report what you see.

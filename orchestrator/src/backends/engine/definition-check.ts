@@ -164,6 +164,10 @@ export function definitionProblems(definition: unknown): string[] {
       if (remote) problems.push('`permission.nestedSandbox` turns off the sandbox of a CLI the daemon launches: a `remote` provider has no process');
       else problems.push(...nestedSandboxProblems(permission.nestedSandbox));
     }
+    if (permission.fenceUnixSockets !== undefined) {
+      if (typeof permission.fenceUnixSockets !== 'function') problems.push('`permission.fenceUnixSockets` must be a function that answers true or false at each launch');
+      else if (remote) problems.push('`permission.fenceUnixSockets` opens the fence of a process the daemon launches: a `remote` provider has no process');
+    }
   }
 
   const limits = isRecord(d.limits) ? d.limits : undefined;

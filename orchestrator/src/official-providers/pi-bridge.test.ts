@@ -1097,7 +1097,9 @@ test('a card past its ceiling is refused and retired; the turn\'s silence timer 
 /* ── The provider's policy ────────────────────────────────────────────── */
 
 test('the provider routes Pi\'s permissions to Timon\'s card', () => {
-  assert.deepEqual(provider.permission, { model: 'protocol', byAgent: false, appliesMode: true });
+  assert.deepEqual(provider.permission, {
+    model: 'protocol', byAgent: false, appliesMode: true, supportedModes: ['plan', 'default', 'acceptEdits', 'bypassPermissions'],
+  });
   // The agent is told its mode holds, and how a refusal reads (the preamble's backend block).
   assert.match(String(provider.declares?.permissionsHint), /permission_mode[\s\S]*Timon did not allow/);
 });
