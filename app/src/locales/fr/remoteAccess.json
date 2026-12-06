@@ -8,16 +8,42 @@
     "copyFailed": "Impossible de copier l'adresse",
     "guide": "Guide",
     "badge": {
+      "funnel": "Accessible à Claude et ChatGPT",
       "tailnet": "Joignable sur votre tailnet",
       "public": "Adresse publique",
       "local": "Sur cet ordinateur seulement"
     },
     "note": {
-      "tailnet": "Claude et ChatGPT sur le web demandent une adresse publique.",
+      "funnel": "Seules les routes MCP sont sur internet, et chaque app demande votre accord.",
+      "tailnet": "Cursor et les apps de votre tailnet se connectent déjà. Claude et ChatGPT appellent depuis leurs serveurs.",
+      "tailnetMember": "Claude et ChatGPT appellent depuis leurs serveurs : l'administrateur peut leur ouvrir une adresse internet.",
       "public": "Chaque app demande votre accord avant d'entrer.",
       "local": "Les apps des autres machines ne peuvent pas encore joindre ce Timon."
     },
     "publish": "Rendre joignable",
+    "public": {
+      "open": "Rendre accessible à Claude et ChatGPT",
+      "opening": "Ouverture…",
+      "opened": "Claude et ChatGPT peuvent joindre Timon",
+      "openedDetail": "Collez la nouvelle adresse dans votre app, à la place de l'ancienne.",
+      "close": "Fermer l'accès public",
+      "closeTitle": "Fermer l'accès public ?",
+      "closeDetail": "Claude et ChatGPT ne joindront plus Timon. L'adresse du tailnet continue de marcher.",
+      "closed": "Accès public fermé",
+      "enableFunnel": "Activer Funnel dans Tailscale",
+      "commandLabel": "Commande à lancer dans un terminal",
+      "errors": {
+        "funnel_disabled": "Funnel n'est pas activé sur votre tailnet. Activez-le dans la console Tailscale, puis réessayez.",
+        "not_installed": "Tailscale n'est pas installé sur cette machine.",
+        "not_connected": "Tailscale n'est pas connecté. Connectez-le, puis réessayez.",
+        "permission": "Tailscale a refusé Timon. Lancez une fois cette commande dans un terminal, puis réessayez.",
+        "no_free_port": "Tous les ports acceptés par Funnel (443, 8443, 10000) servent déjà autre chose sur cette machine.",
+        "listen_not_loopback": "Le daemon écoute sur une adresse extérieure : Timon ne publie qu'un daemon qui écoute sur cette machine.",
+        "unreadable": "Timon n'a pas pu lire la configuration de Tailscale. Lancez cette commande pour voir pourquoi.",
+        "superadmin_required": "Seul l'administrateur peut ouvrir l'accès public.",
+        "failed": "Tailscale n'a pas pu ouvrir l'adresse. Réessayez, ou lancez cette commande dans un terminal."
+      }
+    },
     "steps": {
       "title": "Comment l'ajouter",
       "copy": {

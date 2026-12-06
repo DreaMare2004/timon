@@ -10,12 +10,26 @@ const BASE = '/api/ui/remote-access';
 export type RemoteAccessAddress = {
   /** The address to paste, `null` when nothing reaches this machine from outside. */
   url: string | null;
-  source: 'tailnet' | 'public' | null;
+  /** `funnel`: on the internet, so Claude's and ChatGPT's servers reach it too. */
+  source: 'funnel' | 'tailnet' | 'public' | null;
+  /** The tailnet address, still valid for the devices of the tailnet when the endpoint is funnelled. */
+  tailnetUrl: string | null;
   /** The daemon on this machine, for an app running here. */
   localUrl: string;
-  /** Whether this person may publish the machine on the tailnet (`devices/reachable`). */
+  /** Whether this person may publish the machine (the administrator). */
   canPublish: boolean;
 };
+
+/** Why publishing failed, as the daemon classified it (`orchestrator/src/remote-mcp/funnel.ts`). */
+export type PublishFailure = {
+  reason: string;
+  /** A command to run by hand, when Timon may not run it itself. */
+  command: string | null;
+  /** The Tailscale console page that turns Funnel on for the tailnet. */
+  enableUrl: string | null;
+};
+
+export type PublishResult = { ok: true; url: string | null } | ({ ok: false } & PublishFailure);
 
 export type ConnectedApp = {
   id: string;
@@ -39,10 +53,11 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 export function readAddress(body: unknown): RemoteAccessAddress | null {
   if (!isRecord(body) || typeof body.localUrl !== 'string') return null;
-  const source = body.source === 'tailnet' || body.source === 'public' ? body.source : null;
+  const source = body.source === 'funnel' || body.source === 'tailnet' || body.source === 'public' ? body.source : null;
   return {
     url: typeof body.url === 'string' && body.url ? body.url : null,
     source: typeof body.url === 'string' && body.url ? source : null,
+    tailnetUrl: typeof body.tailnetUrl === 'string' && body.tailnetUrl ? body.tailnetUrl : null,
     localUrl: body.localUrl,
     canPublish: body.canPublish === true,
   };
@@ -81,6 +96,29 @@ export async function revokeConnectedApp(id: string): Promise<boolean> {
     const r = await fetch(`${BASE}/clients/${encodeURIComponent(id)}`, { method: 'DELETE' });
     return r.ok;
   } catch { return false; }
+}
+
+function nullableString(v: unknown): string | null {
+  return typeof v === 'string' && v ? v : null;
+}
+
+export function readPublishResult(body: unknown): PublishResult {
+  if (isRecord(body) && body.ok === true) return { ok: true, url: nullableString(body.url) };
+  if (isRecord(body) && typeof body.reason === 'string') {
+    return { ok: false, reason: body.reason, command: nullableString(body.command), enableUrl: nullableString(body.enableUrl) };
+  }
+  if (isRecord(body) && typeof body.code === 'string') return { ok: false, reason: body.code, command: null, enableUrl: null };
+  return { ok: false, reason: 'failed', command: null, enableUrl: null };
+}
+
+/** Open (`true`) or close the internet address of the MCP endpoint. */
+export async function setPublicAccess(open: boolean): Promise<PublishResult> {
+  try {
+    const r = await fetch(`${BASE}/public`, { method: open ? 'POST' : 'DELETE', cache: 'no-store' });
+    return readPublishResult(await r.json().catch(() => null));
+  } catch {
+    return { ok: false, reason: 'failed', command: null, enableUrl: null };
+  }
 }
 
 /** The authorization request's parameters, as the app put them in the URL. */

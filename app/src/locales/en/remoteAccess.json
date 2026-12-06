@@ -8,16 +8,42 @@
     "copyFailed": "Could not copy the address",
     "guide": "Guide",
     "badge": {
+      "funnel": "Reachable by Claude and ChatGPT",
       "tailnet": "Reachable on your tailnet",
       "public": "Public address",
       "local": "This computer only"
     },
     "note": {
-      "tailnet": "Claude and ChatGPT on the web need a public address.",
+      "funnel": "Only the MCP routes are on the internet, and every app asks for your approval.",
+      "tailnet": "Cursor and the apps of your tailnet connect now. Claude and ChatGPT call from their own servers.",
+      "tailnetMember": "Claude and ChatGPT call from their own servers: the administrator can open them an internet address.",
       "public": "Every app asks for your approval before it gets in.",
       "local": "Apps on other machines cannot reach this Timon yet."
     },
     "publish": "Make reachable",
+    "public": {
+      "open": "Make reachable by Claude and ChatGPT",
+      "opening": "Opening…",
+      "opened": "Claude and ChatGPT can reach Timon",
+      "openedDetail": "Paste the new address in your app, in place of the old one.",
+      "close": "Close public access",
+      "closeTitle": "Close public access?",
+      "closeDetail": "Claude and ChatGPT will no longer reach Timon. The tailnet address keeps working.",
+      "closed": "Public access closed",
+      "enableFunnel": "Turn on Funnel in Tailscale",
+      "commandLabel": "Command to run in a terminal",
+      "errors": {
+        "funnel_disabled": "Funnel is not turned on for your tailnet. Turn it on in the Tailscale console, then try again.",
+        "not_installed": "Tailscale is not installed on this machine.",
+        "not_connected": "Tailscale is not connected. Connect it, then try again.",
+        "permission": "Tailscale refused Timon. Run this command once in a terminal, then try again.",
+        "no_free_port": "Every port Funnel accepts (443, 8443, 10000) already serves something else on this machine.",
+        "listen_not_loopback": "The daemon listens on an outside address: Timon only publishes a daemon that listens on this machine.",
+        "unreadable": "Timon could not read the Tailscale configuration. Run this command to see why.",
+        "superadmin_required": "Only the administrator can open public access.",
+        "failed": "Tailscale could not open the address. Try again, or run this command in a terminal."
+      }
+    },
     "steps": {
       "title": "How to add it",
       "copy": {

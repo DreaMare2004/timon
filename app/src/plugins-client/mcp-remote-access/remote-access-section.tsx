@@ -8,6 +8,11 @@
  * approves it there. Below the address, the apps already approved, each with
  * its revoke button.
  *
+ * On the tailnet, the administrator gets one more button: Claude's and
+ * ChatGPT's connectors call from their own servers, so the MCP endpoint (and
+ * nothing else) goes on the internet with Tailscale Funnel
+ * (`orchestrator/src/remote-mcp/funnel.ts`).
+ *
  * One card holds it all (`.timon-glow-card` + `.timon-glow-border`,
  * `styles/globals.css`): the address on the left, the three steps on the
  * right, the approved apps as chips below.
@@ -23,7 +28,8 @@ import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { formatRelativeTime } from '@/lib/intl';
 import {
-  fetchConnectedApps, fetchRemoteAccess, revokeConnectedApp, type ConnectedApp, type RemoteAccessAddress,
+  fetchConnectedApps, fetchRemoteAccess, revokeConnectedApp, setPublicAccess,
+  type ConnectedApp, type PublishFailure, type RemoteAccessAddress,
 } from '@/lib/mcp-remote-access';
 
 export const REMOTE_ACCESS_DOCS_URL = `https://docs.${BRAND.domain}/usage/connect-ai-tools`;
@@ -31,13 +37,12 @@ export const REMOTE_ACCESS_DOCS_URL = `https://docs.${BRAND.domain}/usage/connec
 // Long enough to be seen, short enough that a second copy finds the picto back.
 const COPIED_FOR_MS = 1500;
 
-function AddressField({ url }: { url: string }): ReactElement {
+function useCopy(text: string): [boolean, () => Promise<void>] {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-
   const copy = useCallback(async () => {
-    if (!(await copyToClipboard(url))) {
+    if (!(await copyToClipboard(text))) {
       toast.error(t('remoteAccess.copyFailed'));
       return;
     }
@@ -45,8 +50,12 @@ function AddressField({ url }: { url: string }): ReactElement {
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
-  }, [url]);
+  }, [text]);
+  return [copied, copy];
+}
 
+function AddressField({ url }: { url: string }): ReactElement {
+  const [copied, copy] = useCopy(url);
   const Picto = copied ? Check : Copy;
   return (
     <div className="relative mt-5 flex h-[52px] min-w-0 items-center rounded-xl bg-background/70 shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.08)]">
@@ -77,10 +86,11 @@ function AddressField({ url }: { url: string }): ReactElement {
   );
 }
 
-type Reach = 'tailnet' | 'public' | 'local';
+type Reach = 'funnel' | 'tailnet' | 'public' | 'local';
 
 function reachOf(address: RemoteAccessAddress): Reach {
   if (!address.url) return 'local';
+  if (address.source === 'funnel') return 'funnel';
   return address.source === 'tailnet' ? 'tailnet' : 'public';
 }
 
@@ -94,6 +104,60 @@ function ReachBadge({ reach }: { reach: Reach }): ReactElement {
       </span>
       {t(`remoteAccess.badge.${reach}`)}
     </span>
+  );
+}
+
+const PUBLISH_FAILURES = new Set([
+  'not_installed', 'not_connected', 'funnel_disabled', 'permission', 'no_free_port',
+  'listen_not_loopback', 'unreadable', 'superadmin_required',
+]);
+
+function CommandLine({ command }: { command: string }): ReactElement {
+  const [copied, copy] = useCopy(command);
+  const Picto = copied ? Check : Copy;
+  return (
+    <div className="relative mt-2 flex h-9 min-w-0 items-center rounded-lg bg-background/70">
+      <input
+        readOnly
+        value={command}
+        aria-label={t('remoteAccess.public.commandLabel')}
+        onFocus={(event) => event.currentTarget.select()}
+        // code-font: a command to paste in a terminal
+        className="h-full min-w-0 flex-1 truncate rounded-lg bg-transparent pl-3 pr-10 font-mono text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={t('remoteAccess.copy')}
+        title={t('remoteAccess.copy')}
+        onClick={() => void copy()}
+        className="absolute right-1 top-1/2 size-7 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+      >
+        <Picto aria-hidden className="size-3.5" />
+      </Button>
+    </div>
+  );
+}
+
+function PublishError({ failure }: { failure: PublishFailure }): ReactElement {
+  const reason = PUBLISH_FAILURES.has(failure.reason) ? failure.reason : 'failed';
+  return (
+    <div role="alert" className="mt-3 rounded-xl bg-background/55 p-3 text-[12.5px] leading-relaxed">
+      <p className="m-0 text-foreground/90">{t(`remoteAccess.public.errors.${reason}`)}</p>
+      {failure.enableUrl ? (
+        <a
+          href={failure.enableUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1.5 inline-flex items-center gap-0.5 font-medium text-primary underline-offset-4 hover:underline"
+        >
+          {t('remoteAccess.public.enableFunnel')}
+          <ArrowUpRight aria-hidden className="size-3.5" />
+        </a>
+      ) : null}
+      {failure.command ? <CommandLine command={failure.command} /> : null}
+    </div>
   );
 }
 
@@ -113,10 +177,40 @@ function GuideLink(): ReactElement {
 
 function Address({ address, onPublished }: { address: RemoteAccessAddress; onPublished: () => void }): ReactElement {
   const [publishing, setPublishing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<PublishFailure | null>(null);
   const reach = reachOf(address);
   // Not reachable from outside: an app on this very computer can still use the local address.
   const url = address.url ?? address.localUrl;
   const canPublish = reach === 'local' && address.canPublish;
+  const canOpen = reach === 'tailnet' && address.canPublish;
+  const canClose = reach === 'funnel' && address.canPublish;
+
+  const change = useCallback(async (open: boolean) => {
+    if (!open) {
+      const ok = await confirmAction({
+        title: t('remoteAccess.public.closeTitle'),
+        description: t('remoteAccess.public.closeDetail'),
+        confirmLabel: t('remoteAccess.public.close'),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    setBusy(true);
+    setFailure(null);
+    const result = await setPublicAccess(open);
+    setBusy(false);
+    if (!result.ok) {
+      setFailure(result);
+      return;
+    }
+    toast.success(open ? t('remoteAccess.public.opened') : t('remoteAccess.public.closed'), {
+      description: open ? t('remoteAccess.public.openedDetail') : undefined,
+    });
+    onPublished();
+  }, [onPublished]);
+
+  const note = reach === 'tailnet' && !address.canPublish ? 'tailnetMember' : reach;
   return (
     <div className="min-w-0">
       <ReachBadge reach={reach} />
@@ -130,13 +224,31 @@ function Address({ address, onPublished }: { address: RemoteAccessAddress; onPub
       <p className="m-0 mt-1.5 max-w-[48ch] text-[14px] leading-relaxed text-muted-foreground">{t('remoteAccess.subtitle')}</p>
       <AddressField url={url} />
       <div className="mt-2.5 flex min-w-0 items-center justify-between gap-3 text-[12px] text-muted-foreground">
-        <span className="min-w-0">{t(`remoteAccess.note.${reach}`)}</span>
-        {canPublish && !publishing ? (
-          <Button type="button" size="sm" className="shrink-0" onClick={() => setPublishing(true)}>
-            {t('remoteAccess.publish')}
-          </Button>
-        ) : <GuideLink />}
+        <span className="min-w-0">{t(`remoteAccess.note.${note}`)}</span>
+        <span className="flex shrink-0 items-center gap-3">
+          {canClose ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void change(false)}
+              className="rounded-sm underline-offset-4 hover:text-destructive hover:underline disabled:opacity-50"
+            >
+              {t('remoteAccess.public.close')}
+            </button>
+          ) : null}
+          {canPublish && !publishing ? (
+            <Button type="button" size="sm" onClick={() => setPublishing(true)}>
+              {t('remoteAccess.publish')}
+            </Button>
+          ) : <GuideLink />}
+        </span>
       </div>
+      {canOpen ? (
+        <Button type="button" className="mt-4 w-full sm:w-auto" disabled={busy} onClick={() => void change(true)}>
+          {busy ? t('remoteAccess.public.opening') : t('remoteAccess.public.open')}
+        </Button>
+      ) : null}
+      {failure ? <PublishError failure={failure} /> : null}
       {canPublish && publishing ? <div className="mt-3"><MakeReachable onAddress={onPublished} /></div> : null}
     </div>
   );
