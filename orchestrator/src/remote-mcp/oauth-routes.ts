@@ -26,7 +26,8 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { apiError } from '../api-error.js';
 import { isPersonAuth, isSessionAuth } from '../users/identity.js';
-import { consentAppOrigin, mcpAddress } from './address.js';
+import { authorizationOrigin, consentAppOrigin, mcpAddress } from './address.js';
+import { changePublicMcp } from './funnel.js';
 import { MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, REMOTE_MCP_PATH } from './auth.js';
 import {
   exchangeAuthorizationCode, getOAuthClient, issueAuthorizationCode, listOAuthGrants, normalizeScope,
@@ -95,7 +96,7 @@ function authorizationServerMetadata(req: Request, res: Response): void {
   if (!origin) return;
   res.set('Cache-Control', 'no-store').json({
     issuer: origin,
-    authorization_endpoint: `${origin}${OAUTH_AUTHORIZE_PATH}`,
+    authorization_endpoint: `${authorizationOrigin(origin)}${OAUTH_AUTHORIZE_PATH}`,
     token_endpoint: `${origin}${OAUTH_TOKEN_PATH}`,
     registration_endpoint: `${origin}${OAUTH_REGISTER_PATH}`,
     revocation_endpoint: `${origin}${OAUTH_REVOKE_PATH}`,
@@ -340,6 +341,19 @@ export function registerOAuthRoutes(app: Router): void {
     });
     noStore(res).json({ redirect: withParams(check.redirectUri, { code, state: check.state }) });
   });
+
+  // Publishing on the internet is the machine's business: the superadmin only, like the tailnet publication.
+  for (const [method, open] of [['post', true], ['delete', false]] as const) {
+    app[method]('/api/remote-access/public', async (req, res) => {
+      if (!requireSession(req, res)) return;
+      if (req.auth?.isSuperadmin !== true) {
+        res.status(403).json(apiError('superadmin_required', 'only the administrator can publish this machine'));
+        return;
+      }
+      const result = await changePublicMcp(open);
+      res.status(result.ok ? 200 : 409).json(result);
+    });
+  }
 
   app.get('/api/remote-access/clients', (req, res) => {
     const userId = requirePerson(req, res);

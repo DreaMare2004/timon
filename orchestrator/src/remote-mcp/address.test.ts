@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-remote-mcp-address-'));
 
 const { config } = await import('../config/load.js');
-const { mcpAddress } = await import('./address.js');
+const { authorizationOrigin, mcpAddress } = await import('./address.js');
 
 const cfg = config();
 const appPort = cfg.app.listen.port;
@@ -44,4 +44,20 @@ test('a path handler or a handler to another port is not an address', () => {
     { host: 'box.tail1.ts.net:443', target: 'http://127.0.0.1:1' },
   ]);
   assert.equal(out.url, null);
+});
+
+test('the funnelled address leads, and the tailnet one is kept for the consent page', () => {
+  const handlers = [{ host: 'box.tail1.ts.net', target: `http://127.0.0.1:${appPort}` }];
+  const out = mcpAddress(handlers, 'https://box.tail1.ts.net:10000');
+  assert.equal(out.url, 'https://box.tail1.ts.net:10000/mcp');
+  assert.equal(out.source, 'funnel');
+  assert.equal(out.tailnetUrl, 'https://box.tail1.ts.net/mcp');
+});
+
+test('on the funnelled origin the consent page is sent to the tailnet app, anywhere else it stays put', () => {
+  const handlers = [{ host: 'box.tail1.ts.net', target: `http://127.0.0.1:${appPort}` }];
+  const funnel = 'https://box.tail1.ts.net:10000';
+  assert.equal(authorizationOrigin(funnel, handlers, funnel), 'https://box.tail1.ts.net');
+  assert.equal(authorizationOrigin('https://box.tail1.ts.net', handlers, funnel), 'https://box.tail1.ts.net');
+  assert.equal(authorizationOrigin('http://127.0.0.1:3001', handlers, funnel), 'http://127.0.0.1:3001');
 });

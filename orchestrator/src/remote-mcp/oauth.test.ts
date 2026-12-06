@@ -482,3 +482,14 @@ test('a suspended account loses its grants', async () => {
   assert.equal((await rpc(LIST, { authorization: `Bearer ${tokens.access_token}` })).status, 401);
   assert.equal((await token({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId })).status, 400);
 });
+
+test('only the administrator, on a session, publishes the MCP endpoint on the internet', async () => {
+  for (const method of ['POST', 'DELETE']) {
+    const anonymous = await fetch(`${base}/api/remote-access/public`, { method });
+    assert.equal(anonymous.status, 401);
+    const daemon = await fetch(`${base}/api/remote-access/public`, { method, headers: { authorization: `Bearer ${DAEMON_TOKEN}` } });
+    assert.equal(daemon.status, 403);
+    const member = await fetch(`${base}/api/remote-access/public`, { method, headers: { cookie: sessionCookie(bob.id) } });
+    assert.equal(member.status, 403);
+  }
+});

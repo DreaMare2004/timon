@@ -643,6 +643,7 @@
     "password_required": "Saisissez votre mot de passe.",
     "terminal_session_required": "Le terminal s'ouvre depuis votre navigateur connecté.",
     "terminal_forbidden": "Ce compte ne peut pas ouvrir de terminal.",
+    "superadmin_required": "Seul l'administrateur peut faire cela.",
     "terminal_disabled": "Le terminal web est désactivé.",
     "terminal_status_failed": "L'état du terminal n'a pas pu être lu.",
     "terminal_limit": "Aucun terminal de plus ne peut être ouvert : {detail}",
