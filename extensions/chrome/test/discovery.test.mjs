@@ -93,20 +93,33 @@ test('a slower port with more priority still beats a faster one', async () => {
 });
 
 test('it answers as soon as the first answer is known, without waiting for hanging ports', async () => {
-  // Every port but 3001 hangs until its abort signal fires (the 1.5 s timeout), like a firewalled one.
+  // Port 3000 hangs until its abort signal fires, like a firewalled one; 3001 answers at once. The result must wait for the
+  // higher-priority port to fail, and for nothing else. Ordering of events, not wall-clock time, so a loaded runner cannot flake.
+  const events = [];
   const fetchImpl = (url, { signal }) => (url.includes(':3001')
     ? Promise.resolve({ ok: true, json: async () => ({ product: 'timon', pairing: true }) })
-    : new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('timeout')))));
-  const started = Date.now();
-  assert.equal(await findTimon(['http://127.0.0.1:3000', 'http://127.0.0.1:3001'], { fetchImpl, timeoutMs: 300 }), 'http://127.0.0.1:3001');
-  assert.ok(Date.now() - started >= 250, 'waits for the higher-priority port to fail');
+    : new Promise((_, reject) => signal.addEventListener('abort', () => { events.push('aborted 3000'); reject(new Error('timeout')); })));
+  const found = await findTimon(['http://127.0.0.1:3000', 'http://127.0.0.1:3001'], { fetchImpl, timeoutMs: 20 });
+  events.push('resolved');
+  assert.equal(found, 'http://127.0.0.1:3001');
+  assert.deepEqual(events, ['aborted 3000', 'resolved'], 'waits for the higher-priority port to fail before answering');
 });
 
 test('when nothing answers, the whole search lasts one timeout, not one per port', async () => {
-  const fetchImpl = (url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('timeout'))));
-  const started = Date.now();
-  // A short timeout and a wide margin: a loaded CI runner stretched the old 1.5 s / 2 s pair past its limit. Probing the ~40
-  // ports one after the other would take 40 x 300 ms, far over the bound.
-  assert.equal(await findTimon(candidateOrigins(undefined, normalizeBaseUrl), { fetchImpl, timeoutMs: 300 }), null);
-  assert.ok(Date.now() - started < 3000);
+  // Every probe hangs until its own abort. The search is bounded by one timeout only if every probe is started up front, in
+  // parallel: count the probes in flight before any of them is aborted, instead of measuring elapsed time.
+  const candidates = candidateOrigins(undefined, normalizeBaseUrl);
+  let started = 0;
+  let abortedBeforeAllStarted = 0;
+  const fetchImpl = (url, { signal }) => new Promise((_, reject) => {
+    started++;
+    signal.addEventListener('abort', () => {
+      if (started < candidates.length) abortedBeforeAllStarted++;
+      reject(new Error('timeout'));
+    });
+  });
+  const search = findTimon(candidates, { fetchImpl, timeoutMs: 20 });
+  assert.equal(started, candidates.length, 'every port is probed at once, none waits for the previous one');
+  assert.equal(await search, null);
+  assert.equal(abortedBeforeAllStarted, 0);
 });
