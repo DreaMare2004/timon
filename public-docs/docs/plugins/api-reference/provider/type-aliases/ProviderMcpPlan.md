@@ -10,6 +10,16 @@ CLI with `runtime.mcp.serialize*`.
 
 ## Properties
 
+### allAccountConnectorsExcluded?
+
+> `readonly` `optional` **allAccountConnectorsExcluded?**: `boolean`
+
+True when every claude.ai account connector Timon knows (and at least one) is excluded, so a CLI
+that can switch such connectors off as a whole may do so: its tool rules do not stop it from
+sending their server instructions in every request.
+
+***
+
 ### commandPolicy
 
 > `readonly` **commandPolicy**: *typeof* `COMMAND_POLICY`

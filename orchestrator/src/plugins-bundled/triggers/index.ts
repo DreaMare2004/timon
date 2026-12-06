@@ -16,6 +16,7 @@ import { daemonMessage } from '../../daemon-message.js';
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
 import { bus, type BusEvent } from '../../bus.js';
+import { whenHttpListening } from '../../http-ready.js';
 import { createNotification } from '../../notifications.js';
 import { emitAutomationEvent } from '../../plugins/automation-events.js';
 import { registerActionProvider } from '../../triggers/actions.js';
@@ -56,15 +57,28 @@ export const inject = manifest.inject;
 const SCHEDULE_TICK_MS = 30_000;
 const BUS_KINDS = new Set<BusEvent['kind']>(['task_done', 'task_blocked', 'mission_complete', 'agent_message', 'notifications_changed', 'todo_done', 'todo_resolved']);
 
-function startScheduleSource(): () => void {
+/**
+ * The first tick claims and fires the occurrences missed while the daemon was
+ * down, and a script action may call the daemon back: it waits for the HTTP
+ * server to listen (#290). Nothing is claimed before, so no occurrence is lost
+ * or doubled — it simply fires a few seconds later. `armSchedules` stays
+ * immediate: it only computes next dates.
+ */
+export function startScheduleSource(
+  whenReady: (fn: () => void) => () => void = whenHttpListening,
+  run: () => void = tickSchedules,
+): () => void {
   armSchedules();
   const tick = () => {
-    try { tickSchedules(); } catch (err) { console.error('[triggers] schedule tick error:', err); }
+    try { run(); } catch (err) { console.error('[triggers] schedule tick error:', err); }
   };
-  tick();
-  const timer = setInterval(tick, SCHEDULE_TICK_MS);
-  console.log(`[triggers] schedule source started (interval=${SCHEDULE_TICK_MS}ms)`);
-  return () => clearInterval(timer);
+  let timer: NodeJS.Timeout | undefined;
+  const cancelWait = whenReady(() => {
+    tick();
+    timer = setInterval(tick, SCHEDULE_TICK_MS);
+  });
+  console.log(`[triggers] schedule source started (interval=${SCHEDULE_TICK_MS}ms, first tick once the API listens)`);
+  return () => { cancelWait(); if (timer) clearInterval(timer); };
 }
 
 /**

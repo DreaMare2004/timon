@@ -38,6 +38,7 @@ import { FileContextMenu } from '@/components/chat/file-context-menu';
 import { useMultichatGrid } from './grid-hold';
 import { RAIL_ICON_BUTTON, type ControlVariant } from './controls';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import { agentLabel } from '@/lib/agent-label';
 
 type AgentState = 'thinking' | 'idle' | 'needs_action' | 'recent_done' | string;
 
@@ -529,7 +530,7 @@ function AgentRow({
     >
       <AgentAvatar agent={agent} project={project} color={color} state={state} className="size-6" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[11px] font-medium text-foreground">{agent.name}</span>
+        <span className="block truncate text-[11px] font-medium text-foreground">{agentLabel(agent)}</span>
         {agent.role && (
           <span className="block truncate text-[9.5px] text-muted-foreground">{agent.role}</span>
         )}
@@ -590,8 +591,8 @@ function AgentHandle({
         }
       }}
       onContextMenu={splitActions.length > 0 ? (e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
-      aria-label={t('multichat.rail.place', { name: agent.name })}
-      title={t('multichat.rail.hint', { name: agent.name })}
+      aria-label={t('multichat.rail.place', { name: agentLabel(agent) })}
+      title={t('multichat.rail.hint', { name: agentLabel(agent) })}
       className={cn('cursor-grab active:cursor-grabbing', className)}
     >
       {children}

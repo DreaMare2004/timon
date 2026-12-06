@@ -10,6 +10,7 @@ import { parseHistoryPurgedDays, purgeNotice } from '@/lib/mission-history-purge
 import {
   chatCacheEpoch, forgetChatMission, getCachedChatMission, historyDeltaUrl, newestEventId, parseHistoryDelta, putCachedChatMission,
 } from '@/lib/chat-mission-cache';
+import { GOOGLE_CONTENT_FIELD, googleContentGone, holdsGoogleContent, readGoogleContentMark, type GoogleContentMark } from '@/lib/google-content';
 import { openChat } from '@/lib/chat-navigation';
 import { sharedGet } from '@/lib/shared-read';
 import { markConversationShown, useAfterConversation } from '@/lib/load-priority';
@@ -103,10 +104,20 @@ import {
 import { scriptChangedOf, scriptPreviewsOf, type ScriptPreview } from '@/lib/script-preview';
 import { ScriptChangedNotice, ScriptPreviewList } from '@/components/chat/script-preview-list';
 import { CrossProjectNotice } from '@/components/chat/cross-project-notice';
+import { ShellPermissionBody } from '@/components/chat/shell-permission-body';
 import { crossProjectTargetsOf, projectsOf, type CrossProjectTarget } from '@/lib/cross-project-writes';
 import { scopeOfView, type TerminalScope } from '@/lib/terminal-web';
 import { CommandRequestCard } from '@/components/chat/command-request-card';
 import { ChatSecretRequestSlot } from '@/components/chat/secret-request-card';
+import { ChatElicitationSlot } from '@/components/chat/elicitation-card';
+import {
+  applyElicitationResolution,
+  ELICITATION_REQUEST_EVENT,
+  ELICITATION_RESOLVED_EVENT,
+  parseElicitationRequest,
+  parseElicitationResolution,
+  type ElicitationView,
+} from '@/lib/elicitations';
 import {
   applySecretRequestResolution,
   parseSecretRequest,
@@ -115,6 +126,7 @@ import {
   SECRET_REQUEST_RESOLVED_EVENT,
   type SecretRequestView,
 } from '@/lib/secret-requests';
+import { useAgentLabel } from '@/lib/agent-label';
 import {
   applyProposalResolution,
   LAYOUT_PROPOSAL_EVENT,
@@ -250,6 +262,8 @@ import {
 } from '@/components/llm-handover-card';
 import { ExternalFileDialog } from '@/components/chat/external-file-dialog';
 import { resolveFileLink } from '@/lib/file-links';
+import { clickedUserImage, userImageHtml, userImageSrc } from '@/lib/user-image';
+import { UserImageDialog } from '@/components/chat/user-image-dialog';
 import { openAgentFile } from '@/lib/open-agent-file';
 import {
   ChatMissionsList,
@@ -390,6 +404,9 @@ type ToolUse = {
    *  cut, restarted. Client-side only, set where a turn ends
    *  (`interruptUnfinishedTools`); a result that arrives later wins. */
   interrupted?: boolean;
+  /** The result was read from a Google account (`timon_google` on its
+   *  block): shown in the Google block, never past its date. */
+  google?: GoogleContentMark;
 };
 
 /** A call over without an answer: shown cut short, never as running. */
@@ -493,7 +510,7 @@ type CommittedChat = {
 
 type Msg = {
   id: string;
-  role: 'user' | 'agent' | 'permission' | 'command' | 'proposal' | 'notice' | 'avatar' | 'ui' | 'secret' | 'fence';
+  role: 'user' | 'agent' | 'permission' | 'command' | 'proposal' | 'notice' | 'avatar' | 'ui' | 'secret' | 'fence' | 'elicitation';
   tag?: 'mission' | 'routine';
   /** Set when the `user` turn was injected by an agent or the daemon: the
    *  bubble then shows that sender, on the agent side, not "you". */
@@ -578,6 +595,8 @@ type Msg = {
   secretRequest?: SecretRequestView;
   /** A path the mission fence refused, with a folder the daemon offers to open (role === 'fence'). */
   fenceGrant?: FenceGrantView;
+  /** An MCP server asks the person to confirm or fill in a form (role === 'elicitation'). */
+  elicitation?: ElicitationView;
   /** The picture the main agent asks for in its setup conversation (role === 'avatar'). */
   avatarRequest?: SetupAvatarRequest;
   /** Out-of-conversation info line (role === 'notice'): a model change
@@ -678,6 +697,7 @@ function BubbleAvatar({ color, iconUrl, fallback, roleKey, agent }: {
   const RoleIcon = roleVisual?.icon ?? null;
   const face = useContext(BubbleFaceContext);
   const at = useContext(BubbleMessageContext);
+  const agentShown = useAgentLabel(agent ?? '');
   const look = face && agent && face.agent === agent && !isHttpUrl(iconUrl) ? face.look : null;
   // One live mascot per conversation (TODO #902): the others keep the look, still.
   const liveHere = face !== null && at !== null && at === face.live;
@@ -709,8 +729,8 @@ function BubbleAvatar({ color, iconUrl, fallback, roleKey, agent }: {
         <button
           type="button"
           onClick={() => openAgentEditor({ agent: agent! })}
-          aria-label={i18n('chatPage.editAgent', { name: agent! })}
-          title={i18n('chatPage.editAgent', { name: agent! })}
+          aria-label={i18n('chatPage.editAgent', { name: agentShown })}
+          title={i18n('chatPage.editAgent', { name: agentShown })}
           className="group block rounded-[var(--avatar-radius)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
         >
           {disc}
@@ -1956,6 +1976,8 @@ export function ChatClient({
   // survives the markdown's re-render and costs nothing per block.
   // A link to a file outside the agent's folder waits for the user's yes.
   const [externalLink, setExternalLink] = useState<string | null>(null);
+  // An image the user sent, opened from its thumbnail.
+  const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
   const agentCwdRef = useRef<string | undefined>(undefined);
   agentCwdRef.current = agent.cwd;
   useEffect(() => {
@@ -1965,6 +1987,12 @@ export function ChatClient({
       const target = ev.target as HTMLElement | null;
       const btn = target?.closest?.('.copy-btn') as HTMLElement | null;
       if (!btn) {
+        const image = ev.button === 0 ? clickedUserImage(target) : null;
+        if (image) {
+          ev.preventDefault();
+          setEnlargedImage(image);
+          return;
+        }
         // A link to a file the agent made points at the machine it runs on and
         // never works from a browser: open it in the Files viewer instead.
         const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
@@ -2888,6 +2916,9 @@ export function ChatClient({
     const shown = committedChat.current;
     const id = activeMissionId.current;
     if (!shown || !id || shown.missionId !== id || lastEventId.current === null) return;
+    // Google content is read again from the daemon, never from this cache: a
+    // disconnect or the 30-day retention erases it there, not here.
+    if (holdsGoogleContent(shown.state.messages)) { forgetChatMission(id); return; }
     putCachedChatMission<ChatCacheState>(id, {
       lastEventId: lastEventId.current,
       bytes: cacheBytes.current,
@@ -3274,7 +3305,7 @@ export function ChatClient({
     if (!target) return;
     // A card older than the mounted window has no node to scroll to yet:
     // widen the window first, this effect runs again once it is mounted.
-    const index = messages.findIndex((m) => m.perm?.request_id === target || m.cmd?.id === target || m.proposal?.id === target || m.secretRequest?.id === target || m.fenceGrant?.id === target);
+    const index = messages.findIndex((m) => m.perm?.request_id === target || m.cmd?.id === target || m.proposal?.id === target || m.secretRequest?.id === target || m.fenceGrant?.id === target || m.elicitation?.id === target);
     // Older than the loaded history: read back until it is in, page by page
     // (each page lands in `messages`, which runs this effect again).
     if (index < 0 && hasOlderHistory) {
@@ -4102,6 +4133,26 @@ export function ChatClient({
       refreshRailLive();
       return;
     }
+    // An MCP server asks the person to confirm an action or fill in a form; the
+    // agent's turn waits. The request is persisted, its outcome too (the audit
+    // line, values never included): a replay rebuilds the card as it ended.
+    if (meta.type === ELICITATION_REQUEST_EVENT) {
+      const request = parseElicitationRequest(payload);
+      if (!request) return;
+      setMessages((m) => {
+        if (m.some((x) => x.elicitation?.id === request.id)) return m;
+        return [...m, { id: 'elicitation:' + request.id, role: 'elicitation', t: fmtTimeAt(meta.timestamp), content: '', elicitation: request }];
+      });
+      refreshRailLive();
+      return;
+    }
+    if (meta.type === ELICITATION_RESOLVED_EVENT) {
+      const resolution = parseElicitationResolution(payload);
+      if (!resolution) return;
+      setMessages((m) => m.map((x) => (x.elicitation?.id === resolution.id ? { ...x, elicitation: applyElicitationResolution(x.elicitation, resolution) } : x)));
+      refreshRailLive();
+      return;
+    }
     // A screen arrangement the agent proposes (`widgets_propose`). Persisted with
     // its outcome, like a command request: a replay rebuilds the final card.
     // The main agent asks for its picture (`setup_request_avatar`): a card, answered once.
@@ -4354,7 +4405,7 @@ export function ChatClient({
         return;
       }
       let html = '';
-      const toolResults: Array<{ id: string; content: unknown; isError: boolean }> = [];
+      const toolResults: Array<{ id: string; content: unknown; isError: boolean; google: GoogleContentMark | null }> = [];
       // Browser annotations posted from the bubble: their thumbnails belong to the card.
       const attachment = readAnnotationAttachment(payload.origin);
       const annotations = attachment ? annotationCardView(attachment, userEventImages(raw)) : undefined;
@@ -4369,22 +4420,13 @@ export function ChatClient({
           if (b?.type === 'text' && typeof b.text === 'string' && b.text) {
             html += renderPromptText(b.text, payload.origin);
           } else if (b?.type === 'image' && b.source?.type === 'base64' && b.source.data && !annotations) {
-            // Whitelist the MIME type — anything else falls back to png.
-            const rawMt = String(b.source.media_type || 'image/png');
-            const mt = /^image\/(png|jpeg|jpg|gif|webp|svg\+xml)$/.test(rawMt)
-              ? rawMt : 'image/png';
-            // base64 alphabet doesn't include HTML-significant chars, so
-            // direct interpolation is safe.
-            const data = String(b.source.data).replace(/[^A-Za-z0-9+/=]/g, '');
-            const src = `data:${mt};base64,${data}`;
-            html += `<a href="${src}" target="_blank" rel="noopener noreferrer">`
-              + `<img src="${src}" alt="user image" style="max-width:280px;max-height:280px;border-radius:8px;border:1px solid hsl(var(--border));margin:.2em 0;display:inline-block;" />`
-              + `</a>`;
+            html += userImageHtml(userImageSrc(b.source.media_type, b.source.data));
           } else if (b?.type === 'tool_result' && typeof b.tool_use_id === 'string') {
             toolResults.push({
               id: b.tool_use_id,
               content: b.content,
               isError: b.is_error === true,
+              google: readGoogleContentMark(b[GOOGLE_CONTENT_FIELD]),
             });
           }
         }
@@ -4398,9 +4440,13 @@ export function ChatClient({
               const tr = toolResults.find((x) => x.id === t.id);
               if (!tr || t.result) return t;
               touched = true;
+              // Google content past its date is not even kept: the block
+              // shows the expiry marker, whatever the daemon still stored.
+              const gone = googleContentGone(tr.google, Date.now());
               return {
                 ...t,
-                result: { text: toolResultText(tr.content), isError: tr.isError },
+                result: { text: gone ? '' : toolResultText(tr.content), isError: tr.isError },
+                ...(tr.google ? { google: tr.google } : {}),
               };
             });
             return touched ? { ...msg, tools } : msg;
@@ -5430,7 +5476,8 @@ export function ChatClient({
     [bindMission],
   );
 
-  const placeholder = useMemo(() => i18n('chatPage.messagePlaceholder', { name: agent.name }), [agent.name]);
+  const agentShown = useAgentLabel(agent.name);
+  const placeholder = useMemo(() => i18n('chatPage.messagePlaceholder', { name: agentShown }), [agentShown]);
 
   const toggleDictation = useCallback(() => {
     if (recording) {
@@ -6500,7 +6547,7 @@ export function ChatClient({
                 <p className="my-12 text-center text-[12.5px] text-muted-foreground/70">
                   {freshStart.current
                     ? i18n('chatSurface.newConversationEmpty')
-                    : i18n('chatSurface.missionEmpty', { agent: agent.name })}
+                    : i18n('chatSurface.missionEmpty', { agent: agentShown })}
                 </p>
               )}
               {(threadStart > 0 || hasOlderHistory) && (
@@ -6523,7 +6570,7 @@ export function ChatClient({
                   agentName={agent.name}
                   accent={accentColor}
                   highlighted={Boolean(
-                    highlightedPermId && (m.perm?.request_id ?? m.cmd?.id ?? m.proposal?.id ?? m.secretRequest?.id ?? m.fenceGrant?.id) === highlightedPermId,
+                    highlightedPermId && (m.perm?.request_id ?? m.cmd?.id ?? m.proposal?.id ?? m.secretRequest?.id ?? m.fenceGrant?.id ?? m.elicitation?.id) === highlightedPermId,
                   )}
                   terminalScope={terminalScope}
                   iconUrl={avatarIconUrl}
@@ -6682,6 +6729,7 @@ export function ChatClient({
               placeholder,
               send,
               taRef,
+              threadRef: scrollRef,
               fileRef,
               pendingImages,
               setPendingImages,
@@ -7214,6 +7262,7 @@ export function ChatClient({
         onClose={() => setExternalLink(null)}
         onConfirm={(path) => { setExternalLink(null); void openAgentFile(agentId, path, true); }}
       />
+      <UserImageDialog src={enlargedImage} onClose={() => setEnlargedImage(null)} />
   </ChatEditProvider></ComposerReplyProvider>);
   if (chrome) return <BubbleFaceContext.Provider value={bubbleFace}><WithoutChatChrome>{body}</WithoutChatChrome></BubbleFaceContext.Provider>;
   return (
@@ -7307,6 +7356,8 @@ function MessageBody({
   // Read before the early returns: a notice, a handover card and a bubble are
   // three exits of the SAME component, and a hook may not sit behind one.
   const appearance = useChatAppearance();
+  // The name people read; `agentName` stays the identifier links and avatars are keyed by.
+  const agentShown = useAgentLabel(agentName);
   const me = useMe();
   const editing = useEditingMessage(msg.eventId);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -7415,6 +7466,21 @@ function MessageBody({
       </div>
     );
   }
+  if (msg.role === 'elicitation' && msg.elicitation) {
+    return (
+      <div
+        // Same columns as the bubbles above and below: the request comes through the agent's call.
+        className={cn('grid w-full min-w-0 grid-cols-1 items-start gap-3 scroll-mt-24', !compact && 'sm:grid-cols-[34px_minmax(0,1fr)_34px]')}
+        data-perm-id={msg.elicitation.id}
+      >
+        {compact ? null : <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}
+        <div className="flex min-w-0 flex-col gap-1">
+          <ChatElicitationSlot request={msg.elicitation} highlighted={highlighted} />
+          <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{msg.t}</span>
+        </div>
+      </div>
+    );
+  }
   if (msg.role === 'fence' && msg.fenceGrant) {
     return (
       <div
@@ -7500,14 +7566,14 @@ function MessageBody({
               isUser ? 'text-primary' : 'text-foreground',
             )}
           >
-            {isUser ? (human?.name.trim() || 'you') : sender ? sender.name : msg.voice === 'voice' ? 'GPT-Live' : (
+            {isUser ? (human?.name.trim() || 'you') : sender ? sender.label : msg.voice === 'voice' ? 'GPT-Live' : (
               <button
                 type="button"
                 onClick={() => openAgentEditor({ agent: agentName })}
-                title={i18n('chatPage.editAgent', { name: agentName })}
+                title={i18n('chatPage.editAgent', { name: agentShown })}
                 className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
               >
-                {agentName}
+                {agentShown}
               </button>
             )}
           </span>
@@ -7602,7 +7668,7 @@ function MessageBody({
           {msg.thinking && <ThinkingBlock text={msg.thinking} />}
           {msg.reply && <ReplyQuote reply={msg.reply} />}
           {html && (
-            <div dangerouslySetInnerHTML={{ __html: html }} />
+            <div data-chat-quote-source={msg.role === 'agent' || sender ? '' : undefined} dangerouslySetInnerHTML={{ __html: html }} />
           )}
           {msg.annotations && <AnnotationCard card={msg.annotations} />}
           {msg.media && missionId && msg.media.map((block) => (
@@ -7727,6 +7793,7 @@ function PermissionCard({
   // ourselves to make it obvious the click was a no-op.
   const [localState, setLocalState] = useState<PermissionState | null>(null);
   const effectiveState: PermissionState = localState ?? perm.state;
+  const agentShown = useAgentLabel(agentName);
 
   // Specialised AskUserQuestion form state: per-question selected labels.
   // Initialised to first option when single-select; empty array for
@@ -7915,6 +7982,11 @@ function PermissionCard({
     try { return JSON.stringify(perm.input, null, 2); } catch { return String(perm.input); }
   })();
   const request = permissionRequestText(perm.tool_name, perm.input);
+  // Bash's own description, not the generic sentence: the command is already shown.
+  const shellIntent = (() => {
+    const d = (perm.input as { description?: unknown } | null)?.description;
+    return typeof d === 'string' && d.trim() ? d.trim() : null;
+  })();
   return (
     <div
       // Trailing 34px column: no avatar on this side, but the message rows
@@ -7927,10 +7999,10 @@ function PermissionCard({
       <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
-          <span className="tabular-nums text-[11.5px] font-medium text-foreground">{agentName}</span>
+          <span className="tabular-nums text-[11.5px] font-medium text-foreground">{agentShown}</span>
           {!hideToolNoise && (
             <span className="rounded border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.08)] px-1.5 py-0.5 tabular-nums text-[10px] lowercase text-[hsl(var(--warning))]">
-              {i18n('chatSurface.permission')}
+              {perm.shell_command ? i18n('terminal.request.badge') : i18n('chatSurface.permission')}
             </span>
           )}
           <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{msg.t}</span>
@@ -7968,7 +8040,7 @@ function PermissionCard({
                 {i18n('chatPage.formNotDisplayable')}
               </div>
               <div className="text-[12.5px] text-muted-foreground">
-                {i18n('chatPage.formNotDisplayableBody', { agentName })}
+                {i18n('chatPage.formNotDisplayableBody', { agentName: agentShown })}
               </div>
               {effectiveState === 'pending' ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -8035,6 +8107,25 @@ function PermissionCard({
               }
               preamble={!hideToolNoise}
             />
+          ) : perm.shell_command ? (
+            <ShellPermissionBody
+              agentName={agentName}
+              command={perm.shell_command}
+              intent={shellIntent}
+              state={effectiveState}
+              busy={busy}
+              offersAllow={offersAllow}
+              scopes={perm.scopes ?? []}
+              motif={perm.motif}
+              offersPaste={offersPaste}
+              onAllow={(scope) => void resolve('allow', { origin: 'ui_card_allow', ...(scope ? { scope } : {}) })}
+              onPaste={() => void paste()}
+              onDeny={() => void resolve('deny', { origin: 'ui_card_deny', message: DENY_USER_DENIED })}
+            >
+              {perm.cross_project && <CrossProjectNotice targets={perm.cross_project} />}
+              {perm.script_previews && <ScriptPreviewList previews={perm.script_previews} />}
+              {perm.script_changed && <ScriptChangedNotice paths={perm.script_changed} />}
+            </ShellPermissionBody>
           ) : (
             <>
               <div className="font-medium">{request.heading}</div>
@@ -8053,10 +8144,7 @@ function PermissionCard({
                 </pre>
               )}
               {perm.script_previews && (
-                <ScriptPreviewList
-                  previews={perm.script_previews}
-                  remembered={offersAllow && effectiveState === 'pending' && (perm.scopes ?? []).length > 0}
-                />
+                <ScriptPreviewList previews={perm.script_previews} />
               )}
               {perm.script_changed && <ScriptChangedNotice paths={perm.script_changed} />}
               <div className="mt-3 flex items-center gap-2">
@@ -8080,9 +8168,13 @@ function PermissionCard({
                         disabled={busy}
                         onClick={() => resolve('allow', { origin: 'ui_card_allow', scope })}
                         title={perm.motif ? i18n('chatPage.allowCovers', { motif: perm.motif }) : undefined}
-                        className="h-7 gap-1.5"
+                        className="h-7 min-w-0 gap-1.5"
                       >
                         {scope === 'session' ? i18n('chatPage.allowSession') : i18n('chatPage.allowAlways')}
+                        {/* What "always" will answer from now on, said before the click (`npm test …`). */}
+                        {scope === 'always' && perm.motif && (
+                          <span data-approval-motif className="min-w-0 max-w-[16rem] truncate opacity-70">{perm.motif}</span>
+                        )}
                       </Button>
                     ))}
                     {offersPaste && (
@@ -8266,6 +8358,7 @@ const StreamingBubble = memo(function StreamingBubble({
   const { flatBubbles } = useChatAppearance();
   const bubbleRef = useRef<HTMLDivElement>(null);
   useGlassBubble(bubbleRef);
+  const agentShown = useAgentLabel(agentName);
   return (
     <div className={cn(
       'grid grid-cols-1 items-start gap-3',
@@ -8277,7 +8370,7 @@ const StreamingBubble = memo(function StreamingBubble({
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
           <span className="tabular-nums text-[11.5px] font-medium text-foreground">
-            {agentName}
+            {agentShown}
           </span>
           <span className="text-[10.5px] tabular-nums" suppressHydrationWarning>{nowTime()}</span>
         </div>
@@ -8315,6 +8408,7 @@ const Thinking = memo(function Thinking({
   // user sees what claude is actually doing between bubbles — otherwise
   // a long stretch of "thinking" looks like a frozen UI.
   const label = hint ? `running ${toolLabel(hint)}` : 'thinking';
+  const agentShown = useAgentLabel(agentName);
   // Same skin as the agent bubbles it stands in for: a frame here while the
   // replies are flat made the indicator the only boxed thing in the thread.
   const { flatBubbles } = useChatAppearance();
@@ -8329,7 +8423,7 @@ const Thinking = memo(function Thinking({
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
           <span className="tabular-nums text-[11.5px] font-medium text-foreground">
-            {agentName}
+            {agentShown}
           </span>
           <span className="text-[10.5px] tabular-nums" suppressHydrationWarning>{nowTime()}</span>
         </div>

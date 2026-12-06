@@ -58,6 +58,10 @@
 #     run npm ci, so the pair is within reach of the locked dependencies'
 #     install scripts; build-package.mjs keeps the key variables out of their
 #     environment, and the key files exist only for the build's duration;
+#   - the build also gets Timon's Google agents OAuth client, a desktop-app
+#     pair Google does not hold confidential but asks us to keep to ourselves:
+#     build-package.mjs writes it to a git-ignored file the signed daemon
+#     carries, and keeps its variables out of the build steps too;
 #   - the attestation token never shares a job with npm or the built code;
 #   - the manifest keys live in the approved job only, which installs
 #     nothing: it runs publish.mjs (plain Node, no dependency) and curl;
@@ -184,8 +188,10 @@ jobs:
   # The build steps live in build-packages.yml, which nightly.yml calls too:
   # what a release runs is built every night. A job that calls a reusable
   # workflow takes no environment nor time limit of its own: the called job
-  # declares `release-build` and its 150 minutes. The two secrets are passed
-  # by name and resolved there, in that environment.
+  # declares `release-build` and its 150 minutes. The four secrets are passed
+  # by name and resolved there, in that environment: the Ed25519 release pair,
+  # and Timon's Google agents OAuth client, which the package ships and the
+  # repository never holds (none: the package's Google connector says so).
   build:
     name: build
     needs: check
@@ -207,6 +213,8 @@ jobs:
     secrets:
       TIMON_RELEASE_PRIVATE_KEY: ${{ secrets.TIMON_RELEASE_PRIVATE_KEY }}
       TIMON_RELEASE_PUBLIC_KEY: ${{ secrets.TIMON_RELEASE_PUBLIC_KEY }}
+      TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID: ${{ secrets.TIMON_BUILD_GOOGLE_AGENT_CLIENT_ID }}
+      TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET: ${{ secrets.TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET }}
 
   # The packages as a user gets them: installed, started, checked. Hosted
   # runners only, no secret, no token. The draft waits for it, so a package

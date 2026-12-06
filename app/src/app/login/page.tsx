@@ -61,12 +61,14 @@ export default function LoginPage() {
   }, [toWelcome]);
 
   const welcome = me?.welcome ?? null;
+  const emailCodeRequired = me?.emailCodeRequired === true;
   useEffect(() => {
     if (!me?.user) return;
     let alive = true;
     // An outside app's consent sent the person here: back to it, nowhere else.
-    const back = loginReturnPath(new URLSearchParams(window.location.search).get('next'));
-    void (back ? Promise.resolve(back) : signedInTarget({ welcome })).then((target) => {
+    // An address still waiting for its code comes first: the consent routes refuse that session.
+    const back = emailCodeRequired ? null : loginReturnPath(new URLSearchParams(window.location.search).get('next'));
+    void (back ? Promise.resolve(back) : signedInTarget({ welcome, emailCodeRequired })).then((target) => {
       // Authentication changes every viewer-scoped store and SSE subscription.
       // A soft navigation retains the root layout mounted anonymously, its
       // failed stream and its cached permissions. Start a fresh document.
@@ -75,7 +77,7 @@ export default function LoginPage() {
       window.location.replace(target);
     });
     return () => { alive = false; };
-  }, [me?.user, welcome]);
+  }, [me?.user, welcome, emailCodeRequired]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

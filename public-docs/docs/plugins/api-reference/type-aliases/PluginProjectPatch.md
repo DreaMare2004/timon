@@ -5,7 +5,8 @@
 
 > **PluginProjectPatch** = `Partial`\<`Omit`\<[`PluginProjectInput`](PluginProjectInput.md), `"slug"` \| `"cwd"`\>\> & `object`
 
-Fields of `PluginProjectInput` to change; an empty string clears `workspace`, `speech`, `icon`, `kind`.
+Fields of `PluginProjectInput` to change; an empty string clears `workspace`, `speech`, `icon`, `kind`,
+and puts `color` back on the colour drawn from the name. A field left out keeps its value.
 
 ## Type Declaration
 

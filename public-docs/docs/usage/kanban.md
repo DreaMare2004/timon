@@ -66,7 +66,8 @@ tab tells what it already holds:
   Markdown: **Preview** shows it as the agent's brief will read.
 - **Execution**: the agent, chosen from cards with its picture and role; the
   model, with its logo (**Project role** shows the model the task inherits);
-  the backend that goes with it; the permission mode; the fallback if the quota
+  the backend that goes with it; the permission mode, among those that backend
+  can run ([Auto](agents.md) only where its CLI has a judge); the fallback if the quota
   runs out, or **Never switch on its own**; and for a `code` task, the pipeline
   (set at creation only).
 - **Dependencies**: the tasks that must be done before this one starts, with a
@@ -370,6 +371,8 @@ A task whose mission stops before the agent closed it (crash, timeout, process k
 An agent that ends its turn with its task still open is asked twice whether it is finished. If it still leaves the task open and then stays idle until Timon stops it, the task is not retried: it is closed as **Done** with a comment saying the agent reported nothing, and a review closed that way has no verdict, so it is blocked for you or the orchestrator to decide. This close does not count as a failure. Only Timon's own stop of an idle agent counts: if you stop the mission yourself, stop its agent or project, or reload the agent's configuration, the task follows the usual path.
 
 An agent can no longer restart such a task as it is: it has to change its agent, backend or model in the same update (clearing a backend or model the task was pinned to counts, the project's default then applies), and its restart waits a few minutes. After six failures, only you can restart it, by setting it back to Pending from the Kanban or with `timon task update <id> --status PENDING` in a terminal. Your restart starts at once and gives the task a fresh set of retries. Fix the cause shown in the reason first: restarting a task without changing anything gives the same failure.
+
+A task blocked by a usage limit waits for the quota to reopen, and restarts on its own after that. To run it now instead, run `timon task retry TASK_ID` (agents: `kanban_retry`): the task goes back to Pending at once, the wait is cleared, and it keeps its place in its chain (review round, series, branch and worktree). Add `--agent NAME` to run it on another agent, or `--backend NAME --model SLUG` (both, taken from `timon backends`) to run it on another backend. Only a Blocked task can be retried; any other status is refused. A retry from an agent follows the same limits as a restart through `timon task update` (see below).
 
 Interruptions caused by a usage limit, an account without credit or a backend that is unavailable are not counted: those tasks move to their fallback plan, or restart on their own once the backend reopens. The exception is a task whose mission keeps stopping while its backend is out of quota, with no sign of the limit in that mission's own output: after three such stops, the next ones count as ordinary failures.
 

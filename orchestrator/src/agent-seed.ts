@@ -24,9 +24,9 @@ import { loadConfig, missionModel } from './agent-config.js';
 import { canonicalAgentRoleId } from './agent-roles.js';
 import { dbApi } from './db.js';
 import { mainAgentName, projectOrchestratorName } from './main-agent.js';
-import { asBackendName, backendForModel } from './backends/index.js';
+import { asBackendName, backendForModel, implicitBackendName } from './backends/index.js';
 import { oneShotProviderIds } from './backends/registry.js';
-import { catalogClaimsModel } from './backends/catalog.js';
+import { catalogClaimsModel, defaultPermissionModeFor } from './backends/catalog.js';
 import { baseBackendId } from './backends/instance-id.js';
 import { missionOverrideAuthority, taskOverrideRefusal } from './users/privileged-overrides.js';
 
@@ -48,13 +48,12 @@ export function roleForTaskType(type: string): string {
 /** `name` is the agent being seeded — it is NOT always `<slug>.<role>`: a
  *  project can pin any agent to a role, and its prompt must call it by the
  *  name it actually carries. */
-type RoleDefaults = { permissionMode: string; prompt: (slug: string, name: string) => string };
+type RoleDefaults = { prompt: (slug: string, name: string) => string };
 
 const NO_COAUTHOR = 'No "Claude" / "Anthropic" / "Codex" / "Co-Authored-By" mention in commits.';
 
 const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
   coder: {
-    permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, the code/editing executor of project \`${slug}\`.
 
 ## Context
@@ -72,7 +71,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
 - ${NO_COAUTHOR}`,
   },
   reviewer: {
-    permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, the reviewer of the branches produced by the coder of project \`${slug}\`.
 
 ## Context
@@ -88,7 +86,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
 - Long comment → pass it with \`--comment-file PATH\` or \`--comment-stdin < PATH\` (redirected stdin, never a pipe), never as a huge inline shell argument (quoting can truncate the JSON and break the verdict parse).`,
   },
   merger: {
-    permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, who merges the review-approved branches of project \`${slug}\` into the base (\`main\`).
 
 ## Approach
@@ -103,7 +100,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
 - ${NO_COAUTHOR}`,
   },
   research: {
-    permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, the investigation/planning agent of project \`${slug}\`.
 
 ## Context
@@ -116,7 +112,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
 - You do not modify the code (read-only). Close with \`timon task done --comment\`.`,
   },
   ops: {
-    permissionMode: 'auto',
     prompt: (slug, name) => `You are \`${name}\`, the ops/maintenance agent of project \`${slug}\`.
 
 ## Context
@@ -138,7 +133,6 @@ const ROLE_DEFAULTS: Record<string, RoleDefaults> = {
  * tour (`ensureProjectOrchestrator`).
  */
 ROLE_DEFAULTS.orchestrator = {
-  permissionMode: 'auto',
   prompt: (slug, name) => `You are \`${name}\`, the orchestrator of the project \`${slug}\`.
 
 ## Your job
@@ -484,7 +478,9 @@ export function ensureProjectAgent(
     project: opts.slug,
     ...(backend ? { backend } : {}),
     ...(model ? { model } : {}),
-    permission_mode: opts.permissionMode ?? defaults.permissionMode,
+    // Every role works in its project: `auto` where the backend has a judge behind
+    // it, `acceptEdits` where it has none, never `plan`.
+    permission_mode: opts.permissionMode ?? defaultPermissionModeFor(backend ?? implicitBackendName()),
     role,
   };
   try {

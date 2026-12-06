@@ -142,7 +142,8 @@ What to tell a user whose agent answers `auth_required`: the command its own CLI
 
 > `optional` **env**(`spawn`): `Record`\<`string`, `string`\>
 
-Environment for the agent's process, on top of the profile's.
+Environment for the agent's process, on top of the profile's. `spawn` is this launch: whether it
+is a one-shot, whether its fence refuses Unix sockets (`unixSocketsDenied`), and so on.
 
 #### Parameters
 
@@ -153,3 +154,24 @@ Environment for the agent's process, on top of the profile's.
 #### Returns
 
 `Record`\<`string`, `string`\>
+
+***
+
+### launchArgs()?
+
+> `optional` **launchArgs**(`spawn`): readonly `string`[]
+
+Arguments added after `args` for this launch, from what `spawn` says of it (its permission mode in
+`spawn.cfg.permission_mode`, whether it is a one-shot…): a flag the agent only takes at start, such as
+one that lifts its own sandbox under `bypassPermissions`. Never given to the model probe. A session's
+permission mode is fixed at launch, so the flag holds for the whole process.
+
+#### Parameters
+
+##### spawn
+
+[`BuildSpawnOpts`](BuildSpawnOpts.md)
+
+#### Returns
+
+readonly `string`[]

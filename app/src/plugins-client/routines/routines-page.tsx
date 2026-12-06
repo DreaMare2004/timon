@@ -1,5 +1,6 @@
 'use client';
 
+import { useAgentLabels } from '@/lib/agent-label';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -62,6 +63,7 @@ function RoutineDialog({
   onSaved: () => void;
   onClose: () => void;
 }) {
+  const labelOf = useAgentLabels();
   const isEdit = !!routine;
   const [name, setName] = useState(routine?.name ?? '');
   const [agent, setAgent] = useState(routine?.agent_name ?? agents[0]?.name ?? '');
@@ -165,7 +167,7 @@ function RoutineDialog({
                 className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
               >
                 {agents.map((a) => (
-                  <option key={a.name} value={a.name}>{a.name}</option>
+                  <option key={a.name} value={a.name}>{labelOf(a.name)}</option>
                 ))}
               </select>
             </div>
@@ -254,6 +256,7 @@ function RoutineDialog({
 }
 
 export function RoutinesClient() {
+  const labelOf = useAgentLabels();
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [showNew, setShowNew] = useState(false);
@@ -359,7 +362,7 @@ export function RoutinesClient() {
               </span>
             )}
             <span className="rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
-              → {r.agent_name}
+              → {labelOf(r.agent_name)}
             </span>
             <div className="hidden md:flex flex-col items-end text-[10.5px] text-muted-foreground/70 tabular-nums leading-tight">
               <span>{t('routinesPage.next', { date: fmtDate(r.next_run_at) })}</span>

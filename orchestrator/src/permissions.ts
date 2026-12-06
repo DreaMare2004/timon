@@ -48,14 +48,15 @@ import {
 import { seriesPlanDefaults } from './series-plan-defaults.js';
 import { planLanding, planLandingForm } from './plan-landing.js';
 import type { ApprovalScope } from './backends/types.js';
-import { approvalMotif, findApproval, motifLabel, rememberApproval, rememberableScopes, shellCommandOfTool } from './approval-rules.js';
+import { findApproval, rememberApproval, rememberableCoverage, shellCommandOfTool, type ApprovalCall } from './approval-rules.js';
+import { agentForbiddenCommand, agentForbiddenReason } from './backends/command-policy.js';
 import { loadConfig } from './agent-config.js';
 import {
   MAX_HASH_BYTES, scriptPreviews, scriptsChanged, type ScriptCheck, type ScriptPreview, type ScriptPreviews,
 } from './script-preview.js';
 import type { PushFanoutResult } from './notifications.js';
-import { ownerCanPaste, pasteReply, shellCommandOf } from './plugins-bundled/terminal-web/command-requests.js';
-import { emitQuestionEvent, type QuestionActor, type QuestionSnapshot } from './question-bus.js';
+import { ownerCanPaste, pasteReply, shellCommandOf, takeCommandGrant } from './plugins-bundled/terminal-web/command-requests.js';
+import { emitQuestionEvent, type FormQuestionKind, type FormQuestionSnapshot, type QuestionActor, type QuestionSnapshot } from './question-bus.js';
 import { formMessageOf, postAgentMessage, withoutFormMessage } from './chat-post.js';
 
 /**
@@ -143,6 +144,18 @@ export type PasteDecision = { behavior: 'paste' };
 export type PermissionAnswer = PermissionDecision | PasteDecision;
 /** Buttons of a shell-command card, in display order. Other cards keep Allow / Deny. */
 export const SHELL_CARD_CHOICES = ['allow', 'paste', 'deny'] as const;
+/** A shell command the product forbids to every agent (`agentForbiddenCommand`): the person runs it, or nobody. */
+export const FORBIDDEN_SHELL_CARD_CHOICES = ['paste', 'deny'] as const;
+
+/**
+ * What the agent reads when it calls a command no agent may run and its owner
+ * has no terminal to run it in: refused at once, no card. A card would offer
+ * only "Deny", and an "Allow" would be refused by the agent's own CLI anyway.
+ */
+export function forbiddenShellMessage(rule: string): string {
+  return `${agentForbiddenReason(rule)} Nothing ran. Do not retry it and do not paste it in the chat: `
+    + 'write the command in your final report for the user to run themselves.';
+}
 
 type Pending = {
   id: string;
@@ -167,8 +180,8 @@ type Pending = {
   script_previews?: ScriptPreview[];
   /** Their fingerprints, read again on approval. Never leaves the daemon. */
   script_checks?: ScriptCheck[];
-  /** The digest a remembered approval of this card is bound to (`ScriptPreviews.state`). */
-  script_state?: string;
+  /** Cf. `RequestInput.acp`: what Timon remembers of an ACP call. Never leaves the daemon. */
+  acp?: ApprovalCall['acp'];
   /** Files too large to fingerprint: an Allow is refused. */
   script_too_large?: string[];
   /** Cf. `RequestInput.crossProject`: the other projects' files this call would write. */
@@ -220,11 +233,11 @@ function resolvedKey(missionId: string, toolUseId: string): string {
 }
 
 /** A pending card as it can be shown: no callback, no host path. */
-type PendingView = Omit<Pending, 'resolve' | 'onPaste' | 'script_checks' | 'script_state' | 'script_too_large'>;
+type PendingView = Omit<Pending, 'resolve' | 'onPaste' | 'script_checks' | 'acp' | 'script_too_large'>;
 
 function viewOf(p: Pending): PendingView {
   const {
-    resolve: _, onPaste: _onPaste, script_checks: _checks, script_state: _state, script_too_large: _large, ...rest
+    resolve: _, onPaste: _onPaste, script_checks: _checks, acp: _acp, script_too_large: _large, ...rest
   } = p;
   return rest;
 }
@@ -313,13 +326,13 @@ export function getPending(id: string): PendingView | undefined {
  * refuses it). The plugin question API lists only these: a tool-use approval is
  * not a question.
  */
-export function questionKindOf(p: Pick<Pending, 'tool_name' | 'input'>): QuestionSnapshot['kind'] | null {
+export function questionKindOf(p: Pick<Pending, 'tool_name' | 'input'>): FormQuestionKind | null {
   if (p.tool_name !== 'ask_user' || validateAskUserPayload(p.input) !== null) return null;
   return (p.input as { form?: { kind?: unknown } }).form?.kind === 'series_plan' ? 'series_plan' : 'question';
 }
 
 /** The ask_user card as a question-event or plugin reader sees it, or `null` for any other card. */
-export function questionSnapshot(p: Omit<Pending, 'resolve' | 'onPaste'>): QuestionSnapshot | null {
+export function questionSnapshot(p: Omit<Pending, 'resolve' | 'onPaste'>): FormQuestionSnapshot | null {
   const kind = questionKindOf(p);
   if (!kind) return null;
   return Object.freeze({
@@ -681,11 +694,16 @@ export type RequestInput = {
   scopes?: readonly ApprovalScope[];
   /**
    * Timon keeps session / always approvals for this request (`approval-rules.ts`).
-   * Set by the claude shim's route only: its tool names are known (`Bash` carries
-   * the command), whereas an ACP agent names a call after its kind or title, and
-   * a shell call named otherwise would be remembered as "any command".
+   * Set by the claude shim's route, and by the session gate of an ACP agent,
+   * which adds `acp`.
    */
   timonScopes?: boolean;
+  /**
+   * The request comes from an ACP agent, which names a call after its kind or
+   * its title: only its shell calls (kind `execute`) and its edits (kind
+   * `edit`, with the files it names) can be remembered.
+   */
+  acp?: ApprovalCall['acp'];
   /**
    * Called once, with the command, when the owner answers "Paste into a
    * terminal". For a caller whose agent never reads the deny message: an ACP
@@ -810,8 +828,7 @@ export function userQuestionRefusal(input: RequestInput): string | null {
  * The local files a shell command of this mission would run, read from the
  * mission's folder (`script-preview.ts`), null when it runs none, or `failed`
  * when they could not be read. A preview that cannot be built never keeps the
- * card from opening: it loses the reading aid, and no remembered approval
- * answers in its place, since nothing says what the command runs.
+ * card from opening: it only loses the reading aid.
  */
 function missionScriptPreviews(input: RequestInput): ScriptPreviews | 'failed' | null {
   const command = shellCommandOfTool(input.tool_name, input.input);
@@ -957,28 +974,43 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
     }
   }
 
-  // 3 bis. An approval the human already widened to this session, or to every
-  //    mission of this agent, answers in their place. Only where Timon keeps
-  //    them (`timonScopes`, claude): an agent with scopes of its own would not
-  //    be asking.
-  //    Nothing here reaches past the human click — the classifier's refusals
-  //    never come this far (cf. `approval-rules.ts`).
   const crossProject = input.crossProject?.length ? input.crossProject : null;
+  // A command no agent may run (restarting the daemon…) is never allowed here,
+  // by a grant, a remembered rule or a click: only the person can run it.
+  const forbiddenLine = shellCommandOfTool(input.tool_name, input.input);
+  const forbiddenRule = forbiddenLine ? agentForbiddenCommand(forbiddenLine) : null;
+
+  // 3 bis. The owner just allowed this exact command on a `terminal_propose`
+  //    card of this mission: the shell call that carries it out is that same
+  //    decision, not a new one, so it gets no second card. Once, for a few
+  //    minutes (`COMMAND_GRANT_TTL_MS`). A call that also writes another
+  //    project's files still asks: the command card never said so.
+  if (!crossProject && !forbiddenRule) {
+    const line = shellCommandOfTool(input.tool_name, input.input);
+    const grantedBy = line ? takeCommandGrant(input.mission_id, line) : null;
+    if (grantedBy) {
+      const decision: PermissionDecision = { behavior: 'allow', updatedInput: input.input };
+      RESOLVED.set(key, decision);
+      dbApi.insertEvent(input.mission_id, 'permission_auto_allowed', {
+        tool_name: input.tool_name, tool_use_id: input.tool_use_id,
+        reason: 'command_request_allowed', command_request_id: grantedBy,
+      });
+      return Promise.resolve(decision);
+    }
+  }
+
+  // 3 ter. An approval the human already widened to this session, or to every
+  //    mission of this agent, answers in their place. Only where Timon keeps
+  //    them (`timonScopes`: claude, ACP): an agent with scopes of its own
+  //    would not be asking.
+  //    Nothing here reaches past the human click — the classifier's refusals
+  //    never come this far (cf. `approval-rules.ts`). The scripts a command
+  //    runs no longer bind it (05/12/2026): their preview is for the card.
   const nativeScopes = !crossProject && !!input.scopes?.length;
-  // A command that runs a local file is answered by a remembered approval only
-  // while every file it names is in the state the approval was given for (the
-  // same fingerprint, or still absent): the command alone says nothing of a
-  // content that can be rewritten after the click. One whose content cannot
-  // be checked (outside the folder, unresolved, too large, past the depth the
-  // scripts are followed to, or no preview at all) gets no remembered
-  // answer, and neither do an agent's own scopes, which Timon cannot bind.
-  const read = missionScriptPreviews(input);
-  const scripts = read === 'failed' ? null : read;
-  const runsLocalFile = read !== null;
-  const scriptState = scripts?.state ?? null;
-  const timonKeeps = !crossProject && input.timonScopes === true && !nativeScopes && (!runsLocalFile || scriptState !== null);
+  const call: ApprovalCall = { tool_name: input.tool_name, input: input.input, ...(input.acp ? { acp: input.acp } : {}) };
+  const timonKeeps = !crossProject && !forbiddenRule && input.timonScopes === true && !nativeScopes;
   if (timonKeeps) {
-    const rule = findApproval(input.mission_id, input.tool_name, input.input, scriptState);
+    const rule = findApproval(input.mission_id, call);
     if (rule) {
       const decision: PermissionDecision = { behavior: 'allow', updatedInput: input.input };
       RESOLVED.set(key, decision);
@@ -1001,10 +1033,19 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   // show a button its owner cannot use.
   const shellCommand = shellCommandOf(input.tool_name, effectiveInput);
   const pasteable = !crossProject && shellCommand !== null && ownerCanPaste(dbApi.getMission(input.mission_id));
-  const timonScopes = timonKeeps ? rememberableScopes(input.mission_id, input.tool_name, input.input) : [];
-  const scopes = nativeScopes ? (runsLocalFile ? undefined : input.scopes) : timonScopes.length ? timonScopes : undefined;
-  const motif = timonScopes.length ? approvalMotif(input.tool_name, input.input) : null;
-  const remembers = motif ? motifLabel(motif) : undefined;
+  if (forbiddenRule && !pasteable) {
+    const decision: PermissionDecision = { behavior: 'deny', message: forbiddenShellMessage(forbiddenRule) };
+    RESOLVED.set(key, decision);
+    return Promise.resolve(decision);
+  }
+  const shellChoices = forbiddenRule ? FORBIDDEN_SHELL_CARD_CHOICES : SHELL_CARD_CHOICES;
+  const read = missionScriptPreviews(input);
+  const scripts = read === 'failed' ? null : read;
+  // A file too large to fingerprint refuses any Allow: no wider one to offer.
+  const allowable = !scripts?.tooLarge.length;
+  const coverage = timonKeeps && allowable ? rememberableCoverage(input.mission_id, call) : null;
+  const scopes = forbiddenRule ? undefined : nativeScopes ? (allowable ? input.scopes : undefined) : coverage?.scopes;
+  const remembers = coverage?.label;
 
   // Known before the card goes out: the UI shows the countdown from the
   // request event itself, a replay included.
@@ -1023,10 +1064,10 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
       tool_use_id: input.tool_use_id,
       ...(scopes ? { scopes } : {}),
       ...(remembers ? { remembers } : {}),
-      ...(pasteable ? { shell_command: shellCommand, choices: SHELL_CARD_CHOICES } : {}),
+      ...(pasteable ? { shell_command: shellCommand, choices: shellChoices } : {}),
       ...(pasteable && input.onPaste ? { onPaste: input.onPaste } : {}),
       ...(scripts ? { script_previews: scripts.previews, script_checks: scripts.checks } : {}),
-      ...(scriptState !== null ? { script_state: scriptState } : {}),
+      ...(remembers && input.acp ? { acp: input.acp } : {}),
       ...(scripts?.tooLarge.length ? { script_too_large: scripts.tooLarge } : {}),
       ...(crossProject ? { cross_project: crossProject.map((w) => ({ project: w.project, path: w.path })) } : {}),
       created_at: Date.now(),
@@ -1045,7 +1086,7 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
       tool_use_id: input.tool_use_id,
       ...(scopes ? { scopes } : {}),
       ...(remembers ? { approval_motif: remembers } : {}),
-      ...(pasteable ? { shell_command: shellCommand, choices: SHELL_CARD_CHOICES } : {}),
+      ...(pasteable ? { shell_command: shellCommand, choices: shellChoices } : {}),
       ...(scripts ? { script_previews: scripts.previews } : {}),
       ...(crossProject ? { cross_project: crossProject.map((w) => ({ project: w.project, path: w.path })) } : {}),
       ...(timeoutMs > 0 ? { expires_at: pending.created_at + timeoutMs } : {}),
@@ -1420,6 +1461,8 @@ export function resolvePermission(
   if (!p) return false;
   // `paste` only where the card offered it: elsewhere there is no command to paste.
   if (answer.behavior === 'paste' && !(p.shell_command && p.choices?.includes('paste'))) return false;
+  // Nor `allow` on a card that did not offer it (a command no agent may run).
+  if (answer.behavior === 'allow' && p.choices && !p.choices.includes('allow')) return false;
   const decision: PermissionDecision = answer.behavior === 'paste'
     ? { behavior: 'deny', message: pasteReply(p.shell_command!) }
     : answer;
@@ -1455,8 +1498,7 @@ export function resolvePermission(
     const { scope, ...plain } = final;
     final = plain;
     try {
-      // Bound to the files' state the click was given for, checked just above.
-      const rule = rememberApproval(p.mission_id, p.tool_name, p.input, scope, p.script_state ?? null);
+      const rule = rememberApproval(p.mission_id, { tool_name: p.tool_name, input: p.input, ...(p.acp ? { acp: p.acp } : {}) }, scope);
       if (rule) remembered = { scope, rule_id: rule.id };
     } catch (err) {
       // The Allow stands: only its reach is lost, and the next card says so.

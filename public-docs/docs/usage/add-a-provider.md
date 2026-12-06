@@ -184,7 +184,7 @@ An OpenAI Responses provider also declares how the Codex CLI reaches it:
 
 ### Ollama Cloud, Kimi and GLM are built in
 
-They need no backend of your own: create the key on the **Secrets** page, in *inject* mode, and **grant it to `global`**. Use `OLLAMA_API_KEY` for Ollama Cloud, `KIMI_API_KEY` for Kimi and `ZAI_API_KEY` for GLM (Z.ai). The backend turns active without a restart. For GLM, read [GLM (Z.ai)](glm-zai.md) first: it covers the Coding Plan and its terms.
+They need no backend of your own: create the key on the **Secrets** page, in *inject* mode, and **grant it to `global`**. Use `OLLAMA_API_KEY` for Ollama Cloud, `KIMI_API_KEY` for Kimi and `ZAI_API_KEY` for GLM (Z.ai). The backend turns active without a restart. For GLM, read [GLM (Z.ai)](glm-zai.md) first: it covers the Coding Plan and its terms. Kimi and GLM run Claude Code on models that are not Claude's, so they offer no **Auto** permission mode: their agents set to Auto run in **Accept edits** ([Auto mode needs the CLI's own judge](agents.md#auto-mode-needs-the-clis-own-judge)).
 
 ### LLMTR is built in
 

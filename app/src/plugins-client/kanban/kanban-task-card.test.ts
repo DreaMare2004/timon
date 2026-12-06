@@ -65,7 +65,7 @@ async function mount() {
   const render = async (t: Task, extra: Partial<ComponentProps<typeof Card>> = {}) => {
     const props: ComponentProps<typeof Card> = {
       task: t, byId: new Map([[t.id, t]]), now: NOW,
-      agent: { name: t.agent_name, accent: '#888', iconUrl: null, fallback: 'C', roleKey: 'coder', known: true },
+      agent: { name: t.agent_name, label: t.agent_name, accent: '#888', iconUrl: null, fallback: 'C', roleKey: 'coder', known: true },
       agentRole: 'Coder', todo: null, needsAction: false, dragging: false, modelTarget: { agent: t.agent_name },
       onOpen: () => { gestures.push('open'); },
       onStop: () => { gestures.push('stop'); },

@@ -42,6 +42,7 @@ import {
 import { definitionProblems, dialectFromDefinition, type NativeProviderDefinition } from './engine/index.js';
 import type { ProviderAuthStatus, ProviderBinaryDeclaration, ProviderDeclarations, ProviderProtocol } from './provider-declarations.js';
 import { MODEL_TIERS } from './catalog-model.js';
+import { PERMISSION_MODES, UNSUPPORTED_MODE_FALLBACK } from './permission-models.js';
 import { setDeclaredBinariesSource } from '../host/declared-binaries.js';
 import { setDeclaredCredentialDirsSource } from '../host/isolation.js';
 import { BUILTIN_DECLARATIONS, type BuiltinDeclarations } from './builtin-declarations.js';
@@ -753,6 +754,29 @@ function assertDeclaredRanking(profile: BackendProfile): void {
   }
 }
 
+/**
+ * The same rules as a provider's `permission.supportedModes`: a list a typo got into would send
+ * every agent of the profile to `plan` without a word, and one without `plan` would leave the modes
+ * it drops nowhere to land.
+ */
+function assertProfilePermissionModes(profile: Pick<BackendProfile, 'id' | 'supportedPermissionModes'>): void {
+  const modes: unknown = profile.supportedPermissionModes;
+  if (modes === undefined) return;
+  const label = `profile \`${profile.id}\`: \`supportedPermissionModes\``;
+  if (!Array.isArray(modes) || modes.length === 0) {
+    throw new Error(`${label} must be a non-empty list of permission modes; leave it out to keep the dialect's`);
+  }
+  const known = PERMISSION_MODES as readonly unknown[];
+  const unknown = modes.filter((mode) => !known.includes(mode));
+  if (unknown.length) {
+    throw new Error(`${label} names unknown modes ${unknown.map((m) => JSON.stringify(m)).join(', ')}; known: ${PERMISSION_MODES.map((m) => `'${m}'`).join(', ')}`);
+  }
+  if (new Set(modes).size !== modes.length) throw new Error(`${label} lists a mode twice`);
+  if (!modes.includes(UNSUPPORTED_MODE_FALLBACK)) {
+    throw new Error(`${label} must include '${UNSUPPORTED_MODE_FALLBACK}': every mode left out runs in it`);
+  }
+}
+
 /** The folders a profile names as its own: a list of home-relative paths the product's rules accept for THIS profile's id. */
 function assertProfileCredentialDirs(profile: Pick<BackendProfile, 'id' | 'credentialDirs'>, trusted: boolean): void {
   if (profile.credentialDirs === undefined) return;
@@ -770,6 +794,7 @@ function addProfile(
   assertFreeProfileId(profile.id, owner, trusted);
   assertCapabilitiesShape(`profile \`${profile.id}\``, profile.capabilities);
   assertDeclaredRanking(profile);
+  assertProfilePermissionModes(profile);
   if (!deferDialect && !dialects.has(profile.dialect)) {
     throw new Error(`profile \`${profile.id}\`: unknown dialect \`${profile.dialect}\` (register it first)`);
   }

@@ -37,6 +37,8 @@ Stored secrets are never displayed by default. To read one again, open it from t
 
 The **Obsidian** tab is the last one of **Settings → Memory**, which opens on **Injection**. Type the path of your vault folder, or choose **Browse**: the desktop app on this computer opens your system's folder picker; connected to another machine, or in a plain browser, Timon lists the folders of the machine it runs on, since that is where the vault is read.
 
+**Let agents write in the vault**, on the same tab, is on by default: every agent may write in the vault folder as in its own project, so a mission in Accept edits mode, or a Claude Code mission in Auto mode, notes a decision there without a card, and the sandbox lets it through. Turn it off to make a write in the vault ask first, or be refused on a mission nobody watches. A vault you gave an agent or a project as a read-only extra folder stays read-only for it.
+
 ## Memory presets
 
 In **Settings → Resources → Confinement**, Timon shows detected RAM and the automatic RAM
@@ -252,7 +254,9 @@ A card opened by a mission nobody is watching (a Kanban task, a routine, a sub-m
 - **Delay before auto-deny (human notified)** (35 min by default): the same card, once a push notification reached one of your devices.
 - **Delay before a form expires (autonomous missions)** (30 min by default): a form the agent opens, which takes reading and choosing.
 
-All three stay under the **Silent turn before reap** delay above. When a form expires and the agent asks the same questions again, the new card starts from what you had already ticked and typed in this browser tab. The Kanban planner does the same, and also keeps your choices across a page reload, until you launch the plan.
+All three stay under the **Silent turn before reap** delay above.
+
+**Delay before an MCP confirmation is cancelled** (15 min by default, `TIMON_ELICITATION_TIMEOUT_MS`) is the time you have to answer an MCP server that asks you to confirm an action from a conversation; past it, Timon answers **Cancel** for you. An autonomous mission never shows that card: its requests are declined at once. See [When a server asks you to confirm](connectors.md#when-a-server-asks-you-to-confirm). When a form expires and the agent asks the same questions again, the new card starts from what you had already ticked and typed in this browser tab. The Kanban planner does the same, and also keeps your choices across a page reload, until you launch the plan.
 
 ## Conversation titles
 

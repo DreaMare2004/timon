@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-48 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+51 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -1167,6 +1167,202 @@ function CompactUpdateWindow() {
 
 export function apply(ctx) {
   return ctx.slots.register({ slot: 'updates.dialog' }, CompactUpdateWindow)
+}
+```
+
+## A view of the Agents page {#agents-view}
+
+Source: `examples/plugin-agents-view`. Manifest ID: `example-agents-view`. Minimum API: **23**.
+
+API 23. One registration in the keyed agents.view slot adds a view to the Agents page, listed in the view selector at the top of the page beside Canvas and Projects. The key is the view's name in the address (/agents?view=orbit); view says how the selector lists it: its name, its picto (an SVG painted as a mask) and its place. The component receives no props and is mounted only while its view is on screen; it fills the body of the page and keeps clear of the bars that float over it. useAgentsView() reads the page: the view on screen, the list of views, and select(key) to show another one. The same package adds an entry to a workspace's menu on the canvas through the list slot agents.workspace.menu: it is registered once and painted, after Timon's entries, for whichever workspace the menu opened on, which useAgentsWorkspaceMenu() names; MenuActionItem makes it one of the menu's items. Remove the plugin and its button leaves the selector and its entry the menu.
+
+Permissions: none. Read the [related guide](slots.md).
+
+`timon plugin add ./examples/plugin-agents-view` installs this package on the target instance.
+
+From `examples/plugin-agents-view/lib/client.js`, line 46 (excerpt):
+
+```js
+function OrbitView() {
+  const page = useAgentsView()
+  const others = (page?.views ?? []).filter((view) => view.key !== page?.active)
+  return React.createElement('section', {
+    'data-example-agents-view': page?.active ?? '',
+    style: {
+      position: 'absolute',
+      inset: 0,
+      overflowY: 'auto',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 12,
+      textAlign: 'center',
+      padding: 'calc(var(--timon-topbar-h, 56px) + 16px + var(--timon-agents-switch-h, 0px)) 16px 96px calc(var(--timon-nav-w, 56px) + 16px)',
+    },
+  },
+  React.createElement('h1', { style: { fontSize: 18, fontWeight: 600 } }, t('title')),
+  React.createElement('p', { style: { maxWidth: 420, fontSize: 14, color: 'hsl(var(--muted-foreground))' } }, t('body')),
+  others.length > 0 && React.createElement('div', {
+    role: 'group',
+    'aria-label': t('others'),
+    style: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  },
+  ...others.map((view) => React.createElement('button', {
+    key: view.key,
+    type: 'button',
+    'data-example-open-view': view.key,
+    onClick: () => page?.select(view.key),
+    style: {
+      padding: '6px 12px',
+      borderRadius: 8,
+      fontSize: 12,
+      fontWeight: 500,
+      background: 'hsl(var(--muted))',
+      color: 'hsl(var(--foreground))',
+    },
+  }, view.label))))
+}
+
+/**
+ * An entry of a workspace's menu on the canvas (right click on the
+ * workspace's node, or "Workspace …" in its lead's menu).
+ *
+ * `agents.workspace.menu` is a LIST slot: the entry is registered once and
+ * painted, after the product's entries, for whichever workspace the menu
+ * opened on. `useAgentsWorkspaceMenu()` names it: `workspace` (`slug`,
+ * `name`, `color`, `lead`, `projects`), `focused` (the canvas shows it
+ * alone) and `canManage`. `MenuActionItem` makes the entry one of the menu's
+ * items: the arrow keys reach it, its picto follows the hovered entry, and
+ * the menu closes once it is chosen, unmounting the entry with it.
+ */
+function OpenInOrbit() {
+  const page = useAgentsView()
+  const menu = useAgentsWorkspaceMenu()
+  // Nothing to show for a workspace without projects.
+  if (!menu || menu.workspace.projects.length === 0) return null
+  return React.createElement(MenuActionItem, {
+    icon: React.createElement('span', {
+      style: { width: 12, height: 12, borderRadius: 999, background: menu.workspace.color ?? 'currentColor' },
+    }),
+    'data-example-workspace-entry': menu.workspace.slug,
+    onClick: () => page?.select('orbit'),
+  }, t('openInOrbit'))
+}
+
+export function apply(ctx) {
+  const disposeView = ctx.slots.register(
+    // `order` places the view in the selector: the product's own take 10
+    // (Canvas) and 20 (Projects). Without it, after them.
+    { slot: 'agents.view', key: 'orbit', view: { label: t('label'), icon: ICON, order: 40 } },
+    OrbitView,
+  )
+  const disposeEntry = ctx.slots.register({ slot: 'agents.workspace.menu' }, OpenInOrbit)
+  return () => { disposeEntry(); disposeView() }
+}
+```
+
+## A style for the Agents canvas {#agents-canvas-style}
+
+Source: `examples/plugin-agents-canvas-style`. Manifest ID: `example-agents-canvas-style`. Minimum API: **23**.
+
+Client API 23. Registers a style for the Agents canvas, beside the reporting graph Timon ships: the Canvas style menu appears with it. The selected component passes a pure rows layout to useAgentsCanvasStyle; Timon paints the agent avatars and owns their interactions.
+
+Permissions: none. Read the [related guide](slots.md).
+
+`timon plugin add ./examples/plugin-agents-canvas-style` installs this package on the target instance.
+
+From `examples/plugin-agents-canvas-style/lib/client.js`, line 1:
+
+```js
+import { createTranslator, useAgentsCanvasStyle } from '@timon/ui';
+
+const t = createTranslator({
+  en: { label: 'Rows' },
+  fr: { label: 'Rangées' },
+});
+
+const icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+
+/** @type {import('@timon/ui').AgentsCanvasStyle} */
+const rows = {
+  showLinks: false,
+  precise: true,
+  layout(scene, frame) {
+    const nodes = scene.nodes.filter((node) => !node.hidden);
+    const spacing = 120;
+    const cols = Math.min(Math.max(1, nodes.length), Math.max(1, Math.floor(frame.width / spacing)));
+    const left = frame.x + (frame.width - (cols - 1) * spacing) / 2;
+    return {
+      positions: new Map(nodes.map((node, i) => [node.id, {
+        x: left + (i % cols) * spacing,
+        y: frame.y + 120 + Math.floor(i / cols) * spacing,
+      }])),
+    };
+  },
+};
+
+function Rows() {
+  useAgentsCanvasStyle(rows);
+  return null;
+}
+
+export function apply(ctx) {
+  return ctx.slots.register(
+    { slot: 'agents.canvas.style', key: 'example-rows', view: { label: t('label'), icon, order: 100 } },
+    Rows,
+  );
+}
+```
+
+## A state line on every project {#project-signal}
+
+Source: `examples/plugin-project-signal`. Manifest ID: `example-project-signal`. Minimum API: **24**.
+
+API 24. One registration in the list slot project.signal adds a line to every project of the Projects view, on its card and in its panel, after the product's own (git, the containers, the code index): here a fake CI build, its state on one row, then a re-run and a link to the build. The component reads useProjectSignal(): the project it is painted for, the mode (card or panel), whether the project is asleep, and report(problems). It paints one ProjectSignalLine with its ProjectSignalAction gestures, each named by a tooltip, or nothing for a project it has nothing to say about. A failed build is reported as a broken problem: the project's dot turns red, the card offers the re-run as its main action, and the To do band groups the projects whose build is red, with one gesture that re-runs them one after the other. The line is painted for every project, and hidden for those off screen so that the band counts them: its state comes from one shared store, never a fetch per mount. Remove the plugin and the line goes, with its problems.
+
+Permissions: none. Read the [related guide](slots.md).
+
+`timon plugin add ./examples/plugin-project-signal` installs this package on the target instance.
+
+From `examples/plugin-project-signal/lib/client.js`, line 73 (excerpt):
+
+```js
+function CiLine() {
+  const signal = useProjectSignal()
+  const slug = signal ? signal.project : null
+  const state = React.useSyncExternalStore(subscribe, () => (slug ? buildOf(slug) : null), () => null)
+
+  const report = signal ? signal.report : null
+  React.useEffect(() => {
+    if (!report || !slug) return
+    // Called on every change, with the problems of the current state; `[]` clears them.
+    report(state === 'failed' ? [{
+      kind: 'red',
+      tone: 'broken',
+      label: t('problem'),
+      icon: picto(RERUN_ICON),
+      action: { label: t('rerun'), run: () => rerun(slug) },
+      bulk: { label: (projects) => t('rerunAll', { count: projects }), run: () => rerun(slug) },
+      groupLabel: (projects) => t('group', { count: projects }),
+    }] : [])
+  }, [report, slug, state])
+
+  if (!signal || !slug || !state) return null
+  return h(ProjectSignalLine, {
+    icon: picto(CI_ICON),
+    label: t('line'),
+    text: t(state),
+    tone: state === 'failed' ? 'broken' : state === 'running' ? 'neutral' : 'ok',
+  },
+  h(ProjectSignalAction, { label: t('rerun'), busy: state === 'running', tone: state === 'failed' ? 'broken' : undefined, onClick: () => void rerun(slug) }, picto(RERUN_ICON)),
+  h(ProjectSignalAction, { label: t('open'), href: `https://ci.example.com/${encodeURIComponent(slug)}` }, picto(OPEN_ICON)))
+}
+
+/** @param {import('@timon-ai/sdk').ClientContext} ctx */
+export function apply(ctx) {
+  // A plugin's line comes after the product's (git, the containers, the index), in registration order.
+  ctx.slots.register({ slot: 'project.signal', key: 'ci' }, CiLine)
 }
 ```
 

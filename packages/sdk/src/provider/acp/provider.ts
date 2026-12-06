@@ -63,8 +63,18 @@ export type AcpAgentSpec = {
      * own history — hence a 12 h cache and a start in Timon's home, not in a project.
      */
     readonly modelProbe?: 'session-new';
-    /** Environment for the agent's process, on top of the profile's. */
+    /**
+     * Environment for the agent's process, on top of the profile's. `spawn` is this launch: whether it
+     * is a one-shot, whether its fence refuses Unix sockets (`unixSocketsDenied`), and so on.
+     */
     env?(spawn: BuildSpawnOpts): Record<string, string>;
+    /**
+     * Arguments added after `args` for this launch, from what `spawn` says of it (its permission mode in
+     * `spawn.cfg.permission_mode`, whether it is a one-shot…): a flag the agent only takes at start, such as
+     * one that lifts its own sandbox under `bypassPermissions`. Never given to the model probe. A session's
+     * permission mode is fixed at launch, so the flag holds for the whole process.
+     */
+    launchArgs?(spawn: BuildSpawnOpts): readonly string[];
     /**
      * Environment that confines the agent in a daemon one-shot (`BuildSpawnOpts.oneShot`: summary,
      * title, memory pass), on top of `env`. It is the only lever on an agent that decides its tool

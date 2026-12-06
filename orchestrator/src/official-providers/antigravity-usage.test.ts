@@ -133,7 +133,7 @@ const EXPECTED = {
   'Gemini Models': { utilization: 2.9, resets_at: '2026-11-21T09:11:45.000Z' },
   'Claude and GPT models': { utilization: 0, resets_at: '2026-11-21T14:19:20.000Z' },
 };
-const SIGN_IN = 'run `agy acp --login` in a terminal on this machine, then retry';
+const SIGN_IN = 'run `agy` once in a terminal on this machine, then retry';
 const SWITCHES = { AGY_ADC_AUTH: '', GEMINI_API_KEY: '' };
 
 /* ── Pure ─────────────────────────────────────────────────────────────────── */
@@ -299,7 +299,7 @@ test('auth_required at session/new is "not signed in", with the sign-in step and
   const run = scenario('auth');
   await assert.rejects(probe().getUsage(), (err: Error) => {
     assert.ok(isUsageNotSignedInError(err));
-    assert.match(err.message, /agy acp --login/);
+    assert.match(err.message, /run `agy` once/);
     assert.doesNotMatch(err.message, /someone@example/);
     return true;
   });
