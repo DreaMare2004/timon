@@ -2,21 +2,16 @@
   "remoteAccess": {
     "title": "Timon dans vos autres outils",
     "addressLabel": "Adresse à coller dans votre app d'IA",
-    "copy": "Copier",
+    "copy": "Copier l'adresse",
     "copied": "Adresse copiée",
     "copyFailed": "Impossible de copier l'adresse",
-    "more": "Plus d'options",
-    "copyLocal": "Copier l'adresse pour une app de cet ordinateur",
-    "guide": "Ouvrir le guide",
+    "guide": "Guide",
     "status": {
       "tailnet": "Joignable depuis votre tailnet. Claude et ChatGPT sur le web demandent une adresse publique.",
-      "public": "Adresse publique. Chaque app demande votre accord avant d'entrer."
+      "public": "Adresse publique. Chaque app demande votre accord avant d'entrer.",
+      "local": "Seules les apps de cet ordinateur peuvent l'utiliser. Les apps d'autres machines, et Claude ou ChatGPT sur le web, ne peuvent pas encore joindre ce Timon."
     },
-    "notReachable": {
-      "title": "Pas encore joignable de l'extérieur",
-      "status": "Les apps d'autres machines, et Claude ou ChatGPT sur le web, ne peuvent pas joindre ce Timon.",
-      "publish": "Rendre joignable"
-    },
+    "publish": "Rendre joignable",
     "howTo": {
       "toggle": "Comment l'ajouter",
       "tabs": {
@@ -34,7 +29,7 @@
       "title": "Apps connectées",
       "approved": "autorisée {when}",
       "lastUsed": "utilisée {when}",
-      "menu": "Options de {name}",
+      "revokeNamed": "Retirer l'accès de {name}",
       "revoke": "Retirer l'accès",
       "confirmTitle": "Retirer l'accès de {name} ?",
       "confirmDetail": "Elle perd l'accès à Timon immédiatement. Pour la réutiliser, ajoutez-y Timon de nouveau.",

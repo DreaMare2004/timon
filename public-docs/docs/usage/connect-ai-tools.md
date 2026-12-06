@@ -7,15 +7,13 @@ Claude, ChatGPT, Cursor and other AI apps can use Timon's tools: start a mission
 
 ## Find the address
 
-Open **Capabilities → Connectors**. The **Timon in your other tools** section, at the top, shows the address to paste, with a **Copy** button. It ends in `/mcp`.
+Open **Capabilities → Connectors**. The **Timon in your other tools** section, at the top, shows the address to paste. The copy icon at the right of the field copies it; it ends in `/mcp`.
 
 Which address it shows depends on how this Timon can be reached:
 
 - **Your Tailscale address** (`https://<machine>.<tailnet>.ts.net/mcp`) once the web interface is published on your tailnet. Only devices on your tailnet can open it.
 - **Your public address**, if you configured one behind your own HTTPS reverse proxy or tunnel (see [Remote access](../installation/remote-access.md)).
-- **Not reachable from outside yet** otherwise. An administrator can press **Make reachable** to publish the web interface on the tailnet, with the same steps as in **Settings → Access & network**.
-
-The **…** menu next to the address copies the local address (`http://127.0.0.1:<port>/mcp`), for an app that runs on the same computer as Timon.
+- **The local address** (`http://127.0.0.1:<port>/mcp`) otherwise: only an app that runs on the same computer as Timon can use it. An administrator can press **Make reachable** to publish the web interface on the tailnet, with the same steps as in **Settings → Access & network**.
 
 :::note Apps that run on their vendor's servers
 Claude and ChatGPT **on the web** connect from their vendor's servers, which cannot reach a tailnet address. Use their desktop app on a device of your tailnet, or give Timon a public HTTPS address. Timon never publishes itself on the internet for you.
@@ -23,7 +21,7 @@ Claude and ChatGPT **on the web** connect from their vendor's servers, which can
 
 ## Add it to your app
 
-Open **How to add it** under the address for a reminder:
+Open **How to add it** under the address for a reminder (the **Guide** link next to it opens this page):
 
 - **Claude**: Settings → Connectors → **Add custom connector**. Paste the address.
 - **ChatGPT**: Settings → Apps & Connectors → **Create** (developer mode). Paste the address and choose OAuth.
@@ -39,7 +37,7 @@ An app keeps its access for up to 30 days without use. Every hour it renews its 
 
 ## See and revoke the apps you allowed
 
-The **Connected apps** list, under the address, shows each app you allowed, when you approved it and when it was last used. Open its **…** menu and choose **Revoke access**: the app loses access at once. To use it again, add Timon to the app again.
+The **Connected apps** list, under the address, shows each app you allowed, when you approved it and when it was last used. Press the unplug icon at the end of its line and confirm **Revoke access**: the app loses access at once. To use it again, add Timon to the app again.
 
 Each person sees and revokes only their own apps.
 

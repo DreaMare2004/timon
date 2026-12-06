@@ -755,6 +755,66 @@
   }
 }
 
+/* A featured card (the MCP page's "Timon in your other tools"): the brand's
+   warmth rising from one corner of a surface one step above the page, so the
+   lines laid on it stay readable. The tint is the primary's hue at a set
+   lightness: a pale primary mixed as it is only greys the card. Light themes
+   get a lighter, fainter one, or a white page turns pink. A browser without
+   relative colours keeps a plain mix of the primary. */
+.timon-glow-card {
+  --timon-glow-tint: color-mix(in oklab, hsl(var(--primary)) 30%, transparent);
+  background:
+    radial-gradient(85% 200% at 0% 0%, var(--timon-glow-tint) 0%, transparent 78%),
+    var(--timon-step-1);
+}
+:root.light .timon-glow-card { --timon-glow-tint: color-mix(in oklab, hsl(var(--primary)) 18%, transparent); }
+@supports (color: oklch(from red l c h)) {
+  .timon-glow-card { --timon-glow-tint: oklch(from hsl(var(--primary)) 0.5 calc(c * 1.8) h / 0.6); }
+  :root.light .timon-glow-card { --timon-glow-tint: oklch(from hsl(var(--primary)) 0.8 calc(c * 1.5) h / 0.38); }
+}
+
+/* A hairline of light that goes slowly round a rounded element. The ring is
+   the pseudo-element's 1px padding, the content box masked out, so it follows
+   the element's own radius. Only the registered angle changes from frame to
+   frame: a repaint of the ring, never a layout. Still, and even all round,
+   when the person asks for less motion. */
+@property --timon-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes timon-glow-turn { to { --timon-glow-angle: 360deg; } }
+.timon-glow-border {
+  position: relative;
+  isolation: isolate;
+}
+.timon-glow-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--timon-glow-angle),
+    hsl(var(--primary) / 0.14) 0deg,
+    hsl(var(--primary) / 0.14) 200deg,
+    hsl(var(--primary) / 0.9) 270deg,
+    hsl(var(--primary) / 0.14) 340deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: timon-glow-turn 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .timon-glow-border::before {
+    animation: none;
+    background: hsl(var(--primary) / 0.3);
+  }
+}
+
 /* The agent's mascot (components/mascot, docs/AGENT-MASCOT.md). A still mascot
    blinks by CSS; a live one is driven by mascot-motion.ts, which also puts the
    body moves below on the svg. Accessories overflow the box on purpose. */
