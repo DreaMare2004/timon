@@ -169,9 +169,34 @@ export function isOnboardingPath(pathname: string): boolean {
   return pathname === ONBOARDING_PATH || pathname.startsWith(`${ONBOARDING_PATH}/`);
 }
 
+/** The consent page an outside MCP client sends a person to (`app/oauth/authorize`). */
+export const OAUTH_AUTHORIZE_PATH = '/oauth/authorize';
+
+/**
+ * An outside MCP client's own steps, relayed to the daemon (`lib/ui/mcp-relay.ts`):
+ * they carry a client's token or nothing, never a page to sign in to.
+ */
+export function isMcpClientPath(pathname: string): boolean {
+  return pathname.startsWith('/.well-known/oauth-')
+    || pathname === '/oauth/register' || pathname === '/oauth/token' || pathname === '/oauth/revoke';
+}
+
+/**
+ * Where the sign-in page goes once signed in, when it was sent there with
+ * `?next=`. Only the consent page, on this origin: anything else is ignored,
+ * so the parameter can never become an open redirect.
+ */
+export function loginReturnPath(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (raw !== OAUTH_AUTHORIZE_PATH && !raw.startsWith(`${OAUTH_AUTHORIZE_PATH}?`)) return null;
+  if (/[\\\s]/.test(raw)) return null;
+  return raw;
+}
+
 /** Document routes that must not render without a session cookie. */
 export function pageRequiresLogin(pathname: string): boolean {
   if (isLoginPath(pathname)) return false;
+  if (isMcpClientPath(pathname)) return false;
   if (isInvitePath(pathname)) return false;
   if (isConfirmEmailPath(pathname)) return false;
   if (isOnboardingPath(pathname)) return false;
