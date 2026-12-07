@@ -46,6 +46,7 @@ import {
   type SeriesPlanVolet,
 } from './series-plan.js';
 import { seriesPlanDefaults } from './series-plan-defaults.js';
+import { defaultSeriesPlanFor } from './series-plan-default.js';
 import { planLanding, planLandingForm } from './plan-landing.js';
 import type { ApprovalScope } from './backends/types.js';
 import { findApproval, rememberApproval, rememberableCoverage, shellCommandOfTool, type ApprovalCall } from './approval-rules.js';
@@ -771,6 +772,35 @@ function formLanding(input: RequestInput, form: Record<string, unknown>): { land
   }
 }
 
+/**
+ * The decision `kanban_plan` gets without a dialog when the mission's account
+ * has a default plan with the skip switch on, else null (the dialog opens).
+ *
+ * It goes through `withSeriesPlan` like a plan the person submitted, so the
+ * commands, the integration branch and the landing record are built by the same
+ * code. A plan that code refuses (a branch the project cannot take) falls back
+ * to the dialog rather than to a refusal nobody asked for.
+ */
+function defaultPlanDecision(input: RequestInput): PermissionDecision | null {
+  const form = (input.input as { form?: unknown } | undefined)?.form;
+  if (!isRecord(form) || form.kind !== 'series_plan') return null;
+  try {
+    const owner = dbApi.getMission(input.mission_id)?.owner_user_id;
+    const plan = defaultSeriesPlanFor(owner, form.ask === true);
+    if (!plan) return null;
+    const decision = withSeriesPlan(
+      { input: { form }, mission_id: input.mission_id, agent: input.agent },
+      { behavior: 'allow', updatedInput: { plan } },
+    );
+    if (decision.behavior !== 'allow') return null;
+    console.log(`[permissions] series plan applied from the account default (mission ${input.mission_id.slice(0, 8)})`);
+    return decision;
+  } catch (err) {
+    console.error(`[permissions] default series plan unavailable: ${(err as Error).message}`);
+    return null;
+  }
+}
+
 /** Why a `series_plan` form must not open in this mission, or null. */
 export function seriesPlanRefusal(input: RequestInput): string | null {
   const form = (input.input as { form?: unknown } | undefined)?.form;
@@ -947,6 +977,15 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
     const decision: PermissionDecision = { behavior: 'deny', message: planRefusal };
     RESOLVED.set(key, decision);
     return Promise.resolve(decision);
+  }
+
+  // 2 ter bis. The account's default series plan, when it asked for the dialog
+  //    to be skipped (issue #203): answered here, before the question refusal,
+  //    since an unattended job is the very case the setting is for.
+  const defaultPlan = defaultPlanDecision(input);
+  if (defaultPlan) {
+    RESOLVED.set(key, defaultPlan);
+    return Promise.resolve(defaultPlan);
   }
 
   // 2 quater. An unattended mission never asks the human: its question goes to
@@ -1366,7 +1405,7 @@ export function startPermissionExpiry(): () => void {
  * invalid answer is not silently corrected: it goes back as a `deny` with the
  * named defect, otherwise the agent would apply a config the user never saw.
  */
-function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision): PermissionDecision {
+function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, final: PermissionDecision): PermissionDecision {
   const form = (p.input as { form?: unknown } | undefined)?.form;
   if (!isRecord(form) || form.kind !== 'series_plan') return final;
   if (final.behavior !== 'allow') return final;
