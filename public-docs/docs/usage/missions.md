@@ -476,6 +476,14 @@ The steps show in the panel (summarising, opening the new conversation, compacti
 
 In the conversation, a compaction is one quiet line: the tokens before and after, **Show the summary** for the summary the agent continues from, or **Open the new conversation** after a summary into a new one.
 
+## Answering a card after it expired
+
+A permission or question card of an unattended mission expires when nobody answers it in time (**Delay before auto-deny** in Settings), when the agent stops waiting for it, or when the mission ends. The agent then goes on without the answer, but the card is not lost: it shows **Expired, you can still answer**, with its usual buttons or form.
+
+When you answer it, your answer reaches the same mission as a new message, in the same session. The message restates what the agent asked, says that the request expired, and gives your answer. Allowing a permission means "you may do it now", not that the earlier call went through: the agent repeats the action if it is still needed. Answering twice delivers once.
+
+A mission that belongs to a Kanban task which is no longer in progress is not reopened: you get a notification with your answer instead. Turn the whole behaviour off with **Answer an expired card later** in Settings (`TIMON_PERMISSION_LATE_ANSWER`). It only covers Timon's own timers: an agent that cuts its own call (for example a provider with its own approval timeout) still stops waiting on its side, and your late answer then arrives as the message above.
+
 ## Permission mode of a conversation
 
 Under the message box, at the left, three pills show the model, its thinking level behind a brain icon, and a shield with the conversation's permission mode. Click the model pill to switch model, the brain pill to pick another thinking level, and the shield to pick another mode:
