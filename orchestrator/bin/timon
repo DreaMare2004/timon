@@ -837,6 +837,7 @@ Agents & missions:
                                     (mascot look; --look null clears it)
            --avatar emoji|image|mascot   (head shown; --avatar null = picture, logo, emoji, initial)
     update only: --timeout SECONDS  limit per daemon request or stdin read (default ${AGENT_UPDATE_TIMEOUT_S})
+           --restart-missions       stop running missions now instead of letting their turns finish
            --display-name "Any Name"     (the name shown on screen, free text; "" or null clears it;
                                           the identifier <name> does not change)
     (--allowed-tools Bash pre-allows every shell command, Bash(git:*) only those starting
@@ -1706,7 +1707,7 @@ async function cmdAgentUpdate(argv) {
   const name = argv.shift();
   if (!name) {
     process.stderr.write(
-      'usage: timon agent update <name> [--timeout SECONDS] [--prompt-file PATH] [--backend …] [--model …] …\n' +
+      'usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH] [--backend …] [--model …] …\n' +
       '       (everything optional; supply only the fields to change)\n',
     );
     process.exit(64);
@@ -1734,6 +1735,7 @@ async function cmdAgentUpdate(argv) {
     process.exit(1);
   }
   const { rest: cfgPatch, effort } = splitReasoningEffort(takeConfigFlags(argv));
+  const restart = takeSwitch(argv, 'restart-missions') ? { restart_missions: true } : {};
   const promptFile = takeFlag(argv, 'prompt-file');
   // Read new prompt only if explicitly requested (file or stdin-with-content);
   // without --prompt-file and with a TTY stdin we leave the prompt untouched.
@@ -1772,27 +1774,40 @@ async function cmdAgentUpdate(argv) {
     const j = await request(http, 'POST', '/api/agents', {
       name, system_prompt: newPrompt,
       config: Object.keys(mergedCfg).length ? mergedCfg : undefined,
+      ...restart,
     });
-    process.stdout.write(JSON.stringify(j, null, 2) + '\n');
-    printAgentWarnings(j);
+    printAgentUpdate(name, j);
     await patchReasoningEffort(name, effort);
     return;
   }
 
-  if (Object.keys(cfgPatch).length === 0 && effort !== undefined) {
-    // Only the level: the PATCH answers with the whole config, errors included.
-    const j = await http('PATCH', `${agentPath}/config`, { reasoningEffort: effort });
-    process.stdout.write(JSON.stringify(j, null, 2) + '\n');
-    printAgentWarnings(j);
-    return;
-  }
-  if (Object.keys(cfgPatch).length === 0) {
+  if (Object.keys(cfgPatch).length === 0 && effort === undefined) {
     process.stderr.write('timon: nothing to update — pass --prompt-file/stdin or any --config flag\n');
     process.exit(64);
   }
-  const j = await request(http, 'PATCH', `${agentPath}/config`, effort === undefined ? cfgPatch : { ...cfgPatch, reasoningEffort: effort });
+  const j = await request(http, 'PATCH', `${agentPath}/config`, { // portability: HTTP route
+    ...cfgPatch,
+    ...(effort === undefined ? {} : { reasoningEffort: effort }),
+    ...restart,
+  });
+  printAgentUpdate(name, j);
+}
+
+function printAgentUpdate(name, j) {
   process.stdout.write(JSON.stringify(j, null, 2) + '\n');
   printAgentWarnings(j);
+  const plural = (count) => count === 1 ? 'mission' : 'missions';
+  if (j._killed > 0) {
+    process.stderr.write(
+      `timon: stopped ${j._killed} running ${plural(j._killed)} of "${name}". Stopped Kanban tasks retry from a fresh context.\n`,
+    );
+  }
+  if (j._restart_pending > 0) {
+    process.stderr.write(
+      `timon: ${j._restart_pending} live ${plural(j._restart_pending)} of "${name}" keep their current settings through the current turn. ` +
+      'The new settings apply at their next launch. Pass --restart-missions to stop running missions immediately.\n',
+    );
+  }
 }
 
 async function cmdAgentSetScope(argv) {
