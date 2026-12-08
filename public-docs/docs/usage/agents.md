@@ -174,6 +174,8 @@ Open an agent's editor by selecting its avatar or name in the chat, or from the 
 
 The header shows the avatar and the name only; select the avatar to open the **Avatar** tab. **Save** sits at the bottom right. Closing the editor with changes you have not saved, the Orchestration selection included, asks **Discard unsaved changes?**.
 
+Saving agent settings lets a turn in progress finish with the settings it started with, including a Kanban task's turn. A chat that can resume its session picks up the new launch settings at its next turn in the same conversation. New missions use the saved settings when they start.
+
 ### Change an agent's avatar
 
 Open the **Avatar** tab of the agent editor, or right-click the agent's avatar in a chat card or its node in the Agents graph and choose **Change avatar** (shown only if your account may edit agents). The head shows on the left; on the right, pick one of three heads, then set it:
@@ -218,6 +220,8 @@ From a terminal, `timon agent doc list|get|put|rm <agent> [<file>]` does the sam
 The agent's role is picked in the same tab. There is no separate Role tab.
 
 For `timon agent update`, each daemon request and any read from piped stdin have a 60-second limit. Set a different limit with `--timeout SECONDS`. Close stdin in scripts that only change settings, or pass `--prompt-file` when replacing the prompt from a file. If the daemon times out while saving, check the agent's settings before retrying. The change may already be saved.
+
+`timon agent update` reports on standard error when a change to launch settings is deferred for a live mission. Add `--restart-missions` to an update to stop the agent's running missions immediately. A stopped Kanban task is retried from a fresh context.
 
 ### Thinking level
 
