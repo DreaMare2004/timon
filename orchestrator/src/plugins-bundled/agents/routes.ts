@@ -9,7 +9,7 @@ import express from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createRole, deleteRole, isSafeRoleIconSvg, listRoles, getRole, resetRoleDirectives, updateRole } from '../../agent-roles.js';
-import { canonicalAgentName, createEphemeralAgent, deleteAgent, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, killRunningForAgent, listAgents, missionTurnActive, loadConfig, patchAgentConfig, renamedTriggerReason, spawnAgent, upsertAgent } from '../../agent.js';
+import { canonicalAgentName, createEphemeralAgent, deferRestartForAgent, deleteAgent, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, killRunningForAgent, listAgents, missionTurnActive, loadConfig, patchAgentConfig, renamedTriggerReason, spawnAgent, upsertAgent } from '../../agent.js';
 import { config } from '../../config/load.js';
 import { dropTrashedAgentBrowserProfiles, resolveBrowserProfile } from '../../browser-profiles.js';
 import { resolveBrowserProject } from '../../browser-project.js';
@@ -95,6 +95,16 @@ const skillWriteSchema = z.object({
 }).refine((body) => Boolean(body.id) !== Boolean(body.path), {
   message: 'Provide either id or path', path: ['id'],
 });
+
+const restartMissionsSchema = z.boolean().optional();
+
+function agentUpdateImpact(name: string, restart: boolean, reload = true): { _killed: number; _restart_pending: number } {
+  const agent = canonicalAgentName(name);
+  return {
+    _killed: restart ? killRunningForAgent(agent) : 0,
+    _restart_pending: !restart && reload ? deferRestartForAgent(agent) : 0,
+  };
+}
 
 /** `?source=&format=` of `GET /api/skills/:id`: the entry of one source, masked or not. */
 const skillOriginQuery = z.object({
@@ -1089,9 +1099,15 @@ export function registerRoutes(app: express.IRouter): void {
       name?: string;
       system_prompt?: string;
       config?: import('../../agent.js').AgentConfig;
+      restart_missions?: unknown;
     };
     if (!body.name || typeof body.name !== 'string' || typeof body.system_prompt !== 'string') {
       res.status(400).json(apiError('agent_fields_required', 'name and system_prompt required'));
+      return;
+    }
+    const restart = restartMissionsSchema.safeParse(body.restart_missions);
+    if (!restart.success) {
+      res.status(400).json(apiError('agent_restart_missions_invalid', 'restart_missions must be a boolean'));
       return;
     }
     body.name = normalizeAgentName(body.name);
@@ -1198,17 +1214,11 @@ export function registerRoutes(app: express.IRouter): void {
       });
       journalAllAppsChange(body.name, existing, agent.computer_use_all_apps);
       if (screenGranted) recordBypassScreenGrant(req, body.name, existing, agent);
-      // After an explicit Save through the agent editor, kill any
-      // currently-running process for that agent so the next user turn
-      // re-spawns with the updated args (model, permission_mode, skills,
-      // MCP set, …). The session_id is preserved on the mission row, so
-      // --resume restores the conversation context against the new
-      // command line. PATCH /api/agents/:name/config already does this
-      // for partial updates; the POST path used to skip it which is why
-      // changing the model mid-chat didn't take effect.
-      const killed = killRunningForAgent(body.name);
+      // Saving agent settings can change launch arguments. Let the current
+      // turn finish before a persistent process resumes with them.
+      const impact = agentUpdateImpact(body.name, restart.data === true);
       const notices = agentConfigNotices(body.name, agent);
-      res.json({ ...agent, _killed: killed, ...(notices.warnings.length ? notices : {}) });
+      res.json({ ...agent, ...impact, ...(notices.warnings.length ? notices : {}) });
     } catch (err) {
       res.status(400).json(apiError('agent_save_refused', (err as Error).message, { detail: (err as Error).message }));
     }
@@ -1378,6 +1388,11 @@ export function registerRoutes(app: express.IRouter): void {
     if (rejectIfDenied(req, res, 'agents:manage')) return;
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
+      const restart = restartMissionsSchema.safeParse(body.restart_missions);
+      if (!restart.success) {
+        res.status(400).json(apiError('agent_restart_missions_invalid', 'restart_missions must be a boolean'));
+        return;
+      }
       // Allow-list the patchable fields to keep arbitrary payloads from
       // sneaking unexpected keys into config.json.
       const allowed: (keyof import('../../agent.js').AgentConfig)[] = [
@@ -1478,11 +1493,8 @@ export function registerRoutes(app: express.IRouter): void {
       const next = patchAgentConfig(req.params.name, patch);
       journalAllAppsChange(req.params.name, configured, next.computer_use_all_apps);
       if (screenGranted) recordBypassScreenGrant(req, req.params.name, configured, next);
-      // Skills, MCP servers and allowed_tools all affect how claude is spawned
-      // (--append-system-prompt content, --mcp-config, --allowedTools). The
-      // running process was started with the old values, so kill it to force
-      // a respawn with the updated config on the next user turn. The claude
-      // session_id survives in the DB, so --resume preserves history.
+      // Launch settings reach a live process before its next turn so the
+      // current turn can finish, including when it is working on a task.
       const respawnTriggers = [
         'skills', 'mcp_servers', 'excluded_mcp_servers',
         'allowed_tools', 'disallowed_tools', 'model', 'permission_mode',
@@ -1490,10 +1502,9 @@ export function registerRoutes(app: express.IRouter): void {
         'computer_use_all_apps', 'computer_use_excluded_apps', 'memory_scope', 'reasoningEffort',
       ] as const;
       const needsRespawn = respawnTriggers.some((k) => k in patch);
-      let killed = 0;
-      if (needsRespawn) killed = killRunningForAgent(req.params.name);
+      const impact = agentUpdateImpact(req.params.name, restart.data === true, needsRespawn);
       const notices = agentConfigNotices(req.params.name, next);
-      res.json({ ...next, _killed: killed, ...(notices.warnings.length ? notices : {}) });
+      res.json({ ...next, ...impact, ...(notices.warnings.length ? notices : {}) });
     } catch (err) {
       const msg = (err as Error).message;
       if (msg.startsWith('agent not found')) {

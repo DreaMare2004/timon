@@ -3410,6 +3410,18 @@ export function relaunchBeforeNextMessage(missionId: string): boolean {
   return true;
 }
 
+/** Reload launch settings at the next turn without interrupting the current one. */
+export function deferRestartForAgent(agentName: string): number {
+  let pending = 0;
+  for (const [missionId, live] of running) {
+    if (live.agentName !== agentName || live.terminationIntent) continue;
+    // One-shot processes already reload the agent's settings on their next launch.
+    relaunchBeforeNextMessage(missionId);
+    pending++;
+  }
+  return pending;
+}
+
 /**
  * Relaunches an idle persistent CLI on its own session so that the message it
  * is about to receive runs in the mission's new permission mode (or with a
