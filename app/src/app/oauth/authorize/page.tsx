@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { notFound } from 'next/navigation';
 import { BrandLogo } from '@/components/brand-logo';
 import { OnboardingBackdrop } from '@/components/onboarding-backdrop';
 import { Button } from '@/components/ui/button';
 import { OAUTH_AUTHORIZE_PATH } from '@/lib/auth';
+import { useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
 import {
   consentParams, decideConsent, previewConsent, type ConsentPreview, type ConsentRefusal,
@@ -52,8 +54,12 @@ export default function AuthorizePage(): ReactElement {
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const params = useMemo(() => (typeof window === 'undefined' ? {} : consentParams(window.location.search)), []);
+  // Switched off on the daemon (the default), this page does not exist.
+  const caps = useCapabilities();
+  const enabled = caps?.remoteMcp === true;
 
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     void previewConsent(params).then((out) => {
       if (!alive) return;
@@ -62,7 +68,7 @@ export default function AuthorizePage(): ReactElement {
       if (next) setView(next);
     });
     return () => { alive = false; };
-  }, [params]);
+  }, [params, enabled]);
 
   const decide = async (approve: boolean) => {
     setBusy(true);
@@ -77,6 +83,7 @@ export default function AuthorizePage(): ReactElement {
     if (next) setView(next);
   };
 
+  if (caps && !enabled) notFound();
   if (view.kind === 'loading') {
     return <Shell><p className="m-0 text-sm text-muted-foreground">{t('common.loading')}</p></Shell>;
   }
