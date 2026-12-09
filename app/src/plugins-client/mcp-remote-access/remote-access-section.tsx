@@ -69,7 +69,7 @@ function AddressField({ url }: { url: string }): ReactElement {
         onFocus={(event) => event.currentTarget.select()}
         onClick={(event) => event.currentTarget.select()}
         // code-font: an address to copy
-        className="h-full min-w-0 flex-1 truncate rounded-r-xl bg-transparent pl-3 pr-14 font-mono text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-full min-w-0 flex-1 truncate rounded-r-xl bg-transparent pl-3 pr-14 font-mono text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
       />
       <Button
         type="button"
@@ -123,7 +123,7 @@ function CommandLine({ command }: { command: string }): ReactElement {
         aria-label={t('remoteAccess.public.commandLabel')}
         onFocus={(event) => event.currentTarget.select()}
         // code-font: a command to paste in a terminal
-        className="h-full min-w-0 flex-1 truncate rounded-lg bg-transparent pl-3 pr-10 font-mono text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-full min-w-0 flex-1 truncate rounded-lg bg-transparent pl-3 pr-10 font-mono text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
       />
       <Button
         type="button"

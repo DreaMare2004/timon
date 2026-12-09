@@ -29,6 +29,7 @@ import { TRIGGER_HOOK_PATH } from '../../triggers/hook-path.js';
 import { PLUGIN_HOOK_PATH } from '../../plugins/webhook-path.js';
 import { authenticateRemoteMcp, isRemoteMcpPath } from '../../remote-mcp/auth.js';
 import { OAUTH_PUBLIC_ENDPOINTS } from '../../remote-mcp/oauth-routes.js';
+import { refuseWhileRemoteMcpOff } from '../../remote-mcp/switch.js';
 import { setupListenerExposed } from '../../users/setup-token.js';
 import { isDeviceToken, lookupDevice } from '../../users/devices.js';
 import { rejectConversionRoute } from '../../users/conversion-mission.js';
@@ -320,6 +321,9 @@ export function createDaemonAuthMiddleware(opts: {
 }): RequestHandler {
   const hostPolicy = opts.hostPolicy ?? (() => daemonHostPolicy(config()));
   return (req: Request, res: Response, next: NextFunction): void => {
+    // MCP access for outside apps switched off (the default): its paths do
+    // not exist, for anyone, whatever credential the request carries.
+    if (refuseWhileRemoteMcpOff(req, res)) return;
     // The remote MCP endpoint takes its own restricted token and nothing else
     // (`remote-mcp/auth.ts`): decided before any other credential is read.
     if (isRemoteMcpPath(req.path)) {

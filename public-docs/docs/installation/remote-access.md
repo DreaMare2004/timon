@@ -360,16 +360,12 @@ When the desktop app runs its own built-in daemon instead of a background servic
 
 Restart when no mission is running: it interrupts active work. See [Running in the background](background.md) for macOS and Windows, and [Configuration](configuration.md) for the file itself.
 
-## Connect other AI apps
-
-Once Timon is reachable, Claude, ChatGPT, Cursor and other AI apps can use its tools from the same address, with `/mcp` at the end: paste it in the app, sign in and allow it. See [Connect Timon to other AI tools](../usage/connect-ai-tools.md).
-
 ## Keep it safe
 
 - **Accounts first.** Create your account through the tunnel (step 0) before any other method. Check them with `timon user list`. To invite others, use the **Team** page of the Multi-user plugin.
 - **One strong password per person.** Sign-in attempts are throttled and locked out after repeated failures; that slows an attacker down, it does not replace a good password.
 - **Review who holds the terminal permission.** See [Who can open a terminal](../usage/terminal.md#who-can-open-a-terminal).
-- **Revoke what you no longer use:** devices on the tailnet, AI apps you connected (**Capabilities → Connectors → Connected apps**), Access policies, `ufw` rules, tunnels.
+- **Revoke what you no longer use:** devices on the tailnet, Access policies, `ufw` rules, tunnels.
 - **Run the check.** **Settings → Access & network → Web interface** shows *Security: Needs attention* when there is no account yet, when login is turned off, or when the daemon listens beyond the loopback without enforced login. `timon doctor` checks the host's tools and configuration.
 
 ## Troubleshooting

@@ -17,6 +17,7 @@ import type { Request, Response } from 'express';
 import { verifyRemoteMcpToken, type RemoteMcpGrant } from './tokens.js';
 import { verifyOAuthAccessToken, type RemoteMcpUserGrant } from './oauth-store.js';
 import { requestOrigin } from './origin.js';
+import { remoteMcpEnabled } from './switch.js';
 
 export const REMOTE_MCP_PATH = '/api/remote-mcp';
 /**
@@ -55,7 +56,8 @@ export function remoteMcpGrant(req: Request): McpGrant | undefined {
  * (RFC 9728 §5.1): this is what turns one pasted address into a sign-in page.
  */
 export function refuseRemoteMcp(req: Request, res: Response): void {
-  const origin = requestOrigin(req);
+  // Switched off, there is no OAuth server to point at (`switch.ts`).
+  const origin = remoteMcpEnabled() ? requestOrigin(req) : null;
   const challenge = origin
     ? `Bearer realm="timon-mcp", resource_metadata="${origin}${PROTECTED_RESOURCE_METADATA_PATH}${MCP_PATH}"`
     : 'Bearer realm="timon-mcp"';
@@ -63,7 +65,10 @@ export function refuseRemoteMcp(req: Request, res: Response): void {
 }
 
 function verify(raw: string): McpGrant | undefined {
-  return verifyRemoteMcpToken(raw) ?? verifyOAuthAccessToken(raw);
+  const mission = verifyRemoteMcpToken(raw);
+  if (mission) return mission;
+  // Switched off, an access token issued while it was on opens nothing.
+  return remoteMcpEnabled() ? verifyOAuthAccessToken(raw) : undefined;
 }
 
 /** `true` with the grant attached, or `false` after answering 401. */
