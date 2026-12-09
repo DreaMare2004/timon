@@ -123,7 +123,7 @@ function CommandLine({ command }: { command: string }): ReactElement {
         aria-label={t('remoteAccess.public.commandLabel')}
         onFocus={(event) => event.currentTarget.select()}
         // code-font: a command to paste in a terminal
-        className="h-full min-w-0 flex-1 truncate rounded-lg bg-transparent pl-3 pr-10 font-mono text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-full min-w-0 flex-1 truncate rounded-lg bg-transparent pl-3 pr-10 font-mono text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
       />
       <Button
         type="button"
