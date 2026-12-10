@@ -1,6 +1,6 @@
 /**
  * The address section of the MCP page follows the daemon's switch
- * (`TIMON_REMOTE_MCP`, off by default): off, absent from an older daemon's
+ * (`TIMON_REMOTE_MCP`, on by default): off, absent from an older daemon's
  * capabilities, or not loaded yet, the half registers nothing at all.
  */
 import assert from 'node:assert/strict';

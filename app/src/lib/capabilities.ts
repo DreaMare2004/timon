@@ -64,7 +64,7 @@ export type Capabilities = {
    *  interface. Absent (an older daemon) reads as `false`. */
   whitelabel?: boolean;
   /** The MCP access for outside AI apps is switched on (`TIMON_REMOTE_MCP`,
-   *  off by default). Absent (an older daemon) reads as `false`. */
+   *  on by default). Absent (an older daemon) reads as `false`. */
   remoteMcp?: boolean;
   /**
    * Surfaces this viewer may see (M.4). Absent or `{ all: true }` is the

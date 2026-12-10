@@ -1,8 +1,9 @@
 /**
  * The switch of the MCP access for outside AI apps: `/mcp`, its OAuth 2.1
- * server (`oauth-routes.ts`) and the address the MCP page shows. Off by
- * default, set from the environment or `timon.config.json` only (a hidden
- * setting, `settings.ts`), because outside clients cannot connect yet.
+ * server (`oauth-routes.ts`) and the address the MCP page shows. On by
+ * default; it can be switched off from the environment or `timon.config.json`
+ * only (a hidden setting, `settings.ts`), for an install that must expose
+ * nothing to outside apps.
  *
  * Off, every path of the feature answers 404 before any credential is read,
  * so nothing is registered, stored or revealed, and the protected resource
