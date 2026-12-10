@@ -58,7 +58,8 @@ function AddressField({ url }: { url: string }): ReactElement {
   const [copied, copy] = useCopy(url);
   const Picto = copied ? Check : Copy;
   return (
-    <div className="relative mt-5 flex h-[52px] min-w-0 items-center rounded-xl bg-background/70 shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.08)]">
+    // The focus ring sits on the whole field, picto and copy button included, never on the text alone.
+    <div className="relative mt-5 flex h-[52px] min-w-0 items-center rounded-xl bg-background/70 shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.08)] has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring">
       <span aria-hidden className="ml-2 grid size-9 shrink-0 place-items-center rounded-lg bg-primary/15 text-primary">
         <Link2 className="size-[17px]" />
       </span>
@@ -69,7 +70,7 @@ function AddressField({ url }: { url: string }): ReactElement {
         onFocus={(event) => event.currentTarget.select()}
         onClick={(event) => event.currentTarget.select()}
         // code-font: an address to copy
-        className="h-full min-w-0 flex-1 truncate rounded-r-xl bg-transparent pl-3 pr-14 font-mono text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
+        className="h-full min-w-0 flex-1 truncate bg-transparent pl-3 pr-14 font-mono text-[15px] outline-none [@media_(pointer:coarse)]:text-[16px]"
       />
       <Button
         type="button"
@@ -116,14 +117,14 @@ function CommandLine({ command }: { command: string }): ReactElement {
   const [copied, copy] = useCopy(command);
   const Picto = copied ? Check : Copy;
   return (
-    <div className="relative mt-2 flex h-9 min-w-0 items-center rounded-lg bg-background/70">
+    <div className="relative mt-2 flex h-9 min-w-0 items-center rounded-lg bg-background/70 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring">
       <input
         readOnly
         value={command}
         aria-label={t('remoteAccess.public.commandLabel')}
         onFocus={(event) => event.currentTarget.select()}
         // code-font: a command to paste in a terminal
-        className="h-full min-w-0 flex-1 truncate rounded-lg bg-transparent pl-3 pr-10 font-mono text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
+        className="h-full min-w-0 flex-1 truncate bg-transparent pl-3 pr-10 font-mono text-[12.5px] outline-none [@media_(pointer:coarse)]:text-[16px]"
       />
       <Button
         type="button"

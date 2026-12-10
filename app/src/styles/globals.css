@@ -755,22 +755,34 @@
   }
 }
 
-/* A featured card (the MCP page's "Timon in your other tools"): the brand's
-   warmth rising from one corner of a surface one step above the page, so the
-   lines laid on it stay readable. The tint is the primary's hue at a set
-   lightness: a pale primary mixed as it is only greys the card. Light themes
-   get a lighter, fainter one, or a white page turns pink. A browser without
-   relative colours keeps a plain mix of the primary. */
+/* A featured card (the MCP page's "Timon in your other tools"): soft light
+   pools of the theme's primary on a surface one step above the page, like the
+   site's footer. Each pool keeps the primary's own lightness at a low alpha:
+   darkening it to deepen the tint turns a pale primary brown. The second pool
+   leans the hue a little, for depth, and stays fainter. Light themes get
+   fainter pools, or a white page turns pink. A browser without relative
+   colours keeps two plain mixes of the primary. */
 .timon-glow-card {
-  --timon-glow-tint: color-mix(in oklab, hsl(var(--primary)) 30%, transparent);
+  --timon-glow-a: color-mix(in oklab, hsl(var(--primary)) 22%, transparent);
+  --timon-glow-b: color-mix(in oklab, hsl(var(--primary)) 14%, transparent);
   background:
-    radial-gradient(85% 200% at 0% 0%, var(--timon-glow-tint) 0%, transparent 78%),
+    radial-gradient(55% 140% at 18% -20%, var(--timon-glow-a) 0%, transparent 70%),
+    radial-gradient(45% 120% at 92% 120%, var(--timon-glow-b) 0%, transparent 70%),
     var(--timon-step-1);
 }
-:root.light .timon-glow-card { --timon-glow-tint: color-mix(in oklab, hsl(var(--primary)) 18%, transparent); }
+:root.light .timon-glow-card {
+  --timon-glow-a: color-mix(in oklab, hsl(var(--primary)) 10%, transparent);
+  --timon-glow-b: color-mix(in oklab, hsl(var(--primary)) 6%, transparent);
+}
 @supports (color: oklch(from red l c h)) {
-  .timon-glow-card { --timon-glow-tint: oklch(from hsl(var(--primary)) 0.5 calc(c * 1.8) h / 0.6); }
-  :root.light .timon-glow-card { --timon-glow-tint: oklch(from hsl(var(--primary)) 0.8 calc(c * 1.5) h / 0.38); }
+  .timon-glow-card {
+    --timon-glow-a: oklch(from hsl(var(--primary)) l c h / 0.22);
+    --timon-glow-b: oklch(from hsl(var(--primary)) l c calc(h - 35) / 0.14);
+  }
+  :root.light .timon-glow-card {
+    --timon-glow-a: oklch(from hsl(var(--primary)) l c h / 0.1);
+    --timon-glow-b: oklch(from hsl(var(--primary)) l c calc(h - 35) / 0.06);
+  }
 }
 
 /* A hairline of light that goes slowly round a rounded element. The ring is
