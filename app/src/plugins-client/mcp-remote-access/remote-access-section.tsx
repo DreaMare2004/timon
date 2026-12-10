@@ -8,17 +8,18 @@
  * approves it there. Below the address, the apps already approved, each with
  * its revoke button.
  *
- * On the tailnet, the administrator gets one more button: Claude's and
- * ChatGPT's connectors call from their own servers, so the MCP endpoint (and
- * nothing else) goes on the internet with Tailscale Funnel
- * (`orchestrator/src/remote-mcp/funnel.ts`).
+ * On the tailnet, the administrator's copy of the address opens it on the
+ * internet first: Claude's and ChatGPT's connectors call from their own
+ * servers, so the MCP endpoint (and nothing else) goes out with Tailscale
+ * Funnel (`orchestrator/src/remote-mcp/funnel.ts`), and the copied address is
+ * that internet one.
  *
  * One card holds it all (`.timon-glow-card` + `.timon-glow-border`,
  * `styles/globals.css`): the address on the left, the three steps on the
  * right, the approved apps as chips below.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { ArrowUpRight, Check, Copy, Link2, X } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, Link2, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { MakeReachable } from '@/components/settings/devices-settings';
@@ -37,12 +38,19 @@ export const REMOTE_ACCESS_DOCS_URL = `https://docs.${BRAND.domain}/usage/connec
 // Long enough to be seen, short enough that a second copy finds the picto back.
 const COPIED_FOR_MS = 1500;
 
-function useCopy(text: string): [boolean, () => Promise<void>] {
+/**
+ * Copies `text`, or what `resolve` hands back first: the address field asks
+ * the daemon to open the internet address before it copies it. `resolve`
+ * answering `null` copies nothing (it reported why itself).
+ */
+function useCopy(text: string, resolve?: () => Promise<string | null>): [boolean, () => Promise<void>] {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const copy = useCallback(async () => {
-    if (!(await copyToClipboard(text))) {
+    const value = resolve ? await resolve() : text;
+    if (value === null) return;
+    if (!(await copyToClipboard(value))) {
       toast.error(t('remoteAccess.copyFailed'));
       return;
     }
@@ -50,13 +58,13 @@ function useCopy(text: string): [boolean, () => Promise<void>] {
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
-  }, [text]);
+  }, [text, resolve]);
   return [copied, copy];
 }
 
-function AddressField({ url }: { url: string }): ReactElement {
-  const [copied, copy] = useCopy(url);
-  const Picto = copied ? Check : Copy;
+function AddressField({ url, resolve, busy }: { url: string; resolve?: () => Promise<string | null>; busy: boolean }): ReactElement {
+  const [copied, copy] = useCopy(url, resolve);
+  const Picto = copied ? Check : busy ? Loader2 : Copy;
   return (
     // The focus ring sits on the whole field, picto and copy button included, never on the text alone.
     <div className="relative mt-5 flex h-[52px] min-w-0 items-center rounded-xl bg-background/70 shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.08)] has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring">
@@ -68,7 +76,7 @@ function AddressField({ url }: { url: string }): ReactElement {
         value={url}
         aria-label={t('remoteAccess.addressLabel')}
         onFocus={(event) => event.currentTarget.select()}
-        onClick={(event) => event.currentTarget.select()}
+        onClick={(event) => { event.currentTarget.select(); if (!busy) void copy(); }}
         // code-font: an address to copy
         className="h-full min-w-0 flex-1 truncate bg-transparent pl-3 pr-14 font-mono text-[15px] outline-none [@media_(pointer:coarse)]:text-[16px]"
       />
@@ -78,10 +86,11 @@ function AddressField({ url }: { url: string }): ReactElement {
         size="icon"
         aria-label={copied ? t('remoteAccess.copied') : t('remoteAccess.copy')}
         title={copied ? t('remoteAccess.copied') : t('remoteAccess.copy')}
+        disabled={busy}
         onClick={() => void copy()}
         className="absolute right-2 top-1/2 size-9 -translate-y-1/2 rounded-lg text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
       >
-        <Picto aria-hidden className={copied ? 'text-primary' : undefined} />
+        <Picto aria-hidden className={copied ? 'text-primary' : busy ? 'animate-spin' : undefined} />
       </Button>
     </div>
   );
@@ -211,6 +220,22 @@ function Address({ address, onPublished }: { address: RemoteAccessAddress; onPub
     onPublished();
   }, [onPublished]);
 
+  // On the tailnet, the administrator's copy opens the internet address first and copies that one:
+  // the tailnet address never reaches Claude's or ChatGPT's servers, so copying it would hand over
+  // an address that cannot work there. A failure says why and copies nothing.
+  const openThenCopy = useCallback(async (): Promise<string | null> => {
+    setBusy(true);
+    setFailure(null);
+    const result = await setPublicAccess(true);
+    setBusy(false);
+    if (!result.ok) {
+      setFailure(result);
+      return null;
+    }
+    onPublished();
+    return result.url ?? url;
+  }, [onPublished, url]);
+
   const note = reach === 'tailnet' && !address.canPublish ? 'tailnetMember' : reach;
   return (
     <div className="min-w-0">
@@ -223,7 +248,7 @@ function Address({ address, onPublished }: { address: RemoteAccessAddress; onPub
         {t('remoteAccess.title')}
       </h2>
       <p className="m-0 mt-1.5 max-w-[48ch] text-[14px] leading-relaxed text-muted-foreground">{t('remoteAccess.subtitle')}</p>
-      <AddressField url={url} />
+      <AddressField url={url} resolve={canOpen ? openThenCopy : undefined} busy={busy} />
       <div className="mt-2.5 flex min-w-0 items-center justify-between gap-3 text-[12px] text-muted-foreground">
         <span className="min-w-0">{t(`remoteAccess.note.${note}`)}</span>
         <span className="flex shrink-0 items-center gap-3">
@@ -244,11 +269,6 @@ function Address({ address, onPublished }: { address: RemoteAccessAddress; onPub
           ) : <GuideLink />}
         </span>
       </div>
-      {canOpen ? (
-        <Button type="button" className="mt-4 w-full sm:w-auto" disabled={busy} onClick={() => void change(true)}>
-          {busy ? t('remoteAccess.public.opening') : t('remoteAccess.public.open')}
-        </Button>
-      ) : null}
       {failure ? <PublishError failure={failure} /> : null}
       {canPublish && publishing ? <div className="mt-3"><MakeReachable onAddress={onPublished} /></div> : null}
     </div>

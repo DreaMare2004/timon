@@ -15,15 +15,13 @@
     },
     "note": {
       "funnel": "Seules les routes MCP sont sur internet, et chaque app demande votre accord.",
-      "tailnet": "Cursor et les apps de votre tailnet se connectent déjà. Claude et ChatGPT appellent depuis leurs serveurs.",
+      "tailnet": "La copier l'ouvre aussi à Claude et ChatGPT : seules les routes MCP vont sur internet, et chaque app demande votre accord.",
       "tailnetMember": "Claude et ChatGPT appellent depuis leurs serveurs : l'administrateur peut leur ouvrir une adresse internet.",
       "public": "Chaque app demande votre accord avant d'entrer.",
       "local": "Les apps des autres machines ne peuvent pas encore joindre ce Timon."
     },
     "publish": "Rendre joignable",
     "public": {
-      "open": "Rendre accessible à Claude et ChatGPT",
-      "opening": "Ouverture…",
       "opened": "Claude et ChatGPT peuvent joindre Timon",
       "openedDetail": "Collez la nouvelle adresse dans votre app, à la place de l'ancienne.",
       "close": "Fermer l'accès public",
