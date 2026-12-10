@@ -20,7 +20,7 @@ Which address it shows depends on how this Timon can be reached:
 
 Claude and ChatGPT connect from their vendor's servers, even from their desktop and mobile apps. Those servers are not on your tailnet, so a tailnet address never reaches them: the app reports that it cannot reach the server.
 
-On the tailnet, an administrator sees **Make reachable by Claude and ChatGPT** under the address. Timon then opens an internet address with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), and the section shows it in place of the tailnet one. Paste this new address in Claude or ChatGPT.
+On the tailnet, when an administrator copies the address, Timon first opens an internet address with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), then copies that one, and the section shows it in place of the tailnet one. Paste it in Claude or ChatGPT; it works for the apps of your tailnet too.
 
 What goes on the internet, and what does not:
 
@@ -28,7 +28,7 @@ What goes on the internet, and what does not:
 - The address goes on its own port (10000 when it is free), never on the port of the web interface.
 - Finding the address is not enough to use it: an app needs your approval, given while signed in, and each call carries the access you granted. You can revoke it at any time.
 
-If Funnel is not turned on for your tailnet, Timon says so and links to the Tailscale console page that turns it on; press the button again afterwards. **Close public access**, next to the guide link, takes the address off the internet; the tailnet address keeps working.
+If Funnel is not turned on for your tailnet, Timon says so and links to the Tailscale console page that turns it on; copy the address again afterwards. **Close public access**, next to the guide link, takes the address off the internet; the tailnet address keeps working.
 
 ## Add it to your app
 
