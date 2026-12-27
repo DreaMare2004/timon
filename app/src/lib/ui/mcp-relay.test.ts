@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { relayIncomingWrite, relayToDaemon } from './mcp-relay';
+import { relayIncoming, relayToDaemon } from './mcp-relay';
 
 const LIMIT = 4 * 1024 * 1024;
 const PATH = '/oauth/register';
@@ -72,7 +72,7 @@ test('a body of exactly 4 MiB is relayed with its bytes and without the session 
 
 test('the HTTP relay answers an unfinished upload with 413 and closes the connection', async () => {
   const server = http.createServer((req, res) => {
-    const handled = relayIncomingWrite(req, res);
+    const handled = relayIncoming(req, res);
     if (!handled) { res.writeHead(404).end(); return; }
     void handled.catch((error: unknown) => res.destroy(error as Error));
   });
@@ -100,5 +100,37 @@ test('the HTTP relay answers an unfinished upload with 413 and closes the connec
     }
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('behind HTTPS, a client reads the metadata from the daemon without going through Next', async (t) => {
+  const upstream = t.mock.method(globalThis, 'fetch', async () => Response.json({ resource: 'x' }));
+  const server = http.createServer((req, res) => {
+    const handled = relayIncoming(req, res);
+    if (!handled) { res.writeHead(418).end(); return; }
+    void handled.catch((error: unknown) => res.destroy(error as Error));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  const get = async (path: string, accept: string): Promise<number | undefined> => {
+    const headers = { accept, cookie: 'timon_session=private', host: 'box.tail1.ts.net', 'x-forwarded-proto': 'https' };
+    const [response] = await once(http.get({ host: '127.0.0.1', port, path, headers, agent: false }), 'response') as [http.IncomingMessage];
+    response.resume();
+    await once(response, 'end');
+    return response.statusCode;
+  };
+  try {
+    const paths = ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server', '/mcp'];
+    for (const path of paths) assert.equal(await get(path, 'application/json'), 200, path);
+    assert.deepEqual(upstream.mock.calls.map((call) => new globalThis.URL(String(call.arguments[0])).pathname), paths);
+    const sent = new Headers(upstream.mock.calls[0]!.arguments[1]?.headers);
+    assert.deepEqual([sent.get('x-forwarded-host'), sent.get('x-forwarded-proto'), sent.get('cookie')], ['box.tail1.ts.net', 'https', null]);
+    // The page a browser opens there, and every other path, stay with Next.
+    for (const path of ['/mcp', '/', '/.well-known/security.txt']) assert.equal(await get(path, 'text/html'), 418, path);
+    assert.equal(upstream.mock.callCount(), paths.length);
+  } finally {
+    server.closeAllConnections();
+    server.close();
   }
 });

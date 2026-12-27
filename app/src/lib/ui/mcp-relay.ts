@@ -19,7 +19,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { localTarget } from '../machines/target';
-import { MCP_CLIENT_HOST_HEADER, MCP_RELAY_PATH, relayHeaders } from './mcp-client-paths';
+import { MCP_CLIENT_HOST_HEADER, MCP_RELAY_PATH, mcpRelayRewrite, relayDaemonPath, relayHeaders } from './mcp-client-paths';
 
 const RESPONSE_HEADERS = ['content-type', 'www-authenticate', 'cache-control', 'pragma', 'location', 'allow'] as const;
 /** A tool call is small: the relay has no reason to carry the daemon's general 25 MB. */
@@ -90,17 +90,26 @@ export async function relayToDaemon(req: RelayRequest, path: string): Promise<Re
 }
 
 /**
- * Writes must reach the bounded reader before Next's proxy can clone and
- * buffer their bodies. Upstream authentication is the same as for the Next
+ * Everything an outside client asks is answered here, before Next. Writes must
+ * reach the bounded reader before Next's proxy can clone and buffer their
+ * bodies. Reads (the OAuth metadata, `/mcp` with no HTML asked) cannot go
+ * through a Next rewrite once TLS ends in front of the app, as with
+ * `tailscale serve`: Next then calls its own plain HTTP port over HTTPS and
+ * answers 500, and the client never finds the sign-in. Upstream authentication is the same as for the Next
  * relay routes: client bearer or public OAuth step, with no browser session.
  */
-export function relayIncomingWrite(req: IncomingMessage, res: ServerResponse): Promise<void> | undefined {
+export function relayIncoming(req: IncomingMessage, res: ServerResponse): Promise<void> | undefined {
   const pathname = req.url?.split('?', 1)[0]?.replace(/\/$/, '');
   if (!pathname) return undefined;
   if (req.method === 'POST' && OAUTH_WRITE_PATH.test(pathname)) return sendRelayResponse(req, res, pathname);
   if ((req.method === 'POST' || req.method === 'DELETE') && (pathname === '/mcp' || pathname === MCP_RELAY_PATH)) {
     return sendRelayResponse(req, res, '/mcp');
   }
+  if (req.method !== 'GET' && req.method !== 'HEAD') return undefined;
+  const accept = { get: (name: string): string | null => (name === 'accept' ? req.headers.accept ?? null : null) };
+  const relayed = mcpRelayRewrite({ method: req.method, headers: accept }, pathname);
+  const path = relayed && relayDaemonPath(relayed.slice(MCP_RELAY_PATH.length).split('/').filter(Boolean));
+  return path ? sendRelayResponse(req, res, path) : undefined;
 }
 
 async function sendRelayResponse(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
